@@ -12,6 +12,11 @@ const SiegeHud = preload("res://scripts/castle_siege/siege_hud.gd")
 const BLUE_SPAWN := Vector3(0, 0.9, 20.0)
 const RED_SPAWN := Vector3(0, 0.9, -20.0)
 
+# Contexto para o Robots.brick (o orquestrador faz de "view", como o arena_view).
+var materials: Dictionary = {}
+var quality_level: int = 1
+var theme: Dictionary = {}
+
 var bullets: Node3D
 var hud: SiegeHud
 var player: FpsPlayer
@@ -138,32 +143,24 @@ func _build_castle(team: int, base: Vector3) -> void:
 
 	for f in range(floors):
 		var y := (f + 0.5) * bh
-		var material := _material_for_floor(f, floors)
 		# frente (com portão aberto no rés-do-chão) e traseira
 		for c in range(cols):
 			var x := (c - (cols - 1) * 0.5) * bw
 			var is_gate: bool = (c >= cols / 2 - 1 and c <= cols / 2)
 			if not (f == 0 and is_gate):
-				_add_brick(team, base + Vector3(x, y, forward * half_d), material, color)
-			_add_brick(team, base + Vector3(x, y, -forward * half_d), material, color)
+				_add_brick(team, base + Vector3(x, y, forward * half_d), color)
+			_add_brick(team, base + Vector3(x, y, -forward * half_d), color)
 		# lados
 		for r in range(1, rows - 1):
 			var z := (r - (rows - 1) * 0.5) * bd
-			_add_brick(team, base + Vector3(-half_w, y, z), material, color)
-			_add_brick(team, base + Vector3(half_w, y, z), material, color)
+			_add_brick(team, base + Vector3(-half_w, y, z), color)
+			_add_brick(team, base + Vector3(half_w, y, z), color)
 
-func _material_for_floor(f: int, floors: int) -> String:
-	if f == 0:
-		return "blindado"
-	elif f >= floors - 1:
-		return "normal"
-	return "reforcado"
-
-func _add_brick(team: int, pos: Vector3, material: String, color: Color) -> void:
+func _add_brick(team: int, pos: Vector3, color: Color) -> void:
 	var b: Brick = Brick.new()
 	b.position = pos
 	add_child(b)
-	b.setup(team, material, color, true)
+	b.setup(self, team, color, true)
 	team_bricks[team].append(b)
 
 func _alive_valid(team: int) -> int:
@@ -281,10 +278,10 @@ func _process_bullets(dt: float) -> void:
 		b.queue_free()
 
 func _hit_brick(brick: Brick, team: int, owner: String) -> void:
-	var dmg := Config.brick_damage(brick.material_kind)
+	# Cada disparo tira uma vida ao tijolo (3 vidas, como nos outros modos).
 	if owner == "player":
-		stats.struct_dmg += dmg
-	if brick.take_damage(dmg):
+		stats.struct_dmg += 1
+	if brick.take_damage(1):
 		_destroy_brick(brick)
 		if owner == "player":
 			stats.bricks += 1
@@ -295,7 +292,7 @@ func _hit_brick(brick: Brick, team: int, owner: String) -> void:
 func _destroy_brick(brick: Brick) -> void:
 	var team: int = brick.team
 	if brick.counts_for_win:
-		team_destroyed[team].append({"pos": brick.position, "material": brick.material_kind, "color": Config.team_color(team)})
+		team_destroyed[team].append({"pos": brick.position, "color": Config.team_color(team)})
 	team_bricks[team].erase(brick)
 	brick.queue_free()
 	_check_win()
@@ -353,8 +350,8 @@ func _missile_impact(pos: Vector3, team: int) -> void:
 	var r2 := Config.ULT_MISSILE_RADIUS * Config.ULT_MISSILE_RADIUS
 	for b in team_bricks[team].duplicate():
 		if is_instance_valid(b) and b.global_position.distance_squared_to(pos) <= r2:
-			stats.struct_dmg += Config.ULT_MISSILE_DMG
-			if b.take_damage(Config.ULT_MISSILE_DMG):
+			stats.struct_dmg += 1
+			if b.take_damage(Config.ULT_MISSILE_LIVES):
 				_destroy_brick(b)
 				stats.bricks += 1
 
@@ -370,8 +367,10 @@ func do_repair(team: int) -> void:
 		var b: Brick = Brick.new()
 		b.position = rec.pos
 		add_child(b)
-		b.setup(team, rec.material, rec.color, true)
-		b.hp = b.max_hp * Config.REPAIR_HP_FRACTION
+		b.setup(self, team, rec.color, true)
+		# Volta com vida parcial, como a reconstrução dos outros modos.
+		b.lives = maxi(1, int(round(Config.BRICK_LIVES * Config.REPAIR_HP_FRACTION)))
+		b._shrink()
 		team_bricks[team].append(b)
 	stats.repairs += 1
 

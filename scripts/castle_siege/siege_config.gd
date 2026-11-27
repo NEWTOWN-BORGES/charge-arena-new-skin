@@ -32,28 +32,21 @@ const MAG_SIZE := 30
 const FIRE_INTERVAL := 1.0 / 6.0   # 6 disparos por segundo
 const RELOAD_TIME := 2.0
 
-# Dano separado: contra jogador e contra cada material de tijolo.
+# Dano ao jogador por disparo.
 const DMG_PLAYER := 20.0
-const DMG_BRICK := {
-	"normal": 25.0,
-	"reforcado": 15.0,
-	"blindado": 8.0,
-}
 
-# --- Tijolos (materiais) ---
-# Vida de cada material. A destruição é por tijolo, não por barra.
-const BRICK_HP := {
-	"normal": 25.0,
-	"reforcado": 60.0,
-	"blindado": 120.0,
-}
-const BRICK_SIZE := Vector3(1.0, 0.65, 0.6)
+# --- Tijolos ---
+# Os tijolos são os tijolos padrão do jogo: têm 3 vidas e encolhem a cada golpe,
+# tal como nos outros modos. Cada disparo tira uma vida. A destruição é por tijolo,
+# não por barra; a integridade do castelo é a contagem dos tijolos de pé.
+const BRICK_LIVES := 3
+const BRICK_SIZE := Vector3(0.92, 0.9, 0.92)   # passo tipo Lego entre tijolos
 
 # --- Ultimate e habilidade ---
 # A ultimate carrega com os tijolos inimigos que a equipa destrói.
 const ULT_CHARGE_BRICKS := 18        # tijolos inimigos para encher a ultimate
 const ULT_MISSILES := 10             # mísseis da Chuva de Mísseis (SALVO)
-const ULT_MISSILE_DMG := 45.0        # dano de cada míssil aos tijolos
+const ULT_MISSILE_LIVES := 3         # vidas que cada míssil tira (destrói o tijolo)
 const ULT_MISSILE_RADIUS := 2.2      # raio de dano em área
 
 const REPAIR_COOLDOWN := 12.0        # recarga da reparação (BROTO)
@@ -64,12 +57,6 @@ const REPAIR_HP_FRACTION := 0.6      # vida com que o tijolo volta
 const ARENA_WIDTH := 28.0
 const ARENA_LENGTH := 48.0
 const LANE_X := 8.0                  # distância das rotas esquerda/direita ao centro
-
-static func brick_hp(material: String) -> float:
-	return BRICK_HP.get(material, BRICK_HP["normal"])
-
-static func brick_damage(material: String) -> float:
-	return DMG_BRICK.get(material, DMG_BRICK["normal"])
 
 static func team_color(team: int) -> Color:
 	return COLOR_BLUE if team == TEAM_BLUE else COLOR_RED

@@ -19,9 +19,7 @@ func run() -> void:
 	quit()
 
 func test_config() -> void:
-	assert(Config.brick_hp("normal") == 25.0, "HP tijolo normal")
-	assert(Config.brick_hp("blindado") == 120.0, "HP tijolo blindado")
-	assert(Config.brick_damage("blindado") == 8.0, "dano ao blindado")
+	assert(Config.BRICK_LIVES == 3, "tijolo padrão tem 3 vidas")
 	assert(Config.team_color(Config.TEAM_BLUE) == Config.COLOR_BLUE, "cor azul")
 	assert(Config.team_color(Config.TEAM_RED) == Config.COLOR_RED, "cor vermelha")
 
@@ -61,17 +59,15 @@ func test_ability() -> void:
 	assert(a.repair_ready(), "recarga da reparação termina")
 
 func test_brick() -> void:
-	var n = Brick.new()
-	n.setup(Config.TEAM_RED, "normal", Config.COLOR_RED, true)
-	assert(n.hp == 25.0, "tijolo normal nasce com 25")
-	assert(n.take_damage(Config.brick_damage("normal")), "um tiro parte o tijolo normal")
-	n.free()
-
-	var armored = Brick.new()
-	armored.setup(Config.TEAM_RED, "blindado", Config.COLOR_RED, true)
-	assert(not armored.take_damage(Config.brick_damage("blindado")), "o blindado aguenta um tiro")
-	assert(armored.hp == 112.0, "dano certo ao blindado")
-	armored.free()
+	# 3 vidas: dois tiros aguentam, o terceiro parte o tijolo (encolhe pelo caminho).
+	var b = Brick.new()
+	b.lives = Config.BRICK_LIVES
+	assert(not b.take_damage(1), "1º tiro não parte")
+	assert(b.lives == 2, "fica com 2 vidas")
+	assert(not b.take_damage(1), "2º tiro não parte")
+	assert(b.lives == 1, "fica com 1 vida")
+	assert(b.take_damage(1), "3º tiro parte o tijolo")
+	b.free()
 
 func test_integration() -> void:
 	var cs = CastleSiege.new()
