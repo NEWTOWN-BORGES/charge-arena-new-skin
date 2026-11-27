@@ -14,7 +14,7 @@ const Powers = preload("res://scripts/gameplay/powers.gd")
 const MODES = [
 	# The story mode (the Taça Aurora) is out of the lobby until its new form is decided; its
 	# code stays behind the "story" id.
-	{"id": "moba", "name": "MOBA 2v2 (FORTALEZA)", "about": "Shooter 1ª pessoa: 2v2, rotas e fortalezas destrutíveis"},
+	{"id": "castle_siege", "name": "CASTLE SIEGE 2v2", "about": "Shooter 1ª pessoa: tu + 1 aliado contra 2 bots, castelos de tijolos para destruir"},
 	{"id": "quick", "name": "JOGO RÁPIDO", "about": "Uma partida contra a IA, já"},
 	{"id": "bosses", "name": "MODO HISTÓRIA", "about": "A aventura do BIT na Taça"},
 	{"id": "marathon", "name": "MARATONA", "about": "Rivais seguidos até perderes"},
@@ -309,7 +309,7 @@ func mode_glyph(c: CanvasItem, at: Vector2, id: String, color: Color) -> void:
 	UiKit.disc(c, at, 24, UiKit.FIELD)
 	UiKit.ring(c, at, 24, Color(color, 0.7))
 	match id:
-		"moba":
+		"castle_siege":
 			# Duas pequenas torres e um portão (estilo castelo/fortaleza)
 			UiKit.box(c, Rect2(at + Vector2(-12, -9), Vector2(7, 18)), color, Color.TRANSPARENT, true)
 			UiKit.box(c, Rect2(at + Vector2(5, -9), Vector2(7, 18)), color, Color.TRANSPARENT, true)
