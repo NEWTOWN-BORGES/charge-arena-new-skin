@@ -52,6 +52,13 @@ var _sphere_mesh: SphereMesh
 var _leaving := false
 var _quit_on_back := true
 var _brick_sound := 0
+# Telemóveis fracos (ex.: Galaxy A15, Redmi 15C): sem sombras do sol, menos partículas e a
+# resolução 3D a ajustar-se sozinha para manter a fluidez. Repõe-se ao sair do modo.
+var weak_device := false
+var _scale_before := 1.0
+var _frames := 0
+var _frame_time := 0.0
+var _good_time := 0.0
 
 func _ready() -> void:
 	# O "voltar" do Android regressa ao menu (não fecha o jogo); repõe-se ao sair do modo.
@@ -74,6 +81,9 @@ func _ready() -> void:
 	gfx = SiegeGameFx.new()
 	add_child(gfx)
 	gfx.setup_siege([], null)
+	if weak_device:
+		gfx.quality_level = 0
+		gfx.fx.quality = 0
 	combat = SiegeCombat.new()
 	combat.setup(self, gfx, audio)
 	add_child(combat)
@@ -117,6 +127,7 @@ func watch_field(field) -> void:
 
 ## Os abanões dos efeitos do jogo chegam à câmara de quem joga.
 func _process(dt: float) -> void:
+	_adapt_resolution(dt)
 	if player != null and gfx != null:
 		var shake: Vector3 = gfx.camera_shake(dt)
 		player.camera.h_offset = shake.x
@@ -175,11 +186,49 @@ func _notification(what: int) -> void:
 
 func _exit_tree() -> void:
 	get_tree().quit_on_go_back = _quit_on_back
+	get_viewport().scaling_3d_scale = _scale_before
+
+## No telemóvel: a resolução 3D desce quando o jogo não aguenta ~50 imagens por segundo e volta
+## a subir quando sobra folga (a interface fica sempre nítida).
+func _adapt_resolution(dt: float) -> void:
+	if not OS.has_feature("mobile"):
+		return
+	_frames += 1
+	_frame_time += dt
+	if _frame_time < 1.5:
+		return
+	var fps: float = float(_frames) / _frame_time
+	_frames = 0
+	_frame_time = 0.0
+	var vp := get_viewport()
+	if fps < 48.0 and vp.scaling_3d_scale > 0.56:
+		vp.scaling_3d_scale = maxf(vp.scaling_3d_scale - 0.1, 0.55)
+		_good_time = 0.0
+	elif fps > 57.0:
+		_good_time += 1.5
+		if _good_time >= 6.0 and vp.scaling_3d_scale < (0.75 if weak_device else 0.9):
+			vp.scaling_3d_scale = minf(vp.scaling_3d_scale + 0.05, 0.75 if weak_device else 0.9)
+			_good_time = 0.0
+	else:
+		_good_time = 0.0
+
+## GPU de telemóvel de gama baixa (Mali-G52/G57 dos Helio e Dimensity de entrada, PowerVR,
+## Adreno 5xx e 610/619).
+static func is_weak_gpu(adapter: String) -> bool:
+	var a := adapter.to_lower()
+	for k in ["mali-g5", "mali-g6", "mali-t", "powervr", "adreno (tm) 5", "adreno (tm) 4", "adreno (tm) 610", "adreno (tm) 619", "adreno (tm) 613"]:
+		if a.contains(k):
+			return true
+	return false
 
 func _set_landscape() -> void:
 	# Este modo joga-se com o telemóvel de lado (horizontal).
+	_scale_before = get_viewport().scaling_3d_scale
 	if OS.has_feature("mobile"):
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_LANDSCAPE)
+		weak_device = is_weak_gpu(RenderingServer.get_video_adapter_name())
+		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+		get_viewport().scaling_3d_scale = 0.75 if weak_device else 0.9
 
 func _setup_environment() -> void:
 	var sky_mat := ProceduralSkyMaterial.new()
@@ -203,7 +252,7 @@ func _setup_environment() -> void:
 	key_light.light_color = Color("fff3e0")
 	key_light.light_energy = 1.15
 	key_light.rotation_degrees = Vector3(-55, -35, 0)
-	key_light.shadow_enabled = true
+	key_light.shadow_enabled = not weak_device
 	# Sombras só onde contam (à volta de quem joga): no telemóvel, um só mapa de sombras.
 	key_light.directional_shadow_max_distance = 45.0 if OS.has_feature("mobile") else 70.0
 	key_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if OS.has_feature("mobile") else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
