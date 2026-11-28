@@ -1,0 +1,49 @@
+extends RefCounted
+## O que o jogador quer fazer agora, venha do teclado e rato ou do ecrã tátil.
+## Os controlos escrevem aqui; o jogador lê (os toques e cliques ficam em fila até serem lidos).
+
+var move := Vector2.ZERO        # x = direita, y = frente (-1..1)
+var sprint := false             # a correr
+var jump_held := false          # salto carregado (largar cedo = salto mais baixo)
+var crouch_held := false        # agachado enquanto se carrega (teclado)
+var crouch_toggle := false      # agachado até voltar a tocar (ecrã tátil)
+var _look := Vector2.ZERO       # rotação pendente (rad): x = virar à direita, y = olhar para baixo
+var _jumps := 0
+var _crouches := 0
+var _cameras := 0
+
+func add_look(delta: Vector2) -> void:
+	_look += delta
+
+func take_look() -> Vector2:
+	var out := _look
+	_look = Vector2.ZERO
+	return out
+
+func press_jump() -> void:
+	_jumps += 1
+
+func press_crouch() -> void:
+	_crouches += 1
+
+func press_camera() -> void:
+	_cameras += 1
+
+func take_jump() -> bool:
+	return _take("_jumps")
+
+func take_crouch() -> bool:
+	return _take("_crouches")
+
+func take_camera() -> bool:
+	return _take("_cameras")
+
+func wants_crouch() -> bool:
+	return crouch_held or crouch_toggle
+
+func _take(counter: String) -> bool:
+	var n: int = get(counter)
+	if n <= 0:
+		return false
+	set(counter, n - 1)
+	return true

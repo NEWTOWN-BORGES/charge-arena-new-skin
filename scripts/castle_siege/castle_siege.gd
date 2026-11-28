@@ -1,30 +1,96 @@
 extends Node3D
-## Castle Siege — mapa em blockout FPS (estilo Kenney Prototype): arena grande com 3 rotas
-## (cima, centro, baixo), vários níveis ligados por escadas, plataformas, torres de blocos e
-## portas, e um castelo de tijolos do jogo em cada base. Joga-se na horizontal.
+## Castle Siege — arena FPS em blockout (estilo Kenney Prototype) com 3 rotas (cima, centro,
+## baixo), vários níveis ligados por escadas, e um castelo de tijolos do jogo em cada base.
+## Joga-se na horizontal, na 1ª pessoa, com o robô escolhido no jogo.
+##
+## Desempenho: o mapa fixo é "bloco puro" (uma malha por material e um só corpo estático);
+## os tijolos dos castelos vão em lote (MultiMesh com níveis de detalhe e colisão direta no
+## servidor de física). O detalhe fica no jogador, nos castelos e nos efeitos.
 
 const Config = preload("res://scripts/castle_siege/siege_config.gd")
 const Fortress = preload("res://scripts/castle_siege/fortress.gd")
 const SiegeMap = preload("res://scripts/castle_siege/siege_map.gd")
+const StaticWorld = preload("res://scripts/castle_siege/static_world.gd")
+const FpsPlayer = preload("res://scripts/castle_siege/fps_player.gd")
+const SiegeControls = preload("res://scripts/castle_siege/siege_controls.gd")
+const SiegeFx = preload("res://scripts/castle_siege/siege_fx.gd")
+const Skins = preload("res://scripts/progression/skins.gd")
 
 const CASTLE_X := 47.0   # centro de cada castelo: azul em -X, vermelho em +X
+const MAIN_SCENE := "res://scenes/main.tscn"
 
-# Contexto para o Robots.brick (o orquestrador faz de "view", como o arena_view).
+# Contexto para o Robots (o orquestrador faz de "view", como o arena_view).
 var materials: Dictionary = {}
 var quality_level: int = 1
 var theme: Dictionary = {}
+var key_light: DirectionalLight3D
 
-var team_bricks := {Config.TEAM_BLUE: [], Config.TEAM_RED: []}
+var world: StaticWorld
+var castles: Dictionary = {}
+var player: FpsPlayer
+var controls: SiegeControls
+var fx: SiegeFx
 var _tex_cache: Dictionary = {}
 var _mat_cache: Dictionary = {}
+var _sphere_mesh: SphereMesh
+var _leaving := false
+var _quit_on_back := true
 
 func _ready() -> void:
+	# O "voltar" do Android regressa ao menu (não fecha o jogo); repõe-se ao sair do modo.
+	_quit_on_back = get_tree().quit_on_go_back
+	get_tree().quit_on_go_back = false
 	_set_landscape()
 	_setup_environment()
+	world = StaticWorld.new()
+	add_child(world)
 	SiegeMap.build(self)
-	team_bricks[Config.TEAM_BLUE] = Fortress.build(self, Config.TEAM_BLUE, Vector3(-CASTLE_X, 0, 0), 1.0, Config.COLOR_BLUE)
-	team_bricks[Config.TEAM_RED] = Fortress.build(self, Config.TEAM_RED, Vector3(CASTLE_X, 0, 0), -1.0, Config.COLOR_RED)
-	_default_camera()
+	castles[Config.TEAM_BLUE] = Fortress.build(self, Config.TEAM_BLUE, Vector3(-CASTLE_X, 0, 0), 1.0, Config.COLOR_BLUE)
+	castles[Config.TEAM_RED] = Fortress.build(self, Config.TEAM_RED, Vector3(CASTLE_X, 0, 0), -1.0, Config.COLOR_RED)
+	world.commit()
+	fx = SiegeFx.new()
+	fx.name = "Efeitos"
+	add_child(fx)
+	for team in castles:
+		var field = castles[team]
+		field.brick_hit.connect(func(_i: int, pos: Vector3, _left: int) -> void: fx.brick_hit(pos, field.color))
+		field.brick_broken.connect(func(_i: int, pos: Vector3) -> void: fx.brick_break(pos, field.color))
+	_spawn_player()
+	controls = SiegeControls.new()
+	controls.name = "Controlos"
+	controls.setup(player)
+	controls.exit_requested.connect(leave)
+	add_child(controls)
+
+func _spawn_player() -> void:
+	var skins := Skins.new()
+	skins.load_preferences()
+	player = FpsPlayer.new()
+	add_child(player)
+	player.setup(self, Config.TEAM_BLUE, int(skins.selected), Config.COLOR_BLUE)
+	# Nasce na torre de menagem azul, virado para a porta (o campo fica em +X).
+	player.spawn_at(Fortress.spawn_point(Vector3(-CASTLE_X, 0, 0), 1.0), -PI * 0.5)
+	player.stepped.connect(fx.step_dust)
+	player.landed.connect(fx.land)
+	player.jumped.connect(fx.jump_puff)
+	player.slide_started.connect(func(pos: Vector3) -> void: fx.slide_burst(pos, player))
+
+## Volta ao menu principal do jogo (e ao telemóvel na vertical).
+func leave() -> void:
+	if _leaving:
+		return
+	_leaving = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if OS.has_feature("mobile"):
+		DisplayServer.screen_set_orientation(int(ProjectSettings.get_setting("display/window/handheld/orientation", DisplayServer.SCREEN_PORTRAIT)))
+	get_tree().change_scene_to_file(MAIN_SCENE)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		leave()
+
+func _exit_tree() -> void:
+	get_tree().quit_on_go_back = _quit_on_back
 
 func _set_landscape() -> void:
 	# Este modo joga-se com o telemóvel de lado (horizontal).
@@ -48,20 +114,42 @@ func _setup_environment() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-	var sun := DirectionalLight3D.new()
-	sun.light_color = Color("fff3e0")
-	sun.light_energy = 1.15
-	sun.rotation_degrees = Vector3(-55, -35, 0)
-	sun.shadow_enabled = true
-	add_child(sun)
+	key_light = DirectionalLight3D.new()
+	key_light.name = "Sol"
+	key_light.light_color = Color("fff3e0")
+	key_light.light_energy = 1.15
+	key_light.rotation_degrees = Vector3(-55, -35, 0)
+	key_light.shadow_enabled = true
+	# Sombras só onde contam (à volta de quem joga): no telemóvel, um só mapa de sombras.
+	key_light.directional_shadow_max_distance = 45.0 if OS.has_feature("mobile") else 70.0
+	key_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if OS.has_feature("mobile") else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	add_child(key_light)
 
-func _default_camera() -> void:
-	# Vista geral, caso a cena abra sem jogador (a 1ª pessoa vem numa parte seguinte).
-	var cam := Camera3D.new()
-	cam.position = Vector3(0, 62, 70)
-	cam.look_at(Vector3(0, 0, 2), Vector3.UP)
-	cam.current = true
-	add_child(cam)
+# ---------------------------------------------------------------- contexto do Robots
+
+## Esfera simples (o clarão da arma dos robôs).
+func sphere(parent: Node3D, pos: Vector3, scale_value: Vector3, color: Color, luminous: bool = false) -> MeshInstance3D:
+	if _sphere_mesh == null:
+		_sphere_mesh = SphereMesh.new()
+		_sphere_mesh.radius = 0.5
+		_sphere_mesh.height = 1.0
+		_sphere_mesh.radial_segments = 12
+		_sphere_mesh.rings = 6
+	var key := "sphere:" + color.to_html() + ("L" if luminous else "")
+	if not _mat_cache.has(key):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = color
+		if luminous:
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_mat_cache[key] = mat
+	var node := MeshInstance3D.new()
+	node.mesh = _sphere_mesh
+	node.material_override = _mat_cache[key]
+	node.position = pos
+	node.scale = scale_value
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(node)
+	return node
 
 # ---------------------------------------------------------------- blockout
 
@@ -104,34 +192,13 @@ func _grid_material(base: Color, lit: bool) -> StandardMaterial3D:
 	_mat_cache[key] = mat
 	return mat
 
-## Caixa sólida (colisão + grelha).
-func tbox(pos: Vector3, size: Vector3, base: Color, lit: bool = false) -> StaticBody3D:
-	var body := StaticBody3D.new()
-	body.position = pos
-	var cs := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size
-	cs.shape = box
-	body.add_child(cs)
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
-	mi.material_override = _grid_material(base, lit)
-	body.add_child(mi)
-	add_child(body)
-	return body
+## Bloco sólido do mapa (colisão + grelha), junto à malha da sua cor.
+func tbox(pos: Vector3, size: Vector3, base: Color, lit: bool = false) -> void:
+	world.add_box(pos, size, _grid_material(base, lit), true)
 
-## Caixa só visual (sem colisão): os caminhos pintados no chão.
-func tmesh(pos: Vector3, size: Vector3, base: Color, lit: bool = false) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
-	mi.material_override = _grid_material(base, lit)
-	mi.position = pos
-	add_child(mi)
-	return mi
+## Bloco só visual (sem colisão): os caminhos pintados no chão.
+func tmesh(pos: Vector3, size: Vector3, base: Color, lit: bool = false) -> void:
+	world.add_box(pos, size, _grid_material(base, lit), false)
 
 ## Cunha de colisão (prisma) de a (em baixo) a b (em cima): as escadas do mapa sobem-se a andar.
 func wedge(a: Vector3, b: Vector3, width: float, across: Vector3) -> void:
@@ -139,20 +206,11 @@ func wedge(a: Vector3, b: Vector3, width: float, across: Vector3) -> void:
 	var bb := Vector3(b.x, a.y, b.z)
 	var shape := ConvexPolygonShape3D.new()
 	shape.points = PackedVector3Array([a - half, a + half, b - half, b + half, bb - half, bb + half])
-	var cs := CollisionShape3D.new()
-	cs.shape = shape
-	var body := StaticBody3D.new()
-	body.add_child(cs)
-	add_child(body)
+	world.add_shape(shape, Transform3D.IDENTITY)
 
 ## Rampa fina de colisão de a a b (por cima das escadas de tijolos do castelo).
 func ramp(a: Vector3, b: Vector3, width: float) -> void:
 	var dir: Vector3 = b - a
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(width, 0.12, dir.length())
-	var cs := CollisionShape3D.new()
-	cs.shape = shape
-	var body := StaticBody3D.new()
-	body.add_child(cs)
-	body.transform = Transform3D(Basis.looking_at(dir.normalized(), Vector3.UP), (a + b) * 0.5)
-	add_child(body)
+	world.add_shape(shape, Transform3D(Basis.looking_at(dir.normalized(), Vector3.UP), (a + b) * 0.5))

@@ -1,5 +1,6 @@
 extends RefCounted
-## Castelo do Castle Siege, empilhado com os tijolos reais do jogo (individuais, 3 vidas).
+## Castelo do Castle Siege, empilhado com os tijolos reais do jogo (individuais, 3 vidas,
+## desenhados e colididos em lote pelo BrickField).
 ## Muralha de 2 tijolos de espessura com ameias, quatro torres de canto, portão entre duas
 ## torres salientes, torre de menagem ao fundo (ala de nascimento, com 2º andar), corredor
 ## central até ao portão, duas salas de cada lado e duas escadas de tijolos que sobem à
@@ -9,14 +10,14 @@ extends RefCounted
 ## v = largura (0..19), y = fiada. A frente aponta para o campo.
 
 const Config = preload("res://scripts/castle_siege/siege_config.gd")
-const Brick = preload("res://scripts/castle_siege/brick.gd")
+const BrickField = preload("res://scripts/castle_siege/brick_field.gd")
 
 const W := 20           # largura (v)
 const D := 20           # profundidade (u)
 const WALL_TOP := 3     # última fiada da muralha (4 fiadas, ~3,6 m)
 
 ## view é o orquestrador (contexto do Robots.brick e dono do ramp()).
-static func build(view, team: int, center: Vector3, facing: float, color: Color) -> Array:
+static func build(view, team: int, center: Vector3, facing: float, color: Color) -> BrickField:
 	var c: Dictionary = {}
 	# 1. Muralha: anel de 2 tijolos de espessura.
 	_ring(c, 0, 17, 0, W - 1, 0, WALL_TOP, 2)
@@ -59,22 +60,26 @@ static func build(view, team: int, center: Vector3, facing: float, color: Color)
 		_carve(c, 10, 11, door_v, door_v, 0, 2)
 		_carve(c, 13, 14, door_v, door_v, 0, 2)
 
-	# Um tijolo real por célula.
+	# Um tijolo real por célula, agrupados em blocos de 4×4 colunas para o desenho em lote.
 	var by: float = Config.BRICK_SIZE.y
-	var bricks: Array = []
+	var field: BrickField = BrickField.new()
+	field.name = "CasteloAzul" if team == Config.TEAM_BLUE else "CasteloVermelho"
+	view.add_child(field)
 	for cell in c:
-		var b: Brick = Brick.new()
-		b.position = _pos(center, facing, float(cell.x), (float(cell.y) + 0.5) * by, float(cell.z))
-		view.add_child(b)
-		b.setup(view, team, color, true)
-		bricks.append(b)
+		var group := Vector2i(cell.x / Config.BRICK_CHUNK, cell.z / Config.BRICK_CHUNK)
+		field.add_brick(_pos(center, facing, float(cell.x), (float(cell.y) + 0.5) * by, float(cell.z)), group)
+	field.build(view, team, color)
 
 	# Rampas de colisão pelos bicos dos degraus: as escadas sobem-se a andar.
 	var top: float = 4.0 * by
 	var width: float = 2.0 * Config.BRICK_SIZE.x
 	view.ramp(_pos(center, facing, 7.5, 0.0, 2.5), _pos(center, facing, 7.5, top, 6.5), width)
 	view.ramp(_pos(center, facing, 7.5, 0.0, 16.5), _pos(center, facing, 7.5, top, 12.5), width)
-	return bricks
+	return field
+
+## Onde a equipa nasce: no meio da torre de menagem, no rés-do-chão.
+static func spawn_point(center: Vector3, facing: float) -> Vector3:
+	return _pos(center, facing, 4.0, 0.05, 9.5)
 
 ## Posição no mundo de um ponto da grelha (u, v em células; y em metros).
 static func _pos(center: Vector3, facing: float, u: float, y: float, v: float) -> Vector3:
