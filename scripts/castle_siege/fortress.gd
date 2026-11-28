@@ -1,79 +1,117 @@
 extends RefCounted
-## Constrói uma fortaleza de dois andares empilhando os tijolos reais do jogo.
-## Rés-do-chão: muralha com portão à frente, corredor central, uma sala de cada lado e a
-## ala de nascimento ao fundo. Uma escada de tijolos sobe até ao 2º andar, que tem a laje,
-## a muralha à volta e uma varanda aberta sobre o portão. Cada tijolo é individual (3 vidas).
+## Castelo do Castle Siege, empilhado com os tijolos reais do jogo (individuais, 3 vidas).
+## Muralha de 2 tijolos de espessura com ameias, quatro torres de canto, portão entre duas
+## torres salientes, torre de menagem ao fundo (ala de nascimento, com 2º andar), corredor
+## central até ao portão, duas salas de cada lado e duas escadas de tijolos que sobem à
+## varanda do 2º andar da torre de menagem.
+##
+## Grelha local: u = profundidade (0 = fundo, 19 = frente das torres do portão),
+## v = largura (0..19), y = fiada. A frente aponta para o campo.
 
 const Config = preload("res://scripts/castle_siege/siege_config.gd")
 const Brick = preload("res://scripts/castle_siege/brick.gd")
 
-static func build(view: Node3D, team: int, origin: Vector3, facing: float, color: Color) -> Array:
-	var cells: Dictionary = {}
-	var W: int = Config.FORT_W
-	var D: int = Config.FORT_D
-	var H: int = Config.FORT_H
-	var T: int = Config.FORT_WALL_THICK
-	var g0: int = Config.FORT_GROUND_TOP          # topo do rés-do-chão (2)
-	var slab: int = g0 + 1                         # laje do 2º andar (3)
-	var gate_lo: int = W / 2 - Config.FORT_GATE_WIDTH / 2
-	var gate_hi: int = gate_lo + Config.FORT_GATE_WIDTH - 1
-	var doorway: int = D / 2
+const W := 20           # largura (v)
+const D := 20           # profundidade (u)
+const WALL_TOP := 3     # última fiada da muralha (4 fiadas, ~3,6 m)
 
-	# 1. Muralha perimetral (T de espessura), todas as fiadas, com portão (rés-do-chão à
-	#    frente) e varanda aberta (frente do 2º andar).
-	for gy in range(H):
-		for gx in range(W):
-			for gz in range(D):
-				if not (gx < T or gx >= W - T or gz < T or gz >= D - T):
-					continue
-				var is_gate: bool = gz < T and gx >= gate_lo and gx <= gate_hi and gy <= g0 - 1
-				var is_balcony: bool = gz < T and gx >= T and gx < W - T and (gy == slab or gy == slab + 1)
-				if not is_gate and not is_balcony:
-					cells[Vector3i(gx, gy, gz)] = true
+## view é o orquestrador (contexto do Robots.brick e dono do ramp()).
+static func build(view, team: int, center: Vector3, facing: float, color: Color) -> Array:
+	var c: Dictionary = {}
+	# 1. Muralha: anel de 2 tijolos de espessura.
+	_ring(c, 0, 17, 0, W - 1, 0, WALL_TOP, 2)
+	# 2. Portão na muralha da frente.
+	_carve(c, 16, 17, 8, 11, 0, 2)
+	# 3. Torres de canto (4x4), mais altas que a muralha, com ameias.
+	for t in [Vector2i(0, 0), Vector2i(0, W - 4), Vector2i(14, 0), Vector2i(14, W - 4)]:
+		_ring(c, t.x, t.x + 3, t.y, t.y + 3, 0, 6, 1)
+		_battlements(c, t.x, t.x + 3, t.y, t.y + 3, 7)
+	# 4. Ameias da muralha: tijolos alternados na borda exterior, fora das torres.
+	for u in range(18):
+		for v in range(W):
+			var outer: bool = u == 0 or u == 17 or v == 0 or v == W - 1
+			if outer and (u + v) % 2 == 0 and not _in_tower(u, v):
+				c[Vector3i(u, WALL_TOP + 1, v)] = true
+	# 5. Torres do portão, salientes da muralha.
+	for v0 in [5, 12]:
+		_ring(c, 16, 19, v0, v0 + 2, 0, 5, 1)
+		_battlements(c, 16, 19, v0, v0 + 2, 6)
+	# 6. Torre de menagem (ala de nascimento), com 2º andar.
+	_ring(c, 2, 6, 6, 13, 0, 6, 1)
+	_fill(c, 3, 5, 7, 12, 3, 3)          # laje do 2º andar
+	_carve(c, 6, 6, 9, 10, 0, 2)         # porta do rés-do-chão
+	_carve(c, 6, 6, 8, 11, 4, 5)         # abertura para a varanda
+	_battlements(c, 2, 6, 6, 13, 7)
+	# 7. Varanda à frente da torre, no 2º andar, com parapeito ao centro.
+	_fill(c, 7, 8, 8, 11, 3, 3)
+	_fill(c, 8, 8, 9, 10, 4, 4)
+	# 8. Duas escadas de tijolos que sobem até à varanda.
+	for k in range(4):
+		_fill(c, 7, 8, 4 + k, 4 + k, 0, k)
+		_fill(c, 7, 8, 15 - k, 15 - k, 0, k)
+	# 9. Duas salas de cada lado do corredor, cada uma com porta para o corredor.
+	for side in [[3, 7, 7], [12, 16, 12]]:
+		var v0: int = side[0]
+		var v1: int = side[1]
+		var door_v: int = side[2]
+		_ring(c, 9, 12, v0, v1, 0, 2, 1)
+		_ring(c, 12, 15, v0, v1, 0, 2, 1)
+		_carve(c, 10, 11, door_v, door_v, 0, 2)
+		_carve(c, 13, 14, door_v, door_v, 0, 2)
 
-	# 2. Laje do 2º andar: chão interior onde se anda lá em cima (inclui a varanda à frente).
-	for gx in range(T, W - T):
-		for gz in range(T, D - T):
-			cells[Vector3i(gx, slab, gz)] = true
-
-	# 3. Divisórias do rés-do-chão: corredor ao centro, uma sala de cada lado (com porta)
-	#    e a ala de nascimento aberta ao fundo.
-	var left_wall: int = W / 2 - 2
-	var right_wall: int = W / 2 + 1
-	for gy in range(g0):
-		for gz in range(T, D - T):
-			if gz == doorway:
-				continue
-			cells[Vector3i(left_wall, gy, gz)] = true
-			cells[Vector3i(right_wall, gy, gz)] = true
-
-	# 4. Escada de tijolos: sobe junto à muralha direita, do fundo para a frente, até à laje.
-	var stair_x: int = W - T - 1
-	for i in range(slab + 1):
-		var sgz: int = (D - T - 1) - i
-		for yy in range(i + 1):
-			cells[Vector3i(stair_x, yy, sgz)] = true
-
-	# 5. Guarda da varanda: um parapeito baixo à frente do 2º andar, sobre o portão.
-	for gx in range(T, W - T):
-		cells[Vector3i(gx, slab + 1, T)] = true
-
-	# Instanciar um tijolo real por célula.
-	var bx: float = Config.BRICK_SIZE.x
+	# Um tijolo real por célula.
 	var by: float = Config.BRICK_SIZE.y
-	var bz: float = Config.BRICK_SIZE.z
 	var bricks: Array = []
-	for cell in cells:
-		var gx: int = cell.x
-		var gy: int = cell.y
-		var gz: int = cell.z
-		var local := Vector3(
-			(gx - (W - 1) * 0.5) * bx,
-			(gy + 0.5) * by,
-			facing * (((D - 1) * 0.5) - gz) * bz)
+	for cell in c:
 		var b: Brick = Brick.new()
-		b.position = origin + local
+		b.position = _pos(center, facing, float(cell.x), (float(cell.y) + 0.5) * by, float(cell.z))
 		view.add_child(b)
 		b.setup(view, team, color, true)
 		bricks.append(b)
+
+	# Rampas de colisão pelos bicos dos degraus: as escadas sobem-se a andar.
+	var top: float = 4.0 * by
+	var width: float = 2.0 * Config.BRICK_SIZE.x
+	view.ramp(_pos(center, facing, 7.5, 0.0, 2.5), _pos(center, facing, 7.5, top, 6.5), width)
+	view.ramp(_pos(center, facing, 7.5, 0.0, 16.5), _pos(center, facing, 7.5, top, 12.5), width)
 	return bricks
+
+## Posição no mundo de um ponto da grelha (u, v em células; y em metros).
+static func _pos(center: Vector3, facing: float, u: float, y: float, v: float) -> Vector3:
+	var bx: float = Config.BRICK_SIZE.x
+	var bz: float = Config.BRICK_SIZE.z
+	return center + Vector3((u - (D - 1) * 0.5) * bx * facing, y, (v - (W - 1) * 0.5) * bz)
+
+static func _fill(c: Dictionary, u0: int, u1: int, v0: int, v1: int, y0: int, y1: int) -> void:
+	for u in range(u0, u1 + 1):
+		for v in range(v0, v1 + 1):
+			for y in range(y0, y1 + 1):
+				c[Vector3i(u, y, v)] = true
+
+static func _carve(c: Dictionary, u0: int, u1: int, v0: int, v1: int, y0: int, y1: int) -> void:
+	for u in range(u0, u1 + 1):
+		for v in range(v0, v1 + 1):
+			for y in range(y0, y1 + 1):
+				c.erase(Vector3i(u, y, v))
+
+## Paredes de espessura t à volta do retângulo u0..u1 × v0..v1.
+static func _ring(c: Dictionary, u0: int, u1: int, v0: int, v1: int, y0: int, y1: int, t: int) -> void:
+	for u in range(u0, u1 + 1):
+		for v in range(v0, v1 + 1):
+			if u < u0 + t or u > u1 - t or v < v0 + t or v > v1 - t:
+				for y in range(y0, y1 + 1):
+					c[Vector3i(u, y, v)] = true
+
+## Ameias: tijolos alternados no perímetro, na fiada y.
+static func _battlements(c: Dictionary, u0: int, u1: int, v0: int, v1: int, y: int) -> void:
+	for u in range(u0, u1 + 1):
+		for v in range(v0, v1 + 1):
+			if (u == u0 or u == u1 or v == v0 or v == v1) and (u + v) % 2 == 0:
+				c[Vector3i(u, y, v)] = true
+
+static func _in_tower(u: int, v: int) -> bool:
+	var corner_u: bool = u <= 3 or (u >= 14 and u <= 17)
+	var corner_v: bool = v <= 3 or v >= W - 4
+	var gate_u: bool = u >= 16
+	var gate_v: bool = (v >= 5 and v <= 7) or (v >= 12 and v <= 14)
+	return (corner_u and corner_v) or (gate_u and gate_v)
