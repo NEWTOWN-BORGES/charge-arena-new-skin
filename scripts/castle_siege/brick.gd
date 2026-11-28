@@ -30,8 +30,8 @@ func setup(view: Node3D, p_team: int, color: Color, valid: bool = true) -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
 	Robots.brick(view, _visual, -1, color, false, "")
-	# Ajusta o tijolo do jogo ao passo do castelo (tipo Lego), a ler individualmente.
-	_visual.scale = Vector3.ONE * 1.02
+	# Tijolos encostados uns aos outros, como parede a sério (sem folgas).
+	_visual.scale = Vector3.ONE * 1.2
 	_visual.position.y = -Config.BRICK_SIZE.y * 0.5
 
 ## Tira uma vida. Devolve true se o tijolo foi destruído neste golpe.
