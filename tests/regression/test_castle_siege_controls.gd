@@ -1,7 +1,7 @@
 extends SceneTree
 ## Castle Siege: os controlos de toque, na horizontal — o joystick move para a frente,
 ## empurrado para lá da borda corre, arrastar à direita roda a vista, e os botões SALTAR,
-## AGACHAR, CÂMARA e SAIR fazem o que dizem.
+## AGACHAR, CÂMARA, SAIR, DISPARAR, as abilidades, a ULTIMATE e a LOJA fazem o que dizem.
 const CastleSiege = preload("res://scripts/castle_siege/castle_siege.gd")
 
 var failures := 0
@@ -44,6 +44,7 @@ func button(id: String) -> Vector2:
 
 func run() -> void:
 	cs = CastleSiege.new()
+	cs.open_shop_at_start = false
 	root.add_child(cs)
 	controls = cs.controls
 	player = cs.player
@@ -112,5 +113,61 @@ func run() -> void:
 	touch(6, button("exit"), true)
 	touch(6, button("exit"), false)
 	check(left[0] == 1, "SAIR pede para sair")
+	touch(5, button("camera"), true)
+	touch(5, button("camera"), false)
+	await frames(30)
+
+	# DISPARAR: manter dispara a eito; arrastar o mesmo dedo mexe a mira.
+	var shots: int = player.weapon.shots
+	touch(7, button("fire"), true)
+	check(player.intent.fire_held, "segurar DISPARAR = gatilho carregado")
+	var yaw1: float = player.yaw
+	drag(7, button("fire") + Vector2(-90, 0))
+	await frames(40)
+	check(player.weapon.shots > shots, "DISPARAR dispara")
+	check(player.yaw > yaw1 + 0.1, "arrastar o dedo do DISPARAR mexe a mira")
+	touch(7, button("fire") + Vector2(-90, 0), false)
+	check(not player.intent.fire_held, "largar DISPARAR para de disparar")
+
+	# As abilidades e a ultimate, como no Wild Rift: manter mostra a mira no chão, largar lança,
+	# arrastar até CANCELAR desiste.
+	await frames(4)
+	touch(8, button("ability1"), true)
+	await frames(2)
+	check(cs.aim.id == player.kit.slots[1] and cs.aim._cone.visible, "manter a 2.ª abilidade mostra a mira no chão (o leque)")
+	drag(8, controls._cancel_center())
+	await frames(2)
+	check(cs.aim.cancelling, "levar o dedo a CANCELAR põe a mira a vermelho")
+	touch(8, controls._cancel_center(), false)
+	await frames(3)
+	check(player.kit.cooldown[1] <= 0.0 and cs.aim.id == "", "largar em CANCELAR não lança")
+	touch(8, button("ability1"), true)
+	await frames(2)
+	touch(8, button("ability1"), false)
+	await frames(3)
+	check(player.kit.cooldown[1] > 0.0 and cs.aim.id == "", "largar o botão lança (fica à espera)")
+	player.kit.ult_charge = 0.0
+	touch(8, button("ultimate"), true)
+	touch(8, button("ultimate"), false)
+	await frames(3)
+	check(player.kit.ult_wait <= 0.0 and controls._denied.has("ultimate"), "sem carga, a ULTIMATE abana e não sai")
+	player.kit.ult_charge = 1000.0
+	touch(8, button("ultimate"), true)
+	touch(8, button("ultimate"), false)
+	await frames(3)
+	check(player.kit.ult_wait > 0.0, "carregada, a ULTIMATE sai")
+
+	# LOJA: abre a loja; enquanto aberta, os toques não mexem no robô.
+	touch(9, button("shop"), true)
+	touch(9, button("shop"), false)
+	check(cs.shop.is_open, "LOJA abre a loja")
+	touch(0, base, true)
+	drag(0, base + Vector2(0, -70))
+	await frames(4)
+	check(player.intent.move == Vector2.ZERO, "com a loja aberta, o joystick não mexe")
+	touch(0, base + Vector2(0, -70), false)
+	cs.shop.close()
 	cs.free()
+	for k in 3:
+		await process_frame
 	quit(failures)

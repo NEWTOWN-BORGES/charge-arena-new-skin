@@ -38,6 +38,11 @@ func setup(p_body: Node3D) -> void:
 			_rest[child] = child.transform
 			_parent[child] = body
 
+## O tronco só está na árvore enquanto o robô está desfeito: se sobrar fora dela, vai com o resto.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _torso != null and is_instance_valid(_torso) and _torso.get_parent() == null:
+		_torso.free()
+
 func is_busy() -> bool:
 	return broken or assembling >= 0.0
 

@@ -27,7 +27,7 @@ func run() -> void:
 	check(blue.count() == red.count(), "os dois castelos têm o mesmo número de tijolos")
 	# Em lote: um punhado de blocos por castelo (3 níveis de detalhe + sombra), nenhum nó por tijolo.
 	check(blue.chunk_count() <= 30, "os tijolos vão em blocos")
-	check(blue.get_child_count() == blue.chunk_count() * 4, "só os MultiMesh de cada bloco")
+	check(blue.get_child_count() == blue.chunk_count() * 5, "só os MultiMesh de cada bloco (3 detalhes, sombra e couraça)")
 	var tri: Array = blue.tier_triangles
 	check(tri[0] > tri[1] and tri[1] >= tri[2], "ao longe, tijolos mais leves")
 	check(tri[2] <= 24, "o mais leve é um bloco simples")
@@ -62,4 +62,7 @@ func run() -> void:
 	print("CASTLE SIEGE MAPA OK: ", blue.count(), " + ", red.count(), " tijolos em ", blue.chunk_count(), " + ", red.chunk_count(),
 		" blocos; triângulos por tijolo ", tri, "; mapa em ", cs.world.mesh_count(), " malhas; montado em ", built_ms, " ms")
 	cs.free()
+	# O servidor de som larga os sons que ainda tocavam no frame seguinte.
+	for k in 3:
+		await process_frame
 	quit(failures)

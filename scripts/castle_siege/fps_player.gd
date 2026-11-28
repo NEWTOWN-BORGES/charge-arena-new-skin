@@ -14,6 +14,9 @@ extends CharacterBody3D
 ## Vida: o dano faz o robô estremecer (e a câmara dar um esticão); a zero, o robô desfaz-se em
 ## peças e a câmara mostra os destroços; uns segundos depois renasce na torre de menagem da
 ## base — as peças voam e encaixam — com um escudo curto.
+##
+## Combate: a arma (SiegeWeapon) dispara pela mira da câmara e o rasto sai do cano; o kit
+## (SiegeKit) leva a moeda, as duas abilidades e a ultimate do robô.
 
 const Config = preload("res://scripts/castle_siege/siege_config.gd")
 const Robots = preload("res://scripts/presentation/robots.gd")
@@ -64,6 +67,10 @@ var hit_age: float = 99.0        # há quanto tempo levou o último golpe (s)
 var hit_angle: float = 0.0       # de onde veio (rad, 0 = da frente, + = da direita)
 var hit_from := Vector3.ZERO     # de onde veio o último golpe (mundo)
 var respawn_flash: float = 0.0   # clarão ao renascer (1 → 0)
+var stunned: float = 0.0         # atordoado (s): não anda nem dispara
+var is_local: bool = true        # joga neste ecrã (vê a moeda a subir, ouve-se sem posição)
+var kit                          # moeda, abilidades e ultimate (SiegeKit)
+var weapon                       # o canhão (SiegeWeapon)
 
 var head: Node3D            # olhar para cima/baixo; balanço e afundar
 var rig: Node3D             # inclinação
@@ -77,6 +84,11 @@ var _shape: CapsuleShape3D
 var _collider: CollisionShape3D
 var _vm_pivot: Node3D
 var _vm_barrel: Node3D
+var _vm_muzzle: Node3D
+var _vm_flash: Node3D
+var _recoil := 0.0
+var _recoil_v := 0.0
+var _flash_k := 0.0
 var _wreck
 var _bubble: MeshInstance3D
 var _hurt := Vector2.ZERO
@@ -133,7 +145,7 @@ func setup(view, p_team: int, p_skin: int, team_color: Color) -> void:
 	add_child(_collider)
 	# O robô do jogo, virado para -Z como o jogador.
 	robot = Node3D.new()
-	robot.name = "Robo"
+	robot.name = "Body"   # como nas unidades da arena: os efeitos do jogo procuram "Body/Gun"
 	add_child(robot)
 	Robots.build(view, robot, skin, team_color)
 	gait = Gait.new(robot)
@@ -194,6 +206,43 @@ func horizontal_speed() -> float:
 func forward() -> Vector3:
 	return Basis(Vector3.UP, yaw) * Vector3(0, 0, -1)
 
+## Os olhos (de onde saem os tiros: da câmara, pela mira).
+func eye() -> Vector3:
+	return camera.global_position
+
+## Para onde aponta a mira, com um desvio ao acaso até `spread` radianos.
+func aim_dir(spread: float = 0.0) -> Vector3:
+	var b: Basis = camera.global_transform.basis.orthonormalized()
+	var dir: Vector3 = -b.z
+	if spread > 0.0:
+		var a: float = randf() * TAU
+		var r: float = spread * sqrt(randf())
+		dir = (dir + b.x * cos(a) * r + b.y * sin(a) * r).normalized()
+	return dir
+
+## A boca do cano: a da arma na mão em 1ª pessoa, a do robô em 3ª.
+func muzzle_position() -> Vector3:
+	if viewmodel != null and viewmodel.visible and _vm_muzzle != null:
+		return _vm_muzzle.global_position
+	var flash: Node3D = robot.get_node_or_null("Gun/Flash")
+	return flash.global_position if flash != null else global_position + Vector3(0, 1.3, 0)
+
+## Recuo de um tiro: o cano desliza para trás, a câmara dá um toque para cima e acende o clarão.
+func recoil(strength: float = 1.0) -> void:
+	gait.kick = Config.SHOT_KICK * clampf(strength, 0.5, 1.6)
+	_recoil_v += 1.0 + 0.6 * strength
+	_flash_k = 1.0
+
+## Atordoado: uns segundos sem andar nem disparar.
+func stun(seconds: float) -> void:
+	if alive and shield <= 0.0:
+		stunned = maxf(stunned, seconds)
+
+## Um empurrão (as ondas da singularidade).
+func push(impulse: Vector3) -> void:
+	if alive:
+		velocity += impulse
+
 ## Leva o jogador a um sítio sem mudar o ponto de nascimento.
 func teleport(pos: Vector3, p_yaw: float) -> void:
 	var spawn := _spawn
@@ -221,8 +270,9 @@ func roll_progress() -> float:
 
 # ---------------------------------------------------------------- vida, morte e renascimento
 
-## Leva dano vindo de `from` (um ponto no mundo). A zero, o robô é destruído.
-func take_damage(amount: float, from: Vector3 = Vector3.INF) -> void:
+## Leva dano vindo de `from` (um ponto no mundo), de `attacker` (que ganha o abate). A zero, o
+## robô é destruído.
+func take_damage(amount: float, from: Vector3 = Vector3.INF, attacker = null) -> void:
 	if not alive or shield > 0.0 or amount <= 0.0:
 		return
 	health = maxf(health - amount, 0.0)
@@ -240,6 +290,8 @@ func take_damage(amount: float, from: Vector3 = Vector3.INF) -> void:
 	damaged.emit(amount, source)
 	if health <= 0.0:
 		die(source)
+		if attacker != null and attacker != self and attacker.get("kit") != null:
+			attacker.kit.credit_kill()
 
 func heal(amount: float) -> void:
 	if alive:
@@ -252,6 +304,7 @@ func die(from: Vector3 = Vector3.INF) -> void:
 	alive = false
 	deaths += 1
 	health = 0.0
+	stunned = 0.0
 	respawn_left = Config.RESPAWN_TIME
 	sliding = false
 	mantling = false
@@ -302,6 +355,10 @@ func _physics_process(dt: float) -> void:
 		intent.take_crouch()
 		return
 	shield = maxf(shield - dt, 0.0)
+	if stunned > 0.0:
+		stunned = maxf(stunned - dt, 0.0)
+		intent.take_jump()
+		intent.take_crouch()
 	_buffer = Config.JUMP_BUFFER if intent.take_jump() else _buffer - dt
 	if mantling:
 		_mantle_step(dt)
@@ -310,7 +367,7 @@ func _physics_process(dt: float) -> void:
 	_coyote = Config.COYOTE_TIME if on_floor else _coyote - dt
 	staggered = maxf(staggered - dt, 0.0)
 
-	var input: Vector2 = intent.move.limit_length(1.0)
+	var input: Vector2 = Vector2.ZERO if stunned > 0.0 else intent.move.limit_length(1.0)
 	var wish: Vector3 = Basis(Vector3.UP, yaw) * Vector3(input.x, 0.0, -input.y)
 	var hv := Vector3(velocity.x, 0.0, velocity.z)
 	var speed: float = hv.length()
@@ -559,6 +616,16 @@ func _process(dt: float) -> void:
 	var sdt: float = minf(dt, 0.05)
 	_hurt_v += (-_hurt * 220.0 - _hurt_v * 24.0) * sdt
 	_hurt += _hurt_v * sdt
+	# Recuo: a câmara dá um toque para cima e volta; o cano volta ao sítio; o clarão apaga-se.
+	_recoil_v += (-_recoil * 260.0 - _recoil_v * 26.0) * sdt
+	_recoil += _recoil_v * sdt
+	gait.kick = lerpf(float(gait.kick), 0.0, minf(dt * 16.0, 1.0))
+	_flash_k = move_toward(_flash_k, 0.0, dt * 14.0)
+	var robot_flash: Node3D = robot.get_node_or_null("Gun/Flash")
+	if robot_flash != null:
+		robot_flash.scale = Vector3.ONE * maxf(0.01, 0.42 * _flash_k)
+	if _vm_flash != null:
+		_vm_flash.scale = Vector3.ONE * maxf(0.001, 0.55 * _flash_k)
 	# Escudo ao renascer: uma bolha na cor da equipa, a pulsar, que se apaga no fim.
 	_bubble.visible = shield > 0.0 and alive and _tp > 0.35
 	if _bubble.visible:
@@ -611,7 +678,7 @@ func _process(dt: float) -> void:
 	if tumble >= 0.0:
 		dip -= 1.25 * sin(PI * tumble)
 	_dip = lerpf(_dip, dip, minf(dt * 20.0, 1.0))
-	head.rotation.x = pitch + _dip + _hurt.y * 0.1
+	head.rotation.x = pitch + _dip + _hurt.y * 0.1 + _recoil * 0.012
 	# Inclinação para o lado a que se anda (e mais a deslizar).
 	_slide_pose = lerpf(_slide_pose, 1.0 if sliding else 0.0, minf(dt * 10.0, 1.0))
 	var tilt: float = -local.x / Config.RUN_SPEED * deg_to_rad(2.4) + _slide_pose * deg_to_rad(3.5)
@@ -703,6 +770,14 @@ func _build_viewmodel() -> void:
 		return
 	# A traseira do cano (onde entra no antebraço) fica na âncora.
 	var anchor := Vector3(box.get_center().x, box.get_center().y, box.end.z)
+	# A boca do cano (de onde sai o rasto dos tiros) e o clarão.
+	_vm_muzzle = Node3D.new()
+	_vm_muzzle.name = "Boca"
+	_vm_muzzle.position = Vector3(box.get_center().x, box.get_center().y, box.position.z) - anchor
+	_vm_barrel.add_child(_vm_muzzle)
+	_vm_flash = _view_sphere(Color("fff1c7"))
+	_vm_flash.name = "Clarao"
+	_vm_muzzle.add_child(_vm_flash)
 	for item in barrel:
 		var mi := MeshInstance3D.new()
 		mi.mesh = (item[0] as MeshInstance3D).mesh
@@ -750,6 +825,22 @@ static func _clip(mesh: Mesh, xform: Transform3D, region: AABB, anchor: Vector3)
 			st.add_vertex(xform * verts[vi] - anchor)
 		kept += 1
 	return st.commit() if kept > 0 else null
+
+func _view_sphere(color: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.5
+	sphere.height = 1.0
+	sphere.radial_segments = 10
+	sphere.rings = 5
+	mi.mesh = sphere
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = color
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.scale = Vector3.ONE * 0.001
+	return mi
 
 func _make_bubble(color: Color) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()

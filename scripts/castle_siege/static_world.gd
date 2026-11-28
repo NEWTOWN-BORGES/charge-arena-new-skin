@@ -15,6 +15,7 @@ func _init() -> void:
 	body = StaticBody3D.new()
 	body.name = "Colisao"
 	body.set_meta("is_map", true)
+	body.collision_layer = 1 | 4   # 4: só o mapa (para os raios que atravessam tijolos)
 	add_child(body)
 
 ## Bloco com centro `pos`; `solid` = com colisão (os caminhos pintados no chão não têm).

@@ -50,6 +50,13 @@ const MAX_HEALTH := 100.0
 const RESPAWN_TIME := 4.0           # destruído → renasce na torre de menagem
 const SPAWN_SHIELD := 2.0           # ao renascer, protegido durante uns segundos
 const LOW_HEALTH := 0.3             # abaixo disto o ecrã pulsa a vermelho
+# Arma: o canhão do robô, tiro a tiro (manter carregado dispara a eito).
+const SHOT_INTERVAL := 0.25         # 4 tiros por segundo
+const SHOT_RANGE := 55.0            # alcance: para chegar ao castelo inimigo é preciso ir ao meio do campo
+const SHOT_DAMAGE := 12.0           # dano a um robô por tiro
+const SHOT_SPREAD := 0.004          # desvio parado (rad); a correr e no ar abre até…
+const SHOT_SPREAD_MOVING := 0.03
+const SHOT_KICK := 0.12             # recuo: o cano desliza para trás (m)
 const FOV := 100.0                  # horizontal: o mesmo campo de visão em qualquer ecrã
 const FOV_RUN := 108.0
 const FOV_SLIDE := 112.0

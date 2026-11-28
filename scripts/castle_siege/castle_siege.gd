@@ -14,6 +14,14 @@ const StaticWorld = preload("res://scripts/castle_siege/static_world.gd")
 const FpsPlayer = preload("res://scripts/castle_siege/fps_player.gd")
 const SiegeControls = preload("res://scripts/castle_siege/siege_controls.gd")
 const SiegeFx = preload("res://scripts/castle_siege/siege_fx.gd")
+const SiegeAudio = preload("res://scripts/castle_siege/siege_audio.gd")
+const SiegeCombat = preload("res://scripts/castle_siege/siege_combat.gd")
+const SiegeAbilities = preload("res://scripts/castle_siege/siege_abilities.gd")
+const SiegeKit = preload("res://scripts/castle_siege/siege_kit.gd")
+const SiegeWeapon = preload("res://scripts/castle_siege/siege_weapon.gd")
+const SiegeShop = preload("res://scripts/castle_siege/siege_shop.gd")
+const SiegeGameFx = preload("res://scripts/castle_siege/siege_game_fx.gd")
+const SiegeAim = preload("res://scripts/castle_siege/siege_aim.gd")
 const Skins = preload("res://scripts/progression/skins.gd")
 
 const CASTLE_X := 47.0   # centro de cada castelo: azul em -X, vermelho em +X
@@ -30,11 +38,20 @@ var castles: Dictionary = {}
 var player: FpsPlayer
 var controls: SiegeControls
 var fx: SiegeFx
+var audio: SiegeAudio
+var gfx: SiegeGameFx                 # os efeitos do jogo (o mesmo desenho do modo principal)
+var aim: SiegeAim                    # a mira das abilidades no chão (círculo, linha, leque)
+var combat: SiegeCombat
+var abilities: SiegeAbilities
+var shop: SiegeShop
+var brick_tiers: Dictionary = {}     # os níveis de detalhe dos tijolos de cada cor (feitos uma vez)
+var open_shop_at_start := true       # a loja abre ao nascer na base (para comprar antes de sair)
 var _tex_cache: Dictionary = {}
 var _mat_cache: Dictionary = {}
 var _sphere_mesh: SphereMesh
 var _leaving := false
 var _quit_on_back := true
+var _brick_sound := 0
 
 func _ready() -> void:
 	# O "voltar" do Android regressa ao menu (não fecha o jogo); repõe-se ao sair do modo.
@@ -51,16 +68,67 @@ func _ready() -> void:
 	fx = SiegeFx.new()
 	fx.name = "Efeitos"
 	add_child(fx)
+	audio = SiegeAudio.new()
+	audio.name = "Sons"
+	add_child(audio)
+	gfx = SiegeGameFx.new()
+	add_child(gfx)
+	gfx.setup_siege([], null)
+	combat = SiegeCombat.new()
+	combat.setup(self, gfx, audio)
+	add_child(combat)
+	abilities = SiegeAbilities.new()
+	abilities.setup(self, combat)
+	add_child(abilities)
 	for team in castles:
-		var field = castles[team]
-		field.brick_hit.connect(func(_i: int, pos: Vector3, _left: int) -> void: fx.brick_hit(pos, field.color))
-		field.brick_broken.connect(func(_i: int, pos: Vector3) -> void: fx.brick_break(pos, field.color))
+		watch_field(castles[team])
+		combat.fields.append(castles[team])
 	_spawn_player()
+	gfx.set_robots([player])
+	gfx.camera = player.camera
+	aim = SiegeAim.new()
+	aim.setup(player, abilities)
+	add_child(aim)
+	shop = SiegeShop.new()
+	shop.setup(player)
+	add_child(shop)
 	controls = SiegeControls.new()
 	controls.name = "Controlos"
 	controls.setup(player)
+	controls.shop = shop
+	controls.aim = aim
 	controls.exit_requested.connect(leave)
 	add_child(controls)
+	abilities.notice.connect(func(caster, text: String) -> void:
+		if caster == player:
+			controls.toast(text))
+	if open_shop_at_start:
+		shop.open(true)
+
+## Efeitos e sons de um castelo, como no jogo: o clarão na face a cada golpe; o clarão branco e
+## o anel no chão quando um tijolo se parte.
+func watch_field(field) -> void:
+	field.brick_hit.connect(func(i: int, pos: Vector3, _left: int) -> void:
+		gfx.brick_hit(pos, Vector3.ZERO, field.color)
+		_brick_audio("hit_%d" % (i % 3), pos))
+	field.brick_broken.connect(func(i: int, pos: Vector3) -> void:
+		gfx.brick_break(pos, Vector3.ZERO, field.color)
+		_brick_audio("break_%d" % (i % 3), pos))
+
+## Os abanões dos efeitos do jogo chegam à câmara de quem joga.
+func _process(dt: float) -> void:
+	if player != null and gfx != null:
+		var shake: Vector3 = gfx.camera_shake(dt)
+		player.camera.h_offset = shake.x
+		player.camera.v_offset = shake.y
+
+## Muitos tijolos de uma vez (uma explosão) soam como um só estrondo, não como cem.
+func _brick_audio(sound: String, pos: Vector3) -> void:
+	var now: int = Time.get_ticks_msec()
+	if now - _brick_sound < 45:
+		return
+	_brick_sound = now
+	audio.play_at(sound, pos, -3.0, randf_range(0.93, 1.07))
 
 func _spawn_player() -> void:
 	var skins := Skins.new()
@@ -68,6 +136,14 @@ func _spawn_player() -> void:
 	player = FpsPlayer.new()
 	add_child(player)
 	player.setup(self, Config.TEAM_BLUE, int(skins.selected), Config.COLOR_BLUE)
+	# O kit (moeda, abilidades e a ultimate do robô) e o canhão.
+	player.kit = SiegeKit.new()
+	player.kit.setup(player, abilities, int(skins.selected))
+	player.add_child(player.kit)
+	player.weapon = SiegeWeapon.new()
+	player.weapon.setup(player, combat)
+	player.add_child(player.weapon)
+	combat.robots.append(player)
 	# Nasce na torre de menagem azul, virado para a porta (o campo fica em +X).
 	player.spawn_at(Fortress.spawn_point(Vector3(-CASTLE_X, 0, 0), 1.0), -PI * 0.5)
 	player.stepped.connect(fx.step_dust)

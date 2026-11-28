@@ -17,16 +17,38 @@ const VISUAL_FILL := 0.97          # 3% de junta entre tijolos vizinhos
 const HIDDEN_SCALE := 0.0001       # um tijolo partido encolhe até desaparecer
 const LOD_MARGIN := 1.0            # histerese ao trocar de nível de detalhe
 const SHADOW_SHRINK := 0.94        # a sombra vem de um bloco por dentro do tijolo
-const TIER_NAMES := ["perto", "meio", "longe", "sombra"]
+const TIER_NAMES := ["perto", "meio", "longe", "sombra", "couraca"]
+const ARMOR_GROW := 1.06           # o cristal da couraça envolve o tijolo por fora
+const ARMOR_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_back;
+uniform vec4 tint : source_color = vec4(1.0, 0.78, 0.1, 1.0);
+uniform float strength = 1.0;
+varying vec3 world;
+void vertex() { world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.6);
+	float glint = 0.5 + 0.5 * sin((world.x + world.y * 1.7 + world.z * 0.6) * 2.2 + TIME * 5.0);
+	ALBEDO = tint.rgb * (0.16 + rim * 0.95 + glint * glint * 0.22) * strength;
+}
+"""
 
 signal brick_hit(index: int, position: Vector3, lives_left: int)
 signal brick_broken(index: int, position: Vector3)
+signal brick_restored(index: int, position: Vector3)
 
 var team: int = 0
 var color := Color.WHITE
 var positions := PackedVector3Array()   # centro de cada tijolo (mundo)
 var lives := PackedInt32Array()
 var alive_count: int = 0
+var center := Vector3.ZERO              # meio do castelo
+var front := Vector3.RIGHT              # para onde o castelo olha (o campo)
+var gate := Vector3.ZERO                # o portão (as reconstruções começam por aqui)
+var rewards := true                     # partir estes tijolos dá moeda (as muralhas temporárias não)
+var armor_left: float = 0.0             # couraça: segundos que faltam
+var brick_mesh: Mesh                    # o tijolo do jogo (para os que voam na pilhagem)
+var brick_material: Material
 ## Triângulos de cada nível de detalhe (perto, meio, longe), para testes e diagnóstico.
 var tier_triangles: Array = []
 
@@ -40,6 +62,9 @@ var _body_chunk: Dictionary = {}        # RID do corpo → bloco
 var _shape := RID()
 var _scale := Vector3.ONE
 var _lift := 0.0
+var _chunk_armor: Array = []            # bloco → MultiMeshInstance3D da couraça
+var _armor_material: ShaderMaterial
+var _front_reach := 0.0                 # até onde vai a frente do castelo, a partir do meio
 
 ## Junta um tijolo (centro no mundo) ao grupo de desenho/colisão `group`.
 func add_brick(pos: Vector3, group: Vector2i) -> int:
@@ -64,8 +89,22 @@ func build(view, p_team: int, p_color: Color) -> void:
 	set_meta("is_brick_field", true)
 	set_meta("team", team)
 	alive_count = positions.size()
-	var tiers: Array = _tiers(view, color)
+	# Os níveis de detalhe de cada cor fazem-se uma vez por partida (as muralhas levantadas
+	# a meio do jogo reaproveitam os do castelo).
+	var key: String = color.to_html()
+	var cache = view.get("brick_tiers")
+	var tiers: Array
+	if cache is Dictionary and (cache as Dictionary).has(key):
+		tiers = cache[key]
+	else:
+		tiers = _tiers(view, color)
+		if cache is Dictionary:
+			cache[key] = tiers
 	var material: Material = tiers[3]
+	brick_mesh = tiers[0]
+	brick_material = material
+	for i in positions.size():
+		_front_reach = maxf(_front_reach, (positions[i] - center).dot(front))
 	tier_triangles = [_triangles(tiers[0]), _triangles(tiers[1]), _triangles(tiers[2])]
 	# A malha do tijolo tem a base em y=0: escala para encher a célula, descida meia célula.
 	var size: Vector3 = (tiers[0] as Mesh).get_aabb().size
@@ -74,26 +113,35 @@ func build(view, p_team: int, p_color: Color) -> void:
 	_lift = -fill.y * 0.5
 	_group_chunks()
 	# Perto, meio e longe só se veem (cada um à sua distância); a sombra só faz sombra.
-	var ranges := [[0.0, Config.BRICK_LOD_NEAR], [Config.BRICK_LOD_NEAR, Config.BRICK_LOD_FAR], [Config.BRICK_LOD_FAR, 0.0], [0.0, 0.0]]
-	var meshes := [tiers[0], tiers[1], tiers[2], tiers[2]]
+	var ranges := [[0.0, Config.BRICK_LOD_NEAR], [Config.BRICK_LOD_NEAR, Config.BRICK_LOD_FAR], [Config.BRICK_LOD_FAR, 0.0], [0.0, 0.0], [0.0, 0.0]]
+	var meshes := [tiers[2], tiers[2], tiers[2], tiers[2], tiers[2]]
+	meshes[0] = tiers[0]
+	meshes[1] = tiers[1]
+	var armor_shader := Shader.new()
+	armor_shader.code = ARMOR_SHADER
+	_armor_material = ShaderMaterial.new()
+	_armor_material.shader = armor_shader
 	_shape = PhysicsServer3D.box_shape_create()
 	PhysicsServer3D.shape_set_data(_shape, Config.BRICK_SIZE * 0.5)
 	var space: RID = get_world_3d().space
 	for c in _chunk_bricks.size():
 		var bricks: PackedInt32Array = _chunk_bricks[c]
 		var tier_meshes: Array = []
-		for t in 4:
+		for t in 5:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.mesh = meshes[t]
 			mm.instance_count = bricks.size()
 			for s in bricks.size():
-				mm.set_instance_transform(s, _xform(bricks[s], SHADOW_SHRINK if t == 3 else 1.0))
+				mm.set_instance_transform(s, _xform(bricks[s], _tier_scale(t)))
 			var node := MultiMeshInstance3D.new()
 			node.name = "Bloco%d_%s" % [c, TIER_NAMES[t]]
 			node.multimesh = mm
-			node.material_override = material
+			node.material_override = _armor_material if t == 4 else material
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if t == 3 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if t == 4:
+				node.visible = false
+				_chunk_armor.append(node)
 			node.visibility_range_begin = ranges[t][0]
 			node.visibility_range_end = ranges[t][1]
 			node.visibility_range_begin_margin = LOD_MARGIN
@@ -112,18 +160,128 @@ func build(view, p_team: int, p_color: Color) -> void:
 
 ## Um golpe no tijolo `index`. Devolve true se o partiu.
 func hit(index: int, amount: int = 1) -> bool:
-	if not is_alive(index):
-		return false
-	lives[index] = maxi(lives[index] - amount, 0)
+	hit_levels(index, amount)
+	return not is_alive(index)
+
+## Tira até `amount` níveis ao tijolo e devolve quantos tirou (cada nível vale moeda).
+## kind: "shot" (tiro normal), "power" (abilidade) ou "ultimate". Com a couraça, o tiro normal
+## não parte nada e as abilidades e ultimates tiram um nível a menos.
+func hit_levels(index: int, amount: int = 1, kind: String = "shot") -> int:
+	if not is_alive(index) or amount <= 0:
+		return 0
+	var damage: int = amount
+	if armor_left > 0.0:
+		damage = 0 if kind == "shot" else amount - 1
+		if damage <= 0:
+			brick_hit.emit(index, positions[index], lives[index])
+			return 0
+	var before: int = lives[index]
+	lives[index] = maxi(before - damage, 0)
 	_refresh(index)
 	if lives[index] == 0:
 		alive_count -= 1
 		if _chunk_body.size() > _chunk_of[index]:
 			PhysicsServer3D.body_set_shape_disabled(_chunk_body[_chunk_of[index]], _slot_of[index], true)
 		brick_broken.emit(index, positions[index])
-		return true
-	brick_hit.emit(index, positions[index], lives[index])
-	return false
+	else:
+		brick_hit.emit(index, positions[index], lives[index])
+	return before - lives[index]
+
+## Repara um tijolo de pé (não levanta os partidos). Devolve as vidas que ganhou.
+func heal(index: int, amount: int = 1) -> int:
+	if not is_alive(index) or lives[index] >= Config.BRICK_LIVES:
+		return 0
+	var before: int = lives[index]
+	lives[index] = mini(before + amount, Config.BRICK_LIVES)
+	_refresh(index)
+	return lives[index] - before
+
+## Volta a pôr de pé um tijolo partido, inteiro.
+func rebuild(index: int) -> bool:
+	if index < 0 or index >= lives.size() or lives[index] > 0:
+		return false
+	lives[index] = Config.BRICK_LIVES
+	alive_count += 1
+	_refresh(index)
+	if _chunk_body.size() > _chunk_of[index]:
+		PhysicsServer3D.body_set_shape_disabled(_chunk_body[_chunk_of[index]], _slot_of[index], false)
+	brick_restored.emit(index, positions[index])
+	return true
+
+## Couraça de cristal: durante `seconds`, envolve todos os tijolos de pé.
+func set_armor(seconds: float) -> void:
+	armor_left = maxf(armor_left, seconds)
+	_show_armor(true)
+
+func _process(dt: float) -> void:
+	if armor_left > 0.0:
+		armor_left = maxf(armor_left - dt, 0.0)
+		var fade: float = clampf(armor_left / 0.6, 0.0, 1.0)
+		if _armor_material != null:
+			_armor_material.set_shader_parameter("strength", fade * (0.85 + 0.15 * sin(float(Time.get_ticks_msec()) * 0.012)))
+		if armor_left <= 0.0:
+			_show_armor(false)
+
+func _show_armor(on: bool) -> void:
+	for c in _chunk_armor.size():
+		(_chunk_armor[c] as MultiMeshInstance3D).visible = on
+
+## Liga ou desliga a colisão de todos os tijolos (a muralha levantada, ao voltar à terra).
+func set_collision(on: bool) -> void:
+	for c in _chunk_body.size():
+		var bricks: PackedInt32Array = _chunk_bricks[c]
+		for s in bricks.size():
+			PhysicsServer3D.body_set_shape_disabled(_chunk_body[c], s, not on or lives[bricks[s]] <= 0)
+
+## O ponto mais à frente do castelo (a frente das torres do portão), ao nível do chão.
+func front_point() -> Vector3:
+	return Vector3(center.x, 0.0, center.z) + front * _front_reach
+
+## Quanto à frente do castelo está o tijolo: 0 = fundo, 1 = frente (onde bate o campo).
+func depth(index: int) -> float:
+	var along: float = (positions[index] - center).dot(front)
+	return clampf(along / 17.5 + 0.5, 0.0, 1.0)
+
+## Tijolos de pé a menos de `radius` de `point`.
+func alive_within(point: Vector3, radius: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var r2: float = radius * radius
+	for i in positions.size():
+		if lives[i] > 0 and positions[i].distance_squared_to(point) <= r2:
+			out.append(i)
+	return out
+
+## Tijolos de pé a menos de `radius` do segmento que parte de `from` na direção `dir`,
+## por ordem de distância ao longo dele.
+func alive_along(from: Vector3, dir: Vector3, length: float, radius: float) -> PackedInt32Array:
+	var found: Array = []
+	var r2: float = radius * radius
+	for i in positions.size():
+		if lives[i] <= 0:
+			continue
+		var rel: Vector3 = positions[i] - from
+		var t: float = rel.dot(dir)
+		if t < 0.0 or t > length:
+			continue
+		if (rel - dir * t).length_squared() <= r2:
+			found.append(Vector2(t, i))
+	found.sort()
+	var out := PackedInt32Array()
+	for f in found:
+		out.append(int(f.y))
+	return out
+
+## O tijolo de pé mais perto de `point` (ou -1).
+func nearest_alive(point: Vector3, max_distance: float = INF) -> int:
+	var best := -1
+	var best_d: float = max_distance * max_distance if max_distance < INF else INF
+	for i in positions.size():
+		if lives[i] > 0:
+			var d: float = positions[i].distance_squared_to(point)
+			if d < best_d:
+				best_d = d
+				best = i
+	return best
 
 ## O tijolo atingido por um raio (o resultado de intersect_ray), ou -1.
 func brick_from_hit(result: Dictionary) -> int:
@@ -159,7 +317,10 @@ func _refresh(index: int) -> void:
 		return
 	var tier_meshes: Array = _chunk_meshes[_chunk_of[index]]
 	for t in tier_meshes.size():
-		(tier_meshes[t] as MultiMesh).set_instance_transform(_slot_of[index], _xform(index, SHADOW_SHRINK if t == 3 else 1.0))
+		(tier_meshes[t] as MultiMesh).set_instance_transform(_slot_of[index], _xform(index, _tier_scale(t)))
+
+static func _tier_scale(t: int) -> float:
+	return SHADOW_SHRINK if t == 3 else (ARMOR_GROW if t == 4 else 1.0)
 
 func _group_chunks() -> void:
 	var keys: Dictionary = {}

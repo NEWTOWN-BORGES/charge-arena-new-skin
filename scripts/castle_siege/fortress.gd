@@ -68,6 +68,9 @@ static func build(view, team: int, center: Vector3, facing: float, color: Color)
 	for cell in c:
 		var group := Vector2i(cell.x / Config.BRICK_CHUNK, cell.z / Config.BRICK_CHUNK)
 		field.add_brick(_pos(center, facing, float(cell.x), (float(cell.y) + 0.5) * by, float(cell.z)), group)
+	field.center = center
+	field.front = Vector3(facing, 0, 0)
+	field.gate = gate_point(center, facing)
 	field.build(view, team, color)
 
 	# Rampas de colisão pelos bicos dos degraus: as escadas sobem-se a andar.
@@ -76,6 +79,10 @@ static func build(view, team: int, center: Vector3, facing: float, color: Color)
 	view.ramp(_pos(center, facing, 7.5, 0.0, 2.5), _pos(center, facing, 7.5, top, 6.5), width)
 	view.ramp(_pos(center, facing, 7.5, 0.0, 16.5), _pos(center, facing, 7.5, top, 12.5), width)
 	return field
+
+## O portão (à frente, ao meio): as reconstruções começam por aqui.
+static func gate_point(center: Vector3, facing: float) -> Vector3:
+	return _pos(center, facing, 17.0, 0.0, 9.5)
 
 ## Onde a equipa nasce: no meio da torre de menagem, no rés-do-chão.
 static func spawn_point(center: Vector3, facing: float) -> Vector3:
