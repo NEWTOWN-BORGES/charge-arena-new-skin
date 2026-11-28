@@ -216,19 +216,84 @@ func _draw_panel() -> void:
 		return
 	var s: Vector2 = panel.size
 	var centre: Vector2 = s * 0.5
-	_speed_lines(centre, s)
-	if not bool(player.third_person):
-		_crosshair(centre)
-	if touch_mode:
+	var alive: bool = bool(player.alive)
+	if alive:
+		_speed_lines(centre, s)
+		if not bool(player.third_person):
+			_crosshair(centre)
+	_life_overlays(s)
+	if touch_mode and alive:
 		_stick()
 	for b in _buttons:
-		if touch_mode or b.id in ["exit", "camera"]:
+		if (touch_mode and alive) or b.id in ["exit", "camera"]:
 			_button(b)
+	if alive:
+		_health_bar(s)
+	else:
+		_death_overlay(s)
+	if float(player.respawn_flash) > 0.0:
+		panel.draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 1, 0.85 * float(player.respawn_flash)))
 	if not touch_mode and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		var hint := "CLICA PARA JOGAR  ·  WASD mover  ·  SHIFT correr  ·  ESPAÇO saltar  ·  C agachar (a correr: deslizar)  ·  V câmara  ·  ESC soltar o rato"
 		var w: float = _font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		panel.draw_rect(Rect2(centre.x - w * 0.5 - 16, s.y - 58, w + 32, 34), Color(0.03, 0.04, 0.08, 0.6))
 		panel.draw_string(_font, Vector2(centre.x - w * 0.5, s.y - 35), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
+
+## Dano: um clarão vermelho nas margens a cada golpe, a pulsar com pouca vida, e um arco à volta
+## da mira a apontar de onde veio o tiro; ao renascer, as margens ficam azuis enquanto protegido.
+func _life_overlays(s: Vector2) -> void:
+	var age: float = float(player.hit_age)
+	var frac: float = float(player.health) / Config.MAX_HEALTH
+	var a: float = clampf(1.0 - age / 0.6, 0.0, 1.0) * 0.55
+	if bool(player.alive) and frac < Config.LOW_HEALTH:
+		a = maxf(a, 0.1 + (0.18 + 0.14 * sin(_clock * 6.0)) * (1.0 - frac / Config.LOW_HEALTH))
+	if a > 0.01:
+		_vignette(s, Color(0.85, 0.05, 0.08, a))
+	if bool(player.alive) and float(player.shield) > 0.0:
+		_vignette(s, Color(0.2, 0.85, 1.0, 0.22 * clampf(float(player.shield) / 0.5, 0.0, 1.0)))
+	if age < 1.3 and bool(player.alive):
+		var rel: Vector3 = player.global_transform.basis.transposed() * (player.hit_from - player.global_position)
+		var ang: float = atan2(rel.x, -rel.z) - PI * 0.5
+		var fade: float = clampf(1.0 - age / 1.3, 0.0, 1.0)
+		panel.draw_arc(s * 0.5, 120.0, ang - 0.38, ang + 0.38, 24, Color(0.05, 0.0, 0.0, 0.5 * fade), 13.0, true)
+		panel.draw_arc(s * 0.5, 120.0, ang - 0.38, ang + 0.38, 24, Color(1.0, 0.18, 0.14, 0.9 * fade), 8.0, true)
+
+func _vignette(s: Vector2, col: Color) -> void:
+	var w: float = minf(s.x, s.y) * 0.22
+	var clear := Color(col, 0.0)
+	panel.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(s.x, 0), Vector2(s.x - w, w), Vector2(w, w)]), PackedColorArray([col, col, clear, clear]))
+	panel.draw_polygon(PackedVector2Array([Vector2(0, s.y), Vector2(w, s.y - w), Vector2(s.x - w, s.y - w), Vector2(s.x, s.y)]), PackedColorArray([col, clear, clear, col]))
+	panel.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, w), Vector2(w, s.y - w), Vector2(0, s.y)]), PackedColorArray([col, clear, clear, col]))
+	panel.draw_polygon(PackedVector2Array([Vector2(s.x, 0), Vector2(s.x, s.y), Vector2(s.x - w, s.y - w), Vector2(s.x - w, w)]), PackedColorArray([col, col, clear, clear]))
+
+## A vida, em baixo ao centro: verde, amarela e vermelha conforme baixa.
+func _health_bar(s: Vector2) -> void:
+	var w := 300.0
+	var h := 16.0
+	var at := Vector2(s.x * 0.5 - w * 0.5, s.y - 44.0)
+	var frac: float = clampf(float(player.health) / Config.MAX_HEALTH, 0.0, 1.0)
+	var col: Color = Color("4ade80").lerp(Color("ffcf4a"), clampf((0.7 - frac) / 0.4, 0.0, 1.0)).lerp(Color("ff3b3b"), clampf((0.35 - frac) / 0.25, 0.0, 1.0))
+	panel.draw_rect(Rect2(at - Vector2(3, 3), Vector2(w + 6, h + 6)), Color(0.03, 0.04, 0.08, 0.62))
+	if frac > 0.0:
+		panel.draw_rect(Rect2(at, Vector2(w * frac, h)), col)
+	var cross: Vector2 = at + Vector2(-18, h * 0.5)
+	panel.draw_rect(Rect2(cross - Vector2(7, 2.5), Vector2(14, 5)), col)
+	panel.draw_rect(Rect2(cross - Vector2(2.5, 7), Vector2(5, 14)), col)
+	_label(at + Vector2(w * 0.5, h * 0.5 + 1.0), "%d" % ceili(float(player.health)), 14, Color.WHITE)
+	if float(player.shield) > 0.0:
+		_label(at + Vector2(w * 0.5, -14.0), "PROTEGIDO", 13, Color(0.5, 0.92, 1.0))
+
+## Destruído: o ecrã escurece a vermelho, e conta o tempo até renascer na base.
+func _death_overlay(s: Vector2) -> void:
+	panel.draw_rect(Rect2(Vector2.ZERO, s), Color(0.25, 0.0, 0.02, 0.38))
+	var title := "DESTRUÍDO"
+	var size := 64
+	var w: float = _font_title.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var at := Vector2(s.x * 0.5 - w * 0.5, s.y * 0.42)
+	panel.draw_string_outline(_font_title, at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 12, Color(0.06, 0.02, 0.04))
+	panel.draw_string(_font_title, at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color("ff5a5a"))
+	var secs: int = ceili(maxf(float(player.respawn_left), 0.0))
+	_label(Vector2(s.x * 0.5, s.y * 0.42 + 46.0), "Renasces na base em %d" % secs, 22, Color.WHITE)
 
 ## A mira: quatro traços que se afastam ao mover-se e no ar.
 func _crosshair(c: Vector2) -> void:

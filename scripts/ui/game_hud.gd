@@ -796,7 +796,8 @@ func animate_viewer(dt: float) -> void:
 	viewer_fire_timer -= dt
 	if viewer_fire_timer <= 0:
 		viewer_fire_timer = 1.6
-		gun.position.z = 0.13
+		# The barrel slides back into its housing (Robots.carry_gun).
+		gun.set_meta("kick", 0.13)
 		flash.scale = Vector3.ONE * 0.34
 		spawn_viewer_shot(flash.global_position, -body.global_transform.basis.z)
 		if viewer_sound_pending:
@@ -804,7 +805,9 @@ func animate_viewer(dt: float) -> void:
 			viewer_sound_pending = false
 			viewer_audio.stream = load(Skins.SHOT_SOUND % Skins.base_of(viewer_skin))
 			viewer_audio.play()
-	gun.position.z = lerpf(gun.position.z, 0, minf(dt * 18, 1))
+	gun.set_meta("kick", lerpf(float(gun.get_meta("kick", 0.0)), 0.0, minf(dt * 18, 1)))
+	# The arms breathe with the gun in the forearm: the barrel goes where they go.
+	Robots.carry_gun(body)
 	flash.scale = flash.scale.lerp(Vector3.ONE * 0.001, minf(dt * 22, 1))
 	var shot_color: Color = viewer_palette().shot
 	for shot in viewer_shots.duplicate():

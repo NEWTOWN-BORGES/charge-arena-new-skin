@@ -2,11 +2,14 @@ extends RefCounted
 ## Locomoção dos robôs do jogo no Castle Siege: parado (o peso a passar de um pé para o outro),
 ## rodar no lugar com passinhos, andar e correr em qualquer direção (frente, trás e de lado)
 ## inclinando-se nas curvas, agachar, deslizar, saltar, cair, aterrar (leve ou pesado),
-## cambalhota e escalar bordas. Mexe só nas juntas que o Robots.build cria: Head, Arm,
-## LegL/LegR (com Knee) e Gun. Os pés de apoio ficam no chão: ao dobrar os joelhos o corpo
-## desce o que as pernas encolhem.
+## cambalhota, escalar bordas e estremecer ao levar dano. Mexe só nas juntas que o
+## Robots.build cria: Head, Arm (os dois braços — o da arma tem a caixa do antebraço onde vai o
+## cano), LegL/LegR (com Knee) e Gun. O cano nunca roda sozinho: vai com os braços
+## (Robots.carry_gun) e só desliza para trás no recuo. Os pés de apoio ficam no chão: ao dobrar
+## os joelhos o corpo desce o que as pernas encolhem.
 
 const Config = preload("res://scripts/castle_siege/siege_config.gd")
+const Robots = preload("res://scripts/presentation/robots.gd")
 
 var body: Node3D
 var phase: float = 0.0      # ciclo da passada (2 passos por volta)
@@ -15,6 +18,7 @@ var steps: int = 0          # passos dados: o pó e o balanço da câmara acerta
 var turn_rate: float = 0.0  # a rodar (rad/s, + = para a esquerda)
 var mantle_t: float = -1.0  # a escalar: progresso 0..1 (-1 = não)
 var roll_t: float = -1.0    # cambalhota: progresso 0..1 (-1 = não)
+var kick: float = 0.0       # recuo: o cano desliza para trás no antebraço (m)
 
 var _legs: Array = []
 var _knees: Array = []
@@ -24,7 +28,6 @@ var _shin := 0.4
 var _head: Node3D
 var _arm: Node3D
 var _gun: Node3D
-var _gun_rest := Vector3.ZERO
 var _clock := 0.0
 var _move := 0.0            # 0 parado → 1 a andar
 var _sprint := 0.0          # 0 a andar → 1 a correr
@@ -40,6 +43,8 @@ var _mantle := 0.0
 var _mantle_p := 0.0
 var _roll := 0.0
 var _roll_p := 0.0
+var _hit := Vector2.ZERO    # estremecer: x = tomba para a esquerda, y = tomba para trás
+var _hit_v := Vector2.ZERO
 
 func _init(p_body: Node3D) -> void:
 	body = p_body
@@ -59,12 +64,18 @@ func _init(p_body: Node3D) -> void:
 	_head = body.get_node_or_null("Head")
 	_arm = body.get_node_or_null("Arm")
 	_gun = body.get_node_or_null("Gun")
-	if _gun != null:
-		_gun_rest = _gun.position
 
 ## Pancada ao aterrar (0..1; mais de 1 numa aterragem pesada).
 func land(impact: float) -> void:
 	_land_v += clampf(impact, 0.0, 1.6) * 30.0
+
+## Levou dano: `from` é de onde veio, no plano do robô (x = direita, y = frente). O corpo
+## estremece para o lado oposto, a cabeça dá um esticão e os joelhos cedem um pouco.
+func hit(from: Vector2, strength: float) -> void:
+	var push: Vector2 = from.normalized() if from.length() > 0.01 else Vector2(0, 1)
+	var s: float = clampf(strength, 0.0, 1.5)
+	_hit_v += Vector2(push.x, push.y) * s * 9.0
+	_land_v += s * 8.0
 
 ## local_velocity: velocidade no espaço do jogador (x = direita, -z = frente, y = vertical).
 ## aim_pitch: para onde a câmara olha (rad, + = para cima): a arma e a cabeça seguem a mira.
@@ -94,6 +105,8 @@ func update(dt: float, local_velocity: Vector3, grounded: bool, crouch: float, s
 	var sdt: float = minf(dt, 0.05)
 	_land_v += (-_land * 160.0 - _land_v * 25.3) * sdt
 	_land = clampf(_land + _land_v * sdt, -0.2, 1.4)
+	_hit_v += (-_hit * 196.0 - _hit_v * 28.0) * sdt
+	_hit += _hit_v * sdt
 
 	# Parado a rodar: passinhos no lugar.
 	var still: float = (1.0 - _move) * (1.0 - _air) * (1.0 - _slide)
@@ -187,32 +200,33 @@ func update(dt: float, local_velocity: Vector3, grounded: bool, crouch: float, s
 		rot.x = lerpf(rot.x, spin, _roll)
 		y = lerpf(y, support - centre * cos(spin), _roll)
 		z = -centre * sin(spin) * _roll
+	# Estremecer ao levar dano: tomba para longe de onde veio o tiro e volta.
+	rot.x += _hit.y * 0.45
+	rot.z += _hit.x * 0.35
 	body.position = Vector3(0.0, y * body.scale.y, z)
 	body.rotation = rot
 
-	# Braço livre: contra as pernas a correr; no ar, abre para se equilibrar; a escalar, agarra
-	# a borda e depois empurra; na cambalhota, encolhido.
+	# Braços — seguram a arma (o cano vai no antebraço): apontam para onde a câmara olha, contra
+	# a inclinação do corpo, e balançam pouco com os passos; a correr levam a arma em baixo; no
+	# ar abrem um pouco; a escalar agarram a borda e empurram; na cambalhota, encolhidos.
+	var run_pose: float = _sprint * walk
 	var hands_up: float = 1.0 - smoothstep(0.35, 0.8, _mantle_p)
 	if _arm != null:
-		var arm_x: float = -sin(phase) * lerpf(0.35, 0.8, _sprint) * walk * fwd - 0.12 * walk * _sprint
-		arm_x += sin(_clock * 2.2) * 0.04 * still - 0.35 * tuck + 0.9 * reach
-		arm_x = lerpf(arm_x, -0.55, _slide)
-		arm_x = lerpf(arm_x, lerpf(0.4, 2.5, hands_up), _mantle)
-		_arm.rotation.x = lerpf(arm_x, 1.3, _roll)
-		_arm.rotation.z = (0.06 * walk + 0.22 * _air + 0.35 * reach + 0.45 * _slide + 0.3 * maxf(_land, 0.0)) * (1.0 - _mantle) * (1.0 - _roll)
-
-	# Cabeça e arma seguem a mira (contra a inclinação do corpo); a correr, a arma baixa.
-	var run_pose: float = _sprint * walk
+		var arm_x: float = clampf(aim_pitch, -0.6, 0.6) * 0.8 * (1.0 - run_pose) - rot.x * 0.8
+		arm_x += -sin(phase) * lerpf(0.1, 0.2, _sprint) * walk * fwd - 0.42 * run_pose
+		arm_x += sin(_clock * 2.2) * 0.03 * still - 0.25 * tuck + 0.45 * reach + _hit.y * 0.5
+		arm_x = lerpf(arm_x, -0.35, _slide)
+		arm_x = lerpf(arm_x, lerpf(0.3, 2.3, hands_up), _mantle)
+		_arm.rotation.x = lerpf(arm_x, 1.1, _roll)
+		_arm.rotation.z = (0.04 * walk + 0.12 * _air + 0.2 * reach + 0.2 * _slide) * (1.0 - _mantle) * (1.0 - _roll) - _hit.x * 0.3
+	# A cabeça segue a mira; o cano vai com os braços e só desliza no recuo.
 	if _head != null:
-		_head.rotation.x = lerpf(clampf(aim_pitch * 0.45, -0.35, 0.35) - rot.x * 0.6, 0.5, _roll)
+		_head.rotation.x = lerpf(clampf(aim_pitch * 0.45, -0.35, 0.35) - rot.x * 0.6, 0.5, _roll) + _hit.y * 0.35
 		_head.rotation.y = -rot.y * 0.8 + sin(_clock * 0.8) * 0.05 * still - _turn * 0.05 * still
-		_head.rotation.z = -rot.z * 0.5
+		_head.rotation.z = -rot.z * 0.5 + _hit.x * 0.4
 	if _gun != null:
-		var gun_x: float = lerpf(aim_pitch - rot.x, -0.55, run_pose * 0.9)
-		gun_x = lerpf(gun_x, lerpf(-0.6, 1.9, hands_up), _mantle)
-		_gun.rotation.x = lerpf(gun_x, -1.3, _roll)
-		_gun.rotation.y = (-rot.y + 0.25 * run_pose) * (1.0 - _roll)
-		_gun.position = _gun_rest + Vector3(0, bounce * 0.012 * walk, 0)
+		_gun.set_meta("kick", kick)
+	Robots.carry_gun(body)
 
 static func _ease(t: float) -> float:
 	var c: float = clampf(t, 0.0, 1.0)

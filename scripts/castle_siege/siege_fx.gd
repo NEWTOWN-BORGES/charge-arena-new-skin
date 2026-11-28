@@ -2,7 +2,8 @@ extends Node3D
 ## Efeitos especiais do Castle Siege. Os emissores são criados uma vez e reutilizados (nada
 ## nasce a meio do jogo): pó dos passos a correr, nuvem e onda ao aterrar, sopro do salto,
 ## rasto do deslizar, faíscas a cada golpe num tijolo e estilhaços com as cores da equipa
-## quando ele se parte.
+## quando ele se parte, faíscas e fumo quando um robô leva dano, a explosão em peças quando
+## é destruído e o feixe de luz quando renasce na base.
 
 const POOL := 6
 
@@ -16,6 +17,7 @@ var _trail: CPUParticles3D
 var _trail_target: Node3D
 var _soft_tex: ImageTexture
 var _ring_tex: ImageTexture
+var _beam: MeshInstance3D
 
 func _ready() -> void:
 	_soft_tex = _radial(64, false)
@@ -86,6 +88,87 @@ func brick_break(pos: Vector3, color: Color) -> void:
 	puff.scale_amount_min = 0.7
 	puff.scale_amount_max = 1.3
 	_fire(puff, pos)
+
+## Golpe num robô: faíscas e um sopro de fumo escuro.
+func hit_sparks(pos: Vector3, color: Color) -> void:
+	var p: CPUParticles3D = _take(_sparks, "spark")
+	p.color = color.lerp(Color("ffb347"), 0.7)
+	_fire(p, pos)
+	var puff: CPUParticles3D = _take(_dust, "dust")
+	puff.scale_amount_min = 0.4
+	puff.scale_amount_max = 0.7
+	_fire(puff, pos)
+
+## Robô destruído: chuva de faíscas, estilhaços nas cores da equipa, fumo e uma onda no chão.
+func robot_burst(pos: Vector3, color: Color) -> void:
+	for k in 2:
+		var s: CPUParticles3D = _take(_sparks, "spark")
+		s.color = Color("fff1c7") if k == 0 else color.lerp(Color.WHITE, 0.4)
+		_fire(s, pos + Vector3(0, 0.9 + 0.3 * k, 0))
+	brick_break(pos + Vector3(0, 0.8, 0), color)
+	var smoke: CPUParticles3D = _take(_puffs, "puff")
+	smoke.initial_velocity_min = 1.5
+	smoke.initial_velocity_max = 3.5
+	smoke.scale_amount_min = 1.0
+	smoke.scale_amount_max = 1.8
+	_fire(smoke, pos + Vector3(0, 0.6, 0))
+	_ring(pos, 4.0)
+
+## Renascer: um feixe de luz na cor da equipa desce sobre o ponto de nascimento, com uma onda.
+func respawn_beam(pos: Vector3, color: Color) -> void:
+	if _beam == null:
+		_beam = _make_beam()
+	var mat: ShaderMaterial = _beam.material_override
+	mat.set_shader_parameter("tint", color.lerp(Color.WHITE, 0.25))
+	_beam.global_position = pos + Vector3(0, 3.5, 0)
+	_beam.scale = Vector3(0.05, 1.0, 0.05)
+	_beam.visible = true
+	mat.set_shader_parameter("strength", 1.4)
+	var tw := create_tween()
+	tw.tween_property(_beam, "scale", Vector3(1.0, 1.0, 1.0), 0.18).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.45)
+	tw.tween_property(_beam, "scale", Vector3(0.02, 1.0, 0.02), 0.45).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_method(func(v: float) -> void: mat.set_shader_parameter("strength", v), 1.4, 0.0, 0.45)
+	tw.tween_callback(_beam.hide)
+	_ring(pos, 2.6)
+	var sparkle: CPUParticles3D = _take(_sparks, "spark")
+	sparkle.color = color.lerp(Color.WHITE, 0.5)
+	_fire(sparkle, pos + Vector3(0, 0.3, 0))
+
+const BEAM_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
+uniform vec4 tint : source_color = vec4(0.0, 0.8, 1.0, 1.0);
+uniform float strength = 1.0;
+varying float height;
+void vertex() { height = VERTEX.y; }
+void fragment() {
+	float fade = clamp(1.0 - (height + 3.5) / 7.0, 0.0, 1.0);
+	float stripes = 0.6 + 0.4 * sin(height * 7.0 - TIME * 14.0);
+	ALBEDO = tint.rgb * fade * fade * stripes * strength;
+}
+"""
+
+func _make_beam() -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = "Feixe"
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.55
+	cyl.bottom_radius = 0.75
+	cyl.height = 7.0
+	cyl.radial_segments = 20
+	cyl.cap_top = false
+	cyl.cap_bottom = false
+	mi.mesh = cyl
+	var shader := Shader.new()
+	shader.code = BEAM_SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = false
+	add_child(mi)
+	return mi
 
 func _process(_dt: float) -> void:
 	var on: bool = _trail_target != null and is_instance_valid(_trail_target) and bool(_trail_target.get("sliding"))

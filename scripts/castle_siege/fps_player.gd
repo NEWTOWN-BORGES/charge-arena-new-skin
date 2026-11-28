@@ -8,20 +8,27 @@ extends CharacterBody3D
 ## instante). Câmara: balanço dos passos acertado com os pés do robô, inclinação ao andar de
 ## lado, afundar ao aterrar, a vista acompanha a cambalhota e a subida, e o campo de visão abre
 ## a correr e a deslizar. O robô anda por baixo de nós (vê-se a sombra a correr) e a arma dele
-## está na mão. V ou o botão da câmara: 3ª pessoa, para ver o robô a mexer-se.
+## está na mão (o canhão inteiro: a caixa do antebraço e o cano). V ou o botão da câmara: 3ª
+## pessoa, para ver o robô a mexer-se.
+##
+## Vida: o dano faz o robô estremecer (e a câmara dar um esticão); a zero, o robô desfaz-se em
+## peças e a câmara mostra os destroços; uns segundos depois renasce na torre de menagem da
+## base — as peças voam e encaixam — com um escudo curto.
 
 const Config = preload("res://scripts/castle_siege/siege_config.gd")
 const Robots = preload("res://scripts/presentation/robots.gd")
 const Gait = preload("res://scripts/castle_siege/robot_gait.gd")
 const Intent = preload("res://scripts/castle_siege/siege_input.gd")
+const Wreck = preload("res://scripts/castle_siege/robot_wreck.gd")
 
 const PITCH_LIMIT := 1.45
 const VIEWMODEL_SCALE := 0.3                       # pequena e colada à câmara: não atravessa paredes
-const VIEWMODEL_SPOT := Vector3(0.31, -0.27, -0.72)  # centro da arma, em tamanho real
-const VIEWMODEL_AIM := Vector3(0.06, 0.2, 0.03)    # meio de lado: vê-se o canhão, a apontar para a mira
+const VIEWMODEL_ANCHOR := Vector3(0.29, -0.3, -0.42)  # traseira do antebraço, em tamanho real
+const VIEWMODEL_AIM := Vector3(0.05, 0.1, 0.0)     # o cano aponta para a mira, um pouco de lado
 const SHOULDER := Vector3(0.34, 0.38, 0.0)         # ombro da câmara em 3ª pessoa (dentro da cápsula)
 const THIRD_PERSON_DISTANCE := 3.1
 const FALL_LIMIT := -12.0
+const DEATH_CAM_DISTANCE := 4.6
 
 signal stepped(position: Vector3, strength: float)
 signal jumped(position: Vector3)
@@ -29,6 +36,9 @@ signal landed(position: Vector3, impact: float)
 signal slide_started(position: Vector3)
 signal mantled(position: Vector3, height: float)
 signal rolled(position: Vector3)
+signal damaged(amount: float, from: Vector3)
+signal died(position: Vector3, from: Vector3)
+signal respawned(position: Vector3)
 
 var intent = Intent.new()
 var team: int = Config.TEAM_BLUE
@@ -45,6 +55,15 @@ var staggered: float = 0.0      # recuperação de uma aterragem pesada (s)
 var mantle_count: int = 0
 var roll_count: int = 0
 var heavy_landings: int = 0
+var health: float = Config.MAX_HEALTH
+var alive: bool = true
+var shield: float = 0.0          # protegido (s) depois de renascer
+var deaths: int = 0
+var respawn_left: float = 0.0    # destruído: segundos até renascer
+var hit_age: float = 99.0        # há quanto tempo levou o último golpe (s)
+var hit_angle: float = 0.0       # de onde veio (rad, 0 = da frente, + = da direita)
+var hit_from := Vector3.ZERO     # de onde veio o último golpe (mundo)
+var respawn_flash: float = 0.0   # clarão ao renascer (1 → 0)
 
 var head: Node3D            # olhar para cima/baixo; balanço e afundar
 var rig: Node3D             # inclinação
@@ -57,6 +76,13 @@ var gait
 var _shape: CapsuleShape3D
 var _collider: CollisionShape3D
 var _vm_pivot: Node3D
+var _vm_barrel: Node3D
+var _wreck
+var _bubble: MeshInstance3D
+var _hurt := Vector2.ZERO
+var _hurt_v := Vector2.ZERO
+var _mood_time := 0.0
+var _death_spin := 0.0
 var _probes: Dictionary = {}
 var _spawn := Vector3.ZERO
 var _spawn_yaw := 0.0
@@ -111,6 +137,12 @@ func setup(view, p_team: int, p_skin: int, team_color: Color) -> void:
 	add_child(robot)
 	Robots.build(view, robot, skin, team_color)
 	gait = Gait.new(robot)
+	# As peças do robô, para se desfazer ao morrer e voltar a montar ao renascer.
+	_wreck = Wreck.new()
+	_wreck.setup(robot)
+	get_parent().add_child(_wreck)
+	_bubble = _make_bubble(team_color)
+	add_child(_bubble)
 	# Câmara: cabeça (inclinação vertical) → balanço → braço de mola → câmara.
 	head = Node3D.new()
 	head.name = "Cabeca"
@@ -153,12 +185,22 @@ func spawn_at(pos: Vector3, p_yaw: float) -> void:
 	sliding = false
 	staggered = 0.0
 	_fall_speed = 0.0
+	_hurt = Vector2.ZERO
+	_hurt_v = Vector2.ZERO
 
 func horizontal_speed() -> float:
 	return Vector2(velocity.x, velocity.z).length()
 
 func forward() -> Vector3:
 	return Basis(Vector3.UP, yaw) * Vector3(0, 0, -1)
+
+## Leva o jogador a um sítio sem mudar o ponto de nascimento.
+func teleport(pos: Vector3, p_yaw: float) -> void:
+	var spawn := _spawn
+	var spawn_yaw := _spawn_yaw
+	spawn_at(pos, p_yaw)
+	_spawn = spawn
+	_spawn_yaw = spawn_yaw
 
 ## 0 (parado) … 1 (a correr ou no ar): quanto a mira abre.
 func spread() -> float:
@@ -177,11 +219,89 @@ func mantle_progress() -> float:
 func roll_progress() -> float:
 	return clampf(1.0 - _roll_time / Config.ROLL_TIME, 0.0, 1.0) if rolling else -1.0
 
+# ---------------------------------------------------------------- vida, morte e renascimento
+
+## Leva dano vindo de `from` (um ponto no mundo). A zero, o robô é destruído.
+func take_damage(amount: float, from: Vector3 = Vector3.INF) -> void:
+	if not alive or shield > 0.0 or amount <= 0.0:
+		return
+	health = maxf(health - amount, 0.0)
+	var source: Vector3 = from if from != Vector3.INF else global_position - forward() * 3.0
+	var local: Vector3 = global_transform.basis.transposed() * (source - global_position)
+	var flat := Vector2(local.x, -local.z)
+	hit_angle = atan2(flat.x, flat.y)
+	hit_from = source
+	hit_age = 0.0
+	var strength: float = clampf(amount / 35.0, 0.3, 1.2)
+	gait.hit(flat, strength)
+	_hurt_v += Vector2(randf_range(-0.6, 0.6), 1.0) * strength * 2.4
+	Robots.set_mood(robot, 3)
+	_mood_time = 0.9
+	damaged.emit(amount, source)
+	if health <= 0.0:
+		die(source)
+
+func heal(amount: float) -> void:
+	if alive:
+		health = minf(health + amount, Config.MAX_HEALTH)
+
+## Destruído: o robô desfaz-se em peças e a câmara mostra os destroços até renascer.
+func die(from: Vector3 = Vector3.INF) -> void:
+	if not alive:
+		return
+	alive = false
+	deaths += 1
+	health = 0.0
+	respawn_left = Config.RESPAWN_TIME
+	sliding = false
+	mantling = false
+	rolling = false
+	velocity = Vector3.ZERO
+	_collider.disabled = true
+	var source: Vector3 = from if from != Vector3.INF else global_position - forward() * 3.0
+	Robots.set_mood(robot, 2)
+	_mood_time = 0.0
+	_death_spin = 0.0
+	_show_robot(true)   # as peças veem-se a voar, mesmo em 1ª pessoa
+	_wreck.break_apart(source, global_position.y)
+	died.emit(global_position, source)
+
+## Renasce na torre de menagem da base: as peças voam e encaixam, com um escudo curto.
+func respawn() -> void:
+	alive = true
+	health = Config.MAX_HEALTH
+	shield = Config.SPAWN_SHIELD
+	crouching = false
+	_set_height(Config.STAND_HEIGHT)
+	_collider.disabled = false
+	spawn_at(_spawn, _spawn_yaw)
+	_wreck.reassemble()
+	respawn_flash = 1.0
+	Robots.set_mood(robot, 1)
+	_mood_time = 1.6
+	respawned.emit(global_position)
+
+func assembling() -> bool:
+	return _wreck != null and _wreck.assembling >= 0.0
+
 # ---------------------------------------------------------------- movimento (física)
 
 func _physics_process(dt: float) -> void:
 	if intent.take_camera():
 		third_person = not third_person
+	if not alive:
+		respawn_left -= dt
+		intent.take_jump()
+		intent.take_crouch()
+		if respawn_left <= 0.0:
+			respawn()
+		return
+	if assembling():
+		velocity = Vector3.ZERO
+		intent.take_jump()
+		intent.take_crouch()
+		return
+	shield = maxf(shield - dt, 0.0)
 	_buffer = Config.JUMP_BUFFER if intent.take_jump() else _buffer - dt
 	if mantling:
 		_mantle_step(dt)
@@ -414,8 +534,40 @@ func _set_height(h: float) -> void:
 
 # ---------------------------------------------------------------- câmara, corpo e arma
 
+const SHIELD_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_back;
+uniform vec4 tint : source_color = vec4(0.0, 0.8, 1.0, 1.0);
+uniform float strength = 1.0;
+void fragment() {
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
+	float bands = 0.5 + 0.5 * sin(UV.y * 60.0 + TIME * 6.0);
+	ALBEDO = tint.rgb * (0.06 + rim * 1.1 + bands * 0.05) * strength;
+}
+"""
+
 func _process(dt: float) -> void:
 	var look: Vector2 = intent.take_look()
+	hit_age += dt
+	respawn_flash = move_toward(respawn_flash, 0.0, dt * 1.8)
+	# A cara volta ao normal depois de um golpe ou de renascer.
+	if _mood_time > 0.0:
+		_mood_time -= dt
+		if _mood_time <= 0.0 and alive:
+			Robots.set_mood(robot, 0)
+	# Esticão da câmara ao levar dano (mola, passo limitado).
+	var sdt: float = minf(dt, 0.05)
+	_hurt_v += (-_hurt * 220.0 - _hurt_v * 24.0) * sdt
+	_hurt += _hurt_v * sdt
+	# Escudo ao renascer: uma bolha na cor da equipa, a pulsar, que se apaga no fim.
+	_bubble.visible = shield > 0.0 and alive and _tp > 0.35
+	if _bubble.visible:
+		var pulse: float = 0.75 + 0.25 * sin(float(Time.get_ticks_msec()) * 0.02)
+		(_bubble.material_override as ShaderMaterial).set_shader_parameter("strength", clampf(shield / 0.5, 0.0, 1.0) * pulse)
+	if not alive:
+		_death_camera(dt)
+		return
+
 	yaw -= look.x
 	pitch = clampf(pitch - look.y, -PITCH_LIMIT, PITCH_LIMIT)
 	rotation.y = yaw
@@ -429,14 +581,16 @@ func _process(dt: float) -> void:
 	var crouch_k: float = 1.0 if crouching and not sliding and not rolling else 0.0
 	var climb: float = mantle_progress()
 	var tumble: float = roll_progress()
-	gait.turn_rate = _turn_rate
-	gait.mantle_t = climb
-	gait.roll_t = tumble
-	gait.update(dt, local, grounded, crouch_k, sliding, pitch)
-	if gait.steps != _last_steps:
-		_last_steps = gait.steps
-		if grounded and speed > 1.0:
-			stepped.emit(global_position, clampf(speed / Config.RUN_SPEED, 0.0, 1.0))
+	# Enquanto as peças encaixam (ao renascer), o robô não anda.
+	if not assembling():
+		gait.turn_rate = _turn_rate
+		gait.mantle_t = climb
+		gait.roll_t = tumble
+		gait.update(dt, local, grounded, crouch_k, sliding, pitch)
+		if gait.steps != _last_steps:
+			_last_steps = gait.steps
+			if grounded and speed > 1.0:
+				stepped.emit(global_position, clampf(speed / Config.RUN_SPEED, 0.0, 1.0))
 
 	# Balanço dos passos, com a passada do robô: mais fundo a correr, curto agachado.
 	_bob = lerpf(_bob, clampf(speed / Config.WALK_SPEED, 0.0, 1.0) if grounded and not sliding and not rolling else 0.0, minf(dt * 8.0, 1.0))
@@ -444,8 +598,7 @@ func _process(dt: float) -> void:
 	var amp_y: float = lerpf(0.032, 0.068, run_k) * _bob * (0.55 if crouching else 1.0)
 	var amp_x: float = lerpf(0.02, 0.034, run_k) * _bob
 	var bob := Vector3(sin(phase) * amp_x, (0.5 - absf(cos(phase))) * amp_y, 0.0)
-	# Mola do aterrar (a câmara afunda e volta); passo limitado, estável num telemóvel lento.
-	var sdt: float = minf(dt, 0.05)
+	# Mola do aterrar (a câmara afunda e volta).
 	_land_v += (-_land * 120.0 - _land_v * 21.9) * sdt
 	_land = clampf(_land + _land_v * sdt, -0.3, 0.1)
 	var eye: float = Config.EYE_SLIDE if sliding or rolling else (Config.EYE_CROUCH if crouching else Config.EYE_STAND)
@@ -458,21 +611,22 @@ func _process(dt: float) -> void:
 	if tumble >= 0.0:
 		dip -= 1.25 * sin(PI * tumble)
 	_dip = lerpf(_dip, dip, minf(dt * 20.0, 1.0))
-	head.rotation.x = pitch + _dip
+	head.rotation.x = pitch + _dip + _hurt.y * 0.1
 	# Inclinação para o lado a que se anda (e mais a deslizar).
 	_slide_pose = lerpf(_slide_pose, 1.0 if sliding else 0.0, minf(dt * 10.0, 1.0))
 	var tilt: float = -local.x / Config.RUN_SPEED * deg_to_rad(2.4) + _slide_pose * deg_to_rad(3.5)
 	if climb >= 0.0:
 		tilt += deg_to_rad(4.0) * sin(PI * climb)
 	_tilt = lerpf(_tilt, tilt, minf(dt * 8.0, 1.0))
-	rig.rotation.z = _tilt
+	rig.rotation.z = _tilt + _hurt.x * 0.08
 	# Campo de visão: abre a correr e a deslizar.
 	var fov: float = Config.FOV_SLIDE if sliding or rolling else (lerpf(Config.FOV, Config.FOV_RUN, run_k) if sprinting else Config.FOV)
 	_fov = lerpf(_fov, fov, minf(dt * 6.0, 1.0))
 	camera.fov = _fov
 
 	# 1ª ↔ 3ª pessoa, suave.
-	_tp = move_toward(_tp, 1.0 if third_person else 0.0, dt * 4.0)
+	# Ao renascer a câmara fica de fora enquanto as peças encaixam; depois volta à 1ª pessoa.
+	_tp = move_toward(_tp, 1.0 if third_person or assembling() else 0.0, dt * 4.0)
 	var t: float = _tp * _tp * (3.0 - 2.0 * _tp)
 	arm.position = SHOULDER * t
 	arm.spring_length = THIRD_PERSON_DISTANCE * t
@@ -484,53 +638,138 @@ func _process(dt: float) -> void:
 	var busy: float = maxf(sin(PI * maxf(climb, 0.0)), sin(PI * maxf(tumble, 0.0)))
 	_animate_viewmodel(dt, phase, run_k, busy)
 
+## Destruído: a câmara sai do robô e roda devagar à volta dos destroços.
+func _death_camera(dt: float) -> void:
+	_death_spin += dt * 0.35
+	rotation.y = yaw + _death_spin
+	_tp = move_toward(_tp, 1.0, dt * 3.0)
+	head.position = head.position.lerp(Vector3(0, 1.1, 0), minf(dt * 4.0, 1.0))
+	head.rotation.x = lerpf(head.rotation.x, -0.55, minf(dt * 3.0, 1.0))
+	rig.rotation.z = lerpf(rig.rotation.z, 0.0, minf(dt * 4.0, 1.0))
+	arm.position = arm.position.lerp(Vector3(0, 0.3, 0), minf(dt * 4.0, 1.0))
+	arm.spring_length = lerpf(arm.spring_length, DEATH_CAM_DISTANCE, minf(dt * 2.5, 1.0))
+	camera.fov = lerpf(camera.fov, Config.FOV, minf(dt * 4.0, 1.0))
+	viewmodel.visible = false
+
 func _animate_viewmodel(dt: float, phase: float, run_k: float, busy: float) -> void:
 	if _vm_pivot == null:
 		return
-	# A arma fica para trás quando se olha depressa e balança em "8" com os passos.
-	var sway_target: Vector2 = (-_look_rate * 0.004).limit_length(0.07)
+	# A arma fica um pouco para trás quando se olha depressa e balança em "8" com os passos;
+	# a correr vai mais em baixo; a escalar ou na cambalhota sai de cena; o cano recua no tiro.
+	var sway_target: Vector2 = (-_look_rate * 0.003).limit_length(0.05)
 	_sway = _sway.lerp(sway_target, minf(dt * 10.0, 1.0))
 	_run_pose = lerpf(_run_pose, run_k if sprinting and is_on_floor() and not sliding else 0.0, minf(dt * 9.0, 1.0))
 	_vm_jump = move_toward(_vm_jump, 0.0, dt * 3.0)
-	var bob := Vector3(sin(phase) * 0.014, -absf(cos(phase)) * 0.012, 0.0) * _bob
-	var pos: Vector3 = VIEWMODEL_SPOT + Vector3(_sway.x, _sway.y, 0.0) + bob
-	pos += Vector3(-0.05, -0.07, 0.05) * _run_pose
-	pos.y += _land * 0.5 + _vm_jump * 0.025 - _slide_pose * 0.03 - 0.2 * busy
-	var rot: Vector3 = VIEWMODEL_AIM + Vector3(_sway.y * 1.6, _sway.x * 1.6, 0.0)
-	rot += Vector3(-0.4, 0.55, 0.22) * _run_pose
-	rot.z += _slide_pose * 0.35 + sin(phase) * 0.02 * _bob
-	rot.x += _land * 0.8 - _vm_jump * 0.06 - 0.9 * busy
+	var bob := Vector3(sin(phase) * 0.012, -absf(cos(phase)) * 0.01, 0.0) * _bob
+	var pos: Vector3 = VIEWMODEL_ANCHOR + Vector3(_sway.x, _sway.y, 0.0) + bob
+	pos += Vector3(-0.03, -0.05, 0.03) * _run_pose
+	pos.y += _land * 0.5 + _vm_jump * 0.02 - _slide_pose * 0.03 - 0.24 * busy - _hurt.y * 0.02
+	var rot: Vector3 = VIEWMODEL_AIM + Vector3(_sway.y * 1.2, _sway.x * 1.2, 0.0)
+	rot += Vector3(-0.22, 0.28, 0.12) * _run_pose
+	rot.z += _slide_pose * 0.25 + sin(phase) * 0.015 * _bob + _hurt.x * 0.2
+	rot.x += _land * 0.6 - _vm_jump * 0.05 - 0.3 * busy + _hurt.y * 0.15
 	_vm_pivot.position = pos
 	_vm_pivot.rotation = rot
+	_vm_barrel.position.z = float(gait.kick)
 
-## A arma do robô em 1ª pessoa: as mesmas peças, à escala pequena e encostadas à câmara.
+## A arma do robô em 1ª pessoa: o canhão inteiro — a caixa do antebraço (recortada da peça dos
+## braços) e o cano —, à escala pequena e encostado à câmara, a entrar pelo canto do ecrã.
 func _build_viewmodel() -> void:
 	viewmodel = Node3D.new()
 	viewmodel.name = "ArmaNaMao"
 	viewmodel.scale = Vector3.ONE * VIEWMODEL_SCALE
 	camera.add_child(viewmodel)
 	_vm_pivot = Node3D.new()
+	_vm_pivot.name = "Antebraco"
 	viewmodel.add_child(_vm_pivot)
+	_vm_barrel = Node3D.new()
+	_vm_barrel.name = "Cano"
+	_vm_pivot.add_child(_vm_barrel)
+	_vm_pivot.position = VIEWMODEL_ANCHOR
+	_vm_pivot.rotation = VIEWMODEL_AIM
 	var gun: Node3D = robot.get_node_or_null("Gun")
 	if gun == null:
 		return
-	var pieces: Array = []
-	var bounds := AABB()
+	# O cano, no espaço do corpo do robô.
+	var barrel: Array = []
+	var box := AABB()
 	for child in gun.get_children():
 		if child is MeshInstance3D and String(child.name).begins_with("Robot_") and child.mesh != null:
-			var box: AABB = child.transform * (child.mesh as Mesh).get_aabb()
-			bounds = box if pieces.is_empty() else bounds.merge(box)
-			pieces.append(child)
-	var centre: Vector3 = bounds.get_center()
-	for child in pieces:
+			var at: Transform3D = gun.transform * (child as MeshInstance3D).transform
+			var b: AABB = at * (child.mesh as Mesh).get_aabb()
+			box = b if barrel.is_empty() else box.merge(b)
+			barrel.append([child, at])
+	if barrel.is_empty():
+		return
+	# A traseira do cano (onde entra no antebraço) fica na âncora.
+	var anchor := Vector3(box.get_center().x, box.get_center().y, box.end.z)
+	for item in barrel:
 		var mi := MeshInstance3D.new()
-		mi.mesh = child.mesh
-		mi.material_override = child.material_override
-		mi.transform = (child as MeshInstance3D).transform.translated(-centre)
+		mi.mesh = (item[0] as MeshInstance3D).mesh
+		mi.material_override = (item[0] as MeshInstance3D).material_override
+		mi.transform = (item[1] as Transform3D).translated(-anchor)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_vm_pivot.add_child(mi)
-	_vm_pivot.position = VIEWMODEL_SPOT
-	_vm_pivot.rotation = VIEWMODEL_AIM
+		_vm_barrel.add_child(mi)
+	# A caixa do antebraço: a parte da peça dos braços à volta da traseira do cano.
+	var arms: Node3D = robot.get_node_or_null("Arm")
+	if arms == null or not gun.has_meta("arm_rest"):
+		return
+	var region := AABB(Vector3(box.position.x - 0.12, box.position.y - 0.16, box.end.z - 0.1), Vector3(box.size.x + 0.24, box.size.y + 0.32, 0.46))
+	for child in arms.get_children():
+		if child is MeshInstance3D and child.mesh != null:
+			var cut: Mesh = _clip(child.mesh, arms.transform * (child as MeshInstance3D).transform, region, anchor)
+			if cut != null:
+				var mi := MeshInstance3D.new()
+				mi.mesh = cut
+				mi.material_override = (child as MeshInstance3D).material_override
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				_vm_pivot.add_child(mi)
+
+## Os triângulos de `mesh` (posto no corpo por `xform`) cujo meio cai em `region`, com os
+## vértices relativos a `anchor`; null se não sobrar nenhum.
+static func _clip(mesh: Mesh, xform: Transform3D, region: AABB, anchor: Vector3) -> Mesh:
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR] != null else PackedColorArray()
+	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(verts.size()))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var kept := 0
+	for t in range(0, index.size() - 2, 3):
+		var a: Vector3 = xform * verts[index[t]]
+		var b: Vector3 = xform * verts[index[t + 1]]
+		var c: Vector3 = xform * verts[index[t + 2]]
+		if not region.has_point((a + b + c) / 3.0):
+			continue
+		for k in 3:
+			var vi: int = index[t + k]
+			if colors.size() > vi:
+				st.set_color(colors[vi])
+			st.set_normal((xform.basis * normals[vi]).normalized())
+			st.add_vertex(xform * verts[vi] - anchor)
+		kept += 1
+	return st.commit() if kept > 0 else null
+
+func _make_bubble(color: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = "Escudo"
+	var sphere := SphereMesh.new()
+	sphere.radius = 1.05
+	sphere.height = 2.1
+	sphere.radial_segments = 24
+	sphere.rings = 12
+	mi.mesh = sphere
+	mi.position.y = 0.95
+	var shader := Shader.new()
+	shader.code = SHIELD_SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("tint", color)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = false
+	return mi
 
 ## Em 1ª pessoa o robô só faz sombra; em 3ª pessoa vê-se.
 func _show_robot(shown: bool) -> void:

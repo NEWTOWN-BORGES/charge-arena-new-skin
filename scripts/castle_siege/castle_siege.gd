@@ -76,6 +76,12 @@ func _spawn_player() -> void:
 	player.slide_started.connect(func(pos: Vector3) -> void: fx.slide_burst(pos, player))
 	player.mantled.connect(func(pos: Vector3, _height: float) -> void: fx.jump_puff(pos))
 	player.rolled.connect(func(pos: Vector3) -> void: fx.land(pos, 0.5))
+	# Dano, destruição e renascimento.
+	player.damaged.connect(func(_amount: float, from: Vector3) -> void:
+		var chest: Vector3 = player.global_position + Vector3(0, 1.1, 0)
+		fx.hit_sparks(chest + (from - chest).normalized() * 0.35, Config.COLOR_BLUE))
+	player.died.connect(func(pos: Vector3, _from: Vector3) -> void: fx.robot_burst(pos, Config.COLOR_BLUE))
+	player.respawned.connect(func(pos: Vector3) -> void: fx.respawn_beam(pos, Config.COLOR_BLUE))
 
 ## Volta ao menu principal do jogo (e ao telemóvel na vertical).
 func leave() -> void:

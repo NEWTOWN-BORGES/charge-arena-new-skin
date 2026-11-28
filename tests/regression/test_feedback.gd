@@ -39,12 +39,18 @@ func run() -> void:
 	view.build()
 	view.shot_feedback(0)
 	check(view.units[0].get_node("Body/Gun/Flash").scale.x > 0.3, "Muzzle responds immediately")
+	# The recoil slides the barrel back along itself in its forearm ("kick", Robots.carry_gun).
+	var gun: Node3D = view.units[0].get_node("Body/Gun")
 	view.update_state(rules, 0, 0.06)
-	check(view.units[0].get_node("Body/Gun").position.z > 0.15, "Recoil reaches peak at 60 ms")
+	check(float(gun.get_meta("kick", 0.0)) > 0.15, "Recoil reaches peak at 60 ms")
+	var arms: Node3D = view.units[0].get_node_or_null("Body/Arm")
+	if arms != null and gun.has_meta("arm_rest"):
+		var held: Transform3D = (gun.get_meta("arm_rest") as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, 0, float(gun.get_meta("kick"))))
+		check((arms.transform.affine_inverse() * gun.transform).origin.distance_to(held.origin) < 0.001, "The barrel stays in its forearm while firing")
 	view.update_state(rules, 0, 0.16)
-	check(view.units[0].get_node("Body/Gun").position.z < 0.0, "The return overshoots a hair past rest")
+	check(float(gun.get_meta("kick", 0.0)) < 0.0, "The return overshoots a hair past rest")
 	view.update_state(rules, 0, 0.08)
-	check(view.units[0].get_node("Body/Gun").position.z == 0.0, "Recoil settles by 300 ms")
+	check(float(gun.get_meta("kick", 0.0)) == 0.0, "Recoil settles by 300 ms")
 	check(rules.players == positions, "Recoil never changes player or aiming physics")
 	for quality in range(3):
 		view.set_quality(quality)

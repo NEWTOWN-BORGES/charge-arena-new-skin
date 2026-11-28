@@ -45,6 +45,11 @@ const EYE_STAND := 1.58
 const EYE_CROUCH := 1.0
 const EYE_SLIDE := 0.86
 const CAPSULE_RADIUS := 0.38
+# Vida, dano, morte e renascimento na base.
+const MAX_HEALTH := 100.0
+const RESPAWN_TIME := 4.0           # destruído → renasce na torre de menagem
+const SPAWN_SHIELD := 2.0           # ao renascer, protegido durante uns segundos
+const LOW_HEALTH := 0.3             # abaixo disto o ecrã pulsa a vermelho
 const FOV := 100.0                  # horizontal: o mesmo campo de visão em qualquer ecrã
 const FOV_RUN := 108.0
 const FOV_SLIDE := 112.0

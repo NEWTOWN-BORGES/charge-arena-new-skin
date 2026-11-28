@@ -847,9 +847,10 @@ func emote(team: int, rules, body: Node3D, legs: Array, head: Node3D, arm: Node3
 				body.rotation.z = sin(t * 6.0) * 0.12
 			else:
 				body.rotation.y += sin(t * 6.0) * 0.3
-			gun.rotation.x = 1.25 + sin(t * 13.0) * 0.18
+			# Gun up: the arms raise it (the barrel rides in the forearm) and it pumps.
+			gun.set_meta("kick", absf(sin(t * 13.0)) * 0.06)
 			if arm != null:
-				arm.rotation.x = -2.5 + sin(t * 13.0 + 1.0) * 0.2
+				arm.rotation.x = 1.25 + sin(t * 13.0 + 1.0) * 0.18
 				arm.rotation.z = 0.2
 			if head != null:
 				head.rotation.x = -0.28
@@ -862,9 +863,9 @@ func emote(team: int, rules, body: Node3D, legs: Array, head: Node3D, arm: Node3
 			var sag = minf(t * 2.5, 1.0)
 			body.rotation.x = 0.28 * sag
 			body.position.y -= 0.06 * sag
-			gun.rotation.x = -0.9 * sag
+			# The arms hang and the gun droops with them.
 			if arm != null:
-				arm.rotation.x = 0.1 * sag
+				arm.rotation.x = -0.5 * sag
 			if head != null:
 				head.rotation.x = 0.45 * sag
 				head.rotation.y = sin(t * 3.0) * 0.28 * sag
@@ -882,7 +883,10 @@ func emote(team: int, rules, body: Node3D, legs: Array, head: Node3D, arm: Node3
 		var warm = maxf(0.0, 1.0 - t / 3.0)
 		if head != null:
 			head.rotation.y += sin(t * 2.4 + team) * 0.5 * warm
-		gun.rotation.x += maxf(0.0, sin(t * 3.2)) * 0.6 * warm
+		# A flex of the gun: the arms lift it and the barrel pumps.
+		if arm != null:
+			arm.rotation.x += maxf(0.0, sin(t * 3.2)) * 0.45 * warm
+		gun.set_meta("kick", float(gun.get_meta("kick", 0.0)) + maxf(0.0, sin(t * 3.2)) * 0.05 * warm)
 		body.position.y += absf(sin(t * 5.0)) * 0.05 * warm
 
 func goal_opened(team: int) -> void:
@@ -1711,8 +1715,9 @@ func live_on_pedestal(pilot: Node3D, offset: float) -> void:
 	if arm != null:
 		arm.rotation.x = lerpf(arm.rotation.x, sin(clock * 1.6 + offset) * 0.04 - aim * 0.45, 0.1)
 		arm.rotation.z = lerpf(arm.rotation.z, 0.0, 0.1)
-	gun.rotation.x = lerpf(gun.rotation.x, -aim * 0.1, 0.1)
-	gun.position.z = lerpf(gun.position.z, 0.0, 0.2)
+	# The barrel rides in the forearm: the arms carry it, and any recoil settles.
+	gun.set_meta("kick", lerpf(float(gun.get_meta("kick", 0.0)), 0.0, 0.2))
+	Robots.carry_gun(body)
 	gun.get_node("Flash").scale = Vector3.ONE * 0.001
 	spin_parts(body, clock)
 
@@ -2001,10 +2006,11 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 			head.rotation.y = sin(clock * 0.9 + team * 2.0) * 0.14 * still + side * 0.28 * run - sin(phase) * 0.07 * run + (sin(clock * 14.0) * 0.2 if data.stun > 0 else 0.0)
 			head.rotation.x = sin(clock * 2.2 + team) * 0.03 + bounce * 0.05 * run
 			head.rotation.z = -lean * 0.6
-		# The free arm swings against the legs, pumping harder the faster it runs.
+		# The arms swing against the legs, pumping harder the faster it runs; they hold the gun
+		# too (its barrel rides in the forearm), so the swing stays small enough to keep it aimed.
 		var arm: Node3D = body.get_node_or_null("Arm")
 		if arm != null:
-			arm.rotation.x = -sin(phase) * 0.6 * run - 0.15 * run + sin(clock * 2.2) * 0.04 * still
+			arm.rotation.x = -sin(phase) * 0.35 * run - 0.1 * run + sin(clock * 2.2) * 0.04 * still
 			arm.rotation.z = side * 0.2 * run + 0.05 * run
 		var overload: Node3D = node.get_node_or_null("Surge")
 		if overload != null:
@@ -2044,13 +2050,15 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 		# Visual recoil only, the simulation never moves: the gun snaps back in a frame,
 		# holds a hair, returns with a small overshoot; the body takes a little of the kick.
 		var recoil = recoil_curve(age)
-		gun.position.z = recoil * feel.get_value("fire_recoil_strength")
-		# Aim, fire, recover, aim: the gun arm comes up level while it keeps firing, kicks up
-		# with each shot and settles back on the line; a second after the last shot it lowers
-		# to a ready carry.
+		# The barrel slides back into its housing on each shot (Robots.carry_gun).
+		gun.set_meta("kick", recoil * feel.get_value("fire_recoil_strength"))
+		# Aim, fire, recover, aim: the arms bring the gun up level while it keeps firing, kick up
+		# with each shot and settle back on the line; a second after the last shot they lower it
+		# to a ready carry. The barrel rides in the forearm, so it is the arms that move.
 		var ready_pose = smoothstep(0.9, 1.6, age)
-		gun.rotation.x = recoil * 0.22 - ready_pose * 0.32 + sin(phase) * 0.05 * run * ready_pose
-		gun.rotation.z = -side * 0.06 * run * ready_pose
+		if arm != null:
+			arm.rotation.x += recoil * 0.12 - ready_pose * 0.18 + sin(phase) * 0.03 * run * ready_pose
+			arm.rotation.z += -side * 0.04 * run * ready_pose
 		var kick = recoil * feel.get_value("fire_body_kick")
 		# The robot stands on its own spot, centred on its ring and aim line. The rules fire
 		# every round down that centre line; a fresh round leaves the muzzle and blends onto
@@ -2060,6 +2068,7 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 		body.rotation.x += -recoil * 0.05
 		gun.get_node("Flash").scale = Vector3.ONE * maxf(0.001, 0.42 * (1.0 - age / feel.get_value("muzzle_flash_duration")))
 		emote(team, rules, body, legs, head, arm, gun)
+		Robots.carry_gun(body)
 		if pilot < 2:
 			goals[team].material_override.set_shader_parameter("unlocked", 1.0 if rules.brick_count(team) == 0 else 0.0)
 	for i in range(rules.bricks.size()):

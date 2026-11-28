@@ -302,6 +302,12 @@ static func build(view, body: Node3D, skin: int, team: Color, tint: bool = false
 	var flash = view.sphere(gun, plan.muzzle - shoulder, Vector3.ONE * 0.01, Color("fff1c7"), true)
 	flash.name = "Flash"
 	gun.set_meta("rest", shoulder)
+	# The barrel is only the barrel: it sits in a forearm housing that belongs to the arms (the
+	# Arm joint) on most robots. Where it does, the arms carry it (carry_gun), so it never
+	# comes out of its housing when they swing.
+	var arms: Node3D = body.get_node_or_null("Arm")
+	if arms != null and _holds_gun(arms, gun, placed_gun):
+		gun.set_meta("arm_rest", arms.transform.affine_inverse() * gun.transform)
 	var crest = String(parts.get("spin", ""))
 	if crest != "":
 		# The crest rides on the head: a mount that undoes the neck's offset, so the crest
@@ -466,6 +472,42 @@ static func _joint(view, body: Node3D, joint_name: String, key: String, placed: 
 	for node in meshes:
 		node.position -= pivot
 	return joint
+
+static func _holds_gun(arms: Node3D, gun: Node3D, barrel: Array) -> bool:
+	# Does the arms' piece hold the barrel's housing? It does when the back of the barrel (where
+	# it goes into the forearm) lies inside the arms' bounds.
+	var reach := AABB()
+	var first = true
+	for node in arms.get_children():
+		if node is MeshInstance3D and node.mesh != null:
+			var box: AABB = arms.transform * node.transform * node.mesh.get_aabb()
+			reach = box if first else reach.merge(box)
+			first = false
+	if first or barrel.is_empty():
+		return false
+	var bounds := AABB()
+	first = true
+	for node in barrel:
+		if node is MeshInstance3D and node.mesh != null:
+			var box: AABB = node.transform * node.mesh.get_aabb()
+			bounds = box if first else bounds.merge(box)
+			first = false
+	var back: Vector3 = gun.transform * Vector3(bounds.get_center().x, bounds.get_center().y, bounds.end.z)
+	return reach.grow(0.06).has_point(back)
+
+static func carry_gun(body: Node3D) -> void:
+	# Puts the barrel where its housing is: on the arms (Arm joint) when they hold it, else at
+	# its rest on the shoulder; then slides it back along itself by the recoil ("kick" meta).
+	# Call after posing the arms. The barrel never turns on its own.
+	var gun: Node3D = body.get_node_or_null("Gun")
+	if gun == null:
+		return
+	var slide := Transform3D(Basis.IDENTITY, Vector3(0, 0, float(gun.get_meta("kick", 0.0))))
+	var arms: Node3D = body.get_node_or_null("Arm")
+	if arms != null and gun.has_meta("arm_rest"):
+		gun.transform = arms.transform * (gun.get_meta("arm_rest") as Transform3D) * slide
+	else:
+		gun.transform = Transform3D(Basis.IDENTITY, gun.get_meta("rest", gun.position)) * slide
 
 static func _face(body: Node3D) -> ShaderMaterial:
 	var screen: MeshInstance3D = body.get_node_or_null("Head/Robot_screen")
