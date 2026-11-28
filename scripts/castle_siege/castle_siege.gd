@@ -74,6 +74,8 @@ func _spawn_player() -> void:
 	player.landed.connect(fx.land)
 	player.jumped.connect(fx.jump_puff)
 	player.slide_started.connect(func(pos: Vector3) -> void: fx.slide_burst(pos, player))
+	player.mantled.connect(func(pos: Vector3, _height: float) -> void: fx.jump_puff(pos))
+	player.rolled.connect(func(pos: Vector3) -> void: fx.land(pos, 0.5))
 
 ## Volta ao menu principal do jogo (e ao telemóvel na vertical).
 func leave() -> void:

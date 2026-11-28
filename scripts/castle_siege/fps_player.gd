@@ -3,10 +3,12 @@ extends CharacterBody3D
 ##
 ## Movimento: andar com aceleração e travagem, correr, agachar, deslizar a correr (mais
 ## depressa a descer), saltar (tempo de coiote, salto carregado antes de aterrar, altura
-## variável) e controlo no ar. Câmara: balanço dos passos acertado com os pés do robô,
-## inclinação ao andar de lado, afundar ao aterrar e campo de visão que abre a correr e a
-## deslizar. O robô anda por baixo de nós (vê-se a sombra a correr) e a arma dele está na mão.
-## V ou o botão da câmara: 3ª pessoa, para ver o robô a mexer-se.
+## variável), controlo no ar, escalar bordas (salta contra um bloco e sobe), cambalhota ao
+## cair de alto a correr (guarda a velocidade) e aterragem pesada se cair parado (abranda um
+## instante). Câmara: balanço dos passos acertado com os pés do robô, inclinação ao andar de
+## lado, afundar ao aterrar, a vista acompanha a cambalhota e a subida, e o campo de visão abre
+## a correr e a deslizar. O robô anda por baixo de nós (vê-se a sombra a correr) e a arma dele
+## está na mão. V ou o botão da câmara: 3ª pessoa, para ver o robô a mexer-se.
 
 const Config = preload("res://scripts/castle_siege/siege_config.gd")
 const Robots = preload("res://scripts/presentation/robots.gd")
@@ -25,6 +27,8 @@ signal stepped(position: Vector3, strength: float)
 signal jumped(position: Vector3)
 signal landed(position: Vector3, impact: float)
 signal slide_started(position: Vector3)
+signal mantled(position: Vector3, height: float)
+signal rolled(position: Vector3)
 
 var intent = Intent.new()
 var team: int = Config.TEAM_BLUE
@@ -35,6 +39,12 @@ var third_person: bool = false
 var sprinting: bool = false
 var crouching: bool = false
 var sliding: bool = false
+var mantling: bool = false
+var rolling: bool = false
+var staggered: float = 0.0      # recuperação de uma aterragem pesada (s)
+var mantle_count: int = 0
+var roll_count: int = 0
+var heavy_landings: int = 0
 
 var head: Node3D            # olhar para cima/baixo; balanço e afundar
 var rig: Node3D             # inclinação
@@ -47,6 +57,7 @@ var gait
 var _shape: CapsuleShape3D
 var _collider: CollisionShape3D
 var _vm_pivot: Node3D
+var _probes: Dictionary = {}
 var _spawn := Vector3.ZERO
 var _spawn_yaw := 0.0
 var _coyote := 0.0
@@ -54,11 +65,21 @@ var _buffer := 0.0
 var _slide_time := 0.0
 var _was_on_floor := true
 var _fall_speed := 0.0
+var _mantle_from := Vector3.ZERO
+var _mantle_to := Vector3.ZERO
+var _mantle_time := 0.0
+var _mantle_length := 1.0
+var _mantle_low := false
+var _mantle_speed := 0.0
+var _roll_time := 0.0
+var _roll_dir := Vector3.FORWARD
 var _eye: float = Config.EYE_STAND
 var _bob := 0.0
 var _land := 0.0
 var _land_v := 0.0
-var _roll := 0.0
+var _tilt := 0.0
+var _dip := 0.0
+var _turn_rate := 0.0
 var _fov: float = Config.FOV
 var _sway := Vector2.ZERO
 var _look_rate := Vector2.ZERO
@@ -127,49 +148,83 @@ func spawn_at(pos: Vector3, p_yaw: float) -> void:
 	pitch = 0.0
 	rotation.y = yaw
 	velocity = Vector3.ZERO
+	mantling = false
+	rolling = false
+	sliding = false
+	staggered = 0.0
+	_fall_speed = 0.0
 
 func horizontal_speed() -> float:
 	return Vector2(velocity.x, velocity.z).length()
 
+func forward() -> Vector3:
+	return Basis(Vector3.UP, yaw) * Vector3(0, 0, -1)
+
 ## 0 (parado) … 1 (a correr ou no ar): quanto a mira abre.
 func spread() -> float:
+	if mantling or rolling:
+		return 1.0
 	var s: float = clampf(horizontal_speed() / Config.RUN_SPEED, 0.0, 1.0)
 	if not is_on_floor():
 		s = maxf(s, 0.8)
 	return s * (0.6 if crouching else 1.0)
 
+## Progresso da subida a uma borda (0..1), ou -1.
+func mantle_progress() -> float:
+	return clampf(_mantle_time / _mantle_length, 0.0, 1.0) if mantling else -1.0
+
+## Progresso da cambalhota (0..1), ou -1.
+func roll_progress() -> float:
+	return clampf(1.0 - _roll_time / Config.ROLL_TIME, 0.0, 1.0) if rolling else -1.0
+
 # ---------------------------------------------------------------- movimento (física)
 
 func _physics_process(dt: float) -> void:
-	var on_floor: bool = is_on_floor()
-	_coyote = Config.COYOTE_TIME if on_floor else _coyote - dt
-	_buffer = Config.JUMP_BUFFER if intent.take_jump() else _buffer - dt
 	if intent.take_camera():
 		third_person = not third_person
+	_buffer = Config.JUMP_BUFFER if intent.take_jump() else _buffer - dt
+	if mantling:
+		_mantle_step(dt)
+		return
+	var on_floor: bool = is_on_floor()
+	_coyote = Config.COYOTE_TIME if on_floor else _coyote - dt
+	staggered = maxf(staggered - dt, 0.0)
 
 	var input: Vector2 = intent.move.limit_length(1.0)
 	var wish: Vector3 = Basis(Vector3.UP, yaw) * Vector3(input.x, 0.0, -input.y)
 	var hv := Vector3(velocity.x, 0.0, velocity.z)
 	var speed: float = hv.length()
 
-	# Correr para a frente desfaz o agachar; agachar a correr é deslizar.
-	if intent.sprint and input.y > 0.35 and intent.crouch_toggle and _can_stand():
-		intent.crouch_toggle = false
-	if intent.take_crouch() and on_floor and not sliding and speed > Config.SLIDE_MIN_SPEED:
-		_start_slide(hv)
-		hv = Vector3(velocity.x, 0.0, velocity.z)
-		intent.crouch_toggle = false
-	if sliding:
-		_slide_time -= dt
-		if _slide_time <= 0.0 or speed < Config.CROUCH_SPEED + 0.4 or (not on_floor and _coyote <= 0.0):
-			sliding = false
-	var want_low: bool = intent.wants_crouch() or sliding
+	if rolling:
+		_roll_time -= dt
+		if _roll_time <= 0.0:
+			rolling = false
+	else:
+		# Correr para a frente desfaz o agachar; agachar a correr é deslizar.
+		if intent.sprint and input.y > 0.35 and intent.crouch_toggle and _can_stand():
+			intent.crouch_toggle = false
+		if intent.take_crouch() and on_floor and not sliding and speed > Config.SLIDE_MIN_SPEED:
+			_start_slide(hv)
+			hv = Vector3(velocity.x, 0.0, velocity.z)
+			intent.crouch_toggle = false
+		if sliding:
+			_slide_time -= dt
+			if _slide_time <= 0.0 or speed < Config.CROUCH_SPEED + 0.4 or (not on_floor and _coyote <= 0.0):
+				sliding = false
+	var want_low: bool = intent.wants_crouch() or sliding or rolling
 	crouching = want_low or (crouching and not _can_stand())
 	_set_height(Config.CROUCH_HEIGHT if crouching else Config.STAND_HEIGHT)
-	sprinting = intent.sprint and input.y > 0.35 and not crouching
+	sprinting = intent.sprint and input.y > 0.35 and not crouching and staggered <= 0.0
 
 	var target_speed: float = Config.CROUCH_SPEED if crouching else (Config.RUN_SPEED if sprinting else Config.WALK_SPEED)
-	if sliding:
+	if staggered > 0.0:
+		target_speed *= 0.4
+	if rolling:
+		# A cambalhota guarda o embalo, com um pouco de direção.
+		if input.length() > 0.1:
+			_roll_dir = _roll_dir.lerp(wish.normalized(), minf(2.0 * dt, 1.0)).normalized()
+		hv = _roll_dir * maxf(speed, Config.WALK_SPEED)
+	elif sliding:
 		# Pouco atrito e pouca direção; a descer ganha velocidade e dura mais.
 		hv = hv.move_toward(Vector3.ZERO, Config.SLIDE_FRICTION * dt)
 		if input.length() > 0.1:
@@ -205,22 +260,40 @@ func _physics_process(dt: float) -> void:
 		velocity.y -= g * dt
 		_fall_speed = maxf(_fall_speed, -velocity.y)
 
-	if _buffer > 0.0 and _coyote > 0.0:
+	if _buffer > 0.0 and _coyote > 0.0 and not rolling and staggered < Config.HEAVY_STAGGER * 0.5:
 		_jump()
+
+	# Escalar: no ar, a empurrar para a frente contra uma parede com a borda ao alcance.
+	if not is_on_floor() and _try_mantle(input):
+		return
 
 	move_and_slide()
 
 	var now_floor: bool = is_on_floor()
 	if now_floor and not _was_on_floor:
-		var impact: float = clampf((_fall_speed - 2.5) / 10.0, 0.0, 1.0)
-		_land_v -= impact * 3.2
-		gait.land(impact)
-		landed.emit(global_position, impact)
+		_on_land()
 	if now_floor:
 		_fall_speed = 0.0
 	_was_on_floor = now_floor
 	if global_position.y < FALL_LIMIT:
 		spawn_at(_spawn, _spawn_yaw)
+
+func _on_land() -> void:
+	var impact: float = clampf((_fall_speed - 2.5) / 10.0, 0.0, 1.0)
+	if _fall_speed >= Config.ROLL_FALL_SPEED:
+		var hv := Vector3(velocity.x, 0.0, velocity.z)
+		if hv.length() > Config.ROLL_MIN_SPEED and hv.normalized().dot(forward()) > 0.3 and not sliding:
+			# A correr: cambalhota, a queda vai-se no rolar.
+			_start_roll(hv)
+			impact *= 0.5
+		else:
+			# Parado: aterragem pesada, joelhos ao fundo e um instante mais lento.
+			staggered = Config.HEAVY_STAGGER
+			heavy_landings += 1
+			impact = 1.35
+	_land_v -= minf(impact, 1.35) * 3.2
+	gait.land(impact)
+	landed.emit(global_position, minf(impact, 1.0))
 
 func _jump() -> void:
 	_buffer = 0.0
@@ -243,6 +316,91 @@ func _start_slide(hv: Vector3) -> void:
 	velocity.z = boosted.z
 	slide_started.emit(global_position)
 
+func _start_roll(hv: Vector3) -> void:
+	rolling = true
+	roll_count += 1
+	_roll_time = Config.ROLL_TIME
+	_roll_dir = hv.normalized()
+	var speed: float = maxf(hv.length(), Config.WALK_SPEED)
+	velocity.x = _roll_dir.x * speed
+	velocity.z = _roll_dir.z * speed
+	rolled.emit(global_position)
+
+## Há uma borda ao alcance à frente? Se sim, começa a subir.
+func _try_mantle(input: Vector2) -> bool:
+	if input.y < 0.3 or sliding or rolling:
+		return false
+	var fwd: Vector3 = forward()
+	if not test_move(global_transform, fwd * 0.3):
+		return false   # nada encostado à frente
+	var ahead: Vector3 = global_position + fwd * (Config.CAPSULE_RADIUS + 0.4)
+	var query := PhysicsRayQueryParameters3D.create(ahead + Vector3.UP * (Config.MANTLE_REACH + 0.3), ahead + Vector3.UP * Config.MANTLE_MIN)
+	query.exclude = [get_rid()]
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty() or (hit.normal as Vector3).y < 0.95:
+		return false   # parede alta demais, ou uma rampa (essas sobem-se a andar)
+	var ledge: Vector3 = hit.position
+	var height: float = ledge.y - global_position.y
+	if height < Config.MANTLE_MIN or height > Config.MANTLE_REACH:
+		return false
+	var target: Vector3 = Vector3(ledge.x, ledge.y + 0.04, ledge.z) + fwd * 0.12
+	var low := false
+	if not _fits(target, Config.STAND_HEIGHT):
+		if not _fits(target, Config.CROUCH_HEIGHT):
+			return false   # não cabe lá em cima
+		low = true
+	# Nada por cima: o corpo sobe encostado à parede até à altura da borda.
+	if not _fits(Vector3(global_position.x, ledge.y + 0.04, global_position.z) - fwd * 0.04, Config.CROUCH_HEIGHT):
+		return false
+	_start_mantle(target, height, low)
+	return true
+
+func _start_mantle(target: Vector3, height: float, low: bool) -> void:
+	mantling = true
+	mantle_count += 1
+	sliding = false
+	_mantle_from = global_position
+	_mantle_to = target
+	_mantle_time = 0.0
+	_mantle_length = Config.MANTLE_TIME * (0.65 + 0.35 * height / Config.MANTLE_REACH)
+	_mantle_low = low
+	_mantle_speed = clampf(horizontal_speed(), Config.WALK_SPEED * 0.8, Config.RUN_SPEED)
+	velocity = Vector3.ZERO
+	_fall_speed = 0.0
+	mantled.emit(target, height)
+
+func _mantle_step(dt: float) -> void:
+	# Sobe depressa encostado à parede, depois passa por cima da borda.
+	_mantle_time += dt
+	var t: float = clampf(_mantle_time / _mantle_length, 0.0, 1.0)
+	var rise: float = 1.0 - pow(1.0 - minf(t / 0.55, 1.0), 2.0)
+	var across: float = smoothstep(0.4, 1.0, t)
+	var flat: Vector2 = Vector2(_mantle_from.x, _mantle_from.z).lerp(Vector2(_mantle_to.x, _mantle_to.z), across)
+	global_position = Vector3(flat.x, lerpf(_mantle_from.y, _mantle_to.y, rise), flat.y)
+	if t >= 1.0:
+		mantling = false
+		var dir := Vector3(_mantle_to.x - _mantle_from.x, 0.0, _mantle_to.z - _mantle_from.z).normalized()
+		velocity = dir * _mantle_speed
+		if _mantle_low:
+			crouching = true
+			_set_height(Config.CROUCH_HEIGHT)
+		_was_on_floor = true
+		_coyote = Config.COYOTE_TIME
+		_fall_speed = 0.0
+
+func _fits(feet: Vector3, h: float) -> bool:
+	var shape: CapsuleShape3D = _probes.get(h)
+	if shape == null:
+		shape = CapsuleShape3D.new()
+		shape.radius = Config.CAPSULE_RADIUS - 0.02
+		shape.height = h
+		_probes[h] = shape
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.transform = Transform3D(Basis.IDENTITY, feet + Vector3(0, h * 0.5 + 0.03, 0))
+	query.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
 func _can_stand() -> bool:
 	if _shape == null or _shape.height >= Config.STAND_HEIGHT - 0.01:
 		return true
@@ -261,14 +419,19 @@ func _process(dt: float) -> void:
 	yaw -= look.x
 	pitch = clampf(pitch - look.y, -PITCH_LIMIT, PITCH_LIMIT)
 	rotation.y = yaw
-	head.rotation.x = pitch
 	_look_rate = _look_rate.lerp(look / maxf(dt, 0.0001), minf(dt * 14.0, 1.0))
+	_turn_rate = lerpf(_turn_rate, -look.x / maxf(dt, 0.0001), minf(dt * 10.0, 1.0))
 
-	var grounded: bool = is_on_floor()
+	var grounded: bool = is_on_floor() and not mantling
 	var local: Vector3 = global_transform.basis.transposed() * velocity
 	var speed: float = horizontal_speed()
 	var run_k: float = clampf((speed - Config.WALK_SPEED) / (Config.RUN_SPEED - Config.WALK_SPEED), 0.0, 1.0)
-	var crouch_k: float = 1.0 if crouching and not sliding else 0.0
+	var crouch_k: float = 1.0 if crouching and not sliding and not rolling else 0.0
+	var climb: float = mantle_progress()
+	var tumble: float = roll_progress()
+	gait.turn_rate = _turn_rate
+	gait.mantle_t = climb
+	gait.roll_t = tumble
 	gait.update(dt, local, grounded, crouch_k, sliding, pitch)
 	if gait.steps != _last_steps:
 		_last_steps = gait.steps
@@ -276,24 +439,35 @@ func _process(dt: float) -> void:
 			stepped.emit(global_position, clampf(speed / Config.RUN_SPEED, 0.0, 1.0))
 
 	# Balanço dos passos, com a passada do robô: mais fundo a correr, curto agachado.
-	_bob = lerpf(_bob, clampf(speed / Config.WALK_SPEED, 0.0, 1.0) if grounded and not sliding else 0.0, minf(dt * 8.0, 1.0))
+	_bob = lerpf(_bob, clampf(speed / Config.WALK_SPEED, 0.0, 1.0) if grounded and not sliding and not rolling else 0.0, minf(dt * 8.0, 1.0))
 	var phase: float = gait.phase
 	var amp_y: float = lerpf(0.032, 0.068, run_k) * _bob * (0.55 if crouching else 1.0)
 	var amp_x: float = lerpf(0.02, 0.034, run_k) * _bob
 	var bob := Vector3(sin(phase) * amp_x, (0.5 - absf(cos(phase))) * amp_y, 0.0)
-	# Mola do aterrar (a câmara afunda e volta).
-	_land_v += (-_land * 120.0 - _land_v * 21.9) * dt
-	_land = clampf(_land + _land_v * dt, -0.25, 0.1)
-	var eye: float = Config.EYE_SLIDE if sliding else (Config.EYE_CROUCH if crouching else Config.EYE_STAND)
+	# Mola do aterrar (a câmara afunda e volta); passo limitado, estável num telemóvel lento.
+	var sdt: float = minf(dt, 0.05)
+	_land_v += (-_land * 120.0 - _land_v * 21.9) * sdt
+	_land = clampf(_land + _land_v * sdt, -0.3, 0.1)
+	var eye: float = Config.EYE_SLIDE if sliding or rolling else (Config.EYE_CROUCH if crouching else Config.EYE_STAND)
 	_eye = lerpf(_eye, eye, minf(dt * 12.0, 1.0))
 	head.position = Vector3(bob.x, _eye + bob.y + _land, 0.0)
+	# A vista acompanha a cambalhota (olha o chão e volta) e a subida a uma borda.
+	var dip: float = 0.0
+	if climb >= 0.0:
+		dip -= 0.3 * sin(PI * climb)
+	if tumble >= 0.0:
+		dip -= 1.25 * sin(PI * tumble)
+	_dip = lerpf(_dip, dip, minf(dt * 20.0, 1.0))
+	head.rotation.x = pitch + _dip
 	# Inclinação para o lado a que se anda (e mais a deslizar).
 	_slide_pose = lerpf(_slide_pose, 1.0 if sliding else 0.0, minf(dt * 10.0, 1.0))
-	var roll: float = -local.x / Config.RUN_SPEED * deg_to_rad(2.4) + _slide_pose * deg_to_rad(3.5)
-	_roll = lerpf(_roll, roll, minf(dt * 8.0, 1.0))
-	rig.rotation.z = _roll
+	var tilt: float = -local.x / Config.RUN_SPEED * deg_to_rad(2.4) + _slide_pose * deg_to_rad(3.5)
+	if climb >= 0.0:
+		tilt += deg_to_rad(4.0) * sin(PI * climb)
+	_tilt = lerpf(_tilt, tilt, minf(dt * 8.0, 1.0))
+	rig.rotation.z = _tilt
 	# Campo de visão: abre a correr e a deslizar.
-	var fov: float = Config.FOV_SLIDE if sliding else (lerpf(Config.FOV, Config.FOV_RUN, run_k) if sprinting else Config.FOV)
+	var fov: float = Config.FOV_SLIDE if sliding or rolling else (lerpf(Config.FOV, Config.FOV_RUN, run_k) if sprinting else Config.FOV)
 	_fov = lerpf(_fov, fov, minf(dt * 6.0, 1.0))
 	camera.fov = _fov
 
@@ -307,9 +481,10 @@ func _process(dt: float) -> void:
 		_show_robot(show_body)
 	viewmodel.visible = _tp < 0.35
 
-	_animate_viewmodel(dt, phase, run_k)
+	var busy: float = maxf(sin(PI * maxf(climb, 0.0)), sin(PI * maxf(tumble, 0.0)))
+	_animate_viewmodel(dt, phase, run_k, busy)
 
-func _animate_viewmodel(dt: float, phase: float, run_k: float) -> void:
+func _animate_viewmodel(dt: float, phase: float, run_k: float, busy: float) -> void:
 	if _vm_pivot == null:
 		return
 	# A arma fica para trás quando se olha depressa e balança em "8" com os passos.
@@ -320,11 +495,11 @@ func _animate_viewmodel(dt: float, phase: float, run_k: float) -> void:
 	var bob := Vector3(sin(phase) * 0.014, -absf(cos(phase)) * 0.012, 0.0) * _bob
 	var pos: Vector3 = VIEWMODEL_SPOT + Vector3(_sway.x, _sway.y, 0.0) + bob
 	pos += Vector3(-0.05, -0.07, 0.05) * _run_pose
-	pos.y += _land * 0.5 + _vm_jump * 0.025 - _slide_pose * 0.03
+	pos.y += _land * 0.5 + _vm_jump * 0.025 - _slide_pose * 0.03 - 0.2 * busy
 	var rot: Vector3 = VIEWMODEL_AIM + Vector3(_sway.y * 1.6, _sway.x * 1.6, 0.0)
 	rot += Vector3(-0.4, 0.55, 0.22) * _run_pose
 	rot.z += _slide_pose * 0.35 + sin(phase) * 0.02 * _bob
-	rot.x += _land * 0.8 - _vm_jump * 0.06
+	rot.x += _land * 0.8 - _vm_jump * 0.06 - 0.9 * busy
 	_vm_pivot.position = pos
 	_vm_pivot.rotation = rot
 

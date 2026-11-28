@@ -32,6 +32,13 @@ const SLIDE_MIN_SPEED := 6.2        # só desliza a correr
 const SLIDE_BOOST := 2.6
 const SLIDE_TIME := 0.8
 const SLIDE_FRICTION := 5.5
+const MANTLE_MIN := 0.35            # escalar: bordas entre 0,35 m…
+const MANTLE_REACH := 1.75          # …e 1,75 m acima dos pés (a saltar, até ~3,1 m do chão)
+const MANTLE_TIME := 0.42           # subida mais alta = mais demorada
+const ROLL_FALL_SPEED := 13.0       # queda a partir de ~2,6 m: cambalhota ou aterragem pesada
+const ROLL_MIN_SPEED := 3.0         # a cambalhota só a andar para a frente
+const ROLL_TIME := 0.55
+const HEAVY_STAGGER := 0.35         # aterragem pesada: um instante mais lento, sem saltar
 const STAND_HEIGHT := 1.8
 const CROUCH_HEIGHT := 1.15
 const EYE_STAND := 1.58

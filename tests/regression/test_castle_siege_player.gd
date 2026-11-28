@@ -112,6 +112,66 @@ func run() -> void:
 	await frames(120)
 	check(player.global_position.y > 3.3, "sobe a escada de tijolos até à varanda (y=%.2f)" % player.global_position.y)
 
+	# Escalar: salta contra a parede do hub (1,8 m) e sobe para cima dela (ao lado da escada).
+	await reset(Vector3(-2.5, 0.1, 8.5), 0.0)
+	player.intent.move = Vector2(0, 1)
+	await frames(14)
+	player.intent.jump_held = true
+	player.intent.press_jump()
+	await frames(60)
+	player.intent.jump_held = false
+	check(player.mantle_count == 1 and player.global_position.y > 1.7, "escala a borda do hub (y=%.2f)" % player.global_position.y)
+	await frames(10)
+	check(player.is_on_floor() and not player.mantling, "fica de pé lá em cima")
+
+	# A muralha do castelo (3,6 m) não se escala: entra-se pelo portão ou partindo tijolos.
+	await reset(Vector3(-46.54, 0.1, -10.2), PI)
+	player.intent.move = Vector2(0, 1)
+	await frames(14)
+	player.intent.jump_held = true
+	player.intent.press_jump()
+	await frames(70)
+	player.intent.jump_held = false
+	check(player.mantle_count == 1 and player.global_position.y < 1.0, "a muralha do castelo não se escala (y=%.2f)" % player.global_position.y)
+
+	# Cambalhota: cair de 5 m a correr — rola e não perde a velocidade.
+	await reset(Vector3(-31, 0.1, 0), PI * 0.5)
+	player.spawn_at(Vector3(-31, 5.0, 0), PI * 0.5)
+	player.velocity = Vector3(-6.5, 0, 0)
+	player.intent.move = Vector2(0, 1)
+	player.intent.sprint = true
+	var rolled_at := -1.0
+	for i in 90:
+		await physics_frame
+		if player.rolling and rolled_at < 0.0:
+			rolled_at = player.horizontal_speed()
+	check(player.roll_count == 1, "cai a correr: cambalhota")
+	check(rolled_at >= Config.WALK_SPEED, "na cambalhota guarda a velocidade (%.2f m/s)" % rolled_at)
+	check(not player.rolling and player.horizontal_speed() > Config.WALK_SPEED, "depois da cambalhota continua a correr")
+
+	# Aterragem pesada: cair de 5 m parado — joelhos ao fundo e um instante mais lento.
+	await reset(Vector3(-33, 0.1, 0), PI * 0.5)
+	player.spawn_at(Vector3(-33, 5.0, 0), PI * 0.5)
+	var heavy_slow := -1.0
+	for i in 60:
+		await physics_frame
+		if player.heavy_landings == 1 and heavy_slow < 0.0:
+			player.intent.move = Vector2(0, 1)
+			await frames(9)
+			heavy_slow = player.horizontal_speed()
+	check(player.heavy_landings == 1 and player.roll_count == 1, "cai parado: aterragem pesada, sem cambalhota")
+	check(heavy_slow >= 0.0 and heavy_slow < Config.WALK_SPEED * 0.5, "logo a seguir anda devagar (%.2f m/s)" % heavy_slow)
+	await frames(40)
+	check(absf(player.horizontal_speed() - Config.WALK_SPEED) < 0.3, "e recupera o passo")
+
+	# Rodar no lugar: os pés dão passinhos.
+	await reset(Vector3(-33, 0.1, 0), PI * 0.5)
+	var steps_before: int = player.gait.steps
+	for i in 50:
+		player.intent.add_look(Vector2(0.06, 0.0))
+		await process_frame
+	check(player.gait.steps > steps_before, "a rodar no lugar dá passinhos")
+
 	print("CASTLE SIEGE JOGADOR OK: anda %.2f, corre %.2f, salto %.2f/%.2f m, passos %d" % [walk, run_speed, peak - floor_y, short_peak - floor_y, player.gait.steps])
 	cs.free()
 	quit(failures)
