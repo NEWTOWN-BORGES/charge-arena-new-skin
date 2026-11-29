@@ -32,6 +32,8 @@ const SiegeBot = preload("res://scripts/castle_siege/siege_bot.gd")
 const SiegePick = preload("res://scripts/castle_siege/siege_pick.gd")
 const SiegeCourt = preload("res://scripts/castle_siege/siege_court.gd")
 const SiegeAir = preload("res://scripts/castle_siege/siege_air.gd")
+const SiegeSteps = preload("res://scripts/castle_siege/siege_steps.gd")
+const SiegeFeel = preload("res://scripts/castle_siege/siege_feel.gd")
 const ArtStyle = preload("res://scripts/presentation/art_style.gd")
 const SiegeLoading = preload("res://scripts/castle_siege/siege_loading.gd")
 const SiegeScore = preload("res://scripts/castle_siege/siege_score.gd")
@@ -103,6 +105,7 @@ var _brick_sound := 0
 # Telemóveis fracos (ex.: Galaxy A15, Redmi 15C): sem sombras do sol, menos partículas e a
 # resolução 3D a ajustar-se sozinha para manter a fluidez. Repõe-se ao sair do modo.
 var weak_device := false
+var world_environment: Environment   # o ambiente do mapa (o céu, a névoa, a cor)
 var _scale_before := 1.0
 var _frames := 0
 var _frame_time := 0.0
@@ -172,6 +175,7 @@ func _build() -> void:
 	audio = SiegeAudio.new()
 	audio.name = "Sons"
 	add_child(audio)
+	audio.set_space(map_id)
 	gfx = SiegeGameFx.new()
 	add_child(gfx)
 	gfx.setup_siege([], null)
@@ -231,6 +235,15 @@ func _build() -> void:
 		if not nav.done:
 			await _step(0.85)
 			await nav.baked
+	# Os passos dos robôs e a sensação de levar e de ser destruído.
+	var steps := SiegeSteps.new()
+	steps.name = "Passos"
+	add_child(steps)
+	steps.setup(self)
+	var feel := SiegeFeel.new()
+	feel.name = "Sensacao"
+	add_child(feel)
+	feel.setup(self, world_environment)
 	await _step(1.0)
 	if loading != null:
 		# Os cartões das equipas ficam à vista pelo menos uns segundos.
@@ -532,6 +545,7 @@ func _setup_environment() -> void:
 		env.glow_hdr_threshold = 1.0
 	var we := WorldEnvironment.new()
 	we.environment = env
+	world_environment = env
 	add_child(we)
 	key_light = DirectionalLight3D.new()
 	key_light.name = "Sol"

@@ -20,6 +20,7 @@ extends CanvasLayer
 ## move-o, − e + mudam-lhe o tamanho, REPOR volta ao de origem); fica guardado no telemóvel.
 
 const Config = preload("res://scripts/castle_siege/siege_config.gd")
+const Skins = preload("res://scripts/progression/skins.gd")
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
 const SiegePowers = preload("res://scripts/castle_siege/siege_powers.gd")
 const SiegeShop = preload("res://scripts/castle_siege/siege_shop.gd")
@@ -722,7 +723,13 @@ func _death_overlay(s: Vector2) -> void:
 	panel.draw_string_outline(_font_title, at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 12, Color(0.06, 0.02, 0.04))
 	panel.draw_string(_font_title, at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color("ff5a5a"))
 	var secs: int = ceili(maxf(float(player.respawn_left), 0.0))
-	_label(Vector2(s.x * 0.5, s.y * 0.42 + 46.0), "Renasces na base em %d" % secs, 22, Color.WHITE)
+	var by = player.get("killer")
+	var line := 46.0
+	if by != null and is_instance_valid(by):
+		var who: String = String(Skins.CATALOG[clampi(int(by.skin), 0, Skins.CATALOG.size() - 1)].name)
+		_label(Vector2(s.x * 0.5, s.y * 0.42 + line), "ELIMINADO POR %s" % who, 24, Config.team_color(int(by.team)).lightened(0.25))
+		line += 34.0
+	_label(Vector2(s.x * 0.5, s.y * 0.42 + line), "Renasces na base em %d" % secs, 22, Color.WHITE)
 
 ## A mira: quatro traços que se afastam ao mover-se e no ar.
 func _crosshair(c: Vector2) -> void:

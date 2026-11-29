@@ -215,9 +215,23 @@ func shoot(caster, dir: Vector3, levels: int, kind: String, robot_damage: float,
 				audio.play_at("ricochet", end, -8.0, randf_range(0.9, 1.15), 0.05)
 				continue
 		tracer(visual, end, color, width, life)
+		_whiz(caster, from, end, result.robot)
 		break
 	result["taken"] = taken
 	return result
+
+## Um tiro inimigo que passa rente à cabeça de quem joga (e não lhe acerta) estala e assobia ao
+## passar, do lado por onde passa: sente-se que se está debaixo de fogo.
+func _whiz(caster, from: Vector3, to: Vector3, struck) -> void:
+	var me = view.get("player") if view != null else null
+	if me == null or not bool(me.alive) or me == caster or struck == me or int(me.team) == int(caster.team):
+		return
+	var eye: Vector3 = me.eye()
+	var seg: Vector3 = to - from
+	var t: float = clampf((eye - from).dot(seg) / maxf(seg.length_squared(), 0.0001), 0.0, 1.0)
+	var near: Vector3 = from + seg * t
+	if t > 0.05 and t < 0.99 and near.distance_to(eye) < 1.6:
+		audio.play_at("cs_whiz_%d" % randi_range(0, 2), near, -3.0, randf_range(0.92, 1.1), 0.08)
 
 ## Os tijolos em fila a partir do atingido, pela direção do tiro (o perfurante).
 func in_line(field, first: int, at: Vector3, dir: Vector3, count: int) -> PackedInt32Array:

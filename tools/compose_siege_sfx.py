@@ -10,6 +10,12 @@ Escreve em audio/sfx/siege/ (32 kHz, estéreo, 16 bits, como os do jogo):
   cs_crit              o sino do tiro na cabeça
   cs_kill              a confirmação do abate (dois toques a subir + estrondo)
   cs_crumble_0..2      o tijolo a desfazer-se (baque + estilhaços)
+  cs_step_<chão>_0..2  o passo de um robô (baque do pé, o servo a ceder e o chão: metal, rocha,
+                       relva ou areia): ouvem-se os passos dos outros, de onde vêm
+  cs_whiz_0..2         uma bala inimiga a passar rente à cabeça (estalo + assobio a fugir)
+  cs_heart             o coração, com pouca vida (tum-tum)
+  cs_ring              o zumbido nos ouvidos ao ser destruído
+  cs_down              o próprio robô a ser destruído (o corpo a apagar-se e a desfazer-se)
 Cada variante muda o tom e o ruído, para não soar sempre igual.
 """
 import math
@@ -157,7 +163,79 @@ def crumble(variant):
     return s
 
 
+SURFACES = ["metal", "rock", "grass", "sand"]
+
+
+def step(surface, variant):
+    rng = random.Random(700 + 10 * SURFACES.index(surface) + variant)
+    s = silence(0.32)
+    hard = surface in ("metal", "rock")
+    # O pé do robô a assentar (mais fundo a cada variante) e o servo do joelho a ceder.
+    add(s, tone(92 - 8 * variant, 0.18, 0.045, sweep_to=58), gain=0.9 if hard else 0.65)
+    add(s, tone(720 + 40 * variant, 0.08, 0.035, sweep_to=520), at=0.004, gain=0.07)
+    if surface == "metal":
+        for f, d, g in ((1850 + 90 * variant, 0.05, 0.22), (2930 + 130 * variant, 0.035, 0.16), (4180, 0.025, 0.1)):
+            add(s, tone(f, 0.12, d), gain=g)
+        add(s, highpass(noise(0.03, 0.008, rng, color=0.05)), gain=0.25)
+    elif surface == "rock":
+        add(s, highpass(noise(0.07, 0.02, rng, color=0.25), 0.8), gain=0.5)
+        for _ in range(4):
+            add(s, highpass(noise(0.01, 0.003, rng)), at=rng.uniform(0.01, 0.08), gain=0.2)
+    elif surface == "grass":
+        add(s, noise(0.12, 0.04, rng, color=0.55, attack=0.01), gain=0.55)
+    else:
+        add(s, noise(0.1, 0.035, rng, color=0.4, attack=0.004), gain=0.5)
+        for _ in range(8):
+            add(s, highpass(noise(0.006, 0.002, rng)), at=rng.uniform(0.0, 0.07), gain=0.12)
+    return s
+
+
+def whiz(variant):
+    rng = random.Random(800 + variant)
+    s = silence(0.3)
+    # O estalo da bala a passar e o assobio a fugir (a descer de tom).
+    add(s, highpass(noise(0.012, 0.003, rng), 0.7), gain=0.8)
+    add(s, highpass(noise(0.22, 0.06, rng, color=0.15, attack=0.03), 0.9), at=0.005, gain=0.6)
+    add(s, tone(2400 - 200 * variant, 0.2, 0.07, sweep_to=900, attack=0.01), at=0.005, gain=0.18)
+    return s
+
+
+def heart():
+    s = silence(0.6)
+    add(s, tone(58, 0.2, 0.06, sweep_to=42, attack=0.004), gain=1.0)
+    add(s, tone(50, 0.2, 0.05, sweep_to=38, attack=0.004), at=0.2, gain=0.75)
+    return s
+
+
+def ring():
+    s = silence(2.2)
+    add(s, tone(3800, 2.2, 0.9, attack=0.06), gain=0.5)
+    add(s, tone(3872, 2.2, 0.8, attack=0.08), gain=0.35)
+    return s
+
+
+def down():
+    rng = random.Random(900)
+    s = silence(1.2)
+    add(s, tone(110, 0.9, 0.35, sweep_to=32), gain=1.0)     # o corpo a apagar-se
+    add(s, tone(480, 0.7, 0.25, sweep_to=70), gain=0.25)   # o sistema a desligar
+    add(s, noise(0.5, 0.12, rng, color=0.4), gain=0.45)     # o estrondo
+    t = 0.05
+    while t < 0.9:
+        add(s, highpass(noise(0.02, 0.004, rng)), at=t, gain=0.25)
+        t += rng.uniform(0.04, 0.12)
+    return s
+
+
 if __name__ == "__main__":
+    for surface in SURFACES:
+        for v in range(3):
+            write("cs_step_%s_%d" % (surface, v), step(surface, v))
+    for v in range(3):
+        write("cs_whiz_%d" % v, whiz(v))
+    write("cs_heart", heart())
+    write("cs_ring", ring())
+    write("cs_down", down())
     for v in range(3):
         write("cs_punch_%d" % v, punch(v))
         write("cs_metal_%d" % v, metal(v))

@@ -76,6 +76,7 @@ var hit_age: float = 99.0        # há quanto tempo levou o último golpe (s)
 var hit_angle: float = 0.0       # de onde veio (rad, 0 = da frente, + = da direita)
 var hit_from := Vector3.ZERO     # de onde veio o último golpe (mundo)
 var respawn_flash: float = 0.0   # clarão ao renascer (1 → 0)
+var killer = null                # quem o destruiu (a câmara vira-se para ele; null: caiu, explodiu…)
 var stunned: float = 0.0         # atordoado (s): não anda nem dispara
 var is_local: bool = true        # joga neste ecrã (vê a moeda a subir, ouve-se sem posição)
 var kit                          # moeda, abilidades e ultimate (SiegeKit)
@@ -331,6 +332,7 @@ func take_damage(amount: float, from: Vector3 = Vector3.INF, attacker = null) ->
 	_mood_time = 0.9
 	damaged.emit(amount, source)
 	if health <= 0.0:
+		killer = attacker if attacker != self else null
 		die(source)
 		if attacker != null and attacker != self and attacker.get("kit") != null:
 			attacker.kit.credit_kill()
@@ -372,6 +374,7 @@ func respawn() -> void:
 	spawn_at(_spawn, _spawn_yaw)
 	_wreck.reassemble()
 	respawn_flash = 1.0
+	killer = null
 	Robots.set_mood(robot, 1)
 	_mood_time = 1.6
 	respawned.emit(global_position)
@@ -782,12 +785,17 @@ func _process(dt: float) -> void:
 	var busy: float = maxf(sin(PI * maxf(climb, 0.0)), sin(PI * maxf(tumble, 0.0)))
 	_animate_viewmodel(dt, phase, run_k, busy)
 
-## Destruído: a câmara sai do robô e roda devagar à volta dos destroços.
+## Destruído: a câmara sai do robô e, por cima dos destroços, vira-se para quem o destruiu (se
+## houver; senão roda devagar à volta deles).
 func _death_camera(dt: float) -> void:
 	if not is_local:
 		return
-	_death_spin += dt * 0.35
-	rotation.y = yaw + _death_spin
+	if killer != null and is_instance_valid(killer) and killer != self:
+		var to: Vector3 = killer.global_position - global_position
+		rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), minf(dt * 2.5, 1.0))
+	else:
+		_death_spin += dt * 0.35
+		rotation.y = yaw + _death_spin
 	_tp = move_toward(_tp, 1.0, dt * 3.0)
 	head.position = head.position.lerp(Vector3(0, 1.1, 0), minf(dt * 4.0, 1.0))
 	head.rotation.x = lerpf(head.rotation.x, -0.55, minf(dt * 3.0, 1.0))
