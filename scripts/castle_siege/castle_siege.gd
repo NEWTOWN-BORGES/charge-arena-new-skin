@@ -75,6 +75,7 @@ var open_shop_at_start := true       # sem o ecrã de escolha, a loja abre ao na
 @export var intro := false           # o ecrã de escolha e o de carregamento (a cena do jogo liga-o)
 @export var team_size := 1           # robôs por equipa (a cena do jogo: 2 — tu e um bot contra 2)
 @export var map_id := "arena"        # o mapa (no jogo escolhe-se no ecrã de escolha)
+@export var free_mode := false       # MODO LIVRE: só tu no mapa, sem tempo nem vitória, castelos abertos, a voar se quiseres
 var map = SiegeMap                   # o script do mapa: constrói-o e diz onde ficam os castelos e as rotas
 var _models: Dictionary = {}         # modelos do Kenney já lidos (malhas e caixa)
 var lineup: Array = []               # quem joga em cada equipa (para os cartões e para nascer)
@@ -111,6 +112,7 @@ func _ready() -> void:
 		add_child(pick)
 		pick.back.connect(leave)
 		pick.confirmed.connect(func(skin: int, picks: Array) -> void:
+			free_mode = bool(pick.free)
 			pick.queue_free()
 			_start(skin, picks))
 		return
@@ -190,6 +192,7 @@ func _build() -> void:
 	add_child(shop)
 	controls = SiegeControls.new()
 	controls.name = "Controlos"
+	controls.free_mode = free_mode
 	controls.setup(player)
 	controls.shop = shop
 	controls.aim = aim
@@ -229,7 +232,7 @@ func _make_lineup(skin: int, picks: Array) -> Array:
 	var start: Array = picks if picks.size() == 2 else SiegePowers.STARTER.duplicate()
 	var out: Array = [{"team": Config.TEAM_BLUE, "skin": skin, "who": "TU", "local": true, "slot": 0,
 		"abilities": start, "ultimate": SiegePowers.ultimate_for_skin(skin)}]
-	if team_size <= 1:
+	if team_size <= 1 or free_mode:
 		return out
 	var pool: Array = range(Skins.CATALOG.size()).filter(func(i): return i != skin)
 	pool.shuffle()
@@ -340,13 +343,18 @@ func watch_field(field) -> void:
 	field.brick_broken.connect(func(i: int, pos: Vector3) -> void:
 		gfx.brick_break(pos, Vector3.ZERO, field.color)
 		_brick_audio("break_%d" % (i % 3), pos)
-		if int(field.alive_count) == 0:
+		if int(field.alive_count) == 0 and not free_mode:
 			_castle_down(int(field.team)))
 
 ## Os abanões dos efeitos do jogo chegam à câmara de quem joga.
 func _process(dt: float) -> void:
 	_adapt_resolution(dt)
-	if player != null and loading == null and winner < 0 and score != null:
+	if free_mode and player != null and player.kit != null:
+		# Para testar: moeda à vontade e a ultimate sempre carregada.
+		player.kit.coins = maxi(int(player.kit.coins), 99999)
+		player.kit.ult_charge = SiegePowers.ULTIMATE_FULL
+		player.kit.ult_wait = 0.0
+	if player != null and loading == null and winner < 0 and score != null and not free_mode:
 		time_left -= dt
 		score.time_left = time_left
 		if time_left <= 0.0:
@@ -391,6 +399,8 @@ func _spawn_robot(e: Dictionary):
 	combat.robots.append(r)
 	robots.append(r)
 	r.collision_mask = 1 | Config.GUARD_BIT | Config.barrier_bit(1 - team)   # a barreira do castelo inimigo trava (e a guarda das beiras)
+	if free_mode:
+		r.collision_mask = 1 | Config.GUARD_BIT   # no modo livre os castelos estão abertos
 	var blue: bool = team == Config.TEAM_BLUE
 	r.spawn_at(Fortress.spawn_point(Vector3(-castle_x() if blue else castle_x(), 0, 0), 1.0 if blue else -1.0, int(e.slot)), -PI * 0.5 if blue else PI * 0.5)
 	r.stepped.connect(fx.step_dust)

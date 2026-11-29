@@ -29,8 +29,7 @@ func run() -> void:
 	check(blue.chunk_count() <= 30, "os tijolos vão em blocos")
 	check(blue.get_child_count() == blue.chunk_count() * 5, "só os MultiMesh de cada bloco (3 detalhes, sombra e couraça)")
 	var tri: Array = blue.tier_triangles
-	check(tri[0] > tri[1] and tri[1] >= tri[2], "ao longe, tijolos mais leves")
-	check(tri[2] <= 24, "o mais leve é um bloco simples")
+	check(tri[0] <= 12 and tri[0] == tri[2], "o tijolo é um retângulo 3D simples (sem almofada nem pinos): %d triângulos" % tri[0])
 	# O mapa fixo: uma malha por material, um só corpo estático.
 	check(cs.world.mesh_count() <= 8, "o mapa é bloco puro, uma malha por cor")
 	check(cs.world.box_count > 100, "o mapa tem os blocos todos")

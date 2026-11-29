@@ -98,7 +98,9 @@ func run() -> void:
 	cs.queue_free()
 	await frames(3)
 
-	# Os bots a jogar sozinhos: saem da base pelas rotas, disparam e usam o kit.
+	# Os bots a jogar sozinhos: saem da base pelas rotas, disparam e usam o kit (com a sorte
+	# fixa: as rotas e os robôs são sorteados, assim o teste dá sempre o mesmo).
+	seed(20261129)
 	var cs2 = CastleSiege.new()
 	cs2.team_size = 2
 	cs2.open_shop_at_start = false

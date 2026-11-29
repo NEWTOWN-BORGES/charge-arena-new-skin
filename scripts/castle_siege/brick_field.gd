@@ -343,19 +343,21 @@ func _group_chunks() -> void:
 
 ## [perto, meio, longe, material]: o tijolo do jogo, uma versão aliviada e um bloco simples.
 static func _tiers(view, p_color: Color) -> Array:
+	# O tijolo deste modo é um retângulo 3D liso, todo na cor da equipa (sem a almofada branca
+	# por cima nem os pinos redondos do tijolo do jogo): o mesmo de perto e de longe. O material
+	# (que pinta pela cor dos vértices) é o do tijolo do jogo.
 	var holder := Node3D.new()
 	Robots.brick(view, holder, -1, p_color, false, "")
-	var source: MeshInstance3D = null
+	var material: Material = null
 	for child in holder.get_children():
-		if child is MeshInstance3D and source == null:
-			source = child
-	var near: Mesh = source.mesh
-	var material: Material = source.material_override
+		if child is MeshInstance3D and material == null:
+			material = (child as MeshInstance3D).material_override
 	holder.free()
-	var arrays: Array = near.surface_get_arrays(0)
-	var far: Mesh = _block(arrays)
-	var mid: Mesh = _decimated(arrays, 1)
-	return [near, mid if mid != null else far, far, material]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	BlockMesh.box(st, Vector3(-0.5, 0.0, -0.5), Vector3(0.5, 1.0, 0.5), p_color, true)
+	var box: Mesh = st.commit()
+	return [box, box, box, material]
 
 ## O próprio tijolo do jogo simplificado pelo Godot (~¼ dos triângulos), se houver simplificador.
 static func _decimated(arrays: Array, level: int) -> Mesh:

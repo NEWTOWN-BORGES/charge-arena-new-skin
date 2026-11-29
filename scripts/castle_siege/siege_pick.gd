@@ -10,6 +10,7 @@ const SiegePowers = preload("res://scripts/castle_siege/siege_powers.gd")
 const SiegeControls = preload("res://scripts/castle_siege/siege_controls.gd")
 
 signal confirmed(skin: int, abilities: Array)
+var free: bool = false             # MODO LIVRE: andar e voar no mapa, sem bots nem tempo
 signal back
 
 const SHEET := Vector2(1280, 720)
@@ -116,7 +117,8 @@ func _act(h: Dictionary) -> void:
 			SiegeControls.save_option("map", map_id)
 		"back":
 			back.emit()
-		"play":
+		"play", "free":
+			free = String(h.id) == "free"
 			skins.select(skin)
 			skins.save_preferences()
 			confirmed.emit(skin, picks.duplicate())
@@ -203,6 +205,7 @@ func _draw() -> void:
 	_button(Rect2(Vector2(470, 640), Vector2(214, 56)), "TIRO AUTO: %s" % ("SIM" if auto_fire else "NÃO"), "auto", Color("4ade80") if auto_fire else Color(1, 1, 1, 0.6), 15)
 	_button(Rect2(Vector2(694, 640), Vector2(276, 56)), "MIRAR AO DISPARAR: %s" % ("SIM" if fire_ads else "NÃO"), "fire_ads", Color("4ade80") if fire_ads else Color(1, 1, 1, 0.6), 15)
 	_button(Rect2(Vector2(984, 630), Vector2(260, 70)), "JOGAR", "play", ACCENT, 28)
+	_button(Rect2(Vector2(984, 566), Vector2(260, 52)), "MODO LIVRE", "free", Color(1, 1, 1, 0.85), 18)
 	# O mapa onde se joga: três cartões (o escolhido acende).
 	_text(Vector2(744, 30), "MAPA", 13, ACCENT)
 	for k in MAPS.size():

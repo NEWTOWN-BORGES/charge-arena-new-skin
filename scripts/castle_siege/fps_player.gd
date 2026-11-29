@@ -82,6 +82,8 @@ var kit                          # moeda, abilidades e ultimate (SiegeKit)
 var aiming: bool = false         # MIRAR: zoom, a arma ao olho, mais certeiro e mais devagar
 var fire_aim: bool = false       # MIRAR AO DISPARAR: enquanto se dispara, a arma vai ao olho
 var pushed: float = 0.0          # segundos desde um empurrão de abilidade (pode atirar das ilhas)
+var flying: bool = false         # MODO LIVRE: a voar (sem gravidade; saltar sobe, agachar desce)
+const FLY_SPEED := 9.0
 var ads: float = 0.0             # quanto está a mirar (0..1, suave)
 var _kick := Vector2.ZERO        # o toque do recuo na câmara (x = para cima, y = de lado)
 var _fov_punch := 0.0
@@ -410,6 +412,21 @@ func _physics_process(dt: float) -> void:
 
 	var input: Vector2 = Vector2.ZERO if stunned > 0.0 else intent.move.limit_length(1.0)
 	var wish: Vector3 = Basis(Vector3.UP, yaw) * Vector3(input.x, 0.0, -input.y)
+	if flying:
+		# A voar: para onde se anda (à frente é para onde se olha, também para cima e para baixo),
+		# saltar sobe e agachar desce; a correr, ao dobro.
+		var look := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
+		var go: Vector3 = look * Vector3(input.x, 0.0, -input.y)
+		var rise: float = (1.0 if intent.jump_held else 0.0) - (1.0 if intent.crouch_held or intent.crouch_toggle else 0.0)
+		go += Vector3.UP * rise
+		var fly_speed: float = FLY_SPEED * (2.0 if intent.sprint else 1.0)
+		velocity = velocity.lerp(go.limit_length(1.0) * fly_speed, minf(dt * 8.0, 1.0))
+		crouching = false
+		_set_height(Config.STAND_HEIGHT)
+		sprinting = false
+		_fall_speed = 0.0
+		move_and_slide()
+		return
 	var hv := Vector3(velocity.x, 0.0, velocity.z)
 	var speed: float = hv.length()
 

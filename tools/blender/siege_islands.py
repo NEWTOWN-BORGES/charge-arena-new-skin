@@ -187,15 +187,18 @@ def frame_from(a, b):
     return f, side, up, d.length
 
 
-def bridge(c, a, b, width=4.4, rails=True):
-    """Ponte (ou rampa, se as pontas estão a alturas diferentes) de tábuas, com guardas."""
+def bridge(c, a, b, width=4.4, rails=True, ext_a=0.3, ext_b=0.3, solid_rails=True):
+    """Ponte (ou rampa, se as pontas estão a alturas diferentes) de tábuas, com guardas. A laje
+    passa `ext_a`/`ext_b` das pontas (para baixo do chão, na ponta de baixo de uma rampa; na de
+    cima não, senão fazia degrau)."""
     a = Vector(a)
     b = Vector(b)
     f, side, up, length = frame_from(a, b)
     basis = Matrix((side, up, f)).transposed()
     mid = (a + b) * 0.5
-    deck = box_bm(mid - up * 0.18, (width, 0.36, length + 0.6), basis)
-    c.solid(box_bm(mid - up * 0.18, (width, 0.36, length + 0.6), basis))
+    slab = mid - up * 0.18 + f * ((ext_b - ext_a) * 0.5)
+    deck = box_bm(slab, (width, 0.36, length + ext_a + ext_b), basis)
+    c.solid(box_bm(slab, (width, 0.36, length + ext_a + ext_b), basis))
     c.add("wood_dark", deck, Matrix.Identity(4))
     # As tábuas por cima (alternadas), para se ver que é uma ponte.
     count = max(2, int(length / 0.7))
@@ -212,13 +215,60 @@ def bridge(c, a, b, width=4.4, rails=True):
                 c.add("wood_dark", box_bm(at, (0.16, 1.0, 0.16), basis), Matrix.Identity(4))
             rail_mid = mid + edge + up * 1.0
             c.add("wood", box_bm(rail_mid, (0.12, 0.12, length), basis), Matrix.Identity(4))
-            c.solid(box_bm(mid + edge + up * 0.55, (0.2, 1.1, length), basis))
+            if solid_rails:
+                c.solid(box_bm(mid + edge + up * 0.55, (0.2, 1.1, length), basis))
 
 
-def wall(c, a, b, height=1.2, thick=0.8):
+_LAY = None   # o traçado (para afastar a cobertura dos caminhos)
+
+
+def _offset(points, radius):
+    """Quanto mexer um objeto (dado por pontos no chão, cada um com `radius`) para sair dos
+    caminhos das pontes, das rampas e dos portões. None se, mexido, já não cabe na ilha."""
+    off = Vector((0.0, 0.0))
+    if _LAY is None:
+        return off
+    for _ in range(8):
+        worst = 0.0
+        push = None
+        for p0, p1, hw in _LAY.corridors:
+            u = p1 - p0
+            length = u.length
+            u.normalize()
+            for q0 in points:
+                q = q0 + off
+                t = max(0.0, min(length, (q - p0).dot(u)))
+                near = p0 + u * t
+                away = q - near
+                deficit = hw + radius - away.length
+                if deficit > worst:
+                    worst = deficit
+                    push = away.normalized() if away.length > 1e-4 else Vector((-u.y, u.x))
+        if push is None:
+            break
+        off += push * (worst + 0.05)
+    for q0 in points:
+        q = q0 + off
+        if not _LAY.on_island(q.x, q.y, 1.0):
+            return None
+    return off
+
+
+def _clear(x, z, radius):
+    off = _offset([Vector((x, z))], radius)
+    return None if off is None else (x + off.x, z + off.y)
+
+
+def wall(c, a, b, height=1.2, thick=0.8, check=True):
     """Muro de pedra (baixo: 1,2 m, para se agachar atrás; alto: 2,6 m)."""
     a = Vector(a)
     b = Vector(b)
+    if check:
+        off = _offset([Vector((a.x, a.z)).lerp(Vector((b.x, b.z)), k / 4.0) for k in range(5)], thick * 0.5 + 0.2)
+        if off is None:
+            return
+        a += Vector((off.x, 0, off.y))
+        b += Vector((off.x, 0, off.y))
     f, side, up, length = frame_from(a, Vector((b.x, a.y, b.z)))
     basis = Matrix((side, Vector((0, 1, 0)), f)).transposed()
     mid = (a + Vector((b.x, a.y, b.z))) * 0.5 + Vector((0, height * 0.5, 0))
@@ -228,7 +278,10 @@ def wall(c, a, b, height=1.2, thick=0.8):
 
 
 def crate(c, at, size=1.2, yaw=0.0):
-    at = Vector(at) + Vector((0, size * 0.5, 0))
+    got = _clear(at[0], at[2], size * 0.7)
+    if got is None:
+        return
+    at = Vector((got[0], at[1], got[1])) + Vector((0, size * 0.5, 0))
     basis = Matrix.Rotation(yaw, 3, 'Y')
     c.add("crate", box_bm(at, (size, size, size), basis), Matrix.Identity(4))
     for s in (-1, 1):
@@ -237,6 +290,10 @@ def crate(c, at, size=1.2, yaw=0.0):
 
 
 def rock(c, at, size, seed):
+    got = _clear(at[0], at[2], size * 0.85)
+    if got is None:
+        return
+    at = (got[0], at[1], got[1])
     b = Bounds(c, Vector(at))
     nat.boulder(b, seed, size)
     lo, hi = b.lo, b.hi
@@ -245,6 +302,10 @@ def rock(c, at, size, seed):
 
 
 def tree(c, at, size, seed, kind="broadleaf"):
+    got = _clear(at[0], at[2], 0.7)
+    if got is None:
+        return
+    at = (got[0], at[1], got[1])
     b = Bounds(c, Vector(at))
     (nat.broadleaf if kind == "broadleaf" else nat.conifer)(b, seed, size)
     c.solid(box_bm(Vector(at) + Vector((0, 1.6, 0)), (0.7, 3.2, 0.7)))
@@ -283,8 +344,9 @@ SIDE_LINKS = [
 ]
 MIDDLE_LINKS = [("poleiro", "centro"), ("sul_centro", "centro")]
 BRIDGE_WIDTH = 4.4
+MESA_TOP = 3.0          # o topo da mesa do centro
 RIM_HEIGHT = 0.6        # o rebordo de pedra à volta de cada ilha (vê-se: dali não se passa)
-GUARD_HEIGHT = 3.0      # a guarda invisível: trava os robôs (não os tiros) para ninguém cair
+GUARD_HEIGHT = 6.0      # a guarda invisível: trava os robôs (não os tiros) — mais alta do que muros e rochedos
 
 
 def all_islands():
@@ -307,6 +369,17 @@ def all_links():
 
 def seed_of(name):
     return 10 + sum(ord(ch) * (k + 1) for k, ch in enumerate(name)) % 977
+
+
+def _inside(pts, x, z):
+    inside = False
+    n = len(pts)
+    for i in range(n):
+        ax, az = pts[i]
+        bx, bz = pts[(i + 1) % n]
+        if (az > z) != (bz > z) and x < ax + (z - az) * (bx - ax) / (bz - az):
+            inside = not inside
+    return inside
 
 
 def ray_exit(pts, origin, direction):
@@ -333,7 +406,8 @@ class Layout:
     def __init__(self):
         self.islands = all_islands()
         self.outlines = {k: outline(v[0], v[1], v[3], v[4], seed_of(k)) for k, v in self.islands.items()}
-        self.bridges = []        # (a3, b3, ilha a, ilha b)
+        self.bridges = []        # (a3, b3, ilha a, ilha b): as pontas na beira de cada ilha
+        self.corridors = []      # (p0, p1, meia largura): por onde se passa, sem nada no meio
         self.mouths = {k: [] for k in self.islands}   # [(ponto 2D da boca, direção para fora)]
         for a, b in all_links():
             xa, za, ya = self.islands[a][:3]
@@ -343,15 +417,23 @@ class Layout:
             d.normalize()
             ta = ray_exit(self.outlines[a], (xa, za), (d.x, d.y))
             tb = ray_exit(self.outlines[b], (xb, zb), (-d.x, -d.y))
-            pa = Vector((xa, za)) + d * (ta - 0.5)
-            pb = Vector((xb, zb)) - d * (tb - 0.5)
+            pa = Vector((xa, za)) + d * ta     # na beira de cada ilha (a ponte faz o resto)
+            pb = Vector((xb, zb)) - d * tb
             self.bridges.append((Vector((pa.x, ya, pa.y)), Vector((pb.x, yb, pb.y)), a, b))
+            self.corridors.append((pa - d * 3.0, pb + d * 3.0, BRIDGE_WIDTH * 0.5 + 0.5))
             self.mouths[a].append((Vector((xa, za)) + d * ta, d))
             self.mouths[b].append((Vector((xb, zb)) - d * tb, -d))
             gap = dist - ta - tb
             slope = math.degrees(math.atan2(abs(yb - ya), max(gap, 0.01)))
             flag = "  <-- ÍNGREME" if slope > 28 else ("  <-- CURTA" if gap < 2.5 else "")
             print("ponte %-14s -> %-14s vão %5.1f m  sobe %4.1f m  %4.1f°%s" % (a, b, gap, yb - ya, slope, flag))
+
+    def on_island(self, x, z, margin):
+        """O ponto (e à volta dele, a `margin`) está dentro de uma ilha?"""
+        for name, pts in self.outlines.items():
+            if all(_inside(pts, x + dx, z + dz) for dx, dz in ((0, 0), (margin, 0), (-margin, 0), (0, margin), (0, -margin))):
+                return True
+        return False
 
     def check(self, extra=()):
         """Ilhas (e pilares) sem ponte entre si não se podem tocar."""
@@ -385,7 +467,11 @@ def rim_and_guard(c, guard, pts, y, mouths, cx, cz):
     """O rebordo de pedra (vê-se) e a guarda invisível (trava) à volta da ilha, com as bocas
     das pontes abertas."""
     n = len(pts)
-    half = BRIDGE_WIDTH * 0.5 + 0.35
+    # Abre-se só por dentro da guarda da ponte (a 2,15 m do eixo): os troços do rebordo que
+    # ficam a cruzar essa linha encostam à guarda da ponte e não deixam fresta para o vazio.
+    half = BRIDGE_WIDTH * 0.5 - 0.1
+
+    half = BRIDGE_WIDTH * 0.5 + 0.3   # o rebordo (só se vê) abre-se um pouco mais do que a ponte
 
     def in_mouth(px, pz):
         for m, d in mouths:
@@ -395,6 +481,43 @@ def rim_and_guard(c, guard, pts, y, mouths, cx, cz):
             if side < half and -3.0 < along < 2.0:
                 return True
         return False
+
+    cut = BRIDGE_WIDTH * 0.5 + 0.05   # a guarda corta-se aqui: encosta à guarda da ponte
+
+    def outside_parts(u, v):
+        """Os bocados de u→v fora das bocas das pontes (|lado| < cut, -4 < ao longo < 2)."""
+        parts = [(0.0, 1.0)]
+        for m, d in mouths:
+            def lat(p):
+                r = p - m
+                return r.x * d.y - r.y * d.x
+            def lon(p):
+                return (p - m).dot(d)
+            la, lb = lat(u), lat(v)
+            oa, ob = lon(u), lon(v)
+            lo, hi = 0.0, 1.0
+            for f0, f1, mn, mx in ((la, lb, -cut, cut), (oa, ob, -4.0, 2.0)):
+                if abs(f1 - f0) < 1e-9:
+                    if not (mn < f0 < mx):
+                        lo, hi = 1.0, 0.0
+                    continue
+                t0 = (mn - f0) / (f1 - f0)
+                t1 = (mx - f0) / (f1 - f0)
+                lo = max(lo, min(t0, t1))
+                hi = min(hi, max(t0, t1))
+            if lo >= hi:
+                continue
+            new = []
+            for a0, a1 in parts:
+                if a1 <= lo or a0 >= hi:
+                    new.append((a0, a1))
+                    continue
+                if a0 < lo:
+                    new.append((a0, lo))
+                if a1 > hi:
+                    new.append((hi, a1))
+            parts = new
+        return [(u + (v - u) * a0, u + (v - u) * a1) for a0, a1 in parts if a1 - a0 > 0.02]
 
     open_v = [in_mouth(*pts[i]) for i in range(n)]
     heights = []
@@ -430,22 +553,41 @@ def rim_and_guard(c, guard, pts, y, mouths, cx, cz):
     # A guarda: caixas ao longo da beira de dentro do rebordo, menos nas bocas das pontes.
     for i in range(n):
         j = (i + 1) % n
-        if open_v[i] and open_v[j]:
-            continue
         (ax, az), (bx, bz) = pts[i], pts[j]
         ra = math.hypot(ax - cx, az - cz)
         rb = math.hypot(bx - cx, bz - cz)
         ka = 1.0 - 0.9 / max(ra, 1.0)
         kb = 1.0 - 0.9 / max(rb, 1.0)
-        a = Vector((cx + (ax - cx) * ka, 0, cz + (az - cz) * ka))
-        b = Vector((cx + (bx - cx) * kb, 0, cz + (bz - cz) * kb))
-        mid = (a + b) * 0.5 + Vector((0, y + GUARD_HEIGHT * 0.5 - 0.3, 0))
-        f = (b - a)
-        length = f.length + 0.3
-        f.normalize()
-        side = f.cross(Vector((0, 1, 0)))
-        basis = Matrix((side, Vector((0, 1, 0)), f)).transposed()
-        guard.append(box_bm(mid, (0.4, GUARD_HEIGHT + 0.6, length), basis))
+        for u, v in outside_parts(Vector((cx + (ax - cx) * ka, cz + (az - cz) * ka)), Vector((cx + (bx - cx) * kb, cz + (bz - cz) * kb))):
+            a = Vector((u.x, 0, u.y))
+            b = Vector((v.x, 0, v.y))
+            mid = (a + b) * 0.5 + Vector((0, y + GUARD_HEIGHT * 0.5 - 0.3, 0))
+            f = (b - a)
+            length = f.length + 0.3
+            f.normalize()
+            side = f.cross(Vector((0, 1, 0)))
+            basis = Matrix((side, Vector((0, 1, 0)), f)).transposed()
+            guard.append(box_bm(mid, (0.4, GUARD_HEIGHT + 0.6, length), basis))
+
+
+LAND_IN = 1.3    # o patamar entra na ilha (rente ao chão)
+LAND_OUT = 0.6   # e sai por cima do vazio, antes da rampa
+
+
+def span(c, guard, ea, eb, width):
+    """Ponte de beira a beira: um patamar plano em cada ponta, rente ao chão da ilha (não há
+    degrau), e a rampa entre os dois. Na ponta de cima a rampa acaba certinha no patamar."""
+    d = Vector((eb.x - ea.x, 0, eb.z - ea.z)).normalized()
+    a_in, a_out = ea - d * LAND_IN, ea + d * LAND_OUT
+    b_in, b_out = eb + d * LAND_IN, eb - d * LAND_OUT
+    a_low = ea.y <= eb.y + 0.01
+    b_low = eb.y <= ea.y + 0.01
+    bridge(c, a_in, a_out, width, ext_a=0.0, ext_b=0.3 if a_low else 0.02)
+    bridge(c, b_out, b_in, width, ext_a=0.3 if b_low else 0.02, ext_b=0.0)
+    bridge(c, a_out, b_out, width, ext_a=0.3 if a_low else 0.0, ext_b=0.3 if b_low else 0.0)
+    bridge_guard(guard, a_in, a_out, width)
+    bridge_guard(guard, a_out, b_out, width)
+    bridge_guard(guard, b_out, b_in, width)
 
 
 def bridge_guard(guard, a, b, width):
@@ -503,30 +645,44 @@ def ruin(c, a, b, heights, thick=0.9):
     """Muro em ruína: troços de alturas diferentes (o mais alto tapa um robô de pé)."""
     a = Vector(a)
     b = Vector(b)
+    off = _offset([Vector((a.x, a.z)).lerp(Vector((b.x, b.z)), k / 6.0) for k in range(7)], thick * 0.5 + 0.2)
+    if off is None:
+        return
+    a += Vector((off.x, 0, off.y))
+    b += Vector((off.x, 0, off.y))
     n = len(heights)
     for k, h in enumerate(heights):
         if h <= 0.0:
             continue
         p0 = a + (b - a) * (k / n)
         p1 = a + (b - a) * ((k + 1) / n)
-        wall(c, p0, p1, h, thick)
+        wall(c, p0, p1, h, thick, check=False)
 
 
 def build(c, guard):
+    global _LAY
     lay = Layout()
+    _LAY = lay
+    # Os corredores das rampas da mesa e dos portões dos castelos (para a base e as pontes dela).
+    for s in (1, -1):
+        lay.corridors.append((Vector((-13.5 * s, 0.0)), Vector((-4.5 * s, 0.0)), 2.4))
+        lay.corridors.append((Vector((-53.5 * s, 0.0)), Vector((-43.0 * s, 0.0)), 2.0))
+        for zz in (-1, 1):
+            lay.corridors.append((Vector((-53.0 * s, 0.0)), Vector((-49.5 * s, 11.5 * zz)), 1.8))
     for name, (x, z, y, rx, rz) in lay.islands.items():
         island(c, x, z, y, rx, rz, seed_of(name))
         rim_and_guard(c, guard, lay.outlines[name], y, lay.mouths[name], x, z)
     for a, b, _, _ in lay.bridges:
-        bridge(c, a, b, BRIDGE_WIDTH)
-        bridge_guard(guard, a, b, BRIDGE_WIDTH)
-    # A mesa ao meio (4 m), com uma rampa de cada lado.
-    mesa(c, 0.0, 0.0, 0.0, 4.0, 5.5, 91)
+        span(c, guard, a, b, BRIDGE_WIDTH)
+    # A mesa ao meio (3 m), com uma rampa de cada lado que acaba num patamar rente ao topo. Cair
+    # da mesa é cair no chão da ilha: as rampas não têm guarda (nem corrimão que prenda).
+    mesa(c, 0.0, 0.0, 0.0, MESA_TOP, 4.5, 91)
     for s in (-1, 1):
-        ra = Vector((-12.6 * s, 0.0, 0.0))
-        rb = Vector((-4.6 * s, 4.0, 0.0))
-        bridge(c, ra, rb, 3.6)
-        bridge_guard(guard, ra, rb, 3.6)
+        low = Vector((-12.0 * s, 0.0, 0.0))
+        out = Vector((-5.2 * s, MESA_TOP, 0.0))
+        inner = Vector((-3.0 * s, MESA_TOP, 0.0))
+        bridge(c, low, out, 3.6, ext_a=0.3, ext_b=0.0, solid_rails=False)
+        bridge(c, out, inner, 3.6, ext_a=0.02, ext_b=0.0, rails=False)
     # Pilares de rocha entre os caminhos: tapam a vista de um caminho para o outro.
     pillars = []
     for k, (x, z, y0, y1, r) in enumerate([
@@ -582,7 +738,7 @@ def build(c, guard):
     ruin(c, (-3.5, 0.5, 29.0), (3.5, 0.5, 29.0), [2.4, 3.2, 2.4])
     tree(c, (-4.0, 0.5, 31.5), 2.6, 263, "conifer")
     tree(c, (4.0, 0.5, 31.5), 2.6, 264, "conifer")
-    tree(c, (0.0, 4.0, 2.0), 2.4, 265)
+    tree(c, (0.0, MESA_TOP, 1.6), 2.2, 265)
     # Nuvens por baixo e à volta (só se veem).
     rng = random.Random(7)
     for k in range(16):

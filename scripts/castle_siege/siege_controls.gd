@@ -77,6 +77,7 @@ var editing: bool = false         # a mudar os botões de sítio e de tamanho
 var feed: bool = true             # false: os controlos só se desenham (um bot joga por quem joga)
 var auto_fire: bool = false       # opção: dispara sozinho com a mira num inimigo
 var fire_ads: bool = true          # opção: MIRAR AO DISPARAR (disparar e mirar ao mesmo tempo)
+var free_mode: bool = false        # MODO LIVRE: aparece o botão VOAR
 var _hitmark := 0.0               # a marca de acerto na mira (1 → 0)
 var _hit_crit := false
 var _hit_robot := false
@@ -234,6 +235,9 @@ func _desktop(event: InputEvent) -> void:
 				player.intent.press_crouch()
 			KEY_V:
 				player.intent.press_camera()
+			KEY_G:
+				if free_mode:
+					_press("fly")
 			KEY_Q:
 				_press("ability0")
 			KEY_E:
@@ -264,8 +268,14 @@ func _press(id: String) -> void:
 			player.intent.press_jump()
 			player.intent.jump_held = true
 		"crouch":
-			player.intent.crouch_toggle = not player.intent.crouch_toggle
-			player.intent.press_crouch()
+			if bool(player.flying):
+				player.intent.crouch_held = true   # a voar: desce enquanto se carrega
+			else:
+				player.intent.crouch_toggle = not player.intent.crouch_toggle
+				player.intent.press_crouch()
+		"fly":
+			player.flying = not bool(player.flying)
+			player.intent.crouch_toggle = false
 		"sprint":
 			_sprint_latched = not _sprint_latched
 		"camera":
@@ -279,6 +289,8 @@ func _release(id: String) -> void:
 	_pressed.erase(id)
 	if id == "jump":
 		player.intent.jump_held = false
+	elif id == "crouch" and bool(player.flying):
+		player.intent.crouch_held = false
 	elif id == "fire":
 		player.intent.fire_held = false
 		player.fire_aim = false
@@ -415,6 +427,9 @@ func _feed_intent() -> void:
 func _layout() -> void:
 	_buttons = _defaults(panel.size)
 	var s: Vector2 = panel.size
+	if free_mode:
+		var h: float = unit(s)
+		_buttons.append({"id": "fly", "c": Vector2(s.x - 0.09 * h, 0.22 * h), "r": 0.055 * h, "label": "VOAR"})
 	for b in _buttons:
 		var o = layout.get(String(b.id))
 		if o is Vector3:

@@ -29,7 +29,7 @@ const SKY := true                      # tem o seu céu (environment)
 static func routes() -> Array:
 	return [
 		[Vector3(-39, 0, -22), Vector3(-19, 2.5, -29), Vector3(0, 4.5, -30), Vector3(19, 2.5, -29), Vector3(39, 0, -22)],
-		[Vector3(-32, 1.5, 3.5), Vector3(-15, 0, 0), Vector3(0, 4, 0), Vector3(15, 0, 0), Vector3(32, 1.5, 3.5)],
+		[Vector3(-32, 1.5, 3.5), Vector3(-15, 0, 0), Vector3(0, 3.0, 0), Vector3(15, 0, 0), Vector3(32, 1.5, 3.5)],
 		[Vector3(-39, 0, 22), Vector3(-19, 2.5, 29), Vector3(0, 0.5, 26), Vector3(19, 2.5, 29), Vector3(39, 0, 22)],
 	]
 
@@ -44,6 +44,12 @@ static func build(v) -> void:
 		body.collision_mask = 0
 		if not guard:
 			body.set_meta("is_map", true)
+		# As malhas de colisão travam dos dois lados: um robô encostado (ou empurrado) que fique
+		# um bocadinho dentro da guarda não passa por ela.
+		for cs in body.find_children("*", "CollisionShape3D", true, false):
+			var shape := (cs as CollisionShape3D).shape as ConcavePolygonShape3D
+			if shape != null:
+				shape.backface_collision = true
 	for mi in scene.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		# As nuvens (lá em baixo) e as tábuas não fazem sombra: menos trabalho para o telemóvel.
