@@ -4,6 +4,10 @@ extends RefCounted
 ## triplanar (não precisa de coordenadas na malha), multiplicada pela cor da peça. Nos
 ## telemóveis fracos vai só a cor da textura, sem o relevo.
 
+const Config = preload("res://scripts/castle_siege/siege_config.gd")
+const ArenaTheme = preload("res://scripts/presentation/arena_theme.gd")
+const ArtStyle = preload("res://scripts/presentation/art_style.gd")
+const ArenaFinish = preload("res://scripts/presentation/arena_finish.gd")
 const DIR := "res://art/castle_siege/"
 ## peça → [textura, quantas vezes por metro]
 const ROLES := {
@@ -53,18 +57,41 @@ static func _tex(cache: Dictionary, name: String) -> Texture2D:
 		cache[name] = load(DIR + name + ".png")
 	return cache[name]
 
-## O vidro do chão das pontes (as peças "_glass"): transparente de cima, mais claro de lado. Vai
-## antes dos outros transparentes (como o chão da Estação Orbital): um tiro ou uma ultimate por
-## cima da ponte desenha-se sempre por cima do vidro, nunca por baixo dele.
-static func glass(scene: Node, tint: Color, glow: float = 0.2) -> void:
+## O chão de vidro das pontes (as peças "_glass"): o mesmo do campo da Estação Orbital do jogo,
+## com as cores do visual escolhido (ArtStyle) — no neon, placas hexagonais de vidro escuro e os
+## tubos das beiras acesos (ciano por dentro, rosa por fora), como o ringue. Vai antes dos outros
+## transparentes (como o chão da Estação Orbital): um tiro ou uma ultimate por cima da ponte
+## desenha-se sempre por cima do vidro, nunca por baixo dele.
+static func glass(scene: Node, weak: bool) -> void:
+	var theme: Dictionary = ArenaTheme.theme("orbita")
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/siege_glass_floor.gdshader")
-	mat.set_shader_parameter("tint", tint)
-	mat.set_shader_parameter("glow", glow)
+	mat.shader = load("res://shaders/siege_hex_glass.gdshader")
+	mat.set_shader_parameter("floor_color", theme.floor)
+	mat.set_shader_parameter("floor_alt", theme.floor_alt)
+	mat.set_shader_parameter("seam_color", theme.seam)
+	mat.set_shader_parameter("team_near", Config.COLOR_BLUE)
+	mat.set_shader_parameter("team_far", Config.COLOR_RED)
+	mat.set_shader_parameter("gloss", float(ArtStyle.look().get("court_gloss", 0.0)))
+	mat.set_shader_parameter("finish_quality", 0.0 if weak else 2.0)
+	mat.set_shader_parameter("surface_grain", ArenaFinish.SURFACES.graphite[0])
 	mat.render_priority = Material.RENDER_PRIORITY_MIN
+	# Os tubos das beiras: acesos no neon; nos outros visuais, a linha e a junta do campo.
+	var neon: bool = theme.has("neon")
+	var edges := {}
+	for key in ["glass_edge", "glass_edge2"]:
+		var tube := StandardMaterial3D.new()
+		var color: Color = (theme.neon if key == "glass_edge" else theme.get("neon_alt", theme.neon)) if neon else (theme.line if key == "glass_edge" else theme.seam)
+		tube.albedo_color = color
+		if neon:
+			tube.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		edges[key] = tube
 	for mi in scene.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
-		if String(m.name).ends_with("_glass"):
+		var name: String = String(m.name)
+		for key in edges:
+			if name.ends_with("_" + key):
+				m.material_override = edges[key]
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if name.ends_with("_glass"):
 			m.material_override = mat
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-

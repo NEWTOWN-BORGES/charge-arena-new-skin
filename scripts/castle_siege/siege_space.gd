@@ -76,7 +76,7 @@ static func build(v) -> void:
 			if String(m.name).ends_with("_" + flat):
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	SiegeTextures.dress(scene, bool(v.get("weak_device")))
-	SiegeTextures.glass(scene, Color("9fefff"), 0.25)
+	SiegeTextures.glass(scene, bool(v.get("weak_device")))
 	_station(v)
 
 ## As peças da Estação Orbital do jogo, com as cores da arena original (arena_space.gd).

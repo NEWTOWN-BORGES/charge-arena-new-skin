@@ -350,11 +350,11 @@ def floater(c, at, r, seed, solid=False, subdivisions=2):
 # ---------------------------------------------------------------- pontes
 
 BRIDGE = {"style": "energy"}
-# As pontes têm todas o chão de vidro (vê-se o vazio por baixo, como no chão da Estação Orbital);
-# muda a moldura: de metal nos passadiços das naves, acesa nas pontes de luz.
+# As pontes têm todas o chão de vidro do campo da Estação Orbital (placas hexagonais: vê-se o vazio
+# por baixo); muda a viga das beiras: de metal nos passadiços das naves, acesa nas pontes de luz.
 STYLES = {
-    "gangway": {"beam": "hull", "bar": "steel", "post": "frame", "rail": "glow"},
-    "energy": {"beam": "energy", "bar": "energy2", "post": "frame", "rail": "glow"},
+    "gangway": {"beam": "hull", "post": "frame", "rail": "glow"},
+    "energy": {"beam": "energy", "post": "frame", "rail": "glow"},
 }
 
 
@@ -368,7 +368,7 @@ def bridge(c, a, b, width=4.4, rails=True, ext_a=0.3, ext_b=0.3, solid_rails=Tru
     basis = Matrix((side, up, f)).transposed()
     mid = (a + b) * 0.5
     c.solid(si.box_bm(mid - up * 0.18 + f * ((ext_b - ext_a) * 0.5), (width, 0.36, length + ext_a + ext_b), basis))
-    si.glass_deck(c, a, b, width, ext_a, ext_b, st["beam"], st["bar"])
+    si.glass_deck(c, a, b, width, ext_a, ext_b, st["beam"])
     if not rails:
         return
     for s in (-1, 1):

@@ -14,7 +14,7 @@ pontes e rampas — em cima, um caminho alto até ao poleiro mais alto do mapa e
 que se separam; ao meio, uma ilha intermédia; em baixo, um caminho alto e outro baixo que se
 voltam a juntar antes do meio — com pontes em diagonal entre os caminhos. Em cada ilha há
 pedregulhos, árvores, muros de pedra e caixotes para se esconder. As pontes têm o chão de vidro
-(vê-se o vazio por baixo, como no chão da Estação Orbital) e guardas (não se cai delas por
+(placas hexagonais, como o campo da Estação Orbital: vê-se o vazio por baixo) e guardas (não se cai delas por
 engano); das ilhas cai-se.
 """
 import math
@@ -225,9 +225,11 @@ def frame_from(a, b):
 GLASS_BRIDGES = False   # o chão das pontes em vidro, com a moldura à volta (ILHAS e ESPAÇO)
 
 
-def glass_deck(c, a, b, width, ext_a, ext_b, beam, bar):
-    """O chão de uma ponte em vidro (vê-se o vazio por baixo): a placa de vidro rente ao topo da
-    colisão, duas vigas nas beiras e travessas a cada ~2 m (sólidas: marcam o caminho)."""
+def glass_deck(c, a, b, width, ext_a, ext_b, beam):
+    """O chão de uma ponte em vidro, como o campo da Estação Orbital do jogo (as placas
+    hexagonais são do material, no jogo): a placa de vidro rente ao topo da colisão, duas vigas
+    nas beiras e, ao longo delas, os dois tubos das beiras (no visual neon, acesos como os do
+    ringue: ciano por dentro, rosa por fora)."""
     f, side, up, length = frame_from(a, b)
     basis = Matrix((side, up, f)).transposed()
     run = length + ext_a + ext_b
@@ -235,10 +237,8 @@ def glass_deck(c, a, b, width, ext_a, ext_b, beam, bar):
     c.add("glass", box_bm(centre - up * 0.03, (width - 0.5, 0.06, run), basis), Matrix.Identity(4))
     for s in (-1, 1):
         c.add(beam, box_bm(centre + side * (width * 0.5 - 0.14) * s - up * 0.09, (0.28, 0.2, run), basis), Matrix.Identity(4))
-    count = max(1, int(round(run / 2.2)))
-    for k in range(count + 1):
-        at = centre + f * (-run * 0.5 + run * k / count) - up * 0.035
-        c.add(bar, box_bm(at, (width - 0.5, 0.08, 0.16), basis), Matrix.Identity(4))
+        c.add("glass_edge", box_bm(centre + side * (width * 0.5 - 0.31) * s + up * 0.012, (0.07, 0.05, run), basis), Matrix.Identity(4))
+        c.add("glass_edge2", box_bm(centre + side * (width * 0.5 - 0.12) * s + up * 0.03, (0.05, 0.05, run), basis), Matrix.Identity(4))
 
 
 def bridge(c, a, b, width=4.4, rails=True, ext_a=0.3, ext_b=0.3, solid_rails=True):
@@ -253,7 +253,7 @@ def bridge(c, a, b, width=4.4, rails=True, ext_a=0.3, ext_b=0.3, solid_rails=Tru
     slab = mid - up * 0.18 + f * ((ext_b - ext_a) * 0.5)
     c.solid(box_bm(slab, (width, 0.36, length + ext_a + ext_b), basis))
     if GLASS_BRIDGES:
-        glass_deck(c, a, b, width, ext_a, ext_b, R("wood_dark"), R("wood"))
+        glass_deck(c, a, b, width, ext_a, ext_b, R("wood_dark"))
     else:
         c.add(R("wood_dark"), box_bm(slab, (width, 0.36, length + ext_a + ext_b), basis), Matrix.Identity(4))
         # As tábuas por cima (alternadas), para se ver que é uma ponte.
