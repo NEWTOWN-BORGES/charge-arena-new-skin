@@ -1,18 +1,22 @@
 extends RefCounted
-## Mapa ESPAÇO do Castle Siege: o gémeo da Estação Orbital do jogo, em órbita, feito no Blender
-## em escala real (tools/blender/siege_space.py → art/worlds/siege_espaco.glb) sobre o traçado
-## das ILHAS (as mesmas plataformas, pontes, rampas e guardas: ninguém cai sem ser empurrado).
-## Cada plataforma é um convés de estação assente num asteroide; as pontes são passadiços com o
-## corrimão ciano; os mastros têm painéis solares e farol; bocados da blindagem do ringue servem
-## de cobertura. Nas plataformas ficam peças da Estação Orbital (siege_space_props.gd:
-## candeeiros, contentores, barris) e, à volta, o resto da estação: as duas espinhas de treliça
-## com os painéis solares e os módulos, a nave no cais atrás da base azul, o radar grande atrás da
-## vermelha e outro ao pé do poleiro, satélites a rodar devagar, asteroides e, no céu violeta com
-## estrelas, o planeta laranja com anel (shaders/siege_space_sky.gdshader).
+## Mapa ESPAÇO do Castle Siege: o gémeo da Estação Orbital do jogo — duas naves-mãe e, entre
+## elas, um campo de asteroides —, feito no Blender em escala real (tools/blender/siege_space.py →
+## art/worlds/siege_espaco.glb). Cada castelo assenta no convés da nave-mãe da sua equipa (torre
+## de comando atrás, motores acesos na popa); da proa e dos flancos saem passadiços para os
+## asteroides, cada um à sua altura: em cima o caminho alto até ao cume (a sonda de mineração),
+## ao meio a rocha da proa e o núcleo com a fragata caída (sobe-se ao casco por rampas), em baixo
+## o caminho fundo com destroços e uma nave pousada. Pontes de luz, arcos de rocha e passadiços;
+## asteroides a flutuar entre os caminhos tapam a vista de longe. Como nas ILHAS, uma guarda
+## invisível nas beiras não deixa cair (quem é empurrado cai e é destruído).
+##
+## Nos conveses e nos asteroides ficam peças da Estação Orbital (siege_space_props.gd:
+## candeeiros, contentores, barris e a nave pousada); à volta, os radares nas torres de comando,
+## os painéis solares presos às naves-mãe, naves a voar à volta do mapa, satélites a rodar,
+## asteroides e, no céu violeta com estrelas, o planeta laranja com anel
+## (shaders/siege_space_sky.gdshader).
 
 const Config = preload("res://scripts/castle_siege/siege_config.gd")
 const SiegeTextures = preload("res://scripts/castle_siege/siege_textures.gd")
-const SiegeIslands = preload("res://scripts/castle_siege/siege_islands.gd")
 const ArenaSky = preload("res://scripts/presentation/arena_sky.gd")
 const ArenaLife = preload("res://scripts/presentation/arena_life.gd")
 const Props = preload("res://scripts/castle_siege/siege_space_props.gd")
@@ -20,15 +24,15 @@ const SCENE := "res://art/worlds/siege_espaco.glb"
 const SKY_SHADER := "res://shaders/siege_space_sky.gdshader"
 
 const NAME := "ESPAÇO"
-const HALF := Vector2(82.0, 40.0)
-const CASTLE_X := 62.0
-const LANES_Z := [-22.0, 0.0, 22.0]
-const NAV_Y := Vector2(-4.0, 16.0)
+const HALF := Vector2(88.0, 44.0)
+const CASTLE_X := 62.0                 # o centro de cada castelo (no convés da nave-mãe)
+const LANES_Z := [-30.0, 0.0, 28.0]    # os três caminhos (alto, meio, fundo)
+const NAV_Y := Vector2(-5.0, 16.0)     # do asteroide mais fundo (-3 m) ao alto das torres, com folga
 const SKY := true
 const AMBIENCE := "res://audio/sfx/siege/amb_espaco.wav"
 ## O sol do espaço: branco, baixo e de lado (as sombras compridas mostram o relevo).
 const KEY := {"color": Color("fff2e6"), "energy": 1.2, "angle": Vector3(-36, -128, 0)}
-## O gémeo: o Eclipse Orbital do jogo (o planeta tapa o sol, a estação fica às escuras e rosa).
+## O gémeo: o Eclipse Orbital do jogo (o planeta tapa o sol, tudo fica às escuras e rosa).
 const TWIN := {"name": "ESPAÇO", "sub": "eclipse · meia-noite",
 	"sky_top": Color("000000"), "sky_horizon": Color("12061e"), "ground_bottom": Color("3a0a3a"),
 	"fog": Color("1a0b2e"), "fog_density": 0.006, "key": Color("ffd0a0"), "key_energy": 0.55, "key_angle": Vector3(-24, -40, 0),
@@ -39,11 +43,15 @@ const WHITE := Color("f4f5fa")
 const ORANGE := Color("ff8a3d")
 const CYAN := Color("7fe6ff")
 const CELLS := Color("3558e0")
-const HULL := Color("3a3f72")
 
-## As rotas são as das ILHAS (o traçado é o mesmo).
+## As três rotas dos bots, do lado azul para o vermelho (o vermelho usa-as espelhadas em X): o
+## caminho alto (pelo cume), o do meio (por cima da fragata) e o fundo (ao lado da nave pousada).
 static func routes() -> Array:
-	return SiegeIslands.routes()
+	return [
+		[Vector3(-56, 0, -12), Vector3(-50, 2, -31), Vector3(-24, 3.5, -30), Vector3(0, 4.5, -30), Vector3(24, 3.5, -30), Vector3(50, 2, -31), Vector3(56, 0, -12)],
+		[Vector3(-44, 0, 0), Vector3(-27, 1, 0), Vector3(-11, 0, 0), Vector3(0, 3.0, 0), Vector3(11, 0, 0), Vector3(27, 1, 0), Vector3(44, 0, 0)],
+		[Vector3(-55, 0, 12), Vector3(-48, -1.5, 30), Vector3(-22, -3, 27), Vector3(0, -2, 27), Vector3(22, -3, 27), Vector3(48, -1.5, 30), Vector3(55, 0, 12)],
+	]
 
 static func build(v) -> void:
 	var scene: Node3D = (load(SCENE) as PackedScene).instantiate()
@@ -62,7 +70,8 @@ static func build(v) -> void:
 	for mi in scene.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		# O que é raso ou só brilha não faz sombra (menos trabalho para o telemóvel).
-		for flat in ["stripe", "deck", "deck2", "glow", "beacon", "grate", "grate2", "cells", "cushion"]:
+		for flat in ["crater", "crater_rim", "glow", "beacon", "energy", "energy2", "window", "engine_blue", "engine_red",
+				"deck", "deck2", "hazard", "grate", "grate2", "crystal", "crystal2", "scorch", "cushion"]:
 			if String(m.name).ends_with("_" + flat):
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	SiegeTextures.dress(scene, bool(v.get("weak_device")))
@@ -72,14 +81,14 @@ static func build(v) -> void:
 static func _station(v) -> void:
 	var dark: Color = ArenaSky.GRAPHITE
 	var steel: Color = ArenaSky.STEEL
+	var shuttle := {"shell": WHITE, "trim": ORANGE, "dark": dark, "glow": CYAN}
 	var paints := {
 		"lamp": {"dark": dark, "metal": steel, "shell": WHITE, "glow": Color("e8fbff")},
-		"radar": {"dark": dark, "metal": steel, "shell": WHITE, "glow": CYAN, "hazard": ArenaSky.HAZARD},
-		"crates": {"shell": ORANGE, "trim": WHITE, "dark": dark},
 		"barrels": {"shell": CYAN, "trim": ORANGE, "dark": dark, "metal": steel},
 		"container": {"shell": ORANGE, "dark": dark, "hazard": ArenaSky.HAZARD},
+		"shuttle": shuttle,
 	}
-	# Nas plataformas (já fora dos caminhos): tapam e travam.
+	# Nos conveses e nos asteroides (já fora dos caminhos): tapam e travam.
 	for e in Props.PROPS:
 		var scale: float = float(e[5])
 		var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(float(e[4]))).scaled(Vector3.ONE * scale), Vector3(e[1], float(e[2]) - 0.03, e[3]))
@@ -88,50 +97,23 @@ static func _station(v) -> void:
 	var drift := Drift.new()
 	drift.name = "Deriva"
 	v.add_child(drift)
-	var truss := {"dark": dark, "metal": steel}
+	# Cada nave-mãe: o radar em cima da torre de comando e dois painéis solares presos por baixo
+	# das baterias dos flancos.
 	var wing := {"dark": dark, "label": CELLS, "metal": Color("cdd6e0")}
-	var module := {"shell": WHITE, "trim": ORANGE, "glow": CYAN, "metal": steel, "dark": dark}
-	# As duas espinhas da estação ao longo do mapa, por fora dos caminhos de cima e de baixo e
-	# um pouco abaixo dos conveses: treliças (em lote), painéis solares e um módulo em cada ponta.
-	var k_spine := 2.6
-	var trusses: Array = []
 	var wings: Array = []
-	var half := 72.0
-	var pieces := int(ceil(half * 2.0 / (4.05 * k_spine)))
-	for side in [-1.0, 1.0]:
-		var z: float = side * 50.0
-		for k in pieces:
-			trusses.append(ArenaSky.along(Vector3(-half + (k + 0.5) * half * 2.0 / pieces, -5.0, z), Vector3.RIGHT, k_spine))
-		for x in [-58.0, -34.0, -11.0, 11.0, 34.0, 58.0]:
-			wings.append(ArenaSky.along(Vector3(x, -5.0, z + side * 1.0), Vector3.FORWARD, k_spine))
-		for end in [-1.0, 1.0]:
-			ArenaSky.place(v, "env_module", ArenaSky.along(Vector3(end * (half + 4.6), -5.8, z), Vector3.RIGHT, k_spine), module)
-	ArenaLife.scatter(v, "env_truss", trusses, truss)
+	for s in [1.0, -1.0]:
+		var cx: float = -CASTLE_X * s
+		var dish := ArenaSky.facing(Vector3(cx - s * 16.8, 9.9, 0.0), Vector3(s, 0, 0))
+		dish.basis = dish.basis.scaled(Vector3.ONE * 1.7)
+		ArenaSky.place(v, "env_radar", dish, {"dark": dark, "metal": steel, "shell": WHITE, "glow": CYAN, "hazard": ArenaSky.HAZARD})
+		for sz in [-1.0, 1.0]:
+			wings.append(ArenaSky.along(Vector3(cx - s * 8.0, -3.3, sz * 24.5), Vector3.FORWARD, 2.4))
 	ArenaLife.scatter(v, "env_solar_wing", wings, wing)
-	# O cais atrás da base azul (a nave pousada) e o radar grande atrás da vermelha, cada um na
-	# sua plataforma redonda presa por treliças; um radar mais pequeno flutua ao pé do poleiro.
-	for side in [-1.0, 1.0]:
-		var at := Vector3(side * 94.0, -1.6, 0.0)
-		_disc(v, at, 6.5, 0.7, HULL)
-		_disc(v, at + Vector3(0, 0.36, 0), 6.0, 0.06, Color("d2d2da"))
-		for k in 2:
-			ArenaSky.place(v, "env_truss", ArenaSky.along(Vector3(side * (81.5 + k * 4.2 * 1.6), -2.2, 0.0), Vector3.RIGHT, 1.6), truss)
-		if side < 0.0:
-			ArenaSky.place(v, "prop_pad", Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 2.6), at + Vector3(0, 0.4, 0)), {"dark": dark, "hazard": ArenaSky.HAZARD, "glow": CYAN})
-			var parked := ArenaSky.facing(at + Vector3(0, 0.42, 0), Vector3(0.4, 0, 1))
-			parked.basis = parked.basis.scaled(Vector3.ONE * 2.4)
-			ArenaSky.place(v, "env_shuttle", parked, {"shell": WHITE, "trim": ORANGE, "dark": dark, "glow": CYAN})
-		else:
-			var dish := ArenaSky.facing(at + Vector3(0, 0.4, 0), Vector3(-1, 0, -0.6))
-			dish.basis = dish.basis.scaled(Vector3.ONE * 3.6)
-			ArenaSky.place(v, "env_radar", dish, {"dark": dark, "metal": steel, "shell": WHITE, "glow": CYAN, "hazard": ArenaSky.HAZARD})
-	var perch := Vector3(0.0, 1.2, -44.0)
-	_disc(v, perch, 3.2, 0.5, HULL)
-	var small := ArenaSky.facing(perch + Vector3(0, 0.25, 0), Vector3(0.3, 0, 1))
-	small.basis = small.basis.scaled(Vector3.ONE * 2.2)
-	ArenaSky.place(v, "env_radar", small, {"dark": dark, "metal": steel, "shell": WHITE, "glow": CYAN, "hazard": ArenaSky.HAZARD})
-	# Satélites a rodar devagar, à volta e por baixo.
-	for spot in [Vector3(-30, -12, -42), Vector3(34, -10, 44), Vector3(-76, 7, 40), Vector3(74, 9, -42)]:
+	# Naves a voar à volta do mapa, alto (por cima das torres), e satélites a rodar devagar.
+	for k in 3:
+		var ship: Node3D = ArenaSky.place(v, "env_shuttle", Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 2.2), Vector3.ZERO), shuttle)
+		drift.orbit(ship, Vector3(0, 18.0 + k * 5.0, 0), 60.0 + k * 16.0, (0.07 - k * 0.015) * (1.0 if k % 2 == 0 else -1.0), k * 2.1, 2.2)
+	for spot in [Vector3(-30, -12, -48), Vector3(34, -10, 50), Vector3(-80, 8, 46), Vector3(78, 9, -48)]:
 		var sat := ArenaSky.facing(spot, Vector3(spot.z, 0, -spot.x))
 		sat.basis = sat.basis.scaled(Vector3.ONE * 2.4)
 		drift.add(ArenaSky.place(v, "env_satellite", sat, {"trim": WHITE, "label": CELLS, "shell": Color("e6e9f2"), "metal": steel, "dark": dark}), Vector3(0.2, 1, 0.1), 0.12, 0.6)
@@ -144,10 +126,8 @@ static func _station(v) -> void:
 	var placed: Array = []
 	while placed.size() < count and tries < 3000:
 		tries += 1
-		var at := Vector3(rng.randf_range(-125.0, 125.0), rng.randf_range(-34.0, 14.0), rng.randf_range(-95.0, 95.0))
-		if absf(at.x) < 98.0 and absf(at.z) < 47.0 and at.y > -20.0:
-			continue
-		if absf(absf(at.z) - 50.0) < 9.0 and absf(at.x) < 85.0 and at.y > -14.0:
+		var at := Vector3(rng.randf_range(-130.0, 130.0), rng.randf_range(-34.0, 16.0), rng.randf_range(-100.0, 100.0))
+		if absf(at.x) < 104.0 and absf(at.z) < 52.0 and at.y > -20.0:
 			continue
 		if placed.any(func(o): return o.distance_to(at) < 12.0):
 			continue
@@ -170,24 +150,6 @@ static func _solid(v, node: Node3D, xf: Transform3D, scale: float, narrow: float
 	if not first:
 		v.world.add_shape(v.world._box_shape(box.size * scale * Vector3(narrow, 1.0, narrow)), Transform3D(xf.basis.orthonormalized(), xf * box.get_center()))
 
-## Uma plataforma redonda da estação (só se vê).
-static func _disc(v, at: Vector3, radius: float, height: float, color: Color) -> void:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius * 0.92
-	mesh.height = height
-	mesh.radial_segments = 24
-	mesh.rings = 1
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = 0.6
-	mat.metallic = 0.2
-	mesh.material = mat
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.position = at
-	v.add_child(mi)
-
 ## O céu do espaço (estrelas, nebulosa, sol e o planeta com anel) e uma névoa violeta leve que
 ## esbate o que está longe (não se vê o adversário do outro lado do mapa).
 static func environment(env: Environment, _sky: ProceduralSkyMaterial) -> void:
@@ -205,13 +167,25 @@ static func environment(env: Environment, _sky: ProceduralSkyMaterial) -> void:
 	env.ambient_light_color = Color("a7a2dc")
 	env.ambient_light_energy = 0.8
 
-## O que flutua: roda devagar e sobe e desce um pouco.
+## O que flutua (roda devagar e sobe e desce um pouco) e o que voa às voltas (as naves).
 class Drift extends Node:
 	var items: Array = []
+	var ships: Array = []
 	var time := 0.0
 
 	func add(n: Node3D, axis: Vector3, speed: float, bob: float) -> void:
 		items.append([n, n.position, axis.normalized(), speed, bob, randf() * TAU])
+
+	## Voa num círculo (centro, raio) a `speed` radianos por segundo, de frente para onde vai.
+	func orbit(n: Node3D, center: Vector3, radius: float, speed: float, phase: float, scale: float) -> void:
+		ships.append([n, center, radius, speed, phase, scale])
+		_fly(ships[ships.size() - 1])
+
+	func _fly(s: Array) -> void:
+		var a: float = float(s[4]) + time * float(s[3])
+		var at: Vector3 = s[1] + Vector3(cos(a), 0.12 * sin(a * 2.0), sin(a)) * float(s[2])
+		var ahead := Vector3(-sin(a), 0, cos(a)) * signf(float(s[3]))
+		(s[0] as Node3D).transform = Transform3D(ArenaSky.facing(Vector3.ZERO, ahead).basis.scaled(Vector3.ONE * float(s[5])), at)
 
 	func _process(delta: float) -> void:
 		time += delta
@@ -221,3 +195,6 @@ class Drift extends Node:
 				continue
 			n.rotate(it[2], float(it[3]) * delta)
 			n.position = it[1] + Vector3(0, sin(time * 0.5 + float(it[5])) * float(it[4]), 0)
+		for s in ships:
+			if is_instance_valid(s[0]):
+				_fly(s)

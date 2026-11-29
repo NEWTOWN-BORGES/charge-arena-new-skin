@@ -13,10 +13,12 @@ const ROLES := {
 	"rock": ["rocha", 0.3], "rock2": ["rocha", 0.3], "stone": ["rocha", 0.55], "stone_dark": ["rocha", 0.55],
 	"wood": ["madeira", 0.45], "wood_dark": ["madeira", 0.45], "crate": ["madeira", 0.6],
 	"leaf": ["folhas", 0.55], "leaf2": ["folhas", 0.55],
-	# O ESPAÇO: chapas de metal no convés, no casco, nas barreiras e nos contentores; rocha nos asteroides.
-	"deck_floor": ["painel", 0.25], "hull": ["painel", 0.5], "rim": ["painel", 0.5], "block": ["painel", 0.5],
-	"cargo": ["painel", 0.6], "grate": ["painel", 0.5], "grate2": ["painel", 0.5],
-	"aster": ["rocha", 0.25], "aster2": ["rocha", 0.25], "aster_light": ["rocha", 0.3],
+	# O ESPAÇO: chapas de metal nas naves-mãe, nos passadiços, nos destroços e nos contentores; pó
+	# de rocha no chão dos asteroides e rocha nos lados deles.
+	"deck_floor": ["painel", 0.25], "hull": ["painel", 0.5], "hull_white": ["painel", 0.35], "bulwark": ["painel", 0.5],
+	"debris": ["painel", 0.6], "cargo": ["painel", 0.6], "grate": ["painel", 0.5], "grate2": ["painel", 0.5],
+	"regolith": ["chao", 0.3], "aster": ["rocha", 0.25], "aster2": ["rocha", 0.25], "aster_light": ["rocha", 0.3],
+	"aster_rim": ["rocha", 0.3],
 }
 
 static func dress(scene: Node, weak: bool) -> void:
