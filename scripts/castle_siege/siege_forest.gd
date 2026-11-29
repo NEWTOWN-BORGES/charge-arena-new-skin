@@ -9,6 +9,10 @@ extends RefCounted
 
 const Config = preload("res://scripts/castle_siege/siege_config.gd")
 const SiegeTextures = preload("res://scripts/castle_siege/siege_textures.gd")
+const ArenaSky = preload("res://scripts/presentation/arena_sky.gd")
+const Props = preload("res://scripts/castle_siege/siege_forest_props.gd")
+# As peças do Posto Terrestre que tapam (tiros e robôs): ganham uma caixa de colisão.
+const SOLID_PROPS := ["env_solar", "env_silo", "env_hangar", "env_pipes", "env_radar", "env_rover", "env_turbine", "env_power", "prop_container", "prop_crates", "prop_barrels"]
 const SCENE := "res://art/worlds/siege_floresta.glb"
 
 const NAME := "FLORESTA"
@@ -64,6 +68,49 @@ static func build(v) -> void:
 			mat.metallic_specular = 0.9
 			m.material_override = mat
 	SiegeTextures.dress(scene, bool(v.get("weak_device")))
+	_outpost(v)
+
+## O Posto Terrestre do jogo na floresta: o parque solar, o hangar, os silos e os tubos, as
+## turbinas, os postes, o radar, o rover, contentores, caixotes, barris e candeeiros — as peças
+## e as cores da arena original (arena_ground.gd), à escala dos robôs deste modo.
+static func _outpost(v) -> void:
+	var WHITE := Color("f4f6f8")
+	var ORANGE := Color("ff7a3c")
+	var TEAL := Color("2fc4a5")
+	var dark: Color = ArenaSky.GRAPHITE
+	var steel: Color = ArenaSky.STEEL
+	var paints := {
+		"solar": {"dark": dark, "metal": steel, "label": Color("2d5bd6")},
+		"hangar": {"shell": WHITE, "trim": Color("dfe5ea"), "dark": dark, "label": Color("5d7f95"), "hazard": ArenaSky.HAZARD, "glow": ArenaSky.LIGHT},
+		"silo": {"shell": WHITE, "trim": ORANGE, "dark": dark, "metal": steel},
+		"pipes": {"shell": TEAL, "trim": ORANGE, "dark": dark, "metal": steel, "hazard": ArenaSky.HAZARD},
+		"turbine": {"shell": WHITE, "trim": Color("dfe5ea"), "hazard": ORANGE},
+		"power": {"dark": dark, "metal": steel, "label": Color("dfe5ea")},
+		"radar": {"dark": dark, "metal": steel, "shell": WHITE, "glow": ArenaSky.LIGHT, "hazard": ArenaSky.HAZARD},
+		"rover": {"dark": dark, "shell": ORANGE, "trim": WHITE, "glow": ArenaSky.LIGHT, "metal": steel, "rubber": ArenaSky.RUBBER},
+		"container_orange": {"shell": ORANGE, "dark": dark, "hazard": ArenaSky.HAZARD},
+		"container_teal": {"shell": TEAL, "dark": dark, "hazard": ArenaSky.HAZARD},
+		"crates": {"shell": Color("ffae3d"), "trim": Color("2fa6e0"), "dark": dark},
+		"barrels": {"shell": Color("ff5c4d"), "trim": TEAL, "dark": dark, "metal": steel},
+		"lamp": {"dark": dark, "metal": steel, "shell": WHITE, "glow": Color("fff4d6")},
+	}
+	for e in Props.PROPS:
+		var key: String = e[0]
+		var scale: float = float(e[5])
+		var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(float(e[4]))).scaled(Vector3.ONE * scale), Vector3(e[1], float(e[2]) - 0.05, e[3]))
+		var node: Node3D = ArenaSky.place(v, key, xf, paints.get(String(e[6]), {}))
+		if key in SOLID_PROPS:
+			# A caixa da peça (no espaço dela), à escala e rodada com ela.
+			var box := AABB()
+			var first := true
+			for mi in node.find_children("*", "MeshInstance3D", true, false):
+				var m := mi as MeshInstance3D
+				var b: AABB = (node.transform.affine_inverse() * m.global_transform) * m.mesh.get_aabb() if m.is_inside_tree() else m.mesh.get_aabb()
+				box = b if first else box.merge(b)
+				first = false
+			if not first:
+				var size: Vector3 = box.size * scale * Vector3(0.9, 1.0, 0.9)
+				v.world.add_shape(v.world._box_shape(size), Transform3D(xf.basis.orthonormalized(), xf * box.get_center()))
 
 ## A luz da mata: céu limpo por cima, névoa verde-acinzentada entre as árvores.
 static func environment(env: Environment, sky: ProceduralSkyMaterial) -> void:

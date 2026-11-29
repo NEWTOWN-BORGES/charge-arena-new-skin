@@ -29,7 +29,7 @@ var auto_fire: bool = false       # opção: TIRO AUTOMÁTICO
 var fire_ads: bool = true          # opção: MIRAR AO DISPARAR
 var map_id: String = "arena"      # o mapa onde se joga
 var twin: bool = false             # o gémeo do mapa (outra hora e outro ambiente)
-const MAPS := [["arena", "ARENA", "blocos e escadas", "negra · meia-noite"], ["ilhas", "ILHAS", "ilhas no céu", "ao anoitecer"], ["floresta", "FLORESTA", "trilhos e rio", "sombria · fim do dia"]]
+const MAPS := [["arena", "ARENA", "blocos e escadas", "negra · meia-noite"], ["ilhas", "ILHAS", "ilhas no céu", "ao anoitecer"], ["floresta", "FLORESTA", "posto terrestre", "sombria · fim do dia"]]
 var panel: Control
 var _hits: Array = []
 var _font: Font
@@ -226,8 +226,8 @@ func _draw() -> void:
 	var tr := Rect2(Vector2(36, 566), Vector2(420, 52))
 	panel.draw_rect(tr, Color(0.27, 0.16, 0.24) if twin else CARD)
 	panel.draw_rect(tr, Color("ffb86a") if twin else Color(1, 1, 1, 0.25), false, 2.0 if twin else 1.5)
-	_center(Vector2(tr.get_center().x, tr.position.y + 23), "GÉMEO DO MAPA: SIM" if twin else "GÉMEO DO MAPA: NÃO", 17, Color.WHITE if twin else MUTED, _title)
-	_center(Vector2(tr.get_center().x, tr.position.y + 43), "o mesmo mapa, outra hora e outro ambiente", 11, Color("ffb86a") if twin else MUTED)
+	_center(Vector2(tr.get_center().x, tr.position.y + 23), "VERSÃO SOMBRIA: SIM" if twin else "VERSÃO SOMBRIA: NÃO", 17, Color.WHITE if twin else MUTED, _title)
+	_center(Vector2(tr.get_center().x, tr.position.y + 43), "como o Vale Corrompido do jogo: outra hora, outro ambiente", 11, Color("ffb86a") if twin else MUTED)
 	_hits.append({"rect": tr, "id": "twin", "arg": null})
 	panel.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

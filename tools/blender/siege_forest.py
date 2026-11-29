@@ -55,6 +55,8 @@ for _k, (_a, _b) in enumerate(LEAVES):
 for _k, _c in enumerate(BLOSSOM):
     si.COLORS["blossom_%d" % _k] = _c
 si.COLORS["stem"] = "4f8a36"
+# As cores do ringue do Posto Terrestre (arena_theme.gd: terra): as paredes blindadas e o campo.
+si.COLORS.update({"armour": "3fc6a6", "armour_trim": "ff7a3c", "cushion": "c8f3e4", "hexfloor": "27467f", "hexseam": "6f93d6"})
 
 
 class Tinted:
@@ -162,8 +164,9 @@ def terrain(c, guard):
     xs = [-HALF_X + i * STEP for i in range(nx)]
     zs = [-HALF_Z + j * STEP for j in range(nz)]
     hs = [[height(x, z) for x in xs] for z in zs]
-    grass, grass2 = _lin("4f9a40"), _lin("6aa84a")
-    dirt, sand, rock, moss = _lin("9b7a52"), _lin("a8946c"), _lin("6f727c"), _lin("3f7a34")
+    # As cores do Posto Terrestre do jogo: relva lima, terra clara, arenito nas encostas.
+    grass, grass2 = _lin("78cb4e"), _lin("86d65a")
+    dirt, sand, rock, moss = _lin("e2bd7c"), _lin("d9c08e"), _lin("eaa566"), _lin("6fb848")
     verts, cols = [], []
     for j in range(nz):
         for i in range(nx):
@@ -297,6 +300,112 @@ def log(c, x, z, yaw, length, seed):
     c.solid(si.box_bm((a + b) * 0.5, (0.9, 0.9, f.length), basis))
 
 
+# Os elementos do Posto Terrestre do jogo (lado azul; o vermelho é o espelho): [peça, x, z,
+# rumo (graus), escala, pintura]. O jogo monta-os com as peças e as cores do Posto Terrestre
+# (siege_forest.gd); aqui só se escolhe o sítio e a altura e se tiram as árvores de lá.
+OUTPOST = [
+    # Parque solar ao lado do castelo (a sul) e, a norte, o hangar com os silos e os tubos.
+    *[["env_solar", -69.0 + 4.6 * i, 24.0 + 3.6 * r, 180.0, 1.6, "solar"] for i in range(3) for r in range(2)],
+    ["env_hangar", -68.0, -27.0, 0.0, 3.6, "hangar"],
+    ["env_silo", -55.0, -29.5, 0.0, 3.0, "silo"],
+    ["env_pipes", -55.5, -24.5, 0.0, 2.4, "pipes"],
+    # O vento no alto: turbinas nas colinas; postes de alta tensão nas bordas.
+    ["env_turbine", -35.0, -35.0, 0.0, 4.0, "turbine"],
+    ["env_turbine", -19.0, -36.5, 20.0, 4.0, "turbine"],
+    ["env_turbine", -45.0, 36.5, 160.0, 4.0, "turbine"],
+    ["env_power", -74.5, -8.0, 90.0, 3.0, "power"],
+    ["env_power", -74.5, 9.0, 90.0, 3.0, "power"],
+    ["env_power", -30.0, 38.0, 0.0, 3.0, "power"],
+    # Junto ao rio: o radar e o rover parado.
+    ["env_radar", -18.5, -9.5, 45.0, 2.6, "radar"],
+    ["env_rover", -15.0, 6.0, 90.0, 2.0, "rover"],
+    # Cobertura nos trilhos: contentores, caixotes e barris.
+    ["prop_container", -38.5, -7.0, 20.0, 2.5, "container_orange"],
+    ["prop_container", -25.0, 8.5, -15.0, 2.5, "container_teal"],
+    ["prop_container", -44.0, 13.5, 60.0, 2.5, "container_teal"],
+    ["prop_crates", -51.0, -9.5, 0.0, 1.6, "crates"],
+    ["prop_barrels", -51.0, 9.5, 0.0, 1.7, "barrels"],
+    ["prop_crates", -21.0, -21.0, 30.0, 1.6, "crates"],
+    ["prop_barrels", -20.5, 22.5, -20.0, 1.7, "barrels"],
+    # Candeeiros nas saídas dos castelos e nas pontes.
+    ["env_lamp", -46.0, -4.0, 0.0, 2.2, "lamp"],
+    ["env_lamp", -46.0, 4.0, 0.0, 2.2, "lamp"],
+    ["env_lamp", -9.0, -25.5, 0.0, 2.2, "lamp"],
+    ["env_lamp", -9.0, 3.8, 0.0, 2.2, "lamp"],
+    ["env_lamp", -9.0, 28.5, 0.0, 2.2, "lamp"],
+]
+RESERVED = [(-64.5, 25.8, 8.5), (-68.0, -27.0, 7.5), (-55.0, -27.5, 6.5), (-35.0, -35.0, 4.0), (-19.0, -36.5, 4.0),
+            (-45.0, 36.5, 4.0), (-18.5, -9.5, 4.0), (-15.0, 6.0, 4.0), (-38.5, -7.0, 4.0), (-25.0, 8.5, 4.0), (-44.0, 13.5, 4.0)]
+
+
+def reserved(x, z):
+    return any(math.hypot(x - rx, z - rz) < r for rx, rz, r in RESERVED)
+
+
+def ring_wall(c, x, z, yaw, length=3.2, tilt=0.0, sink=0.0):
+    """Um bocado da parede blindada do ringue (verde-água, faixa creme, remate laranja), caído
+    na mata: cobertura baixa (1,1 m) ao lado dos trilhos."""
+    got = si._clear(x, z, length * 0.5 + 0.4)
+    if got is None:
+        return
+    x, z = got
+    y = ground(x, z) - sink
+    rot = Matrix.Rotation(math.radians(yaw), 3, "Y") @ Matrix.Rotation(math.radians(tilt), 3, "X")
+    at = Vector((x, y + 0.55, z))
+    c.add("armour", si.box_bm(at, (length, 1.1, 0.7), rot), Matrix.Identity(4))
+    c.add("cushion", si.box_bm(at + rot @ Vector((0, 0.05, 0.37)), (length - 0.3, 0.34, 0.06), rot), Matrix.Identity(4))
+    c.add("cushion", si.box_bm(at + rot @ Vector((0, 0.05, -0.37)), (length - 0.3, 0.34, 0.06), rot), Matrix.Identity(4))
+    c.add("armour_trim", si.box_bm(at + rot @ Vector((0, 0.6, 0)), (length + 0.1, 0.14, 0.78), rot), Matrix.Identity(4))
+    for sx in (-1, 1):
+        c.add("armour_trim", si.box_bm(at + rot @ Vector((sx * (length * 0.5 - 0.15), 0.0, 0)), (0.3, 1.16, 0.76), rot), Matrix.Identity(4))
+    c.solid(si.box_bm(at, (length, 1.1, 0.7), rot))
+
+
+def hex_pad(c, x, z, radius):
+    """Um bocado do campo do ringue no chão (hexágonos azuis com as juntas claras): só se vê."""
+    y = ground(x, z) + 0.03
+    size = 0.9
+    w = math.sqrt(3) * size
+    for q in range(-6, 7):
+        for r in range(-6, 7):
+            cx = x + w * (q + r * 0.5)
+            cz = z + 1.5 * size * r
+            if math.hypot(cx - x, cz - z) > radius:
+                continue
+            for role, k, dy in (("hexseam", 1.0, 0.0), ("hexfloor", 0.86, 0.012)):
+                bm = bmesh.new()
+                centre = bm.verts.new((cx, y + dy, cz))
+                ring = [bm.verts.new((cx + math.cos(math.pi / 6 + i * math.pi / 3) * size * k, y + dy,
+                                      cz + math.sin(math.pi / 6 + i * math.pi / 3) * size * k)) for i in range(6)]
+                for i in range(6):
+                    bm.faces.new((centre, ring[(i + 1) % 6], ring[i]))
+                c.add(role, bm, Matrix.Identity(4))
+
+
+def ring_pieces(c):
+    """Peças dos ringues espalhadas pela mata (lado azul; espelhadas)."""
+    for s in (1, -1):
+        for x, z, yaw, tilt, sink in [(-47.0, -9.5, 90.0, 0.0, 0.0), (-47.0, 9.5, 90.0, 0.0, 0.0),
+                                       (-33.0, -18.0, 30.0, 0.0, 0.0), (-11.0, -18.5, 0.0, 6.0, 0.15),
+                                       (-29.0, 4.5, 90.0, 0.0, 0.0), (-17.5, -4.5, 80.0, 0.0, 0.0),
+                                       (-33.0, 21.0, -30.0, 0.0, 0.0), (-11.0, 19.0, 0.0, -8.0, 0.2),
+                                       (-24.0, -15.0, 50.0, 12.0, 0.3), (-24.0, 16.0, -50.0, -10.0, 0.25)]:
+            ring_wall(c, x * s, z, yaw if s > 0 else -yaw, tilt=tilt, sink=sink)
+        hex_pad(c, -56.0 * s, -12.5, 3.6)
+        hex_pad(c, -56.0 * s, 12.5, 3.6)
+        hex_pad(c, -10.5 * s, 12.0, 2.6)
+
+
+def write_props(path):
+    """As peças do posto para o jogo (um script com a lista, que vai no APK)."""
+    rows = []
+    for key, x, z, yaw, scale, paint in OUTPOST:
+        for s in (1, -1):
+            rows.append('\t["%s", %.2f, %.2f, %.2f, %.1f, %.2f, "%s"],' % (key, x * s, height(x * s, z), z, yaw if s > 0 else -yaw, scale, paint))
+    path.write_text("extends RefCounted\n## Gerado por tools/blender/siege_forest.py: as peças do Posto Terrestre no mapa FLORESTA\n"
+                    "## [peça, x, y, z, rumo (graus), escala, pintura].\nconst PROPS := [\n" + "\n".join(rows) + "\n]\n", encoding="utf-8")
+
+
 def forest(c):
     """A mata: árvores (espalhadas com distância mínima), arbustos à beira dos trilhos, pedras."""
     rng = random.Random(11)
@@ -305,7 +414,7 @@ def forest(c):
         x = rng.uniform(-PLAY_X + 1.0, -8.5)
         z = rng.uniform(-PLAY_Z + 1.0, PLAY_Z - 1.0)
         d = path_distance(x, z)
-        if d < 5.0 or math.hypot(x + CASTLE_X, z) < CLEARING + 4.0 or abs(x) < 10.0:
+        if d < 5.0 or math.hypot(x + CASTLE_X, z) < CLEARING + 4.0 or abs(x) < 10.0 or reserved(x, z):
             continue
         gap = 6.0 if d > 10.0 else 7.5     # mais cerrada longe dos trilhos
         if any((x - tx) ** 2 + (z - tz) ** 2 < gap * gap for tx, tz, _ in trees):
@@ -313,7 +422,7 @@ def forest(c):
         trees.append((x, z, d))
     for k, (x, z, d) in enumerate(trees):
         h = ground(x, z)
-        kind = "conifer" if h > 2.2 or rng.random() < 0.35 else "broadleaf"
+        kind = "conifer" if h > 2.2 or rng.random() < 0.6 else "broadleaf"   # o vale do Posto Terrestre tem muitos pinheiros
         size = rng.uniform(2.6, 3.6) if kind == "broadleaf" else rng.uniform(2.8, 3.8)
         for s in (1, -1):
             si.tree(Tinted(c, (k * 7 + (s > 0)) % len(LEAVES)), (x * s, h - 0.15, z), size, 600 + 2 * k + (s > 0), kind)
@@ -323,7 +432,7 @@ def forest(c):
         x = rng.uniform(-PLAY_X + 2.0, -8.5)
         z = rng.uniform(-PLAY_Z + 2.0, PLAY_Z - 2.0)
         d = path_distance(x, z)
-        if not (3.4 < d < 5.5) or math.hypot(x + CASTLE_X, z) < CLEARING:
+        if not (3.4 < d < 5.5) or math.hypot(x + CASTLE_X, z) < CLEARING or reserved(x, z):
             continue
         if any((x - tx) ** 2 + (z - tz) ** 2 < 9.0 for tx, tz, _ in trees):
             continue
@@ -339,7 +448,7 @@ def forest(c):
         z = rng.uniform(-PLAY_Z + 2.0, PLAY_Z - 2.0)
         d = path_distance(x, z)
         near_castle = math.hypot(x + CASTLE_X, z)
-        if not (2.6 < d < 4.6 or CLEARING - 4.0 < near_castle < CLEARING + 2.0):
+        if not (2.6 < d < 4.6 or CLEARING - 4.0 < near_castle < CLEARING + 2.0) or reserved(x, z):
             continue
         if any((x - tx) ** 2 + (z - tz) ** 2 < 4.0 for tx, tz, _ in trees):
             continue
@@ -359,8 +468,6 @@ def cover(c):
         # Saída da base: muretes e caixotes à frente do castelo.
         si.wall(c, (X(-49.0), 0.0, -6.0), (X(-49.0), 0.0, -2.6), 1.2)
         si.wall(c, (X(-49.0), 0.0, 2.6), (X(-49.0), 0.0, 6.0), 1.2)
-        si.crate(c, (X(-52.0), 0.0, -12.0), 1.3, 0.3)
-        si.crate(c, (X(-52.0), 0.0, 12.0), 1.3, -0.3)
         # Trilho de cima: pedregulho na subida, ruína no alto da colina, tronco na descida.
         place_rock(c, X(-40.0), -14.0, 1.8, 700 + s)
         si.ruin(c, (X(-29.0), ground(-29.0, -23.0), -23.0), (X(-24.0), ground(-24.0, -24.5), -24.5), [2.6, 3.2, 0.0, 2.4])
@@ -415,6 +522,7 @@ def build(c, guard):
     terrain(c, guard)
     bridges(c)
     cover(c)
+    ring_pieces(c)
     horizon(c)
     return forest(c)
 
@@ -436,4 +544,5 @@ if __name__ == "__main__":
     si.export(OUTPUT)
     faces = sum(len(o.data.polygons) for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("-colonly"))
     print("exportado", OUTPUT, "faces", faces, "árvores", trees, "arbustos", bushes)
+    write_props(ROOT / "scripts" / "castle_siege" / "siege_forest_props.gd")
     lane_heights()
