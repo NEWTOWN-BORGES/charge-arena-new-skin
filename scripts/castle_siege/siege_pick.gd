@@ -152,7 +152,7 @@ func _draw() -> void:
 	panel.draw_set_transform(_o, 0.0, Vector2(_k, _k))
 	_hits.clear()
 	_text(Vector2(36, 54), "CASTLE SIEGE", 34, Color.WHITE, _title)
-	_text(Vector2(300, 52), "2 CONTRA 2 · TU E UM BOT CONTRA DOIS BOTS", 13, MUTED)
+	_text(Vector2(300, 52), _mode_line(), 13, MUTED)
 	# Os robôs (6 colunas).
 	_text(Vector2(36, 98), "ROBÔ", 16, ACCENT)
 	for i in Skins.CATALOG.size():
@@ -285,3 +285,13 @@ func _ui_sound(name: String) -> void:
 	_ui.stream = load(path)
 	_ui.play()
 
+## O modo da partida, com os robôs por equipa do jogo que abriu este ecrã (2 contra 2 na cena).
+func _mode_line() -> String:
+	var game := get_parent()
+	var n: int = int(game.get("team_size")) if game != null and game.get("team_size") != null else 2
+	match n:
+		2:
+			return "2 CONTRA 2 · TU E UM BOT CONTRA DOIS BOTS"
+		3:
+			return "3 CONTRA 3 · TU E DOIS BOTS CONTRA TRÊS BOTS"
+	return "%d CONTRA %d" % [n, n]
