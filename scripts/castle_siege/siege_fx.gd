@@ -4,8 +4,26 @@ extends Node3D
 ## rasto do deslizar, faíscas a cada golpe num tijolo e estilhaços com as cores da equipa
 ## quando ele se parte, faíscas e fumo quando um robô leva dano, a explosão em peças quando
 ## é destruído e o feixe de luz quando renasce na base.
+##
+## Com as partículas do Kenney (CC0, art/castle_siege/kenney): o fumo e as ondas, o clarão de
+## cada tiro no cano, o sopro de pó e a marca queimada onde o tiro bate no mapa (vai-se
+## apagando) e, quando um robô é destruído, a explosão (a sequência do Kenney) e uma coluna de
+## fumo negro a subir. Nos telemóveis fracos, menos marcas e menos fumo.
 
 const POOL := 6
+const KENNEY := "res://art/castle_siege/kenney/"
+const SCORCH_LIFE := 7.0      # quanto dura uma marca queimada (apaga-se nos últimos 3 s)
+const BOOM_FRAME := 0.065     # cada imagem da explosão
+
+var weak := false
+var _muzzles: Array = []      # [quadrado, vida]
+var _scorches: Array = []     # [quadrado, idade]
+var _booms: Array = []        # [quadrado, idade]
+var _plumes: Array = []
+var _impact_puffs: Array = []
+var _muzzle_tex: Array = []
+var _scorch_tex: Array = []
+var _boom_tex: Array = []
 
 var _dust: Array = []
 var _puffs: Array = []
@@ -15,13 +33,37 @@ var _rings: Array = []
 var _next: Dictionary = {}
 var _trail: CPUParticles3D
 var _trail_target: Node3D
-var _soft_tex: ImageTexture
-var _ring_tex: ImageTexture
+var _soft_tex: Texture2D
+var _ring_tex: Texture2D
 var _beam: MeshInstance3D
 
 func _ready() -> void:
-	_soft_tex = _radial(64, false)
-	_ring_tex = _radial(128, true)
+	# O fumo e as ondas do Kenney (ou, sem eles, texturas feitas aqui).
+	_soft_tex = _kenney("smoke_04.png") if _kenney("smoke_04.png") != null else _radial(64, false)
+	_ring_tex = _kenney("circle_03.png") if _kenney("circle_03.png") != null else _radial(128, true)
+	for k in range(1, 6):
+		_add_tex(_muzzle_tex, "muzzle_%02d.png" % k)
+	for k in range(1, 4):
+		_add_tex(_scorch_tex, "scorch_%02d.png" % k)
+	for k in 9:
+		_add_tex(_boom_tex, "explosion_%02d.png" % k)
+	if not _muzzle_tex.is_empty():
+		for i in 4:
+			_muzzles.append([_make_sprite(true, true), 0.0])
+	if not _scorch_tex.is_empty():
+		for i in (10 if weak else 22):
+			_scorches.append([_make_sprite(false, false), SCORCH_LIFE])
+	if _boom_tex.size() == 9:
+		for i in 3:
+			_booms.append([_make_sprite(true, false), 99.0])
+	var black: Texture2D = _kenney("black_smoke_00.png")
+	var white: Texture2D = _kenney("white_puff_00.png")
+	for i in 3:
+		if black != null:
+			_plumes.append(_make_plume(_kenney("black_smoke_%02d.png" % [0, 6, 12][i])))
+	for i in 4:
+		if white != null:
+			_impact_puffs.append(_make_impact_puff(_kenney("white_puff_%02d.png" % [0, 6, 12, 18][i])))
 	for i in POOL:
 		_dust.append(_make_dust(5, 0.45))
 		_puffs.append(_make_dust(16, 0.8))
@@ -170,7 +212,79 @@ func _make_beam() -> MeshInstance3D:
 	add_child(mi)
 	return mi
 
-func _process(_dt: float) -> void:
+## O clarão do tiro no cano: uma das estrelas de fogo do Kenney, da cor do tiro, a rodar.
+func muzzle(at: Vector3, color: Color) -> void:
+	if _muzzles.is_empty():
+		return
+	var e: Array = _muzzles[int(_next.get("muzzle", 0))]
+	_next["muzzle"] = (int(_next.get("muzzle", 0)) + 1) % _muzzles.size()
+	var mi: MeshInstance3D = e[0]
+	var mat: StandardMaterial3D = mi.material_override
+	mat.albedo_texture = _muzzle_tex[randi() % _muzzle_tex.size()]
+	mat.albedo_color = color.lerp(Color(1.0, 0.95, 0.8), 0.55)
+	mi.global_position = at
+	mi.scale = Vector3.ONE * randf_range(0.42, 0.6)
+	mi.visible = true
+	e[1] = 0.055
+
+## Um tiro que bate no mapa: um sopro de pó para fora e a marca queimada (apaga-se aos poucos).
+func impact(at: Vector3, normal: Vector3) -> void:
+	var n: Vector3 = normal.normalized() if normal.length() > 0.1 else Vector3.UP
+	if not _impact_puffs.is_empty():
+		var puff: CPUParticles3D = _take(_impact_puffs, "impact_puff")
+		puff.direction = n
+		_fire(puff, at + n * 0.06)
+	if _scorches.is_empty():
+		return
+	var e: Array = _scorches[int(_next.get("scorch", 0))]
+	_next["scorch"] = (int(_next.get("scorch", 0)) + 1) % _scorches.size()
+	var mi: MeshInstance3D = e[0]
+	var mat: StandardMaterial3D = mi.material_override
+	mat.albedo_texture = _scorch_tex[randi() % _scorch_tex.size()]
+	mi.global_position = at + n * 0.02
+	mi.look_at(at - n, Vector3.FORWARD if absf(n.y) > 0.98 else Vector3.UP)
+	mi.rotate_object_local(Vector3(0, 0, 1), randf() * TAU)
+	mi.scale = Vector3.ONE * randf_range(0.42, 0.62)
+	mi.visible = true
+	e[1] = 0.0
+
+## Um robô destruído: a explosão do Kenney (imagem a imagem) e uma coluna de fumo negro a subir.
+func explosion(at: Vector3) -> void:
+	if not _booms.is_empty():
+		var e: Array = _booms[int(_next.get("boom", 0))]
+		_next["boom"] = (int(_next.get("boom", 0)) + 1) % _booms.size()
+		var mi: MeshInstance3D = e[0]
+		mi.global_position = at
+		mi.scale = Vector3.ONE * 2.4
+		mi.visible = true
+		(mi.material_override as StandardMaterial3D).albedo_texture = _boom_tex[0]
+		e[1] = 0.0
+	if not _plumes.is_empty():
+		_fire(_take(_plumes, "plume"), at + Vector3(0, 0.3, 0))
+
+func _process(dt: float) -> void:
+	for e in _muzzles:
+		if e[0].visible:
+			# No máximo 0,03 s por imagem: mesmo num telemóvel lento o clarão chega a ver-se.
+			e[1] = float(e[1]) - minf(dt, 0.03)
+			if float(e[1]) <= 0.0:
+				e[0].visible = false
+	for e in _scorches:
+		if e[0].visible:
+			e[1] = float(e[1]) + dt
+			var a: float = 0.82 * clampf((SCORCH_LIFE - float(e[1])) / 3.0, 0.0, 1.0)
+			(e[0].material_override as StandardMaterial3D).albedo_color = Color(0.05, 0.04, 0.04, a)
+			if float(e[1]) >= SCORCH_LIFE:
+				e[0].visible = false
+	for e in _booms:
+		if e[0].visible:
+			e[1] = float(e[1]) + dt
+			var frame: int = int(float(e[1]) / BOOM_FRAME)
+			if frame >= _boom_tex.size():
+				e[0].visible = false
+			else:
+				(e[0].material_override as StandardMaterial3D).albedo_texture = _boom_tex[frame]
+				e[0].scale = Vector3.ONE * lerpf(2.4, 3.4, float(frame) / _boom_tex.size())
 	var on: bool = _trail_target != null and is_instance_valid(_trail_target) and bool(_trail_target.get("sliding"))
 	if on:
 		_trail.global_position = _trail_target.global_position + Vector3(0, 0.08, 0)
@@ -325,6 +439,67 @@ func _ring(pos: Vector3, size: float) -> void:
 	tw.tween_property(mi, "scale", Vector3.ONE * size, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.tween_property(mat, "albedo_color:a", 0.0, 0.35)
 	tw.chain().tween_callback(mi.hide)
+
+static func _kenney(name: String) -> Texture2D:
+	return load(KENNEY + name) as Texture2D if ResourceLoader.exists(KENNEY + name) else null
+
+func _add_tex(list: Array, name: String) -> void:
+	var t: Texture2D = _kenney(name)
+	if t != null:
+		list.append(t)
+
+## Um quadrado com uma imagem: virado para a câmara (billboard) e a somar luz (add), ou deitado
+## numa superfície (as marcas queimadas).
+func _make_sprite(billboard: bool, additive: bool) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1, 1)
+	mi.mesh = quad
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if additive:
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	if billboard:
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.disable_receive_shadows = true
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = false
+	add_child(mi)
+	return mi
+
+## A coluna de fumo negro de um robô destruído (sobe devagar e cresce).
+func _make_plume(tex: Texture2D) -> CPUParticles3D:
+	var p := _make_dust(6 if weak else 10, 2.6)
+	p.explosiveness = 0.55
+	(p.mesh as QuadMesh).size = Vector2(1.3, 1.3)
+	((p.mesh as QuadMesh).material as StandardMaterial3D).albedo_texture = tex
+	p.gravity = Vector3(0, 1.1, 0)
+	p.initial_velocity_min = 0.4
+	p.initial_velocity_max = 1.4
+	p.spread = 25.0
+	var grow := Curve.new()
+	grow.add_point(Vector2(0.0, 0.5))
+	grow.add_point(Vector2(1.0, 2.2))
+	p.scale_amount_curve = grow
+	var fade := Gradient.new()
+	fade.set_color(0, Color(0.16, 0.15, 0.17, 0.75))
+	fade.set_color(1, Color(0.3, 0.29, 0.32, 0.0))
+	p.color_ramp = fade
+	return p
+
+## O sopro de pó de um tiro no mapa (sai na direção da superfície).
+func _make_impact_puff(tex: Texture2D) -> CPUParticles3D:
+	var p := _make_dust(5, 0.6)
+	(p.mesh as QuadMesh).size = Vector2(0.38, 0.38)
+	((p.mesh as QuadMesh).material as StandardMaterial3D).albedo_texture = tex
+	p.gravity = Vector3(0, -0.6, 0)
+	p.initial_velocity_min = 0.8
+	p.initial_velocity_max = 2.0
+	p.spread = 35.0
+	p.emission_sphere_radius = 0.05
+	return p
 
 ## Textura suave gerada (sem ficheiros): disco esbatido, ou anel.
 static func _radial(size: int, ring: bool) -> ImageTexture:

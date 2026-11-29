@@ -6,6 +6,7 @@ extends Node
 ## "ELIMINADO POR …" (siege_controls.gd). Ao renascer, tudo volta ao normal.
 
 const Config = preload("res://scripts/castle_siege/siege_config.gd")
+const SiegePowers = preload("res://scripts/castle_siege/siege_powers.gd")
 
 const SLOW_SCALE := 0.35     # o tempo, no instante da destruição
 const SLOW_TIME := 0.45      # quanto dura (em tempo real)
@@ -16,6 +17,7 @@ var env: Environment
 var _beat := 0.0
 var _was_alive := true
 var _saturation := 1.0       # a cor normal do mapa (a da versão sombria, se for o caso)
+var _ult_full := false
 
 func setup(v, environment: Environment) -> void:
 	view = v
@@ -45,6 +47,11 @@ func _process(dt: float) -> void:
 			_beat = lerpf(0.55, 0.95, frac / Config.LOW_HEALTH)
 	else:
 		_beat = 0.0
+	# A ultimate fica pronta: um toque curto a subir (Music Jingles do Kenney, CC0).
+	var full: bool = p.kit != null and float(p.kit.ult_charge) >= SiegePowers.ULTIMATE_FULL
+	if full and not _ult_full:
+		view.audio.play("k:jingles_HIT13", -8.0)
+	_ult_full = full
 	if _was_alive and not alive:
 		_destroyed()
 	_was_alive = alive

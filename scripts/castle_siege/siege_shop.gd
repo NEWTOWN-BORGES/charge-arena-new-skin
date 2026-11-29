@@ -118,6 +118,13 @@ func tap(p: Vector2) -> void:
 
 func _act(h: Dictionary) -> void:
 	match String(h.action):
+		"close":
+			_ui_sound("back_001")
+		"card", "slot":
+			_ui_sound("select_001")
+		_:
+			_ui_sound("click_001")
+	match String(h.action):
 		"card":
 			selected = String(h.id)
 		"slot":
@@ -141,9 +148,11 @@ func buy(id: String) -> bool:
 		return false
 	if kit.coins < SiegePowers.price(id):
 		_say("Faltam %d de moeda" % (SiegePowers.price(id) - kit.coins), BAD)
+		_ui_sound("error_001")
 		return false
 	if kit.buy(id, target_slot):
 		_say("Comprada! Está no LUGAR %d" % (target_slot + 1), GOOD)
+		_ui_sound("confirmation_001")
 		target_slot = 1 - target_slot
 		return true
 	return false
@@ -435,3 +444,17 @@ func _round_outline(rect: Rect2, color: Color, radius: float, width: float) -> v
 	sb.set_corner_radius_all(int(radius))
 	sb.anti_aliasing = true
 	panel.draw_style_box(sb, rect)
+
+## Um clique do menu (Interface Sounds do Kenney, CC0).
+var _ui: AudioStreamPlayer
+func _ui_sound(name: String) -> void:
+	var path := "res://audio/sfx/kenney/%s.ogg" % name
+	if not ResourceLoader.exists(path):
+		return
+	if _ui == null:
+		_ui = AudioStreamPlayer.new()
+		_ui.volume_db = -8.0
+		add_child(_ui)
+	_ui.stream = load(path)
+	_ui.play()
+

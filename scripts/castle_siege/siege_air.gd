@@ -11,10 +11,10 @@ extends Node3D
 ## vento), a gravidade, a velocidade, a direção, o espalhamento e o rodopio (folhas e pétalas).
 const AIR := {
 	"arena": [
-		{"name": "Po", "amount": 50, "life": 8.0, "box": Vector3(12, 4, 12), "lift": 0.0, "color": Color(1.0, 0.96, 0.85, 0.35), "size": 0.05,
+		{"name": "Po", "amount": 50, "life": 8.0, "box": Vector3(12, 4, 12), "lift": 0.0, "color": Color(1.0, 0.96, 0.85, 0.35), "size": 0.12, "tex": "light_01.png",
 			"gravity": Vector3(0, 0.02, 0), "speed": Vector2(0.05, 0.2), "dir": Vector3(1, 0.3, 0.2), "spread": 180.0}],
 	"floresta": [
-		{"name": "Polen", "amount": 90, "life": 8.0, "box": Vector3(14, 5, 14), "lift": 0.5, "color": Color(1.0, 0.94, 0.6, 0.7), "size": 0.08,
+		{"name": "Polen", "amount": 90, "life": 8.0, "box": Vector3(14, 5, 14), "lift": 0.5, "color": Color(1.0, 0.94, 0.6, 0.7), "size": 0.18, "tex": "light_01.png",
 			"gravity": Vector3(0, -0.01, 0), "speed": Vector2(0.1, 0.3), "dir": Vector3(1, 0.2, 0.3), "spread": 60.0},
 		{"name": "Folhas", "amount": 24, "life": 9.0, "box": Vector3(16, 1, 16), "lift": 7.0, "colors": [Color("7fbf4a"), Color("e8a03a"), Color("c9d653")], "size": 0.28,
 			"gravity": Vector3(0, -0.35, 0), "speed": Vector2(0.4, 0.9), "dir": Vector3(1, 0, 0.4), "spread": 30.0, "spin": 120.0}],
@@ -24,7 +24,7 @@ const AIR := {
 		{"name": "Petalas", "amount": 30, "life": 9.0, "box": Vector3(16, 2, 16), "lift": 6.0, "colors": [Color("ffc2d9"), Color("ffffff"), Color("ffe08a")], "size": 0.12,
 			"gravity": Vector3(0, -0.25, 0), "speed": Vector2(0.6, 1.2), "dir": Vector3(1, 0, 0.3), "spread": 25.0, "spin": 180.0}],
 	"espaco": [
-		{"name": "PoeiraCosmica", "amount": 90, "life": 6.0, "box": Vector3(14, 6, 14), "lift": 0.0, "color": Color(0.8, 0.95, 1.0, 0.85), "size": 0.06,
+		{"name": "PoeiraCosmica", "amount": 90, "life": 6.0, "box": Vector3(14, 6, 14), "lift": 0.0, "color": Color(0.8, 0.95, 1.0, 0.85), "size": 0.16, "tex": "star_06.png",
 			"gravity": Vector3.ZERO, "speed": Vector2(0.02, 0.12), "dir": Vector3(0, 1, 0), "spread": 180.0, "twinkle": true}],
 }
 ## Os sons presos a sítios: o ficheiro (mono), o volume, a distância a que se ouve por inteiro e
@@ -34,9 +34,10 @@ const SOUNDS := {
 	"ilhas": {"file": "pt_vento", "db": -8.0, "unit": 9.0, "far": 45.0,
 		"at": [Vector3(-42, 2, -38), Vector3(42, 2, -38), Vector3(-42, 2, 38), Vector3(42, 2, 38), Vector3(0, 6, -42), Vector3(0, 2, 42)]},
 	"submarina": {"file": "pt_sonar", "db": -6.0, "unit": 8.0, "far": 50.0, "at": [Vector3(0, 2, 0)]},
-	"espaco": {"file": "pt_motor", "db": -2.0, "unit": 12.0, "far": 80.0, "at": [Vector3(-88.5, -3.4, 0), Vector3(88.5, -3.4, 0)]},
+	"espaco": {"path": "res://audio/sfx/kenney/spaceEngineLow_000.ogg", "db": -1.0, "unit": 12.0, "far": 80.0, "at": [Vector3(-88.5, -3.4, 0), Vector3(88.5, -3.4, 0)]},
 }
 const DIR := "res://audio/sfx/siege/"
+const KENNEY := "res://art/castle_siege/kenney/"
 
 var view
 var emitters: Array = []   # [partículas, altura por cima da câmara]
@@ -49,7 +50,7 @@ func setup(v, map_id: String, weak: bool) -> void:
 		add_child(e)
 		emitters.append([e, float(spec.get("lift", 0.0))])
 	var snd: Dictionary = SOUNDS.get(map_id, {})
-	var path: String = DIR + String(snd.get("file", "")) + ".wav"
+	var path: String = String(snd.get("path", DIR + String(snd.get("file", "")) + ".wav"))
 	if snd.is_empty() or not ResourceLoader.exists(path):
 		return
 	var stream := looped(path)
@@ -64,9 +65,16 @@ func setup(v, map_id: String, weak: bool) -> void:
 		p.autoplay = true
 		add_child(p)
 
-## Um som em ciclo (como o som de fundo do mapa).
-static func looped(path: String) -> AudioStreamWAV:
-	var stream := (load(path) as AudioStreamWAV).duplicate() as AudioStreamWAV
+## Um som em ciclo (como o som de fundo do mapa): um WAV nosso ou um OGG do Kenney.
+static func looped(path: String) -> AudioStream:
+	var src = load(path)
+	if src is AudioStreamOggVorbis:
+		# Cópia funda (com os pacotes): um som em ciclo ainda a tocar quando o jogo fecha não
+		# deixa o ficheiro importado preso.
+		var ogg := (src as AudioStreamOggVorbis).duplicate(true) as AudioStreamOggVorbis
+		ogg.loop = true
+		return ogg
+	var stream := (src as AudioStreamWAV).duplicate() as AudioStreamWAV
 	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	stream.loop_begin = 0
 	stream.loop_end = int(stream.get_length() * stream.mix_rate)
@@ -117,6 +125,8 @@ func _emitter(spec: Dictionary, weak: bool) -> CPUParticles3D:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.vertex_color_use_as_albedo = true
 	mat.albedo_color = Color.WHITE
+	if spec.has("tex") and ResourceLoader.exists(KENNEY + String(spec.tex)):
+		mat.albedo_texture = load(KENNEY + String(spec.tex))   # Particle Pack do Kenney (CC0)
 	mesh.material = mat
 	e.mesh = mesh
 	return e

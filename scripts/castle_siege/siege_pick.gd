@@ -86,6 +86,17 @@ func tap(p: Vector2) -> void:
 
 func _act(h: Dictionary) -> void:
 	match String(h.id):
+		"play":
+			_ui_sound("confirmation_001")
+		"back":
+			_ui_sound("back_001")
+		"auto", "fire_ads", "twin", "free":
+			_ui_sound("toggle_001")
+		"robot", "slot", "ability", "map":
+			_ui_sound("select_001")
+		_:
+			_ui_sound("click_001")
+	match String(h.id):
 		"robot":
 			if skins.is_unlocked(int(h.arg)):
 				skin = int(h.arg)
@@ -260,3 +271,17 @@ func _load(path: String) -> Texture2D:
 	if not _tex.has(path):
 		_tex[path] = load(path) if ResourceLoader.exists(path) else null
 	return _tex[path]
+
+## Um clique do menu (Interface Sounds do Kenney, CC0).
+var _ui: AudioStreamPlayer
+func _ui_sound(name: String) -> void:
+	var path := "res://audio/sfx/kenney/%s.ogg" % name
+	if not ResourceLoader.exists(path):
+		return
+	if _ui == null:
+		_ui = AudioStreamPlayer.new()
+		_ui.volume_db = -8.0
+		add_child(_ui)
+	_ui.stream = load(path)
+	_ui.play()
+

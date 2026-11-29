@@ -172,6 +172,9 @@ func fire() -> Dictionary:
 	var muzzle: Vector3 = player.muzzle_position()
 	if combat.gfx != null:
 		combat.gfx.muzzle_flash(muzzle, dir, opts.get("color", Config.team_color(int(player.team)).lerp(Color.WHITE, 0.35)))
+	var vfx = combat.view.get("fx") if combat.view != null else null
+	if vfx != null:
+		vfx.muzzle(muzzle + dir * 0.12, opts.get("color", Config.team_color(int(player.team))))
 	var variant: int = shots % 3
 	if bool(player.is_local):
 		# O tiro: o som do robô (três variantes) com um murro grave por baixo.

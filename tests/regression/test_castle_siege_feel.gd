@@ -90,5 +90,21 @@ func run() -> void:
 	check(cs.audio.muffle == 0.0, "o som volta a ficar limpo")
 	check(cs.world_environment.adjustment_saturation > 0.95, "e a cor volta (%.2f)" % cs.world_environment.adjustment_saturation)
 
+	# O que vem do Kenney (CC0): o céu de nebulosa, as marcas dos tiros, a explosão e o fumo.
+	var sky := cs.world_environment.sky.sky_material as ShaderMaterial
+	check(sky.get_shader_parameter("panorama") != null and float(sky.get_shader_parameter("panorama_amount")) > 0.9, "o céu do ESPAÇO é a nebulosa do Kenney")
+	p.teleport(Vector3(-27, 1.1, 0), -PI * 0.5)
+	await frames(5)
+	cs.combat.shoot(p, Vector3(0, -1, 0), 1, "shot", 0.0)
+	check(cs.fx._scorches.any(func(e): return e[0].visible), "o tiro no chão deixa a marca queimada")
+	cs.audio.played.clear()
+	bot.shield = 0.0
+	bot.take_damage(500.0, p.global_position, p)
+	await frames(3)
+	check(heard(cs, "k:explosionCrunch_"), "o robô destruído explode com o estrondo do Kenney")
+	check(cs.fx._booms.any(func(e): return e[0].visible), "e com a explosão do Kenney")
+	for sound in ["k:explosionCrunch_000", "k:forceField_000", "k:jingles_HIT15", "k:jingles_STEEL02", "k:jingles_STEEL05", "k:jingles_HIT13", "k:spaceEngineLow_000"]:
+		check(ResourceLoader.exists("res://audio/sfx/kenney/%s.ogg" % sound.substr(2)), "existe o som %s" % sound)
+
 	print("FAILURES: ", failures)
 	quit(1 if failures > 0 else 0)

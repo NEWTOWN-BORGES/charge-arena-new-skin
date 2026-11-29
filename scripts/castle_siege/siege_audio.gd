@@ -6,6 +6,7 @@ extends Node
 const CombatAudio = preload("res://scripts/audio/combat_audio.gd")
 const SFX := "res://audio/sfx/premium/%s.wav"
 const SIEGE_SFX := "res://audio/sfx/siege/%s.wav"
+const KENNEY_SFX := "res://audio/sfx/kenney/%s.ogg"   # os do Kenney (CC0): "k:<nome>"
 const WORLD_VOICES := 12
 const NEAR_VOICES := 6
 const STEP_VOICES := 6
@@ -156,6 +157,6 @@ func _stream(sound: String, min_gap: float) -> AudioStream:
 		_gap[sound] = now + min_gap
 	if not _streams.has(sound):
 		# Os do Castle Siege (tools/compose_siege_sfx.py) vivem à parte.
-		var path: String = (SIEGE_SFX if sound.begins_with("cs_") else SFX) % sound
+		var path: String = KENNEY_SFX % sound.substr(2) if sound.begins_with("k:") else (SIEGE_SFX if sound.begins_with("cs_") else SFX) % sound
 		_streams[sound] = load(path) if ResourceLoader.exists(path) else null
 	return _streams[sound]

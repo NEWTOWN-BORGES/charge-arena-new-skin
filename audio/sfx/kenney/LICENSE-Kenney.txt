@@ -1,0 +1,14 @@
+Recursos de Kenney (www.kenney.nl) — Licença Creative Commons Zero (CC0 1.0): domínio
+público, livres para uso pessoal, educativo e comercial, sem atribuição obrigatória.
+Obrigado, Kenney!
+
+Descarregados das páginas do próprio Kenney no OpenGameArt (uploader: Kenney, licença CC0):
+  Particle Pack (80+ sprites)   https://opengameart.org/content/particle-pack-80-sprites
+  Smoke Particle Assets         https://opengameart.org/content/smoke-particle-assets
+  Skyboxes Space                https://opengameart.org/content/skyboxes-space
+  Sci-fi Sounds                 https://opengameart.org/content/sci-fi-sounds
+  Interface Sounds              https://opengameart.org/content/interface-sounds
+  85 Short Music Jingles        https://opengameart.org/content/85-short-music-jingles
+
+As imagens foram reduzidas; as do Particle Pack passaram de branco-sobre-preto a branco com
+transparência (para poderem ser usadas como fumo, marcas e brilhos).

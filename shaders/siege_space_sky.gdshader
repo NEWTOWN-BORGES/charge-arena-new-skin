@@ -1,7 +1,7 @@
 shader_type sky;
-// O céu do mapa ESPAÇO do Castle Siege (o da Estação Orbital do jogo): violeta em degradê,
-// mais claro por baixo das plataformas, estrelas, uma nebulosa suave, o sol e o planeta laranja
-// com anel. Tudo de contas simples e sem TIME (o céu não se refaz a cada imagem: leve para os
+// O céu do mapa ESPAÇO do Castle Siege (o da Estação Orbital do jogo): violeta em degradê (ou o
+// panorama de nebulosa do Kenney), mais claro por baixo das plataformas, estrelas, uma nebulosa
+// suave, o sol e o planeta laranja com anel. Tudo de contas simples e sem TIME (o céu não se refaz a cada imagem: leve para os
 // telemóveis fracos).
 
 uniform vec4 sky_top : source_color = vec4(0.090, 0.102, 0.290, 1.0);       // 171a4a
@@ -18,6 +18,10 @@ uniform vec4 planet_color : source_color = vec4(1.0, 0.616, 0.361, 1.0);    // f
 uniform vec4 planet_band : source_color = vec4(0.878, 0.400, 0.243, 1.0);   // e0663e
 uniform vec4 ring_color : source_color = vec4(1.0, 0.851, 0.659, 1.0);      // ffd9a8
 uniform float planet_light = 1.0;
+// O fundo pintado: um panorama do espaço (Skyboxes Space do Kenney, CC0) por trás das estrelas.
+uniform sampler2D panorama : source_color, filter_linear, repeat_enable;
+uniform float panorama_amount = 0.0;
+uniform float panorama_bright = 1.0;
 
 float hash13(vec3 p) {
 	p = fract(p * 0.1031);
@@ -35,6 +39,10 @@ void sky() {
 	float blob = sin(d.x * 3.1 + 1.3) * sin(d.y * 4.3 + 0.4) * sin(d.z * 2.7 + 2.1)
 		+ 0.5 * sin(d.x * 7.3 + d.z * 5.1 + 0.7) * sin(d.y * 6.1 - d.z * 3.3);
 	col += nebula.rgb * nebula_amount * band * clamp(blob * 0.7 + 0.45, 0.0, 1.0);
+	if (panorama_amount > 0.0) {
+		vec2 uv = vec2(atan(d.x, -d.z) / 6.2831853 + 0.5, acos(clamp(d.y, -1.0, 1.0)) / 3.1415927);
+		col = mix(col, texture(panorama, uv).rgb * panorama_bright, panorama_amount);
+	}
 	// Estrelas: uma por célula (das raras), menos onde o céu é claro (por baixo).
 	vec3 p = d * 260.0;
 	vec3 cell = floor(p);

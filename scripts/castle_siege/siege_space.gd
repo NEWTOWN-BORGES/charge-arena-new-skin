@@ -21,8 +21,11 @@ const SiegeTextures = preload("res://scripts/castle_siege/siege_textures.gd")
 const ArenaSky = preload("res://scripts/presentation/arena_sky.gd")
 const ArenaLife = preload("res://scripts/presentation/arena_life.gd")
 const Props = preload("res://scripts/castle_siege/siege_space_props.gd")
+const SiegeAir = preload("res://scripts/castle_siege/siege_air.gd")
 const SCENE := "res://art/worlds/siege_espaco.glb"
 const SKY_SHADER := "res://shaders/siege_space_sky.gdshader"
+const SKY_NEBULA := "res://art/castle_siege/kenney/sky_space_nebula.jpg"
+const ENGINE := "res://audio/sfx/kenney/engineCircular_000.ogg"
 
 const NAME := "ESPAÇO"
 const HALF := Vector2(88.0, 44.0)
@@ -41,7 +44,8 @@ const TWIN := {"name": "ESPAÇO", "sub": "eclipse · meia-noite",
 	"sky_top": Color("000000"), "sky_horizon": Color("12061e"), "ground_bottom": Color("3a0a3a"),
 	"fog": Color("1a0b2e"), "fog_density": 0.006, "key": Color("ffd0a0"), "key_energy": 0.55, "key_angle": Vector3(-24, -40, 0),
 	"ambient": Color("5a4a8a"), "ambient_energy": 0.8, "saturation": 1.1, "contrast": 1.08,
-	"stars": 1.3, "nebula": Color("ff2a6a"), "planet_light": 0.25, "sun_amount": 0.0, "ring_color": Color("ff7aa8")}
+	"stars": 1.3, "nebula": Color("ff2a6a"), "planet_light": 0.25, "sun_amount": 0.0, "ring_color": Color("ff7aa8"),
+	"sky_texture": "res://art/castle_siege/kenney/sky_space_dark.jpg", "panorama_bright": 1.3}
 
 const WHITE := Color("f4f5fa")
 const ORANGE := Color("ff8a3d")
@@ -115,8 +119,17 @@ static func _station(v) -> void:
 			wings.append(ArenaSky.along(Vector3(cx - s * 8.0, -3.3, sz * 24.5), Vector3.FORWARD, 2.4))
 	ArenaLife.scatter(v, "env_solar_wing", wings, wing)
 	# Naves a voar à volta do mapa, alto (por cima das torres), e satélites a rodar devagar.
+	var engine: AudioStream = SiegeAir.looped(ENGINE)
 	for k in 3:
 		var ship: Node3D = ArenaSky.place(v, "env_shuttle", Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 2.2), Vector3.ZERO), shuttle)
+		# O motor da nave a passar (Sci-fi Sounds do Kenney, CC0): ouve-se de onde ela vai.
+		var hum := AudioStreamPlayer3D.new()
+		hum.stream = engine
+		hum.volume_db = -6.0
+		hum.unit_size = 8.0
+		hum.max_distance = 70.0
+		hum.autoplay = true
+		ship.add_child(hum)
 		drift.orbit(ship, Vector3(0, 18.0 + k * 5.0, 0), 60.0 + k * 16.0, (0.07 - k * 0.015) * (1.0 if k % 2 == 0 else -1.0), k * 2.1, 2.2)
 	for spot in [Vector3(-30, -12, -48), Vector3(34, -10, 50), Vector3(-80, 8, 46), Vector3(78, 9, -48)]:
 		var sat := ArenaSky.facing(spot, Vector3(spot.z, 0, -spot.x))
@@ -161,6 +174,12 @@ static func environment(env: Environment, _sky: ProceduralSkyMaterial) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load(SKY_SHADER)
 	mat.set_shader_parameter("sun_dir", Basis.from_euler(KEY.angle * (PI / 180.0)).z)
+	# O fundo: a nebulosa violeta do Kenney (Skyboxes Space, CC0), com menos estrelas por cima.
+	mat.set_shader_parameter("panorama", load(SKY_NEBULA))
+	mat.set_shader_parameter("panorama_amount", 1.0)
+	mat.set_shader_parameter("panorama_bright", 1.05)
+	mat.set_shader_parameter("nebula_amount", 0.0)
+	mat.set_shader_parameter("stars", 0.55)
 	env.sky.sky_material = mat
 	env.fog_enabled = true
 	env.fog_light_color = Color("4a3a92")

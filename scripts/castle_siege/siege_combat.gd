@@ -203,6 +203,9 @@ func shoot(caster, dir: Vector3, levels: int, kind: String, robot_damage: float,
 		elif result.map or result.wall:
 			if gfx != null:
 				gfx.wall_hit(result.pos, dir, color)
+			var vfx = view.get("fx") if view != null else null
+			if vfx != null:
+				vfx.impact(result.pos, result.get("normal", -dir))
 			if result.map and b < bounces:
 				tracer(visual, end, color, width, life)
 				visual = end

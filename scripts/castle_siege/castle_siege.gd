@@ -170,6 +170,7 @@ func _build() -> void:
 		_add_barrier(team, 1.0 if team == Config.TEAM_BLUE else -1.0)
 	await _step(0.36)
 	fx = SiegeFx.new()
+	fx.weak = weak_device
 	fx.name = "Efeitos"
 	add_child(fx)
 	audio = SiegeAudio.new()
@@ -253,6 +254,9 @@ func _build() -> void:
 		loading = null
 	elif open_shop_at_start:
 		shop.open(true)
+	# A partida começa: o toque de entrada (Music Jingles do Kenney, CC0).
+	if not free_mode:
+		audio.play("k:jingles_HIT15", -6.0)
 
 ## As duas equipas: tu (com o robô e as abilidades escolhidas) e os bots, com robôs ao acaso.
 func _make_lineup(skin: int, picks: Array) -> Array:
@@ -349,6 +353,9 @@ func _finish(team: int, timed: bool = false) -> void:
 		return
 	winner = team
 	audio.play("unleash", 0.0)
+	# A música do fim: a subir na vitória, a descer na derrota (Music Jingles do Kenney, CC0).
+	var won: bool = player != null and team == int(player.team)
+	audio.play("k:jingles_STEEL02" if won else "k:jingles_STEEL05", -3.0)
 	for b in bots:
 		b.active = false
 	if player != null:
@@ -440,8 +447,14 @@ func _spawn_robot(e: Dictionary):
 	r.damaged.connect(func(_amount: float, from: Vector3) -> void:
 		var chest: Vector3 = r.global_position + Vector3(0, 1.1, 0)
 		fx.hit_sparks(chest + (from - chest).normalized() * 0.35, color))
-	r.died.connect(func(pos: Vector3, _from: Vector3) -> void: fx.robot_burst(pos, color))
-	r.respawned.connect(func(pos: Vector3) -> void: fx.respawn_beam(pos, color))
+	r.died.connect(func(pos: Vector3, _from: Vector3) -> void:
+		fx.robot_burst(pos, color)
+		# A explosão e o fumo negro do Kenney, com o estrondo (Sci-fi Sounds, CC0).
+		fx.explosion(pos + Vector3(0, 0.9, 0))
+		audio.play_at("k:explosionCrunch_%03d" % randi_range(0, 4), pos, -1.0, randf_range(0.92, 1.06)))
+	r.respawned.connect(func(pos: Vector3) -> void:
+		fx.respawn_beam(pos, color)
+		audio.play_at("k:forceField_00%d" % randi_range(0, 1), pos, -7.0))
 	if not local:
 		var bot := SiegeBot.new()
 		bot.setup(r, self, int(e.route), Array(e.wants))
@@ -594,9 +607,11 @@ func _twin_mood(env: Environment, sky: ProceduralSkyMaterial, t: Dictionary) -> 
 	# Um mapa com o seu céu próprio (o ESPAÇO: estrelas e planeta) muda-o pelos mesmos nomes.
 	if env.sky != null and env.sky.sky_material is ShaderMaterial:
 		var own := env.sky.sky_material as ShaderMaterial
-		for key in ["sky_top", "sky_horizon", "ground_bottom", "stars", "nebula", "planet_light", "sun_amount", "ring_color"]:
+		for key in ["sky_top", "sky_horizon", "ground_bottom", "stars", "nebula", "planet_light", "sun_amount", "ring_color", "panorama_bright"]:
 			if t.has(key):
 				own.set_shader_parameter(key, t[key])
+		if t.has("sky_texture"):
+			own.set_shader_parameter("panorama", load(String(t.sky_texture)))
 	env.fog_enabled = true
 	env.fog_light_color = t.fog
 	env.fog_density = float(t.fog_density)
