@@ -22,7 +22,7 @@ var view                 # o orquestrador (castle_siege): castelos e mapa
 var gfx                  # os efeitos do jogo (SiegeGameFx)
 var audio
 var fields: Array = []   # todos os BrickField em jogo (castelos)
-var robots: Array = []   # os robôs em jogo (quem joga e os bots) e os corações dos castelos
+var robots: Array = []   # os robôs em jogo (quem joga e os bots)
 
 var _tracers: Array = []
 var _popups: Array = []
@@ -133,12 +133,9 @@ func strike_brick(caster, field, index: int, levels: int, kind: String = "shot",
 			show_coins(caster, field.positions[index], coins)
 	return taken
 
-## Dano a um robô inimigo (os da própria equipa não levam) ou ao coração do castelo inimigo
-## (esse só leva o que o vê: os tijolos à volta tapam-no).
+## Dano a um robô inimigo (os da própria equipa não levam).
 func strike_robot(caster, robot, damage: float, from: Vector3) -> bool:
 	if robot == null or robot == caster or not bool(robot.alive) or int(robot.team) == int(caster.team):
-		return false
-	if robot.has_method("exposed_to") and not robot.exposed_to(from):
 		return false
 	robot.take_damage(damage, from, caster)
 	if gfx != null:

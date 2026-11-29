@@ -13,10 +13,10 @@ signal finished
 
 const SHEET := Vector2(1280, 720)
 const MUTED := Color(0.62, 0.68, 0.8)
-const TIPS := ["Parte a porta selada da torre de menagem para chegares ao coração inimigo.",
+const TIPS := ["Ganha quem partir o último tijolo do castelo inimigo (ou mais, ao fim de 10 minutos).",
 	"Empurra o joystick até ao cadeado e larga: o robô corre sozinho.",
 	"Os tijolos inimigos dão moeda: 10 por nível. Gasta-a na LOJA.",
-	"O coração só leva dano do que o vê: abre caminho pelos tijolos."]
+	"RECONSTRUÇÃO e SOLDA salvam o teu castelo quando ele está a cair."]
 
 var lineup: Array = []            # [{team, skin, who, abilities, ultimate}]
 var progress: float = 0.0

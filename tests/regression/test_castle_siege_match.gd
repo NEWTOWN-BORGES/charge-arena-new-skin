@@ -1,6 +1,6 @@
 extends SceneTree
-## Castle Siege 2 contra 2: o coração de cada castelo (só pode ser atingido quando o castelo já
-## não tem tijolos, e só do que o vê), a vitória ao parti-lo, os bots (avançam pelas rotas,
+## Castle Siege 2 contra 2: ganha quem partir o último tijolo do castelo inimigo (ou, no fim do
+## tempo, quem partiu mais), os bots (avançam pelas rotas,
 ## disparam e lançam abilidades), a corrida travada, os botões à medida, o ecrã de escolha e o
 ## de carregamento.
 const Config = preload("res://scripts/castle_siege/siege_config.gd")
@@ -25,11 +25,6 @@ func frames(n: int) -> void:
 		await physics_frame
 	await process_frame
 
-func face(p, at: Vector3) -> void:
-	var d: Vector3 = at - p.eye()
-	p.yaw = atan2(-d.x, -d.z)
-	p.pitch = atan2(d.y, Vector2(d.x, d.z).length())
-
 func run() -> void:
 	var cs = CastleSiege.new()
 	cs.team_size = 2
@@ -40,47 +35,24 @@ func run() -> void:
 		b.active = false
 	var p = cs.player
 	var red = cs.castles[Config.TEAM_RED]
-	var heart = cs.hearts[Config.TEAM_RED]
-	check(cs.hearts.size() == 2 and cs.combat.robots.has(heart), "um coração em cada castelo")
-	check(red.door.size() == 6 and cs.castles[Config.TEAM_BLUE].door.size() == 6, "a porta da torre de menagem está selada (6 tijolos)")
 	check(cs.robots.size() == 4 and cs.bots.size() == 3, "2 contra 2: tu, um bot aliado e dois bots inimigos")
-	await frames(3)
+	check(red.door.is_empty() and p.global_position.distance_to(cs.castles[Config.TEAM_BLUE].center) < 10.0, "nasce-se na torre de menagem, com a porta aberta")
 	var route := PackedVector3Array()
 	for k in 90:
-		route = cs.nav.path(p.global_position, red.heart) if cs.nav != null else PackedVector3Array()
+		route = cs.nav.path(p.global_position, red.center) if cs.nav != null else PackedVector3Array()
 		if route.size() > 2:
 			break
 		await physics_frame
-	check(route.size() > 2 and route[route.size() - 1].distance_to(red.heart) < 1.5, "os bots têm caminho até ao coração inimigo (pela porta selada)")
-	# No corredor do castelo vermelho, de frente para a porta selada (os bots vermelhos saem dali).
-	for r in cs.robots:
-		if int(r.team) == Config.TEAM_RED:
-			r.teleport(Vector3(20, 0.1, 18.5), 0.0)
-	p.teleport(red.door_point + red.front * 4.0 + Vector3(0, -1.25, 0), PI * 0.5)
-	await frames(12)
-	face(p, heart.center())
-	await frames(2)
-	var eye: Vector3 = p.eye()
-	check(not heart.exposed_to(eye), "com a porta selada, o coração não se vê")
-	var before: float = heart.health
-	cs.combat.strike_robot(p, heart, 50.0, eye)
-	check(heart.health == before, "através dos tijolos, o coração não leva dano")
-	for i in red.door:
+	check(route.size() > 2, "os bots têm caminho até ao castelo inimigo")
+	# O tempo: no fim, ganha quem partiu mais do castelo inimigo.
+	for i in 30:
 		red.hit_levels(i, 3, "ultimate")
-	await frames(2)
-	cs.combat.strike_robot(p, heart, 50.0, p.eye())
-	check(not heart.exposed_to(p.eye()) and heart.health == before, "partida a porta, ainda há tijolos: o coração continua protegido")
+	check(cs.damage_done(Config.TEAM_BLUE) > cs.damage_done(Config.TEAM_RED), "conta quanto cada equipa já partiu")
+	# O último tijolo: partir o castelo vermelho todo dá a vitória à equipa azul.
 	for i in red.count():
 		red.hit_levels(i, 3, "ultimate")
-	await frames(2)
-	check(red.alive_count == 0 and heart.exposed_to(p.eye()), "sem tijolos no castelo, o coração fica à mercê")
-	for k in 8:
-		p.weapon.fire()
-		await frames(2)
-	check(heart.health < before, "o tiro chega ao coração (%.0f de vida)" % heart.health)
-	heart.take_damage(5000.0, p.eye(), p)
 	await frames(4)
-	check(cs.winner == Config.TEAM_BLUE and not heart.alive, "partir o coração vermelho dá a vitória à equipa azul")
+	check(red.alive_count == 0 and cs.winner == Config.TEAM_BLUE, "partir o último tijolo do castelo vermelho dá a vitória à equipa azul")
 	check(cs.bots.all(func(b): return not b.active) and cs.score.winner == Config.TEAM_BLUE, "a partida acaba: os bots param e aparece VITÓRIA")
 	await create_timer(1.6, true, false, true).timeout
 	check(is_equal_approx(Engine.time_scale, 1.0), "o fim em câmara lenta volta ao normal")

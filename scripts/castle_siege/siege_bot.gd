@@ -4,8 +4,8 @@ extends Node
 ## navegação), luta com os robôs inimigos que vê (mira com atraso e erro, como uma pessoa,
 ## dispara a eito, anda de lado e salta), lança as abilidades e a ultimate para onde a mira
 ## aponta e compra abilidades na base com a moeda que ganha. No castelo inimigo parte os
-## tijolos todos (vai atrás dos que restam) e, quando já não há tijolos, ataca o coração. Se
-## houver inimigos dentro do seu castelo, volta para o defender. Morre e renasce na base.
+## tijolos todos (vai atrás dos que restam, até ao último). Se houver inimigos dentro do seu
+## castelo, volta para o defender. Morre e renasce na base.
 
 const SiegePowers = preload("res://scripts/castle_siege/siege_powers.gd")
 
@@ -125,7 +125,7 @@ func _decide() -> void:
 		_lost += THINK
 		if _lost > 1.4 or not is_instance_valid(target) or not bool(target.alive):
 			target = null
-	if _intruder() and feet.distance_to(view.castles[team].heart) < 75.0:
+	if _intruder() and feet.distance_to(view.castles[team].center) < 75.0:
 		objective = DEFEND
 	elif _leg >= ROUTES[route].size() or feet.distance_to(view.castles[1 - team].center) < SIEGE_RANGE:
 		objective = SIEGE
@@ -142,7 +142,7 @@ func _spot_enemy():
 	var best = null
 	var best_d: float = SIGHT
 	for r in view.combat.robots:
-		if not is_instance_valid(r) or r == player or r.has_meta("is_heart") or not bool(r.alive) or int(r.team) == int(player.team):
+		if not is_instance_valid(r) or r == player or not bool(r.alive) or int(r.team) == int(player.team):
 			continue
 		var chest: Vector3 = r.global_position + Vector3(0, 1.1, 0)
 		var d: float = eye.distance_to(chest) - (6.0 if r == target else 0.0)
@@ -154,9 +154,9 @@ func _spot_enemy():
 	return best
 
 func _intruder() -> bool:
-	var heart: Vector3 = view.castles[int(player.team)].heart
+	var home: Vector3 = view.castles[int(player.team)].center
 	for r in view.combat.robots:
-		if is_instance_valid(r) and not r.has_meta("is_heart") and bool(r.alive) and int(r.team) != int(player.team) and r.global_position.distance_to(heart) < INTRUDER:
+		if is_instance_valid(r) and bool(r.alive) and int(r.team) != int(player.team) and r.global_position.distance_to(home) < INTRUDER:
 			return true
 	return false
 
@@ -168,15 +168,6 @@ func _pick_aim() -> void:
 	var eye: Vector3 = player.eye()
 	var team: int = int(player.team)
 	var enemy = view.castles[1 - team]
-	var heart = view.hearts.get(1 - team)
-	# Castelo inimigo sem tijolos e o coração à vista: ataca-o (a não ser que haja um robô mesmo em cima).
-	if objective == SIEGE and heart != null and bool(heart.alive) and int(enemy.alive_count) == 0 and (target == null or eye.distance_to(target.global_position) > 12.0):
-		var hc: Vector3 = heart.center()
-		if eye.distance_to(hc) < 52.0 and heart.exposed_to(eye):
-			_aim = hc
-			_clear = true
-			_aim_tol = clampf(atan2(0.5, eye.distance_to(hc)), 0.012, 0.2)
-			return
 	if target != null:
 		var chest: Vector3 = target.global_position + Vector3(0, 1.05, 0)
 		_aim = chest
@@ -185,10 +176,6 @@ func _pick_aim() -> void:
 		return
 	if int(enemy.alive_count) == 0:
 		_brick = -1
-		if heart != null and bool(heart.alive) and heart.exposed_to(eye) and eye.distance_to(heart.center()) < 52.0:
-			_aim = heart.center()
-			_clear = true
-			_aim_tol = clampf(atan2(0.5, eye.distance_to(_aim)), 0.012, 0.2)
 		return
 	if eye.distance_to(enemy.center) > 58.0:
 		return
@@ -288,7 +275,7 @@ func _goal_point() -> Vector3:
 	match objective:
 		SIEGE:
 			var enemy = view.castles[1 - team]
-			# Sem ver o tijolo que anda a partir, vai até ele; sem tijolos, ao corredor do coração.
+			# Sem ver o tijolo que anda a partir, vai até ele; senão, fica no corredor do castelo.
 			if int(enemy.alive_count) > 0 and _brick >= 0 and _unseen > 1.5:
 				return view.nav.closest(enemy.positions[_brick])
 			var across := Vector3(-enemy.front.z, 0.0, enemy.front.x)

@@ -22,7 +22,6 @@ const SiegeWeapon = preload("res://scripts/castle_siege/siege_weapon.gd")
 const SiegeShop = preload("res://scripts/castle_siege/siege_shop.gd")
 const SiegeGameFx = preload("res://scripts/castle_siege/siege_game_fx.gd")
 const SiegeAim = preload("res://scripts/castle_siege/siege_aim.gd")
-const SiegeCore = preload("res://scripts/castle_siege/siege_core.gd")
 const SiegeNav = preload("res://scripts/castle_siege/siege_nav.gd")
 const SiegeBot = preload("res://scripts/castle_siege/siege_bot.gd")
 const SiegePick = preload("res://scripts/castle_siege/siege_pick.gd")
@@ -60,13 +59,11 @@ var open_shop_at_start := true       # sem o ecrã de escolha, a loja abre ao na
 var lineup: Array = []               # quem joga em cada equipa (para os cartões e para nascer)
 var robots: Array = []               # os robôs da partida (quem joga e os bots)
 var bots: Array = []                 # as cabeças dos bots (SiegeBot)
-var hearts: Dictionary = {}          # equipa → coração do castelo (SiegeCore)
 var nav: SiegeNav                    # os caminhos dos bots
 var score: SiegeScore
 var loading: SiegeLoading
 var winner: int = -1                 # a equipa que ganhou (DRAW = empate)
 var time_left: float = MATCH_TIME
-var _heart_told := 0
 var _tex_cache: Dictionary = {}
 var _mat_cache: Dictionary = {}
 var _sphere_mesh: SphereMesh
@@ -147,7 +144,6 @@ func _build() -> void:
 	for team in castles:
 		watch_field(castles[team])
 		combat.fields.append(castles[team])
-		_add_heart(team)
 	await _step(0.46)
 	for e in lineup:
 		var r = _spawn_robot(e)
@@ -170,7 +166,7 @@ func _build() -> void:
 	controls.exit_requested.connect(leave)
 	add_child(controls)
 	score = SiegeScore.new()
-	score.hearts = hearts
+	score.castles = castles
 	score.my_team = int(player.team)
 	score.again.connect(func() -> void:
 		Engine.time_scale = 1.0
@@ -225,51 +221,29 @@ func _make_lineup(skin: int, picks: Array) -> Array:
 			n += 1
 	return out
 
-## O coração do castelo de `team`, na torre de menagem.
-func _add_heart(team: int) -> void:
-	var h := SiegeCore.new()
-	h.setup(team, Config.team_color(team))
-	add_child(h)
-	h.global_position = castles[team].heart
-	h.ignore = robots
-	h.field = castles[team]
-	hearts[team] = h
-	combat.robots.append(h)
-	h.destroyed.connect(func(_by) -> void: _heart_down(team))
-	h.damaged.connect(func(_amount: float, _from: Vector3) -> void:
-		if player != null and int(player.team) == team and controls != null and Time.get_ticks_msec() > _heart_told:
-			_heart_told = Time.get_ticks_msec() + 9000
-			controls.toast("O TEU CORAÇÃO ESTÁ A SER ATACADO!"))
-
-## Um coração caiu: rebenta (e a torre de menagem com ele), a partida acaba devagar e aparece
-## quem ganhou.
-func _heart_down(team: int) -> void:
+## O castelo de `team` caiu (já não tem tijolos de pé): a equipa contrária ganha.
+func _castle_down(team: int) -> void:
 	if winner >= 0:
 		return
-	var at: Vector3 = hearts[team].center()
+	var at: Vector3 = castles[team].center + Vector3(0, 2.0, 0)
 	var color: Color = Config.team_color(team)
 	gfx.shake_focus = 1.0
-	gfx.siege_explosion(at, 3.6, color)
-	for k in 3:
-		get_tree().create_timer(0.25 + 0.3 * k, true, false, true).timeout.connect(func() -> void:
+	for k in 4:
+		get_tree().create_timer(0.05 + 0.25 * k, true, false, true).timeout.connect(func() -> void:
 			if is_instance_valid(gfx):
-				gfx.siege_explosion(at + Vector3(randf_range(-2, 2), randf_range(0.5, 3.0), randf_range(-2, 2)), 2.4, color))
-	var field = castles[team]
-	for i in field.alive_within(at, 3.3):
-		field.hit_levels(i, 3, "ultimate")
+				gfx.siege_explosion(at + Vector3(randf_range(-5, 5), randf_range(0.0, 2.5), randf_range(-5, 5)), 3.0, color))
 	_finish(1 - team)
 
-## Acabou o tempo: ganha quem partiu mais do castelo inimigo (os tijolos e, depois, o coração).
+## Acabou o tempo: ganha quem partiu mais do castelo inimigo.
 func _time_up() -> void:
 	var blue: float = damage_done(Config.TEAM_BLUE)
 	var red: float = damage_done(Config.TEAM_RED)
 	_finish(DRAW if absf(blue - red) < 0.0001 else (Config.TEAM_BLUE if blue > red else Config.TEAM_RED), true)
 
-## Quanto a equipa `team` já partiu do castelo inimigo: 0..1 dos tijolos, mais 0..1 do coração.
+## Quanto a equipa `team` já partiu do castelo inimigo (0..1 dos tijolos).
 func damage_done(team: int) -> float:
 	var enemy = castles[1 - team]
-	var bricks: float = 1.0 - float(enemy.alive_count) / maxf(float(enemy.count()), 1.0)
-	return bricks + (1.0 - hearts[1 - team].fraction())
+	return 1.0 - float(enemy.alive_count) / maxf(float(enemy.count()), 1.0)
 
 func _finish(team: int, timed: bool = false) -> void:
 	if winner >= 0:
@@ -289,7 +263,7 @@ func _finish(team: int, timed: bool = false) -> void:
 	score.show_winner(winner, timed)
 
 ## Efeitos e sons de um castelo, como no jogo: o clarão na face a cada golpe; o clarão branco e
-## o anel no chão quando um tijolo se parte. Quando já não há tijolos, avisa-se: o coração está à mercê.
+## o anel no chão quando um tijolo se parte. Quando o último tijolo cai, a partida acaba.
 func watch_field(field) -> void:
 	field.brick_hit.connect(func(i: int, pos: Vector3, _left: int) -> void:
 		gfx.brick_hit(pos, Vector3.ZERO, field.color)
@@ -297,13 +271,13 @@ func watch_field(field) -> void:
 	field.brick_broken.connect(func(i: int, pos: Vector3) -> void:
 		gfx.brick_break(pos, Vector3.ZERO, field.color)
 		_brick_audio("break_%d" % (i % 3), pos)
-		if int(field.alive_count) == 0 and controls != null:
-			controls.toast("O CASTELO %s CAIU: O CORAÇÃO ESTÁ À MERCÊ!" % ("AZUL" if int(field.team) == Config.TEAM_BLUE else "VERMELHO")))
+		if int(field.alive_count) == 0:
+			_castle_down(int(field.team)))
 
 ## Os abanões dos efeitos do jogo chegam à câmara de quem joga.
 func _process(dt: float) -> void:
 	_adapt_resolution(dt)
-	if player != null and loading == null and winner < 0 and not hearts.is_empty():
+	if player != null and loading == null and winner < 0 and score != null:
 		time_left -= dt
 		score.time_left = time_left
 		if time_left <= 0.0:

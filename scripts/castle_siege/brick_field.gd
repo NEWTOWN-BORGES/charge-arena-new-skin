@@ -45,9 +45,8 @@ var alive_count: int = 0
 var center := Vector3.ZERO              # meio do castelo
 var front := Vector3.RIGHT              # para onde o castelo olha (o campo)
 var gate := Vector3.ZERO                # o portão (as reconstruções começam por aqui)
-var door := PackedInt32Array()          # os tijolos da porta selada da torre de menagem
-var door_point := Vector3.ZERO          # o meio dessa porta
-var heart := Vector3.ZERO               # onde está o coração do castelo (no chão)
+var door := PackedInt32Array()          # tijolos que a navegação dos bots ignora (nenhum, por agora)
+var door_point := Vector3.ZERO          # a porta da torre de menagem
 var rewards := true                     # partir estes tijolos dá moeda (as muralhas temporárias não)
 var armor_left: float = 0.0             # couraça: segundos que faltam
 var brick_mesh: Mesh                    # o tijolo do jogo (para os que voam na pilhagem)
