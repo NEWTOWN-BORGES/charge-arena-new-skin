@@ -7,6 +7,7 @@ Escreve em audio/sfx/siege/ ciclos de 12 s que dão a volta sem emenda (32 kHz, 
   amb_submarina  o fundo do mar: rumor grave a ondular e bolhas a subir
   amb_floresta   vento nas árvores, com rajadas, e pássaros a chilrear
   amb_ilhas      vento alto a assobiar e uns pássaros ao longe
+  amb_espaco     a estação em órbita: zumbido grave, ar nas condutas e bipes de rádio
 """
 import os
 import wave
@@ -106,3 +107,24 @@ isl_l, isl_r = air, np.roll(air, 2300)
 for _ in range(6):
     bird(isl_l if rng.random() < 0.5 else isl_r, rng.uniform(0, LEN), rng.uniform(3000, 4600))
 loop_and_write("amb_ilhas", isl_l, isl_r, 0.45)
+
+
+# Estação em órbita: o zumbido grave das máquinas, o ar a correr nas condutas e uns bipes de rádio.
+hum = (np.sin(2 * np.pi * 55 * t) * 0.5 + np.sin(2 * np.pi * 110.5 * t) * 0.3 + np.sin(2 * np.pi * 165 * t) * 0.12) * (0.8 + 0.2 * np.sin(2 * np.pi * t / 6.0))
+vent = brown(700) * (0.7 + 0.3 * np.sin(2 * np.pi * t / 4.0))
+sp_l = hum * 0.06 + vent
+sp_r = hum * 0.06 + np.roll(vent, 3100)
+
+
+def beep(dst, at, f, dur=0.09, amp=0.05):
+    tt = np.arange(int(dur * SR)) / SR
+    place(dst, np.sin(2 * np.pi * f * tt) * np.sin(np.pi * tt / dur) ** 2 * amp, at)
+
+
+for _ in range(5):
+    at = rng.uniform(0.5, LEN - 1.0)
+    f = float(rng.choice([880.0, 1175.0, 1320.0, 1568.0]))
+    ch = sp_l if rng.random() < 0.5 else sp_r
+    beep(ch, at, f)
+    beep(ch, at + 0.14, f * 1.25)
+loop_and_write("amb_espaco", sp_l, sp_r, 0.4)

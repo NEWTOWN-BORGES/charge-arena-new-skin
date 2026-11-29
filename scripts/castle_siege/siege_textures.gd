@@ -1,6 +1,6 @@
 extends RefCounted
 ## As texturas dos mapas feitos no Blender (tools/compose_world_textures.py → art/castle_siege/):
-## cada material, pela peça (chão, casca, rocha, madeira, folhas), ganha a sua textura em
+## cada material, pela peça (chão, casca, rocha, madeira, folhas, chapa), ganha a sua textura em
 ## triplanar (não precisa de coordenadas na malha), multiplicada pela cor da peça. Nos
 ## telemóveis fracos vai só a cor da textura, sem o relevo.
 
@@ -13,6 +13,10 @@ const ROLES := {
 	"rock": ["rocha", 0.3], "rock2": ["rocha", 0.3], "stone": ["rocha", 0.55], "stone_dark": ["rocha", 0.55],
 	"wood": ["madeira", 0.45], "wood_dark": ["madeira", 0.45], "crate": ["madeira", 0.6],
 	"leaf": ["folhas", 0.55], "leaf2": ["folhas", 0.55],
+	# O ESPAÇO: chapas de metal no convés, no casco, nas barreiras e nos contentores; rocha nos asteroides.
+	"deck_floor": ["painel", 0.25], "hull": ["painel", 0.5], "rim": ["painel", 0.5], "block": ["painel", 0.5],
+	"cargo": ["painel", 0.6], "grate": ["painel", 0.5], "grate2": ["painel", 0.5],
+	"aster": ["rocha", 0.25], "aster2": ["rocha", 0.25], "aster_light": ["rocha", 0.3],
 }
 
 static func dress(scene: Node, weak: bool) -> void:

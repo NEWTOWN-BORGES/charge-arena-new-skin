@@ -10,6 +10,7 @@ multiplicadas pela cor de cada peça, por isso são quase neutras):
   rocha_cor / rocha_normal     rocha (manchas e fendas)
   madeira_cor / madeira_normal tábuas (veios ao comprido)
   folhas_cor                   folhagem (manchas de luz e sombra)
+  painel_cor / painel_normal   chapas de metal com juntas e rebites (o convés do ESPAÇO)
 """
 import os
 import numpy as np
@@ -85,4 +86,21 @@ save_normal("madeira_normal", grain * 0.6, 2.5)
 f1, f2 = fbm(4, 8), fbm(3, 32)
 tone = 0.78 + 0.24 * (f1 - 0.5) + 0.14 * (f2 - 0.5)
 save_rgb("folhas_cor", tone)
+# Painel: chapas de metal (4 × 4 por textura), juntas escuras, rebites nos cantos, um escovado leve.
+yy, xx = np.mgrid[0:N, 0:N]
+cell = N // 4
+u = (xx % cell) / cell
+v = (yy % cell) / cell
+edge = np.minimum(np.minimum(u, 1 - u), np.minimum(v, 1 - v)) * cell
+seam = np.clip(1.0 - edge / 1.6, 0, 1)
+plate = rng.random((4, 4))[yy // cell, xx // cell]
+brushed = fbm(4, 4, sx=8, sy=1)
+rivet = np.zeros((N, N))
+for cu in (0.09, 0.91):
+    for cv in (0.09, 0.91):
+        d = np.hypot((u - cu) * cell, (v - cv) * cell)
+        rivet = np.maximum(rivet, np.clip(1.0 - d / 2.2, 0, 1))
+tone = 0.86 + 0.08 * (plate - 0.5) + 0.05 * (brushed - 0.5) - 0.34 * seam + 0.06 * rivet
+save_rgb("painel_cor", tone)
+save_normal("painel_normal", -0.8 * seam + 0.5 * rivet + 0.08 * brushed, 3.0)
 print("escrito", OUT)

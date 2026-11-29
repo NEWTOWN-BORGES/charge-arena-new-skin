@@ -13,7 +13,8 @@ const SiegeMap = preload("res://scripts/castle_siege/siege_map.gd")
 const SiegeIslands = preload("res://scripts/castle_siege/siege_islands.gd")
 const SiegeForest = preload("res://scripts/castle_siege/siege_forest.gd")
 const SiegeSea = preload("res://scripts/castle_siege/siege_sea.gd")
-const MAPS := {"arena": SiegeMap, "ilhas": SiegeIslands, "floresta": SiegeForest, "submarina": SiegeSea}
+const SiegeSpace = preload("res://scripts/castle_siege/siege_space.gd")
+const MAPS := {"arena": SiegeMap, "ilhas": SiegeIslands, "floresta": SiegeForest, "submarina": SiegeSea, "espaco": SiegeSpace}
 const StaticWorld = preload("res://scripts/castle_siege/static_world.gd")
 const FpsPlayer = preload("res://scripts/castle_siege/fps_player.gd")
 const SiegeControls = preload("res://scripts/castle_siege/siege_controls.gd")
@@ -550,6 +551,12 @@ func _twin_mood(env: Environment, sky: ProceduralSkyMaterial, t: Dictionary) -> 
 	sky.sky_horizon_color = t.sky_horizon
 	sky.ground_horizon_color = t.sky_horizon
 	sky.ground_bottom_color = t.ground_bottom
+	# Um mapa com o seu céu próprio (o ESPAÇO: estrelas e planeta) muda-o pelos mesmos nomes.
+	if env.sky != null and env.sky.sky_material is ShaderMaterial:
+		var own := env.sky.sky_material as ShaderMaterial
+		for key in ["sky_top", "sky_horizon", "ground_bottom", "stars", "nebula", "planet_light", "sun_amount", "ring_color"]:
+			if t.has(key):
+				own.set_shader_parameter(key, t[key])
 	env.fog_enabled = true
 	env.fog_light_color = t.fog
 	env.fog_density = float(t.fog_density)
