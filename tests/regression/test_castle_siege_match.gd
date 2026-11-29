@@ -166,7 +166,8 @@ func run() -> void:
 	await frames(2)
 	game._layout()
 	var fire: Dictionary = game._buttons.filter(func(b): return b.id == "fire")[0]
-	check((fire.c as Vector2).distance_to(Vector2(300, 300)) < 2.0 and absf(float(fire.r) - 64.0 * 1.5) < 0.1, "no jogo, o botão aparece onde e do tamanho que se pôs")
+	var base_r: float = float(game._defaults(game.panel.size).filter(func(b): return b.id == "fire")[0].r)
+	check((fire.c as Vector2).distance_to(Vector2(300, 300)) < 2.0 and absf(float(fire.r) - base_r * 1.5) < 0.1, "no jogo, o botão aparece onde e do tamanho que se pôs")
 	ed.queue_free()
 	game.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SiegeControls.LAYOUT_PATH))

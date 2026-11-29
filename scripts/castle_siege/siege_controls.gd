@@ -318,7 +318,11 @@ func _finish_aim(cancel: bool = false) -> void:
 
 ## Onde fica o CANCELAR enquanto se aponta: em cima, por cima dos botões das abilidades.
 func _cancel_center() -> Vector2:
-	return Vector2(panel.size.x - 196.0, 132.0)
+	return Vector2(panel.size.x - 0.42 * unit(panel.size), 0.13 * unit(panel.size))
+
+## A medida dos botões: a altura do ecrã deitado (no máximo a de um ecrã 16:9 com esta largura).
+static func unit(s: Vector2) -> float:
+	return minf(s.y, s.x * 0.5625)
 
 ## Larga todos os dedos (ao abrir a loja).
 func _release_all() -> void:
@@ -413,23 +417,31 @@ func _layout() -> void:
 			b.c = Vector2(o.x * s.x, o.y * s.y)
 			b.r = float(b.r) * o.z
 	var st = layout.get("stick")
-	_stick_rest = Vector2(st.x * s.x, st.y * s.y) if st is Vector3 else Vector2(150, s.y - 150)
-	_stick_r = STICK_RADIUS * (st.z if st is Vector3 else 1.0)
+	_stick_rest = Vector2(st.x * s.x, st.y * s.y) if st is Vector3 else Vector2(0.3 * unit(s), s.y - 0.3 * unit(s))
+	_stick_r = 0.115 * unit(s) * (st.z if st is Vector3 else 1.0)
 
-## Onde ficam os botões de origem (antes de cada um os mudar).
+## Onde ficam os botões de origem (antes de cada um os mudar), pensados para os polegares com o
+## telemóvel deitado. Tudo em frações da altura do ecrã (h), para ter o mesmo tamanho em
+## qualquer telemóvel. O polegar direito pousa no canto de baixo (T ≈ 0,05 h da direita, 0,03 h
+## de baixo): o DISPARAR (o maior) fica onde ele cai sem esforço, a ~0,4 h de T na diagonal; o
+## MIRAR mesmo ao lado (usa-se com o disparo); os outros num arco a ~0,66 h de T, do mais usado
+## (SALTAR, em baixo) ao menos usado (ULTIMATE, em cima). O polegar esquerdo fica com o
+## joystick (em qualquer sítio da metade esquerda) e o CORRER logo acima. SAIR, LOJA e CÂMARA,
+## que quase não se usam, nos cantos de cima.
 func _defaults(s: Vector2) -> Array:
+	var h: float = unit(s)
 	return [
-		{"id": "fire", "c": Vector2(s.x - 132, s.y - 150), "r": 64.0, "label": "DISPARAR"},
-		{"id": "aim", "c": Vector2(s.x - 50, s.y - 238), "r": 34.0, "label": "MIRAR"},
-		{"id": "jump", "c": Vector2(s.x - 292, s.y - 86), "r": 48.0, "label": "SALTAR"},
-		{"id": "crouch", "c": Vector2(s.x - 404, s.y - 62), "r": 38.0, "label": "AGACHAR"},
-		{"id": "ability0", "c": Vector2(s.x - 300, s.y - 216), "r": 42.0, "label": ""},
-		{"id": "ability1", "c": Vector2(s.x - 226, s.y - 310), "r": 42.0, "label": ""},
-		{"id": "ultimate", "c": Vector2(s.x - 110, s.y - 322), "r": 50.0, "label": ""},
-		{"id": "sprint", "c": Vector2(58, 140), "r": 34.0, "label": "CORRER"},
-		{"id": "camera", "c": Vector2(s.x - 62, 62), "r": 32.0, "label": "1ª/3ª"},
-		{"id": "shop", "c": Vector2(s.x * 0.5 + 142, 38), "r": 26.0, "label": "LOJA"},
-		{"id": "exit", "c": Vector2(58, 54), "r": 30.0, "label": "SAIR"},
+		{"id": "fire", "c": Vector2(s.x - 0.33 * h, s.y - 0.31 * h), "r": 0.12 * h, "label": "DISPARAR"},
+		{"id": "aim", "c": Vector2(s.x - 0.13 * h, s.y - 0.37 * h), "r": 0.075 * h, "label": "MIRAR"},
+		{"id": "jump", "c": Vector2(s.x - 0.70 * h, s.y - 0.17 * h), "r": 0.088 * h, "label": "SALTAR"},
+		{"id": "crouch", "c": Vector2(s.x - 0.61 * h, s.y - 0.38 * h), "r": 0.072 * h, "label": "AGACHAR"},
+		{"id": "ability0", "c": Vector2(s.x - 0.457 * h, s.y - 0.55 * h), "r": 0.08 * h, "label": ""},
+		{"id": "ability1", "c": Vector2(s.x - 0.265 * h, s.y - 0.654 * h), "r": 0.08 * h, "label": ""},
+		{"id": "ultimate", "c": Vector2(s.x - 0.10 * h, s.y - 0.72 * h), "r": 0.085 * h, "label": ""},
+		{"id": "sprint", "c": Vector2(0.16 * h, s.y - 0.68 * h), "r": 0.065 * h, "label": "CORRER"},
+		{"id": "camera", "c": Vector2(s.x - 0.09 * h, 0.09 * h), "r": 0.055 * h, "label": "1ª/3ª"},
+		{"id": "shop", "c": Vector2(s.x * 0.5 + 0.2 * h, 0.055 * h), "r": 0.045 * h, "label": "LOJA"},
+		{"id": "exit", "c": Vector2(0.09 * h, 0.09 * h), "r": 0.055 * h, "label": "SAIR"},
 	]
 
 # ---------------------------------------------------------------- botões à medida
@@ -458,7 +470,7 @@ static func save_layout(data: Dictionary) -> void:
 ## As opções do modo (por agora: o tiro automático).
 static func load_options() -> Dictionary:
 	var cfg := ConfigFile.new()
-	var out: Dictionary = {"auto_fire": false, "map": "cidade"}
+	var out: Dictionary = {"auto_fire": false, "map": "arena"}
 	if cfg.load(LAYOUT_PATH) == OK:
 		for key in out:
 			if cfg.has_section_key("opcoes", key):
@@ -787,7 +799,7 @@ func _button(b: Dictionary) -> void:
 	panel.draw_circle(c, r, Color(ACCENT, 0.5) if on else TOUCH_GLASS)
 	panel.draw_arc(c, r, 0, TAU, 40, ACCENT if on else TOUCH_RIM, 2.5, true)
 	_icon(id, c, r)
-	_label(c + Vector2(0, r * 0.52), String(b.label), 11 if r < 40 else 13, Color.WHITE)
+	_label(c + Vector2(0, r * 0.52), String(b.label), 12 if r < 45 else (14 if r < 70 else 16), Color.WHITE)
 
 func _icon(id: String, c: Vector2, r: float) -> void:
 	var w := Color.WHITE

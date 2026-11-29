@@ -25,8 +25,8 @@ var slot: int = 0                 # o lugar que a próxima abilidade escolhida o
 var focus: String = "blast"       # a abilidade de que se lê a descrição
 var editor                        # o editor de botões, quando aberto
 var auto_fire: bool = false       # opção: TIRO AUTOMÁTICO
-var map_id: String = "cidade"     # o mapa: CIDADE (o novo) ou ARENA
-const MAPS := [["arena", "ARENA", "blocos e escadas"], ["cidade", "CIDADE", "prédios e becos"], ["castelo", "CASTELO", "forte, floresta e cerco"]]
+var map_id: String = "arena"      # o mapa onde se joga
+const MAPS := [["arena", "ARENA", "blocos e escadas"]]
 var panel: Control
 var _hits: Array = []
 var _font: Font
@@ -45,7 +45,9 @@ func _ready() -> void:
 	skins.unlock_all = skins.unlock_all or OS.has_feature("open_test")   # versão LAB: tudo desbloqueado
 	var options: Dictionary = SiegeControls.load_options()
 	auto_fire = bool(options.get("auto_fire", false))
-	map_id = String(options.get("map", "cidade"))
+	map_id = String(options.get("map", "arena"))
+	if not MAPS.any(func(m): return m[0] == map_id):
+		map_id = "arena"
 	skin = int(skins.selected)
 	panel = Control.new()
 	panel.set_anchors_preset(Control.PRESET_FULL_RECT)

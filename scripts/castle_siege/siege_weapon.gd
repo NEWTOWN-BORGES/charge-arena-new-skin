@@ -111,6 +111,8 @@ func _update_target() -> void:
 			continue
 		var ang: float = aim.angle_to(to)
 		var cone: float = atan2(Config.ASSIST_FRICTION_R, d) + 0.01
+		if bool(player.intent.fire_held):
+			cone = maxf(cone, Config.ASSIST_FIRE_CONE)   # a disparar, procura mais longe do centro
 		if ang > cone or ang / cone >= best:
 			continue
 		var seen: Dictionary = combat.trace(player, eye, to / d, d + 0.5)
@@ -132,9 +134,12 @@ func _magnetism(dt: float) -> void:
 	var to: Vector3 = (target.chest as Vector3) - player.eye()
 	var want_yaw: float = atan2(-to.x, -to.z)
 	var want_pitch: float = atan2(to.y, Vector2(to.x, to.z).length())
-	var rate: float = Config.ASSIST_MAGNET * (1.0 - 0.5 * float(target.k)) * dt
-	player.yaw = float(player.yaw) + clampf(wrapf(want_yaw - float(player.yaw), -PI, PI) * 5.0 * dt, -rate, rate)
-	player.pitch = float(player.pitch) + clampf((want_pitch - float(player.pitch)) * 5.0 * dt, -rate, rate)
+	# A disparar, a mira vai sozinha para o inimigo (depressa); senão, só o acompanha um pouco.
+	var firing: bool = bool(player.intent.fire_held)
+	var rate: float = (Config.ASSIST_FIRE_SNAP if firing else Config.ASSIST_MAGNET * (1.0 - 0.5 * float(target.k))) * dt
+	var gain: float = 14.0 if firing else 5.0
+	player.yaw = float(player.yaw) + clampf(wrapf(want_yaw - float(player.yaw), -PI, PI) * gain * dt, -rate, rate)
+	player.pitch = float(player.pitch) + clampf((want_pitch - float(player.pitch)) * gain * dt, -rate, rate)
 
 ## Um tiro, já.
 func fire() -> Dictionary:

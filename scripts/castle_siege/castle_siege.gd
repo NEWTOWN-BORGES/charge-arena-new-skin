@@ -10,9 +10,7 @@ extends Node3D
 const Config = preload("res://scripts/castle_siege/siege_config.gd")
 const Fortress = preload("res://scripts/castle_siege/fortress.gd")
 const SiegeMap = preload("res://scripts/castle_siege/siege_map.gd")
-const SiegeCity = preload("res://scripts/castle_siege/siege_city.gd")
-const SiegeKeep = preload("res://scripts/castle_siege/siege_keep.gd")
-const MAPS := {"arena": SiegeMap, "cidade": SiegeCity, "castelo": SiegeKeep}
+const MAPS := {"arena": SiegeMap}
 const StaticWorld = preload("res://scripts/castle_siege/static_world.gd")
 const FpsPlayer = preload("res://scripts/castle_siege/fps_player.gd")
 const SiegeControls = preload("res://scripts/castle_siege/siege_controls.gd")
@@ -122,7 +120,7 @@ func _ready() -> void:
 ## Monta a partida: as equipas, o ecrã de carregamento (no jogo) e o resto, aos bocados.
 func _start(skin: int, picks: Array) -> void:
 	if intro:
-		map_id = String(SiegeControls.load_options().get("map", "cidade"))
+		map_id = String(SiegeControls.load_options().get("map", "arena"))
 	map = MAPS.get(map_id, SiegeMap)
 	lineup = _make_lineup(skin, picks)
 	if intro:
