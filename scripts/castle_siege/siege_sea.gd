@@ -19,6 +19,9 @@ const SCENE := "res://art/worlds/siege_submarina.glb"
 const NAME := "SUBMARINA"
 const HALF := Vector2(64.0, 36.0)
 const CASTLE_X := 48.0
+## O chão da área dos castelos: o campo hexagonal de a Base Submarina (sombria: o Abismo Néon).
+const COURT := "oceano"
+const COURT_TWIN := "abismo_neon"
 const LANES_Z := [-22.0, 0.0, 22.0]
 const NAV_Y := Vector2(-3.0, 14.0)
 const SKY := true

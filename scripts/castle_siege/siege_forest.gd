@@ -18,6 +18,9 @@ const SCENE := "res://art/worlds/siege_floresta.glb"
 const NAME := "FLORESTA"
 const HALF := Vector2(80.0, 42.0)
 const CASTLE_X := 62.0
+## O chão da área dos castelos: o campo hexagonal de o Posto Terrestre (sombria: o Vale Corrompido).
+const COURT := "terra"
+const COURT_TWIN := "vale_corrompido"
 const LANES_Z := [-22.0, 0.0, 25.0]
 const NAV_Y := Vector2(-3.0, 16.0)
 const SKY := true

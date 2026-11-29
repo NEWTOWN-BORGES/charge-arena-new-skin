@@ -30,6 +30,7 @@ const SiegeAim = preload("res://scripts/castle_siege/siege_aim.gd")
 const SiegeNav = preload("res://scripts/castle_siege/siege_nav.gd")
 const SiegeBot = preload("res://scripts/castle_siege/siege_bot.gd")
 const SiegePick = preload("res://scripts/castle_siege/siege_pick.gd")
+const SiegeCourt = preload("res://scripts/castle_siege/siege_court.gd")
 const SiegeLoading = preload("res://scripts/castle_siege/siege_loading.gd")
 const SiegeScore = preload("res://scripts/castle_siege/siege_score.gd")
 const SiegePowers = preload("res://scripts/castle_siege/siege_powers.gd")
@@ -153,6 +154,7 @@ func _build() -> void:
 	await _step(0.18)
 	castles[Config.TEAM_BLUE] = Fortress.build(self, Config.TEAM_BLUE, Vector3(-castle_x(), 0, 0), 1.0, Config.COLOR_BLUE)
 	castles[Config.TEAM_RED] = Fortress.build(self, Config.TEAM_RED, Vector3(castle_x(), 0, 0), -1.0, Config.COLOR_RED)
+	SiegeCourt.build(self, _court_key(), weak_device)
 	world.commit()
 	for team in castles:
 		_add_barrier(team, 1.0 if team == Config.TEAM_BLUE else -1.0)
@@ -487,6 +489,14 @@ func _set_landscape() -> void:
 		weak_device = is_weak_gpu(RenderingServer.get_video_adapter_name()) or VideoSettings.is_budget_phone()
 		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 		get_viewport().scaling_3d_scale = 0.75 if weak_device else 0.9
+
+## O campo da arena original de que o mapa é gémeo (o chão da área dos castelos); na versão
+## sombria, o do gémeo escuro.
+func _court_key() -> String:
+	var consts: Dictionary = map.get_script_constant_map() if map != null else {}
+	if twin and consts.has("COURT_TWIN"):
+		return String(consts["COURT_TWIN"])
+	return String(consts.get("COURT", "aurora"))
 
 func _setup_environment() -> void:
 	var sky_mat := ProceduralSkyMaterial.new()

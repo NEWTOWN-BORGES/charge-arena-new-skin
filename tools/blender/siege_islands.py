@@ -13,9 +13,8 @@ de tijolos; uma ilha central com uma mesa alta a que se sobe por rampas; e três
 pontes e rampas — em cima, um caminho alto até ao poleiro mais alto do mapa e outro mais baixo
 que se separam; ao meio, uma ilha intermédia; em baixo, um caminho alto e outro baixo que se
 voltam a juntar antes do meio — com pontes em diagonal entre os caminhos. Em cada ilha há
-pedregulhos, árvores, muros de pedra e caixotes para se esconder. As pontes têm o chão de vidro
-(placas hexagonais, como o campo da Estação Orbital: vê-se o vazio por baixo) e guardas (não se cai delas por
-engano); das ilhas cai-se.
+pedregulhos, árvores, muros de pedra e caixotes para se esconder. As pontes têm guardas (não se
+cai delas por engano); das ilhas cai-se.
 """
 import math
 import random
@@ -222,25 +221,6 @@ def frame_from(a, b):
     return f, side, up, d.length
 
 
-GLASS_BRIDGES = False   # o chão das pontes em vidro, com a moldura à volta (ILHAS e ESPAÇO)
-
-
-def glass_deck(c, a, b, width, ext_a, ext_b, beam):
-    """O chão de uma ponte em vidro, como o campo da Estação Orbital do jogo (as placas
-    hexagonais são do material, no jogo): a placa de vidro rente ao topo da colisão, duas vigas
-    nas beiras e, ao longo delas, os dois tubos das beiras (no visual neon, acesos como os do
-    ringue: ciano por dentro, rosa por fora)."""
-    f, side, up, length = frame_from(a, b)
-    basis = Matrix((side, up, f)).transposed()
-    run = length + ext_a + ext_b
-    centre = (a + b) * 0.5 + f * ((ext_b - ext_a) * 0.5)
-    c.add("glass", box_bm(centre - up * 0.03, (width - 0.5, 0.06, run), basis), Matrix.Identity(4))
-    for s in (-1, 1):
-        c.add(beam, box_bm(centre + side * (width * 0.5 - 0.14) * s - up * 0.09, (0.28, 0.2, run), basis), Matrix.Identity(4))
-        c.add("glass_edge", box_bm(centre + side * (width * 0.5 - 0.31) * s + up * 0.012, (0.07, 0.05, run), basis), Matrix.Identity(4))
-        c.add("glass_edge2", box_bm(centre + side * (width * 0.5 - 0.12) * s + up * 0.03, (0.05, 0.05, run), basis), Matrix.Identity(4))
-
-
 def bridge(c, a, b, width=4.4, rails=True, ext_a=0.3, ext_b=0.3, solid_rails=True):
     """Ponte (ou rampa, se as pontas estão a alturas diferentes) de tábuas, com guardas. A laje
     passa `ext_a`/`ext_b` das pontas (para baixo do chão, na ponta de baixo de uma rampa; na de
@@ -251,17 +231,15 @@ def bridge(c, a, b, width=4.4, rails=True, ext_a=0.3, ext_b=0.3, solid_rails=Tru
     basis = Matrix((side, up, f)).transposed()
     mid = (a + b) * 0.5
     slab = mid - up * 0.18 + f * ((ext_b - ext_a) * 0.5)
+    deck = box_bm(slab, (width, 0.36, length + ext_a + ext_b), basis)
     c.solid(box_bm(slab, (width, 0.36, length + ext_a + ext_b), basis))
-    if GLASS_BRIDGES:
-        glass_deck(c, a, b, width, ext_a, ext_b, R("wood_dark"))
-    else:
-        c.add(R("wood_dark"), box_bm(slab, (width, 0.36, length + ext_a + ext_b), basis), Matrix.Identity(4))
-        # As tábuas por cima (alternadas), para se ver que é uma ponte.
-        count = max(2, int(length / 0.7))
-        for k in range(count):
-            t = (k + 0.5) / count
-            at = a + (b - a) * t + up * 0.02
-            c.add(R("wood") if k % 2 == 0 else R("path"), box_bm(at, (width * 0.96, 0.06, length / count * 0.86), basis), Matrix.Identity(4))
+    c.add(R("wood_dark"), deck, Matrix.Identity(4))
+    # As tábuas por cima (alternadas), para se ver que é uma ponte.
+    count = max(2, int(length / 0.7))
+    for k in range(count):
+        t = (k + 0.5) / count
+        at = a + (b - a) * t + up * 0.02
+        c.add(R("wood") if k % 2 == 0 else R("path"), box_bm(at, (width * 0.96, 0.06, length / count * 0.86), basis), Matrix.Identity(4))
     if rails:
         for s in (-1, 1):
             edge = side * (width * 0.5 - 0.08) * s
@@ -971,7 +949,6 @@ def render(folder, shots, samples=24):
 if __name__ == "__main__":
     STYLE = "jardim"   # o mapa ILHAS é o gémeo da Ilha Jardim do jogo
     COLORS.update(JARDIM_COLORS)
-    GLASS_BRIDGES = True   # pontes com o chão de vidro (como o chão da Estação Orbital)
     clear()
     c = Collector()
     guard = []

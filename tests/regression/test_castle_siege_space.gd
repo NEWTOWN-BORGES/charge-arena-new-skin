@@ -36,6 +36,8 @@ func run() -> void:
 	var p = cs.player
 	var blue = cs.castles[Config.TEAM_BLUE]
 	var red = cs.castles[Config.TEAM_RED]
+	var pads: Array = cs.find_children("ChaoCastelo*", "MeshInstance3D", false, false)
+	check(pads.size() == 2 and pads.all(func(m): return m.material_override is ShaderMaterial and absf(m.position.x) > 30.0), "a área de cada castelo tem o chão hexagonal do campo da arena gémea")
 	check(String(cs.map.NAME) == "ESPAÇO" and cs.world.get_node_or_null("Espaco") != null, "joga-se nas naves-mãe e nos asteroides feitos no Blender")
 	var we: WorldEnvironment = cs.find_children("*", "WorldEnvironment", true, false)[0]
 	check(we.environment.sky.sky_material is ShaderMaterial, "o céu é o do espaço (estrelas e planeta)")

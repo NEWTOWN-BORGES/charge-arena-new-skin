@@ -10,6 +10,9 @@ extends RefCounted
 const NAME := "ARENA"
 const HALF := Vector2(60.0, 34.0)
 const CASTLE_X := 47.0                 # centro de cada castelo: azul em -X, vermelho em +X
+## O chão da área dos castelos: o campo hexagonal de a Cidade Alta (sombria: a Cidade Negra).
+const COURT := "cidade"
+const COURT_TWIN := "cidade_negra"
 const LANES_Z := [-23.5, 0.0, 18.5]    # os três caminhos (cima, centro, baixo)
 ## O gémeo: o mesmo mapa à meia-noite (como a Cidade Negra do jogo).
 const TWIN := {"name": "ARENA NEGRA", "sub": "meia-noite",

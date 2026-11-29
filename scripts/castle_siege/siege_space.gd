@@ -27,6 +27,9 @@ const SKY_SHADER := "res://shaders/siege_space_sky.gdshader"
 const NAME := "ESPAÇO"
 const HALF := Vector2(88.0, 44.0)
 const CASTLE_X := 62.0                 # o centro de cada castelo (no convés da nave-mãe)
+## O chão da área dos castelos: o campo hexagonal de a Estação Orbital (sombria: o Eclipse Orbital).
+const COURT := "orbita"
+const COURT_TWIN := "eclipse_orbital"
 const LANES_Z := [-30.0, 0.0, 28.0]    # os três caminhos (alto, meio, fundo)
 const NAV_Y := Vector2(-5.0, 16.0)     # do asteroide mais fundo (-3 m) ao alto das torres, com folga
 const SKY := true
@@ -76,7 +79,7 @@ static func build(v) -> void:
 			if String(m.name).ends_with("_" + flat):
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	SiegeTextures.dress(scene, bool(v.get("weak_device")))
-	SiegeTextures.glass(scene, bool(v.get("weak_device")))
+	SiegeTextures.glass(scene, bool(v.get("weak_device")), "eclipse_orbital" if bool(v.get("twin")) else "orbita")
 	_station(v)
 
 ## As peças da Estação Orbital do jogo, com as cores da arena original (arena_space.gd).

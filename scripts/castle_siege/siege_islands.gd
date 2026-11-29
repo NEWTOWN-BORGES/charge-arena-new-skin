@@ -20,6 +20,9 @@ const SCENE := "res://art/worlds/siege_ilhas.glb"
 const NAME := "ILHAS"
 const HALF := Vector2(82.0, 40.0)
 const CASTLE_X := 62.0                 # centro de cada castelo (nas ilhas-base)
+## O chão da área dos castelos: o campo hexagonal de a Ilha Jardim (sombria: a Aurora Sombria).
+const COURT := "jardim"
+const COURT_TWIN := "aurora_sombria"
 const LANES_Z := [-22.0, 0.0, 22.0]    # os três caminhos (cima, meio, baixo)
 const NAV_Y := Vector2(-4.0, 16.0)     # do chão mais fundo (-2 m) ao topo do poleiro, com folga
 const SKY := true                      # tem o seu céu (environment)
@@ -63,7 +66,6 @@ static func build(v) -> void:
 		if String(m.name).ends_with("cloud") or String(m.name).ends_with("path") or String(m.name).ends_with("trim"):
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	SiegeTextures.dress(scene, bool(v.get("weak_device")))
-	SiegeTextures.glass(scene, bool(v.get("weak_device")))
 
 ## O céu das ilhas: o "chão" do céu também é céu (vê-se por baixo das ilhas) e uma névoa leve
 ## esbate o que está longe (não se vê o adversário do outro lado do mapa).

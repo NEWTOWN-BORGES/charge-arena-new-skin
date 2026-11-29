@@ -358,6 +358,22 @@ STYLES = {
 }
 
 
+def glass_deck(c, a, b, width, ext_a, ext_b, beam):
+    """O chão de uma ponte em vidro, como o campo da Estação Orbital do jogo (as placas
+    hexagonais são do material, no jogo): a placa de vidro rente ao topo da colisão, duas vigas
+    nas beiras e, ao longo delas, os dois tubos das beiras (no visual neon, acesos como os do
+    ringue: ciano por dentro, rosa por fora)."""
+    f, side, up, length = si.frame_from(a, b)
+    basis = Matrix((side, up, f)).transposed()
+    run = length + ext_a + ext_b
+    centre = (a + b) * 0.5 + f * ((ext_b - ext_a) * 0.5)
+    box(c, "glass", centre - up * 0.03, (width - 0.5, 0.06, run), basis)
+    for s in (-1, 1):
+        box(c, beam, centre + side * (width * 0.5 - 0.14) * s - up * 0.09, (0.28, 0.2, run), basis)
+        box(c, "glass_edge", centre + side * (width * 0.5 - 0.31) * s + up * 0.012, (0.07, 0.05, run), basis)
+        box(c, "glass_edge2", centre + side * (width * 0.5 - 0.12) * s + up * 0.03, (0.05, 0.05, run), basis)
+
+
 def bridge(c, a, b, width=4.4, rails=True, ext_a=0.3, ext_b=0.3, solid_rails=True):
     """A ponte de siege_islands.py (a mesma colisão) com o chão de vidro e a moldura do estilo do
     momento: passadiço (das naves) ou ponte de luz (entre asteroides)."""
@@ -368,7 +384,7 @@ def bridge(c, a, b, width=4.4, rails=True, ext_a=0.3, ext_b=0.3, solid_rails=Tru
     basis = Matrix((side, up, f)).transposed()
     mid = (a + b) * 0.5
     c.solid(si.box_bm(mid - up * 0.18 + f * ((ext_b - ext_a) * 0.5), (width, 0.36, length + ext_a + ext_b), basis))
-    si.glass_deck(c, a, b, width, ext_a, ext_b, st["beam"])
+    glass_deck(c, a, b, width, ext_a, ext_b, st["beam"])
     if not rails:
         return
     for s in (-1, 1):

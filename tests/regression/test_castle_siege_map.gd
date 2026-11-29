@@ -23,6 +23,8 @@ func run() -> void:
 	var built_ms := Time.get_ticks_msec() - started
 	var blue = cs.castles[Config.TEAM_BLUE]
 	var red = cs.castles[Config.TEAM_RED]
+	var pads: Array = cs.find_children("ChaoCastelo*", "MeshInstance3D", false, false)
+	check(pads.size() == 2 and pads.all(func(m): return m.material_override is ShaderMaterial and absf(m.position.x) > 30.0), "a área de cada castelo tem o chão hexagonal do campo da arena gémea")
 	check(blue.count() > 500, "o castelo azul tem tijolos")
 	check(blue.count() == red.count(), "os dois castelos têm o mesmo número de tijolos")
 	# Em lote: um punhado de blocos por castelo (3 níveis de detalhe + sombra), nenhum nó por tijolo.
