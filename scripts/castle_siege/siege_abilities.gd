@@ -233,12 +233,7 @@ func _rebuild(c, count: int, quiet: bool) -> bool:
 			notice.emit(c, "O teu castelo não tem tijolos partidos")
 		return false
 	var gate: Vector3 = field.gate
-	var door: PackedInt32Array = field.door
-	# A porta selada da torre de menagem (o caminho para o coração) volta primeiro.
-	broken.sort_custom(func(a, b):
-		if door.has(a) != door.has(b):
-			return door.has(a)
-		return field.positions[a].distance_squared_to(gate) < field.positions[b].distance_squared_to(gate))
+	broken.sort_custom(func(a, b): return field.positions[a].distance_squared_to(gate) < field.positions[b].distance_squared_to(gate))
 	var pick: Array = broken.slice(0, count)
 	for k in pick.size():
 		var i: int = pick[k]

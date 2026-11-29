@@ -16,8 +16,8 @@ const SIGHT := 34.0             # vê robôs inimigos até aqui (com linha de vi
 const TURN := 7.0               # rad/s, no máximo
 const AIM_ERROR := 0.032        # rad de erro de mira (a variar devagar)
 const ARRIVE := 1.6
-const SIEGE_RANGE := 30.0       # a esta distância do coração inimigo, cerca o castelo
-const INTRUDER := 20.0          # um inimigo a menos disto do nosso coração: defender
+const SIEGE_RANGE := 30.0       # a esta distância do castelo inimigo, cerca-o
+const INTRUDER := 20.0          # um inimigo a menos disto do nosso castelo: defender
 # As três rotas, do lado azul para o vermelho (o vermelho usa-as espelhadas em X):
 # cima (socalcos, -Z), centro (hub) e baixo (planalto, +Z).
 const ROUTES := [
@@ -160,8 +160,8 @@ func _intruder() -> bool:
 			return true
 	return false
 
-## Para onde apontar: o robô que se combate; perto do castelo inimigo, o coração (se se vê) ou a
-## porta selada — ou o tijolo inimigo que estiver no caminho do tiro até ela.
+## Para onde apontar: o robô que se combate; perto do castelo inimigo, o tijolo mais perto (ou o
+## tijolo inimigo que estiver no caminho do tiro até ele).
 func _pick_aim() -> void:
 	_aim = null
 	_clear = false
