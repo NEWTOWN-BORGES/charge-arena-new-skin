@@ -8,6 +8,7 @@ extends RefCounted
 ## As bordas sobem em encosta e têm uma guarda invisível (trava robôs, não tiros).
 
 const Config = preload("res://scripts/castle_siege/siege_config.gd")
+const SiegeTextures = preload("res://scripts/castle_siege/siege_textures.gd")
 const SCENE := "res://art/worlds/siege_floresta.glb"
 
 const NAME := "FLORESTA"
@@ -16,6 +17,11 @@ const CASTLE_X := 62.0
 const LANES_Z := [-22.0, 0.0, 25.0]
 const NAV_Y := Vector2(-3.0, 16.0)
 const SKY := true
+## O gémeo: a mesma mata ao fim do dia, sombria (como o Vale Corrompido do jogo).
+const TWIN := {"name": "FLORESTA SOMBRIA", "sub": "fim do dia",
+	"sky_top": Color("2a0f2e"), "sky_horizon": Color("ff7a3a"), "ground_bottom": Color("2a1a22"),
+	"fog": Color("6a3a4a"), "fog_density": 0.011, "key": Color("ff9a5a"), "key_energy": 0.85, "key_angle": Vector3(-18, 40, 0),
+	"ambient": Color("7a4a5a"), "ambient_energy": 0.85, "saturation": 0.95, "contrast": 1.06}
 
 ## As três rotas dos bots, do lado azul para o vermelho (o vermelho usa-as espelhadas em X).
 static func routes() -> Array:
@@ -57,6 +63,7 @@ static func build(v) -> void:
 			mat.roughness = 0.08
 			mat.metallic_specular = 0.9
 			m.material_override = mat
+	SiegeTextures.dress(scene, bool(v.get("weak_device")))
 
 ## A luz da mata: céu limpo por cima, névoa verde-acinzentada entre as árvores.
 static func environment(env: Environment, sky: ProceduralSkyMaterial) -> void:

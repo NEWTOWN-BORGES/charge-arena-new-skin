@@ -28,7 +28,8 @@ var editor                        # o editor de botões, quando aberto
 var auto_fire: bool = false       # opção: TIRO AUTOMÁTICO
 var fire_ads: bool = true          # opção: MIRAR AO DISPARAR
 var map_id: String = "arena"      # o mapa onde se joga
-const MAPS := [["arena", "ARENA", "blocos e escadas"], ["ilhas", "ILHAS", "ilhas no céu"], ["floresta", "FLORESTA", "trilhos e rio"]]
+var twin: bool = false             # o gémeo do mapa (outra hora e outro ambiente)
+const MAPS := [["arena", "ARENA", "blocos e escadas", "negra · meia-noite"], ["ilhas", "ILHAS", "ilhas no céu", "ao anoitecer"], ["floresta", "FLORESTA", "trilhos e rio", "sombria · fim do dia"]]
 var panel: Control
 var _hits: Array = []
 var _font: Font
@@ -49,6 +50,7 @@ func _ready() -> void:
 	auto_fire = bool(options.get("auto_fire", false))
 	fire_ads = bool(options.get("fire_ads", true))
 	map_id = String(options.get("map", "arena"))
+	twin = bool(options.get("gemeo", false))
 	if not MAPS.any(func(m): return m[0] == map_id):
 		map_id = "arena"
 	skin = int(skins.selected)
@@ -115,6 +117,9 @@ func _act(h: Dictionary) -> void:
 		"map":
 			map_id = String(h.arg)
 			SiegeControls.save_option("map", map_id)
+		"twin":
+			twin = not twin
+			SiegeControls.save_option("gemeo", twin)
 		"back":
 			back.emit()
 		"play", "free":
@@ -215,8 +220,15 @@ func _draw() -> void:
 		panel.draw_rect(mr, Color(0.17, 0.21, 0.34) if on else CARD)
 		panel.draw_rect(mr, ACCENT if on else Color(1, 1, 1, 0.25), false, 3.0 if on else 1.5)
 		_center(Vector2(mr.get_center().x, mr.position.y + 22), String(m[1]), 17, Color.WHITE if on else MUTED, _title)
-		_center(Vector2(mr.get_center().x, mr.position.y + 41), String(m[2]), 11, MUTED)
+		_center(Vector2(mr.get_center().x, mr.position.y + 41), String(m[3]) if twin and m.size() > 3 else String(m[2]), 11, Color("ffb86a") if twin else MUTED)
 		_hits.append({"rect": mr, "id": "map", "arg": String(m[0])})
+	# O gémeo do mapa: o mesmo mapa, outra hora e outro ambiente.
+	var tr := Rect2(Vector2(36, 566), Vector2(420, 52))
+	panel.draw_rect(tr, Color(0.27, 0.16, 0.24) if twin else CARD)
+	panel.draw_rect(tr, Color("ffb86a") if twin else Color(1, 1, 1, 0.25), false, 2.0 if twin else 1.5)
+	_center(Vector2(tr.get_center().x, tr.position.y + 23), "GÉMEO DO MAPA: SIM" if twin else "GÉMEO DO MAPA: NÃO", 17, Color.WHITE if twin else MUTED, _title)
+	_center(Vector2(tr.get_center().x, tr.position.y + 43), "o mesmo mapa, outra hora e outro ambiente", 11, Color("ffb86a") if twin else MUTED)
+	_hits.append({"rect": tr, "id": "twin", "arg": null})
 	panel.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _button(r: Rect2, label: String, id: String, color: Color, size: int = 18) -> void:

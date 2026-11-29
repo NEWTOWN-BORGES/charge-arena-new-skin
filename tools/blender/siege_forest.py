@@ -44,8 +44,36 @@ STEP = 1.5                        # a grelha do terreno (m)
 si.COLORS.update({
     "turf": "5fae4c", "path": "c9a979", "sand": "b9a27a", "water": "3f8fd0", "moss": "4d8a3c",
     "rock": "7d808a", "rock2": "5f636e", "dark": "5a4030", "leaf": "3a8f4c", "leaf2": "57ad52",
-    "trim": "6b4a32",   # a casca das árvores
+    "trim": "7d6741",   # a casca das árvores (a do jogo)
 })
+# As cores das folhas e das flores das árvores e arbustos à volta do ringue do jogo (arena_life.gd).
+LEAVES = [("5f8f3e", "8ab25e"), ("4f7f3a", "7fa656"), ("6b8f35", "9ab65a"), ("587a34", "86a24e")]
+BLOSSOM = ["ff6fa8", "ffd84a", "ffffff", "b58cff", "ff8a3d"]
+for _k, (_a, _b) in enumerate(LEAVES):
+    si.COLORS["leaf_%d" % _k] = _a
+    si.COLORS["leaf2_%d" % _k] = _b
+for _k, _c in enumerate(BLOSSOM):
+    si.COLORS["blossom_%d" % _k] = _c
+si.COLORS["stem"] = "4f8a36"
+
+
+class Tinted:
+    """Passa as peças ao mapa com as folhas (e as flores) na paleta `k` do jogo."""
+
+    def __init__(self, target, k, blossom=None):
+        self.target = target
+        self.k = k
+        self.blossom = blossom
+
+    def add(self, role, bm, matrix):
+        if role in ("leaf", "leaf2"):
+            role = "%s_%d" % (role, self.k)
+        elif role == "hazard":
+            role = "blossom_%d" % (self.blossom if self.blossom is not None else self.k % len(BLOSSOM))
+        self.target.add(role, bm, matrix)
+
+    def solid(self, bm):
+        self.target.solid(bm)
 
 # Os trilhos do lado azul [x, z]; o vermelho é o espelho em X.
 LANES = [
@@ -211,6 +239,42 @@ def place_tree(c, x, z, size, seed, kind):
     si.tree(c, (x, ground(x, z) - 0.15, z), size, seed, kind)
 
 
+def flowers(c, x, z, size, seed):
+    """Tufo de flores (como os do jogo): hastes finas e três cabeças coloridas."""
+    rng = random.Random(seed)
+    y = ground(x, z)
+    for k in range(3):
+        dx, dz = rng.uniform(-0.3, 0.3) * size, rng.uniform(-0.3, 0.3) * size
+        h = rng.uniform(0.28, 0.45) * size
+        c.add("stem", si.box_bm((x + dx, y + h * 0.5, z + dz), (0.03 * size, h, 0.03 * size)), Matrix.Identity(4))
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.07 * size)
+        bmesh.ops.translate(bm, vec=Vector((x + dx, y + h, z + dz)), verts=bm.verts)
+        c.add("blossom_%d" % rng.randrange(len(BLOSSOM)), bm, Matrix.Identity(4))
+
+
+def horizon(c):
+    """As serras à volta, ao longe (como à volta do ringue), e umas nuvens altas."""
+    for k, (x, z, yaw, size) in enumerate([(-60, -150, 0.0, 3.0), (60, -150, 0.0, 2.6), (-60, 150, math.pi, 2.6),
+                                           (60, 150, math.pi, 3.0), (-175, 0, math.pi * 0.5, 3.2), (175, 0, -math.pi * 0.5, 3.2)]):
+        b = si.Bounds(c, Vector((x, -6.0, z)))
+        nat.mountain_range(_Turned(b, yaw), 40 + k, size)
+    rng = random.Random(5)
+    for k in range(9):
+        si.cloud(c, (rng.uniform(-150, 150), rng.uniform(40, 60), rng.choice([-1, 1]) * rng.uniform(60, 140)), rng.uniform(6.0, 10.0), 70 + k)
+
+
+class _Turned:
+    """Roda as peças em torno de Y antes de as passar (para as serras olharem para o mapa)."""
+
+    def __init__(self, target, yaw):
+        self.target = target
+        self.rot = Matrix.Rotation(yaw, 4, "Y")
+
+    def add(self, role, bm, matrix):
+        self.target.add(role, bm, self.rot @ matrix)
+
+
 def place_shrub(c, x, z, size, seed):
     b = si.Bounds(c, Vector((x, ground(x, z) - 0.1, z)))
     nat.shrub(b, seed, size)
@@ -252,7 +316,7 @@ def forest(c):
         kind = "conifer" if h > 2.2 or rng.random() < 0.35 else "broadleaf"
         size = rng.uniform(2.6, 3.6) if kind == "broadleaf" else rng.uniform(2.8, 3.8)
         for s in (1, -1):
-            si.tree(c, (x * s, h - 0.15, z), size, 600 + 2 * k + (s > 0), kind)
+            si.tree(Tinted(c, (k * 7 + (s > 0)) % len(LEAVES)), (x * s, h - 0.15, z), size, 600 + 2 * k + (s > 0), kind)
     # Arbustos à beira dos trilhos (escondem; não travam tiros nem robôs).
     bushes = 0
     for _ in range(1400):
@@ -264,9 +328,25 @@ def forest(c):
         if any((x - tx) ** 2 + (z - tz) ** 2 < 9.0 for tx, tz, _ in trees):
             continue
         for s in (1, -1):
-            place_shrub(c, x * s, z, rng.uniform(0.9, 1.4), 900 + bushes * 2 + (s > 0))
+            place_shrub(Tinted(c, (bushes + 2) % len(LEAVES), bushes % len(BLOSSOM)), x * s, z, rng.uniform(0.9, 1.4), 900 + bushes * 2 + (s > 0))
         bushes += 1
-        if bushes >= 34:
+        if bushes >= 22:
+            break
+    # Tufos de flores na beira dos trilhos e nas clareiras (como à volta do ringue).
+    tufts = 0
+    for _ in range(3000):
+        x = rng.uniform(-PLAY_X + 2.0, -8.0)
+        z = rng.uniform(-PLAY_Z + 2.0, PLAY_Z - 2.0)
+        d = path_distance(x, z)
+        near_castle = math.hypot(x + CASTLE_X, z)
+        if not (2.6 < d < 4.6 or CLEARING - 4.0 < near_castle < CLEARING + 2.0):
+            continue
+        if any((x - tx) ** 2 + (z - tz) ** 2 < 4.0 for tx, tz, _ in trees):
+            continue
+        for s in (1, -1):
+            flowers(c, x * s, z, 1.0 + rng.random() * 0.5, tufts * 2 + (s > 0))
+        tufts += 1
+        if tufts >= 40:
             break
     return len(trees) * 2, bushes * 2
 
@@ -335,6 +415,7 @@ def build(c, guard):
     terrain(c, guard)
     bridges(c)
     cover(c)
+    horizon(c)
     return forest(c)
 
 
@@ -349,8 +430,7 @@ if __name__ == "__main__":
     c = si.Collector()
     guard = []
     trees, bushes = build(c, guard)
-    # As bagas dos arbustos são milhares de bolinhas: fora (o telemóvel agradece).
-    c.meshes.pop("hazard", None)
+    c.meshes.pop("hazard", None)   # (as flores dos arbustos já vão nas cores "blossom_*")
     si.make_objects(c, guard)
     terrain_object()
     si.export(OUTPUT)

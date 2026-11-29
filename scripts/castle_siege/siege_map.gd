@@ -11,6 +11,11 @@ const NAME := "ARENA"
 const HALF := Vector2(60.0, 34.0)
 const CASTLE_X := 47.0                 # centro de cada castelo: azul em -X, vermelho em +X
 const LANES_Z := [-23.5, 0.0, 18.5]    # os três caminhos (cima, centro, baixo)
+## O gémeo: o mesmo mapa à meia-noite (como a Cidade Negra do jogo).
+const TWIN := {"name": "ARENA NEGRA", "sub": "meia-noite",
+	"sky_top": Color("0b1026"), "sky_horizon": Color("2a2f5a"), "ground_bottom": Color("0a0c18"),
+	"fog": Color("1a2046"), "fog_density": 0.006, "key": Color("a8b8ff"), "key_energy": 0.55, "key_angle": Vector3(-62, 30, 0),
+	"ambient": Color("4a5590"), "ambient_energy": 0.75, "saturation": 1.1, "contrast": 1.08}
 
 ## As três rotas dos bots, do lado azul para o vermelho (o vermelho usa-as espelhadas em X):
 ## cima (socalcos, -Z), centro (hub) e baixo (planalto, +Z).

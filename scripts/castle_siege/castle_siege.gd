@@ -76,6 +76,7 @@ var open_shop_at_start := true       # sem o ecrã de escolha, a loja abre ao na
 @export var intro := false           # o ecrã de escolha e o de carregamento (a cena do jogo liga-o)
 @export var team_size := 1           # robôs por equipa (a cena do jogo: 2 — tu e um bot contra 2)
 @export var map_id := "arena"        # o mapa (no jogo escolhe-se no ecrã de escolha)
+@export var twin := false            # o gémeo do mapa: o mesmo mapa, outra hora e outro ambiente
 @export var free_mode := false       # MODO LIVRE: só tu no mapa, sem tempo nem vitória, castelos abertos, a voar se quiseres
 var map = SiegeMap                   # o script do mapa: constrói-o e diz onde ficam os castelos e as rotas
 var _models: Dictionary = {}         # modelos do Kenney já lidos (malhas e caixa)
@@ -125,6 +126,7 @@ func _ready() -> void:
 func _start(skin: int, picks: Array) -> void:
 	if intro:
 		map_id = String(SiegeControls.load_options().get("map", "arena"))
+		twin = bool(SiegeControls.load_options().get("gemeo", false))
 	map = MAPS.get(map_id, SiegeMap)
 	lineup = _make_lineup(skin, picks)
 	if intro:
@@ -513,6 +515,28 @@ func _setup_environment() -> void:
 	key_light.directional_shadow_max_distance = 45.0 if OS.has_feature("mobile") else 70.0
 	key_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if OS.has_feature("mobile") else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(key_light)
+	if twin and map != null and map.get_script_constant_map().has("TWIN"):
+		_twin_mood(env, sky_mat, map.get_script_constant_map()["TWIN"])
+
+## O gémeo do mapa: o mesmo mapa com outro céu, outra névoa, outro sol e outra cor (como as
+## arenas gémeas do jogo: Cidade Negra, Aurora Sombria, Vale Corrompido…).
+func _twin_mood(env: Environment, sky: ProceduralSkyMaterial, t: Dictionary) -> void:
+	sky.sky_top_color = t.sky_top
+	sky.sky_horizon_color = t.sky_horizon
+	sky.ground_horizon_color = t.sky_horizon
+	sky.ground_bottom_color = t.ground_bottom
+	env.fog_enabled = true
+	env.fog_light_color = t.fog
+	env.fog_density = float(t.fog_density)
+	env.fog_sky_affect = 0.0
+	env.ambient_light_color = t.ambient
+	env.ambient_light_energy = float(t.ambient_energy)
+	env.adjustment_enabled = true
+	env.adjustment_saturation = float(t.saturation)
+	env.adjustment_contrast = float(t.contrast)
+	key_light.light_color = t.key
+	key_light.light_energy = float(t.key_energy)
+	key_light.rotation_degrees = t.key_angle
 
 # ---------------------------------------------------------------- contexto do Robots
 

@@ -14,6 +14,7 @@ extends RefCounted
 ## Eixos como no ARENA: X = comprimento (base azul em -X, vermelha em +X), Z = largura.
 
 const Config = preload("res://scripts/castle_siege/siege_config.gd")
+const SiegeTextures = preload("res://scripts/castle_siege/siege_textures.gd")
 const SCENE := "res://art/worlds/siege_ilhas.glb"
 
 const NAME := "ILHAS"
@@ -22,6 +23,11 @@ const CASTLE_X := 62.0                 # centro de cada castelo (nas ilhas-base)
 const LANES_Z := [-22.0, 0.0, 22.0]    # os três caminhos (cima, meio, baixo)
 const NAV_Y := Vector2(-4.0, 16.0)     # do chão mais fundo (-2 m) ao topo do poleiro, com folga
 const SKY := true                      # tem o seu céu (environment)
+## O gémeo: as mesmas ilhas ao anoitecer (como a Aurora Sombria do jogo).
+const TWIN := {"name": "ILHAS", "sub": "ao anoitecer",
+	"sky_top": Color("2a1f5a"), "sky_horizon": Color("ff9a6a"), "ground_bottom": Color("4a3a7a"),
+	"fog": Color("c88a8a"), "fog_density": 0.008, "key": Color("ffb08a"), "key_energy": 0.8, "key_angle": Vector3(-14, -60, 0),
+	"ambient": Color("6a5a90"), "ambient_energy": 0.6, "saturation": 1.05, "contrast": 1.06}
 
 ## As três rotas dos bots, do lado azul para o vermelho (o vermelho usa-as espelhadas em X):
 ## cima (pelo poleiro), meio (por cima da mesa) e baixo (pela ilha do sul). Os desvios (as ilhas
@@ -55,6 +61,7 @@ static func build(v) -> void:
 		# As nuvens (lá em baixo) e as tábuas não fazem sombra: menos trabalho para o telemóvel.
 		if String(m.name).ends_with("cloud") or String(m.name).ends_with("path") or String(m.name).ends_with("trim"):
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	SiegeTextures.dress(scene, bool(v.get("weak_device")))
 
 ## O céu das ilhas: o "chão" do céu também é céu (vê-se por baixo das ilhas) e uma névoa leve
 ## esbate o que está longe (não se vê o adversário do outro lado do mapa).
