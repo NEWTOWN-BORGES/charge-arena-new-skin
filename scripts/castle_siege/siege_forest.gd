@@ -21,6 +21,7 @@ const CASTLE_X := 62.0
 const LANES_Z := [-22.0, 0.0, 25.0]
 const NAV_Y := Vector2(-3.0, 16.0)
 const SKY := true
+const AMBIENCE := "res://audio/sfx/siege/amb_floresta.wav"
 ## O gémeo: a mesma mata ao fim do dia, sombria (como o Vale Corrompido do jogo).
 const TWIN := {"name": "FLORESTA SOMBRIA", "sub": "fim do dia",
 	"sky_top": Color("2a0f2e"), "sky_horizon": Color("ff7a3a"), "ground_bottom": Color("2a1a22"),

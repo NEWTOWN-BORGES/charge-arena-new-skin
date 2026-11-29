@@ -12,7 +12,8 @@ const Fortress = preload("res://scripts/castle_siege/fortress.gd")
 const SiegeMap = preload("res://scripts/castle_siege/siege_map.gd")
 const SiegeIslands = preload("res://scripts/castle_siege/siege_islands.gd")
 const SiegeForest = preload("res://scripts/castle_siege/siege_forest.gd")
-const MAPS := {"arena": SiegeMap, "ilhas": SiegeIslands, "floresta": SiegeForest}
+const SiegeSea = preload("res://scripts/castle_siege/siege_sea.gd")
+const MAPS := {"arena": SiegeMap, "ilhas": SiegeIslands, "floresta": SiegeForest, "submarina": SiegeSea}
 const StaticWorld = preload("res://scripts/castle_siege/static_world.gd")
 const FpsPlayer = preload("res://scripts/castle_siege/fps_player.gd")
 const SiegeControls = preload("res://scripts/castle_siege/siege_controls.gd")
@@ -515,8 +516,32 @@ func _setup_environment() -> void:
 	key_light.directional_shadow_max_distance = 45.0 if OS.has_feature("mobile") else 70.0
 	key_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if OS.has_feature("mobile") else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(key_light)
+	var consts: Dictionary = map.get_script_constant_map() if map != null else {}
+	if consts.has("KEY"):
+		key_light.light_color = consts["KEY"].color
+		key_light.light_energy = float(consts["KEY"].energy)
+		key_light.rotation_degrees = consts["KEY"].angle
+	_ambience(String(consts.get("AMBIENCE", "")))
 	if twin and map != null and map.get_script_constant_map().has("TWIN"):
 		_twin_mood(env, sky_mat, map.get_script_constant_map()["TWIN"])
+
+## O som de fundo do mapa (vento e pássaros, o fundo do mar…), em ciclo e baixinho.
+func _ambience(path: String) -> void:
+	if path == "" or not ResourceLoader.exists(path):
+		return
+	var stream := load(path) as AudioStreamWAV
+	if stream == null:
+		return
+	stream = stream.duplicate() as AudioStreamWAV
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_begin = 0
+	stream.loop_end = int(stream.get_length() * stream.mix_rate)
+	var player := AudioStreamPlayer.new()
+	player.name = "Ambiente"
+	player.stream = stream
+	player.volume_db = -13.0
+	player.autoplay = true
+	add_child(player)
 
 ## O gémeo do mapa: o mesmo mapa com outro céu, outra névoa, outro sol e outra cor (como as
 ## arenas gémeas do jogo: Cidade Negra, Aurora Sombria, Vale Corrompido…).

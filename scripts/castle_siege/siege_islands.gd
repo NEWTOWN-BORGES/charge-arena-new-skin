@@ -23,6 +23,7 @@ const CASTLE_X := 62.0                 # centro de cada castelo (nas ilhas-base)
 const LANES_Z := [-22.0, 0.0, 22.0]    # os três caminhos (cima, meio, baixo)
 const NAV_Y := Vector2(-4.0, 16.0)     # do chão mais fundo (-2 m) ao topo do poleiro, com folga
 const SKY := true                      # tem o seu céu (environment)
+const AMBIENCE := "res://audio/sfx/siege/amb_ilhas.wav"
 ## O gémeo: as mesmas ilhas ao anoitecer (como a Aurora Sombria do jogo).
 const TWIN := {"name": "ILHAS", "sub": "ao anoitecer",
 	"sky_top": Color("2a1f5a"), "sky_horizon": Color("ff9a6a"), "ground_bottom": Color("4a3a7a"),

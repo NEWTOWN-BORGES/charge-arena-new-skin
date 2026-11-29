@@ -29,7 +29,7 @@ var auto_fire: bool = false       # opção: TIRO AUTOMÁTICO
 var fire_ads: bool = true          # opção: MIRAR AO DISPARAR
 var map_id: String = "arena"      # o mapa onde se joga
 var twin: bool = false             # o gémeo do mapa (outra hora e outro ambiente)
-const MAPS := [["arena", "ARENA", "blocos e escadas", "negra · meia-noite"], ["ilhas", "ILHAS", "ilha jardim", "ao anoitecer"], ["floresta", "FLORESTA", "posto terrestre", "sombria · fim do dia"]]
+const MAPS := [["arena", "ARENA", "blocos e escadas", "negra · meia-noite"], ["ilhas", "ILHAS", "ilha jardim", "ao anoitecer"], ["floresta", "FLORESTA", "posto terrestre", "sombria · fim do dia"], ["submarina", "SUBMARINA", "base submarina", "abismo · meia-noite"]]
 var panel: Control
 var _hits: Array = []
 var _font: Font
@@ -215,11 +215,11 @@ func _draw() -> void:
 	_text(Vector2(744, 30), "MAPA", 13, ACCENT)
 	for k in MAPS.size():
 		var m: Array = MAPS[k]
-		var mr := Rect2(Vector2(744 + k * 168, 38), Vector2(160, 50))
+		var mr := Rect2(Vector2(744 + k * 125, 38), Vector2(119, 50))
 		var on: bool = map_id == String(m[0])
 		panel.draw_rect(mr, Color(0.17, 0.21, 0.34) if on else CARD)
 		panel.draw_rect(mr, ACCENT if on else Color(1, 1, 1, 0.25), false, 3.0 if on else 1.5)
-		_center(Vector2(mr.get_center().x, mr.position.y + 22), String(m[1]), 17, Color.WHITE if on else MUTED, _title)
+		_center(Vector2(mr.get_center().x, mr.position.y + 22), String(m[1]), 15, Color.WHITE if on else MUTED, _title)
 		_center(Vector2(mr.get_center().x, mr.position.y + 41), String(m[3]) if twin and m.size() > 3 else String(m[2]), 11, Color("ffb86a") if twin else MUTED)
 		_hits.append({"rect": mr, "id": "map", "arg": String(m[0])})
 	# O gémeo do mapa: o mesmo mapa, outra hora e outro ambiente.
