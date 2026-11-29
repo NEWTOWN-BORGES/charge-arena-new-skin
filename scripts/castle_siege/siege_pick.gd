@@ -26,7 +26,7 @@ var focus: String = "blast"       # a abilidade de que se lê a descrição
 var editor                        # o editor de botões, quando aberto
 var auto_fire: bool = false       # opção: TIRO AUTOMÁTICO
 var map_id: String = "cidade"     # o mapa: CIDADE (o novo) ou ARENA
-const MAP_NAMES := {"cidade": "CIDADE", "arena": "ARENA"}
+const MAPS := [["arena", "ARENA", "blocos e escadas"], ["cidade", "CIDADE", "prédios e becos"], ["castelo", "CASTELO", "forte, floresta e cerco"]]
 var panel: Control
 var _hits: Array = []
 var _font: Font
@@ -105,7 +105,7 @@ func _act(h: Dictionary) -> void:
 			auto_fire = not auto_fire
 			SiegeControls.save_option("auto_fire", auto_fire)
 		"map":
-			map_id = "arena" if map_id == "cidade" else "cidade"
+			map_id = String(h.arg)
 			SiegeControls.save_option("map", map_id)
 		"back":
 			back.emit()
@@ -127,7 +127,7 @@ func _draw() -> void:
 	panel.draw_set_transform(_o, 0.0, Vector2(_k, _k))
 	_hits.clear()
 	_text(Vector2(36, 54), "CASTLE SIEGE", 34, Color.WHITE, _title)
-	_text(Vector2(300, 52), "2 CONTRA 2 · TU E UM BOT CONTRA DOIS BOTS", 15, MUTED)
+	_text(Vector2(300, 52), "2 CONTRA 2 · TU E UM BOT CONTRA DOIS BOTS", 13, MUTED)
 	# Os robôs (6 colunas).
 	_text(Vector2(36, 98), "ROBÔ", 16, ACCENT)
 	for i in Skins.CATALOG.size():
@@ -195,7 +195,17 @@ func _draw() -> void:
 	_button(Rect2(Vector2(226, 640), Vector2(230, 56)), "EDITAR BOTÕES", "edit", Color(1, 1, 1, 0.85))
 	_button(Rect2(Vector2(476, 640), Vector2(300, 56)), "TIRO AUTOMÁTICO: %s" % ("SIM" if auto_fire else "NÃO"), "auto", Color("4ade80") if auto_fire else Color(1, 1, 1, 0.6), 16)
 	_button(Rect2(Vector2(984, 630), Vector2(260, 70)), "JOGAR", "play", ACCENT, 28)
-	_button(Rect2(Vector2(984, 22), Vector2(260, 46)), "MAPA: %s" % String(MAP_NAMES.get(map_id, map_id)), "map", Color("7dd3fc"), 17)
+	# O mapa onde se joga: três cartões (o escolhido acende).
+	_text(Vector2(744, 30), "MAPA", 13, ACCENT)
+	for k in MAPS.size():
+		var m: Array = MAPS[k]
+		var mr := Rect2(Vector2(744 + k * 168, 38), Vector2(160, 50))
+		var on: bool = map_id == String(m[0])
+		panel.draw_rect(mr, Color(0.17, 0.21, 0.34) if on else CARD)
+		panel.draw_rect(mr, ACCENT if on else Color(1, 1, 1, 0.25), false, 3.0 if on else 1.5)
+		_center(Vector2(mr.get_center().x, mr.position.y + 22), String(m[1]), 17, Color.WHITE if on else MUTED, _title)
+		_center(Vector2(mr.get_center().x, mr.position.y + 41), String(m[2]), 11, MUTED)
+		_hits.append({"rect": mr, "id": "map", "arg": String(m[0])})
 	panel.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _button(r: Rect2, label: String, id: String, color: Color, size: int = 18) -> void:
