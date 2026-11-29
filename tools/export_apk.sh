@@ -62,6 +62,28 @@ put("launcher_icons/adaptive_monochrome_432x432", f'"res://art/icon/{icon}_monoc
 open(path, "w").write(head + "[preset.1]" + rest)
 EOF
 mkdir -p "$(dirname "$out")"
+# Versão leve dos APKs de teste: são enviados pelo chat, que não deixa descarregar ficheiros
+# acima de ~100 MB. Só na cópia temporária (os ficheiros do projeto não mudam): as músicas
+# reencodadas em Vorbis q2 (~96 kb/s) e os retratos da história limitados a 768 px (no ecrã
+# ocupam no máximo meio ecrã de altura). As versões da loja (STORE_KEYSTORE) ficam inteiras;
+# LITE=0 desliga, LITE=1 força.
+lite="${LITE:-$([ -n "${STORE_KEYSTORE:-}" ] && echo 0 || echo 1)}"
+if [ "$lite" = "1" ]; then
+	if command -v ffmpeg > /dev/null; then
+		for f in "$work"/audio/polished/music_*.ogg "$work"/audio/bots/music_*.ogg; do
+			[ -f "$f" ] || continue
+			ffmpeg -v error -y -i "$f" -map_metadata -1 -c:a libvorbis -q:a 2 "$f.leve.ogg"
+			if [ "$(stat -c %s "$f.leve.ogg")" -lt "$(stat -c %s "$f")" ]; then
+				mv "$f.leve.ogg" "$f"
+			else
+				rm "$f.leve.ogg"
+			fi
+		done
+	else
+		echo "AVISO: sem ffmpeg, as músicas vão inteiras" >&2
+	fi
+	sed -i 's|^process/size_limit=0$|process/size_limit=768|' "$work"/art/story/faces/*.import
+fi
 # The first import of a fresh copy now and then crashes on the way out; a second pass
 # picks up where it stopped.
 (cd "$work" && godot --headless --editor --import) || (cd "$work" && godot --headless --editor --import)
@@ -71,3 +93,7 @@ mkdir -p "$(dirname "$out")"
 	godot --headless --export-release "Android" "$out")
 apksigner verify "$out"
 ls -lh "$out"
+size="$(stat -c %s "$out")"
+if [ "$size" -gt 100000000 ]; then
+	echo "AVISO: o APK tem $((size / 1000000)) MB; acima de 100 MB pode não descarregar no telemóvel" >&2
+fi
