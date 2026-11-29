@@ -7,8 +7,9 @@ const COLOR_BLUE := Color("00caff")
 const COLOR_RED := Color("ff2a4b")
 const COLOR_WHITE := Color("f0f5fa")
 
-# Tijolos: os tijolos padrão do jogo, 3 vidas, encolhem a cada golpe.
-const BRICK_LIVES := 3
+# Tijolos: os tijolos do jogo, com 1 vida neste modo (um golpe parte-os: assim cai um castelo
+# inteiro numa partida).
+const BRICK_LIVES := 1
 const BRICK_SIZE := Vector3(0.92, 0.9, 0.92)   # passo de cada tijolo (tipo Lego)
 # Desenho em lote: blocos de ~4×4 colunas de tijolos, cada um em três níveis de detalhe.
 const BRICK_CHUNK := 4                         # colunas de lado de cada bloco
@@ -60,6 +61,25 @@ const SHOT_KICK := 0.12             # recuo: o cano desliza para trás (m)
 const FOV := 100.0                  # horizontal: o mesmo campo de visão em qualquer ecrã
 const FOV_RUN := 108.0
 const FOV_SLIDE := 112.0
+
+# Castelos protegidos: cada castelo tem uma barreira que só trava a equipa contrária (não entra)
+# e, lá dentro, a sua equipa não leva dano. Camadas de física 10 (azul) e 11 (vermelho).
+const BARRIER_BITS := [1 << 9, 1 << 10]
+# A mira, como nos shooters da Bungie: abranda em cima de um inimigo (fricção), acompanha-o um
+# pouco (magnetismo) e os tiros que passam rente acertam (balas magnéticas); a cabeça é crítico.
+const ASSIST_RANGE := 48.0          # até onde a mira ajuda (m)
+const ASSIST_FRICTION_R := 1.15     # raio (m) à volta do peito em que a mira abranda
+const ASSIST_BULLET_R := 0.62       # raio (m) em que o tiro curva para o alvo
+const ASSIST_FRICTION := 0.4        # sensibilidade em cima do alvo (no centro)
+const ASSIST_MAGNET := 1.1          # rad/s, no máximo, a acompanhar o alvo
+const CRIT_MULTIPLIER := 1.6        # tiro na cabeça
+const AIM_FOV := 0.7                # MIRAR: o zoom (fração do campo de visão)
+const AIM_SPEED := 0.62             # MIRAR: anda mais devagar
+const AIM_SPREAD := 0.35            # MIRAR: os tiros abrem menos
+const AIM_LOOK := 0.6               # MIRAR: a vista mexe-se mais devagar
+
+static func barrier_bit(team: int) -> int:
+	return int(BARRIER_BITS[clampi(team, 0, 1)])
 
 static func team_color(team: int) -> Color:
 	return COLOR_BLUE if team == TEAM_BLUE else COLOR_RED

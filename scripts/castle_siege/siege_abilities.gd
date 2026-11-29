@@ -283,7 +283,10 @@ func _weld(c) -> bool:
 		if field.is_alive(i) and field.lives[i] < Config.BRICK_LIVES and field.heal(i, 1) > 0:
 			healed.append(field.positions[i])
 	if healed.is_empty():
-		notice.emit(c, "O teu castelo não tem tijolos tocados")
+		# Com tijolos de uma vida não há tijolos tocados: a solda levanta os partidos.
+		if _rebuild(c, 6, true):
+			return true
+		notice.emit(c, "O teu castelo não tem tijolos partidos")
 		return false
 	gfx.siege_weld(_sample(healed, 24))
 	return true
@@ -452,7 +455,7 @@ func _wave(c, at: Vector3, k: int) -> void:
 		_later(WAVE_TIME * (1.0 - clampf(d_front / WAVE_REACH, 0.0, 1.0)), func() -> void: _facade_burst(c))
 
 func _wave_hit(c, r, at: Vector3) -> void:
-	if not is_instance_valid(r) or not bool(r.alive):
+	if not is_instance_valid(r) or not bool(r.alive) or combat.protected(r):
 		return
 	combat.strike_robot(c, r, 20.0, at)
 	var pull: Vector3 = at - r.global_position

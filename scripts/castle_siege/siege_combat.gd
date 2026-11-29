@@ -15,6 +15,8 @@ const MAP_LAYER := 4      # o mapa fixo também está nesta camada (raios só co
 const TRACERS := 28
 const POPUPS := 16
 const COIN_COLOR := Color("ffcf4a")
+const DAMAGE_POPUPS := 10
+const CRIT_COLOR := Color("ffd23f")
 
 signal coins_shown(amount: int)
 
@@ -25,6 +27,7 @@ var fields: Array = []   # todos os BrickField em jogo (castelos)
 var robots: Array = []   # os robôs em jogo (quem joga e os bots)
 
 var _tracers: Array = []
+var _numbers: Array = []
 var _popups: Array = []
 var _next: Dictionary = {}
 var _cylinder: CylinderMesh
@@ -48,6 +51,11 @@ func _ready() -> void:
 		_tracers.append(_make_tracer())
 	for i in POPUPS:
 		_popups.append(_make_popup())
+	for i in DAMAGE_POPUPS:
+		var n: Label3D = _make_popup()
+		n.pixel_size = 0.0009
+		n.outline_modulate = Color(0, 0, 0, 0.85)
+		_numbers.append(n)
 
 # ---------------------------------------------------------------- quem é quem
 
@@ -64,6 +72,10 @@ func castle(team: int):
 func enemy_castle(team: int):
 	return view.castles.get(1 - team)
 
+## Está dentro do seu castelo? (lá dentro, a equipa contrária não lhe faz dano)
+func protected(r) -> bool:
+	return view != null and view.has_method("in_own_castle") and view.in_own_castle(r)
+
 func enemy_robots(team: int) -> Array:
 	var out: Array = []
 	for r in robots:
@@ -79,6 +91,7 @@ func trace(caster, from: Vector3, dir: Vector3, length: float, ghost: bool = fal
 	var out := {"hit": false, "pos": from + dir * length, "normal": -dir, "dir": dir, "distance": length,
 		"field": null, "brick": -1, "robot": null, "map": false, "wall": false}
 	var query := PhysicsRayQueryParameters3D.create(from, from + dir * length)
+	query.collision_mask = 0xFFFFFFFF & ~(Config.barrier_bit(0) | Config.barrier_bit(1))   # as barreiras não travam tiros
 	var exclude: Array[RID] = []
 	if caster is CollisionObject3D:
 		exclude.append((caster as CollisionObject3D).get_rid())
@@ -137,6 +150,10 @@ func strike_brick(caster, field, index: int, levels: int, kind: String = "shot",
 func strike_robot(caster, robot, damage: float, from: Vector3) -> bool:
 	if robot == null or robot == caster or not bool(robot.alive) or int(robot.team) == int(caster.team):
 		return false
+	if protected(robot):
+		if gfx != null:
+			gfx.wall_hit(robot.global_position + Vector3(0, 1.1, 0), Vector3.ZERO, Config.team_color(int(robot.team)))
+		return false
 	robot.take_damage(damage, from, caster)
 	if gfx != null:
 		gfx.robot_hit(robot.global_position + Vector3(0, 1.1, 0), Config.team_color(int(robot.team)))
@@ -171,9 +188,18 @@ func shoot(caster, dir: Vector3, levels: int, kind: String, robot_damage: float,
 			elif gfx != null:
 				gfx.wall_hit(result.pos, dir, color)
 		elif result.robot != null:
-			strike_robot(caster, result.robot, robot_damage * (1.4 if lv > levels else 1.0), from)
-			if float(opts.get("stun", 0.0)) > 0.0 and result.robot.has_method("stun"):
-				result.robot.stun(float(opts.stun))
+			# Na cabeça é crítico (como nos shooters da Bungie: número amarelo e outro som).
+			var r = result.robot
+			var head_y: float = 0.88 if bool(r.get("crouching")) else 1.38
+			var crit: bool = float(result.pos.y) - float(r.global_position.y) > head_y
+			var dmg: float = robot_damage * (1.4 if lv > levels else 1.0) * (Config.CRIT_MULTIPLIER if crit else 1.0)
+			if strike_robot(caster, r, dmg, from):
+				result["damage"] = dmg
+				result["crit"] = crit
+				result["killed"] = not bool(r.alive)
+				show_damage(caster, result.pos, dmg, crit)
+				if float(opts.get("stun", 0.0)) > 0.0 and r.has_method("stun"):
+					r.stun(float(opts.stun))
 		elif result.map or result.wall:
 			if gfx != null:
 				gfx.wall_hit(result.pos, dir, color)
@@ -316,6 +342,19 @@ func show_coins(caster, at: Vector3, amount: int) -> void:
 	label.visible = true
 	coins_shown.emit(amount)
 
+## O número do dano, de onde o tiro bateu (branco; amarelo e maior se foi na cabeça).
+func show_damage(caster, at: Vector3, amount: float, crit: bool) -> void:
+	if not bool(caster.get("is_local")):
+		return
+	var label: Label3D = _take(_numbers, "number")
+	label.text = str(int(round(amount)))
+	label.font_size = 58 if crit else 46
+	label.global_position = at + Vector3(randf_range(-0.2, 0.2), 0.25, randf_range(-0.2, 0.2))
+	label.set_meta("from", label.global_position)
+	label.set_meta("age", 0.0)
+	label.set_meta("crit", crit)
+	label.visible = true
+
 static func _popup_size(amount: int) -> int:
 	return 64 if amount < 100 else (80 if amount < 1000 else 96)
 
@@ -360,6 +399,20 @@ func _process(dt: float) -> void:
 			continue
 		mi.transform = segment(mi.get_meta("a"), mi.get_meta("b"), float(mi.get_meta("width")) * (0.4 + 0.6 * k))
 		(mi.material_override as StandardMaterial3D).albedo_color = (mi.get_meta("color") as Color) * k
+	for label in _numbers:
+		if not label.visible:
+			continue
+		var n_age: float = float(label.get_meta("age")) + dt
+		label.set_meta("age", n_age)
+		if n_age >= 0.7:
+			label.visible = false
+			continue
+		label.global_position = (label.get_meta("from") as Vector3) + Vector3(0, 0.9 * (1.0 - pow(1.0 - n_age / 0.7, 2.0)), 0)
+		var na: float = clampf((0.7 - n_age) / 0.25, 0.0, 1.0)
+		var tint: Color = CRIT_COLOR if bool(label.get_meta("crit")) else Color(1, 1, 1)
+		label.modulate = Color(tint, na)
+		label.outline_modulate = Color(0, 0, 0, 0.85 * na)
+		label.scale = Vector3.ONE * (1.0 + 0.5 * maxf(0.0, 1.0 - n_age / 0.12))
 	for label in _popups:
 		if not label.visible:
 			continue

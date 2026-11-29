@@ -19,6 +19,8 @@ var turn_rate: float = 0.0  # a rodar (rad/s, + = para a esquerda)
 var mantle_t: float = -1.0  # a escalar: progresso 0..1 (-1 = não)
 var roll_t: float = -1.0    # cambalhota: progresso 0..1 (-1 = não)
 var kick: float = 0.0       # recuo: o cano desliza para trás no antebraço (m)
+var ads: float = 0.0        # MIRAR: 0..1, a arma sobe à frente até à altura do olho
+var _arm_rest := Vector3.ZERO
 
 var _legs: Array = []
 var _knees: Array = []
@@ -63,6 +65,8 @@ func _init(p_body: Node3D) -> void:
 			_shin = 0.0
 	_head = body.get_node_or_null("Head")
 	_arm = body.get_node_or_null("Arm")
+	if _arm != null:
+		_arm_rest = _arm.position
 	_gun = body.get_node_or_null("Gun")
 
 ## Pancada ao aterrar (0..1; mais de 1 numa aterragem pesada).
@@ -217,11 +221,15 @@ func update(dt: float, local_velocity: Vector3, grounded: bool, crouch: float, s
 		arm_x += sin(_clock * 2.2) * 0.03 * still - 0.25 * tuck + 0.45 * reach + _hit.y * 0.5
 		arm_x = lerpf(arm_x, -0.35, _slide)
 		arm_x = lerpf(arm_x, lerpf(0.3, 2.3, hands_up), _mantle)
+		# A MIRAR: a arma sobe e vem à frente até perto do olho e aponta direita à mira.
+		var sight: float = _ease(ads) * (1.0 - _mantle) * (1.0 - _roll)
+		arm_x = lerpf(arm_x, clampf(aim_pitch, -0.6, 0.6) - rot.x * 0.8 + 0.05, sight)
+		_arm.position = _arm_rest + Vector3(0.0, 0.17, -0.1) * sight
 		_arm.rotation.x = lerpf(arm_x, 1.1, _roll)
 		_arm.rotation.z = (0.04 * walk + 0.12 * _air + 0.2 * reach + 0.2 * _slide) * (1.0 - _mantle) * (1.0 - _roll) - _hit.x * 0.3
 	# A cabeça segue a mira; o cano vai com os braços e só desliza no recuo.
 	if _head != null:
-		_head.rotation.x = lerpf(clampf(aim_pitch * 0.45, -0.35, 0.35) - rot.x * 0.6, 0.5, _roll) + _hit.y * 0.35
+		_head.rotation.x = lerpf(clampf(aim_pitch * 0.45, -0.35, 0.35) - rot.x * 0.6, 0.5, _roll) + _hit.y * 0.35 - 0.12 * _ease(ads)
 		_head.rotation.y = -rot.y * 0.8 + sin(_clock * 0.8) * 0.05 * still - _turn * 0.05 * still
 		_head.rotation.z = -rot.z * 0.5 + _hit.x * 0.4
 	if _gun != null:

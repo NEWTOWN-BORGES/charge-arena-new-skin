@@ -29,6 +29,23 @@ const SiegeLoading = preload("res://scripts/castle_siege/siege_loading.gd")
 const SiegeScore = preload("res://scripts/castle_siege/siege_score.gd")
 const SiegePowers = preload("res://scripts/castle_siege/siege_powers.gd")
 const Skins = preload("res://scripts/progression/skins.gd")
+const VideoSettings = preload("res://scripts/settings/video_settings.gd")
+const BARRIER_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec4 tint : source_color = vec4(0.0, 0.8, 1.0, 1.0);
+varying vec3 world;
+void vertex() {
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	// Só se vê de perto (quem lhe bate), em grelha a correr.
+	float near = 1.0 - smoothstep(1.2, 5.5, length(VERTEX));
+	vec2 g = fract(vec2(world.x + world.z, world.y) * 1.4 + vec2(0.0, TIME * 0.4));
+	float line = step(0.9, g.x) + step(0.9, g.y);
+	ALBEDO = tint.rgb * (0.05 + line * 0.35) * near;
+}
+"""
 
 const CASTLE_X := 47.0   # centro de cada castelo: azul em -X, vermelho em +X
 const MATCH_TIME := 600.0  # 10 minutos; no fim ganha quem partiu mais do castelo inimigo
@@ -63,6 +80,7 @@ var nav: SiegeNav                    # os caminhos dos bots
 var score: SiegeScore
 var loading: SiegeLoading
 var winner: int = -1                 # a equipa que ganhou (DRAW = empate)
+var footprints: Dictionary = {}      # equipa → AABB do castelo (barreira e zona protegida)
 var time_left: float = MATCH_TIME
 var _tex_cache: Dictionary = {}
 var _mat_cache: Dictionary = {}
@@ -122,6 +140,8 @@ func _build() -> void:
 	castles[Config.TEAM_BLUE] = Fortress.build(self, Config.TEAM_BLUE, Vector3(-CASTLE_X, 0, 0), 1.0, Config.COLOR_BLUE)
 	castles[Config.TEAM_RED] = Fortress.build(self, Config.TEAM_RED, Vector3(CASTLE_X, 0, 0), -1.0, Config.COLOR_RED)
 	world.commit()
+	for team in castles:
+		_add_barrier(team, 1.0 if team == Config.TEAM_BLUE else -1.0)
 	await _step(0.36)
 	fx = SiegeFx.new()
 	fx.name = "Efeitos"
@@ -221,6 +241,45 @@ func _make_lineup(skin: int, picks: Array) -> Array:
 			n += 1
 	return out
 
+## A barreira do castelo de `team`: só trava a equipa contrária (não entra) e, lá dentro, a
+## equipa não leva dano (não se mata quem acabou de nascer).
+func _add_barrier(team: int, facing: float) -> void:
+	var box: AABB = Fortress.footprint(Vector3(-CASTLE_X if team == Config.TEAM_BLUE else CASTLE_X, 0, 0), facing)
+	footprints[team] = box
+	var body := StaticBody3D.new()
+	body.name = "Barreira%s" % ("Azul" if team == Config.TEAM_BLUE else "Vermelha")
+	body.collision_layer = Config.barrier_bit(team)
+	body.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = box.size
+	shape.shape = b
+	body.add_child(shape)
+	add_child(body)
+	body.global_position = box.get_center()
+	if not weak_device:
+		var mi := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = box.size - Vector3(0, 1.0, 0)
+		mi.mesh = mesh
+		var mat := ShaderMaterial.new()
+		var shader := Shader.new()
+		shader.code = BARRIER_SHADER
+		mat.shader = shader
+		mat.set_shader_parameter("tint", Config.team_color(team))
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position.y = 0.5
+		body.add_child(mi)
+
+## Está dentro do seu castelo? (lá dentro, a equipa contrária não lhe faz dano)
+func in_own_castle(r) -> bool:
+	if r == null or not footprints.has(int(r.team)):
+		return false
+	var box: AABB = footprints[int(r.team)]
+	var p: Vector3 = r.global_position
+	return p.x > box.position.x and p.x < box.end.x and p.z > box.position.z and p.z < box.end.z
+
 ## O castelo de `team` caiu (já não tem tijolos de pé): a equipa contrária ganha.
 func _castle_down(team: int) -> void:
 	if winner >= 0:
@@ -294,6 +353,9 @@ func _brick_audio(sound: String, pos: Vector3) -> void:
 		return
 	_brick_sound = now
 	audio.play_at(sound, pos, -3.0, randf_range(0.93, 1.07))
+	# O tijolo a desfazer-se: baque e estilhaços por cima do som do jogo.
+	if sound.begins_with("break_"):
+		audio.play_at("cs_crumble_%s" % sound.right(1), pos, -2.0, randf_range(0.9, 1.1))
 
 ## Um robô da partida (quem joga ou um bot), no seu lugar à porta da torre de menagem.
 func _spawn_robot(e: Dictionary):
@@ -318,6 +380,7 @@ func _spawn_robot(e: Dictionary):
 	r.add_child(r.weapon)
 	combat.robots.append(r)
 	robots.append(r)
+	r.collision_mask = 1 | Config.barrier_bit(1 - team)   # a barreira do castelo inimigo trava
 	var blue: bool = team == Config.TEAM_BLUE
 	r.spawn_at(Fortress.spawn_point(Vector3(-CASTLE_X if blue else CASTLE_X, 0, 0), 1.0 if blue else -1.0, int(e.slot)), -PI * 0.5 if blue else PI * 0.5)
 	r.stepped.connect(fx.step_dust)
@@ -396,7 +459,7 @@ func _set_landscape() -> void:
 	_scale_before = get_viewport().scaling_3d_scale
 	if OS.has_feature("mobile"):
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_LANDSCAPE)
-		weak_device = is_weak_gpu(RenderingServer.get_video_adapter_name())
+		weak_device = is_weak_gpu(RenderingServer.get_video_adapter_name()) or VideoSettings.is_budget_phone()
 		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 		get_viewport().scaling_3d_scale = 0.75 if weak_device else 0.9
 

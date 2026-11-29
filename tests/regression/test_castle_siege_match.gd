@@ -44,6 +44,45 @@ func run() -> void:
 			break
 		await physics_frame
 	check(route.size() > 2, "os bots têm caminho até ao castelo inimigo")
+	# Castelos protegidos: a barreira não deixa entrar no castelo inimigo e lá dentro não há dano.
+	var red_box: AABB = cs.footprints[Config.TEAM_RED]
+	p.teleport(Vector3(red_box.position.x - 2.5, 0.1, 0.0), -PI * 0.5)
+	p.intent.move = Vector2(0, 1)
+	await frames(90)
+	p.intent.move = Vector2.ZERO
+	check(p.global_position.x < red_box.position.x + 0.1, "a barreira não deixa entrar no castelo inimigo (x=%.1f)" % p.global_position.x)
+	var red_bot = cs.robots.filter(func(r): return int(r.team) == Config.TEAM_RED)[0]
+	var hp: float = red_bot.health
+	check(cs.combat.protected(red_bot) and not cs.combat.strike_robot(p, red_bot, 50.0, p.eye()) and red_bot.health == hp, "dentro do próprio castelo não se leva dano")
+	# A mira à Bungie: um inimigo à frente, a mira um pouco ao lado — fica vermelha, abranda e o
+	# tiro curva para ele; na cabeça é crítico.
+	p.teleport(Vector3(-32, 0.1, 1.5), -PI * 0.5)
+	red_bot.teleport(Vector3(-22, 0.1, 1.5), PI * 0.5)
+	await frames(12)
+	var chest: Vector3 = red_bot.global_position + Vector3(0, 1.05, 0)
+	var to: Vector3 = chest - p.eye()
+	p.yaw = atan2(-to.x, -to.z) + 0.03
+	p.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+	await frames(3)
+	check(p.weapon.has_target() and p.weapon.friction() < 1.0, "com o inimigo debaixo da mira, a mira fica vermelha e abranda")
+	var hits: Array = []
+	p.weapon.hit.connect(func(kind: String, crit: bool, _killed: bool) -> void: hits.append([kind, crit]))
+	hp = red_bot.health
+	p.weapon.fire()
+	check(red_bot.health < hp and hits.size() == 1 and hits[0][0] == "robot", "o tiro rente curva para o inimigo e acerta (marca na mira)")
+	var head: Vector3 = red_bot.global_position + Vector3(0, 1.6, 0)
+	to = head - p.eye()
+	p.yaw = atan2(-to.x, -to.z)
+	p.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+	await frames(3)
+	p.weapon.fire()
+	check(hits.size() == 2 and bool(hits[1][1]), "na cabeça é crítico")
+	# MIRAR: zoom e a arma sobe até ao olho.
+	var fov: float = p.camera.fov
+	p.aiming = true
+	await frames(30)
+	check(p.ads > 0.95 and p.camera.fov < fov * 0.8 and p.gait._arm.position.y > p.gait._arm_rest.y + 0.1, "MIRAR: zoom e a arma sobe até ao olho")
+	p.aiming = false
 	# O tempo: no fim, ganha quem partiu mais do castelo inimigo.
 	for i in 30:
 		red.hit_levels(i, 3, "ultimate")

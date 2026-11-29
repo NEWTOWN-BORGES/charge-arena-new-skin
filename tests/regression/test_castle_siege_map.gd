@@ -35,11 +35,9 @@ func run() -> void:
 	check(cs.world.mesh_count() <= 8, "o mapa é bloco puro, uma malha por cor")
 	check(cs.world.box_count > 100, "o mapa tem os blocos todos")
 
-	# 3 vidas: dois golpes encolhem, o terceiro parte.
-	check(red.lives[0] == Config.BRICK_LIVES, "cada tijolo nasce com 3 vidas")
-	check(not red.hit(0), "1.º tiro não parte")
-	check(not red.hit(0), "2.º tiro não parte")
-	check(red.hit(0), "3.º tiro parte o tijolo")
+	# Neste modo os tijolos têm 1 vida: um golpe parte-os.
+	check(red.lives[0] == Config.BRICK_LIVES and Config.BRICK_LIVES == 1, "cada tijolo nasce com 1 vida")
+	check(red.hit(0), "um tiro parte o tijolo")
 	check(not red.is_alive(0) and red.alive_count == red.count() - 1, "o tijolo partido sai do castelo")
 
 	# Um raio de cima para o tijolo mais alto acerta nele; partido, já não.

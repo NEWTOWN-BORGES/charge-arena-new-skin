@@ -15,7 +15,9 @@ const SHEET := Vector2(1280, 720)
 const MUTED := Color(0.62, 0.68, 0.8)
 const TIPS := ["Ganha quem partir o último tijolo do castelo inimigo (ou mais, ao fim de 10 minutos).",
 	"Empurra o joystick até ao cadeado e larga: o robô corre sozinho.",
-	"Os tijolos inimigos dão moeda: 10 por nível. Gasta-a na LOJA.",
+	"Cada tijolo inimigo partido dá 30 de moeda. Gasta-a na LOJA.",
+	"Dentro do teu castelo não levas dano e o inimigo não entra.",
+	"MIRAR: zoom, a arma ao olho e tiros mais certeiros. Na cabeça é crítico.",
 	"RECONSTRUÇÃO e SOLDA salvam o teu castelo quando ele está a cair."]
 
 var lineup: Array = []            # [{team, skin, who, abilities, ultimate}]

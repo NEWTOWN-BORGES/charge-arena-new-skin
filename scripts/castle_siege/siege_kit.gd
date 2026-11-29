@@ -8,6 +8,7 @@ const SiegePowers = preload("res://scripts/castle_siege/siege_powers.gd")
 signal coins_changed(coins: int, delta: int)
 signal loadout_changed
 signal used(slot: int, id: String)
+signal killed
 
 var player
 var effects
@@ -52,6 +53,7 @@ func credit_levels(count: int, kind: String = "shot") -> int:
 ## Destruiu um robô inimigo.
 func credit_kill() -> void:
 	kills += 1
+	killed.emit()
 	earn(SiegePowers.COINS_PER_KILL)
 	charge_ultimate(SiegePowers.ULTIMATE_PER_KILL)
 

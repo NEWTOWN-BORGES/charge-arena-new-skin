@@ -96,6 +96,15 @@ static func spawn_point(center: Vector3, facing: float, slot: int = 0) -> Vector
 	var side: float = [0.0, -1.3, 1.3][clampi(slot, 0, 2)]
 	return _pos(center, facing, 4.0, 0.05, 9.5 + side)
 
+## O chão do castelo (com as torres do portão), de -1 m a 30 m de altura: onde fica a barreira
+## que a equipa contrária não atravessa e onde a própria equipa não leva dano.
+static func footprint(center: Vector3, facing: float) -> AABB:
+	var a: Vector3 = _pos(center, facing, -0.5, 0.0, -0.5)
+	var b: Vector3 = _pos(center, facing, float(D) - 0.5, 0.0, float(W) - 0.5)
+	var lo := Vector3(minf(a.x, b.x), -1.0, minf(a.z, b.z))
+	var hi := Vector3(maxf(a.x, b.x), 30.0, maxf(a.z, b.z))
+	return AABB(lo, hi - lo)
+
 ## A porta da torre de menagem (o meio dela, à altura do peito).
 static func door_point(center: Vector3, facing: float) -> Vector3:
 	return _pos(center, facing, float(DOOR_U), 1.3, (DOOR_V0 + DOOR_V1) * 0.5)

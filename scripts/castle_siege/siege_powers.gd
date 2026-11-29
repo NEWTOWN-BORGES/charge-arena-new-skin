@@ -14,12 +14,12 @@ extends RefCounted
 const Powers = preload("res://scripts/gameplay/powers.gd")
 const Skins = preload("res://scripts/progression/skins.gd")
 
-const COINS_PER_LEVEL := 10
+const COINS_PER_LEVEL := 30
 const COINS_PER_KILL := 100
 const START_COINS := 500
 const STARTER := ["blast", "air"]          # as duas que todos trazem, de graça
 const ULTIMATE_FULL := 100.0               # carga da ultimate
-const ULTIMATE_PER_LEVEL := 1.0            # cada nível de tijolo inimigo partido (não pelas ultimates)
+const ULTIMATE_PER_LEVEL := 3.0            # cada nível de tijolo inimigo partido (não pelas ultimates)
 const ULTIMATE_PER_KILL := 20.0
 const ULTIMATE_PER_SECOND := 0.4           # e devagar, sozinha
 const ULTIMATE_WAIT := 30.0                # espera depois de usada (sem carregar)

@@ -24,6 +24,7 @@ var picks: Array = ["blast", "air"]
 var slot: int = 0                 # o lugar que a próxima abilidade escolhida ocupa
 var focus: String = "blast"       # a abilidade de que se lê a descrição
 var editor                        # o editor de botões, quando aberto
+var auto_fire: bool = false       # opção: TIRO AUTOMÁTICO
 var panel: Control
 var _hits: Array = []
 var _font: Font
@@ -39,6 +40,8 @@ func _ready() -> void:
 	_title = UiKit.title_font()
 	skins = Skins.new()
 	skins.load_preferences()
+	skins.unlock_all = skins.unlock_all or OS.has_feature("open_test")   # versão LAB: tudo desbloqueado
+	auto_fire = bool(SiegeControls.load_options().get("auto_fire", false))
 	skin = int(skins.selected)
 	panel = Control.new()
 	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -94,6 +97,9 @@ func _act(h: Dictionary) -> void:
 				editor.queue_free()
 				editor = null
 				panel.queue_redraw())
+		"auto":
+			auto_fire = not auto_fire
+			SiegeControls.save_option("auto_fire", auto_fire)
 		"back":
 			back.emit()
 		"play":
@@ -180,6 +186,7 @@ func _draw() -> void:
 	# Os botões de baixo.
 	_button(Rect2(Vector2(36, 640), Vector2(170, 56)), "VOLTAR", "back", Color(1, 1, 1, 0.85))
 	_button(Rect2(Vector2(226, 640), Vector2(230, 56)), "EDITAR BOTÕES", "edit", Color(1, 1, 1, 0.85))
+	_button(Rect2(Vector2(476, 640), Vector2(300, 56)), "TIRO AUTOMÁTICO: %s" % ("SIM" if auto_fire else "NÃO"), "auto", Color("4ade80") if auto_fire else Color(1, 1, 1, 0.6), 16)
 	_button(Rect2(Vector2(984, 630), Vector2(260, 70)), "JOGAR", "play", ACCENT, 28)
 	panel.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

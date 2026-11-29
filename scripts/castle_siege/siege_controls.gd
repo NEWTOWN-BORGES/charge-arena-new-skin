@@ -33,7 +33,7 @@ const STICK_DEADZONE := 0.12
 const STICK_RUN := 1.12            # para lá da borda (× raio) e para a frente = correr
 const STICK_LOCK := 1.56           # até ao máximo para cima (× raio) = acende o cadeado da corrida travada
 const LAYOUT_PATH := "user://castle_siege_botoes.cfg"
-const EDIT_IDS := ["stick", "fire", "jump", "crouch", "ability0", "ability1", "ultimate", "sprint", "camera", "shop", "exit"]
+const EDIT_IDS := ["stick", "fire", "aim", "jump", "crouch", "ability0", "ability1", "ultimate", "sprint", "camera", "shop", "exit"]
 const EDIT_NAMES := {"ability0": "ABILIDADE 1", "ability1": "ABILIDADE 2", "ultimate": "ULTIMATE", "stick": "MOVER"}
 const STICK_FOLLOW := 1.6          # mais longe do que isto, a base vem atrás do dedo
 const LOOK_SENSITIVITY := 3.2      # radianos por altura de ecrã arrastada
@@ -75,6 +75,11 @@ var _aim_button := ""        # a abilidade (ou a ultimate) a ser apontada
 var _aim_finger := -1
 var editing: bool = false         # a mudar os botões de sítio e de tamanho
 var feed: bool = true             # false: os controlos só se desenham (um bot joga por quem joga)
+var auto_fire: bool = false       # opção: dispara sozinho com a mira num inimigo
+var _hitmark := 0.0               # a marca de acerto na mira (1 → 0)
+var _hit_crit := false
+var _hit_robot := false
+var _killmark := 0.0
 var layout: Dictionary = {}       # id → Vector3(x, y em fração do ecrã, escala)
 var _stick_r: float = STICK_RADIUS
 var _stick_rest := Vector2(150, 570)
@@ -87,6 +92,15 @@ var _edit_hits: Array = []
 
 func setup(p_player) -> void:
 	player = p_player
+	auto_fire = bool(load_options().get("auto_fire", false))
+	if player.weapon != null:
+		player.weapon.auto_fire = auto_fire
+		player.weapon.hit.connect(func(kind: String, crit: bool, _killed: bool) -> void:
+			_hitmark = 1.0
+			_hit_crit = crit
+			_hit_robot = kind == "robot")
+	if player.kit != null:
+		player.kit.killed.connect(func() -> void: _killmark = 1.0)
 	if player.kit != null:
 		_coins_shown = int(player.kit.coins)
 		player.kit.coins_changed.connect(func(_coins: int, delta: int) -> void:
@@ -172,7 +186,12 @@ func _drag(e: InputEventScreenDrag) -> void:
 		# aponta uma abilidade (e esse, em CANCELAR, desiste).
 		var d: Vector2 = e.position - _look_last
 		_look_last = e.position
-		player.intent.add_look(d * LOOK_SENSITIVITY / maxf(panel.size.y, 1.0))
+		# Curva de resposta (gestos pequenos mais finos, grandes mais rápidos), a fricção da mira
+		# em cima de um inimigo e mais devagar a MIRAR.
+		var curve: float = 0.75 + 0.5 * clampf(d.length() / 24.0, 0.0, 1.0)
+		var assist: float = player.weapon.friction() if player.weapon != null else 1.0
+		var k: float = LOOK_SENSITIVITY / maxf(panel.size.y, 1.0) * curve * assist * lerpf(1.0, Config.AIM_LOOK, float(player.ads))
+		player.intent.add_look(d * k)
 		if e.index == _aim_finger and aim != null:
 			aim.cancelling = e.position.distance_to(_cancel_center()) <= CANCEL_RADIUS + 8.0
 
@@ -185,6 +204,9 @@ func _desktop(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed and _aim_button != "":
 		_finish_aim(true)
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		player.aiming = not bool(player.aiming)   # botão direito: MIRAR
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		player.intent.fire_held = false
@@ -201,7 +223,7 @@ func _desktop(event: InputEvent) -> void:
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			player.intent.fire_held = true
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		player.intent.add_look(event.screen_relative * MOUSE_SENSITIVITY)
+		player.intent.add_look(event.screen_relative * MOUSE_SENSITIVITY * lerpf(1.0, Config.AIM_LOOK, float(player.ads)))
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_SPACE:
@@ -245,6 +267,8 @@ func _press(id: String) -> void:
 			_sprint_latched = not _sprint_latched
 		"camera":
 			player.intent.press_camera()
+		"aim":
+			player.aiming = not bool(player.aiming)
 		"exit":
 			exit_requested.emit()
 
@@ -327,6 +351,8 @@ func _button_at(p: Vector2) -> String:
 
 func _process(dt: float) -> void:
 	_clock += dt
+	_hitmark = move_toward(_hitmark, 0.0, dt * 5.0)
+	_killmark = move_toward(_killmark, 0.0, dt * 1.4)
 	_coin_bump = move_toward(_coin_bump, 0.0, dt * 4.0)
 	_toast_t = maxf(_toast_t - dt, 0.0)
 	for id in _denied.keys():
@@ -394,6 +420,7 @@ func _layout() -> void:
 func _defaults(s: Vector2) -> Array:
 	return [
 		{"id": "fire", "c": Vector2(s.x - 132, s.y - 150), "r": 64.0, "label": "DISPARAR"},
+		{"id": "aim", "c": Vector2(s.x - 50, s.y - 238), "r": 34.0, "label": "MIRAR"},
 		{"id": "jump", "c": Vector2(s.x - 292, s.y - 86), "r": 48.0, "label": "SALTAR"},
 		{"id": "crouch", "c": Vector2(s.x - 404, s.y - 62), "r": 38.0, "label": "AGACHAR"},
 		{"id": "ability0", "c": Vector2(s.x - 300, s.y - 216), "r": 42.0, "label": ""},
@@ -421,8 +448,25 @@ static func load_layout() -> Dictionary:
 
 static func save_layout(data: Dictionary) -> void:
 	var cfg := ConfigFile.new()
+	cfg.load(LAYOUT_PATH)
+	if cfg.has_section("botoes"):
+		cfg.erase_section("botoes")
 	for id in data:
 		cfg.set_value("botoes", id, data[id])
+	cfg.save(LAYOUT_PATH)
+
+## As opções do modo (por agora: o tiro automático).
+static func load_options() -> Dictionary:
+	var cfg := ConfigFile.new()
+	var out: Dictionary = {"auto_fire": false}
+	if cfg.load(LAYOUT_PATH) == OK and cfg.has_section_key("opcoes", "auto_fire"):
+		out["auto_fire"] = bool(cfg.get_value("opcoes", "auto_fire"))
+	return out
+
+static func save_option(key: String, value) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(LAYOUT_PATH)
+	cfg.set_value("opcoes", key, value)
 	cfg.save(LAYOUT_PATH)
 
 func _edit_center(id: String) -> Vector2:
@@ -649,15 +693,38 @@ func _death_overlay(s: Vector2) -> void:
 
 ## A mira: quatro traços que se afastam ao mover-se e no ar.
 func _crosshair(c: Vector2) -> void:
-	var gap: float = 6.0 + 16.0 * float(player.spread())
+	# Vermelha com um inimigo na mira (como no Halo e no Destiny); mais fechada a MIRAR.
+	var on: bool = player.weapon != null and player.weapon.has_target()
+	var tint: Color = Color("ff4a4a") if on else Color.WHITE
+	var gap: float = (6.0 + 16.0 * float(player.spread())) * lerpf(1.0, 0.6, float(player.ads))
 	var length := 9.0
 	for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 		var a: Vector2 = c + d * gap
 		var b: Vector2 = c + d * (gap + length)
 		panel.draw_line(a, b, Color(0, 0, 0, 0.55), 4.0)
-		panel.draw_line(a, b, Color.WHITE, 2.0)
+		panel.draw_line(a, b, tint, 2.0)
 	panel.draw_circle(c, 2.4, Color(0, 0, 0, 0.55))
-	panel.draw_circle(c, 1.4, Color.WHITE)
+	panel.draw_circle(c, 1.4, tint)
+	# A marca de acerto: um X que salta (branco; amarelo na cabeça; pequeno nos tijolos) e, no
+	# abate, um X vermelho maior com ABATE.
+	if _hitmark > 0.0:
+		var pop: float = 1.0 + 0.35 * _hitmark
+		var inner: float = (9.0 if _hit_robot else 7.0) * pop
+		var outer: float = (17.0 if _hit_robot else 11.0) * pop
+		var col: Color = (Color("ffd23f") if _hit_crit else Color.WHITE) if _hit_robot else Color(1, 1, 1, 0.7)
+		col.a *= clampf(_hitmark * 1.6, 0.0, 1.0)
+		for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			var n: Vector2 = d.normalized()
+			panel.draw_line(c + n * inner, c + n * outer, Color(0, 0, 0, col.a * 0.6), 4.5)
+			panel.draw_line(c + n * inner, c + n * outer, col, 2.5)
+	if _killmark > 0.0:
+		var kc := Color(1.0, 0.25, 0.25, clampf(_killmark * 1.5, 0.0, 1.0))
+		var big: float = 1.0 + 0.5 * _killmark
+		for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			var n: Vector2 = d.normalized()
+			panel.draw_line(c + n * 12.0 * big, c + n * 26.0 * big, Color(0, 0, 0, kc.a * 0.6), 6.0)
+			panel.draw_line(c + n * 12.0 * big, c + n * 26.0 * big, kc, 3.5)
+		_label(c + Vector2(0, 52), "ABATE", 18, kc)
 
 ## Linhas de velocidade nas margens a correr e a deslizar.
 func _speed_lines(c: Vector2, s: Vector2) -> void:
@@ -712,7 +779,7 @@ func _padlock(at: Vector2, lit: bool) -> void:
 
 func _button(b: Dictionary) -> void:
 	var id: String = b.id
-	var on: bool = _pressed.has(id) or (id == "sprint" and _sprint_latched) or (id == "crouch" and bool(player.crouching)) or (id == "camera" and bool(player.third_person))
+	var on: bool = _pressed.has(id) or (id == "sprint" and _sprint_latched) or (id == "crouch" and bool(player.crouching)) or (id == "camera" and bool(player.third_person)) or (id == "aim" and bool(player.aiming))
 	var c: Vector2 = b.c
 	var r: float = b.r
 	panel.draw_circle(c, r, Color(ACCENT, 0.5) if on else TOUCH_GLASS)
@@ -724,6 +791,10 @@ func _icon(id: String, c: Vector2, r: float) -> void:
 	var w := Color.WHITE
 	var u: float = r * 0.28
 	match id:
+		"aim":
+			panel.draw_arc(c + Vector2(0, -u * 0.6), u * 1.5, 0, TAU, 24, w, 2.0, true)
+			panel.draw_line(c + Vector2(-u * 2.1, -u * 0.6), c + Vector2(u * 2.1, -u * 0.6), w, 1.5)
+			panel.draw_line(c + Vector2(0, -u * 2.7), c + Vector2(0, u * 1.5), w, 1.5)
 		"jump":
 			panel.draw_polyline(PackedVector2Array([c + Vector2(-u, -u * 0.1), c + Vector2(0, -u * 1.1), c + Vector2(u, -u * 0.1)]), w, 4.0, true)
 			panel.draw_line(c + Vector2(0, -u * 1.0), c + Vector2(0, u * 0.5), w, 4.0, true)

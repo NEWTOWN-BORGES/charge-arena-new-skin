@@ -142,7 +142,7 @@ func _spot_enemy():
 	var best = null
 	var best_d: float = SIGHT
 	for r in view.combat.robots:
-		if not is_instance_valid(r) or r == player or not bool(r.alive) or int(r.team) == int(player.team):
+		if not is_instance_valid(r) or r == player or not bool(r.alive) or int(r.team) == int(player.team) or view.combat.protected(r):
 			continue
 		var chest: Vector3 = r.global_position + Vector3(0, 1.1, 0)
 		var d: float = eye.distance_to(chest) - (6.0 if r == target else 0.0)
@@ -274,12 +274,7 @@ func _goal_point() -> Vector3:
 	var team: int = int(player.team)
 	match objective:
 		SIEGE:
-			var enemy = view.castles[1 - team]
-			# Sem ver o tijolo que anda a partir, vai até ele; senão, fica no corredor do castelo.
-			if int(enemy.alive_count) > 0 and _brick >= 0 and _unseen > 1.5:
-				return view.nav.closest(enemy.positions[_brick])
-			var across := Vector3(-enemy.front.z, 0.0, enemy.front.x)
-			return enemy.door_point + enemy.front * 3.8 + across * _spot + Vector3(0, -1.3, 0)
+			return _vantage(view.castles[1 - team])
 		DEFEND:
 			var own = view.castles[team]
 			return own.door_point + own.front * 5.0 + Vector3(0, -1.3, 0)
@@ -339,6 +334,29 @@ func _steer(dt: float) -> Vector3:
 	else:
 		_stuck = maxf(_stuck - dt, 0.0)
 	return dir
+
+## De onde partir os tijolos do castelo inimigo, por fora (a barreira não deixa entrar): à frente
+## ou, se o tijolo que anda a partir não se vê, o sítio à volta do castelo mais perto dele.
+func _vantage(enemy) -> Vector3:
+	var box: AABB = view.footprints[int(enemy.team)]
+	var c: Vector3 = box.get_center()
+	c.y = 0.0
+	var hx: float = box.size.x * 0.5 + 2.5
+	var hz: float = box.size.z * 0.5 + 2.5
+	var f: Vector3 = enemy.front
+	var across := Vector3(-f.z, 0.0, f.x)
+	var spots: Array = [c + f * hx + across * _spot * 2.5, c + f * hx + across * hz * 0.85, c + f * hx - across * hz * 0.85,
+		c + across * hz, c - across * hz, c - f * (hx - 0.8) + across * hz * 0.9, c - f * (hx - 0.8) - across * hz * 0.9]
+	var pick: Vector3 = spots[0]
+	if int(enemy.alive_count) > 0 and _brick >= 0 and _unseen > 1.5:
+		var brick: Vector3 = enemy.positions[_brick]
+		var best: float = INF
+		for p in spots:
+			var d: float = (p as Vector3).distance_to(Vector3(brick.x, 0.0, brick.z))
+			if d < best:
+				best = d
+				pick = p
+	return view.nav.closest(pick)
 
 func _hop() -> void:
 	player.intent.press_jump()

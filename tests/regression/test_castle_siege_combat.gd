@@ -74,13 +74,14 @@ func run() -> void:
 	var lives: int = red.lives[target]
 	var shot: Dictionary = player.weapon.fire()
 	check(shot.field == red and int(shot.taken) == 1, "o tiro acerta no castelo inimigo e tira um nível")
-	check(kit.coins == coins + 10, "cada nível partido dá 10 de moeda")
+	check(kit.coins == coins + 30, "cada tijolo partido dá 30 de moeda")
 	check(red.lives[shot.brick] < Config.BRICK_LIVES or shot.brick != target or red.lives[target] == lives - 1, "o tijolo encolhe")
 	var popup := false
 	for label in cs.combat._popups:
-		popup = popup or (label.visible and label.text == "+10")
-	check(popup, "a moeda ganha sobe de onde se partiu o tijolo (+10)")
-	check(cs.audio.played.has("shot_%d_0" % preload("res://scripts/progression/skins.gd").base_of(player.skin)), "o tiro tem o som do robô")
+		popup = popup or (label.visible and label.text == "+30")
+	check(popup, "a moeda ganha sobe de onde se partiu o tijolo (+30)")
+	var shot_sound: String = "shot_%d_" % preload("res://scripts/progression/skins.gd").base_of(player.skin)
+	check(cs.audio.played.any(func(n): return String(n).begins_with(shot_sound)) and cs.audio.played.any(func(n): return String(n).begins_with("cs_punch_")), "o tiro tem o som do robô (com o murro grave por baixo)")
 	check(float(player.gait.kick) > 0.05, "o cano recua no tiro")
 	# Manter o gatilho dispara a eito.
 	var before_shots: int = player.weapon.shots
@@ -173,10 +174,11 @@ func run() -> void:
 		if blue.is_alive(i):
 			back += 1
 	check(back == broke.size() and broke.size() > 0, "RECONSTRUÇÃO: os tijolos partidos ao pé do portão voltam (%d)" % back)
-	var touched: int = blue.nearest_alive(blue.front_point() + Vector3(0, 2.0, 6.0))
+	var touched: int = blue.nearest_alive(blue.gate + Vector3(0, 1.0, 0))
 	blue.hit_levels(touched, 1, "power")
+	var standing: int = blue.alive_count
 	await use("weld", 0.1)
-	check(blue.lives[touched] == Config.BRICK_LIVES, "SOLDA: o tijolo tocado do teu castelo fica inteiro")
+	check(blue.alive_count > standing, "SOLDA: com tijolos de uma vida, levanta os partidos do teu castelo")
 	# Muralha: a muralha de aço do jogo levanta-se à frente, tapa e volta à terra.
 	await use("walls", 0.5)
 	check(cs.abilities.walls.size() == 1, "MURALHA: a muralha de aço do jogo à tua frente")
@@ -193,6 +195,10 @@ func run() -> void:
 	# ---------------------------------------------------------------- ultimates
 	player.health = Config.MAX_HEALTH
 	for id in ["sun_ray", "sun_beam", "meteors", "thunder", "volley", "b_forge", "b_charge", "surge"]:
+		# Com tijolos de uma vida, cada ultimate começa com o castelo inteiro.
+		for i in red.count():
+			red.rebuild(i)
+		await frames(2)
 		target = brick_near(red, front + Vector3(0, 1.35, 0.0))
 		await aim(Vector3(front.x - 12.0, 0.1, 0.0), red.positions[target])
 		var wait: float = {"meteors": 3.6, "thunder": 4.4, "volley": 2.6, "b_forge": 1.0, "b_charge": 1.2, "surge": 0.1}.get(id, 0.3)

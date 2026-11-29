@@ -32,6 +32,7 @@ const PITCH_LIMIT := 1.45
 const VIEWMODEL_SCALE := 0.3                       # pequena e colada à câmara: não atravessa paredes
 const VIEWMODEL_ANCHOR := Vector3(0.29, -0.3, -0.42)  # traseira do antebraço, em tamanho real
 const VIEWMODEL_AIM := Vector3(0.05, 0.1, 0.0)     # o cano aponta para a mira, um pouco de lado
+const VIEWMODEL_SIGHT := Vector3(0.02, -0.35, -0.6) # a MIRAR: ao meio, logo abaixo do olho
 const SHOULDER := Vector3(0.34, 0.38, 0.0)         # ombro da câmara em 3ª pessoa (dentro da cápsula)
 const THIRD_PERSON_DISTANCE := 3.1
 const FALL_LIMIT := -12.0
@@ -74,6 +75,10 @@ var respawn_flash: float = 0.0   # clarão ao renascer (1 → 0)
 var stunned: float = 0.0         # atordoado (s): não anda nem dispara
 var is_local: bool = true        # joga neste ecrã (vê a moeda a subir, ouve-se sem posição)
 var kit                          # moeda, abilidades e ultimate (SiegeKit)
+var aiming: bool = false         # MIRAR: zoom, a arma ao olho, mais certeiro e mais devagar
+var ads: float = 0.0             # quanto está a mirar (0..1, suave)
+var _kick := Vector2.ZERO        # o toque do recuo na câmara (x = para cima, y = de lado)
+var _fov_punch := 0.0
 var weapon                       # o canhão (SiegeWeapon)
 
 var head: Node3D            # olhar para cima/baixo; balanço e afundar
@@ -235,9 +240,14 @@ func muzzle_position() -> Vector3:
 
 ## Recuo de um tiro: o cano desliza para trás, a câmara dá um toque para cima e acende o clarão.
 func recoil(strength: float = 1.0) -> void:
+	var k: float = strength * lerpf(1.0, 0.55, ads)
 	gait.kick = Config.SHOT_KICK * clampf(strength, 0.5, 1.6)
 	_recoil_v += 1.0 + 0.6 * strength
 	_flash_k = 1.0
+	# O toque da câmara: sobe um pouco (e de lado, ao acaso) e volta depressa, como num shooter.
+	_kick.x += 0.011 * k
+	_kick.y += randf_range(-0.0035, 0.0035) * k
+	_fov_punch = minf(_fov_punch + 1.3 * k, 4.0)
 
 ## Atordoado: uns segundos sem andar nem disparar.
 func stun(seconds: float) -> void:
@@ -264,7 +274,7 @@ func spread() -> float:
 	var s: float = clampf(horizontal_speed() / Config.RUN_SPEED, 0.0, 1.0)
 	if not is_on_floor():
 		s = maxf(s, 0.8)
-	return s * (0.6 if crouching else 1.0)
+	return s * (0.6 if crouching else 1.0) * lerpf(1.0, Config.AIM_SPREAD, ads)
 
 ## Progresso da subida a uma borda (0..1), ou -1.
 func mantle_progress() -> float:
@@ -399,7 +409,10 @@ func _physics_process(dt: float) -> void:
 	_set_height(Config.CROUCH_HEIGHT if crouching else Config.STAND_HEIGHT)
 	sprinting = intent.sprint and input.y > 0.35 and not crouching and staggered <= 0.0
 
+	if sprinting:
+		aiming = false   # correr baixa a arma
 	var target_speed: float = Config.CROUCH_SPEED if crouching else (Config.RUN_SPEED if sprinting else Config.WALK_SPEED)
+	target_speed *= lerpf(1.0, Config.AIM_SPEED, ads)
 	if staggered > 0.0:
 		target_speed *= 0.4
 	if rolling:
@@ -519,6 +532,7 @@ func _try_mantle(input: Vector2) -> bool:
 	var ahead: Vector3 = global_position + fwd * (Config.CAPSULE_RADIUS + 0.4)
 	var query := PhysicsRayQueryParameters3D.create(ahead + Vector3.UP * (Config.MANTLE_REACH + 0.3), ahead + Vector3.UP * Config.MANTLE_MIN)
 	query.exclude = [get_rid()]
+	query.collision_mask = 1   # as barreiras dos castelos não são bordas
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty() or (hit.normal as Vector3).y < 0.95:
 		return false   # parede alta demais, ou uma rampa (essas sobem-se a andar)
@@ -582,6 +596,7 @@ func _fits(feet: Vector3, h: float) -> bool:
 	query.shape = shape
 	query.transform = Transform3D(Basis.IDENTITY, feet + Vector3(0, h * 0.5 + 0.03, 0))
 	query.exclude = [get_rid()]
+	query.collision_mask = collision_mask   # a barreira do castelo inimigo também conta
 	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 func _can_stand() -> bool:
@@ -612,6 +627,10 @@ void fragment() {
 func _process(dt: float) -> void:
 	var look: Vector2 = intent.take_look()
 	hit_age += dt
+	ads = move_toward(ads, 1.0 if aiming and alive and not sprinting and not mantling and not rolling else 0.0, dt * 7.0)
+	_kick = _kick.lerp(Vector2.ZERO, minf(dt * 11.0, 1.0))
+	_fov_punch = move_toward(_fov_punch, 0.0, dt * 16.0)
+	gait.ads = ads
 	respawn_flash = move_toward(respawn_flash, 0.0, dt * 1.8)
 	# A cara volta ao normal depois de um golpe ou de renascer.
 	if _mood_time > 0.0:
@@ -684,7 +703,8 @@ func _process(dt: float) -> void:
 	if tumble >= 0.0:
 		dip -= 1.25 * sin(PI * tumble)
 	_dip = lerpf(_dip, dip, minf(dt * 20.0, 1.0))
-	head.rotation.x = pitch + _dip + _hurt.y * 0.1 + _recoil * 0.012
+	head.rotation.x = pitch + _dip + _hurt.y * 0.1 + _recoil * 0.012 + _kick.x
+	rig.rotation.y = _kick.y
 	# Inclinação para o lado a que se anda (e mais a deslizar).
 	_slide_pose = lerpf(_slide_pose, 1.0 if sliding else 0.0, minf(dt * 10.0, 1.0))
 	var tilt: float = -local.x / Config.RUN_SPEED * deg_to_rad(2.4) + _slide_pose * deg_to_rad(3.5)
@@ -694,8 +714,9 @@ func _process(dt: float) -> void:
 	rig.rotation.z = _tilt + _hurt.x * 0.08
 	# Campo de visão: abre a correr e a deslizar.
 	var fov: float = Config.FOV_SLIDE if sliding or rolling else (lerpf(Config.FOV, Config.FOV_RUN, run_k) if sprinting else Config.FOV)
-	_fov = lerpf(_fov, fov, minf(dt * 6.0, 1.0))
-	camera.fov = _fov
+	fov *= lerpf(1.0, Config.AIM_FOV, ads * ads * (3.0 - 2.0 * ads))
+	_fov = lerpf(_fov, fov, minf(dt * (12.0 if aiming else 6.0), 1.0))
+	camera.fov = _fov - _fov_punch
 
 	# 1ª ↔ 3ª pessoa, suave.
 	# Ao renascer a câmara fica de fora enquanto as peças encaixam; depois volta à 1ª pessoa.
@@ -745,6 +766,10 @@ func _animate_viewmodel(dt: float, phase: float, run_k: float, busy: float) -> v
 	rot += Vector3(-0.22, 0.28, 0.12) * _run_pose
 	rot.z += _slide_pose * 0.25 + sin(phase) * 0.015 * _bob + _hurt.x * 0.2
 	rot.x += _land * 0.6 - _vm_jump * 0.05 - 0.3 * busy + _hurt.y * 0.15
+	# A MIRAR: a arma sobe e vem ao meio, quase à altura do olho, a apontar direita.
+	var sight: float = ads * ads * (3.0 - 2.0 * ads)
+	pos = pos.lerp(VIEWMODEL_SIGHT, sight)
+	rot = rot.lerp(Vector3.ZERO, sight)
 	_vm_pivot.position = pos
 	_vm_pivot.rotation = rot
 	_vm_barrel.position.z = float(gait.kick)
