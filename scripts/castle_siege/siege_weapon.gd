@@ -32,6 +32,7 @@ var _wait: float = 0.0
 var _sound := ""
 var _light: OmniLight3D
 var _light_k := 0.0
+var net = null                     # na rede (siege_net.gd): os tiros vão ou vêm pela rede
 
 func setup(p_player, p_combat) -> void:
 	player = p_player
@@ -143,7 +144,6 @@ func _magnetism(dt: float) -> void:
 
 ## Um tiro, já.
 func fire() -> Dictionary:
-	shots += 1
 	var kit = player.kit
 	var spread: float = lerpf(Config.SHOT_SPREAD, Config.SHOT_SPREAD_MOVING, float(player.spread()))
 	var dir: Vector3 = player.aim_dir(spread)
@@ -167,7 +167,19 @@ func fire() -> Dictionary:
 		opts["color"] = Color("ffb703")   # como no jogo: a sobrecarga sai em ouro
 	elif opts.ghost:
 		opts["color"] = Color("c8a8ff")
-	var result: Dictionary = combat.shoot(player, dir, 2 if surge else 1, "shot", Config.SHOT_DAMAGE, opts)
+	var levels: int = 2 if surge else 1
+	var from: Vector3 = player.eye()
+	var muzzle_at: Vector3 = player.muzzle_position()
+	var result: Dictionary = discharge(dir, levels, opts)
+	if net != null:
+		net.on_fire(player, from, muzzle_at, dir, levels, opts, result)
+	return result
+
+## O tiro em si, com o som, o clarão, o recuo e o aviso do acerto: de quem joga aqui, de um bot
+## ou (no anfitrião) um tiro do P2 que chegou pela rede.
+func discharge(dir: Vector3, levels: int, opts: Dictionary) -> Dictionary:
+	shots += 1
+	var result: Dictionary = combat.shoot(player, dir, levels, "shot", Config.SHOT_DAMAGE, opts)
 	player.recoil(1.0)
 	var muzzle: Vector3 = player.muzzle_position()
 	if combat.gfx != null:
@@ -233,3 +245,21 @@ func _magnet(dir: Vector3) -> Vector3:
 	var aim: Vector3 = (best_field.positions[best] - eye).normalized()
 	var seen: Dictionary = combat.trace(player, eye, aim, Config.SHOT_RANGE)
 	return aim if seen.field == best_field else dir
+
+## Na rede (P2): o tiro de outro robô, como o anfitrião o viu (o rasto, o clarão e o som).
+func replay(muzzle: Vector3, end: Vector3, what: String, normal: Vector3, color: Color, width: float) -> void:
+	shots += 1
+	combat.replay_shot(player, muzzle, end, what, normal, color, width)
+	player.recoil(1.0)
+	var dir: Vector3 = (end - muzzle).normalized() if end.distance_to(muzzle) > 0.01 else player.forward()
+	if combat.gfx != null:
+		combat.gfx.muzzle_flash(muzzle, dir, color)
+	var vfx = combat.view.get("fx") if combat.view != null else null
+	if vfx != null:
+		vfx.muzzle(muzzle + dir * 0.12, color)
+	combat.audio.play_at(_sound.left(_sound.length() - 1) + str(shots % 3), muzzle, -6.0, randf_range(0.95, 1.05), 0.06)
+
+## Na rede (P2): o anfitrião confirmou o tiro (tijolos partidos; o abate chega com a morte).
+func net_confirm(c: Dictionary) -> void:
+	if int(c.get("taken", 0)) > 0:
+		hit.emit("brick", false, false)

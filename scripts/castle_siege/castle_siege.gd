@@ -40,6 +40,7 @@ const SiegeScore = preload("res://scripts/castle_siege/siege_score.gd")
 const SiegePowers = preload("res://scripts/castle_siege/siege_powers.gd")
 const Skins = preload("res://scripts/progression/skins.gd")
 const VideoSettings = preload("res://scripts/settings/video_settings.gd")
+const SiegeNet = preload("res://scripts/castle_siege/siege_net.gd")
 const BARRIER_SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
@@ -105,6 +106,9 @@ var _brick_sound := 0
 # Telemóveis fracos (ex.: Galaxy A15, Redmi 15C): sem sombras do sol, menos partículas e a
 # resolução 3D a ajustar-se sozinha para manter a fluidez. Repõe-se ao sair do modo.
 var weak_device := false
+var net = null                       # PvP na rede local (siege_net.gd), quando há
+var _net_started := false
+var _net_was_host := false
 var world_environment: Environment   # o ambiente do mapa (o céu, a névoa, a cor)
 var _scale_before := 1.0
 var _frames := 0
@@ -125,10 +129,102 @@ func _ready() -> void:
 			free_mode = bool(pick.free)
 			pick.queue_free()
 			_start(skin, picks))
+		# Uma sala da rede ainda aberta (jogar outra vez): volta-se à sala.
+		var open_net = SiegeNet.find(get_tree())
+		if open_net != null:
+			use_net(open_net)
 		return
 	var skins := Skins.new()
 	skins.load_preferences()
 	_start(int(skins.selected), [])
+
+## PvP na rede: liga este jogo à sala (o ecrã de escolha chama-o quando se abre ou se entra numa).
+func use_net(n) -> void:
+	if net == n:
+		return
+	net = n
+	net.both_ready.connect(_net_begin_host)
+	net.start.connect(_net_launch)
+	net.lost.connect(_net_lost)
+
+## (anfitrião) os dois carregaram JOGAR: as equipas (tu e dois bots contra o P2 e dois bots), o
+## mapa da sala, e vai.
+func _net_begin_host() -> void:
+	if _net_started or not is_inside_tree():
+		return
+	var config := {"map": String(net.room.map), "twin": bool(net.room.twin), "lineup": _make_net_lineup(net.me, net.other)}
+	net.send_start(config)
+	_net_launch(config)
+
+## A partida da rede começa neste telemóvel (o anfitrião ou o P2), com o que o anfitrião decidiu.
+func _net_launch(config: Dictionary) -> void:
+	if _net_started:
+		return
+	_net_started = true
+	_net_was_host = net.is_host()
+	var pick = get_node_or_null("Escolha")
+	if pick != null:
+		pick.queue_free()
+	free_mode = false
+	team_size = 3
+	map_id = String(config.get("map", "arena"))
+	twin = bool(config.get("twin", false))
+	map = MAPS.get(map_id, SiegeMap)
+	var mine: String = "host" if net.is_host() else "client"
+	lineup = []
+	for e in config.get("lineup", []):
+		var d: Dictionary = (e as Dictionary).duplicate()
+		var who: String = String(d.get("net", "bot"))
+		d["local"] = who == mine
+		if who != "bot":
+			d["who"] = "TU" if d.local else ("P2" if who == "client" else "P1")
+		lineup.append(d)
+	loading = SiegeLoading.new()
+	loading.setup(lineup)
+	add_child(loading)
+	_build()
+
+## As equipas da rede: o anfitrião no lugar 0 dos azuis, o P2 no lugar 0 dos vermelhos e os bots.
+func _make_net_lineup(a: Dictionary, b: Dictionary) -> Array:
+	team_size = 3
+	var out: Array = _make_lineup(int(a.skin), Array(a.picks))
+	out[0]["net"] = "host"
+	for i in out.size():
+		var e: Dictionary = out[i]
+		if int(e.team) == Config.TEAM_RED and int(e.slot) == 0:
+			var skin: int = int(b.skin)
+			var picks: Array = Array(b.picks) if Array(b.picks).size() == 2 else SiegePowers.STARTER.duplicate()
+			out[i] = {"team": Config.TEAM_RED, "skin": skin, "who": "P2", "local": false, "slot": 0, "net": "client",
+				"abilities": picks, "ultimate": SiegePowers.ultimate_for_skin(skin)}
+	for e in out:
+		if not (e as Dictionary).has("net"):
+			e["net"] = "bot"
+	return out
+
+## O outro telemóvel saiu a meio: no anfitrião, um bot fica no lugar do P2; no P2, acabou.
+func _net_lost() -> void:
+	if winner >= 0 or not _net_started:
+		return
+	if _net_was_host:
+		var r = robots[net.other_idx] if net.other_idx >= 0 and net.other_idx < robots.size() else null
+		net.detach()
+		if r != null and is_instance_valid(r):
+			r.remote = false
+			r.net = null
+			var bot := SiegeBot.new()
+			bot.setup(r, self, 1, [])
+			r.add_child(bot)
+			bots.append(bot)
+		if controls != null:
+			controls.toast("O P2 saiu: um bot joga por ele")
+	else:
+		if controls != null:
+			controls.toast("O anfitrião saiu da partida")
+		get_tree().create_timer(3.0, true, false, true).timeout.connect(leave)
+
+## (P2) o anfitrião diz que acabou.
+func net_finish(team: int, timed: bool) -> void:
+	_finish(team, timed)
 
 ## Monta a partida: as equipas, o ecrã de carregamento (no jogo) e o resto, aos bocados.
 func _start(skin: int, picks: Array) -> void:
@@ -226,7 +322,7 @@ func _build() -> void:
 	score.leave.connect(leave)
 	add_child(score)
 	abilities.notice.connect(func(caster, text: String) -> void:
-		if caster == player:
+		if caster == player and (net == null or not net.is_client()):
 			controls.toast(text))
 	if not bots.is_empty():
 		# Os caminhos dos bots: numa thread no jogo (a barra espera por eles), já nos testes.
@@ -246,6 +342,16 @@ func _build() -> void:
 	add_child(feel)
 	feel.setup(self, world_environment)
 	await _step(1.0)
+	if net != null and net.in_match:
+		# Na rede: liga tudo e espera que o outro telemóvel também tenha o mapa montado.
+		net.attach(self)
+		for b in bots:
+			b.active = false
+		net.loaded_here()
+		if not net.went:
+			await net.go
+		for b in bots:
+			b.active = true
 	if loading != null:
 		# Os cartões das equipas ficam à vista pelo menos uns segundos.
 		while loading.shown() < 2.6:
@@ -335,6 +441,8 @@ func _castle_down(team: int) -> void:
 		get_tree().create_timer(0.05 + 0.25 * k, true, false, true).timeout.connect(func() -> void:
 			if is_instance_valid(gfx):
 				gfx.siege_explosion(at + Vector3(randf_range(-5, 5), randf_range(0.0, 2.5), randf_range(-5, 5)), 3.0, color))
+	if net != null and net.is_client():
+		return   # na rede, o fim chega do anfitrião
 	_finish(1 - team)
 
 ## Acabou o tempo: ganha quem partiu mais do castelo inimigo.
@@ -352,6 +460,10 @@ func _finish(team: int, timed: bool = false) -> void:
 	if winner >= 0:
 		return
 	winner = team
+	if net != null:
+		if net.is_host():
+			net.on_finish(team, timed)
+		net.detach()
 	audio.play("unleash", 0.0)
 	# A música do fim: a subir na vitória, a descer na derrota (Music Jingles do Kenney, CC0).
 	var won: bool = player != null and team == int(player.team)
@@ -388,7 +500,7 @@ func _process(dt: float) -> void:
 		player.kit.coins = maxi(int(player.kit.coins), 99999)
 		player.kit.ult_charge = SiegePowers.ULTIMATE_FULL
 		player.kit.ult_wait = 0.0
-	if player != null and loading == null and winner < 0 and score != null and not free_mode:
+	if player != null and loading == null and winner < 0 and score != null and not free_mode and (net == null or not net.is_client()):
 		time_left -= dt
 		score.time_left = time_left
 		if time_left <= 0.0:
@@ -417,8 +529,9 @@ func _spawn_robot(e: Dictionary):
 	var r = FpsPlayer.new()
 	add_child(r)
 	r.setup(self, team, int(e.skin), color, local)
+	var net_who: String = String(e.get("net", "bot"))
 	if not local:
-		r.name = "Bot%d_%d" % [team, int(e.slot)]
+		r.name = "Bot%d_%d" % [team, int(e.slot)] if net_who == "bot" else ("P2" if net_who == "client" else "P1")
 	# O kit (moeda, as abilidades iniciais e a ultimate do robô) e o canhão.
 	r.kit = SiegeKit.new()
 	r.kit.setup(r, abilities, int(e.skin))
@@ -456,10 +569,16 @@ func _spawn_robot(e: Dictionary):
 		fx.respawn_beam(pos, color)
 		audio.play_at("k:forceField_00%d" % randi_range(0, 1), pos, -7.0))
 	if not local:
-		var bot := SiegeBot.new()
-		bot.setup(r, self, int(e.route), Array(e.wants))
-		r.add_child(bot)
-		bots.append(bot)
+		if net != null and net.in_match and (net.is_client() or net_who == "client"):
+			# Na rede: um robô de outro telemóvel (no P2, todos os outros; no anfitrião, o do P2).
+			r.remote = true
+			r.net_locked = net.is_client()
+			r.kit.net_locked = r.net_locked
+		else:
+			var bot := SiegeBot.new()
+			bot.setup(r, self, int(e.route), Array(e.wants))
+			r.add_child(bot)
+			bots.append(bot)
 	return r
 
 ## Volta ao menu principal do jogo (e ao telemóvel na vertical).
@@ -467,6 +586,10 @@ func leave() -> void:
 	if _leaving:
 		return
 	_leaving = true
+	if net != null and is_instance_valid(net):
+		net.close()
+		net.queue_free()
+		net = null
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if OS.has_feature("mobile"):
 		DisplayServer.screen_set_orientation(int(ProjectSettings.get_setting("display/window/handheld/orientation", DisplayServer.SCREEN_PORTRAIT)))

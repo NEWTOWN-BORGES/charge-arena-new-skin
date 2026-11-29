@@ -25,6 +25,7 @@ var gfx                  # os efeitos do jogo (SiegeGameFx)
 var audio
 var fields: Array = []   # todos os BrickField em jogo (castelos)
 var robots: Array = []   # os robôs em jogo (quem joga e os bots)
+var net = null           # na rede, no anfitrião: a moeda que o P2 ganha aparece no telemóvel dele
 
 var _tracers: Array = []
 var _numbers: Array = []
@@ -87,7 +88,7 @@ func enemy_robots(team: int) -> Array:
 
 ## Um raio de `from` na direção `dir`: o que atinge primeiro (tijolo, robô, muralha ou mapa).
 ## ghost: atravessa os blocos do mapa (não os tijolos).
-func trace(caster, from: Vector3, dir: Vector3, length: float, ghost: bool = false) -> Dictionary:
+func trace(caster, from: Vector3, dir: Vector3, length: float, ghost: bool = false, skip_robots: bool = false) -> Dictionary:
 	var out := {"hit": false, "pos": from + dir * length, "normal": -dir, "dir": dir, "distance": length,
 		"field": null, "brick": -1, "robot": null, "map": false, "wall": false}
 	var query := PhysicsRayQueryParameters3D.create(from, from + dir * length)
@@ -97,6 +98,10 @@ func trace(caster, from: Vector3, dir: Vector3, length: float, ghost: bool = fal
 		exclude.append((caster as CollisionObject3D).get_rid())
 	if ghost and view.world != null:
 		exclude.append(view.world.body.get_rid())
+	if skip_robots:
+		for r in robots:
+			if is_instance_valid(r) and r is CollisionObject3D:
+				exclude.append((r as CollisionObject3D).get_rid())
 	query.exclude = exclude
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
@@ -161,9 +166,14 @@ func strike_robot(caster, robot, damage: float, from: Vector3) -> bool:
 
 ## O tiro do canhão (e os tiros das abilidades): sai da câmara pela mira; o rasto, do cano.
 ## opts: ghost, ricochet (ressaltos), pierce (tijolos em fila), color, width, life, stun, range.
+## Na rede: from e muzzle (de onde saiu no telemóvel do P2) e claim (o robô em que o P2 acertou,
+## {robot, crit, pos}: no anfitrião conta o que o P2 viu; sem claim, os robôs não travam o tiro).
 func shoot(caster, dir: Vector3, levels: int, kind: String, robot_damage: float, opts: Dictionary = {}) -> Dictionary:
-	var from: Vector3 = caster.eye()
-	var visual: Vector3 = caster.muzzle_position()
+	var from: Vector3 = opts.get("from", caster.eye())
+	var visual: Vector3 = opts.get("muzzle", caster.muzzle_position())
+	var networked: bool = opts.has("from")
+	if opts.has("claim"):
+		return _claimed(caster, from, visual, dir, robot_damage, opts)
 	var remaining: float = float(opts.get("range", Config.SHOT_RANGE))
 	var bounces: int = int(opts.get("ricochet", 0))
 	var ghost: bool = bool(opts.get("ghost", false))
@@ -175,7 +185,7 @@ func shoot(caster, dir: Vector3, levels: int, kind: String, robot_damage: float,
 	var result: Dictionary = {}
 	var taken := 0
 	for b in bounces + 1:
-		result = trace(caster, from, dir, remaining, ghost)
+		result = trace(caster, from, dir, remaining, ghost, networked)
 		var end: Vector3 = result.pos
 		if result.field != null and result.brick >= 0:
 			if int(result.field.team) != int(caster.team):
@@ -219,9 +229,43 @@ func shoot(caster, dir: Vector3, levels: int, kind: String, robot_damage: float,
 				continue
 		tracer(visual, end, color, width, life)
 		_whiz(caster, from, end, result.robot)
+		result["end"] = end
 		break
 	result["taken"] = taken
+	result["muzzle"] = visual
 	return result
+
+## Um tiro do P2 que, no telemóvel dele, acertou num robô: conta-se o que ele viu.
+func _claimed(caster, from: Vector3, visual: Vector3, dir: Vector3, robot_damage: float, opts: Dictionary) -> Dictionary:
+	var claim: Dictionary = opts.claim
+	var r = claim.get("robot")
+	var at: Vector3 = claim.get("pos", from + dir * 10.0)
+	var crit: bool = bool(claim.get("crit", false))
+	var color: Color = opts.get("color", Config.team_color(int(caster.team)).lerp(Color.WHITE, 0.35))
+	var result := {"hit": true, "pos": at, "normal": -dir, "dir": dir, "robot": r, "field": null, "brick": -1,
+		"map": false, "wall": false, "taken": 0, "muzzle": visual, "end": at}
+	var dmg: float = robot_damage * (Config.CRIT_MULTIPLIER if crit else 1.0)
+	if r != null and is_instance_valid(r) and strike_robot(caster, r, dmg, from):
+		result["damage"] = dmg
+		result["crit"] = crit
+		result["killed"] = not bool(r.alive)
+		if float(opts.get("stun", 0.0)) > 0.0 and r.has_method("stun"):
+			r.stun(float(opts.stun))
+	tracer(visual, at, color, float(opts.get("width", 0.035)), float(opts.get("life", 0.09)))
+	return result
+
+## Na rede (P2): o tiro de outro robô, como o anfitrião o viu: o rasto do cano até onde bateu e o
+## que lá se vê (faíscas no mapa ou num tijolo; no robô, o anfitrião manda o golpe à parte).
+func replay_shot(caster, muzzle: Vector3, end: Vector3, what: String, normal: Vector3, color: Color, width: float) -> void:
+	var dir: Vector3 = (end - muzzle).normalized() if end.distance_to(muzzle) > 0.01 else Vector3.FORWARD
+	if what == "map" or what == "wall" or what == "brick_own":
+		if gfx != null:
+			gfx.wall_hit(end, dir, color)
+		var vfx = view.get("fx") if view != null else null
+		if vfx != null and what != "brick_own":
+			vfx.impact(end, normal)
+	tracer(muzzle, end, color, width, 0.09)
+	_whiz(caster, muzzle, end, null)
 
 ## Um tiro inimigo que passa rente à cabeça de quem joga (e não lhe acerta) estala e assobia ao
 ## passar, do lado por onde passa: sente-se que se está debaixo de fogo.
@@ -337,6 +381,9 @@ func _earned(caster) -> int:
 ## O número da moeda sobe de onde se partiu o tijolo (só para quem joga neste ecrã). Tiros
 ## seguidos no mesmo sítio somam-se num só número (+10, +20, +30…), em vez de se taparem.
 func show_coins(caster, at: Vector3, amount: int) -> void:
+	if amount > 0 and net != null and bool(caster.get("remote")):
+		net.coins_for(caster, at, amount)
+		return
 	if amount <= 0 or not bool(caster.get("is_local")):
 		return
 	for near in _popups:

@@ -106,6 +106,11 @@ func run() -> void:
 	cs2.open_shop_at_start = false
 	root.add_child(cs2)
 	cs2.controls.process_mode = Node.PROCESS_MODE_DISABLED
+	# A malha dos caminhos junta-se ao mapa numa thread: espera-se por ela (com a máquina ocupada,
+	# os bots ficavam sem caminhos e o teste contava imagens em vão).
+	var t0: int = Time.get_ticks_msec()
+	while cs2.nav != null and NavigationServer3D.map_get_iteration_id(cs2.nav.map) == 0 and Time.get_ticks_msec() - t0 < 15000:
+		await process_frame
 	var start: Dictionary = {}
 	for b in cs2.bots:
 		start[b] = b.player.global_position

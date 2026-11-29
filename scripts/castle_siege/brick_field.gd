@@ -50,6 +50,7 @@ var gate := Vector3.ZERO                # o portão (as reconstruções começam
 var door := PackedInt32Array()          # tijolos que a navegação dos bots ignora (nenhum, por agora)
 var door_point := Vector3.ZERO          # a porta da torre de menagem
 var rewards := true                     # partir estes tijolos dá moeda (as muralhas temporárias não)
+var net_locked := false                 # na rede, no P2: os tijolos só mudam com o que o anfitrião manda
 var armor_left: float = 0.0             # couraça: segundos que faltam
 var brick_mesh: Mesh                    # o tijolo do jogo (para os que voam na pilhagem)
 var brick_material: Material
@@ -171,7 +172,7 @@ func hit(index: int, amount: int = 1) -> bool:
 ## kind: "shot" (tiro normal), "power" (abilidade) ou "ultimate". Com a couraça, o tiro normal
 ## não parte nada e as abilidades e ultimates tiram um nível a menos.
 func hit_levels(index: int, amount: int = 1, kind: String = "shot") -> int:
-	if not is_alive(index) or amount <= 0:
+	if net_locked or not is_alive(index) or amount <= 0:
 		return 0
 	var damage: int = amount
 	if armor_left > 0.0:
@@ -193,7 +194,7 @@ func hit_levels(index: int, amount: int = 1, kind: String = "shot") -> int:
 
 ## Repara um tijolo de pé (não levanta os partidos). Devolve as vidas que ganhou.
 func heal(index: int, amount: int = 1) -> int:
-	if not is_alive(index) or lives[index] >= Config.BRICK_LIVES:
+	if net_locked or not is_alive(index) or lives[index] >= Config.BRICK_LIVES:
 		return 0
 	var before: int = lives[index]
 	lives[index] = mini(before + amount, Config.BRICK_LIVES)
@@ -202,7 +203,7 @@ func heal(index: int, amount: int = 1) -> int:
 
 ## Volta a pôr de pé um tijolo partido, inteiro.
 func rebuild(index: int) -> bool:
-	if index < 0 or index >= lives.size() or lives[index] > 0:
+	if net_locked or index < 0 or index >= lives.size() or lives[index] > 0:
 		return false
 	lives[index] = Config.BRICK_LIVES
 	alive_count += 1
@@ -211,6 +212,31 @@ func rebuild(index: int) -> bool:
 		PhysicsServer3D.body_set_shape_disabled(_chunk_body[_chunk_of[index]], _slot_of[index], false)
 	brick_restored.emit(index, positions[index])
 	return true
+
+## Na rede (P2): o tijolo `index` passa a ter `value` vidas (o que o anfitrião diz), com os
+## mesmos sinais (e por isso os mesmos efeitos e sons) de um golpe, de partir ou de voltar.
+func net_set(index: int, value: int) -> void:
+	if index < 0 or index >= lives.size():
+		return
+	var before: int = lives[index]
+	value = clampi(value, 0, Config.BRICK_LIVES)
+	if value == before:
+		return
+	lives[index] = value
+	_refresh(index)
+	var body_ok: bool = _chunk_body.size() > _chunk_of[index]
+	if before > 0 and value == 0:
+		alive_count -= 1
+		if body_ok:
+			PhysicsServer3D.body_set_shape_disabled(_chunk_body[_chunk_of[index]], _slot_of[index], true)
+		brick_broken.emit(index, positions[index])
+	elif before == 0:
+		alive_count += 1
+		if body_ok:
+			PhysicsServer3D.body_set_shape_disabled(_chunk_body[_chunk_of[index]], _slot_of[index], false)
+		brick_restored.emit(index, positions[index])
+	elif value < before:
+		brick_hit.emit(index, positions[index], value)
 
 ## Couraça de cristal: durante `seconds`, envolve todos os tijolos de pé.
 func set_armor(seconds: float) -> void:

@@ -84,6 +84,20 @@ var aiming: bool = false         # MIRAR: zoom, a arma ao olho, mais certeiro e 
 var fire_aim: bool = false       # MIRAR AO DISPARAR: enquanto se dispara, a arma vai ao olho
 var pushed: float = 0.0          # segundos desde um empurrão de abilidade (pode atirar das ilhas)
 var flying: bool = false         # MODO LIVRE: a voar (sem gravidade; saltar sobe, agachar desce)
+# Na rede (PvP local, siege_net.gd): `remote` é um robô de outro telemóvel, que anda pelo que chega
+# da rede; `net_locked` (no telemóvel do P2) quer dizer que a vida, a morte e o renascer vêm do
+# anfitrião; `net` avisa a rede do que acontece a este robô (empurrões, atordoar, quedas).
+var remote: bool = false
+var net_locked: bool = false
+var net = null
+var _net_pos := Vector3.ZERO
+var _net_vel := Vector3.ZERO
+var _net_yaw := 0.0
+var _net_pitch := 0.0
+var _net_age := 0.0
+var _net_floor := true
+var _net_has := false
+var _fell_sent := false
 const FLY_SPEED := 9.0
 var ads: float = 0.0             # quanto está a mirar (0..1, suave)
 var _kick := Vector2.ZERO        # o toque do recuo na câmara (x = para cima, y = de lado)
@@ -277,11 +291,29 @@ func recoil(strength: float = 1.0) -> void:
 
 ## Atordoado: uns segundos sem andar nem disparar.
 func stun(seconds: float) -> void:
+	if net_locked:
+		return   # no P2: só o que o anfitrião manda (net_stun)
 	if alive and shield <= 0.0:
+		stunned = maxf(stunned, seconds)
+		if remote and net != null:
+			net.forward_stun(self, seconds)
+
+func net_stun(seconds: float) -> void:
+	if alive:
 		stunned = maxf(stunned, seconds)
 
 ## Um empurrão (as ondas da singularidade).
 func push(impulse: Vector3) -> void:
+	if net_locked:
+		return   # no P2: só o que o anfitrião manda (net_push)
+	if remote and net != null:
+		net.forward_push(self, impulse)
+		return
+	if alive:
+		velocity += impulse
+		pushed = 3.0
+
+func net_push(impulse: Vector3) -> void:
 	if alive:
 		velocity += impulse
 		pushed = 3.0
@@ -316,10 +348,19 @@ func roll_progress() -> float:
 ## Leva dano vindo de `from` (um ponto no mundo), de `attacker` (que ganha o abate). A zero, o
 ## robô é destruído.
 func take_damage(amount: float, from: Vector3 = Vector3.INF, attacker = null) -> void:
-	if not alive or shield > 0.0 or amount <= 0.0:
+	if net_locked or not alive or shield > 0.0 or amount <= 0.0:
 		return
 	health = maxf(health - amount, 0.0)
 	var source: Vector3 = from if from != Vector3.INF else global_position - forward() * 3.0
+	_react(amount, source)
+	if health <= 0.0:
+		killer = attacker if attacker != self else null
+		die(source)
+		if attacker != null and attacker != self and attacker.get("kit") != null:
+			attacker.kit.credit_kill()
+
+## O golpe a ver-se e a sentir-se: o robô abana, a câmara dá o esticão, a cara muda.
+func _react(amount: float, source: Vector3) -> void:
 	var local: Vector3 = global_transform.basis.transposed() * (source - global_position)
 	var flat := Vector2(local.x, -local.z)
 	hit_angle = atan2(flat.x, flat.y)
@@ -331,14 +372,94 @@ func take_damage(amount: float, from: Vector3 = Vector3.INF, attacker = null) ->
 	Robots.set_mood(robot, 3)
 	_mood_time = 0.9
 	damaged.emit(amount, source)
-	if health <= 0.0:
-		killer = attacker if attacker != self else null
-		die(source)
-		if attacker != null and attacker != self and attacker.get("kit") != null:
-			attacker.kit.credit_kill()
+
+## Na rede (P2): o anfitrião diz que este robô levou `amount` e ficou com `left` de vida.
+func net_hurt(amount: float, from: Vector3, left: float) -> void:
+	if not alive:
+		return
+	health = clampf(left, 0.0, Config.MAX_HEALTH)
+	_react(amount, from if from != Vector3.INF else global_position - forward() * 3.0)
+
+## Na rede (P2): destruído por `by` (o anfitrião decidiu).
+func net_die(from: Vector3, by) -> void:
+	killer = by if by != self else null
+	die(from)
+
+## Na rede (P2): renasce onde o anfitrião diz.
+func net_respawn(pos: Vector3, p_yaw: float) -> void:
+	if alive:
+		return
+	_spawn = pos
+	_spawn_yaw = p_yaw
+	respawn()
+
+## Na rede: onde está este robô de outro telemóvel (e como está), para o seguir suavemente.
+func net_target(pos: Vector3, vel: Vector3, p_yaw: float, p_pitch: float, flags: int) -> void:
+	if not _net_has:
+		global_position = pos
+		yaw = p_yaw
+	_net_has = true
+	_net_pos = pos
+	_net_vel = vel
+	_net_yaw = p_yaw
+	_net_pitch = p_pitch
+	_net_age = 0.0
+	_net_floor = flags & 32 != 0
+	crouching = flags & 2 != 0
+	sliding = flags & 4 != 0
+	sprinting = flags & 8 != 0
+	aiming = flags & 16 != 0
+	flying = flags & 128 != 0
+	_set_height(Config.CROUCH_HEIGHT if crouching else Config.STAND_HEIGHT)
+
+## O estado deste robô para a rede: [pos, velocidade, yaw, pitch, flags].
+func net_flags() -> int:
+	var f: int = 1 if alive else 0
+	if crouching:
+		f |= 2
+	if sliding:
+		f |= 4
+	if sprinting:
+		f |= 8
+	if aiming or fire_aim:
+		f |= 16
+	if _grounded():
+		f |= 32
+	if stunned > 0.0:
+		f |= 64
+	if flying:
+		f |= 128
+	return f
+
+func _grounded() -> bool:
+	return _net_floor if remote else is_on_floor()
+
+## Um robô de outro telemóvel: segue o que chega da rede (com um pouco de previsão pela
+## velocidade). No anfitrião, o do P2 também conta o escudo e o tempo até renascer.
+func _net_follow(dt: float) -> void:
+	pushed = maxf(pushed - dt, 0.0)
+	if not net_locked:
+		shield = maxf(shield - dt, 0.0)
+		if not alive:
+			respawn_left -= dt
+			if respawn_left <= 0.0:
+				respawn()
+			return
+	if not _net_has or not alive or assembling():
+		return
+	_net_age += dt
+	var want: Vector3 = _net_pos + _net_vel * minf(_net_age, 0.2)
+	if global_position.distance_to(want) > 5.0:
+		global_position = want
+	else:
+		global_position = global_position.lerp(want, minf(dt * 14.0, 1.0))
+	velocity = _net_vel
+	yaw = lerp_angle(yaw, _net_yaw, minf(dt * 18.0, 1.0))
+	pitch = lerpf(pitch, _net_pitch, minf(dt * 18.0, 1.0))
+	rotation.y = yaw
 
 func heal(amount: float) -> void:
-	if alive:
+	if alive and not net_locked:
 		health = minf(health + amount, Config.MAX_HEALTH)
 
 ## Destruído: o robô desfaz-se em peças e a câmara mostra os destroços até renascer.
@@ -375,6 +496,7 @@ func respawn() -> void:
 	_wreck.reassemble()
 	respawn_flash = 1.0
 	killer = null
+	_fell_sent = false
 	Robots.set_mood(robot, 1)
 	_mood_time = 1.6
 	respawned.emit(global_position)
@@ -385,6 +507,9 @@ func assembling() -> bool:
 # ---------------------------------------------------------------- movimento (física)
 
 func _physics_process(dt: float) -> void:
+	if remote:
+		_net_follow(dt)
+		return
 	pushed = maxf(pushed - dt, 0.0)
 	if intent.take_camera():
 		third_person = not third_person
@@ -392,7 +517,7 @@ func _physics_process(dt: float) -> void:
 		respawn_left -= dt
 		intent.take_jump()
 		intent.take_crouch()
-		if respawn_left <= 0.0:
+		if respawn_left <= 0.0 and not net_locked:
 			respawn()
 		return
 	if assembling():
@@ -517,8 +642,14 @@ func _physics_process(dt: float) -> void:
 		_fall_speed = 0.0
 	_was_on_floor = now_floor
 	if global_position.y < FALL_LIMIT:
-		# Caiu do mapa (das ilhas, atirado por uma explosão): destruído, renasce na base.
-		die()
+		# Caiu do mapa (das ilhas, atirado por uma explosão): destruído, renasce na base. Na rede,
+		# o P2 avisa o anfitrião (é ele que decide as mortes).
+		if net_locked:
+			if not _fell_sent and net != null:
+				_fell_sent = true
+				net.fell(self)
+		else:
+			die()
 
 func _on_land() -> void:
 	var impact: float = clampf((_fall_speed - 2.5) / 10.0, 0.0, 1.0)
@@ -712,7 +843,7 @@ func _process(dt: float) -> void:
 	_look_rate = _look_rate.lerp(look / maxf(dt, 0.0001), minf(dt * 14.0, 1.0))
 	_turn_rate = lerpf(_turn_rate, -look.x / maxf(dt, 0.0001), minf(dt * 10.0, 1.0))
 
-	var grounded: bool = is_on_floor() and not mantling
+	var grounded: bool = _grounded() and not mantling
 	var local: Vector3 = global_transform.basis.transposed() * velocity
 	var speed: float = horizontal_speed()
 	var run_k: float = clampf((speed - Config.WALK_SPEED) / (Config.RUN_SPEED - Config.WALK_SPEED), 0.0, 1.0)

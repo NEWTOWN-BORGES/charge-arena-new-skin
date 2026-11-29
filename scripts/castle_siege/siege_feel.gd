@@ -64,7 +64,9 @@ func _destroyed() -> void:
 	view.audio.play("cs_down", -2.0)
 	view.audio.play("cs_ring", -14.0)
 	# O tempo abranda um instante (só com ecrã: os testes correm sem ele).
-	if DisplayServer.get_name() != "headless":
+	# Na rede não: o anfitrião faz a partida dos dois (abrandava o tempo do outro também).
+	var net = view.get("net")
+	if DisplayServer.get_name() != "headless" and (net == null or not bool(net.in_match)):
 		Engine.time_scale = SLOW_SCALE
 		get_tree().create_timer(SLOW_TIME, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)
 

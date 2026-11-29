@@ -50,6 +50,8 @@ const ULT_VIEW := {
 }
 
 signal notice(caster, text: String)
+signal cast_done(caster, id: String, target: Dictionary)   # na rede, o anfitrião manda-a ao P2
+signal ult_begun(caster, id: String, target: Dictionary)
 
 var view
 var combat
@@ -149,6 +151,7 @@ func cast(c, id: String, t: Dictionary = {}) -> bool:
 		gfx.shake_level(GameFeel.Level.POWER)
 		_sound(c, "ability_" + id)
 		_show(c, CAST_VIEW.get(id, []), 0.0)
+		cast_done.emit(c, id, t)
 	return ok
 
 ## A câmara de quem lança sai para se ver o efeito (ver CAST_VIEW e ULT_VIEW).
@@ -360,6 +363,7 @@ func begin_ultimate(c, id: String, t: Dictionary = {}) -> bool:
 	gfx.as_caster(c)
 	gfx.start_windup(c, id, windup)
 	_sound(c, "charging")
+	ult_begun.emit(c, id, t)
 	# A preparação (o selo a fechar-se sobre o robô) e a ultimate veem-se de fora.
 	_show(c, ULT_VIEW.get(id, [2.0, 1.0]), windup)
 	_later(windup, func() -> void:
