@@ -38,9 +38,13 @@ static func edge_materials(theme: Dictionary) -> Array:
 	var out := []
 	for k in 2:
 		var tube := StandardMaterial3D.new()
-		tube.albedo_color = (theme.neon if k == 0 else theme.get("neon_alt", theme.neon)) if neon else (theme.line if k == 0 else theme.seam)
+		var color: Color = (theme.neon if k == 0 else theme.get("neon_alt", theme.neon)) if neon else (theme.line if k == 0 else theme.seam)
+		tube.albedo_color = color
 		if neon:
-			tube.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			# Acesos de verdade: brilham (com o brilho ligado, espalham luz à volta).
+			tube.emission_enabled = true
+			tube.emission = color
+			tube.emission_energy_multiplier = 2.2
 		out.append(tube)
 	return out
 

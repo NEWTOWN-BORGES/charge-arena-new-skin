@@ -42,6 +42,9 @@ func run() -> void:
 	var we: WorldEnvironment = cs.find_children("*", "WorldEnvironment", true, false)[0]
 	check(we.environment.sky.sky_material is ShaderMaterial, "o céu é o do espaço (estrelas e planeta)")
 	check(cs.get_node_or_null("Ambiente") != null, "ouve-se a nave")
+	var air = cs.get_node_or_null("Ar")
+	check(air != null and air.get_node_or_null("PoeiraCosmica") is CPUParticles3D, "há poeira cósmica à volta de quem joga")
+	check(air != null and air.find_children("Som*", "AudioStreamPlayer3D", false, false).size() == 2, "ouvem-se os motores das duas naves-mãe, cada um do seu lado")
 	var drift = cs.find_children("Deriva", "", true, false)
 	check(drift.size() == 1 and drift[0].ships.size() == 3, "há naves a voar à volta do mapa")
 	check(absf(blue.center.x + cs.castle_x()) < 1.0 and absf(red.center.x - cs.castle_x()) < 1.0, "um castelo em cada nave-mãe")

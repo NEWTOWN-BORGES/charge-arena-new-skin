@@ -31,6 +31,8 @@ const SiegeNav = preload("res://scripts/castle_siege/siege_nav.gd")
 const SiegeBot = preload("res://scripts/castle_siege/siege_bot.gd")
 const SiegePick = preload("res://scripts/castle_siege/siege_pick.gd")
 const SiegeCourt = preload("res://scripts/castle_siege/siege_court.gd")
+const SiegeAir = preload("res://scripts/castle_siege/siege_air.gd")
+const ArtStyle = preload("res://scripts/presentation/art_style.gd")
 const SiegeLoading = preload("res://scripts/castle_siege/siege_loading.gd")
 const SiegeScore = preload("res://scripts/castle_siege/siege_score.gd")
 const SiegePowers = preload("res://scripts/castle_siege/siege_powers.gd")
@@ -151,6 +153,11 @@ func _build() -> void:
 	world = StaticWorld.new()
 	add_child(world)
 	map.build(self)
+	# O ar e os sons presos a sítios do mapa (siege_air.gd).
+	var air := SiegeAir.new()
+	air.name = "Ar"
+	add_child(air)
+	air.setup(self, map_id, weak_device)
 	await _step(0.18)
 	castles[Config.TEAM_BLUE] = Fortress.build(self, Config.TEAM_BLUE, Vector3(-castle_x(), 0, 0), 1.0, Config.COLOR_BLUE)
 	castles[Config.TEAM_RED] = Fortress.build(self, Config.TEAM_RED, Vector3(castle_x(), 0, 0), -1.0, Config.COLOR_RED)
@@ -514,6 +521,15 @@ func _setup_environment() -> void:
 	env.ambient_light_energy = 0.75
 	if map != null and bool(map.get_script_constant_map().get("SKY", false)):
 		map.environment(env, sky_mat)
+	# O brilho do que brilha (os néons, os cristais, os motores, as pontes de luz, as janelas),
+	# como no jogo: num computador sempre, num telemóvel só no visual que o pede (o neon); nunca
+	# nos telemóveis fracos (são várias passagens pelo ecrã todo).
+	var grade: Dictionary = ArtStyle.look().get("env", {})
+	if not weak_device and (bool(grade.get("glow", false)) or not OS.has_feature("mobile")):
+		env.glow_enabled = true
+		env.glow_intensity = float(grade.get("glow_intensity", 0.45)) if bool(grade.get("glow", false)) else 0.45
+		env.glow_bloom = 0.0
+		env.glow_hdr_threshold = 1.0
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)

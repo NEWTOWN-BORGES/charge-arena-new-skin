@@ -8,6 +8,11 @@ Escreve em audio/sfx/siege/ ciclos de 12 s que dão a volta sem emenda (32 kHz, 
   amb_floresta   vento nas árvores, com rajadas, e pássaros a chilrear
   amb_ilhas      vento alto a assobiar e uns pássaros ao longe
   amb_espaco     a estação em órbita: zumbido grave, ar nas condutas e bipes de rádio
+e, em mono, os sons presos a um sítio do mapa (no jogo ouvem-se mais perto ou mais longe):
+  pt_rio         água a correr (o rio da FLORESTA)
+  pt_vento       rajadas de vento (as beiras das ILHAS)
+  pt_sonar       o sonar a ecoar (o centro da SUBMARINA)
+  pt_motor       os motores de uma nave-mãe (o ESPAÇO)
 """
 import os
 import wave
@@ -128,3 +133,45 @@ for _ in range(5):
     beep(ch, at, f)
     beep(ch, at + 0.14, f * 1.25)
 loop_and_write("amb_espaco", sp_l, sp_r, 0.4)
+
+
+def loop_and_write_mono(name, sig, peak=0.5):
+    """Como loop_and_write, num só canal (para os sons presos a um sítio do mapa)."""
+    n = int(SR * LEN)
+    f = int(SR * FADE)
+    w = np.linspace(0, 1, f)
+    y = sig[:n].copy()
+    y[:f] = sig[:f] * w + sig[n:n + f] * (1 - w)
+    y = y / max(np.abs(y).max(), 1e-9) * peak
+    with wave.open(os.path.join(OUT, name + ".wav"), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(SR)
+        wf.writeframes((y * 32767).astype(np.int16).tobytes())
+    print("escrito", name)
+
+
+# O rio: água a correr (ruído com bolhinhas a estalar).
+river = brown(2600) * 1.3 - brown(400) * 0.6
+for _ in range(90):
+    f0 = rng.uniform(500, 1500)
+    d = rng.uniform(0.02, 0.06)
+    tt = np.arange(int(d * SR)) / SR
+    place(river, np.sin(2 * np.pi * f0 * (1 + 2.5 * tt / d) * tt) * np.exp(-tt / (d * 0.3)) * rng.uniform(0.02, 0.06), rng.uniform(0, LEN + FADE - 0.1))
+loop_and_write_mono("pt_rio", river, 0.5)
+# O vento nas beiras: rajadas que crescem e passam.
+gusts = 0.25 + 0.75 * np.clip(np.sin(2 * np.pi * t / 6.0) * 0.6 + np.sin(2 * np.pi * t / 2.6 + 1.0) * 0.3 + 0.2, 0, 1) ** 2
+loop_and_write_mono("pt_vento", (brown(1400) * 1.3 - brown(250) * 0.9) * gusts, 0.5)
+# O sonar: um "ping" a cada 4 s com o eco, sobre um rumor fundo.
+sonar = brown(120) * 0.6
+for at in (0.5, 4.5, 8.5):
+    for k, (delay, amp) in enumerate(((0.0, 0.5), (0.38, 0.18), (0.8, 0.07))):
+        tt = np.arange(int(1.4 * SR)) / SR
+        place(sonar, np.sin(2 * np.pi * 1250 * tt) * np.exp(-tt / 0.28) * amp, at + delay)
+loop_and_write_mono("pt_sonar", sonar, 0.5)
+# Os motores de uma nave-mãe: zumbido grave, a respirar devagar, e um silvo fino por cima.
+breath = 0.85 + 0.15 * np.sin(2 * np.pi * t / 4.0)
+engine = (np.sin(2 * np.pi * 41 * t) * 0.5 + np.sin(2 * np.pi * 82.3 * t) * 0.3 + np.sin(2 * np.pi * 123 * t) * 0.12) * breath
+engine += brown(160) * 2.5 + np.sin(2 * np.pi * (880 + 6 * np.sin(2 * np.pi * t / 3.0)) * t) * 0.015
+loop_and_write_mono("pt_motor", engine, 0.5)
+
