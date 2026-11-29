@@ -13,7 +13,9 @@ const Config = preload("res://scripts/castle_siege/siege_config.gd")
 const Robots = preload("res://scripts/presentation/robots.gd")
 const BlockMesh = preload("res://scripts/castle_siege/block_mesh.gd")
 
-const VISUAL_FILL := 0.97          # 3% de junta entre tijolos vizinhos
+const TEXTURE_COLOR := "res://art/castle_siege/tijolo_cor.png"
+const TEXTURE_NORMAL := "res://art/castle_siege/tijolo_normal.png"
+const VISUAL_FILL := 0.94          # 6% de junta entre tijolos vizinhos (vê-se cada tijolo)
 const HIDDEN_SCALE := 0.0001       # um tijolo partido encolhe até desaparecer
 const LOD_MARGIN := 1.0            # histerese ao trocar de nível de detalhe
 const SHADOW_SHRINK := 0.94        # a sombra vem de um bloco por dentro do tijolo
@@ -343,21 +345,69 @@ func _group_chunks() -> void:
 
 ## [perto, meio, longe, material]: o tijolo do jogo, uma versão aliviada e um bloco simples.
 static func _tiers(view, p_color: Color) -> Array:
-	# O tijolo deste modo é um retângulo 3D liso, todo na cor da equipa (sem a almofada branca
-	# por cima nem os pinos redondos do tijolo do jogo): o mesmo de perto e de longe. O material
-	# (que pinta pela cor dos vértices) é o do tijolo do jogo.
+	# O tijolo deste modo é um retângulo 3D liso, na cor do corpo do tijolo do jogo (sem a
+	# almofada branca por cima nem os pinos redondos): o mesmo de perto e de longe, com luz e
+	# sombra de verdade (material próprio) e as faces sombreadas na própria peça.
 	var holder := Node3D.new()
 	Robots.brick(view, holder, -1, p_color, false, "")
-	var material: Material = null
+	var body: Color = p_color
 	for child in holder.get_children():
-		if child is MeshInstance3D and material == null:
-			material = (child as MeshInstance3D).material_override
+		if child is MeshInstance3D:
+			var arrays: Array = (child as MeshInstance3D).mesh.surface_get_arrays(0)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var cols = arrays[Mesh.ARRAY_COLOR]
+			if cols != null and (cols as PackedColorArray).size() == verts.size() and verts.size() > 0:
+				var low := 0
+				for i in verts.size():
+					if verts[i].y < verts[low].y:
+						low = i
+				body = (cols as PackedColorArray)[low]
+			break
 	holder.free()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	# A textura de pedra (tools/compose_brick_texture.py): grão, lascas e o chanfro desenhado.
+	mat.albedo_texture = load(TEXTURE_COLOR)
+	mat.roughness = 0.82
+	if bool(view.get("weak_device")):
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+	else:
+		mat.normal_enabled = true
+		mat.normal_texture = load(TEXTURE_NORMAL)
+		mat.normal_scale = 1.0
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var box: Mesh = _brick_box(body)
+	return [box, box, box, mat]
+
+## O tijolo liso: em cima a cor cheia, dos lados um pouco mais escura, por baixo escura; cada
+## face com a textura inteira (coordenadas 0..1) e tangentes para o relevo.
+static func _brick_box(body: Color) -> Mesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	BlockMesh.box(st, Vector3(-0.5, 0.0, -0.5), Vector3(0.5, 1.0, 0.5), p_color, true)
-	var box: Mesh = st.commit()
-	return [box, box, box, material]
+	var a := Vector3(-0.5, 0.0, -0.5)
+	var b := Vector3(0.5, 1.0, 0.5)
+	var p := [Vector3(a.x, a.y, a.z), Vector3(b.x, a.y, a.z), Vector3(b.x, a.y, b.z), Vector3(a.x, a.y, b.z),
+		Vector3(a.x, b.y, a.z), Vector3(b.x, b.y, a.z), Vector3(b.x, b.y, b.z), Vector3(a.x, b.y, b.z)]
+	_face(st, [p[4], p[5], p[6], p[7]], Vector3.UP, body)
+	_face(st, [p[0], p[1], p[2], p[3]], Vector3.DOWN, body.darkened(0.45))
+	_face(st, [p[0], p[1], p[5], p[4]], Vector3.FORWARD, body.darkened(0.16))
+	_face(st, [p[3], p[2], p[6], p[7]], Vector3.BACK, body.darkened(0.16))
+	_face(st, [p[0], p[3], p[7], p[4]], Vector3.LEFT, body.darkened(0.24))
+	_face(st, [p[1], p[2], p[6], p[5]], Vector3.RIGHT, body.darkened(0.24))
+	st.generate_tangents()
+	return st.commit()
+
+static func _face(st: SurfaceTool, q: Array, n: Vector3, c: Color) -> void:
+	var uv := [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]
+	if (q[2] - q[0]).cross(q[1] - q[0]).dot(n) < 0.0:
+		q = [q[0], q[3], q[2], q[1]]
+		uv = [uv[0], uv[3], uv[2], uv[1]]
+	for i in [0, 1, 2, 0, 2, 3]:
+		st.set_color(c)
+		st.set_normal(n)
+		st.set_uv(uv[i])
+		st.add_vertex(q[i])
 
 ## O próprio tijolo do jogo simplificado pelo Godot (~¼ dos triângulos), se houver simplificador.
 static func _decimated(arrays: Array, level: int) -> Mesh:
