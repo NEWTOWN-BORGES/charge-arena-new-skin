@@ -10,7 +10,8 @@ extends Node3D
 const Config = preload("res://scripts/castle_siege/siege_config.gd")
 const Fortress = preload("res://scripts/castle_siege/fortress.gd")
 const SiegeMap = preload("res://scripts/castle_siege/siege_map.gd")
-const MAPS := {"arena": SiegeMap}
+const SiegeIslands = preload("res://scripts/castle_siege/siege_islands.gd")
+const MAPS := {"arena": SiegeMap, "ilhas": SiegeIslands}
 const StaticWorld = preload("res://scripts/castle_siege/static_world.gd")
 const FpsPlayer = preload("res://scripts/castle_siege/fps_player.gd")
 const SiegeControls = preload("res://scripts/castle_siege/siege_controls.gd")
@@ -159,8 +160,11 @@ func _build() -> void:
 	add_child(gfx)
 	gfx.setup_siege([], null)
 	if weak_device:
-		gfx.quality_level = 0
-		gfx.fx.quality = 0
+		# Nos telemóveis fracos os efeitos das abilidades e das ultimates veem-se todos (a
+		# qualidade "leve" escondia discos e brilhos importantes); poupa-se nas luzes deles,
+		# nas sombras e na resolução.
+		gfx.lamps = false
+		gfx.effect_limit = 120
 	combat = SiegeCombat.new()
 	combat.setup(self, gfx, audio)
 	add_child(combat)
@@ -386,7 +390,7 @@ func _spawn_robot(e: Dictionary):
 	r.add_child(r.weapon)
 	combat.robots.append(r)
 	robots.append(r)
-	r.collision_mask = 1 | Config.barrier_bit(1 - team)   # a barreira do castelo inimigo trava
+	r.collision_mask = 1 | Config.GUARD_BIT | Config.barrier_bit(1 - team)   # a barreira do castelo inimigo trava (e a guarda das beiras)
 	var blue: bool = team == Config.TEAM_BLUE
 	r.spawn_at(Fortress.spawn_point(Vector3(-castle_x() if blue else castle_x(), 0, 0), 1.0 if blue else -1.0, int(e.slot)), -PI * 0.5 if blue else PI * 0.5)
 	r.stepped.connect(fx.step_dust)
@@ -483,6 +487,8 @@ func _setup_environment() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("aab4cc")
 	env.ambient_light_energy = 0.75
+	if map != null and bool(map.get_script_constant_map().get("SKY", false)):
+		map.environment(env, sky_mat)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)

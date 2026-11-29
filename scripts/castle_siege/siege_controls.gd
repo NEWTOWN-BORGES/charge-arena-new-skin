@@ -76,6 +76,7 @@ var _aim_finger := -1
 var editing: bool = false         # a mudar os botões de sítio e de tamanho
 var feed: bool = true             # false: os controlos só se desenham (um bot joga por quem joga)
 var auto_fire: bool = false       # opção: dispara sozinho com a mira num inimigo
+var fire_ads: bool = true          # opção: MIRAR AO DISPARAR (disparar e mirar ao mesmo tempo)
 var _hitmark := 0.0               # a marca de acerto na mira (1 → 0)
 var _hit_crit := false
 var _hit_robot := false
@@ -93,6 +94,7 @@ var _edit_hits: Array = []
 func setup(p_player) -> void:
 	player = p_player
 	auto_fire = bool(load_options().get("auto_fire", false))
+	fire_ads = bool(load_options().get("fire_ads", true))
 	if player.weapon != null:
 		player.weapon.auto_fire = auto_fire
 		player.weapon.hit.connect(func(kind: String, crit: bool, _killed: bool) -> void:
@@ -251,6 +253,7 @@ func _press(id: String) -> void:
 	match id:
 		"fire":
 			player.intent.fire_held = true
+			player.fire_aim = fire_ads   # dispara e mira ao mesmo tempo
 		"ability0", "ability1", "ultimate":
 			_begin_aim(id)
 		"shop":
@@ -278,6 +281,7 @@ func _release(id: String) -> void:
 		player.intent.jump_held = false
 	elif id == "fire":
 		player.intent.fire_held = false
+		player.fire_aim = false
 	elif id == _aim_button:
 		_finish_aim()
 
@@ -470,7 +474,7 @@ static func save_layout(data: Dictionary) -> void:
 ## As opções do modo (por agora: o tiro automático).
 static func load_options() -> Dictionary:
 	var cfg := ConfigFile.new()
-	var out: Dictionary = {"auto_fire": false, "map": "arena"}
+	var out: Dictionary = {"auto_fire": false, "fire_ads": true, "map": "arena"}
 	if cfg.load(LAYOUT_PATH) == OK:
 		for key in out:
 			if cfg.has_section_key("opcoes", key):

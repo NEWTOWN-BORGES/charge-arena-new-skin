@@ -25,8 +25,9 @@ var slot: int = 0                 # o lugar que a próxima abilidade escolhida o
 var focus: String = "blast"       # a abilidade de que se lê a descrição
 var editor                        # o editor de botões, quando aberto
 var auto_fire: bool = false       # opção: TIRO AUTOMÁTICO
+var fire_ads: bool = true          # opção: MIRAR AO DISPARAR
 var map_id: String = "arena"      # o mapa onde se joga
-const MAPS := [["arena", "ARENA", "blocos e escadas"]]
+const MAPS := [["arena", "ARENA", "blocos e escadas"], ["ilhas", "ILHAS", "ilhas no céu"]]
 var panel: Control
 var _hits: Array = []
 var _font: Font
@@ -45,6 +46,7 @@ func _ready() -> void:
 	skins.unlock_all = skins.unlock_all or OS.has_feature("open_test")   # versão LAB: tudo desbloqueado
 	var options: Dictionary = SiegeControls.load_options()
 	auto_fire = bool(options.get("auto_fire", false))
+	fire_ads = bool(options.get("fire_ads", true))
 	map_id = String(options.get("map", "arena"))
 	if not MAPS.any(func(m): return m[0] == map_id):
 		map_id = "arena"
@@ -106,6 +108,9 @@ func _act(h: Dictionary) -> void:
 		"auto":
 			auto_fire = not auto_fire
 			SiegeControls.save_option("auto_fire", auto_fire)
+		"fire_ads":
+			fire_ads = not fire_ads
+			SiegeControls.save_option("fire_ads", fire_ads)
 		"map":
 			map_id = String(h.arg)
 			SiegeControls.save_option("map", map_id)
@@ -195,7 +200,8 @@ func _draw() -> void:
 	# Os botões de baixo.
 	_button(Rect2(Vector2(36, 640), Vector2(170, 56)), "VOLTAR", "back", Color(1, 1, 1, 0.85))
 	_button(Rect2(Vector2(226, 640), Vector2(230, 56)), "EDITAR BOTÕES", "edit", Color(1, 1, 1, 0.85))
-	_button(Rect2(Vector2(476, 640), Vector2(300, 56)), "TIRO AUTOMÁTICO: %s" % ("SIM" if auto_fire else "NÃO"), "auto", Color("4ade80") if auto_fire else Color(1, 1, 1, 0.6), 16)
+	_button(Rect2(Vector2(470, 640), Vector2(214, 56)), "TIRO AUTO: %s" % ("SIM" if auto_fire else "NÃO"), "auto", Color("4ade80") if auto_fire else Color(1, 1, 1, 0.6), 15)
+	_button(Rect2(Vector2(694, 640), Vector2(276, 56)), "MIRAR AO DISPARAR: %s" % ("SIM" if fire_ads else "NÃO"), "fire_ads", Color("4ade80") if fire_ads else Color(1, 1, 1, 0.6), 15)
 	_button(Rect2(Vector2(984, 630), Vector2(260, 70)), "JOGAR", "play", ACCENT, 28)
 	# O mapa onde se joga: três cartões (o escolhido acende).
 	_text(Vector2(744, 30), "MAPA", 13, ACCENT)

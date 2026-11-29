@@ -1,0 +1,714 @@
+"""Mapa ILHAS do Castle Siege: ilhas flutuantes no céu, em escala real (1 unidade = 1 metro,
+Y para cima, como no Godot), ao estilo do diorama do jogo (nature_parts.py: relva, terra, rocha
+em estratos a afunilar, árvores e pedregulhos ao estilo Ghibli, nuvens de cúmulo).
+
+    python3 tools/blender/siege_islands.py [pasta_dos_renders]
+
+Escreve art/worlds/siege_ilhas.glb (as malhas por material e, à parte, a colisão em objetos
+"-colonly", que o Godot transforma em corpos estáticos) e, com uma pasta, renders de
+pré-visualização (Cycles).
+
+O mapa (azul em -X, vermelho em +X, tudo espelhado): duas ilhas-base onde assentam os castelos
+de tijolos; uma ilha central com uma mesa alta a que se sobe por rampas; e três caminhos de
+pontes e rampas — em cima, um caminho alto até ao poleiro mais alto do mapa e outro mais baixo
+que se separam; ao meio, uma ilha intermédia; em baixo, um caminho alto e outro baixo que se
+voltam a juntar antes do meio — com pontes em diagonal entre os caminhos. Em cada ilha há
+pedregulhos, árvores, muros de pedra e caixotes para se esconder. As pontes têm guardas (não se
+cai delas por engano); das ilhas cai-se.
+"""
+import math
+import random
+import sys
+from pathlib import Path
+
+DETAIL = 0.5   # nature_parts lê isto (__main__.DETAIL): árvores e pedras mais leves para o telemóvel
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bpy  # noqa: E402
+import bmesh  # noqa: E402
+from mathutils import Matrix, Vector, noise  # noqa: E402
+
+import nature_parts as nat  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+OUTPUT = ROOT / "art" / "worlds" / "siege_ilhas.glb"
+COLORS = {
+    "turf": "6fbf5a", "grass": "86cf63", "earth": "8a5a3b", "rock": "8d8f99", "rock2": "6b6d78",
+    "dark": "4a3a2e", "leaf": "3f9b57", "leaf2": "5cb85c", "shell": "7c8088", "trim": "b8bcc4",
+    "label": "cfe7a8", "wood": "b07a45", "wood_dark": "6e4a2b", "stone": "c9c2b3", "stone_dark": "9c9484",
+    "crate": "c49a5a", "cloud": "f4f6fb", "path": "d9c8a0",
+}
+
+
+def hex_rgb(value):
+    return tuple(int(value[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
+
+
+class Collector:
+    """Junta as peças por papel (material): uma malha por material no fim."""
+
+    def __init__(self):
+        self.meshes = {}
+        self.collision = []        # bmesh de colisão (já no sítio)
+
+    def add(self, role, bm, matrix):
+        bmesh.ops.transform(bm, matrix=matrix, verts=bm.verts)
+        target = self.meshes.setdefault(role, bmesh.new())
+        tmp = bpy.data.meshes.new("tmp")
+        bm.to_mesh(tmp)
+        target.from_mesh(tmp)
+        bpy.data.meshes.remove(tmp)
+        bm.free()
+
+    def solid(self, bm):
+        self.collision.append(bm)
+
+
+class Bounds:
+    """Uma peça vista à parte: guarda a caixa do que lá se põe (para a colisão) e passa ao mapa."""
+
+    def __init__(self, target, offset):
+        self.target = target
+        self.offset = offset
+        self.lo = Vector((1e9, 1e9, 1e9))
+        self.hi = Vector((-1e9, -1e9, -1e9))
+
+    def add(self, role, bm, matrix):
+        bmesh.ops.transform(bm, matrix=Matrix.Translation(self.offset) @ matrix, verts=bm.verts)
+        for v in bm.verts:
+            self.lo = Vector(map(min, self.lo, v.co))
+            self.hi = Vector(map(max, self.hi, v.co))
+        self.target.add(role, bm, Matrix.Identity(4))
+
+
+# ---------------------------------------------------------------- peças
+
+def box_bm(center, size, basis=None):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    m = Matrix.Diagonal((size[0], size[1], size[2], 1.0))
+    if basis is not None:
+        m = basis.to_4x4() @ m
+    bmesh.ops.transform(bm, matrix=Matrix.Translation(Vector(center)) @ m, verts=bm.verts)
+    if m.determinant() < 0.0:
+        # Uma base "esquerda" vira as faces do avesso: no Godot não se viam de fora e a
+        # colisão (de um só lado) não travava.
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    return bm
+
+
+def outline(cx, cz, rx, rz, seed, n=44, wobble=0.07):
+    off = Vector((seed * 1.7, seed * 0.3, seed * 2.1))
+    pts = []
+    for i in range(n):
+        t = math.tau * i / n
+        k = 1.0 + wobble * noise.noise(Vector((math.cos(t) * 1.4, math.sin(t) * 1.4, 0.5)) + off)
+        pts.append((cx + math.cos(t) * rx * k, cz + math.sin(t) * rz * k))
+    return pts
+
+
+def island(c, cx, cz, y, rx, rz, seed, depth=None):
+    """Ilha flutuante de topo plano (a altura y) com bordo irregular, uma faixa de terra por baixo
+    da relva e a rocha em estratos a afunilar até à ponta. A colisão é o topo (uma laje)."""
+    pts = outline(cx, cz, rx, rz, seed)
+    n = len(pts)
+    depth = depth if depth is not None else (rx + rz) * 0.85
+    # Relva (topo plano).
+    bm = bmesh.new()
+    centre = bm.verts.new((cx, y, cz))
+    ring = [bm.verts.new((px, y, pz)) for px, pz in pts]
+    for i in range(n):
+        bm.faces.new((centre, ring[(i + 1) % n], ring[i]))
+    c.add("turf", bm, Matrix.Identity(4))
+    # Terra e rocha: anéis a encolher e a descer até à ponta.
+    off = Vector((seed * 0.9, 1.3, seed * 0.4))
+    profile = [(1.0, 0.0), (1.02, -0.45), (0.95, -1.1), (0.84, -0.3), (0.7, -0.5), (0.54, -0.65), (0.38, -0.8), (0.22, -0.92), (0.08, -0.99), (0.0, -1.0)]
+    rows = []
+    for j, (scale, d) in enumerate(profile):
+        yy = y + (d if j < 3 else d * depth)
+        row = []
+        for i, (px, pz) in enumerate(pts):
+            t = math.tau * i / n
+            wob = 1.0 + (0.14 * noise.noise(Vector((math.cos(t) * 2.2, yy * 0.15, math.sin(t) * 2.2)) + off) if j > 2 else 0.0)
+            row.append((cx + (px - cx) * scale * wob, yy, cz + (pz - cz) * scale * wob))
+        rows.append(row)
+    for j in range(len(rows) - 1):
+        bm = bmesh.new()
+        top = [bm.verts.new(v) for v in rows[j]]
+        bottom = [bm.verts.new(v) for v in rows[j + 1]]
+        for i in range(n):
+            bm.faces.new((top[i], top[(i + 1) % n], bottom[(i + 1) % n], bottom[i]))
+        c.add("earth" if j < 2 else ("rock" if j % 2 == 0 else "rock2"), bm, Matrix.Identity(4))
+    # Colisão: a laje do topo (0,8 m de grosso).
+    bm = bmesh.new()
+    up = [bm.verts.new((px, y, pz)) for px, pz in pts]
+    down = [bm.verts.new((px, y - 0.8, pz)) for px, pz in pts]
+    bm.faces.new(up[::-1])
+    bm.faces.new(down)
+    for i in range(n):
+        bm.faces.new((up[i], up[(i + 1) % n], down[(i + 1) % n], down[i]))
+    c.solid(bm)
+    return pts
+
+
+def mesa(c, cx, cz, y0, y1, r, seed):
+    """Uma mesa de rocha (um planalto alto) em cima de uma ilha, com a relva no topo."""
+    pts = outline(cx, cz, r, r, seed, n=28, wobble=0.05)
+    n = len(pts)
+    bm = bmesh.new()
+    centre = bm.verts.new((cx, y1, cz))
+    ring = [bm.verts.new((px, y1, pz)) for px, pz in pts]
+    for i in range(n):
+        bm.faces.new((centre, ring[(i + 1) % n], ring[i]))
+    c.add("turf", bm, Matrix.Identity(4))
+    bm = bmesh.new()
+    top = [bm.verts.new((px, y1, pz)) for px, pz in pts]
+    bottom = [bm.verts.new((cx + (px - cx) * 1.08, y0, cz + (pz - cz) * 1.08)) for px, pz in pts]
+    for i in range(n):
+        bm.faces.new((top[i], top[(i + 1) % n], bottom[(i + 1) % n], bottom[i]))
+    c.add("rock", bm, Matrix.Identity(4))
+    bm = bmesh.new()
+    up = [bm.verts.new((px, y1, pz)) for px, pz in pts]
+    down = [bm.verts.new((cx + (px - cx) * 1.08, y0 - 0.2, cz + (pz - cz) * 1.08)) for px, pz in pts]
+    bm.faces.new(up[::-1])
+    bm.faces.new(down)
+    for i in range(n):
+        bm.faces.new((up[i], up[(i + 1) % n], down[(i + 1) % n], down[i]))
+    c.solid(bm)
+
+
+def frame_from(a, b):
+    d = (b - a)
+    f = d.normalized()
+    side = f.cross(Vector((0, 1, 0)))
+    if side.length < 1e-4:
+        side = Vector((1, 0, 0))
+    side.normalize()
+    up = side.cross(f).normalized()
+    return f, side, up, d.length
+
+
+def bridge(c, a, b, width=4.4, rails=True):
+    """Ponte (ou rampa, se as pontas estão a alturas diferentes) de tábuas, com guardas."""
+    a = Vector(a)
+    b = Vector(b)
+    f, side, up, length = frame_from(a, b)
+    basis = Matrix((side, up, f)).transposed()
+    mid = (a + b) * 0.5
+    deck = box_bm(mid - up * 0.18, (width, 0.36, length + 0.6), basis)
+    c.solid(box_bm(mid - up * 0.18, (width, 0.36, length + 0.6), basis))
+    c.add("wood_dark", deck, Matrix.Identity(4))
+    # As tábuas por cima (alternadas), para se ver que é uma ponte.
+    count = max(2, int(length / 0.7))
+    for k in range(count):
+        t = (k + 0.5) / count
+        at = a + (b - a) * t + up * 0.02
+        c.add("wood" if k % 2 == 0 else "path", box_bm(at, (width * 0.96, 0.06, length / count * 0.86), basis), Matrix.Identity(4))
+    if rails:
+        for s in (-1, 1):
+            edge = side * (width * 0.5 - 0.08) * s
+            posts = max(2, int(length / 2.2) + 1)
+            for k in range(posts):
+                at = a + (b - a) * (k / (posts - 1)) + edge + up * 0.5
+                c.add("wood_dark", box_bm(at, (0.16, 1.0, 0.16), basis), Matrix.Identity(4))
+            rail_mid = mid + edge + up * 1.0
+            c.add("wood", box_bm(rail_mid, (0.12, 0.12, length), basis), Matrix.Identity(4))
+            c.solid(box_bm(mid + edge + up * 0.55, (0.2, 1.1, length), basis))
+
+
+def wall(c, a, b, height=1.2, thick=0.8):
+    """Muro de pedra (baixo: 1,2 m, para se agachar atrás; alto: 2,6 m)."""
+    a = Vector(a)
+    b = Vector(b)
+    f, side, up, length = frame_from(a, Vector((b.x, a.y, b.z)))
+    basis = Matrix((side, Vector((0, 1, 0)), f)).transposed()
+    mid = (a + Vector((b.x, a.y, b.z))) * 0.5 + Vector((0, height * 0.5, 0))
+    c.add("stone", box_bm(mid, (thick, height, length), basis), Matrix.Identity(4))
+    c.add("stone_dark", box_bm(mid + Vector((0, height * 0.5 + 0.06, 0)), (thick + 0.12, 0.12, length + 0.12), basis), Matrix.Identity(4))
+    c.solid(box_bm(mid, (thick, height, length), basis))
+
+
+def crate(c, at, size=1.2, yaw=0.0):
+    at = Vector(at) + Vector((0, size * 0.5, 0))
+    basis = Matrix.Rotation(yaw, 3, 'Y')
+    c.add("crate", box_bm(at, (size, size, size), basis), Matrix.Identity(4))
+    for s in (-1, 1):
+        c.add("wood_dark", box_bm(at + basis @ Vector((0, 0, s * size * 0.5)), (size * 1.02, size * 0.16, 0.04), basis), Matrix.Identity(4))
+    c.solid(box_bm(at, (size, size, size), basis))
+
+
+def rock(c, at, size, seed):
+    b = Bounds(c, Vector(at))
+    nat.boulder(b, seed, size)
+    lo, hi = b.lo, b.hi
+    centre = (lo + hi) * 0.5
+    c.solid(box_bm(centre, ((hi.x - lo.x) * 0.8, (hi.y - lo.y) * 0.9, (hi.z - lo.z) * 0.8)))
+
+
+def tree(c, at, size, seed, kind="broadleaf"):
+    b = Bounds(c, Vector(at))
+    (nat.broadleaf if kind == "broadleaf" else nat.conifer)(b, seed, size)
+    c.solid(box_bm(Vector(at) + Vector((0, 1.6, 0)), (0.7, 3.2, 0.7)))
+
+
+def cloud(c, at, size, seed):
+    b = Bounds(c, Vector(at))
+    nat.cumulus(b, seed, size)
+
+
+# ---------------------------------------------------------------- o mapa
+
+# Ilhas do lado azul [x, z, altura do chão, raio x, raio z]; o lado vermelho é o espelho em X.
+SIDE = {
+    "base": (-62.0, 0.0, 0.0, 18.0, 16.5),
+    "meio": (-32.0, 0.0, 1.5, 8.0, 7.5),
+    "norte": (-39.0, -22.0, 0.0, 9.0, 7.5),
+    "norte_alto": (-19.0, -29.0, 2.5, 7.5, 6.5),
+    "norte_baixo": (-20.0, -13.0, -2.0, 6.5, 5.5),
+    "sul": (-39.0, 22.0, 0.0, 9.0, 7.5),
+    "sul_alto": (-19.0, 29.0, 2.5, 7.5, 6.5),
+    "sul_baixo": (-20.0, 13.0, -2.0, 6.5, 5.5),
+}
+# As do meio (não se espelham).
+MIDDLE = {
+    "centro": (0.0, 0.0, 0.0, 14.0, 11.0),
+    "poleiro": (0.0, -30.0, 4.5, 6.5, 6.0),
+    "sul_centro": (0.0, 29.0, 0.5, 7.0, 6.0),
+}
+# Pontes (as do lado azul espelham-se; "~" = a do outro lado).
+SIDE_LINKS = [
+    ("base", "meio"), ("meio", "centro"), ("base", "norte"), ("base", "sul"), ("norte", "meio"), ("sul", "meio"),
+    ("norte", "norte_alto"), ("norte_alto", "poleiro"), ("norte", "norte_baixo"), ("norte_baixo", "centro"),
+    ("sul", "sul_alto"), ("sul_alto", "sul_centro"), ("sul", "sul_baixo"), ("sul_baixo", "centro"),
+    ("sul_baixo", "sul_centro"),
+]
+MIDDLE_LINKS = [("poleiro", "centro"), ("sul_centro", "centro")]
+BRIDGE_WIDTH = 4.4
+RIM_HEIGHT = 0.6        # o rebordo de pedra à volta de cada ilha (vê-se: dali não se passa)
+GUARD_HEIGHT = 3.0      # a guarda invisível: trava os robôs (não os tiros) para ninguém cair
+
+
+def all_islands():
+    out = {}
+    for name, (x, z, y, rx, rz) in SIDE.items():
+        out[name] = (x, z, y, rx, rz)
+        out[name + "~"] = (-x, z, y, rx, rz)
+    out.update(MIDDLE)
+    return out
+
+
+def all_links():
+    out = []
+    for a, b in SIDE_LINKS:
+        out.append((a, b))
+        out.append((a + "~", b if b in MIDDLE else b + "~"))
+    out.extend(MIDDLE_LINKS)
+    return out
+
+
+def seed_of(name):
+    return 10 + sum(ord(ch) * (k + 1) for k, ch in enumerate(name)) % 977
+
+
+def ray_exit(pts, origin, direction):
+    """Onde o raio (2D) que sai de dentro do contorno o atravessa."""
+    best = None
+    ox, oz = origin
+    dx, dz = direction
+    n = len(pts)
+    for i in range(n):
+        ax, az = pts[i]
+        bx, bz = pts[(i + 1) % n]
+        ex, ez = bx - ax, bz - az
+        den = dx * ez - dz * ex
+        if abs(den) < 1e-9:
+            continue
+        t = ((ax - ox) * ez - (az - oz) * ex) / den
+        u = ((ax - ox) * dz - (az - oz) * dx) / den
+        if t > 0 and 0 <= u <= 1 and (best is None or t < best):
+            best = t
+    return best
+
+
+class Layout:
+    def __init__(self):
+        self.islands = all_islands()
+        self.outlines = {k: outline(v[0], v[1], v[3], v[4], seed_of(k)) for k, v in self.islands.items()}
+        self.bridges = []        # (a3, b3, ilha a, ilha b)
+        self.mouths = {k: [] for k in self.islands}   # [(ponto 2D da boca, direção para fora)]
+        for a, b in all_links():
+            xa, za, ya = self.islands[a][:3]
+            xb, zb, yb = self.islands[b][:3]
+            d = Vector((xb - xa, zb - za))
+            dist = d.length
+            d.normalize()
+            ta = ray_exit(self.outlines[a], (xa, za), (d.x, d.y))
+            tb = ray_exit(self.outlines[b], (xb, zb), (-d.x, -d.y))
+            pa = Vector((xa, za)) + d * (ta - 0.5)
+            pb = Vector((xb, zb)) - d * (tb - 0.5)
+            self.bridges.append((Vector((pa.x, ya, pa.y)), Vector((pb.x, yb, pb.y)), a, b))
+            self.mouths[a].append((Vector((xa, za)) + d * ta, d))
+            self.mouths[b].append((Vector((xb, zb)) - d * tb, -d))
+            gap = dist - ta - tb
+            slope = math.degrees(math.atan2(abs(yb - ya), max(gap, 0.01)))
+            flag = "  <-- ÍNGREME" if slope > 28 else ("  <-- CURTA" if gap < 2.5 else "")
+            print("ponte %-14s -> %-14s vão %5.1f m  sobe %4.1f m  %4.1f°%s" % (a, b, gap, yb - ya, slope, flag))
+
+    def check(self, extra=()):
+        """Ilhas (e pilares) sem ponte entre si não se podem tocar."""
+        linked = {frozenset((a, b)) for a, b in all_links()}
+        names = list(self.islands)
+        shapes = [(k, self.outlines[k]) for k in names] + list(extra)
+        # As pontes também (as duas beiras), menos com as ilhas que ligam.
+        for a3, b3, ia, ib in self.bridges:
+            f = Vector((b3.x - a3.x, b3.z - a3.z)).normalized()
+            side = Vector((-f.y, f.x)) * (BRIDGE_WIDTH * 0.5)
+            pts = []
+            for k in range(13):
+                t = 0.1 + 0.8 * k / 12
+                m = Vector((a3.x, a3.z)).lerp(Vector((b3.x, b3.z)), t)
+                pts += [(m + side).to_tuple(), (m - side).to_tuple()]
+            name = "ponte %s-%s" % (ia, ib)
+            linked |= {frozenset((name, ia)), frozenset((name, ib))}
+            shapes.append((name, pts))
+        for i in range(len(shapes)):
+            for j in range(i + 1, len(shapes)):
+                a, pa = shapes[i]
+                b, pb = shapes[j]
+                if frozenset((a, b)) in linked or (a.startswith("ponte") and b.startswith("ponte")):
+                    continue
+                gap = min(math.hypot(p[0] - q[0], p[1] - q[1]) for p in pa[::2] for q in pb[::2])
+                if gap < 2.0:
+                    print("PERTO: %s / %s a %.1f m" % (a, b, gap))
+
+
+def rim_and_guard(c, guard, pts, y, mouths, cx, cz):
+    """O rebordo de pedra (vê-se) e a guarda invisível (trava) à volta da ilha, com as bocas
+    das pontes abertas."""
+    n = len(pts)
+    half = BRIDGE_WIDTH * 0.5 + 0.35
+
+    def in_mouth(px, pz):
+        for m, d in mouths:
+            rel = Vector((px - m.x, pz - m.y))
+            along = rel.dot(d)
+            side = abs(rel.x * d.y - rel.y * d.x)
+            if side < half and -3.0 < along < 2.0:
+                return True
+        return False
+
+    open_v = [in_mouth(*pts[i]) for i in range(n)]
+    heights = []
+    for i in range(n):
+        if open_v[i]:
+            heights.append(0.0)
+        elif open_v[i - 1] or open_v[(i + 1) % n]:
+            heights.append(RIM_HEIGHT * 0.5)
+        else:
+            heights.append(RIM_HEIGHT * (1.0 + 0.25 * noise.noise(Vector((pts[i][0] * 0.4, y, pts[i][1] * 0.4)))))
+    # O rebordo: uma tira com o lado de dentro inclinado e o topo arredondado por cima da beira.
+    bm = bmesh.new()
+    rows = []
+    for i, (px, pz) in enumerate(pts):
+        r = math.hypot(px - cx, pz - cz)
+        k_in = max(0.0, 1.0 - 0.9 / max(r, 1.0))
+        k_mid = max(0.0, 1.0 - 0.45 / max(r, 1.0))
+        h = heights[i]
+        rows.append([
+            bm.verts.new((cx + (px - cx) * k_in, y + 0.02, cz + (pz - cz) * k_in)),
+            bm.verts.new((cx + (px - cx) * k_mid, y + h, cz + (pz - cz) * k_mid)),
+            bm.verts.new((px, y + h * 0.85, pz)),
+            bm.verts.new((cx + (px - cx) * 1.03, y - 0.35, cz + (pz - cz) * 1.03)),
+        ])
+    for i in range(n):
+        a = rows[i]
+        b = rows[(i + 1) % n]
+        for k in range(3):
+            if heights[i] <= 0.0 and heights[(i + 1) % n] <= 0.0:
+                continue
+            bm.faces.new((a[k], b[k], b[k + 1], a[k + 1]))
+    c.add("rock2", bm, Matrix.Identity(4))
+    # A guarda: caixas ao longo da beira de dentro do rebordo, menos nas bocas das pontes.
+    for i in range(n):
+        j = (i + 1) % n
+        if open_v[i] and open_v[j]:
+            continue
+        (ax, az), (bx, bz) = pts[i], pts[j]
+        ra = math.hypot(ax - cx, az - cz)
+        rb = math.hypot(bx - cx, bz - cz)
+        ka = 1.0 - 0.9 / max(ra, 1.0)
+        kb = 1.0 - 0.9 / max(rb, 1.0)
+        a = Vector((cx + (ax - cx) * ka, 0, cz + (az - cz) * ka))
+        b = Vector((cx + (bx - cx) * kb, 0, cz + (bz - cz) * kb))
+        mid = (a + b) * 0.5 + Vector((0, y + GUARD_HEIGHT * 0.5 - 0.3, 0))
+        f = (b - a)
+        length = f.length + 0.3
+        f.normalize()
+        side = f.cross(Vector((0, 1, 0)))
+        basis = Matrix((side, Vector((0, 1, 0)), f)).transposed()
+        guard.append(box_bm(mid, (0.4, GUARD_HEIGHT + 0.6, length), basis))
+
+
+def bridge_guard(guard, a, b, width):
+    f, side, up, length = frame_from(a, b)
+    basis = Matrix((side, up, f)).transposed()
+    mid = (a + b) * 0.5
+    for s in (-1, 1):
+        at = mid + side * (width * 0.5 - 0.05) * s + up * (GUARD_HEIGHT * 0.5)
+        guard.append(box_bm(at, (0.3, GUARD_HEIGHT, length + 3.0), basis))
+
+
+def spire(c, x, z, y0, y1, r, seed):
+    """Pilar de rocha a flutuar entre os caminhos (tapa a vista de longe), com relva e árvore em
+    cima. Tem colisão (os tiros param nele)."""
+    off = Vector((seed * 0.7, 0.2, seed * 1.3))
+    sides = 16
+    levels = 9
+    rings = []
+    for j in range(levels + 1):
+        t = j / levels
+        yy = y0 + (y1 - y0) * t
+        rr = r * (0.22 + 0.78 * t ** 0.65)   # como as ilhas: largo em cima, em bico em baixo
+        ring = []
+        for i in range(sides):
+            a = math.tau * i / sides
+            k = 1.0 + 0.18 * noise.noise(Vector((math.cos(a) * 1.6, yy * 0.12, math.sin(a) * 1.6)) + off)
+            ring.append((x + math.cos(a) * rr * k, yy, z + math.sin(a) * rr * k))
+        rings.append(ring)
+    for j in range(levels):
+        bm = bmesh.new()
+        lo = [bm.verts.new(v) for v in rings[j]]
+        hi = [bm.verts.new(v) for v in rings[j + 1]]
+        for i in range(sides):
+            bm.faces.new((lo[i], hi[i], hi[(i + 1) % sides], lo[(i + 1) % sides]))
+        c.add("rock" if j % 3 else "rock2", bm, Matrix.Identity(4))
+    bm = bmesh.new()
+    top = [bm.verts.new(v) for v in rings[-1]]
+    centre = bm.verts.new((x, y1 + 0.1, z))
+    for i in range(sides):
+        bm.faces.new((centre, top[(i + 1) % sides], top[i]))
+    c.add("turf", bm, Matrix.Identity(4))
+    bm = bmesh.new()
+    bottom = [bm.verts.new(v) for v in rings[0]]
+    tip = bm.verts.new((x, y0 - r * 1.2, z))
+    for i in range(sides):
+        bm.faces.new((tip, bottom[i], bottom[(i + 1) % sides]))
+    c.add("rock2", bm, Matrix.Identity(4))
+    c.solid(box_bm((x, (y0 + y1) * 0.5, z), (r * 1.4, y1 - y0, r * 1.4)))
+    b = Bounds(c, Vector((x, y1, z)))
+    nat.conifer(b, seed, 2.6)
+    return outline(x, z, r * 1.05, r * 1.05, seed, n=16, wobble=0.0)
+
+
+def ruin(c, a, b, heights, thick=0.9):
+    """Muro em ruína: troços de alturas diferentes (o mais alto tapa um robô de pé)."""
+    a = Vector(a)
+    b = Vector(b)
+    n = len(heights)
+    for k, h in enumerate(heights):
+        if h <= 0.0:
+            continue
+        p0 = a + (b - a) * (k / n)
+        p1 = a + (b - a) * ((k + 1) / n)
+        wall(c, p0, p1, h, thick)
+
+
+def build(c, guard):
+    lay = Layout()
+    for name, (x, z, y, rx, rz) in lay.islands.items():
+        island(c, x, z, y, rx, rz, seed_of(name))
+        rim_and_guard(c, guard, lay.outlines[name], y, lay.mouths[name], x, z)
+    for a, b, _, _ in lay.bridges:
+        bridge(c, a, b, BRIDGE_WIDTH)
+        bridge_guard(guard, a, b, BRIDGE_WIDTH)
+    # A mesa ao meio (4 m), com uma rampa de cada lado.
+    mesa(c, 0.0, 0.0, 0.0, 4.0, 5.5, 91)
+    for s in (-1, 1):
+        ra = Vector((-12.6 * s, 0.0, 0.0))
+        rb = Vector((-4.6 * s, 4.0, 0.0))
+        bridge(c, ra, rb, 3.6)
+        bridge_guard(guard, ra, rb, 3.6)
+    # Pilares de rocha entre os caminhos: tapam a vista de um caminho para o outro.
+    pillars = []
+    for k, (x, z, y0, y1, r) in enumerate([
+        (-8.0, -14.5, -10.0, 13.0, 2.6), (-8.0, 14.5, -10.0, 12.0, 2.6),
+        (-55.0, -23.0, -12.0, 11.0, 2.8), (-55.0, 23.0, -12.0, 11.5, 2.8),
+    ]):
+        for side in (1, -1):
+            pts = spire(c, x * side, z, y0, y1, r, 500 + 2 * k + (side > 0))
+            pillars.append(("pilar%d%s" % (k, "" if side > 0 else "~"), pts))
+    lay.check(pillars)
+    # Cobertura e o que tapa a vista em cada ilha (lado azul; espelhado).
+    for side in (1, -1):
+        def P(x, y, z):
+            return (x * side, y, z)
+        # Base: muretes e caixotes à frente do castelo.
+        wall(c, P(-48.0, 0.0, -6.5), P(-48.0, 0.0, -2.5), 1.2)
+        wall(c, P(-48.0, 0.0, 2.5), P(-48.0, 0.0, 6.5), 1.2)
+        crate(c, P(-50.0, 0.0, -11.0), 1.3, 0.3)
+        crate(c, P(-50.0, 0.0, 11.0), 1.3, -0.3)
+        rock(c, P(-47.0, 0.0, -11.5), 1.6, 200 + side)
+        rock(c, P(-47.0, 0.0, 11.5), 1.6, 210 + side)
+        # Ilha do meio: uma ruína alta atravessada no caminho (da base não se vê o centro).
+        ruin(c, P(-31.0, 1.5, -4.2), P(-31.0, 1.5, 4.2), [2.2, 3.4, 0.0, 0.0, 3.4, 2.6])
+        crate(c, P(-35.0, 1.5, 4.5), 1.2)
+        crate(c, P(-27.5, 1.5, -4.5), 1.2, 0.6)
+        # Norte: árvore grande e pedra alta; norte alto: rochedo e muro; norte baixo: ruína.
+        tree(c, P(-41.0, 0.0, -24.5), 3.2, 230 + side)
+        rock(c, P(-36.0, 0.0, -19.0), 2.6, 231 + side)
+        wall(c, P(-43.0, 0.0, -18.0), P(-40.0, 0.0, -17.0), 1.2)
+        rock(c, P(-20.5, 2.5, -27.5), 3.0, 232 + side)
+        tree(c, P(-16.0, 2.5, -32.0), 2.8, 233 + side, "conifer")
+        wall(c, P(-22.5, 2.5, -31.5), P(-22.0, 2.5, -26.0), 1.2)
+        ruin(c, P(-22.0, -2.0, -12.0), P(-18.0, -2.0, -15.5), [2.8, 0.0, 3.2])
+        crate(c, P(-17.5, -2.0, -11.0), 1.2, 0.4)
+        # Sul (espelho do norte com outra cobertura).
+        tree(c, P(-41.0, 0.0, 24.5), 3.2, 240 + side, "conifer")
+        rock(c, P(-36.0, 0.0, 19.0), 2.6, 241 + side)
+        wall(c, P(-43.0, 0.0, 18.0), P(-40.0, 0.0, 17.0), 1.2)
+        rock(c, P(-20.5, 2.5, 27.5), 3.0, 242 + side)
+        crate(c, P(-16.0, 2.5, 32.0), 1.3, 0.2)
+        wall(c, P(-22.5, 2.5, 31.5), P(-22.0, 2.5, 26.0), 2.6)
+        ruin(c, P(-22.0, -2.0, 12.0), P(-18.0, -2.0, 15.5), [3.2, 0.0, 2.8])
+        tree(c, P(-17.0, -2.0, 11.0), 2.4, 243 + side)
+        # Centro, à volta da mesa: muros em ruína nas diagonais.
+        ruin(c, P(-9.0, 0.0, -5.5), P(-6.0, 0.0, -8.5), [2.6, 3.2])
+        ruin(c, P(-9.0, 0.0, 5.5), P(-6.0, 0.0, 8.5), [3.2, 2.6])
+        crate(c, P(-10.5, 0.0, 3.0), 1.2, 0.5)
+        rock(c, P(-10.5, 0.0, -3.0), 1.5, 250 + side)
+    # O poleiro e a ilha do sul ao meio.
+    rock(c, (-2.5, 4.5, -32.0), 1.8, 260)
+    rock(c, (2.5, 4.5, -32.0), 1.8, 261)
+    tree(c, (0.0, 4.5, -33.5), 3.0, 262)
+    ruin(c, (-3.5, 0.5, 29.0), (3.5, 0.5, 29.0), [2.4, 3.2, 2.4])
+    tree(c, (-4.0, 0.5, 31.5), 2.6, 263, "conifer")
+    tree(c, (4.0, 0.5, 31.5), 2.6, 264, "conifer")
+    tree(c, (0.0, 4.0, 2.0), 2.4, 265)
+    # Nuvens por baixo e à volta (só se veem).
+    rng = random.Random(7)
+    for k in range(16):
+        x = rng.uniform(-85, 85)
+        z = rng.choice([-1, 1]) * rng.uniform(34, 58) if k % 2 == 0 else rng.uniform(-45, 45)
+        y = rng.uniform(-28, -14)
+        cloud(c, (x, y, z), rng.uniform(4.0, 7.5), 300 + k)
+    return lay
+
+
+# ---------------------------------------------------------------- cena, export e renders
+
+def clear():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+
+def material(role):
+    mat = bpy.data.materials.new(role)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    rgb = hex_rgb(COLORS.get(role, "aaaaaa"))
+    bsdf.inputs["Base Color"].default_value = (rgb[0] ** 2.2, rgb[1] ** 2.2, rgb[2] ** 2.2, 1.0)
+    bsdf.inputs["Roughness"].default_value = 0.85
+    return mat
+
+
+def make_objects(c, guard):
+    col = bpy.data.collections.new("Ilhas")
+    bpy.context.scene.collection.children.link(col)
+    for role, bm in c.meshes.items():
+        me = bpy.data.meshes.new(role)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
+        bm.to_mesh(me)
+        me.materials.append(material(role))
+        for poly in me.polygons:
+            poly.use_smooth = role in ("leaf", "leaf2", "cloud", "rock", "rock2", "shell", "trim")
+        obj = bpy.data.objects.new("ilhas_" + role, me)
+        col.objects.link(obj)
+    merged = bmesh.new()
+    for bm in c.collision:
+        tmp = bpy.data.meshes.new("tmp")
+        bm.to_mesh(tmp)
+        merged.from_mesh(tmp)
+        bpy.data.meshes.remove(tmp)
+    me = bpy.data.meshes.new("colisao")
+    merged.to_mesh(me)
+    obj = bpy.data.objects.new("colisao-colonly", me)
+    obj.hide_render = True
+    col.objects.link(obj)
+    # A guarda das beiras (outra camada no jogo: trava os robôs, não os tiros).
+    merged = bmesh.new()
+    for bm in guard:
+        tmp = bpy.data.meshes.new("tmp")
+        bm.to_mesh(tmp)
+        merged.from_mesh(tmp)
+        bpy.data.meshes.remove(tmp)
+    me = bpy.data.meshes.new("guarda")
+    merged.to_mesh(me)
+    obj = bpy.data.objects.new("guarda-colonly", me)
+    obj.hide_render = True
+    col.objects.link(obj)
+    return col
+
+
+def export(path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", export_yup=False,
+                              export_apply=True, export_materials="EXPORT")
+
+
+def look(cam, pos, target):
+    pos = Vector(pos)
+    f = (Vector(target) - pos).normalized()
+    right = f.cross(Vector((0, 1, 0))).normalized()
+    up = right.cross(f).normalized()
+    m = Matrix((right, up, -f)).transposed().to_4x4()
+    m.translation = pos
+    cam.matrix_world = m
+
+
+def render(folder, shots, samples=24):
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = samples
+    scene.cycles.use_denoising = True
+    scene.render.resolution_x = 1280
+    scene.render.resolution_y = 720
+    world = bpy.data.worlds.new("ceu")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.42, 0.62, 0.92, 1.0)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.9
+    scene.world = world
+    sun_data = bpy.data.lights.new("sol", "SUN")
+    sun_data.energy = 3.2
+    sun = bpy.data.objects.new("sol", sun_data)
+    scene.collection.objects.link(sun)
+    look(sun, (40, 80, 30), (0, 0, 0))
+    cam_data = bpy.data.cameras.new("camara")
+    cam_data.lens = 22
+    cam_data.clip_end = 600
+    cam = bpy.data.objects.new("camara", cam_data)
+    scene.collection.objects.link(cam)
+    scene.camera = cam
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, pos, target in shots:
+        look(cam, pos, target)
+        scene.render.filepath = str(folder / (name + ".png"))
+        bpy.ops.render.render(write_still=True)
+        print("render", scene.render.filepath)
+
+
+if __name__ == "__main__":
+    clear()
+    c = Collector()
+    guard = []
+    build(c, guard)
+    make_objects(c, guard)
+    export(OUTPUT)
+    tris = sum(len(o.data.polygons) for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("-colonly"))
+    print("exportado", OUTPUT, "faces", tris)
+    if len(sys.argv) > 1:
+        render(Path(sys.argv[1]), [
+            ("ilhas-1-vista-geral", (0, 100, 92), (0, -8, 0)),
+            ("ilhas-2-de-cima", (0, 150, 0.1), (0, 0, 0)),
+            ("ilhas-3-base-azul", (-70, 6, 9), (-30, 1.5, -2)),
+            ("ilhas-4-caminho-norte", (-42, 3.5, -18), (0, 5, -30)),
+            ("ilhas-5-centro", (-24, 4.5, 10), (0, 3, 0)),
+        ])

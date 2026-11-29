@@ -80,6 +80,10 @@ const AIM_SPEED := 0.62             # MIRAR: anda mais devagar
 const AIM_SPREAD := 0.35            # MIRAR: os tiros abrem menos
 const AIM_LOOK := 0.6               # MIRAR: a vista mexe-se mais devagar
 
+## A guarda das beiras (mapas no céu): trava os robôs e entra nos caminhos dos bots, mas não
+## trava tiros nem a câmara.
+const GUARD_BIT := 1 << 11
+
 static func barrier_bit(team: int) -> int:
 	return int(BARRIER_BITS[clampi(team, 0, 1)])
 

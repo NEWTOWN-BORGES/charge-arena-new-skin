@@ -30,8 +30,8 @@ func frames(n: int) -> void:
 	await process_frame
 
 func seconds(t: float) -> void:
-	var end: int = Time.get_ticks_msec() + int(t * 1000.0)
-	while Time.get_ticks_msec() < end:
+	# Tempo de jogo (não de relógio): não depende de a máquina estar ocupada.
+	for i in int(ceil(t * Engine.physics_ticks_per_second)):
 		await physics_frame
 	await process_frame
 
@@ -196,6 +196,10 @@ func run() -> void:
 	player.health = Config.MAX_HEALTH
 	for id in ["sun_ray", "sun_beam", "meteors", "thunder", "volley", "b_forge", "b_charge", "surge"]:
 		# Com tijolos de uma vida, cada ultimate começa com o castelo inteiro.
+		# A ultimate anterior acaba (o raio solar ainda passa outra vez aos 0,75 s) e a câmara
+		# volta à 1ª pessoa; só então se reconstrói o castelo e se aponta a seguinte.
+		player.cast_view = 0.0
+		await frames(60)
 		for i in red.count():
 			red.rebuild(i)
 		await frames(2)

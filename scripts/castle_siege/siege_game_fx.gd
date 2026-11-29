@@ -24,6 +24,30 @@ var _windup_state: Dictionary = {}
 var _tidy := 0
 var _laser_owner = null
 var shake_focus: float = 1.0       # longe de quem joga, os abanões quase não se sentem
+var lamps: bool = true             # nos telemóveis fracos os efeitos não acendem luzes (veem-se todos na mesma)
+
+func light_cap() -> int:
+	return super() if lamps else 0
+
+## Os efeitos do jogo desenham-se no chão do estádio (a 0 m). Aqui o chão tem alturas (as ilhas,
+## os patamares, a varanda do castelo): `at_height(y, fn)` sobe tudo o que `fn` criar — os nós
+## e as partículas — para o chão a `y`, senão ficavam escondidos dentro do bloco.
+func cast_origin(at: Vector2, pilot: int = -1) -> Vector3:
+	# Este ponto já vem à altura do robô: dentro de at_height não sobe outra vez.
+	return super(at, pilot) - Vector3(0.0, fx.lift if fx != null else 0.0, 0.0)
+
+func at_height(y: float, fn: Callable) -> void:
+	if absf(y) < 0.05:
+		fn.call()
+		return
+	var first: int = get_child_count()
+	fx.lift = y
+	fn.call()
+	fx.lift = 0.0
+	for i in range(first, get_child_count()):
+		var node := get_child(i) as Node3D
+		if node != null:
+			node.position.y += y
 
 ## players: os robôs em jogo (FpsPlayer); camera: a de quem joga neste ecrã.
 func setup_siege(players: Array, p_camera: Camera3D) -> void:

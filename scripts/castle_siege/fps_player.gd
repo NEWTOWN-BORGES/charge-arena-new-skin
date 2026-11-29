@@ -35,6 +35,8 @@ const VIEWMODEL_AIM := Vector3(0.05, 0.1, 0.0)     # o cano aponta para a mira, 
 const VIEWMODEL_SIGHT := Vector3(0.02, -0.35, -0.6) # a MIRAR: ao meio, logo abaixo do olho
 const SHOULDER := Vector3(0.34, 0.38, 0.0)         # ombro da câmara em 3ª pessoa (dentro da cápsula)
 const THIRD_PERSON_DISTANCE := 3.1
+const CAST_FAR_DISTANCE := 7.4                     # ultimate: a câmara afasta-se...
+const CAST_FAR_RISE := 2.2                         # ...e sobe ("4ª pessoa"), para se ver tudo
 const FALL_LIMIT := -12.0
 const DEATH_CAM_DISTANCE := 4.6
 
@@ -54,6 +56,8 @@ var skin: int = 0
 var yaw: float = 0.0
 var pitch: float = 0.0
 var third_person: bool = false
+var cast_view: float = 0.0     # segundos que a câmara ainda fica de fora a mostrar o que se lançou
+var cast_far: float = 0.0      # 0 = 3ª pessoa ao ombro; 1 = afastada e alta
 var sprinting: bool = false
 var crouching: bool = false
 var sliding: bool = false
@@ -76,6 +80,8 @@ var stunned: float = 0.0         # atordoado (s): não anda nem dispara
 var is_local: bool = true        # joga neste ecrã (vê a moeda a subir, ouve-se sem posição)
 var kit                          # moeda, abilidades e ultimate (SiegeKit)
 var aiming: bool = false         # MIRAR: zoom, a arma ao olho, mais certeiro e mais devagar
+var fire_aim: bool = false       # MIRAR AO DISPARAR: enquanto se dispara, a arma vai ao olho
+var pushed: float = 0.0          # segundos desde um empurrão de abilidade (pode atirar das ilhas)
 var ads: float = 0.0             # quanto está a mirar (0..1, suave)
 var _kick := Vector2.ZERO        # o toque do recuo na câmara (x = para cima, y = de lado)
 var _fov_punch := 0.0
@@ -134,6 +140,7 @@ var _run_pose := 0.0
 var _slide_pose := 0.0
 var _vm_jump := 0.0
 var _tp := 0.0
+var _far := 0.0
 var _last_steps := 0
 
 func setup(view, p_team: int, p_skin: int, team_color: Color, local: bool = true) -> void:
@@ -217,14 +224,30 @@ func horizontal_speed() -> float:
 func forward() -> Vector3:
 	return Basis(Vector3.UP, yaw) * Vector3(0, 0, -1)
 
-## Os olhos (de onde saem os tiros: da câmara, pela mira).
-func eye() -> Vector3:
-	return camera.global_position
+## A câmara sai do robô para se ver a abilidade ou a ultimate que se lança (na 1ª pessoa os
+## efeitos grandes tapam o ecrã): `far` 0 = 3ª pessoa ao ombro, 1 = afastada e alta. Volta
+## sozinha à vista de antes ao fim de `seconds`. Só para quem joga neste ecrã.
+func show_cast(seconds: float, far: float) -> void:
+	if not is_local or seconds <= 0.0:
+		return
+	cast_far = far if cast_view <= 0.0 else maxf(cast_far, far)
+	cast_view = maxf(cast_view, seconds)
 
-## Para onde aponta a mira, com um desvio ao acaso até `spread` radianos.
+## Os olhos do robô: de onde saem os tiros (na 1ª pessoa é onde está a câmara).
+func eye() -> Vector3:
+	return head.global_position
+
+## Para onde aponta a mira, com um desvio ao acaso até `spread` radianos. Com a câmara de fora
+## (3ª pessoa, ou a mostrar uma abilidade) o tiro sai do robô para o que está ao centro do ecrã.
 func aim_dir(spread: float = 0.0) -> Vector3:
 	var b: Basis = camera.global_transform.basis.orthonormalized()
 	var dir: Vector3 = -b.z
+	if _tp > 0.01 and weapon != null and weapon.combat != null:
+		var cam: Vector3 = camera.global_position
+		var seen: Dictionary = weapon.combat.trace(self, cam, dir, 140.0)
+		var to: Vector3 = (seen.pos as Vector3) - eye()
+		if to.length() > 1.0 and to.normalized().dot(dir) > 0.0:
+			dir = to.normalized()
 	if spread > 0.0:
 		var a: float = randf() * TAU
 		var r: float = spread * sqrt(randf())
@@ -258,6 +281,7 @@ func stun(seconds: float) -> void:
 func push(impulse: Vector3) -> void:
 	if alive:
 		velocity += impulse
+		pushed = 3.0
 
 ## Leva o jogador a um sítio sem mudar o ponto de nascimento.
 func teleport(pos: Vector3, p_yaw: float) -> void:
@@ -356,6 +380,7 @@ func assembling() -> bool:
 # ---------------------------------------------------------------- movimento (física)
 
 func _physics_process(dt: float) -> void:
+	pushed = maxf(pushed - dt, 0.0)
 	if intent.take_camera():
 		third_person = not third_person
 	if not alive:
@@ -472,7 +497,8 @@ func _physics_process(dt: float) -> void:
 		_fall_speed = 0.0
 	_was_on_floor = now_floor
 	if global_position.y < FALL_LIMIT:
-		spawn_at(_spawn, _spawn_yaw)
+		# Caiu do mapa (das ilhas, atirado por uma explosão): destruído, renasce na base.
+		die()
 
 func _on_land() -> void:
 	var impact: float = clampf((_fall_speed - 2.5) / 10.0, 0.0, 1.0)
@@ -627,7 +653,7 @@ void fragment() {
 func _process(dt: float) -> void:
 	var look: Vector2 = intent.take_look()
 	hit_age += dt
-	ads = move_toward(ads, 1.0 if aiming and alive and not sprinting and not mantling and not rolling else 0.0, dt * 7.0)
+	ads = move_toward(ads, 1.0 if (aiming or fire_aim) and alive and not sprinting and not mantling and not rolling else 0.0, dt * 7.0)
 	_kick = _kick.lerp(Vector2.ZERO, minf(dt * 11.0, 1.0))
 	_fov_punch = move_toward(_fov_punch, 0.0, dt * 16.0)
 	gait.ads = ads
@@ -715,16 +741,21 @@ func _process(dt: float) -> void:
 	# Campo de visão: abre a correr e a deslizar.
 	var fov: float = Config.FOV_SLIDE if sliding or rolling else (lerpf(Config.FOV, Config.FOV_RUN, run_k) if sprinting else Config.FOV)
 	fov *= lerpf(1.0, Config.AIM_FOV, ads * ads * (3.0 - 2.0 * ads))
-	_fov = lerpf(_fov, fov, minf(dt * (12.0 if aiming else 6.0), 1.0))
+	_fov = lerpf(_fov, fov, minf(dt * (12.0 if aiming or fire_aim else 6.0), 1.0))
 	camera.fov = _fov - _fov_punch
 
 	# 1ª ↔ 3ª pessoa, suave.
 	# Ao renascer a câmara fica de fora enquanto as peças encaixam; depois volta à 1ª pessoa.
 	# (Os bots têm a câmara sempre nos olhos e o robô sempre à vista.)
-	_tp = move_toward(_tp, 1.0 if (third_person or assembling()) and is_local else 0.0, dt * 4.0)
+	# Ao lançar uma abilidade ou uma ultimate a câmara sai também (show_cast), e volta sozinha.
+	cast_view = maxf(cast_view - dt, 0.0)
+	var out: bool = third_person or assembling() or cast_view > 0.0
+	_tp = move_toward(_tp, 1.0 if out and is_local else 0.0, dt * 4.0)
+	_far = move_toward(_far, cast_far if cast_view > 0.0 and is_local else 0.0, dt * 2.2)
 	var t: float = _tp * _tp * (3.0 - 2.0 * _tp)
-	arm.position = SHOULDER * t
-	arm.spring_length = THIRD_PERSON_DISTANCE * t
+	var f: float = _far * _far * (3.0 - 2.0 * _far)
+	arm.position = SHOULDER * t + Vector3(0.0, CAST_FAR_RISE * f * t, 0.0)
+	arm.spring_length = lerpf(THIRD_PERSON_DISTANCE, CAST_FAR_DISTANCE, f) * t
 	var show_body: bool = _tp > 0.35 or not is_local
 	if show_body != robot.get_meta("shown", false):
 		_show_robot(show_body)

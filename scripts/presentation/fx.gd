@@ -15,6 +15,10 @@ var batches = {}
 var heads = {}
 var rng = RandomNumberGenerator.new()
 
+## Castle Siege: sobe as partículas de um efeito desenhado "no chão" para o chão onde ele
+## acontece (uma ilha alta, um patamar). No jogo fica a 0.
+var lift: float = 0.0
+
 func _ready() -> void:
 	rng.seed = 7
 	for name in CAPACITY:
@@ -57,6 +61,7 @@ func scale_count(count: int) -> int:
 	return maxi(1, int(round(count * [0.45, 0.75, 1.0][clampi(quality, 0, 2)])))
 
 func emit(kind: String, at: Vector3, velocity: Vector3, color: Color, size_from: float, size_to: float, life: float, gravity: float = 0.0, drag: float = 0.0, stretch: float = 0.0, rise: float = 0.0, spin: float = 0.0) -> void:
+	at.y += lift
 	var multi: MultiMesh = batches[kind].multimesh
 	var slot: int = heads[kind]
 	heads[kind] = (slot + 1) % multi.instance_count

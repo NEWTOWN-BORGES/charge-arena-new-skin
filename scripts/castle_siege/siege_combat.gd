@@ -91,7 +91,7 @@ func trace(caster, from: Vector3, dir: Vector3, length: float, ghost: bool = fal
 	var out := {"hit": false, "pos": from + dir * length, "normal": -dir, "dir": dir, "distance": length,
 		"field": null, "brick": -1, "robot": null, "map": false, "wall": false}
 	var query := PhysicsRayQueryParameters3D.create(from, from + dir * length)
-	query.collision_mask = 0xFFFFFFFF & ~(Config.barrier_bit(0) | Config.barrier_bit(1))   # as barreiras não travam tiros
+	query.collision_mask = 0xFFFFFFFF & ~(Config.barrier_bit(0) | Config.barrier_bit(1) | Config.GUARD_BIT)   # as barreiras e a guarda das beiras não travam tiros
 	var exclude: Array[RID] = []
 	if caster is CollisionObject3D:
 		exclude.append((caster as CollisionObject3D).get_rid())

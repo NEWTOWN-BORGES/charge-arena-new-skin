@@ -35,6 +35,20 @@ const ULT_SOUND := {"sun_ray": "sun_ray", "sun_beam": "sun_ray", "meteors": "met
 	"singularity": "singularity", "sentries": "sentries", "bloom": "bloom", "plunder": "plunder", "surge": "surge",
 	"volley": "volley", "plating": "plating", "b_forge": "boost", "b_charge": "unleash"}
 
+## A câmara de quem lança (só a de quem joga): [segundos depois de lançar, afastamento]. Na
+## 1ª pessoa os efeitos grandes tapam o ecrã; assim vê-se o que se faz. Afastamento 0 = 3ª
+## pessoa ao ombro, 1 = afastada e alta ("4ª pessoa"). O TIRO CERTEIRO fica na 1ª pessoa.
+const CAST_VIEW := {
+	"blast": [1.3, 0.0], "air": [1.0, 0.0], "laser": [LASER_TIME + 0.4, 0.0], "walls": [1.8, 0.4],
+	"rebuild": [2.0, 0.6], "weld": [1.8, 0.6], "cluster": [2.0, 0.45], "mortar": [2.3, 0.6],
+	"magnet": [0.9, 0.0], "rapid": [0.7, 0.0], "ghost": [0.7, 0.0], "pierce": [0.7, 0.0], "ricochet": [0.7, 0.0],
+}
+const ULT_VIEW := {
+	"sun_ray": [SUN_TIME + 0.9, 1.0], "sun_beam": [SUN_TIME + 0.9, 1.0], "meteors": [2.8, 1.0], "thunder": [2.6, 1.0],
+	"singularity": [WAVE_TIME + 0.9, 1.0], "sentries": [2.0, 0.7], "bloom": [2.4, 1.0], "plunder": [2.8, 1.0],
+	"surge": [1.2, 0.35], "volley": [2.6, 1.0], "plating": [1.5, 0.45], "b_forge": [2.2, 0.85], "b_charge": [2.4, 0.85],
+}
+
 signal notice(caster, text: String)
 
 var view
@@ -112,7 +126,7 @@ func cast(c, id: String, t: Dictionary = {}) -> bool:
 		"magnet":
 			c.kit.set_buff(id, float(BUFF_TIME[id]))
 			gfx.as_caster(c)
-			gfx.magnet_flash(_flat(c.global_position))
+			gfx.at_height(c.global_position.y, func() -> void: gfx.magnet_flash(_flat(c.global_position)))
 		"laser":
 			_laser(c)
 		"rebuild":
@@ -131,10 +145,16 @@ func cast(c, id: String, t: Dictionary = {}) -> bool:
 			ok = false
 	if ok:
 		var team: int = gfx.as_caster(c)
-		gfx.power_flash(_flat(c.global_position), id, gfx.casters[team])
+		gfx.at_height(c.global_position.y, func() -> void: gfx.power_flash(_flat(c.global_position), id, gfx.casters[team]))
 		gfx.shake_level(GameFeel.Level.POWER)
 		_sound(c, "ability_" + id)
+		_show(c, CAST_VIEW.get(id, []), 0.0)
 	return ok
+
+## A câmara de quem lança sai para se ver o efeito (ver CAST_VIEW e ULT_VIEW).
+func _show(c, view_spec: Array, extra: float) -> void:
+	if view_spec.size() == 2 and c.has_method("show_cast"):
+		c.show_cast(float(view_spec[0]) + extra, float(view_spec[1]))
 
 ## EXPLOSÃO: um tiro carregado voa pela linha e rebenta onde bater (a explosão do jogo).
 func _blast(c, t: Dictionary) -> void:
@@ -165,7 +185,7 @@ func _sniper(c, t: Dictionary) -> void:
 	var color: Color = SiegePowers.color("sniper")
 	var r: Dictionary = combat.shoot(c, t.aim, 3, "power", 45.0, {"color": color, "width": 0.07, "life": 0.4, "stun": 1.0, "range": float(t.range)})
 	gfx.as_caster(c)
-	gfx.sniper_hit(_flat(r.pos), Vector2(t.aim.x, t.aim.z).normalized())
+	gfx.at_height(r.pos.y, func() -> void: gfx.sniper_hit(_flat(r.pos), Vector2(t.aim.x, t.aim.z).normalized()))
 	c.recoil(2.5)
 
 ## LASER: o raio do jogo, pela mira, durante 4 segundos; dobra numa parede do mapa e corta.
@@ -184,7 +204,7 @@ func _laser(c) -> void:
 		if j.tick <= 0.0:
 			j.tick += 0.1
 			var team: int = gfx.as_caster(c)
-			gfx.laser_beam(_flat(c.global_position), Vector2(c.forward().x, c.forward().z), team)
+			gfx.at_height(c.global_position.y, func() -> void: gfx.laser_beam(_flat(c.global_position), Vector2(c.forward().x, c.forward().z), team))
 			for seg in path:
 				if _laser_bite(c, seg.r):
 					break
@@ -303,7 +323,7 @@ func _cluster(c, t: Dictionary) -> void:
 	_later(flight, func() -> void: _cluster_burst(c, target, float(t.radius), color))
 
 func _cluster_burst(c, target: Vector3, radius: float, color: Color) -> void:
-	gfx.cluster_flash(_flat(target))
+	gfx.at_height(target.y, func() -> void: gfx.cluster_flash(_flat(target)))
 	combat.rain(c, target, 1.4, 2, 1, "power", 20.0)
 	audio.play_at("blast", target, -4.0)
 	for k in 6:
@@ -321,10 +341,10 @@ func _mortar(c, t: Dictionary) -> void:
 	var radius: float = float(t.radius)
 	var flight := 1.1
 	gfx.as_caster(c)
-	gfx.mortar_shell(_flat(from), _flat(target), flight)
+	gfx.at_height(c.global_position.y, func() -> void: gfx.mortar_shell(_flat(from), _flat(target), flight))
 	c.recoil(2.0)
 	_later(flight, func() -> void:
-		gfx.mortar_impact(_flat(target), radius)
+		gfx.at_height(target.y, func() -> void: gfx.mortar_impact(_flat(target), radius))
 		combat.rain(c, target, radius, 2, 2, "power", 30.0)
 		audio.play_at("blast", target))
 
@@ -340,6 +360,8 @@ func begin_ultimate(c, id: String, t: Dictionary = {}) -> bool:
 	gfx.as_caster(c)
 	gfx.start_windup(c, id, windup)
 	_sound(c, "charging")
+	# A preparação (o selo a fechar-se sobre o robô) e a ultimate veem-se de fora.
+	_show(c, ULT_VIEW.get(id, [2.0, 1.0]), windup)
 	_later(windup, func() -> void:
 		gfx.stop_windup(c)
 		if is_instance_valid(c) and bool(c.alive):
@@ -368,7 +390,7 @@ func cast_ultimate(c, id: String, t: Dictionary = {}) -> bool:
 		"surge":
 			c.kit.set_buff("surge", SURGE_TIME)
 			gfx.as_caster(c)
-			gfx.surge_flash(_flat(c.global_position))
+			gfx.at_height(c.global_position.y, func() -> void: gfx.surge_flash(_flat(c.global_position)))
 		"volley":
 			_volley(c, t)
 		"plating":
@@ -380,7 +402,7 @@ func cast_ultimate(c, id: String, t: Dictionary = {}) -> bool:
 		_:
 			return false
 	var team: int = gfx.as_caster(c)
-	gfx.ultimate_accent(_flat(c.global_position), id, gfx.casters[team])
+	gfx.at_height(c.global_position.y, func() -> void: gfx.ultimate_accent(_flat(c.global_position), id, gfx.casters[team]))
 	gfx.shake_level(GameFeel.Level.ULTIMATE)
 	_sound(c, "unleash")
 	_sound(c, String(ULT_SOUND.get(id, "unleash")))
@@ -394,9 +416,11 @@ func _sun(c, id: String, t: Dictionary) -> void:
 	var thin: bool = id == "sun_beam"
 	gfx.as_caster(c)
 	gfx.start_sun(from, dir, ULT_RANGE, SUN_TIME, thin)
-	gfx.sun_ray(_flat(from), Vector2(dir.x, dir.z).normalized(), half)
-	combat.sweep(c, from, dir, ULT_RANGE, half, 2 if thin else 1, "ultimate", 30.0)
-	_later(SUN_TIME * 0.5, func() -> void: combat.sweep(c, from, dir, ULT_RANGE, half, 1, "ultimate", 30.0))
+	gfx.at_height(c.global_position.y, func() -> void: gfx.sun_ray(_flat(from), Vector2(dir.x, dir.z).normalized(), half))
+	# O raio desenha-se a sair do cano; o dano vai pela linha da mira (dos olhos), como as outras.
+	var eye: Vector3 = c.eye()
+	combat.sweep(c, eye, dir, ULT_RANGE, half, 2 if thin else 1, "ultimate", 30.0)
+	_later(SUN_TIME * 0.5, func() -> void: combat.sweep(c, eye, dir, ULT_RANGE, half, 1, "ultimate", 30.0))
 	c.recoil(4.0)
 
 ## CHUVA DE METEOROS: catorze meteoros do jogo sobre o círculo.
@@ -407,7 +431,7 @@ func _meteors(c, t: Dictionary) -> void:
 		var spot: Vector3 = zone + _in_circle(radius)
 		var warm: bool = k % 2 == 0
 		_later(0.11 * k, func() -> void:
-			gfx.meteor_fall(_flat(spot), 0.9, warm)
+			gfx.at_height(spot.y, func() -> void: gfx.meteor_fall(_flat(spot), 0.9, warm))
 			if warm:
 				audio.play_at("meteor", spot, -2.0, _rng.randf_range(0.92, 1.08), 0.1)
 			_later(0.34, func() -> void: combat.rain(c, spot, 1.3, 1, 1, "ultimate", 25.0)))
@@ -426,7 +450,7 @@ func _thunder_strike(c, zone: Vector3, radius: float) -> void:
 	if not tops.is_empty() and _rng.randf() < 0.75:
 		var p: Vector3 = enemy.positions[tops[_rng.randi_range(0, tops.size() - 1)]]
 		spot = Vector3(p.x, zone.y, p.z)
-	gfx.thunder_bolt(_flat(spot), 0.9)
+	gfx.at_height(spot.y, func() -> void: gfx.thunder_bolt(_flat(spot), 0.9))
 	audio.play_at("thunder", spot, -3.0, _rng.randf_range(0.9, 1.1), 0.12)
 	_later(0.16, func() -> void: combat.rain(c, spot, 1.1, 2, 2, "ultimate", 30.0))
 
@@ -436,7 +460,7 @@ func _thunder_strike(c, zone: Vector3, radius: float) -> void:
 func _singularity(c) -> void:
 	var at: Vector3 = c.global_position
 	gfx.as_caster(c)
-	gfx.singularity_open(_flat(at))
+	gfx.at_height(at.y, func() -> void: gfx.singularity_open(_flat(at)))
 	gfx.start_vortex(at, 0.6 * 2.0 + WAVE_TIME)
 	for k in 3:
 		_later(0.6 * k, func() -> void: _wave(c, at, k))
@@ -478,7 +502,7 @@ func _facade_burst(c) -> void:
 	var across := Vector3(-enemy.front.z, 0, enemy.front.x)
 	for z in [-8.0, -4.0, 0.0, 4.0, 8.0]:
 		gfx.siege_explosion(front + across * z + Vector3(0, 1.5, 0), 2.5, color)
-	gfx.singularity_swallow(_flat(front))
+	gfx.at_height(front.y, func() -> void: gfx.singularity_swallow(_flat(front)))
 	gfx.shake(0.6)
 	audio.play_at("void_burst", front, 2.0)
 
@@ -532,7 +556,7 @@ func _place_sentry(c, spot: Vector3) -> void:
 	var drum: Node3D = node.get_node("Drum")
 	var to: Vector3 = combat.enemy_castle(int(c.team)).front_point() - spot
 	drum.rotation.y = atan2(to.x, to.z)
-	gfx.spawn_flash(_flat(spot), Config.team_color(int(c.team)))
+	gfx.at_height(spot.y, func() -> void: gfx.spawn_flash(_flat(spot), Config.team_color(int(c.team))))
 	audio.play_at("sentry", spot, -2.0)
 	sentries.append({"node": node, "drum": drum, "gun": drum.get_node("Gun"), "caster": c, "team": int(c.team),
 		"left": SENTRY_TIME, "reload": 0.6 + _rng.randf_range(0.0, 0.2), "spot": spot, "target": -1, "target_field": null, "retarget": 0.0})
@@ -543,7 +567,7 @@ func _sentry_step(s: Dictionary, dt: float) -> void:
 	if s.left <= 0.0 or not is_instance_valid(node):
 		sentries.erase(s)
 		if is_instance_valid(node):
-			gfx.sentry_down(_flat(node.global_position), int(s.team))
+			gfx.at_height(node.global_position.y, func() -> void: gfx.sentry_down(_flat(node.global_position), int(s.team)))
 			node.queue_free()
 		return
 	var gun: Node3D = s.gun
@@ -716,10 +740,10 @@ func _missile(c, spot: Vector3) -> void:
 		return
 	var team: int = gfx.as_caster(c)
 	var flight: float = 0.75 + c.global_position.distance_to(spot) / 60.0
-	gfx.missile_launch(team, _flat(spot), flight)
+	gfx.at_height(spot.y, func() -> void: gfx.missile_launch(team, _flat(spot), flight))
 	audio.play_at("volley", c.global_position, -10.0, _rng.randf_range(0.95, 1.1), 0.1)
 	_later(flight, func() -> void:
-		gfx.rocket_impact(_flat(spot), 1.2, false)
+		gfx.at_height(spot.y, func() -> void: gfx.rocket_impact(_flat(spot), 1.2, false))
 		combat.rain(c, spot, 1.6, 2, 2, "ultimate", 30.0)
 		audio.play_at("blast", spot))
 
@@ -731,9 +755,9 @@ func _bazooka(c, t: Dictionary) -> void:
 	var wind := 0.45
 	var seconds: float = wind + c.muzzle_position().distance_to(at) / 30.0
 	var team: int = gfx.as_caster(c)
-	gfx.bazooka_fire(team, _flat(at), seconds, wind)
+	gfx.at_height(at.y, func() -> void: gfx.bazooka_fire(team, _flat(at), seconds, wind))
 	_later(seconds, func() -> void:
-		gfx.rocket_impact(_flat(at), 3.0, true)
+		gfx.at_height(at.y, func() -> void: gfx.rocket_impact(_flat(at), 3.0, true))
 		combat.explode(c, at, 4.0, 2, "ultimate", 70.0, color, "void_burst", false))
 	c.recoil(4.0)
 

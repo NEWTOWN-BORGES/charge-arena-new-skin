@@ -34,9 +34,10 @@ func build(view, wait: bool = false) -> void:
 	navmesh.agent_max_climb = AGENT_CLIMB
 	navmesh.agent_max_slope = AGENT_SLOPE
 	navmesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
-	navmesh.geometry_collision_mask = 1
+	navmesh.geometry_collision_mask = 1 | Config.GUARD_BIT   # a guarda das beiras: os bots não vão à borda
 	var half: Vector2 = view.map.HALF
-	navmesh.filter_baking_aabb = AABB(Vector3(-half.x - 1.0, -1.0, -half.y - 1.0), Vector3(half.x * 2.0 + 2.0, 16.0, half.y * 2.0 + 2.0))
+	var span: Vector2 = view.map.get_script_constant_map().get("NAV_Y", Vector2(-1.0, 15.0))
+	navmesh.filter_baking_aabb = AABB(Vector3(-half.x - 1.0, span.x, -half.y - 1.0), Vector3(half.x * 2.0 + 2.0, span.y - span.x, half.y * 2.0 + 2.0))
 	_source = NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(navmesh, _source, view.world)
 	var box := BoxMesh.new()
