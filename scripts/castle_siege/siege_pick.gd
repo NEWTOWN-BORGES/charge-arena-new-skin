@@ -28,7 +28,7 @@ var editor                        # o editor de botões, quando aberto
 var auto_fire: bool = false       # opção: TIRO AUTOMÁTICO
 var fire_ads: bool = true          # opção: MIRAR AO DISPARAR
 var map_id: String = "arena"      # o mapa onde se joga
-const MAPS := [["arena", "ARENA", "blocos e escadas"], ["ilhas", "ILHAS", "ilhas no céu"]]
+const MAPS := [["arena", "ARENA", "blocos e escadas"], ["ilhas", "ILHAS", "ilhas no céu"], ["floresta", "FLORESTA", "trilhos e rio"]]
 var panel: Control
 var _hits: Array = []
 var _font: Font
