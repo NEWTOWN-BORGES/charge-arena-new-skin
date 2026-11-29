@@ -67,7 +67,10 @@ func fire() -> Dictionary:
 	player.recoil(1.0)
 	if combat.gfx != null:
 		combat.gfx.muzzle_flash(player.muzzle_position(), dir, opts.get("color", Config.team_color(int(player.team)).lerp(Color.WHITE, 0.35)))
-	combat.audio.play(_sound, -4.0, randf_range(0.95, 1.05))
+	if bool(player.is_local):
+		combat.audio.play(_sound, -4.0, randf_range(0.95, 1.05))
+	else:
+		combat.audio.play_at(_sound, player.muzzle_position(), -6.0, randf_range(0.95, 1.05), 0.06)
 	return result
 
 ## O ÍMAN: o tiro curva para o tijolo inimigo mais perto da mira (até ~5°), se o vir.

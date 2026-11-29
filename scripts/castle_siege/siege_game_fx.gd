@@ -22,6 +22,8 @@ var _laser_path: Array = []
 var _vortex_state: Dictionary = {}
 var _windup_state: Dictionary = {}
 var _tidy := 0
+var _laser_owner = null
+var shake_focus: float = 1.0       # longe de quem joga, os abanões quase não se sentem
 
 ## players: os robôs em jogo (FpsPlayer); camera: a de quem joga neste ecrã.
 func setup_siege(players: Array, p_camera: Camera3D) -> void:
@@ -48,7 +50,17 @@ func as_caster(caster) -> int:
 		index = units.size() - 1
 	casters[team] = index
 	unit_skins[team] = int(caster.skin)
+	shake_focus = 1.0 if bool(caster.get("is_local")) else _focus(caster.global_position)
 	return team
+
+## Quanto se sente um abanão que acontece em `at` (perto de quem joga: tudo; a 40 m: quase nada).
+func _focus(at: Vector3) -> float:
+	if camera == null or not is_instance_valid(camera):
+		return 1.0
+	return clampf(1.15 - camera.global_position.distance_to(at) / 40.0, 0.12, 1.0)
+
+func shake_event(strength: float, life: float, hz: float, direction: Vector3 = Vector3.ZERO) -> void:
+	super.shake_event(strength * shake_focus, life, hz, direction)
 
 ## A boca da arma de quem lança (a da mão em 1ª pessoa, a do robô em 3ª).
 func muzzle_of(team: int) -> Vector3:
@@ -158,6 +170,7 @@ func camera_shake(dt: float) -> Vector3:
 ## A explosão do jogo (bola de fogo, estilhaços, clarão, marca no chão e abanão), onde
 ## rebenta — também no alto de uma muralha.
 func siege_explosion(at: Vector3, radius: float, color: Color) -> void:
+	shake_focus = _focus(at)
 	if fx != null:
 		fx.blast(at, color, radius)
 		fx.debris(at, [theme.get("block_alt", CREAM), color, DARK], 8, 5.0, 0.13, 1.1)
@@ -422,7 +435,10 @@ func start_sun(from: Vector3, dir: Vector3, length: float, seconds: float, thin:
 	_sun_state = {"from": from, "dir": dir.normalized(), "length": length, "left": seconds, "total": seconds, "thin": thin}
 
 ## O LASER do jogo: os troços do raio (pontos em 3D, do cano ao fim). Vazio = apagado.
-func set_laser(points: Array) -> void:
+func set_laser(points: Array, owner = null) -> void:
+	if points.is_empty() and owner != null and owner != _laser_owner:
+		return
+	_laser_owner = owner
 	_laser_path = points
 
 ## O vórtice da SINGULARIDADE sobre quem a lançou.
@@ -433,8 +449,9 @@ func start_vortex(at: Vector3, seconds: float) -> void:
 func start_windup(caster, id: String, seconds: float) -> void:
 	_windup_state = {"caster": caster, "id": id, "left": seconds, "total": seconds}
 
-func stop_windup() -> void:
-	_windup_state = {}
+func stop_windup(caster = null) -> void:
+	if caster == null or _windup_state.get("caster") == caster:
+		_windup_state = {}
 
 func _step_sun(dt: float) -> void:
 	var on: bool = not _sun_state.is_empty() and float(_sun_state.left) > 0.0

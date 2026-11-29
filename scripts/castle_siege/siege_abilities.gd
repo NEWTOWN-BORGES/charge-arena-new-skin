@@ -179,7 +179,7 @@ func _laser(c) -> void:
 		var points: Array = [path[0].from]
 		for seg in path:
 			points.append(seg.to)
-		gfx.set_laser(points)
+		gfx.set_laser(points, c)
 		j.tick -= dt
 		if j.tick <= 0.0:
 			j.tick += 0.1
@@ -192,7 +192,7 @@ func _laser(c) -> void:
 		if j.sound <= 0.0:
 			j.sound = 0.2
 			audio.play("laser_tick", -10.0, randf_range(0.95, 1.05))
-	job["done"] = func() -> void: gfx.set_laser([])
+	job["done"] = func() -> void: gfx.set_laser([], c)
 	_jobs.append(job)
 	c.recoil(1.0)
 
@@ -233,7 +233,12 @@ func _rebuild(c, count: int, quiet: bool) -> bool:
 			notice.emit(c, "O teu castelo não tem tijolos partidos")
 		return false
 	var gate: Vector3 = field.gate
-	broken.sort_custom(func(a, b): return field.positions[a].distance_squared_to(gate) < field.positions[b].distance_squared_to(gate))
+	var door: PackedInt32Array = field.door
+	# A porta selada da torre de menagem (o caminho para o coração) volta primeiro.
+	broken.sort_custom(func(a, b):
+		if door.has(a) != door.has(b):
+			return door.has(a)
+		return field.positions[a].distance_squared_to(gate) < field.positions[b].distance_squared_to(gate))
 	var pick: Array = broken.slice(0, count)
 	for k in pick.size():
 		var i: int = pick[k]
@@ -338,7 +343,7 @@ func begin_ultimate(c, id: String, t: Dictionary = {}) -> bool:
 	gfx.start_windup(c, id, windup)
 	_sound(c, "charging")
 	_later(windup, func() -> void:
-		gfx.stop_windup()
+		gfx.stop_windup(c)
 		if is_instance_valid(c) and bool(c.alive):
 			cast_ultimate(c, id, t))
 	return true

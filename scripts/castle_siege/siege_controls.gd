@@ -13,6 +13,11 @@ extends CanvasLayer
 ## dispara, Q e E as abilidades e F a ultimate (segurar aponta, largar lança, botão direito
 ## desiste), B a loja, e o rato para olhar (clica para o prender, Esc solta). Por cima de tudo: a mira, que abre ao mover, e as linhas de velocidade
 ## a correr e a deslizar.
+##
+## Corrida travada: empurrar o joystick até ao máximo para cima (acende o cadeado) e largar —
+## o robô fica a correr sozinho; tocar outra vez no joystick desliga. Os botões mudam-se de
+## sítio e de tamanho no EDITAR BOTÕES do ecrã de escolha (modo de edição: arrastar um botão
+## move-o, − e + mudam-lhe o tamanho, REPOR volta ao de origem); fica guardado no telemóvel.
 
 const Config = preload("res://scripts/castle_siege/siege_config.gd")
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
@@ -20,11 +25,16 @@ const SiegePowers = preload("res://scripts/castle_siege/siege_powers.gd")
 const SiegeShop = preload("res://scripts/castle_siege/siege_shop.gd")
 
 signal exit_requested
+signal edit_done
 
 const STICK_RADIUS := 78.0
 const KNOB_RADIUS := 34.0
 const STICK_DEADZONE := 0.12
 const STICK_RUN := 1.12            # para lá da borda (× raio) e para a frente = correr
+const STICK_LOCK := 1.56           # até ao máximo para cima (× raio) = acende o cadeado da corrida travada
+const LAYOUT_PATH := "user://castle_siege_botoes.cfg"
+const EDIT_IDS := ["stick", "fire", "jump", "crouch", "ability0", "ability1", "ultimate", "sprint", "camera", "shop", "exit"]
+const EDIT_NAMES := {"ability0": "ABILIDADE 1", "ability1": "ABILIDADE 2", "ultimate": "ULTIMATE", "stick": "MOVER"}
 const STICK_FOLLOW := 1.6          # mais longe do que isto, a base vem atrás do dedo
 const LOOK_SENSITIVITY := 3.2      # radianos por altura de ecrã arrastada
 const MOUSE_SENSITIVITY := 0.0024  # radianos por píxel
@@ -63,6 +73,17 @@ var _toast_t := 0.0
 var _denied: Dictionary = {}
 var _aim_button := ""        # a abilidade (ou a ultimate) a ser apontada
 var _aim_finger := -1
+var editing: bool = false         # a mudar os botões de sítio e de tamanho
+var feed: bool = true             # false: os controlos só se desenham (um bot joga por quem joga)
+var layout: Dictionary = {}       # id → Vector3(x, y em fração do ecrã, escala)
+var _stick_r: float = STICK_RADIUS
+var _stick_rest := Vector2(150, 570)
+var _run_locked := false          # corrida travada (o robô corre sozinho)
+var _lock_ready := false          # o dedo está no cadeado
+var _edit_sel := ""
+var _edit_finger := -1
+var _edit_grab := Vector2.ZERO
+var _edit_hits: Array = []
 
 func setup(p_player) -> void:
 	player = p_player
@@ -78,7 +99,8 @@ func toast(text: String) -> void:
 	_toast_t = 2.2
 
 func _ready() -> void:
-	layer = 5
+	layer = 11 if editing else 5
+	layout = load_layout()
 	_font = UiKit.strong_font()
 	_font_title = UiKit.title_font()
 	panel = Control.new()
@@ -92,6 +114,9 @@ func _ready() -> void:
 # ---------------------------------------------------------------- entrada
 
 func _input(event: InputEvent) -> void:
+	if editing:
+		_edit_input(event)
+		return
 	if player == null or (shop != null and shop.is_open):
 		return
 	if event is InputEventScreenTouch:
@@ -115,6 +140,7 @@ func _touch(e: InputEventScreenTouch) -> void:
 				_aim_finger = e.index
 				_look_last = p
 		elif p.x < panel.size.x * 0.42 and _stick_finger == -1:
+			_run_locked = false
 			_stick_finger = e.index
 			_stick_origin = _clamp_origin(p)
 			_stick_pos = p
@@ -128,6 +154,8 @@ func _touch(e: InputEventScreenTouch) -> void:
 		if e.index == _stick_finger:
 			_stick_finger = -1
 			_stick_run = false
+			_run_locked = _lock_ready
+			_lock_ready = false
 		if e.index == _look_finger:
 			_look_finger = -1
 
@@ -135,8 +163,10 @@ func _drag(e: InputEventScreenDrag) -> void:
 	if e.index == _stick_finger:
 		_stick_pos = e.position
 		var off: Vector2 = _stick_pos - _stick_origin
-		if off.length() > STICK_RADIUS * STICK_FOLLOW:
-			_stick_origin = _stick_pos - off.normalized() * STICK_RADIUS * STICK_FOLLOW
+		if off.length() > _stick_r * STICK_FOLLOW:
+			_stick_origin = _stick_pos - off.normalized() * _stick_r * STICK_FOLLOW
+			off = _stick_pos - _stick_origin
+		_lock_ready = off.y < -_stick_r * STICK_LOCK and absf(off.x) < _stick_r * 0.9
 	elif e.index == _look_finger or e.index == _aim_finger or String(_button_fingers.get(e.index, "")) == "fire":
 		# A mira mexe-se a arrastar no ecrã — e também a arrastar o dedo que dispara ou que
 		# aponta uma abilidade (e esse, em CANCELAR, desiste).
@@ -275,12 +305,14 @@ func _release_all() -> void:
 	_stick_finger = -1
 	_look_finger = -1
 	_stick_run = false
+	_run_locked = false
+	_lock_ready = false
 	if player != null:
 		player.intent.release_all()
 
 ## A base do joystick não fica colada à borda do ecrã.
 func _clamp_origin(p: Vector2) -> Vector2:
-	var m: float = STICK_RADIUS + 18.0
+	var m: float = _stick_r + 18.0
 	return Vector2(clampf(p.x, m, panel.size.x - m), clampf(p.y, m, panel.size.y - m))
 
 func _button_at(p: Vector2) -> String:
@@ -307,7 +339,7 @@ func _process(dt: float) -> void:
 		var step: int = maxi(1, ceili(absf(target - _coins_shown) * minf(dt * 9.0, 1.0)))
 		_coins_shown = target if absi(target - _coins_shown) <= step else _coins_shown + step * signi(target - _coins_shown)
 	_layout()
-	if player != null and (shop == null or not shop.is_open):
+	if player != null and feed and (shop == null or not shop.is_open):
 		_feed_intent()
 	panel.queue_redraw()
 
@@ -330,19 +362,37 @@ func _feed_intent() -> void:
 		intent.crouch_held = Input.is_physical_key_pressed(KEY_C) or Input.is_physical_key_pressed(KEY_CTRL)
 	elif _stick_finger != -1:
 		var off: Vector2 = _stick_pos - _stick_origin
-		var n: Vector2 = Vector2(off.x, -off.y) / STICK_RADIUS
+		var n: Vector2 = Vector2(off.x, -off.y) / _stick_r
 		var mag: float = n.length()
 		if mag > STICK_DEADZONE:
 			move = n.normalized() * clampf((mag - STICK_DEADZONE) / (1.0 - STICK_DEADZONE), 0.0, 1.0)
-		_stick_run = off.length() > STICK_RADIUS * STICK_RUN and move.y > 0.6
+		_stick_run = off.length() > _stick_r * STICK_RUN and move.y > 0.6
+	elif _run_locked:
+		if not bool(player.alive):
+			_run_locked = false
+		else:
+			move = Vector2(0, 1)
+			_stick_run = true
 	if move.length() < 0.05:
 		_sprint_latched = _sprint_latched and touch_mode and _stick_finger != -1
 	intent.move = move
 	intent.sprint = keys_sprint or _stick_run or (_sprint_latched and move.y > 0.35)
 
 func _layout() -> void:
+	_buttons = _defaults(panel.size)
 	var s: Vector2 = panel.size
-	_buttons = [
+	for b in _buttons:
+		var o = layout.get(String(b.id))
+		if o is Vector3:
+			b.c = Vector2(o.x * s.x, o.y * s.y)
+			b.r = float(b.r) * o.z
+	var st = layout.get("stick")
+	_stick_rest = Vector2(st.x * s.x, st.y * s.y) if st is Vector3 else Vector2(150, s.y - 150)
+	_stick_r = STICK_RADIUS * (st.z if st is Vector3 else 1.0)
+
+## Onde ficam os botões de origem (antes de cada um os mudar).
+func _defaults(s: Vector2) -> Array:
+	return [
 		{"id": "fire", "c": Vector2(s.x - 132, s.y - 150), "r": 64.0, "label": "DISPARAR"},
 		{"id": "jump", "c": Vector2(s.x - 292, s.y - 86), "r": 48.0, "label": "SALTAR"},
 		{"id": "crouch", "c": Vector2(s.x - 404, s.y - 62), "r": 38.0, "label": "AGACHAR"},
@@ -355,9 +405,151 @@ func _layout() -> void:
 		{"id": "exit", "c": Vector2(58, 54), "r": 30.0, "label": "SAIR"},
 	]
 
+# ---------------------------------------------------------------- botões à medida
+
+static func load_layout() -> Dictionary:
+	var cfg := ConfigFile.new()
+	var out: Dictionary = {}
+	if cfg.load(LAYOUT_PATH) == OK:
+		for id in EDIT_IDS:
+			if not cfg.has_section_key("botoes", id):
+				continue
+			var v = cfg.get_value("botoes", id)
+			if v is Vector3:
+				out[id] = Vector3(clampf(v.x, 0.0, 1.0), clampf(v.y, 0.0, 1.0), clampf(v.z, 0.6, 1.8))
+	return out
+
+static func save_layout(data: Dictionary) -> void:
+	var cfg := ConfigFile.new()
+	for id in data:
+		cfg.set_value("botoes", id, data[id])
+	cfg.save(LAYOUT_PATH)
+
+func _edit_center(id: String) -> Vector2:
+	if id == "stick":
+		return _stick_rest
+	for b in _buttons:
+		if b.id == id:
+			return b.c
+	return panel.size * 0.5
+
+func _edit_radius(id: String) -> float:
+	if id == "stick":
+		return _stick_r
+	for b in _buttons:
+		if b.id == id:
+			return float(b.r)
+	return 30.0
+
+func _edit_scale(id: String) -> float:
+	var o = layout.get(id)
+	return o.z if o is Vector3 else 1.0
+
+func _edit_place(id: String, c: Vector2, scale: float) -> void:
+	var s: Vector2 = panel.size
+	var r: float = _edit_radius(id)
+	c = Vector2(clampf(c.x, r, s.x - r), clampf(c.y, r + 74.0, s.y - r))
+	layout[id] = Vector3(c.x / s.x, c.y / s.y, clampf(scale, 0.6, 1.8))
+	_layout()
+
+func _edit_input(event: InputEvent) -> void:
+	var p := Vector2.ZERO
+	var index := 0
+	var kind := ""
+	if event is InputEventScreenTouch:
+		p = event.position
+		index = event.index
+		kind = "down" if event.pressed else "up"
+	elif event is InputEventScreenDrag:
+		p = event.position
+		index = event.index
+		kind = "move"
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.device != InputEvent.DEVICE_ID_EMULATION:
+		p = event.position
+		kind = "down" if event.pressed else "up"
+	elif event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION:
+		p = event.position
+		kind = "move"
+	else:
+		return
+	get_viewport().set_input_as_handled()
+	if kind == "down":
+		for h in _edit_hits:
+			if (h.rect as Rect2).has_point(p):
+				_edit_action(String(h.id))
+				return
+		var best := ""
+		var best_d := INF
+		for id in EDIT_IDS:
+			var d: float = p.distance_to(_edit_center(id))
+			if d <= _edit_radius(id) + 14.0 and d < best_d:
+				best = id
+				best_d = d
+		if best != "":
+			_edit_sel = best
+			_edit_finger = index
+			_edit_grab = p - _edit_center(best)
+	elif kind == "move" and index == _edit_finger and _edit_sel != "":
+		_edit_place(_edit_sel, p - _edit_grab, _edit_scale(_edit_sel))
+	elif kind == "up" and index == _edit_finger:
+		_edit_finger = -1
+
+func _edit_action(id: String) -> void:
+	match id:
+		"minus", "plus":
+			if _edit_sel != "":
+				_edit_place(_edit_sel, _edit_center(_edit_sel), _edit_scale(_edit_sel) + (0.1 if id == "plus" else -0.1))
+		"reset":
+			layout = {}
+			_layout()
+		"save":
+			save_layout(layout)
+			editing = false
+			edit_done.emit()
+
+func _draw_edit() -> void:
+	var s: Vector2 = panel.size
+	panel.draw_rect(Rect2(Vector2.ZERO, s), Color(0.03, 0.05, 0.1, 1.0))
+	for x in range(0, int(s.x), 80):
+		panel.draw_line(Vector2(x, 0), Vector2(x, s.y), Color(1, 1, 1, 0.04), 1.0)
+	for y in range(0, int(s.y), 80):
+		panel.draw_line(Vector2(0, y), Vector2(s.x, y), Color(1, 1, 1, 0.04), 1.0)
+	var all: Array = [{"id": "stick", "c": _stick_rest, "r": _stick_r, "label": "MOVER"}] + _buttons
+	for b in all:
+		var id: String = b.id
+		var on: bool = id == _edit_sel
+		var c: Vector2 = b.c
+		var r: float = b.r
+		panel.draw_circle(c, r, Color(ACCENT, 0.35) if on else TOUCH_GLASS)
+		panel.draw_arc(c, r, 0, TAU, 40, ACCENT if on else TOUCH_RIM, 3.0 if on else 2.0, true)
+		if id != "stick" and not id.begins_with("ability") and id != "ultimate":
+			_icon(id, c, r)
+		var name: String = String(EDIT_NAMES.get(id, b.label))
+		_label(c + Vector2(0, r * 0.52 if id in ["fire", "jump", "crouch", "sprint", "camera", "shop", "exit"] else 5.0), name, 11 if r < 40 else 13, Color.WHITE)
+	# A barra de cima: tamanho do escolhido, repor e guardar.
+	_edit_hits.clear()
+	var hint: String = "Arrasta um botão para o mudar de sítio" if _edit_sel == "" else "%s · tamanho %d%%" % [String(EDIT_NAMES.get(_edit_sel, _edit_sel)).replace("FIRE", "DISPARAR"), int(round(_edit_scale(_edit_sel) * 100.0))]
+	_label(Vector2(s.x * 0.5, 92), hint, 15, Color(1, 1, 1, 0.85))
+	var items: Array = [["minus", "−", 64.0], ["plus", "+", 64.0], ["reset", "REPOR", 130.0], ["save", "GUARDAR", 150.0]]
+	var total: float = 0.0
+	for it in items:
+		total += float(it[2]) + 12.0
+	var x: float = s.x * 0.5 - total * 0.5
+	for it in items:
+		var r := Rect2(Vector2(x, 14), Vector2(float(it[2]), 50))
+		var gold: bool = it[0] == "save"
+		panel.draw_rect(r, Color(0.1, 0.13, 0.22, 0.95))
+		panel.draw_rect(r, ACCENT if gold else TOUCH_RIM, false, 2.5)
+		_label(r.get_center() + Vector2(0, 6), String(it[1]), 26 if String(it[1]).length() == 1 else 17, ACCENT if gold else Color.WHITE)
+		_edit_hits.append({"rect": r, "id": it[0]})
+		x += float(it[2]) + 12.0
+
 # ---------------------------------------------------------------- desenho
 
 func _draw_panel() -> void:
+	if editing:
+		_draw_edit()
+		return
 	if player == null:
 		return
 	var s: Vector2 = panel.size
@@ -485,20 +677,38 @@ func _speed_lines(c: Vector2, s: Vector2) -> void:
 
 func _stick() -> void:
 	var active: bool = _stick_finger != -1
-	var base: Vector2 = _stick_origin if active else Vector2(150, panel.size.y - 150)
+	var base: Vector2 = _stick_origin if active else _stick_rest
 	var alpha: float = 1.0 if active else 0.55
-	panel.draw_circle(base, STICK_RADIUS, Color(TOUCH_GLASS, TOUCH_GLASS.a * alpha))
-	panel.draw_arc(base, STICK_RADIUS, 0, TAU, 48, Color(TOUCH_RIM, TOUCH_RIM.a * alpha), 2.5, true)
+	panel.draw_circle(base, _stick_r, Color(TOUCH_GLASS, TOUCH_GLASS.a * alpha))
+	panel.draw_arc(base, _stick_r, 0, TAU, 48, Color(TOUCH_RIM, TOUCH_RIM.a * alpha), 2.5, true)
 	# A borda de cima acende quando se está a correr.
 	var run_on: bool = _stick_run or bool(player.sprinting)
-	panel.draw_arc(base, STICK_RADIUS + 9.0, -PI * 0.78, -PI * 0.22, 24, ACCENT if run_on else Color(1, 1, 1, 0.22 * alpha), 4.0 if run_on else 2.0, true)
+	panel.draw_arc(base, _stick_r + 9.0, -PI * 0.78, -PI * 0.22, 24, ACCENT if run_on else Color(1, 1, 1, 0.22 * alpha), 4.0 if run_on else 2.0, true)
 	var knob: Vector2 = base
 	if active:
-		knob = base + (_stick_pos - base).limit_length(STICK_RADIUS)
-	panel.draw_circle(knob, KNOB_RADIUS, Color(1, 1, 1, 0.42 * alpha))
-	panel.draw_arc(knob, KNOB_RADIUS, 0, TAU, 32, Color(1, 1, 1, 0.8 * alpha), 2.0, true)
-	if not active:
-		_label(base + Vector2(0, STICK_RADIUS + 24), "MOVER", 12, Color(1, 1, 1, 0.6))
+		knob = base + (_stick_pos - base).limit_length(_stick_r)
+	elif _run_locked:
+		knob = base + Vector2(0, -_stick_r * 0.7)
+	var kr: float = KNOB_RADIUS * _stick_r / STICK_RADIUS
+	panel.draw_circle(knob, kr, Color(1, 1, 1, 0.42 * alpha))
+	panel.draw_arc(knob, kr, 0, TAU, 32, Color(1, 1, 1, 0.8 * alpha), 2.0, true)
+	# O cadeado da corrida travada, por cima do joystick.
+	if active or _run_locked:
+		var lock_at: Vector2 = base + Vector2(0, -_stick_r * (STICK_LOCK + 0.35))
+		var lit: bool = _lock_ready or _run_locked
+		_padlock(lock_at, lit)
+	if _run_locked:
+		_label(base + Vector2(0, _stick_r + 24), "CORRIDA TRAVADA", 12, ACCENT)
+	elif not active:
+		_label(base + Vector2(0, _stick_r + 24), "MOVER", 12, Color(1, 1, 1, 0.6))
+
+func _padlock(at: Vector2, lit: bool) -> void:
+	var col: Color = ACCENT if lit else Color(1, 1, 1, 0.45)
+	panel.draw_circle(at, 22.0, Color(ACCENT, 0.3) if lit else TOUCH_GLASS)
+	panel.draw_arc(at + Vector2(0, -3), 6.5, PI, TAU, 12, col, 2.5, true)
+	panel.draw_line(at + Vector2(-6.5, -3), at + Vector2(-6.5, 1), col, 2.5)
+	panel.draw_line(at + Vector2(6.5, -3), at + Vector2(6.5, 1), col, 2.5)
+	panel.draw_rect(Rect2(at + Vector2(-9, 1), Vector2(18, 12)), col)
 
 func _button(b: Dictionary) -> void:
 	var id: String = b.id

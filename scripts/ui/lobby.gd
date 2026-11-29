@@ -14,7 +14,7 @@ const Powers = preload("res://scripts/gameplay/powers.gd")
 const MODES = [
 	# The story mode (the Taça Aurora) is out of the lobby until its new form is decided; its
 	# code stays behind the "story" id.
-	{"id": "castle_siege", "name": "CASTLE SIEGE 2v2", "about": "Shooter 1ª pessoa: tu + 1 aliado contra 2 bots, castelos de tijolos para destruir"},
+	{"id": "castle_siege", "name": "CASTLE SIEGE 2v2", "about": "Shooter 1ª pessoa: tu e um bot contra 2 bots — parte os tijolos todos e depois o coração"},
 	{"id": "quick", "name": "JOGO RÁPIDO", "about": "Uma partida contra a IA, já"},
 	{"id": "bosses", "name": "MODO HISTÓRIA", "about": "A aventura do BIT na Taça"},
 	{"id": "marathon", "name": "MARATONA", "about": "Rivais seguidos até perderes"},

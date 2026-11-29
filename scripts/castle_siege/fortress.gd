@@ -2,9 +2,11 @@ extends RefCounted
 ## Castelo do Castle Siege, empilhado com os tijolos reais do jogo (individuais, 3 vidas,
 ## desenhados e colididos em lote pelo BrickField).
 ## Muralha de 2 tijolos de espessura com ameias, quatro torres de canto, portão entre duas
-## torres salientes, torre de menagem ao fundo (ala de nascimento, com 2º andar), corredor
-## central até ao portão, duas salas de cada lado e duas escadas de tijolos que sobem à
-## varanda do 2º andar da torre de menagem.
+## torres salientes, torre de menagem ao fundo (com 2º andar), corredor central até ao portão,
+## duas salas de cada lado e duas escadas de tijolos que sobem à varanda do 2º andar da torre
+## de menagem. No rés-do-chão da torre de menagem fica o coração do castelo, com a porta selada
+## a tijolos: para lá chegar abre-se caminho partindo-os. A equipa nasce à porta, debaixo da
+## varanda.
 ##
 ## Grelha local: u = profundidade (0 = fundo, 19 = frente das torres do portão),
 ## v = largura (0..19), y = fiada. A frente aponta para o campo.
@@ -15,6 +17,11 @@ const BrickField = preload("res://scripts/castle_siege/brick_field.gd")
 const W := 20           # largura (v)
 const D := 20           # profundidade (u)
 const WALL_TOP := 3     # última fiada da muralha (4 fiadas, ~3,6 m)
+# A porta da torre de menagem (rés-do-chão), selada a tijolos: o caminho para o coração.
+const DOOR_U := 6
+const DOOR_V0 := 9
+const DOOR_V1 := 10
+const DOOR_TOP := 2
 
 ## view é o orquestrador (contexto do Robots.brick e dono do ramp()).
 static func build(view, team: int, center: Vector3, facing: float, color: Color) -> BrickField:
@@ -40,7 +47,7 @@ static func build(view, team: int, center: Vector3, facing: float, color: Color)
 	# 6. Torre de menagem (ala de nascimento), com 2º andar.
 	_ring(c, 2, 6, 6, 13, 0, 6, 1)
 	_fill(c, 3, 5, 7, 12, 3, 3)          # laje do 2º andar
-	_carve(c, 6, 6, 9, 10, 0, 2)         # porta do rés-do-chão
+	# A porta do rés-do-chão fica selada a tijolos: lá dentro está o coração do castelo.
 	_carve(c, 6, 6, 8, 11, 4, 5)         # abertura para a varanda
 	_battlements(c, 2, 6, 6, 13, 7)
 	# 7. Varanda à frente da torre, no 2º andar, com parapeito ao centro.
@@ -67,10 +74,14 @@ static func build(view, team: int, center: Vector3, facing: float, color: Color)
 	view.add_child(field)
 	for cell in c:
 		var group := Vector2i(cell.x / Config.BRICK_CHUNK, cell.z / Config.BRICK_CHUNK)
-		field.add_brick(_pos(center, facing, float(cell.x), (float(cell.y) + 0.5) * by, float(cell.z)), group)
+		var index: int = field.add_brick(_pos(center, facing, float(cell.x), (float(cell.y) + 0.5) * by, float(cell.z)), group)
+		if cell.x == DOOR_U and cell.z >= DOOR_V0 and cell.z <= DOOR_V1 and cell.y <= DOOR_TOP:
+			field.door.append(index)
 	field.center = center
 	field.front = Vector3(facing, 0, 0)
 	field.gate = gate_point(center, facing)
+	field.door_point = door_point(center, facing)
+	field.heart = heart_point(center, facing)
 	field.build(view, team, color)
 
 	# Rampas de colisão pelos bicos dos degraus: as escadas sobem-se a andar.
@@ -84,9 +95,19 @@ static func build(view, team: int, center: Vector3, facing: float, color: Color)
 static func gate_point(center: Vector3, facing: float) -> Vector3:
 	return _pos(center, facing, 17.0, 0.0, 9.5)
 
-## Onde a equipa nasce: no meio da torre de menagem, no rés-do-chão.
-static func spawn_point(center: Vector3, facing: float) -> Vector3:
-	return _pos(center, facing, 4.0, 0.05, 9.5)
+## Onde a equipa nasce: à porta da torre de menagem, debaixo da varanda, virada para o portão.
+## Cada robô da equipa tem o seu lugar (slot 0 ao meio, 1 e 2 dos lados).
+static func spawn_point(center: Vector3, facing: float, slot: int = 0) -> Vector3:
+	var side: float = [0.0, -1.0, 1.0][clampi(slot, 0, 2)]
+	return _pos(center, facing, 8.0, 0.05, 9.5 + side)
+
+## O coração do castelo: no meio do rés-do-chão da torre de menagem (no chão).
+static func heart_point(center: Vector3, facing: float) -> Vector3:
+	return _pos(center, facing, 4.0, 0.0, 9.5)
+
+## A porta selada da torre de menagem (o meio dela, à altura do peito).
+static func door_point(center: Vector3, facing: float) -> Vector3:
+	return _pos(center, facing, float(DOOR_U), 1.3, (DOOR_V0 + DOOR_V1) * 0.5)
 
 ## Posição no mundo de um ponto da grelha (u, v em células; y em metros).
 static func _pos(center: Vector3, facing: float, u: float, y: float, v: float) -> Vector3:

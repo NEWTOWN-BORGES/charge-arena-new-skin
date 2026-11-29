@@ -17,6 +17,10 @@ extends CharacterBody3D
 ##
 ## Combate: a arma (SiegeWeapon) dispara pela mira da câmara e o rasto sai do cano; o kit
 ## (SiegeKit) leva a moeda, as duas abilidades e a ultimate do robô.
+##
+## Os bots são este mesmo robô sem ecrã (local = false): a câmara fica nos olhos (de onde saem
+## os tiros) mas não é a do ecrã, o robô vê-se sempre e não há arma na mão; quem o comanda é o
+## SiegeBot, pelo mesmo `intent` que os controlos usam.
 
 const Config = preload("res://scripts/castle_siege/siege_config.gd")
 const Robots = preload("res://scripts/presentation/robots.gd")
@@ -127,10 +131,11 @@ var _vm_jump := 0.0
 var _tp := 0.0
 var _last_steps := 0
 
-func setup(view, p_team: int, p_skin: int, team_color: Color) -> void:
+func setup(view, p_team: int, p_skin: int, team_color: Color, local: bool = true) -> void:
 	team = p_team
 	skin = p_skin
-	name = "Jogador"
+	is_local = local
+	name = "Jogador" if local else "Bot"
 	set_meta("team", team)
 	floor_max_angle = deg_to_rad(50.0)
 	floor_snap_length = 0.35
@@ -179,9 +184,10 @@ func setup(view, p_team: int, p_skin: int, team_color: Color) -> void:
 	camera.near = 0.05
 	camera.far = 260.0
 	arm.add_child(camera)
-	camera.current = true
-	_build_viewmodel()
-	_show_robot(false)
+	camera.current = local
+	if local:
+		_build_viewmodel()
+	_show_robot(not local)
 
 ## Põe o jogador num sítio, a olhar para `p_yaw` (0 = -Z).
 func spawn_at(pos: Vector3, p_yaw: float) -> void:
@@ -627,7 +633,7 @@ func _process(dt: float) -> void:
 	if _vm_flash != null:
 		_vm_flash.scale = Vector3.ONE * maxf(0.001, 0.55 * _flash_k)
 	# Escudo ao renascer: uma bolha na cor da equipa, a pulsar, que se apaga no fim.
-	_bubble.visible = shield > 0.0 and alive and _tp > 0.35
+	_bubble.visible = shield > 0.0 and alive and (_tp > 0.35 or not is_local)
 	if _bubble.visible:
 		var pulse: float = 0.75 + 0.25 * sin(float(Time.get_ticks_msec()) * 0.02)
 		(_bubble.material_override as ShaderMaterial).set_shader_parameter("strength", clampf(shield / 0.5, 0.0, 1.0) * pulse)
@@ -693,20 +699,24 @@ func _process(dt: float) -> void:
 
 	# 1ª ↔ 3ª pessoa, suave.
 	# Ao renascer a câmara fica de fora enquanto as peças encaixam; depois volta à 1ª pessoa.
-	_tp = move_toward(_tp, 1.0 if third_person or assembling() else 0.0, dt * 4.0)
+	# (Os bots têm a câmara sempre nos olhos e o robô sempre à vista.)
+	_tp = move_toward(_tp, 1.0 if (third_person or assembling()) and is_local else 0.0, dt * 4.0)
 	var t: float = _tp * _tp * (3.0 - 2.0 * _tp)
 	arm.position = SHOULDER * t
 	arm.spring_length = THIRD_PERSON_DISTANCE * t
-	var show_body: bool = _tp > 0.35
+	var show_body: bool = _tp > 0.35 or not is_local
 	if show_body != robot.get_meta("shown", false):
 		_show_robot(show_body)
-	viewmodel.visible = _tp < 0.35
+	if viewmodel != null:
+		viewmodel.visible = _tp < 0.35
 
 	var busy: float = maxf(sin(PI * maxf(climb, 0.0)), sin(PI * maxf(tumble, 0.0)))
 	_animate_viewmodel(dt, phase, run_k, busy)
 
 ## Destruído: a câmara sai do robô e roda devagar à volta dos destroços.
 func _death_camera(dt: float) -> void:
+	if not is_local:
+		return
 	_death_spin += dt * 0.35
 	rotation.y = yaw + _death_spin
 	_tp = move_toward(_tp, 1.0, dt * 3.0)
