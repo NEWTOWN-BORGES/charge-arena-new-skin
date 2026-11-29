@@ -32,9 +32,9 @@ import nature_parts as nat  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "art" / "worlds" / "siege_ilhas.glb"
 COLORS = {
-    "turf": "6fbf5a", "grass": "86cf63", "earth": "8a5a3b", "rock": "8d8f99", "rock2": "6b6d78",
-    "dark": "4a3a2e", "leaf": "3f9b57", "leaf2": "5cb85c", "shell": "7c8088", "trim": "b8bcc4",
-    "label": "cfe7a8", "wood": "b07a45", "wood_dark": "6e4a2b", "stone": "c9c2b3", "stone_dark": "9c9484",
+    "turf": "6fbf5a", "grass": "86cf63", "earth": "8a5a3b", "rock": "767985", "rock2": "5a5d69",
+    "dark": "4a3a2e", "leaf": "3f9b57", "leaf2": "5cb85c", "shell": "7c8088", "trim": "a7abb3",
+    "label": "cfe7a8", "wood": "b07a45", "wood_dark": "6e4a2b", "stone": "b1a998", "stone_dark": "878070",
     "crate": "c49a5a", "cloud": "f4f6fb", "path": "d9c8a0",
 }
 

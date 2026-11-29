@@ -34,7 +34,7 @@ const Skins = preload("res://scripts/progression/skins.gd")
 const VideoSettings = preload("res://scripts/settings/video_settings.gd")
 const BARRIER_SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 uniform vec4 tint : source_color = vec4(0.0, 0.8, 1.0, 1.0);
 varying vec3 world;
 void vertex() {

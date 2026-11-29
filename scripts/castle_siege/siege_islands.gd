@@ -58,9 +58,9 @@ static func environment(env: Environment, sky: ProceduralSkyMaterial) -> void:
 	sky.ground_horizon_color = Color("c9d8f2")
 	sky.ground_bottom_color = Color("8fb0e6")
 	env.fog_enabled = true
-	env.fog_light_color = Color("c9d8f2")
+	env.fog_light_color = Color("b9c9e6")
 	env.fog_light_energy = 1.0
-	env.fog_density = 0.011
+	env.fog_density = 0.006
 	env.fog_sky_affect = 0.0
-	env.fog_height = -6.0
-	env.fog_height_density = 0.08
+	env.fog_height = -12.0
+	env.fog_height_density = 0.05
