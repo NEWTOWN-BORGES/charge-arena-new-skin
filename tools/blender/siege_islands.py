@@ -28,6 +28,7 @@ import bmesh  # noqa: E402
 from mathutils import Matrix, Vector, noise  # noqa: E402
 
 import nature_parts as nat  # noqa: E402
+import arena_kit as ak  # noqa: E402  (as peças da Ilha Jardim do jogo)
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "art" / "worlds" / "siege_ilhas.glb"
@@ -37,6 +38,39 @@ COLORS = {
     "label": "cfe7a8", "wood": "b07a45", "wood_dark": "6e4a2b", "stone": "b1a998", "stone_dark": "878070",
     "crate": "c49a5a", "cloud": "f4f6fb", "path": "d9c8a0",
 }
+
+
+# O estilo das peças: "natureza" (o diorama do jardim: FLORESTA) ou "jardim" (a Ilha Jardim do
+# jogo, arena_kit.build_vivid: o mapa ILHAS é o seu gémeo). Muda os papéis de algumas peças.
+STYLE = "natureza"
+JARDIM_COLORS = {
+    "turf": "5cc75a", "earth": "c9855a", "rock": "c9855a", "rock2": "a8674a",
+    "leaf1": "7fd64e", "leaf2": "4fbf5c", "leaf3": "a6e05a", "trunk": "9a5e3c", "flower": "ffd23f",
+    "crystal": "4fe3ff", "crystal2": "ff6fd8", "cloud": "ffffff",
+    "track": "ff9a3c", "track_edge": "fff1d8", "deck": "a8674a",
+    "wall": "fff4e2", "wall_top": "ff7a3c", "check1": "3fbfa0", "check2": "37ad91",
+    "boulder": "b9a896", "boulder2": "8f7f70", "crate": "ffae3d",
+}
+ROLE_STYLE = {
+    "jardim": {"wood_dark": "deck", "wood": "track", "path": "track_edge", "stone": "wall", "stone_dark": "wall_top",
+               "post": "wall", "rail": "wall_top"},
+    "natureza": {"post": "wood_dark", "rail": "wood"},
+}
+
+
+def R(role):
+    return ROLE_STYLE.get(STYLE, {}).get(role, role)
+
+
+class Scaled:
+    """Passa as peças com uma escala (as da Ilha Jardim são à escala da arena)."""
+
+    def __init__(self, target, k):
+        self.target = target
+        self.scale = Matrix.Scale(k, 4)
+
+    def add(self, role, bm, matrix):
+        self.target.add(role, bm, self.scale @ matrix)
 
 
 def hex_rgb(value):
@@ -199,22 +233,22 @@ def bridge(c, a, b, width=4.4, rails=True, ext_a=0.3, ext_b=0.3, solid_rails=Tru
     slab = mid - up * 0.18 + f * ((ext_b - ext_a) * 0.5)
     deck = box_bm(slab, (width, 0.36, length + ext_a + ext_b), basis)
     c.solid(box_bm(slab, (width, 0.36, length + ext_a + ext_b), basis))
-    c.add("wood_dark", deck, Matrix.Identity(4))
+    c.add(R("wood_dark"), deck, Matrix.Identity(4))
     # As tábuas por cima (alternadas), para se ver que é uma ponte.
     count = max(2, int(length / 0.7))
     for k in range(count):
         t = (k + 0.5) / count
         at = a + (b - a) * t + up * 0.02
-        c.add("wood" if k % 2 == 0 else "path", box_bm(at, (width * 0.96, 0.06, length / count * 0.86), basis), Matrix.Identity(4))
+        c.add(R("wood") if k % 2 == 0 else R("path"), box_bm(at, (width * 0.96, 0.06, length / count * 0.86), basis), Matrix.Identity(4))
     if rails:
         for s in (-1, 1):
             edge = side * (width * 0.5 - 0.08) * s
             posts = max(2, int(length / 2.2) + 1)
             for k in range(posts):
                 at = a + (b - a) * (k / (posts - 1)) + edge + up * 0.5
-                c.add("wood_dark", box_bm(at, (0.16, 1.0, 0.16), basis), Matrix.Identity(4))
+                c.add(R("post"), box_bm(at, (0.16, 1.0, 0.16), basis), Matrix.Identity(4))
             rail_mid = mid + edge + up * 1.0
-            c.add("wood", box_bm(rail_mid, (0.12, 0.12, length), basis), Matrix.Identity(4))
+            c.add(R("rail"), box_bm(rail_mid, (0.12, 0.12, length), basis), Matrix.Identity(4))
             if solid_rails:
                 c.solid(box_bm(mid + edge + up * 0.55, (0.2, 1.1, length), basis))
 
@@ -272,8 +306,8 @@ def wall(c, a, b, height=1.2, thick=0.8, check=True):
     f, side, up, length = frame_from(a, Vector((b.x, a.y, b.z)))
     basis = Matrix((side, Vector((0, 1, 0)), f)).transposed()
     mid = (a + Vector((b.x, a.y, b.z))) * 0.5 + Vector((0, height * 0.5, 0))
-    c.add("stone", box_bm(mid, (thick, height, length), basis), Matrix.Identity(4))
-    c.add("stone_dark", box_bm(mid + Vector((0, height * 0.5 + 0.06, 0)), (thick + 0.12, 0.12, length + 0.12), basis), Matrix.Identity(4))
+    c.add(R("stone"), box_bm(mid, (thick, height, length), basis), Matrix.Identity(4))
+    c.add(R("stone_dark"), box_bm(mid + Vector((0, height * 0.5 + 0.06, 0)), (thick + 0.12, 0.12 if STYLE != "jardim" else 0.3, length + 0.12), basis), Matrix.Identity(4))
     c.solid(box_bm(mid, (thick, height, length), basis))
 
 
@@ -295,7 +329,10 @@ def rock(c, at, size, seed):
         return
     at = (got[0], at[1], got[1])
     b = Bounds(c, Vector(at))
-    nat.boulder(b, seed, size)
+    if STYLE == "jardim":
+        ak.blob_rock(Scaled(b, 1.9), "boulder", "boulder2", (0, 0, 0), size * 0.6, random.Random(seed))
+    else:
+        nat.boulder(b, seed, size)
     lo, hi = b.lo, b.hi
     centre = (lo + hi) * 0.5
     c.solid(box_bm(centre, ((hi.x - lo.x) * 0.8, (hi.y - lo.y) * 0.9, (hi.z - lo.z) * 0.8)))
@@ -307,13 +344,40 @@ def tree(c, at, size, seed, kind="broadleaf"):
         return
     at = (got[0], at[1], got[1])
     b = Bounds(c, Vector(at))
-    (nat.broadleaf if kind == "broadleaf" else nat.conifer)(b, seed, size)
+    if STYLE == "jardim":
+        ak.tree(Scaled(b, 2.0), (0, 0, 0), size * 0.62, random.Random(seed))   # a árvore redonda da Ilha Jardim
+    else:
+        (nat.broadleaf if kind == "broadleaf" else nat.conifer)(b, seed, size)
     c.solid(box_bm(Vector(at) + Vector((0, 1.6, 0)), (0.7, 3.2, 0.7)))
 
 
 def cloud(c, at, size, seed):
     b = Bounds(c, Vector(at))
-    nat.cumulus(b, seed, size)
+    if STYLE == "jardim":
+        ak.cloud(b, (0, 0, 0), size * 0.8)
+    else:
+        nat.cumulus(b, seed, size)
+
+
+def crystals(c, at, size, seed):
+    """Cristais da Ilha Jardim (ciano e rosa, brilham): só se veem."""
+    rng = random.Random(seed)
+    ak.crystal(Scaled(Bounds(c, Vector(at)), 2.0), (0, 0, 0), size, rng, "crystal" if rng.random() < 0.55 else "crystal2")
+
+
+def bush_flowers(c, at, size, seed):
+    """Arbusto da Ilha Jardim com a flor amarela."""
+    ak.bush(Scaled(Bounds(c, Vector(at)), 2.0), (0, 0, 0), size, random.Random(seed))
+
+
+def checker(c, x, y, z, w, d):
+    """Um bocado do chão em xadrez verde-água do ringue da Ilha Jardim (só se vê)."""
+    nx, nz = int(w), int(d)
+    for i in range(nx):
+        for j in range(nz):
+            px = x - w * 0.5 + i + 0.5
+            pz = z - d * 0.5 + j + 0.5
+            c.add("check1" if (i + j) % 2 == 0 else "check2", box_bm((px, y + 0.015, pz), (1.0, 0.03, 1.0)), Matrix.Identity(4))
 
 
 # ---------------------------------------------------------------- o mapa
@@ -637,7 +701,11 @@ def spire(c, x, z, y0, y1, r, seed):
     c.add("rock2", bm, Matrix.Identity(4))
     c.solid(box_bm((x, (y0 + y1) * 0.5, z), (r * 1.4, y1 - y0, r * 1.4)))
     b = Bounds(c, Vector((x, y1, z)))
-    nat.conifer(b, seed, 2.6)
+    if STYLE == "jardim":
+        crystals(c, (x + 0.6, y1, z - 0.4), 1.2, seed)
+        ak.tree(Scaled(b, 2.0), (-0.4, 0, 0.3), 1.5, random.Random(seed))
+    else:
+        nat.conifer(b, seed, 2.6)
     return outline(x, z, r * 1.05, r * 1.05, seed, n=16, wobble=0.0)
 
 
@@ -739,6 +807,29 @@ def build(c, guard):
     tree(c, (-4.0, 0.5, 31.5), 2.6, 263, "conifer")
     tree(c, (4.0, 0.5, 31.5), 2.6, 264, "conifer")
     tree(c, (0.0, MESA_TOP, 1.6), 2.2, 265)
+    if STYLE == "jardim":
+        # Os elementos da Ilha Jardim: cristais e arbustos com flor em cada ilha (longe dos
+        # caminhos) e bocados do chão em xadrez do ringue à frente dos castelos e no alto.
+        rnd = random.Random(21)
+        for name, (x, z, y, rx, rz) in lay.islands.items():
+            for k in range(3 if rx > 7.5 else 2):
+                got = None
+                for _ in range(24):
+                    ang = rnd.uniform(0, math.tau)
+                    f = rnd.uniform(0.4, 0.68)
+                    got = _clear(x + math.cos(ang) * rx * f, z + math.sin(ang) * rz * f, 1.2)
+                    if got is not None:
+                        break
+                if got is None:
+                    continue
+                if k == 0:
+                    crystals(c, (got[0], y, got[1]), rnd.uniform(0.9, 1.3), seed_of(name) + k)
+                else:
+                    bush_flowers(c, (got[0], y, got[1]), rnd.uniform(0.6, 0.9), seed_of(name) + k)
+        for s in (1, -1):
+            checker(c, -48.5 * s, 0.0, 0.0, 7, 12)
+        checker(c, 0.0, 4.5, -30.0, 6, 6)
+        checker(c, 0.0, 0.5, 29.0, 6, 5)
     # Nuvens por baixo e à volta (só se veem).
     rng = random.Random(7)
     for k in range(16):
@@ -762,6 +853,10 @@ def material(role):
     rgb = hex_rgb(COLORS.get(role, "aaaaaa"))
     bsdf.inputs["Base Color"].default_value = (rgb[0] ** 2.2, rgb[1] ** 2.2, rgb[2] ** 2.2, 1.0)
     bsdf.inputs["Roughness"].default_value = 0.85
+    if role in ("crystal", "crystal2"):
+        bsdf.inputs["Emission Color"].default_value = (rgb[0] ** 2.2, rgb[1] ** 2.2, rgb[2] ** 2.2, 1.0)
+        bsdf.inputs["Emission Strength"].default_value = 0.9
+        bsdf.inputs["Roughness"].default_value = 0.25
     return mat
 
 
@@ -852,6 +947,8 @@ def render(folder, shots, samples=24):
 
 
 if __name__ == "__main__":
+    STYLE = "jardim"   # o mapa ILHAS é o gémeo da Ilha Jardim do jogo
+    COLORS.update(JARDIM_COLORS)
     clear()
     c = Collector()
     guard = []

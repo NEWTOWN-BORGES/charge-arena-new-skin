@@ -29,7 +29,7 @@ var auto_fire: bool = false       # opção: TIRO AUTOMÁTICO
 var fire_ads: bool = true          # opção: MIRAR AO DISPARAR
 var map_id: String = "arena"      # o mapa onde se joga
 var twin: bool = false             # o gémeo do mapa (outra hora e outro ambiente)
-const MAPS := [["arena", "ARENA", "blocos e escadas", "negra · meia-noite"], ["ilhas", "ILHAS", "ilhas no céu", "ao anoitecer"], ["floresta", "FLORESTA", "posto terrestre", "sombria · fim do dia"]]
+const MAPS := [["arena", "ARENA", "blocos e escadas", "negra · meia-noite"], ["ilhas", "ILHAS", "ilha jardim", "ao anoitecer"], ["floresta", "FLORESTA", "posto terrestre", "sombria · fim do dia"]]
 var panel: Control
 var _hits: Array = []
 var _font: Font
