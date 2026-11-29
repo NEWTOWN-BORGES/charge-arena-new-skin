@@ -9,8 +9,8 @@ dos dois flancos saem passadiços para o campo de asteroides: rochas irregulares
 cristais a brilhar, cada uma à sua altura — em cima, o caminho alto até ao cume (o ponto mais
 alto, com uma sonda de mineração); ao meio, a rocha da proa e o núcleo, onde caiu uma fragata
 (sobe-se ao casco dela por rampas); em baixo, o caminho fundo, com destroços (um motor arrancado)
-e uma nave pousada. Pontes de luz, arcos de rocha e passadiços ligam tudo, com pontes compridas
-de luz entre os caminhos. Asteroides grandes a flutuar entre os caminhos tapam a vista de longe.
+e uma nave pousada. Pontes de luz e passadiços, todos com o chão de vidro (vê-se o vazio por
+baixo), ligam tudo, com pontes compridas de luz entre os caminhos. Asteroides grandes a flutuar entre os caminhos tapam a vista de longe.
 Ao longe, a frota de cada equipa (outra nave-mãe); por baixo, mais asteroides.
 
 Usa as peças de siege_islands.py (as pontes rentes ao chão, o rebordo e a guarda invisível nas
@@ -79,8 +79,7 @@ SIDE_LINKS = [("nave", "proa"), ("nave", "norte_a"), ("nave", "sul_a"), ("norte_
               ("sul_a", "sul_b"), ("sul_b", "fundo"), ("proa", "nucleo"), ("proa", "norte_b"), ("proa", "sul_b")]
 MIDDLE_LINKS = [("cume", "nucleo"), ("fundo", "nucleo")]
 # O tipo de cada ponte (as outras são de luz).
-LINK_STYLE = {("nave", "proa"): "gangway", ("nave", "norte_a"): "gangway", ("nave", "sul_a"): "gangway",
-              ("norte_a", "norte_b"): "rock", ("sul_a", "sul_b"): "rock", ("fundo", "nucleo"): "rock"}
+LINK_STYLE = {("nave", "proa"): "gangway", ("nave", "norte_a"): "gangway", ("nave", "sul_a"): "gangway"}
 # O casco da nave-mãe visto de cima (dx, dz a partir do centro do castelo; a proa para +X).
 SHIP = [(-22.0, -12.5), (-18.5, -16.5), (6.0, -16.5), (16.0, -11.0), (23.0, -3.5),
         (23.0, 3.5), (16.0, 11.0), (6.0, 16.5), (-18.5, 16.5), (-22.0, 12.5)]
@@ -351,49 +350,33 @@ def floater(c, at, r, seed, solid=False, subdivisions=2):
 # ---------------------------------------------------------------- pontes
 
 BRIDGE = {"style": "energy"}
+# As pontes têm todas o chão de vidro (vê-se o vazio por baixo, como no chão da Estação Orbital);
+# muda a moldura: de metal nos passadiços das naves, acesa nas pontes de luz.
 STYLES = {
-    "gangway": {"slab": "hull", "plank": ("grate", "grate2"), "post": "frame", "rail": "glow"},
-    "energy": {"slab": "frame", "plank": ("energy", "energy2"), "post": "frame", "rail": "glow"},
-    "rock": {"slab": "aster", "plank": ("regolith", "regolith"), "kerb": "aster2"},
+    "gangway": {"beam": "hull", "bar": "steel", "post": "frame", "rail": "glow"},
+    "energy": {"beam": "energy", "bar": "energy2", "post": "frame", "rail": "glow"},
 }
 
 
 def bridge(c, a, b, width=4.4, rails=True, ext_a=0.3, ext_b=0.3, solid_rails=True):
-    """A ponte de siege_islands.py (a mesma colisão), vestida pelo estilo do momento: passadiço
-    de chapa (das naves), ponte de luz (entre asteroides) ou arco de rocha."""
+    """A ponte de siege_islands.py (a mesma colisão) com o chão de vidro e a moldura do estilo do
+    momento: passadiço (das naves) ou ponte de luz (entre asteroides)."""
     st = STYLES[BRIDGE["style"]]
     a = Vector(a)
     b = Vector(b)
     f, side, up, length = si.frame_from(a, b)
     basis = Matrix((side, up, f)).transposed()
     mid = (a + b) * 0.5
-    run = length + ext_a + ext_b
-    slab = mid - up * 0.18 + f * ((ext_b - ext_a) * 0.5)
-    c.solid(si.box_bm(slab, (width, 0.36, run), basis))
-    if "kerb" in st:
-        box(c, st["slab"], mid - up * 0.65 + f * ((ext_b - ext_a) * 0.5), (width + 0.4, 1.3, run), basis)
-        box(c, st["plank"][0], mid + up * 0.02, (width * 0.96, 0.06, length), basis)
-    else:
-        box(c, st["slab"], slab, (width, 0.36, run), basis)
-        count = max(2, int(length / 0.7))
-        for k in range(count):
-            at = a + (b - a) * ((k + 0.5) / count) + up * 0.02
-            box(c, st["plank"][k % 2], at, (width * 0.96, 0.06, length / count * 0.86), basis)
+    c.solid(si.box_bm(mid - up * 0.18 + f * ((ext_b - ext_a) * 0.5), (width, 0.36, length + ext_a + ext_b), basis))
+    si.glass_deck(c, a, b, width, ext_a, ext_b, st["beam"], st["bar"])
     if not rails:
         return
     for s in (-1, 1):
         edge = side * (width * 0.5 - 0.08) * s
-        if "kerb" in st:
-            # Arco de rocha: lombas de pedra nas beiras, em vez de corrimão.
-            pieces = max(2, int(length / 1.6))
-            for k in range(pieces):
-                at = a + (b - a) * ((k + 0.5) / pieces) + edge + up * 0.25
-                box(c, st["kerb"], at, (0.5, 0.5 + 0.2 * ((k * 7 + s) % 3), length / pieces * 0.92), basis)
-        else:
-            posts = max(2, int(length / 2.2) + 1)
-            for k in range(posts):
-                box(c, st["post"], a + (b - a) * (k / (posts - 1)) + edge + up * 0.5, (0.16, 1.0, 0.16), basis)
-            box(c, st["rail"], mid + edge + up * 1.0, (0.12, 0.12, length), basis)
+        posts = max(2, int(length / 2.2) + 1)
+        for k in range(posts):
+            box(c, st["post"], a + (b - a) * (k / (posts - 1)) + edge + up * 0.5, (0.16, 1.0, 0.16), basis)
+        box(c, st["rail"], mid + edge + up * 1.0, (0.12, 0.12, length), basis)
         if solid_rails:
             c.solid(si.box_bm(mid + edge + up * 0.55, (0.2, 1.1, length), basis))
 

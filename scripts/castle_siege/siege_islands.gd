@@ -63,6 +63,7 @@ static func build(v) -> void:
 		if String(m.name).ends_with("cloud") or String(m.name).ends_with("path") or String(m.name).ends_with("trim"):
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	SiegeTextures.dress(scene, bool(v.get("weak_device")))
+	SiegeTextures.glass(scene, Color("e6f7ff"), 0.12)
 
 ## O céu das ilhas: o "chão" do céu também é céu (vê-se por baixo das ilhas) e uma névoa leve
 ## esbate o que está longe (não se vê o adversário do outro lado do mapa).

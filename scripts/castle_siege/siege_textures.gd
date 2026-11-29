@@ -52,3 +52,19 @@ static func _tex(cache: Dictionary, name: String) -> Texture2D:
 	if not cache.has(name):
 		cache[name] = load(DIR + name + ".png")
 	return cache[name]
+
+## O vidro do chão das pontes (as peças "_glass"): transparente de cima, mais claro de lado. Vai
+## antes dos outros transparentes (como o chão da Estação Orbital): um tiro ou uma ultimate por
+## cima da ponte desenha-se sempre por cima do vidro, nunca por baixo dele.
+static func glass(scene: Node, tint: Color, glow: float = 0.2) -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/siege_glass_floor.gdshader")
+	mat.set_shader_parameter("tint", tint)
+	mat.set_shader_parameter("glow", glow)
+	mat.render_priority = Material.RENDER_PRIORITY_MIN
+	for mi in scene.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if String(m.name).ends_with("_glass"):
+			m.material_override = mat
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+

@@ -5,7 +5,8 @@ extends RefCounted
 ## de comando atrás, motores acesos na popa); da proa e dos flancos saem passadiços para os
 ## asteroides, cada um à sua altura: em cima o caminho alto até ao cume (a sonda de mineração),
 ## ao meio a rocha da proa e o núcleo com a fragata caída (sobe-se ao casco por rampas), em baixo
-## o caminho fundo com destroços e uma nave pousada. Pontes de luz, arcos de rocha e passadiços;
+## o caminho fundo com destroços e uma nave pousada. Pontes de luz e passadiços com o chão de
+## vidro (vê-se o vazio por baixo, como no chão da Estação Orbital);
 ## asteroides a flutuar entre os caminhos tapam a vista de longe. Como nas ILHAS, uma guarda
 ## invisível nas beiras não deixa cair (quem é empurrado cai e é destruído).
 ##
@@ -75,6 +76,7 @@ static func build(v) -> void:
 			if String(m.name).ends_with("_" + flat):
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	SiegeTextures.dress(scene, bool(v.get("weak_device")))
+	SiegeTextures.glass(scene, Color("9fefff"), 0.25)
 	_station(v)
 
 ## As peças da Estação Orbital do jogo, com as cores da arena original (arena_space.gd).
