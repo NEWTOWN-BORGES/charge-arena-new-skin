@@ -504,7 +504,7 @@ func sentry_zone(c) -> Vector3:
 	var out: Vector3 = enemy.front
 	var spots: Array = []
 	for d in [14.0, 20.0, 26.0]:
-		for z in [-23.5, 0.0, 18.5]:
+		for z in view.map.LANES_Z:
 			spots.append(Vector3(front.x + out.x * d, 0.0, z))
 	for i in range(spots.size() - 1, 0, -1):
 		var j: int = _rng.randi_range(0, i)

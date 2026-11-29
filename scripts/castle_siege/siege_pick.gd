@@ -25,6 +25,8 @@ var slot: int = 0                 # o lugar que a próxima abilidade escolhida o
 var focus: String = "blast"       # a abilidade de que se lê a descrição
 var editor                        # o editor de botões, quando aberto
 var auto_fire: bool = false       # opção: TIRO AUTOMÁTICO
+var map_id: String = "cidade"     # o mapa: CIDADE (o novo) ou ARENA
+const MAP_NAMES := {"cidade": "CIDADE", "arena": "ARENA"}
 var panel: Control
 var _hits: Array = []
 var _font: Font
@@ -41,7 +43,9 @@ func _ready() -> void:
 	skins = Skins.new()
 	skins.load_preferences()
 	skins.unlock_all = skins.unlock_all or OS.has_feature("open_test")   # versão LAB: tudo desbloqueado
-	auto_fire = bool(SiegeControls.load_options().get("auto_fire", false))
+	var options: Dictionary = SiegeControls.load_options()
+	auto_fire = bool(options.get("auto_fire", false))
+	map_id = String(options.get("map", "cidade"))
 	skin = int(skins.selected)
 	panel = Control.new()
 	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -100,6 +104,9 @@ func _act(h: Dictionary) -> void:
 		"auto":
 			auto_fire = not auto_fire
 			SiegeControls.save_option("auto_fire", auto_fire)
+		"map":
+			map_id = "arena" if map_id == "cidade" else "cidade"
+			SiegeControls.save_option("map", map_id)
 		"back":
 			back.emit()
 		"play":
@@ -188,6 +195,7 @@ func _draw() -> void:
 	_button(Rect2(Vector2(226, 640), Vector2(230, 56)), "EDITAR BOTÕES", "edit", Color(1, 1, 1, 0.85))
 	_button(Rect2(Vector2(476, 640), Vector2(300, 56)), "TIRO AUTOMÁTICO: %s" % ("SIM" if auto_fire else "NÃO"), "auto", Color("4ade80") if auto_fire else Color(1, 1, 1, 0.6), 16)
 	_button(Rect2(Vector2(984, 630), Vector2(260, 70)), "JOGAR", "play", ACCENT, 28)
+	_button(Rect2(Vector2(984, 22), Vector2(260, 46)), "MAPA: %s" % String(MAP_NAMES.get(map_id, map_id)), "map", Color("7dd3fc"), 17)
 	panel.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _button(r: Rect2, label: String, id: String, color: Color, size: int = 18) -> void:

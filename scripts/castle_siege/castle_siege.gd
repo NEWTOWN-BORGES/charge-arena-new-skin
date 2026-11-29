@@ -10,6 +10,8 @@ extends Node3D
 const Config = preload("res://scripts/castle_siege/siege_config.gd")
 const Fortress = preload("res://scripts/castle_siege/fortress.gd")
 const SiegeMap = preload("res://scripts/castle_siege/siege_map.gd")
+const SiegeCity = preload("res://scripts/castle_siege/siege_city.gd")
+const MAPS := {"arena": SiegeMap, "cidade": SiegeCity}
 const StaticWorld = preload("res://scripts/castle_siege/static_world.gd")
 const FpsPlayer = preload("res://scripts/castle_siege/fps_player.gd")
 const SiegeControls = preload("res://scripts/castle_siege/siege_controls.gd")
@@ -47,7 +49,6 @@ void fragment() {
 }
 """
 
-const CASTLE_X := 47.0   # centro de cada castelo: azul em -X, vermelho em +X
 const MATCH_TIME := 600.0  # 10 minutos; no fim ganha quem partiu mais do castelo inimigo
 const DRAW := 2
 const MAIN_SCENE := "res://scenes/main.tscn"
@@ -73,6 +74,9 @@ var brick_tiers: Dictionary = {}     # os níveis de detalhe dos tijolos de cada
 var open_shop_at_start := true       # sem o ecrã de escolha, a loja abre ao nascer na base
 @export var intro := false           # o ecrã de escolha e o de carregamento (a cena do jogo liga-o)
 @export var team_size := 1           # robôs por equipa (a cena do jogo: 2 — tu e um bot contra 2)
+@export var map_id := "arena"        # o mapa (no jogo escolhe-se no ecrã de escolha)
+var map = SiegeMap                   # o script do mapa: constrói-o e diz onde ficam os castelos e as rotas
+var _models: Dictionary = {}         # modelos do Kenney já lidos (malhas e caixa)
 var lineup: Array = []               # quem joga em cada equipa (para os cartões e para nascer)
 var robots: Array = []               # os robôs da partida (quem joga e os bots)
 var bots: Array = []                 # as cabeças dos bots (SiegeBot)
@@ -116,6 +120,9 @@ func _ready() -> void:
 
 ## Monta a partida: as equipas, o ecrã de carregamento (no jogo) e o resto, aos bocados.
 func _start(skin: int, picks: Array) -> void:
+	if intro:
+		map_id = String(SiegeControls.load_options().get("map", "cidade"))
+	map = MAPS.get(map_id, SiegeMap)
 	lineup = _make_lineup(skin, picks)
 	if intro:
 		loading = SiegeLoading.new()
@@ -135,10 +142,10 @@ func _build() -> void:
 	await _step(0.06)
 	world = StaticWorld.new()
 	add_child(world)
-	SiegeMap.build(self)
+	map.build(self)
 	await _step(0.18)
-	castles[Config.TEAM_BLUE] = Fortress.build(self, Config.TEAM_BLUE, Vector3(-CASTLE_X, 0, 0), 1.0, Config.COLOR_BLUE)
-	castles[Config.TEAM_RED] = Fortress.build(self, Config.TEAM_RED, Vector3(CASTLE_X, 0, 0), -1.0, Config.COLOR_RED)
+	castles[Config.TEAM_BLUE] = Fortress.build(self, Config.TEAM_BLUE, Vector3(-castle_x(), 0, 0), 1.0, Config.COLOR_BLUE)
+	castles[Config.TEAM_RED] = Fortress.build(self, Config.TEAM_RED, Vector3(castle_x(), 0, 0), -1.0, Config.COLOR_RED)
 	world.commit()
 	for team in castles:
 		_add_barrier(team, 1.0 if team == Config.TEAM_BLUE else -1.0)
@@ -244,7 +251,7 @@ func _make_lineup(skin: int, picks: Array) -> Array:
 ## A barreira do castelo de `team`: só trava a equipa contrária (não entra) e, lá dentro, a
 ## equipa não leva dano (não se mata quem acabou de nascer).
 func _add_barrier(team: int, facing: float) -> void:
-	var box: AABB = Fortress.footprint(Vector3(-CASTLE_X if team == Config.TEAM_BLUE else CASTLE_X, 0, 0), facing)
+	var box: AABB = Fortress.footprint(Vector3(-castle_x() if team == Config.TEAM_BLUE else castle_x(), 0, 0), facing)
 	footprints[team] = box
 	var body := StaticBody3D.new()
 	body.name = "Barreira%s" % ("Azul" if team == Config.TEAM_BLUE else "Vermelha")
@@ -382,7 +389,7 @@ func _spawn_robot(e: Dictionary):
 	robots.append(r)
 	r.collision_mask = 1 | Config.barrier_bit(1 - team)   # a barreira do castelo inimigo trava
 	var blue: bool = team == Config.TEAM_BLUE
-	r.spawn_at(Fortress.spawn_point(Vector3(-CASTLE_X if blue else CASTLE_X, 0, 0), 1.0 if blue else -1.0, int(e.slot)), -PI * 0.5 if blue else PI * 0.5)
+	r.spawn_at(Fortress.spawn_point(Vector3(-castle_x() if blue else castle_x(), 0, 0), 1.0 if blue else -1.0, int(e.slot)), -PI * 0.5 if blue else PI * 0.5)
 	r.stepped.connect(fx.step_dust)
 	r.landed.connect(fx.land)
 	r.jumped.connect(fx.jump_puff)
@@ -557,6 +564,42 @@ func _grid_material(base: Color, lit: bool) -> StandardMaterial3D:
 		mat.emission_energy_multiplier = 0.3
 	_mat_cache[key] = mat
 	return mat
+
+func castle_x() -> float:
+	return float(map.CASTLE_X)
+
+## Um modelo do Kenney (glb) no mapa: as malhas juntam-se às do mapa (poucas chamadas de
+## desenho) e a colisão é a caixa do modelo; `solid` = fração da largura que trava (0 = só se
+## vê, como o chão das estradas).
+func prop(path: String, pos: Vector3, yaw_deg: float, scale: Vector3, solid: float = 1.0) -> void:
+	var info: Dictionary = _model(path)
+	var basis := Basis(Vector3.UP, deg_to_rad(yaw_deg))
+	var xf := Transform3D(basis * Basis.from_scale(scale), pos)
+	for part in info.parts:
+		world.add_mesh(part[0], xf * (part[1] as Transform3D))
+	if solid > 0.0:
+		var box: AABB = info.aabb
+		var size: Vector3 = box.size * scale * Vector3(solid, 1.0, solid)
+		world.add_shape(world._box_shape(size), Transform3D(basis, xf * box.get_center()))
+
+func _model(path: String) -> Dictionary:
+	if _models.has(path):
+		return _models[path]
+	var root: Node = (load(path) as PackedScene).instantiate()
+	var parts: Array = []
+	var box := AABB()
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var xf := Transform3D.IDENTITY
+		var n: Node = mi
+		while n != root and n is Node3D:
+			xf = (n as Node3D).transform * xf
+			n = n.get_parent()
+		parts.append([(mi as MeshInstance3D).mesh, xf])
+		var b: AABB = xf * (mi as MeshInstance3D).mesh.get_aabb()
+		box = b if parts.size() == 1 else box.merge(b)
+	root.free()
+	_models[path] = {"parts": parts, "aabb": box}
+	return _models[path]
 
 ## Bloco sólido do mapa (colisão + grelha), junto à malha da sua cor.
 func tbox(pos: Vector3, size: Vector3, base: Color, lit: bool = false) -> void:

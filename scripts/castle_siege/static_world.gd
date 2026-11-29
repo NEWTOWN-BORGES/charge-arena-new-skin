@@ -9,6 +9,10 @@ var body: StaticBody3D
 var box_count: int = 0
 var _tools: Dictionary = {}       # Material → SurfaceTool
 var _box_shapes: Dictionary = {}  # tamanho → BoxShape3D partilhada
+var _model_tools: Dictionary = {} # [material, zona] → SurfaceTool (os modelos do Kenney)
+var model_count: int = 0
+var _model_mats: Dictionary = {}  # textura → o material que a usa (um só por textura)
+const CELL := 40.0                # as malhas dos modelos juntam-se por zonas de 40 m (fora da vista, não se desenham)
 
 func _init() -> void:
 	name = "MapaFixo"
@@ -33,6 +37,28 @@ func add_box(pos: Vector3, size: Vector3, material: Material, solid: bool = true
 	if solid:
 		add_shape(_box_shape(size), Transform3D(Basis.IDENTITY, pos))
 
+## As malhas de um modelo (já colocado por `xform`), juntas às da mesma textura e da mesma zona.
+func add_mesh(mesh: Mesh, xform: Transform3D) -> void:
+	var cell := Vector2i(floori(xform.origin.x / CELL), floori(xform.origin.z / CELL))
+	for s in mesh.get_surface_count():
+		var mat: Material = mesh.surface_get_material(s)
+		# Cada modelo traz a sua cópia do mesmo material (a mesma textura do kit): junta-se tudo
+		# o que usa a mesma textura numa só malha por zona.
+		var same = mat
+		if mat is BaseMaterial3D and (mat as BaseMaterial3D).albedo_texture != null:
+			same = (mat as BaseMaterial3D).albedo_texture.resource_path
+		if not _model_mats.has(same):
+			_model_mats[same] = mat
+		mat = _model_mats[same]
+		var key := [mat, cell]
+		var st: SurfaceTool = _model_tools.get(key)
+		if st == null:
+			st = SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			_model_tools[key] = st
+		st.append_from(mesh, s, xform)
+	model_count += 1
+
 func add_shape(shape: Shape3D, xform: Transform3D) -> void:
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
@@ -48,6 +74,13 @@ func commit() -> void:
 		mi.material_override = material
 		add_child(mi)
 	_tools.clear()
+	for key in _model_tools:
+		var mi := MeshInstance3D.new()
+		mi.name = "Modelos%d" % get_child_count()
+		mi.mesh = (_model_tools[key] as SurfaceTool).commit()
+		mi.material_override = key[0]
+		add_child(mi)
+	_model_tools.clear()
 
 func mesh_count() -> int:
 	var n := 0

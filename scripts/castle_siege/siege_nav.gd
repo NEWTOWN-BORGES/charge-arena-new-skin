@@ -14,7 +14,6 @@ const AGENT_RADIUS := 0.375    # um pouco menos do que a cápsula do robô (0,38
 const AGENT_HEIGHT := 1.75
 const AGENT_CLIMB := 0.375
 const AGENT_SLOPE := 50.0
-const AREA := AABB(Vector3(-61, -1, -35), Vector3(122, 14, 70))
 
 var navmesh: NavigationMesh
 var region: NavigationRegion3D
@@ -36,7 +35,8 @@ func build(view, wait: bool = false) -> void:
 	navmesh.agent_max_slope = AGENT_SLOPE
 	navmesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	navmesh.geometry_collision_mask = 1
-	navmesh.filter_baking_aabb = AREA
+	var half: Vector2 = view.map.HALF
+	navmesh.filter_baking_aabb = AABB(Vector3(-half.x - 1.0, -1.0, -half.y - 1.0), Vector3(half.x * 2.0 + 2.0, 16.0, half.y * 2.0 + 2.0))
 	_source = NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(navmesh, _source, view.world)
 	var box := BoxMesh.new()

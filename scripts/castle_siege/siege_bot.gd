@@ -18,13 +18,8 @@ const AIM_ERROR := 0.032        # rad de erro de mira (a variar devagar)
 const ARRIVE := 1.6
 const SIEGE_RANGE := 30.0       # a esta distância do castelo inimigo, cerca-o
 const INTRUDER := 20.0          # um inimigo a menos disto do nosso castelo: defender
-# As três rotas, do lado azul para o vermelho (o vermelho usa-as espelhadas em X):
-# cima (socalcos, -Z), centro (hub) e baixo (planalto, +Z).
-const ROUTES := [
-	[Vector3(-34, 0, -12), Vector3(-27, 0, -23.5), Vector3(-14, 1.2, -23.5), Vector3(0, 2.4, -23.5), Vector3(14, 1.2, -23.5), Vector3(27, 0, -23.5), Vector3(34, 0, -12)],
-	[Vector3(-31, 0, 0), Vector3(-12, 0, 1.5), Vector3(12, 0, 1.5), Vector3(31, 0, 0)],
-	[Vector3(-34, 0, 12), Vector3(-27, 0, 18), Vector3(-13, 0, 16.6), Vector3(0, 0, 18), Vector3(13, 0, 16.6), Vector3(27, 0, 18), Vector3(34, 0, 12)],
-]
+# As três rotas vêm do mapa (cada mapa tem as suas: view.map.routes()).
+var ROUTES: Array = []
 # O que cada bot leva: as duas primeiras são as iniciais, as outras compra-as na base.
 const WISHLISTS := [
 	["rapid", "cluster", "pierce", "mortar"],
@@ -73,6 +68,7 @@ var _rng := RandomNumberGenerator.new()
 func setup(p_player, p_view, p_route: int, p_wants: Array) -> void:
 	player = p_player
 	view = p_view
+	ROUTES = view.map.routes()
 	route = clampi(p_route, 0, ROUTES.size() - 1)
 	wants = p_wants.duplicate()
 	name = "Cabeca"

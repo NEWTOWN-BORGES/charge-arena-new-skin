@@ -7,7 +7,19 @@ extends RefCounted
 ## espelhado em X. Como se vê na vista geral (azul à esquerda, vermelho à direita):
 ## rota de cima = socalcos (-Z), rota do centro = hub (Z=0), rota de baixo = planalto (+Z).
 
+const NAME := "ARENA"
 const HALF := Vector2(60.0, 34.0)
+const CASTLE_X := 47.0                 # centro de cada castelo: azul em -X, vermelho em +X
+const LANES_Z := [-23.5, 0.0, 18.5]    # os três caminhos (cima, centro, baixo)
+
+## As três rotas dos bots, do lado azul para o vermelho (o vermelho usa-as espelhadas em X):
+## cima (socalcos, -Z), centro (hub) e baixo (planalto, +Z).
+static func routes() -> Array:
+	return [
+		[Vector3(-34, 0, -12), Vector3(-27, 0, -23.5), Vector3(-14, 1.2, -23.5), Vector3(0, 2.4, -23.5), Vector3(14, 1.2, -23.5), Vector3(27, 0, -23.5), Vector3(34, 0, -12)],
+		[Vector3(-31, 0, 0), Vector3(-12, 0, 1.5), Vector3(12, 0, 1.5), Vector3(31, 0, 0)],
+		[Vector3(-34, 0, 12), Vector3(-27, 0, 18), Vector3(-13, 0, 16.6), Vector3(0, 0, 18), Vector3(13, 0, 16.6), Vector3(27, 0, 18), Vector3(34, 0, 12)],
+	]
 
 const C_FLOOR := Color("3a3f4a")
 const C_PATH := Color("50576a")
