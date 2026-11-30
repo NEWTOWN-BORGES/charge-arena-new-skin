@@ -14,6 +14,7 @@ var castles: Dictionary = {}      # equipa → BrickField
 var _shown_count: Dictionary = {}
 var _flash: Dictionary = {}
 var my_team: int = Config.TEAM_BLUE
+var spectator := false               # MODO ESPECTADOR: diz que equipa ganhou (não há vitória tua)
 var winner: int = -1              # 2 = empate
 var timed: bool = false
 var time_left: float = -1.0
@@ -106,6 +107,9 @@ func _draw() -> void:
 	var won: bool = winner == my_team
 	var text: String = "EMPATE" if winner == 2 else ("VITÓRIA!" if won else "DERROTA")
 	var col: Color = Color(1, 1, 1) if winner == 2 else (Color("ffcf4a") if won else Color("ff5a5a"))
+	if spectator and winner != 2:
+		text = "GANHAM OS AZUIS!" if winner == Config.TEAM_BLUE else "GANHAM OS VERMELHOS!"
+		col = Config.team_color(winner).lightened(0.3)
 	var size: int = int(lerpf(40.0, 92.0, k))
 	var tw: float = _title.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	panel.draw_string_outline(_title, Vector2(s.x * 0.5 - tw * 0.5, s.y * 0.42), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 10, Color(0, 0, 0, 0.8 * k))

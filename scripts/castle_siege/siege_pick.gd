@@ -12,6 +12,7 @@ const SiegeNet = preload("res://scripts/castle_siege/siege_net.gd")
 
 signal confirmed(skin: int, abilities: Array)
 var free: bool = false             # MODO LIVRE: andar e voar no mapa, sem bots nem tempo
+var spectate: bool = false         # MODO ESPECTADOR: ver seis bots a jogar 3 contra 3
 signal back
 
 const SHEET := Vector2(1280, 720)
@@ -148,6 +149,9 @@ func _act(h: Dictionary) -> void:
 			"free":
 				_say("O MODO LIVRE é só sem rede")
 				return
+			"spectate":
+				_say("O MODO ESPECTADOR é só sem rede")
+				return
 			"play":
 				if not net.connected:
 					_say("Ainda não há P2 na sala (ou sai da sala para jogar sozinho)")
@@ -159,7 +163,7 @@ func _act(h: Dictionary) -> void:
 				net.set_pick(skin, picks, not bool(net.me.ready))
 				return
 	match String(h.id):
-		"play":
+		"play", "spectate":
 			_ui_sound("confirmation_001")
 		"back":
 			_ui_sound("back_001")
@@ -212,8 +216,9 @@ func _act(h: Dictionary) -> void:
 				net.set_room(map_id, twin)
 		"back":
 			back.emit()
-		"play", "free":
+		"play", "free", "spectate":
 			free = String(h.id) == "free"
+			spectate = String(h.id) == "spectate"
 			skins.select(skin)
 			skins.save_preferences()
 			confirmed.emit(skin, picks.duplicate())
@@ -347,6 +352,7 @@ func _draw() -> void:
 	if _net_live() and net.connected:
 		play_label = ("À ESPERA DO P2" if net.is_host() else "À ESPERA DO P1") if bool(net.me.ready) else ("JOGAR" if net.is_host() else "PRONTO")
 	_button(Rect2(Vector2(984, 630), Vector2(260, 70)), play_label, "play", ACCENT, 28 if play_label.length() < 8 else 20)
+	_button(Rect2(Vector2(36, 500), Vector2(420, 54)), "MODO ESPECTADOR: VER 3 CONTRA 3", "spectate", Color("c084fc") if not _net_live() else Color(1, 1, 1, 0.3), 18)
 	_button(Rect2(Vector2(984, 566), Vector2(260, 52)), "MODO LIVRE", "free", Color(1, 1, 1, 0.85) if not _net_live() else Color(1, 1, 1, 0.3), 18)
 	# PvP na rede local: o botão da sala e, numa linha por baixo do título, como está a sala.
 	var net_label := "PVP NA REDE"

@@ -80,6 +80,7 @@ var feed: bool = true             # false: os controlos só se desenham (um bot 
 var auto_fire: bool = false       # opção: dispara sozinho com a mira num inimigo
 var fire_ads: bool = true          # opção: MIRAR AO DISPARAR (disparar e mirar ao mesmo tempo)
 var _cards_area := Rect2()          # onde estão as cartas de melhoria (vazio sem cartas)
+var spectator := false              # MODO ESPECTADOR: só a lista de abates e os avisos (do robô seguido)
 var _card_fit_key := ""
 var _card_fit_val := Vector2.ZERO
 var free_mode: bool = false        # MODO LIVRE: aparece o botão VOAR
@@ -142,7 +143,7 @@ func kill_feed(killer, victim) -> void:
 		_last_victim = _who(victim)
 
 func _who(r) -> String:
-	if r == player:
+	if r == player and not spectator:
 		return "TU"
 	return String(Skins.CATALOG[clampi(int(r.skin), 0, Skins.CATALOG.size() - 1)].name).to_upper()
 
@@ -173,7 +174,10 @@ func _on_kill() -> void:
 		if view != null and view.get("audio") != null:
 			view.audio.play("k:jingles_HIT13", -5.0, 1.12)
 	else:
-		_banner = ("ELIMINASTE %s" % _last_victim) if _last_victim != "" else "ABATE!"
+		if spectator:
+			_banner = ("%s ABATEU %s" % [_who(player), _last_victim]) if _last_victim != "" else "ABATE!"
+		else:
+			_banner = ("ELIMINASTE %s" % _last_victim) if _last_victim != "" else "ABATE!"
 		_banner_big = false
 		_banner_t = 1.4
 
@@ -198,6 +202,8 @@ func _ready() -> void:
 # ---------------------------------------------------------------- entrada
 
 func _input(event: InputEvent) -> void:
+	if spectator:
+		return
 	if editing:
 		_edit_input(event)
 		return
@@ -513,6 +519,10 @@ func _feed_intent() -> void:
 	intent.sprint = keys_sprint or _stick_run or (_sprint_latched and move.y > 0.35)
 
 func _layout() -> void:
+	if spectator:
+		_buttons = []
+		_cards_area = Rect2()
+		return
 	_buttons = _defaults(panel.size)
 	var s: Vector2 = panel.size
 	if free_mode:
@@ -789,6 +799,10 @@ func _draw_panel() -> void:
 	if player == null:
 		return
 	var s: Vector2 = panel.size
+	if spectator:
+		_draw_feed(s)
+		_draw_banner(s)
+		return
 	var centre: Vector2 = s * 0.5
 	var alive: bool = bool(player.alive)
 	if alive:
@@ -1253,10 +1267,10 @@ func _card_bar(s: Vector2) -> void:
 ## Quem destruiu quem (em cima, à esquerda): os nomes na cor da equipa.
 func _draw_feed(s: Vector2) -> void:
 	var h: float = unit(s)
-	var y: float = 0.075 * h
+	var y: float = 0.075 * h + (60.0 if spectator else 0.0)    # no espectador, por baixo do SAIR
 	for e in _feed:
 		var a: float = clampf(float(e.t) / 0.6, 0.0, 1.0)
-		var x: float = 0.18 * h
+		var x: float = 16.0 if spectator else 0.18 * h
 		var left: String = String(e.a)
 		var right: String = String(e.b)
 		var wl: float = _font.get_string_size(left, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x if left != "" else 0.0

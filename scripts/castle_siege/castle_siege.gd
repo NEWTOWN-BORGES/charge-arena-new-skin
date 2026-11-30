@@ -42,6 +42,7 @@ const Skins = preload("res://scripts/progression/skins.gd")
 const VideoSettings = preload("res://scripts/settings/video_settings.gd")
 const SiegeNet = preload("res://scripts/castle_siege/siege_net.gd")
 const SiegeGear = preload("res://scripts/castle_siege/siege_gear.gd")
+const SiegeSpectator = preload("res://scripts/castle_siege/siege_spectator.gd")
 const BARRIER_SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
@@ -109,6 +110,8 @@ var _brick_sound := 0
 # resolução 3D a ajustar-se sozinha para manter a fluidez. Repõe-se ao sair do modo.
 var weak_device := false
 var net = null                       # PvP na rede local (siege_net.gd), quando há
+@export var spectator := false       # MODO ESPECTADOR: seis bots jogam 3 contra 3 e tu só vês
+var spectate = null                  # a câmara e os botões do espectador (siege_spectator.gd)
 var _net_started := false
 var _net_was_host := false
 var world_environment: Environment   # o ambiente do mapa (o céu, a névoa, a cor)
@@ -129,6 +132,7 @@ func _ready() -> void:
 		pick.back.connect(leave)
 		pick.confirmed.connect(func(skin: int, picks: Array) -> void:
 			free_mode = bool(pick.free)
+			spectator = bool(pick.spectate)
 			pick.queue_free()
 			_start(skin, picks))
 		# Uma sala da rede ainda aberta (jogar outra vez): volta-se à sala.
@@ -237,6 +241,9 @@ func net_finish(team: int, timed: bool) -> void:
 
 ## Monta a partida: as equipas, o ecrã de carregamento (no jogo) e o resto, aos bocados.
 func _start(skin: int, picks: Array) -> void:
+	if spectator:
+		team_size = 3
+		free_mode = false
 	if intro:
 		map_id = String(SiegeControls.load_options().get("map", "arena"))
 		twin = bool(SiegeControls.load_options().get("gemeo", false))
@@ -309,8 +316,15 @@ func _build() -> void:
 		if bool(e.local):
 			player = r
 		await _step(0.46 + 0.3 * float(robots.size()) / float(lineup.size()))
+	if spectator:
+		# Ninguém joga: o "jogador" dos sistemas é um dos bots azuis, e a câmara é a do espectador.
+		player = robots[0]
+		spectate = SiegeSpectator.new()
+		spectate.name = "Espectador"
+		spectate.setup(self)
+		add_child(spectate)
 	gfx.set_robots(robots)
-	gfx.camera = player.camera
+	gfx.camera = spectate.camera if spectate != null else player.camera
 	aim = SiegeAim.new()
 	aim.setup(player, abilities)
 	add_child(aim)
@@ -320,6 +334,8 @@ func _build() -> void:
 	controls = SiegeControls.new()
 	controls.name = "Controlos"
 	controls.free_mode = free_mode
+	controls.spectator = spectator
+	controls.feed = not spectator
 	controls.setup(player)
 	controls.shop = shop
 	controls.aim = aim
@@ -328,13 +344,14 @@ func _build() -> void:
 	score = SiegeScore.new()
 	score.castles = castles
 	score.my_team = int(player.team)
+	score.spectator = spectator
 	score.again.connect(func() -> void:
 		Engine.time_scale = 1.0
 		get_tree().reload_current_scene())
 	score.leave.connect(leave)
 	add_child(score)
 	abilities.notice.connect(func(caster, text: String) -> void:
-		if caster == player and (net == null or not net.is_client()):
+		if caster == player and not spectator and (net == null or not net.is_client()):
 			controls.toast(text))
 	if not bots.is_empty():
 		# Os caminhos dos bots: numa thread no jogo (a barra espera por eles), já nos testes.
@@ -349,10 +366,11 @@ func _build() -> void:
 	steps.name = "Passos"
 	add_child(steps)
 	steps.setup(self)
-	var feel := SiegeFeel.new()
-	feel.name = "Sensacao"
-	add_child(feel)
-	feel.setup(self, world_environment)
+	if not spectator:   # no MODO ESPECTADOR não há sensação (tremer, vinheta, câmara lenta): ninguém joga
+		var feel := SiegeFeel.new()
+		feel.name = "Sensacao"
+		add_child(feel)
+		feel.setup(self, world_environment)
 	await _step(1.0)
 	if net != null and net.in_match:
 		# Na rede: liga tudo e espera que o outro telemóvel também tenha o mapa montado.
@@ -382,28 +400,30 @@ func _make_lineup(skin: int, picks: Array, taken: Array = []) -> Array:
 	var start: Array = picks if picks.size() == 2 else SiegePowers.STARTER.duplicate()
 	var out: Array = [{"team": Config.TEAM_BLUE, "skin": skin, "who": "TU", "local": true, "slot": 0,
 		"abilities": start, "ultimate": SiegePowers.ultimate_for_skin(skin)}]
-	if team_size <= 1 or free_mode:
+	if spectator:
+		out.clear()      # no MODO ESPECTADOR os seis são bots
+	elif team_size <= 1 or free_mode:
 		return out
-	var used: Array = [SiegePowers.character_of(skin)]
+	var used: Array = [] if spectator else [SiegePowers.character_of(skin)]
 	for t in taken:
 		used.append(SiegePowers.character_of(int(t)))
 	var pool: Array = range(Skins.CATALOG.size())
 	pool.shuffle()
 	var lists: Array = SiegeBot.WISHLISTS.duplicate()
 	lists.shuffle()
-	var blue_routes: Array = [0, 2]
+	var blue_routes: Array = [1, 0, 2] if spectator else [0, 2]
 	blue_routes.shuffle()
 	var red_routes: Array = [1, 0, 2]
 	red_routes.shuffle()
 	var n := 0
 	for team in [Config.TEAM_BLUE, Config.TEAM_RED]:
-		for slot in range(1 if team == Config.TEAM_BLUE else 0, team_size):
+		for slot in range(1 if team == Config.TEAM_BLUE and not spectator else 0, team_size):
 			var bot_skin: int = free_skin(pool, used)
 			used.append(SiegePowers.character_of(bot_skin))
 			var wants: Array = lists[n % lists.size()]
 			out.append({"team": team, "skin": bot_skin, "who": "BOT", "local": false, "slot": slot,
 				"abilities": wants.slice(0, 2), "wants": wants.slice(2),
-				"route": blue_routes[(slot - 1) % 2] if team == Config.TEAM_BLUE else red_routes[slot % 3],
+				"route": (blue_routes[slot % 3] if spectator else blue_routes[(slot - 1) % 2]) if team == Config.TEAM_BLUE else red_routes[slot % 3],
 				"ultimate": SiegePowers.ultimate_for_skin(bot_skin)})
 			n += 1
 	return out
@@ -490,7 +510,7 @@ func _finish(team: int, timed: bool = false) -> void:
 		net.detach()
 	audio.play("unleash", 0.0)
 	# A música do fim: a subir na vitória, a descer na derrota (Music Jingles do Kenney, CC0).
-	var won: bool = player != null and team == int(player.team)
+	var won: bool = spectator or (player != null and team == int(player.team))
 	audio.play("k:jingles_STEEL02" if won else "k:jingles_STEEL05", -3.0)
 	for b in bots:
 		b.active = false
