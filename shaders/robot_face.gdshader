@@ -22,6 +22,7 @@ uniform float aspect = 1.45;
 uniform float seed = 0.0;
 uniform float mouth = 0.0;
 uniform float brightness = 1.6;
+uniform float evil = 0.0;          // um corrompido: as emoções do olho só são todas malévolas e vermelhas
 
 float sd_box(vec2 p, vec2 b, float r) {
 	vec2 q = abs(p) - b + r;
@@ -226,6 +227,14 @@ vec2 emote(vec2 p, vec2 at, float gap) {
 // vee > 0 dobra-a em V (zangado: desce para o meio); vee < 0 em Λ (triste, aflito); tilt levanta
 // um dos lados (desconfiado, convencido). Mais fina nas pontas.
 float brow(vec2 p, float y0, float arch, float vee, float tilt, float w, float t) {
+	if (evil > 0.5) {
+		// Corrompido: a sobrancelha é sempre um V carregado (malévola), mais grossa.
+		vee = min(max(vee, 0.0) + 0.11, 0.24);
+		y0 -= 0.02;
+		arch *= 0.25;
+		tilt *= 0.5;
+		t *= 1.18;
+	}
 	float u = clamp(p.x / w, -1.0, 1.0);
 	float y = y0 + arch * (1.0 - u * u) + vee * abs(u) + tilt * u;
 	float th = t * (1.0 - 0.45 * u * u);
@@ -239,6 +248,11 @@ float brow(vec2 p, float y0, float arch, float vee, float tilt, float w, float t
 float cy_eye(vec2 q, float r, vec2 look, float pr) {
 	float d = length(q) - r;
 	d = max(d, -(abs(length(q) - r + 0.05) - 0.011));
+	if (evil > 0.5) {
+		// Corrompido: a menina é uma fenda (olho de fera) e não tem brilho.
+		vec2 e = (q - look) / vec2(pr * 0.38, pr * 1.25);
+		return max(d, -((length(e) - 1.0) * pr * 0.38));
+	}
 	d = max(d, -(length(q - look) - pr));
 	return min(d, length(q - look - vec2(-0.4, 0.4) * pr) - pr * 0.3);
 }
@@ -248,6 +262,18 @@ float cy_lid(float d, vec2 q, float r, float h0, float vee, float tilt) {
 	float h = q.y - (h0 + vee * abs(q.x) + tilt * q.x);
 	float line = max(abs(h) - 0.022, length(q) - r - 0.02);
 	return min(max(d, h), line);
+}
+
+// Uma caveira (o olho do corrompido quando destrói alguém, o dobrão amaldiçoado): o crânio, o
+// queixo, as órbitas, o nariz e os dentes, do tamanho `s`.
+float sd_skull(vec2 q, float s) {
+	q /= s;
+	float d = min(length(q - vec2(0.0, 0.03)) - 0.15, sd_box(q - vec2(0.0, -0.11), vec2(0.085, 0.06), 0.03));
+	d = max(d, -min(length(q - vec2(-0.06, 0.02)) - 0.045, length(q - vec2(0.06, 0.02)) - 0.045));
+	d = max(d, -(length(q - vec2(0.0, -0.055)) - 0.02));
+	float teeth = max(abs(fract(q.x / 0.045 + 0.5) - 0.5) * 0.045 - 0.006, abs(q.y + 0.13) - 0.035);
+	d = max(d, -teeth);
+	return d * s;
 }
 
 // Olho às voltas (tonto): uma espiral a girar.
@@ -271,6 +297,9 @@ vec2 single_face(vec2 p, float lid) {
 		// Calmo: olha à volta, devagar; sobrancelha descansada.
 		vec2 look = vec2(0.045 * sin(TIME * 0.6 + seed), 0.025 * sin(TIME * 0.9 + seed * 2.0));
 		d = cy_eye(qb, R, look, 0.09);
+		if (evil > 0.5) {
+			d = cy_lid(d, qb, R, 0.05, 0.45, 0.0);   // corrompido: o olho meio fechado, a tramar
+		}
 		d = min(d, brow(p, 0.245, 0.035, 0.0, 0.0, W, 0.03));
 	} else if (mood == 1) {
 		// Contente: olho fechado em "^", sobrancelha alta e arqueada.
@@ -292,8 +321,15 @@ vec2 single_face(vec2 p, float lid) {
 		for (int i = 0; i < 2; i++) {
 			float side = i == 0 ? -1.0 : 1.0;
 			float k = fract(TIME * 1.4 + float(i) * 0.5);
-			vec2 at = vec2(side * (0.21 + k * 0.17), -0.07 + k * 0.1 - k * k * 0.22);
-			a = min(a, drop(p - at, 0.028 * (1.0 - 0.4 * k)));
+			if (evil > 0.5) {
+				// Corrompido: em vez de lágrimas de riso, faúlhas a subir (uma gargalhada malvada).
+				vec2 at = vec2(side * (0.22 + 0.04 * sin(k * 9.0 + float(i))), -0.14 + k * 0.44);
+				vec2 f = p - at;
+				a = min(a, drop(vec2(f.x, -f.y), 0.03 * (1.0 - 0.6 * k)));
+			} else {
+				vec2 at = vec2(side * (0.21 + k * 0.17), -0.07 + k * 0.1 - k * k * 0.22);
+				a = min(a, drop(p - at, 0.028 * (1.0 - 0.4 * k)));
+			}
 		}
 	} else if (mood == 5) {
 		// Triste: sobrancelha em Λ, olho a descair dos lados, a olhar para baixo, uma lágrima.
@@ -309,12 +345,23 @@ vec2 single_face(vec2 p, float lid) {
 		// Apaixonado: o olho é um coração a bater; corações pequenos a subir.
 		float beat = 1.0 + 0.12 * pow(abs(sin(TIME * 4.0)), 6.0);
 		a = sd_heart(q + vec2(0.0, 0.2 * beat), 0.4 * beat);
+		if (evil > 0.5) {
+			// Corrompido: o coração rachado ao meio.
+			float crack = abs(q.x - 0.03 * (abs(fract(q.y * 7.0) - 0.5) * 4.0 - 1.0)) - 0.014;
+			a = max(a, -crack);
+		}
 		for (int i = 0; i < 2; i++) {
 			float k = fract(TIME * 0.5 + float(i) * 0.5);
 			vec2 hp = vec2((i == 0 ? -0.34 : 0.34) + 0.03 * sin(TIME * 3.0 + float(i) * 2.0), -0.2 + k * 0.45);
 			a = min(a, sd_heart(p - hp + vec2(0.0, 0.045), 0.09 * (1.0 - 0.5 * k)) + (k > 0.92 ? 1.0 : 0.0));
 		}
 		d = brow(p, 0.31, 0.06, 0.0, 0.0, W, 0.028);
+	} else if (mood == 8 && evil > 0.5) {
+		// Corrompido, ao destruir alguém: o olho é uma caveira, com as órbitas acesas.
+		vec2 sq = q - vec2(0.0, 0.01 + 0.012 * sin(TIME * 3.0));
+		a = sd_skull(sq, 1.15);
+		d = min(length(sq - vec2(-0.069, 0.023)) - 0.024, length(sq - vec2(0.069, 0.023)) - 0.024);
+		d = min(d, brow(p, 0.31, 0.06, 0.0, 0.0, W, 0.028));
 	} else if (mood == 8) {
 		// Estrelas nos olhos: uma estrela a girar e brilhos à volta.
 		a = sd_star(turn(TIME * 1.5) * q, 0.21, 0.45);
@@ -413,7 +460,7 @@ vec2 single_face(vec2 p, float lid) {
 		c.x /= max(abs(cos(TIME * 1.8)), 0.25);
 		float coin = length(c) - 0.19;
 		coin = max(coin, -(sd_ring(c, 0.145, 0.012)));
-		coin = max(coin, -sd_star(c, 0.08, 0.45));
+		coin = max(coin, evil > 0.5 ? -sd_skull(c, 0.48) : -sd_star(c, 0.08, 0.45));
 		a = coin;
 		d = brow(p, 0.31, 0.06, 0.0, 0.0, W, 0.028);
 		for (int i = 0; i < 3; i++) {
@@ -438,6 +485,13 @@ vec2 single_face(vec2 p, float lid) {
 }
 
 vec3 accent_color() {
+	if (style == 8 && evil > 0.5) {
+		// Corrompido: tudo vermelho (sangue, brasa, carmim).
+		if (mood == 5 || mood == 15) return vec3(0.72, 0.0, 0.04);
+		if (mood == 4 || mood == 18) return vec3(1.0, 0.34, 0.06);
+		if (mood == 7) return vec3(0.92, 0.02, 0.16);
+		return vec3(1.0, 0.14, 0.08);
+	}
 	if (style == 8 && mood == 4) return vec3(0.45, 0.8, 1.0);    // lágrimas de riso
 	if (style == 8 && mood == 18) return vec3(1.0, 0.72, 0.12);   // o dobrão, mais carregado
 	if (mood == 5 || mood == 15) return vec3(0.35, 0.7, 1.0);

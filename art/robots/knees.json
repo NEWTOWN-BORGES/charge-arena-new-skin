@@ -31,6 +31,8 @@
  "faisca2_leg_r": -0.2,
  "gancho2_leg_l": -0.25,
  "gancho2_leg_r": -0.25,
+ "ganchox_leg_l": -0.25,
+ "ganchox_leg_r": -0.25,
  "helio2_leg_l": -0.27,
  "helio2_leg_r": -0.27,
  "magnus10_leg_l": -0.34,

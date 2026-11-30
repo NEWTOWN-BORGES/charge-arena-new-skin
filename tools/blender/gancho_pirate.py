@@ -242,9 +242,128 @@ def trunnion_cap(p, center, axis_sign, radius=0.03, role="dark"):
 # ======================================================================================
 # Pernas: botas de abordagem
 # ======================================================================================
+def ellipsoid(p, role, m, rx, ry, rz, detail=14):
+    """Elipsoide com os semieixos (rx, ry, rz) ao longo dos eixos de `m`."""
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=mk.lod(detail, 8), v_segments=max(4, mk.lod(detail, 8) // 2), radius=1.0)
+    p.add(role, bm, m @ Matrix.Diagonal((rx, ry, rz, 1.0)))
+
+
+def skull_emblem(p, m, s=1.0, bone="label", sockets="glow"):
+    """Caveira e ossos cruzados em relevo num referencial de marcação (`plane`: X à direita, Y para
+    fora, Z para cima); `s` é a escala (1 = caveira de 6,5 cm de largo)."""
+    ms = m @ Matrix.Scale(s, 4)
+    # Os dois ossos cruzados por trás, com os nós nas pontas.
+    for k in (-1, 1):
+        a, b = Vector((-0.056 * k, 0.0, -0.05)), Vector((0.056 * k, 0.0, 0.026))
+        rod(p, bone, at(ms, *a), at(ms, *b), 0.0058 * s, 6)
+        d = (b - a).normalized()
+        n = Vector((-d.z, 0.0, d.x))
+        for end in (a, b):
+            for u in (-1, 1):
+                ball(p, bone, at(ms, *(end + n * 0.0075 * u)), 0.0085 * s, 6)
+    # A caveira: o crânio, as maçãs e o queixo, os dentes, as órbitas (acesas) e o nariz.
+    ellipsoid(p, bone, ms @ T(0.0, 0.007, 0.01), 0.032, 0.014, 0.03, 12)
+    mbox(p, bone, ms @ T(0.0, 0.008, -0.02), (0.036, 0.014, 0.022), 0.006, 2)
+    for x in (-0.009, 0.0, 0.009):
+        mbox(p, "dark", ms @ T(x, 0.015, -0.025), (0.0025, 0.003, 0.012), 0.0, 1)
+    for x in (-0.0125, 0.0125):
+        ellipsoid(p, sockets, ms @ T(x, 0.0175, 0.012), 0.0095, 0.0045, 0.0105, 8)
+    mbox(p, "dark", sub(ms, 0.0, 0.0205, -0.004, rot=(0, 45, 0)), (0.0065, 0.003, 0.0065), 0.0, 1)
+
+
 def _mir(out, lo):
     """Arco de longitudes (graus, 0 = +X) da perna direita espelhado para a esquerda."""
     return lo if out > 0 else (180 - lo[1], 180 - lo[0])
+
+
+def leg_thigh(p, out):
+    """A anca e a coxa do GANCHO (iguais na bota e na perna de pau do GANCHO NEGRO), na zona
+    "_thigh": a forquilha, a culatra, os calções, a liga, a talha, o molinete e o garfo do joelho."""
+    ox = "x" if out > 0 else "-x"
+    # --- anca: forquilha (haste, colar, travessa e garfo) ---
+    mtube(p, "metal", T(0, 0.075, 0), 0.025, 0.07, 14)
+    mring(p, "metal", T(0, 0.044, 0), 0.034, 0.009, 16, 5)
+    mbox(p, "dark", T(0, 0.03, 0), (0.175, 0.026, 0.09), 0.01)
+    for k in (-1, 1):
+        cx = k * 0.075
+        mbox(p, "dark", T(cx, 0.012, 0), (0.022, 0.045, 0.09), 0.008)
+        mtube(p, "dark", axis_frame((cx, 0, 0), "x"), 0.046, 0.022, 18)
+        trunnion_cap(p, (cx + k * 0.016, 0, 0), k, 0.031)
+    # Os munhões (o pino de arfagem) e a culatra da coxa entre as faces do garfo: o tambor
+    # com dois aros de latão e o botão de culatra atrás, como num canhão.
+    mtube(p, "metal", axis_frame((0, 0, 0), "x"), 0.022, 0.2, 12)
+    for k in (-1, 1):
+        mk.dome(p, "metal", axis_frame((k * 0.101, 0, 0), "x" if k > 0 else "-x"), 0.022, 0.012, 12, 3)
+    mtube(p, "dark", axis_frame((0, 0, 0), "x"), 0.05, 0.126, 20, bevel=0.006)
+    for k in (-1, 1):
+        mring(p, "metal", axis_frame((k * 0.046, 0, 0), "x"), 0.051, 0.0065, 20, 5)
+    mtube(p, "dark", frame((0, -0.004, 0.06), (0, 0, 1)), 0.016, 0.026, 10)
+    ball(p, "metal", (0, -0.004, 0.079), 0.017, 10)
+    # --- coxa: a verga escura e os calções de lona por cima ---
+    top, bottom = -0.05, KNEE_Y + 0.068
+    mbox(p, "dark", T(0, (top + bottom) / 2, 0.0), (0.104, top - bottom, 0.096), 0.016, taper=(1.08, 1.06))
+    prof = [(KNEE_Y + 0.06, 0.088), (-0.16, 0.098), (-0.1, 0.1), (-0.052, 0.09)]
+    for lo in ((-140, -40), _mir(out, (-32, 32)), _mir(out, (40, 80)), _mir(out, (148, 212))):
+        rev_panel(p, "trim", T(0, 0, 0), prof, (KNEE_Y + 0.06, -0.052), lo, 0.022, (8, 6), gap=0.008)
+    # Rebites de latão nas costuras do pano de fora.
+    from mech_cast import profile_radius
+    outer = _mir(out, (-32, 32))
+    for lon in (outer[0] + 5, outer[1] - 5):
+        a = math.radians(lon)
+        for y in (-0.08, -0.13, -0.175):
+            r = profile_radius(prof, y) + 0.001
+            rivet(p, (r * math.cos(a), y, r * math.sin(a)), (math.cos(a), 0, math.sin(a)), 0.006)
+    # A liga por baixo dos calções e o laço na cor da equipa, por fora.
+    mring(p, "rubber", T(0, KNEE_Y + 0.062, 0), 0.09, 0.009, 22, 5)
+    bow = Vector((out * 0.094, KNEE_Y + 0.064, -0.02))
+    for s in (-1, 1):
+        mring(p, "team", frame(bow + Vector((0, 0.0, s * 0.022)), (1, 0, 0), front=(0, 0, s)) @ Matrix.Diagonal((1.0, 1.0, 1.6, 1.0)), 0.014, 0.0045, 10, 4)
+        mbox(p, "team", sub(T(*(bow + Vector((out * 0.004, -0.03, s * 0.012)))), rot=(s * 12, 0, 0)), (0.006, 0.05, 0.012), 0.002, 1)
+    ball(p, "team", bow + Vector((out * 0.004, 0, 0)), 0.009, 8)
+    # A talha do joelho atrás da coxa: olhal na travessa, dois moitões e a corda a correr
+    # entre eles; o chicote vai para o molinete de fora.
+    mring(p, "metal", frame((0, 0.03, 0.052), (1, 0, 0)), 0.011, 0.004, 10, 4)
+    up = Vector((0, -0.03, 0.082))
+    lo_b = Vector((0, -0.158, 0.082))
+    block(p, frame(up, (0, 1, 0), front=(0, 0, -1)), 0.06, 0.04, 0.03)
+    block(p, frame(lo_b, (0, -1, 0), front=(0, 0, -1)), 0.06, 0.04, 0.03)
+    for u in (-0.011, 0.0, 0.011):
+        rope(p, [up + Vector((u, -0.02, 0.0)), lo_b + Vector((u, 0.02, 0.0))], 0.0045, per=6, ends=False)
+    mbox(p, "dark", T(0, KNEE_Y + 0.072, 0.058), (0.06, 0.03, 0.03), 0.006, 1)
+    mring(p, "metal", frame((0, KNEE_Y + 0.098, 0.074), (1, 0, 0)), 0.011, 0.004, 10, 4)
+    # Molinete de roquete por fora da coxa: tambor com o chicote enrolado, roquete,
+    # lingueta e a manivela.
+    wx = out * 0.124
+    mbox(p, "dark", T(out * 0.102, -0.13, 0.03), (0.024, 0.07, 0.06), 0.008, 1)
+    drum = axis_frame((wx, -0.13, 0.03), ox)
+    mtube(p, "dark", drum, 0.02, 0.034, 12)
+    for v in (-0.009, 0.009):
+        mring(p, "trim", sub(drum, 0, v, 0), 0.022, 0.006, 12, 5)
+    ratchet(p, sub(drum, 0, 0.022, 0), 0.03, 10, 0.009)
+    crank = sub(drum, 0, 0.034, 0)
+    mbox(p, "metal", sub(crank, 0.024, 0, 0), (0.05, 0.008, 0.012), 0.002, 1)
+    mtube(p, "dark", sub(crank, 0.048, 0.012, 0), 0.007, 0.024, 8)
+    rope(p, [lo_b + Vector((0.0, 0.0, 0.025)), Vector((out * 0.07, -0.17, 0.07)), Vector((wx - out * 0.01, -0.13, 0.05))], 0.0045, ends=False)
+    # O garfo do joelho: as duas faces da verga, redondas no eixo.
+    for k in (-1, 1):
+        cx = k * 0.074
+        mbox(p, "dark", T(cx, KNEE_Y + 0.042, 0.0), (0.022, 0.085, 0.092), 0.008)
+        mtube(p, "dark", axis_frame((cx, KNEE_Y, 0), "x"), 0.048, 0.022, 18)
+
+
+def leg_knee(p):
+    """O joelho do GANCHO, na zona "_shin": o eixo de carreta, as anilhas, as cavilhas e o cubo."""
+    knee = Vector((0, KNEE_Y, 0))
+    # --- joelho: o eixo de carreta, as anilhas e as cavilhas, e o cubo da canela ---
+    mtube(p, "metal", axis_frame(knee, "x"), 0.019, 0.215, 10)
+    mtube(p, "dark", axis_frame(knee, "x"), 0.052, 0.12, 20, bevel=0.005)
+    for k in (-1, 1):
+        mring(p, "metal", axis_frame((k * 0.04, KNEE_Y, 0), "x"), 0.053, 0.007, 20, 5)
+        mtube(p, "metal", axis_frame((k * 0.092, KNEE_Y, 0), "x"), 0.03, 0.008, 14)
+        pin = Vector((k * 0.103, KNEE_Y, 0))
+        rod(p, "metal", pin + Vector((0, 0.026, 0)), pin - Vector((0, 0.026, 0)), 0.0045, 6)
+        mring(p, "metal", frame(pin + Vector((0, 0.038, 0)), (0, 0, 1)), 0.01, 0.003, 10, 4)
 
 
 def gancho_leg(p, out):
@@ -266,91 +385,13 @@ def gancho_leg(p, out):
     mech_parts.LAST_ANKLE = ANKLE_Y
     mech_parts.LAST_TOE = (TOE_Y, TOE_Z)
     ground = -HIP.y
-    knee = Vector((0, KNEE_Y, 0))
     ankle = Vector((0, ANKLE_Y, 0))
-    ox = "x" if out > 0 else "-x"
 
     with zone(p, "_thigh"):
-        # --- anca: forquilha (haste, colar, travessa e garfo) ---
-        mtube(p, "metal", T(0, 0.075, 0), 0.025, 0.07, 14)
-        mring(p, "metal", T(0, 0.044, 0), 0.034, 0.009, 16, 5)
-        mbox(p, "dark", T(0, 0.03, 0), (0.175, 0.026, 0.09), 0.01)
-        for k in (-1, 1):
-            cx = k * 0.075
-            mbox(p, "dark", T(cx, 0.012, 0), (0.022, 0.045, 0.09), 0.008)
-            mtube(p, "dark", axis_frame((cx, 0, 0), "x"), 0.046, 0.022, 18)
-            trunnion_cap(p, (cx + k * 0.016, 0, 0), k, 0.031)
-        # Os munhões (o pino de arfagem) e a culatra da coxa entre as faces do garfo: o tambor
-        # com dois aros de latão e o botão de culatra atrás, como num canhão.
-        mtube(p, "metal", axis_frame((0, 0, 0), "x"), 0.022, 0.2, 12)
-        for k in (-1, 1):
-            mk.dome(p, "metal", axis_frame((k * 0.101, 0, 0), "x" if k > 0 else "-x"), 0.022, 0.012, 12, 3)
-        mtube(p, "dark", axis_frame((0, 0, 0), "x"), 0.05, 0.126, 20, bevel=0.006)
-        for k in (-1, 1):
-            mring(p, "metal", axis_frame((k * 0.046, 0, 0), "x"), 0.051, 0.0065, 20, 5)
-        mtube(p, "dark", frame((0, -0.004, 0.06), (0, 0, 1)), 0.016, 0.026, 10)
-        ball(p, "metal", (0, -0.004, 0.079), 0.017, 10)
-        # --- coxa: a verga escura e os calções de lona por cima ---
-        top, bottom = -0.05, KNEE_Y + 0.068
-        mbox(p, "dark", T(0, (top + bottom) / 2, 0.0), (0.104, top - bottom, 0.096), 0.016, taper=(1.08, 1.06))
-        prof = [(KNEE_Y + 0.06, 0.088), (-0.16, 0.098), (-0.1, 0.1), (-0.052, 0.09)]
-        for lo in ((-140, -40), _mir(out, (-32, 32)), _mir(out, (40, 80)), _mir(out, (148, 212))):
-            rev_panel(p, "trim", T(0, 0, 0), prof, (KNEE_Y + 0.06, -0.052), lo, 0.022, (8, 6), gap=0.008)
-        # Rebites de latão nas costuras do pano de fora.
-        from mech_cast import profile_radius
-        outer = _mir(out, (-32, 32))
-        for lon in (outer[0] + 5, outer[1] - 5):
-            a = math.radians(lon)
-            for y in (-0.08, -0.13, -0.175):
-                r = profile_radius(prof, y) + 0.001
-                rivet(p, (r * math.cos(a), y, r * math.sin(a)), (math.cos(a), 0, math.sin(a)), 0.006)
-        # A liga por baixo dos calções e o laço na cor da equipa, por fora.
-        mring(p, "rubber", T(0, KNEE_Y + 0.062, 0), 0.09, 0.009, 22, 5)
-        bow = Vector((out * 0.094, KNEE_Y + 0.064, -0.02))
-        for s in (-1, 1):
-            mring(p, "team", frame(bow + Vector((0, 0.0, s * 0.022)), (1, 0, 0), front=(0, 0, s)) @ Matrix.Diagonal((1.0, 1.0, 1.6, 1.0)), 0.014, 0.0045, 10, 4)
-            mbox(p, "team", sub(T(*(bow + Vector((out * 0.004, -0.03, s * 0.012)))), rot=(s * 12, 0, 0)), (0.006, 0.05, 0.012), 0.002, 1)
-        ball(p, "team", bow + Vector((out * 0.004, 0, 0)), 0.009, 8)
-        # A talha do joelho atrás da coxa: olhal na travessa, dois moitões e a corda a correr
-        # entre eles; o chicote vai para o molinete de fora.
-        mring(p, "metal", frame((0, 0.03, 0.052), (1, 0, 0)), 0.011, 0.004, 10, 4)
-        up = Vector((0, -0.03, 0.082))
-        lo_b = Vector((0, -0.158, 0.082))
-        block(p, frame(up, (0, 1, 0), front=(0, 0, -1)), 0.06, 0.04, 0.03)
-        block(p, frame(lo_b, (0, -1, 0), front=(0, 0, -1)), 0.06, 0.04, 0.03)
-        for u in (-0.011, 0.0, 0.011):
-            rope(p, [up + Vector((u, -0.02, 0.0)), lo_b + Vector((u, 0.02, 0.0))], 0.0045, per=6, ends=False)
-        mbox(p, "dark", T(0, KNEE_Y + 0.072, 0.058), (0.06, 0.03, 0.03), 0.006, 1)
-        mring(p, "metal", frame((0, KNEE_Y + 0.098, 0.074), (1, 0, 0)), 0.011, 0.004, 10, 4)
-        # Molinete de roquete por fora da coxa: tambor com o chicote enrolado, roquete,
-        # lingueta e a manivela.
-        wx = out * 0.124
-        mbox(p, "dark", T(out * 0.102, -0.13, 0.03), (0.024, 0.07, 0.06), 0.008, 1)
-        drum = axis_frame((wx, -0.13, 0.03), ox)
-        mtube(p, "dark", drum, 0.02, 0.034, 12)
-        for v in (-0.009, 0.009):
-            mring(p, "trim", sub(drum, 0, v, 0), 0.022, 0.006, 12, 5)
-        ratchet(p, sub(drum, 0, 0.022, 0), 0.03, 10, 0.009)
-        crank = sub(drum, 0, 0.034, 0)
-        mbox(p, "metal", sub(crank, 0.024, 0, 0), (0.05, 0.008, 0.012), 0.002, 1)
-        mtube(p, "dark", sub(crank, 0.048, 0.012, 0), 0.007, 0.024, 8)
-        rope(p, [lo_b + Vector((0.0, 0.0, 0.025)), Vector((out * 0.07, -0.17, 0.07)), Vector((wx - out * 0.01, -0.13, 0.05))], 0.0045, ends=False)
-        # O garfo do joelho: as duas faces da verga, redondas no eixo.
-        for k in (-1, 1):
-            cx = k * 0.074
-            mbox(p, "dark", T(cx, KNEE_Y + 0.042, 0.0), (0.022, 0.085, 0.092), 0.008)
-            mtube(p, "dark", axis_frame((cx, KNEE_Y, 0), "x"), 0.048, 0.022, 18)
+        leg_thigh(p, out)
 
     with zone(p, "_shin"):
-        # --- joelho: o eixo de carreta, as anilhas e as cavilhas, e o cubo da canela ---
-        mtube(p, "metal", axis_frame(knee, "x"), 0.019, 0.215, 10)
-        mtube(p, "dark", axis_frame(knee, "x"), 0.052, 0.12, 20, bevel=0.005)
-        for k in (-1, 1):
-            mring(p, "metal", axis_frame((k * 0.04, KNEE_Y, 0), "x"), 0.053, 0.007, 20, 5)
-            mtube(p, "metal", axis_frame((k * 0.092, KNEE_Y, 0), "x"), 0.03, 0.008, 14)
-            pin = Vector((k * 0.103, KNEE_Y, 0))
-            rod(p, "metal", pin + Vector((0, 0.026, 0)), pin - Vector((0, 0.026, 0)), 0.0045, 6)
-            mring(p, "metal", frame(pin + Vector((0, 0.038, 0)), (0, 0, 1)), 0.01, 0.003, 10, 4)
+        leg_knee(p)
         # --- canela: a estrutura escura e a bota de cano alto por cima ---
         mbox(p, "dark", T(0, (KNEE_Y - 0.04 + ANKLE_Y + 0.04) / 2, 0.012), (0.088, (KNEE_Y - 0.04) - (ANKLE_Y + 0.04), 0.08), 0.014)
         shaft = [(ANKLE_Y + 0.03, 0.074), (ANKLE_Y + 0.07, 0.08), (-0.41, 0.094), (-0.35, 0.099), (KNEE_Y - 0.035, 0.1)]
@@ -464,10 +505,11 @@ def _cask_mark(c, lat, lon):
     return plane(q, n, (math.sin(math.radians(lon)), 0, -math.cos(math.radians(lon))))
 
 
-def pirate_cask(p):
+def pirate_cask(p, negro=False):
     """A pipa: chassis escuro, tampos com aros de latão, oito aduelas vermelhas, dois arcos com
     cravos, a vigia do núcleo com charneira e fecho, a espicha de latão, o batoque, o talabarte
-    de couro com a fivela e a capa de placas na verga das costas (com os braços da verga)."""
+    de couro com a fivela e a capa de placas na verga das costas (com os braços da verga).
+    `negro`: o GANCHO NEGRO, com a capa negra mais rasgada e a caveira em néon ao meio."""
     c = G_CHEST
     ex, ey, ez = G_CASK
     top_y = ey * math.sin(math.radians(G_CASK_LAT))
@@ -536,21 +578,26 @@ def pirate_cask(p):
     buckle(p, plane(q + nq * 0.004, nq, along), 0.06, 0.07, 0.009)
     # A verga curva às costas (três suportes até ao chassis) e a capa de placas pendurada em
     # olhais: protege as costas e as ancas e baloiça com o passo.
-    for lon in (42, 90, 138):
+    # (o GANCHO NEGRO tem a verga mais larga e uma capa maior, de cinco panos até aos joelhos)
+    yard = (24, 156) if negro else (34, 146)
+    for lon in ((36, 90, 144) if negro else (42, 90, 138)):
         a = math.radians(lon)
         d = Vector((math.cos(a), 0.0, math.sin(a)))
         mbox(p, "dark", frame(Vector((0.0, G_CAPE_Y, c.z)) + d * 0.285, d), (0.05, 0.12, 0.05), 0.01)
         mring(p, "dark", frame(Vector((0.0, G_CAPE_Y, c.z)) + d * G_CAPE_R, Vector((-d.z, 0.0, d.x))), 0.026, 0.009, 14, 4)
-    arc_tube(p, "metal", T(0.0, G_CAPE_Y, c.z), G_CAPE_R, 0.018, 34, 146, 26, 8)
-    for lon in (34, 146):
+    arc_tube(p, "metal", T(0.0, G_CAPE_Y, c.z), G_CAPE_R, 0.018, yard[0], yard[1], 26, 8)
+    for lon in yard:
         a = math.radians(lon)
         ball(p, "metal", (G_CAPE_R * math.cos(a), G_CAPE_Y, c.z + G_CAPE_R * math.sin(a)), 0.026, 12)
     top = G_CAPE_Y - 0.035
-    flare = G_CAPE_R + 0.11
-    for lo, bottom in (((44, 74), 0.53), ((77, 103), 0.47), ((106, 136), 0.55)):
+    flare = G_CAPE_R + (0.2 if negro else 0.11)
+    cape_role, teeth, depth = ("dark", 2, 0.12) if negro else ("trim", 2, 0.07)
+    panels = (((28, 52), 0.36), ((55, 78), 0.3), ((81, 99), 0.26), ((102, 125), 0.31), ((128, 152), 0.37)) if negro \
+        else (((44, 74), 0.53), ((77, 103), 0.47), ((106, 136), 0.55))
+    for lo, bottom in panels:
         h = top - bottom
         origin = (0.0, (top + bottom) / 2, c.z)
-        dagged_panel(p, "trim", origin, flare, G_CAPE_R + 0.004, h, lo, 0.022, teeth=2, depth=0.07)
+        dagged_panel(p, cape_role, origin, flare, G_CAPE_R + 0.004, h, lo, 0.022, teeth=teeth, depth=depth)
         strap_r = G_CAPE_R + 0.004 + (flare - G_CAPE_R - 0.004) * 0.09 + 0.012
         cyl_panel(p, "shell", T(0.0, top - 0.045, c.z), strap_r, 0.06, (lo[0] - 1, lo[1] + 1), 0.014, (10, 1), gap=0.0,
                   radius_top=strap_r - (flare - G_CAPE_R - 0.004) * 0.06 / h)
@@ -565,11 +612,17 @@ def pirate_cask(p):
                 q = cone_mark((0.0, top - 0.045, c.z), strap_r, strap_r - (flare - G_CAPE_R - 0.004) * 0.06 / h, 0.06, lon + u * 2.6, 0.0, 0.0)
                 screw(p, q, 0.0, 0.0, 0.007)
     mid_h = top - 0.47
-    warning(p, cone_mark((0.0, (top + 0.47) / 2, c.z), flare, G_CAPE_R + 0.004, mid_h, 90, -mid_h / 2 + 0.16, 0.002), 0.05)
+    if negro:
+        # A bandeira negra às costas: a caveira e os ossos em néon no pano do meio.
+        low = panels[2][1]
+        skull_emblem(p, cone_mark((0.0, (top + low) / 2, c.z), flare, G_CAPE_R + 0.004, top - low, 90, 0.04, 0.004),
+                     2.9, bone="glow", sockets="dark")
+    else:
+        warning(p, cone_mark((0.0, (top + 0.47) / 2, c.z), flare, G_CAPE_R + 0.004, mid_h, 90, -mid_h / 2 + 0.16, 0.002), 0.05)
     # Os braços da verga: de cada ponta, uma corda desce a um moitão e a uma malagueta de latão
     # presa ao arco de cima da pipa (seguram a verga quando o tronco roda).
     for side in (-1, 1):
-        a = math.radians(34 if side > 0 else 146)
+        a = math.radians(yard[0] if side > 0 else yard[1])
         tip = Vector((G_CAPE_R * math.cos(a), G_CAPE_Y, c.z + G_CAPE_R * math.sin(a)))
         cleat = Vector((side * 0.27, c.y + 0.13, c.z + 0.08))
         blk = tip.lerp(cleat, 0.45) + Vector((0, -0.01, 0))
@@ -676,17 +729,17 @@ def treasure_chest(p):
         mbox(p, "team", sub(T(*(knot + Vector((-0.006, -0.085, dz)))), rot=(tilt, 0, 6)), (0.014, 0.15, 0.04), 0.006, 1)
 
 
-def pirate_torso(p):
-    pirate_cask(p)
+def pirate_torso(p, negro=False):
+    pirate_cask(p, negro)
     capstan(p)
     treasure_chest(p)
 
 
-def pirate_hull(p, peak=True, name="gancho3_hull"):
+def pirate_hull(p, peak=True, name="gancho3_hull", negro=False):
     """O GANCHO de um olho só: a pipa fecha-se na cúpula de chapa com a vigia do olho à frente
     e a luneta presa ao lado direito; `peak=False` sem o bico de trás (o GANCHO NEGRO usa o
-    tricórnio por cima)."""
-    pirate_torso(p)
+    tricórnio por cima); `negro`: a capa negra com a caveira em néon."""
+    pirate_torso(p, negro)
     c = GH_C
     r = GH_R
     eye_y = c.y + 0.1
@@ -742,46 +795,58 @@ def arm_pin(side):
 
 
 def pirate_shoulders(p):
-    y = SHOULDER_Y
     for side in (-1, 1):
-        sx = "x" if side > 0 else "-x"
-        mbox(p, "dark", T(side * 0.3, y, 0.01), (0.06, 0.17, 0.18), 0.018)
-        for v in (-1, 1):
-            for w in (-1, 1):
-                rivet(p, (side * 0.331, y + v * 0.06, 0.01 + w * 0.06), (side, 0, 0), 0.0065)
-        # Munhão de arfagem: o tambor de bronze no suporte, preso pela capa com chaveta.
-        hub = axis_frame((side * 0.35, y, 0.01), sx)
-        mtube(p, "metal", hub, 0.058, 0.044, 20, bevel=0.005)
-        mtube(p, "dark", sub(hub, 0, 0.024, 0), 0.03, 0.01, 14)
-        trunnion_cap(p, (side * 0.35, y, 0.01), side, 0.062)
-        # O pescoço de cisne (o garlindéu de uma retranca) até ao nó do braço.
-        bar(p, [(side * 0.37, y, 0.01), (side * 0.405, y - 0.01, 0.01), (side * 0.427, y - 0.05, 0.01), (side * 0.423, y - 0.09, 0.01)], 0.022, "dark")
-        pin = arm_pin(side)
-        for dz in (-1, 1):
-            mbox(p, "dark", T(pin.x, pin.y + 0.028, 0.01 + dz * 0.046), (0.06, 0.07, 0.02), 0.008)
-        mtube(p, "metal", axis_frame(pin, "z"), 0.014, 0.12, 8)
-        for dz in (-1, 1):
-            mk.dome(p, "metal", axis_frame(pin + Vector((0, 0, dz * 0.06)), "z" if dz > 0 else "-z"), 0.02, 0.01, 10, 3)
-        # As lamelas (dobras de casaca de oficial), presas por rebites nas pontas.
-        m = T(side * 0.425, y + 0.02, 0.01)
-        a0, a1 = (-90, 90) if side > 0 else (90, 270)
-        for i, (lat, rad, role) in enumerate((((56, 88), 0.18, "shell"), ((33, 60), 0.172, "shell"), ((10, 37), 0.164, "trim"))):
-            sphere_panel(p, role, m, rad, lat, (a0 - 18 - i * 7, a1 + 18 + i * 7), 0.026, (12, 3), gap=0.004)
-            for end in (a0 - 14 - i * 7, a1 + 14 + i * 7):
-                la, lo = math.radians((lat[0] + lat[1]) / 2), math.radians(end)
-                q = at(m, rad * math.cos(la) * math.cos(lo), rad * math.sin(la), rad * math.cos(la) * math.sin(lo))
-                screw(p, frame(q, q - at(m)), 0.0, 0.0, 0.008)
-        mbox(p, "team", T(side * 0.437, y + 0.197, 0.01), (0.07, 0.01, 0.1), 0.004, 1)
-        mk.dome(p, "metal", T(side * 0.437, y + 0.198, -0.075), 0.014, 0.008, 10, 3)
-        # A franja da dragona: cordões de latão pendurados da orla da lamela de baixo.
-        lat = math.radians(10)
-        for k in range(15):
-            lo = math.radians(a0 + 6 + (a1 - a0 - 12) * k / 14)
-            q = at(m, 0.166 * math.cos(lat) * math.cos(lo), 0.166 * math.sin(lat), 0.166 * math.cos(lat) * math.sin(lo))
-            out = (q - at(m)).normalized()
-            end = q + Vector((out.x * 0.014, -0.064 - 0.01 * (k % 2), out.z * 0.014))
-            rod(p, "metal", q, end, 0.0052, 6)
-            ball(p, "metal", end, 0.0085, 8)
+        shoulder_mount(p, side)
+        epaulette(p, side)
+
+
+def shoulder_mount(p, side):
+    """O mecanismo de um ombro (igual no GANCHO e no GANCHO NEGRO): o suporte, o munhão de
+    arfagem com a capa, o pescoço de cisne e o pino do braço."""
+    y = SHOULDER_Y
+    sx = "x" if side > 0 else "-x"
+    mbox(p, "dark", T(side * 0.3, y, 0.01), (0.06, 0.17, 0.18), 0.018)
+    for v in (-1, 1):
+        for w in (-1, 1):
+            rivet(p, (side * 0.331, y + v * 0.06, 0.01 + w * 0.06), (side, 0, 0), 0.0065)
+    # Munhão de arfagem: o tambor de bronze no suporte, preso pela capa com chaveta.
+    hub = axis_frame((side * 0.35, y, 0.01), sx)
+    mtube(p, "metal", hub, 0.058, 0.044, 20, bevel=0.005)
+    mtube(p, "dark", sub(hub, 0, 0.024, 0), 0.03, 0.01, 14)
+    trunnion_cap(p, (side * 0.35, y, 0.01), side, 0.062)
+    # O pescoço de cisne (o garlindéu de uma retranca) até ao nó do braço.
+    bar(p, [(side * 0.37, y, 0.01), (side * 0.405, y - 0.01, 0.01), (side * 0.427, y - 0.05, 0.01), (side * 0.423, y - 0.09, 0.01)], 0.022, "dark")
+    pin = arm_pin(side)
+    for dz in (-1, 1):
+        mbox(p, "dark", T(pin.x, pin.y + 0.028, 0.01 + dz * 0.046), (0.06, 0.07, 0.02), 0.008)
+    mtube(p, "metal", axis_frame(pin, "z"), 0.014, 0.12, 8)
+    for dz in (-1, 1):
+        mk.dome(p, "metal", axis_frame(pin + Vector((0, 0, dz * 0.06)), "z" if dz > 0 else "-z"), 0.02, 0.01, 10, 3)
+
+
+def epaulette(p, side):
+    """A dragona do GANCHO: as lamelas de casaca de oficial, a fita da equipa e a franja de latão."""
+    y = SHOULDER_Y
+    # As lamelas (dobras de casaca de oficial), presas por rebites nas pontas.
+    m = T(side * 0.425, y + 0.02, 0.01)
+    a0, a1 = (-90, 90) if side > 0 else (90, 270)
+    for i, (lat, rad, role) in enumerate((((56, 88), 0.18, "shell"), ((33, 60), 0.172, "shell"), ((10, 37), 0.164, "trim"))):
+        sphere_panel(p, role, m, rad, lat, (a0 - 18 - i * 7, a1 + 18 + i * 7), 0.026, (12, 3), gap=0.004)
+        for end in (a0 - 14 - i * 7, a1 + 14 + i * 7):
+            la, lo = math.radians((lat[0] + lat[1]) / 2), math.radians(end)
+            q = at(m, rad * math.cos(la) * math.cos(lo), rad * math.sin(la), rad * math.cos(la) * math.sin(lo))
+            screw(p, frame(q, q - at(m)), 0.0, 0.0, 0.008)
+    mbox(p, "team", T(side * 0.437, y + 0.197, 0.01), (0.07, 0.01, 0.1), 0.004, 1)
+    mk.dome(p, "metal", T(side * 0.437, y + 0.198, -0.075), 0.014, 0.008, 10, 3)
+    # A franja da dragona: cordões de latão pendurados da orla da lamela de baixo.
+    lat = math.radians(10)
+    for k in range(15):
+        lo = math.radians(a0 + 6 + (a1 - a0 - 12) * k / 14)
+        q = at(m, 0.166 * math.cos(lat) * math.cos(lo), 0.166 * math.sin(lat), 0.166 * math.cos(lat) * math.sin(lo))
+        out = (q - at(m)).normalized()
+        end = q + Vector((out.x * 0.014, -0.064 - 0.01 * (k % 2), out.z * 0.014))
+        rod(p, "metal", q, end, 0.0052, 6)
+        ball(p, "metal", end, 0.0085, 8)
 
 
 # ======================================================================================
@@ -1152,4 +1217,7 @@ def define(part):
         part(pc["fn"].__name__)(pc["fn"])
     write_rig()
     part("gancho3_hull")(pirate_hull)
-    part("gancho3x_hull")(lambda q: pirate_hull(q, peak=False, name="gancho3x_hull"))
+    part("gancho3x_hull")(lambda q: pirate_hull(q, peak=False, name="gancho3x_hull", negro=True))
+    # O GANCHO NEGRO (o corrompido): a perna de pau e os adereços novos.
+    import gancho_negro
+    gancho_negro.define(part)

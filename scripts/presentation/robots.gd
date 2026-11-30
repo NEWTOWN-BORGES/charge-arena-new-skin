@@ -84,6 +84,7 @@ static func recipe(skin: int) -> Dictionary:
 			"scale": [1.0, 1.0, 1.0], "wear": station.get("wear", 0.4), "mouth": false, "hip": LEG_PIVOT, "muzzle": MUZZLE}
 	var index = clampi(skin, 0, data.cast.size() - 1)
 	var entry: Dictionary = data.cast[index]
+	var hard: bool = bool(entry.get("hard", false))
 	if entry.has("base"):
 		# A hard-mode skin: its boss, repainted, with a few pieces added ("parts_add").
 		var merged_entry: Dictionary = data.cast[int(entry.base)].duplicate()
@@ -95,7 +96,7 @@ static func recipe(skin: int) -> Dictionary:
 	# Robots built with the mechanical kit (v2) say where their hips and muzzle are.
 	return {"parts": entry.parts, "palette": entry.palette, "eye_style": entry.eye_style, "key": "cast%d" % index,
 		"scale": entry.get("scale", [1.0, 1.0, 1.0]), "wear": entry.get("wear", 0.4), "mouth": entry.get("mouth", false),
-		"hip": _vector(entry.get("hip", []), LEG_PIVOT), "muzzle": _vector(entry.get("muzzle", []), MUZZLE)}
+		"hip": _vector(entry.get("hip", []), LEG_PIVOT), "muzzle": _vector(entry.get("muzzle", []), MUZZLE), "hard": hard}
 
 static func _vector(values: Array, fallback: Vector3) -> Vector3:
 	return Vector3(values[0], values[1], values[2]) if values.size() == 3 else fallback
@@ -412,6 +413,8 @@ static func build(view, body: Node3D, skin: int, team: Color, tint: bool = false
 	face.set_shader_parameter("aspect", float(shape.aspect))
 	face.set_shader_parameter("seed", float(hash(plan.key) % 997) * 0.01 + randf() * 3.0)
 	face.set_shader_parameter("mouth", 1.0 if plan.mouth and ArtStyle.eyes() == "" else 0.0)
+	# Um corrompido (os de modo difícil) tem as emoções malévolas e vermelhas (o GANCHO NEGRO).
+	face.set_shader_parameter("evil", 1.0 if bool(plan.get("hard", false)) else 0.0)
 	# A robot may tint the glass of its screen (the roster's "glass"); the rest keep it dark.
 	var glass = String(plan.palette.get("glass", ""))
 	if glass != "":
@@ -583,7 +586,10 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 		node.name = String(e.name)
 		holder.add_child(node)
 		node.position = pivot - pivots[parent_name]
-		for mesh in _mount(view, node, plan.key + ":" + String(e.part), [[String(e.part), Transform3D.IDENTITY]], paint):
+		# Um corrompido pode trocar uma peça do braço por outra no mesmo sítio ("rig_parts" no
+		# parts_add do roster: o GANCHO NEGRO tem uma ponta de espada em vez do arpéu da boca).
+		var piece_part: String = String(plan.parts.get("rig_parts", {}).get(String(e.part), String(e.part)))
+		for mesh in _mount(view, node, plan.key + ":" + piece_part, [[piece_part, Transform3D.IDENTITY]], paint):
 			mesh.position -= pivot
 		node.set_meta("rig_rest", node.position)
 		node.set_meta("rig_keys", e.keys)
