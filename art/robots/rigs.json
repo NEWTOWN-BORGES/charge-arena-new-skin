@@ -3569,6 +3569,7 @@
    -0.14777
   ],
   "ring_node": "RRing",
+  "screen_face": true,
   "track": "anchor"
  }
 }

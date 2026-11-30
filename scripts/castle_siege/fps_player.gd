@@ -145,7 +145,7 @@ var _bubble: MeshInstance3D
 var _hurt := Vector2.ZERO
 var _hurt_v := Vector2.ZERO
 var _mood_time := 0.0
-var _idle_t := 0.0               # há quanto tempo está parado (o ecrã do BIT adormece)
+var _idle_t := 0.0               # há quanto tempo está parado (o ecrã do BIT e do GANCHO adormece)
 var _death_spin := 0.0
 var _probes: Dictionary = {}
 var _spawn := Vector3.ZERO
@@ -500,7 +500,8 @@ func heal(amount: float) -> void:
 		health = minf(health + amount, max_health())
 
 ## A vida máxima (com as cartas de BLINDAGEM).
-## O BIT tem um ecrã a sério na cara: mostra emoções (riso, estrelas, KO, foco…), não só olhos.
+## O BIT e o GANCHO têm um ecrã a sério na cara: mostram emoções (riso, estrelas, KO, foco…), não só
+## olhos; o GANCHO com o seu olho só e a sobrancelha.
 func screen_face() -> bool:
 	return robot != null and bool(robot.get_meta("screen_face", false))
 
@@ -932,7 +933,7 @@ func _process(dt: float) -> void:
 		_mood_time -= dt
 		if _mood_time <= 0.0 and alive:
 			Robots.set_mood(robot, 0)
-	# O ecrã do BIT mostra o que sente: a mirar, foco; com pouca vida, bateria fraca; parado muito
+	# O ecrã do BIT (e do GANCHO) mostra o que sente: a mirar, foco; com pouca vida, bateria fraca; parado muito
 	# tempo, adormece.
 	_idle_t = _idle_t + dt if horizontal_speed() < 0.3 and not aiming and not fire_aim else 0.0
 	if screen_face() and alive and _mood_time <= 0.0:

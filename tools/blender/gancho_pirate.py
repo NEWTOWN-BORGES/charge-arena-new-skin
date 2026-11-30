@@ -703,7 +703,11 @@ def pirate_hull(p, peak=True, name="gancho3_hull"):
     mtube(p, "dark", sub(eye, 0, -0.03, 0), 0.085, 0.07, 24, caps=False)
     mring(p, "metal", sub(eye, 0, 0.008, 0), 0.082, 0.014, 28, 6)
     bolts(p, sub(eye, 0, 0.018, 0), 0.082, 6, size=0.007, phase=0.3)
-    screen_well(p, (0, eye_y, eye_z + 0.012), GH_EYE, 0.04, 0.012, ring=False)
+    # O poço escuro da vigia (o mesmo de screen_well) e o ecrã do olho 2,4 cm mais à frente: lá
+    # atrás, a bola escura da cúpula tapava o terço de baixo do olho (e das emoções). Assim fica
+    # à frente dela e atrás do aro de latão.
+    mbox(p, "dark", T(0, eye_y, eye_z + 0.044), (GH_EYE[0] + 0.04, GH_EYE[1] + 0.04, 0.04), 0.012, 1)
+    p.screen((0, eye_y, eye_z - 0.0015), GH_EYE, bulge=0.01)
     tip = Vector((0.0, math.cos(math.radians(40)), math.sin(math.radians(40))))
     if peak:
         top = frame(c + Vector((0, r * math.sin(math.radians(68)), r * math.cos(math.radians(68)))), tip)
@@ -1131,7 +1135,9 @@ def write_rig():
     RIG["gancho2"] = {"nodes": nodes, "rest": 0.0, "track": "anchor", "barrel_dir": [round(float(c), 5) for c in AXIS],
                       "hawse": [round(float(c), 5) for c in _f(0, 0.226, 0)], "hawse_node": "RForearm",
                       "ring": [round(float(c), 5) for c in _f(0, S_TOP - 0.111, 0)], "ring_node": "RRing",
-                      "crown": round(REACH + 0.09 - S_BREECH, 4)}
+                      "crown": round(REACH + 0.09 - S_BREECH, 4),
+                      # O olho da vigia também é um ecrã: mostra as emoções (com a sobrancelha).
+                      "screen_face": True}
 
 
 # ======================================================================================

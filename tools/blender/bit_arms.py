@@ -487,7 +487,7 @@ def write_rig():
         if pc["show"]:
             node["show"] = pc["show"]
         nodes.append(node)
-    # "screen_face": o BIT tem um ecrã a sério na cara (as emoções do fps_player são só dele).
+    # "screen_face": o BIT tem um ecrã a sério na cara (mostra as emoções do fps_player).
     RIG["bit2"] = {"nodes": nodes, "rest": 1.0, "barrel_dir": _vec(AXIS), "screen_face": True}
 
 

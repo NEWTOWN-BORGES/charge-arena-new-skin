@@ -8,6 +8,9 @@ shader_type spatial;
 // 7 in love, 8 star-struck, 9 KO, 10 focus (crosshair), 11 sleepy, 12 wink, 13 confused,
 // 14 cool (shades), 15 scared, 16 alert (!), 17 low battery, 18 trophy, 19 rage.
 // Each draws in the eye colour plus an accent colour of its own (hearts pink, tears blue…).
+// "single" (GANCHO, one eye in a porthole) draws every mood with that eye and one brow above it
+// (single_face): a V when angry, a Λ when sad, cocked when confused… with a pirate's eye patch for
+// "cool" and a gold doubloon for the trophy.
 // "slits" fills a narrow eye slit cut into a hull, not a screen: two bars nearly its height.
 render_mode unshaded, shadows_disabled;
 
@@ -217,7 +220,226 @@ vec2 emote(vec2 p, vec2 at, float gap) {
 	return vec2(d, a);
 }
 
+// ---------------------------------------------------------------------------------------------
+// "single" (o GANCHO): um olho só, na vigia, e uma sobrancelha por cima que diz o que ele sente.
+// A sobrancelha: y(x) = y0 + arch·(1 − u²) + vee·|u| + tilt·u, com u = x / w. arch > 0 arqueia-a;
+// vee > 0 dobra-a em V (zangado: desce para o meio); vee < 0 em Λ (triste, aflito); tilt levanta
+// um dos lados (desconfiado, convencido). Mais fina nas pontas.
+float brow(vec2 p, float y0, float arch, float vee, float tilt, float w, float t) {
+	float u = clamp(p.x / w, -1.0, 1.0);
+	float y = y0 + arch * (1.0 - u * u) + vee * abs(u) + tilt * u;
+	float th = t * (1.0 - 0.45 * u * u);
+	if (abs(p.x) > w) return length(p - vec2(u * w, y)) - th;
+	float slope = (-2.0 * arch * u + vee * sign(u) + tilt) / w;
+	return abs(p.y - y) / sqrt(1.0 + slope * slope) - th;
+}
+
+// O olho aberto: a íris acesa com um fio escuro por dentro da borda, a menina escura (a olhar
+// para `look`) e um brilho nela.
+float cy_eye(vec2 q, float r, vec2 look, float pr) {
+	float d = length(q) - r;
+	d = max(d, -(abs(length(q) - r + 0.05) - 0.011));
+	d = max(d, -(length(q - look) - pr));
+	return min(d, length(q - look - vec2(-0.4, 0.4) * pr) - pr * 0.3);
+}
+
+// A pálpebra de cima: corta o olho acima de h(x) = h0 + vee·|x| + tilt·x e desenha a linha dela.
+float cy_lid(float d, vec2 q, float r, float h0, float vee, float tilt) {
+	float h = q.y - (h0 + vee * abs(q.x) + tilt * q.x);
+	float line = max(abs(h) - 0.022, length(q) - r - 0.02);
+	return min(max(d, h), line);
+}
+
+// Olho às voltas (tonto): uma espiral a girar.
+float cy_spiral(vec2 q, float r, float turns, float spin) {
+	float l = length(q);
+	float k = r / turns;
+	float s = fract(l / k - (atan(q.y, q.x) + spin) / 6.2831853);
+	return max(min(s, 1.0 - s) * k - 0.02, l - r - 0.01);
+}
+
+// Os olhos-símbolo do GANCHO. Devolve (forma na cor do olho, forma na cor de destaque).
+vec2 single_face(vec2 p, float lid) {
+	float big = 9.0;
+	float d = big, a = big;
+	vec2 ctr = vec2(0.0, -0.06);
+	vec2 q = p - ctr;
+	vec2 qb = vec2(q.x, q.y / lid);          // o olho a pestanejar (a sobrancelha fica)
+	float R = 0.19;
+	float W = 0.25;
+	if (mood == 0) {
+		// Calmo: olha à volta, devagar; sobrancelha descansada.
+		vec2 look = vec2(0.045 * sin(TIME * 0.6 + seed), 0.025 * sin(TIME * 0.9 + seed * 2.0));
+		d = cy_eye(qb, R, look, 0.09);
+		d = min(d, brow(p, 0.245, 0.035, 0.0, 0.0, W, 0.03));
+	} else if (mood == 1) {
+		// Contente: olho fechado em "^", sobrancelha alta e arqueada.
+		d = sd_arch(q + vec2(0.0, 0.04), 0.15, 0.034);
+		d = min(d, brow(p, 0.27, 0.06, 0.0, 0.0, W, 0.03));
+	} else if (mood == 2) {
+		// Tonto: espiral a rodar, sobrancelha aos baloiços.
+		d = cy_spiral(q, R, 2.6, TIME * 7.0);
+		d = min(d, brow(p, 0.26, 0.02, 0.0, 0.09 * sin(TIME * 4.0), W, 0.028));
+	} else if (mood == 3) {
+		// Zangado: a sobrancelha em V a descer para o meio e o olho meio fechado por baixo dela.
+		d = cy_lid(cy_eye(qb, R, vec2(0.0, -0.035), 0.075), qb, R, 0.02, 0.6, 0.0);
+		d = min(d, brow(p, 0.15, 0.0, 0.15, 0.0, W, 0.036));
+	} else if (mood == 4) {
+		// A rir às gargalhadas: olho em "^" aos saltos e lágrimas de riso a saltar dos lados.
+		float bounce = 0.018 * sin(TIME * 18.0);
+		d = sd_arch(q + vec2(0.0, 0.05 + bounce), 0.15, 0.036);
+		d = min(d, brow(p - vec2(0.0, bounce * 1.5), 0.3, 0.06, 0.0, 0.0, W, 0.03));
+		for (int i = 0; i < 2; i++) {
+			float side = i == 0 ? -1.0 : 1.0;
+			float k = fract(TIME * 1.4 + float(i) * 0.5);
+			vec2 at = vec2(side * (0.21 + k * 0.17), -0.07 + k * 0.1 - k * k * 0.22);
+			a = min(a, drop(p - at, 0.028 * (1.0 - 0.4 * k)));
+		}
+	} else if (mood == 5) {
+		// Triste: sobrancelha em Λ, olho a descair dos lados, a olhar para baixo, uma lágrima.
+		d = cy_lid(cy_eye(qb, R, vec2(0.0, -0.06), 0.08), qb, R, 0.1, -0.4, 0.0);
+		d = min(d, brow(p, 0.28, 0.0, -0.1, 0.0, W, 0.03));
+		float fall = fract(TIME * 0.7);
+		a = drop(q - vec2(0.08, -0.2 - fall * 0.2), 0.03);
+	} else if (mood == 6) {
+		// Surpreendido: sobrancelha lá em cima, olho arregalado de menina pequenina.
+		d = cy_eye(q, R + 0.015, vec2(0.0), 0.045);
+		d = min(d, brow(p, 0.33, 0.07, 0.0, 0.0, W, 0.03));
+	} else if (mood == 7) {
+		// Apaixonado: o olho é um coração a bater; corações pequenos a subir.
+		float beat = 1.0 + 0.12 * pow(abs(sin(TIME * 4.0)), 6.0);
+		a = sd_heart(q + vec2(0.0, 0.2 * beat), 0.4 * beat);
+		for (int i = 0; i < 2; i++) {
+			float k = fract(TIME * 0.5 + float(i) * 0.5);
+			vec2 hp = vec2((i == 0 ? -0.34 : 0.34) + 0.03 * sin(TIME * 3.0 + float(i) * 2.0), -0.2 + k * 0.45);
+			a = min(a, sd_heart(p - hp + vec2(0.0, 0.045), 0.09 * (1.0 - 0.5 * k)) + (k > 0.92 ? 1.0 : 0.0));
+		}
+		d = brow(p, 0.31, 0.06, 0.0, 0.0, W, 0.028);
+	} else if (mood == 8) {
+		// Estrelas nos olhos: uma estrela a girar e brilhos à volta.
+		a = sd_star(turn(TIME * 1.5) * q, 0.21, 0.45);
+		for (int i = 0; i < 3; i++) {
+			float k = fract(TIME * 0.9 + float(i) / 3.0);
+			vec2 sp = vec2(sin(float(i) * 2.1 + 0.6) * 0.36, -0.25 + float(i) * 0.22);
+			a = min(a, sd_star(p - sp, 0.045 * sin(k * 3.14159), 0.45));
+		}
+		d = brow(p, 0.31, 0.06, 0.0, 0.0, W, 0.028);
+	} else if (mood == 9) {
+		// KO: olho em X, sobrancelha torta e estrelinhas a dar voltas à cabeça.
+		vec2 r = turn(0.15 * sin(TIME * 2.0)) * q;
+		d = min(sd_seg(r, vec2(-0.13), vec2(0.13), 0.034), sd_seg(r, vec2(-0.13, 0.13), vec2(0.13, -0.13), 0.034));
+		d = min(d, brow(p, 0.22, 0.0, -0.03, 0.08, W, 0.028));
+		for (int i = 0; i < 3; i++) {
+			float ang = TIME * 3.0 + float(i) * 2.094;
+			vec2 orbit = vec2(cos(ang) * 0.3, sin(ang) * 0.06 + 0.37);
+			a = min(a, sd_star(p - orbit, 0.045 + 0.012 * sin(ang), 0.45));
+		}
+	} else if (mood == 10) {
+		// Foco (a mirar): olho semicerrado, sobrancelha baixa e direita, a mira da luneta à volta.
+		d = cy_lid(cy_eye(qb, R, vec2(0.0), 0.085), qb, R, 0.075, 0.0, 0.0);
+		d = min(d, brow(p, 0.2, 0.0, 0.05, 0.0, W, 0.034));
+		// Os quatro cantos da mira a apertar e a abrir, em diagonal (não tocam na sobrancelha).
+		float zoom = 0.02 * sin(TIME * 5.0);
+		for (int i = 0; i < 4; i++) {
+			vec2 r = turn(float(i) * 1.5708 + 0.785) * q;
+			a = min(a, sd_seg(r, vec2(0.0, 0.23 + zoom), vec2(0.0, 0.3 + zoom), 0.017));
+		}
+		a = min(a, length(q) - 0.03 * (1.0 + 0.3 * sin(TIME * 10.0)));
+	} else if (mood == 11) {
+		// Com sono: olho fechado "‿", sobrancelha descaída e os Z a subir.
+		d = smile(q + vec2(0.0, 0.02), 0.13, 0.024);
+		d = min(d, brow(p, 0.17, 0.0, -0.03, 0.0, W, 0.026));
+		for (int i = 0; i < 3; i++) {
+			float k = fract(TIME * 0.35 + float(i) / 3.0);
+			vec2 z = p - vec2(0.2 + k * 0.12, 0.08 + k * 0.3);
+			a = min(a, letter_z(z, 0.025 + 0.035 * k) + (k > 0.9 ? 1.0 : 0.0));
+		}
+	} else if (mood == 12) {
+		// Piscar de olho: o único olho fechado num "^" maroto, uma ponta da sobrancelha no ar e
+		// um brilho ao lado.
+		d = sd_arch(turn(-0.15) * (q + vec2(0.0, 0.04)), 0.15, 0.034);
+		d = min(d, brow(p, 0.26, 0.02, 0.0, 0.08, W, 0.03));
+		a = sd_star(p - vec2(0.33, 0.12), 0.06 * (0.7 + 0.3 * sin(TIME * 6.0)), 0.45);
+	} else if (mood == 13) {
+		// Confuso: uma sobrancelha levantada só de um lado, o olho a olhar para cima e um "?".
+		d = cy_eye(qb, R - 0.02, vec2(-0.04, 0.045), 0.07);
+		d = min(d, brow(p - vec2(-0.04, 0.0), 0.27, 0.02, 0.0, -0.11, W * 0.9, 0.03));
+		vec2 h = p - vec2(0.33, 0.24 + 0.02 * sin(TIME * 3.0));
+		float hook = abs(length(h - vec2(0.0, 0.05)) - 0.055) - 0.017;
+		if (h.x < 0.0 && h.y < 0.05) hook = big;
+		a = min(hook, sd_seg(h, vec2(0.0, -0.005), vec2(0.0, -0.04), 0.017));
+		a = min(a, length(h - vec2(0.0, -0.085)) - 0.02);
+	} else if (mood == 14) {
+		// Fixe: a pala de pirata com a caveira, as tiras e um brilho a passar; sobrancelha
+		// convencida.
+		vec2 pq = turn(0.08) * (q - vec2(0.0, 0.01));
+		float pad = sd_box(pq, vec2(0.22, 0.175), 0.15);
+		float skull = min(length(pq - vec2(0.0, 0.015)) - 0.065, sd_box(pq - vec2(0.0, -0.045), vec2(0.035, 0.03), 0.01));
+		float bones = min(sd_seg(pq, vec2(-0.1, -0.1), vec2(0.1, -0.01), 0.013), sd_seg(pq, vec2(-0.1, -0.01), vec2(0.1, -0.1), 0.013));
+		float sockets = min(length(pq - vec2(-0.026, 0.02)) - 0.019, length(pq - vec2(0.026, 0.02)) - 0.019);
+		d = max(pad, -min(skull, bones));
+		d = min(d, max(sockets, skull));
+		d = min(d, sd_seg(p, vec2(-0.2, 0.0), vec2(-0.5, 0.12), 0.016));
+		d = min(d, sd_seg(p, vec2(0.2, 0.04), vec2(0.5, 0.16), 0.016));
+		d = min(d, brow(p, 0.28, 0.02, 0.0, 0.07, W, 0.03));
+		float shine = fract(TIME * 0.4) * 2.0 - 0.6;
+		a = max(pad, abs(p.x * 0.4 + p.y - shine) - 0.022);
+		a = max(a, -min(skull, bones) - 0.004);
+	} else if (mood == 15) {
+		// Medo: o olho a tremer de menina pequenina, sobrancelha aflita em Λ e uma gota de suor.
+		vec2 shake = vec2(sin(TIME * 60.0), cos(TIME * 47.0)) * 0.008;
+		d = cy_eye(q + shake, R, vec2(0.0, -0.02), 0.04);
+		d = min(d, brow(p + shake, 0.3, 0.0, -0.09, 0.0, W, 0.028));
+		a = drop(p - vec2(0.33, 0.14 - fract(TIME * 0.8) * 0.14), 0.03);
+	} else if (mood == 16) {
+		// Alerta: sobrancelha disparada para cima e um "!" a piscar dentro do olho.
+		float on = step(0.5, fract(TIME * 2.5));
+		d = sd_ring(q, R + 0.01, 0.032);
+		d = min(d, brow(p, 0.35, 0.05, 0.0, 0.0, W, 0.03));
+		a = min(sd_seg(q, vec2(0.0, 0.11), vec2(0.0, -0.02), 0.038), length(q - vec2(0.0, -0.105)) - 0.036);
+		a += (1.0 - on) * 0.018;
+	} else if (mood == 17) {
+		// Bateria fraca: o olho a fechar-se de cansaço, sobrancelha descaída e a pilha a piscar.
+		vec2 e = p - vec2(0.0, 0.03);
+		vec2 eb = vec2(e.x, e.y / lid);
+		d = cy_lid(cy_eye(eb, 0.15, vec2(0.0, -0.04), 0.06), eb, 0.15, -0.01, 0.0, 0.0);
+		d = min(d, brow(p, 0.26, 0.0, -0.05, 0.0, W * 0.85, 0.026));
+		vec2 b = p - vec2(-0.015, -0.3);
+		d = min(d, min(abs(sd_box(b, vec2(0.15, 0.07), 0.02)) - 0.014, sd_box(b - vec2(0.17, 0.0), vec2(0.014, 0.03), 0.006)));
+		a = sd_box(b - vec2(-0.11, 0.0), vec2(0.022, 0.042), 0.008) + step(0.5, fract(TIME * 1.5)) * 0.04;
+	} else if (mood == 18) {
+		// Tesouro (vitória): o olho é um dobrão de ouro a girar; brilhos a subir.
+		vec2 c = q;
+		c.x /= max(abs(cos(TIME * 1.8)), 0.25);
+		float coin = length(c) - 0.19;
+		coin = max(coin, -(sd_ring(c, 0.145, 0.012)));
+		coin = max(coin, -sd_star(c, 0.08, 0.45));
+		a = coin;
+		d = brow(p, 0.31, 0.06, 0.0, 0.0, W, 0.028);
+		for (int i = 0; i < 3; i++) {
+			float k = fract(TIME * 0.6 + float(i) * 0.33);
+			vec2 sp = vec2(sin(float(i) * 2.4 + 0.5) * 0.36, -0.3 + k * 0.5);
+			d = min(d, sd_star(p - sp, 0.035 * (1.0 - k), 0.45));
+		}
+	} else if (mood == 19) {
+		// Fúria: sobrancelha num V fundo a tremer, o olho em brasa fechado num risco e a veia a
+		// pulsar.
+		vec2 shake = vec2(sin(TIME * 41.0), cos(TIME * 53.0)) * 0.006;
+		a = cy_lid(cy_eye(qb + shake, R, vec2(0.0, -0.05), 0.08), qb + shake, R, -0.02, 0.8, 0.0);
+		d = brow(p + shake, 0.1, 0.0, 0.22, 0.0, W, 0.042);
+		vec2 v = p - vec2(0.34, 0.33);
+		v /= 1.0 + 0.2 * sin(TIME * 12.0);
+		for (int i = 0; i < 4; i++) {
+			vec2 r = turn(float(i) * 1.5708 + 0.785) * v;
+			a = min(a, sd_arch(r - vec2(0.0, 0.05), 0.035, 0.012));
+		}
+	}
+	return vec2(d, a);
+}
+
 vec3 accent_color() {
+	if (style == 8 && mood == 4) return vec3(0.45, 0.8, 1.0);    // lágrimas de riso
+	if (style == 8 && mood == 18) return vec3(1.0, 0.72, 0.12);   // o dobrão, mais carregado
 	if (mood == 5 || mood == 15) return vec3(0.35, 0.7, 1.0);
 	if (mood == 7) return vec3(1.0, 0.3, 0.55);
 	if (mood == 8 || mood == 9 || mood == 12 || mood == 18) return vec3(1.0, 0.82, 0.2);
@@ -263,7 +485,12 @@ void fragment() {
 	at.y /= lid;
 	float d;
 	float acc = 9.0;
-	if (mood >= 4) {
+	if (style == 8) {
+		// Um olho só (o GANCHO): as emoções todas com o olho e a sobrancelha.
+		vec2 e = single_face(p, lid);
+		d = e.x;
+		acc = e.y;
+	} else if (mood >= 4) {
 		vec2 e = emote(p, at, clamp(0.21 * aspect, 0.17, 0.33));
 		d = e.x;
 		acc = e.y;
