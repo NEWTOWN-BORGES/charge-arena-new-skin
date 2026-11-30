@@ -38,6 +38,18 @@ func run() -> void:
 		var arms: Node3D = body.get_node_or_null("Arm")
 		var gun: Node3D = body.get_node("Gun")
 		var rest: Transform3D = gun.transform
+		if gun.has_meta("rig_keys"):
+			# Braço que se transforma (BIT): o cano vai no antebraço; o recuo desliza-o ao longo de si, sem rodar.
+			gun.set_meta("kick", 0.0)
+			Robots.carry_gun(body)
+			var b0: Transform3D = gun.transform
+			gun.set_meta("kick", 0.1)
+			Robots.carry_gun(body)
+			var sl: Vector3 = gun.transform.origin - b0.origin
+			check(absf(sl.length() - 0.1) < 0.01 and gun.transform.basis.is_equal_approx(b0.basis), "robô %d: o canhão do braço recua ao longo de si" % skin)
+			carried += 1
+			body.free()
+			continue
 		if arms == null or not gun.has_meta("arm_rest"):
 			# Sem caixa nos braços: o cano fica no ombro, só desliza no recuo.
 			gun.set_meta("kick", 0.1)

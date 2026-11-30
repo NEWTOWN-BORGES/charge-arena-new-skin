@@ -170,6 +170,14 @@ def upper_arm(p, side, elbow):
     screw(p, sub(arm, side * 0.068, 0.0, 0.0, rot=(0, 0, -90 * side)), 0, 0.03, 0.005)
     screw(p, sub(arm, side * 0.068, 0.0, 0.0, rot=(0, 0, -90 * side)), 0, -0.03, 0.005)
     piston(p, pin + Vector((0, -0.03, -0.055)), elbow + Vector((0, 0.04, -0.06)), 0.016)
+    # Motor de rotação do braço (guinada) logo abaixo do olhal, com tampa aparafusada; um segundo
+    # atuador atrás (tríceps) e uma braçadeira a segurar o cabo.
+    yaw = frame(pin + (elbow - pin) * 0.22, elbow - pin)
+    mtube(p, "dark", yaw, 0.05, 0.035, 16, bevel=0.004)
+    mring(p, "metal", sub(yaw, 0, 0.02, 0), 0.05, 0.006, 16, 4)
+    bolts(p, sub(yaw, 0, 0.022, 0), 0.038, 5, size=0.005, proud=0.002)
+    piston(p, pin + Vector((0, -0.04, 0.05)), elbow + Vector((0, 0.05, 0.055)), 0.013)
+    mring(p, "metal", frame(pin.lerp(elbow, 0.55) + Vector((0, 0, 0.06)), elbow - pin), 0.014, 0.004, 10, 4)
     # Cotovelo: cubo ao longo de X, tampas aparafusadas dos dois lados.
     hub = axis_frame(elbow, "x")
     mtube(p, "dark", hub, 0.05, 0.1, 18, bevel=0.005)

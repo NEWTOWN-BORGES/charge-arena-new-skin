@@ -474,15 +474,33 @@ def foot(p, m, length=0.42, width=0.26, out=1, toes=2, armor="shell", heel="trim
 # grande com mão de três dedos, canhão integrado no antebraço direito, pernas curtas e pés
 # largos. 4,7 cabeças de altura.
 # ======================================================================================
+# BIT v3 é 8 cm mais alto: a coluna (entre a bacia e o peito) cresceu; tudo o que está acima
+# da cintura sobe LIFT.
+LIFT = 0.08
 BIT = {
     "hip": Vector((0.165, 0.64, 0.0)),
-    "muzzle": Vector((0.44, 0.76, -0.9)),
-    "elbow_r": Vector((0.49, 0.99, -0.02)),
-    "elbow_l": Vector((-0.5, 0.99, 0.0)),
-    "wrist_l": Vector((-0.53, 0.72, -0.1)),
-    "shoulder_y": 1.27,
+    "muzzle": Vector((0.44, 0.76 + LIFT, -0.9)),
+    "elbow_r": Vector((0.49, 0.99 + LIFT, -0.02)),
+    "elbow_l": Vector((-0.5, 0.99 + LIFT, 0.0)),
+    "wrist_l": Vector((-0.53, 0.72 + LIFT, -0.1)),
+    "shoulder_y": 1.27 + LIFT,
 }
-HEAD_C = Vector((0.0, 1.725, 0.0))
+HEAD_C = Vector((0.0, 1.725 + LIFT, 0.0))
+
+
+class Lifted:
+    """Uma peça vista mais acima: tudo o que se lhe junta sobe `dy` (o tronco por cima da
+    cintura, desenhado nas medidas antigas)."""
+
+    def __init__(self, part, dy):
+        self.part = part
+        self.lift = Matrix.Translation((0, dy, 0))
+
+    def add(self, role, bm, matrix):
+        self.part.add(role, bm, self.lift @ matrix)
+
+    def __getattr__(self, name):
+        return getattr(self.part, name)
 HEAD_SIZE = (0.64, 0.36, 0.5)
 SCREEN = (0.44, 0.19)
 
@@ -560,6 +578,8 @@ def bit_head(p):
 
 
 def bit_torso(p, with_neck=True):
+    base = p
+    p = Lifted(base, LIFT)
     if with_neck:
         # --- pescoço: placas de montagem, veio, rolamento, vedante, conduta e batente ---
         neck_y0, neck_y1 = 1.39, 1.535
@@ -611,19 +631,44 @@ def bit_torso(p, with_neck=True):
     mbox(p, "metal", sub(pack, 0, 0.21, 0.02), (0.25, 0.024, 0.03), 0.01, 1)
     warning(p, plane((-0.05, 1.22, 0.4125), (0, 0, 1), (1, 0, 0)), 0.06)
     charging_port(p, plane((-0.3405, 1.08, 0.09), (-1, 0, 0), (0, 0, 1)), 0.05, 0.03)
-    # --- cintura: coluna, rolamento de guinada, fole e estabilizadores ---
-    mtube(p, "dark", Matrix.Translation((0, 0.85, 0.02)), 0.14, 0.16, 20)
-    mring(p, "metal", Matrix.Translation((0, 0.915, 0.02)), 0.175, 0.018, 26, 5)
-    bolts(p, Matrix.Translation((0, 0.925, 0.02)), 0.175, 8, size=0.011, phase=0.2)
-    for y in (0.8, 0.83, 0.86):
-        mring(p, "rubber", Matrix.Translation((0, y, 0.02)), 0.142, 0.016, 22, 5)
-    for side in (-1, 1):
-        piston(p, (side * 0.12, 0.76, 0.14), (side * 0.15, 0.93, 0.15), 0.018)
-    for dx in (-0.025, 0.025):
-        cable(p, [(dx, 0.76, 0.13), (dx * 1.4, 0.85, 0.2), (dx, 0.93, 0.19)], 0.01)
+    # --- quadro do tronco à vista: montantes nos cantos, costelas com ventilação nas ilhargas,
+    # aletas de arrefecimento e os cabos da mochila ao núcleo ---
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            mbox(p, "metal", Matrix.Translation((sx * 0.287, 1.16, 0.02 + sz * 0.205)), (0.024, 0.44, 0.024), 0.006, 1)
+        for i in range(4):
+            y = 0.99 + i * 0.075
+            mbox(p, "dark", Matrix.Translation((sx * 0.296, y, -0.1)), (0.018, 0.018, 0.12), 0.004, 1)
+        fins = Matrix.Translation((sx * 0.33, 1.25, -0.06))
+        for k in range(5):
+            mbox(p, "metal", sub(fins, 0, -0.06 + k * 0.03, 0), (0.03, 0.008, 0.11), 0.002, 1)
+        cable(p, [(sx * 0.12, 1.08, 0.3), (sx * 0.2, 1.02, 0.26), (sx * 0.22, 1.02, 0.0), (sx * 0.1, 1.05, -0.2)], 0.009)
+    # Clavículas: viga do esterno ao suporte de cada ombro, com o atuador por baixo.
+    for sx in (-1, 1):
+        a, b = Vector((sx * 0.08, 1.36, -0.12)), Vector((sx * 0.33, BIT["shoulder_y"] - LIFT + 0.05, -0.06))
+        rod(p, "dark", a, b, 0.022, 10)
+        piston(p, a + Vector((0, -0.07, 0.0)), b + Vector((0, -0.07, 0.0)), 0.012)
+        bolts(p, sub(axis_frame(b, "-x" if sx > 0 else "x"), 0, 0.012, 0), 0.016, 4, size=0.005, proud=0.002)
+    # --- coluna (8 cm mais alta): placa de baixo na bacia, motor de guinada com tampa aparafusada,
+    # dois atuadores (arfagem à frente, rolamento atrás), fole e cabos pelo centro ---
+    top = 0.93 + LIFT
+    mtube(base, "dark", Matrix.Translation((0, (0.78 + top) / 2, 0.02)), 0.12, top - 0.78, 20)
+    yaw = Matrix.Translation((0, top - 0.03, 0.02))
+    mtube(base, "dark", yaw, 0.16, 0.05, 24, bevel=0.006)
+    mring(base, "metal", sub(yaw, 0, 0.028, 0), 0.175, 0.016, 26, 5)
+    bolts(base, sub(yaw, 0, 0.034, 0), 0.165, 8, size=0.011, phase=0.2)
+    for i in range(5):
+        mring(base, "rubber", Matrix.Translation((0, 0.8 + i * 0.03, 0.02)), 0.132, 0.015, 22, 5)
+    mtube(base, "metal", Matrix.Translation((0, 0.8, 0.02)), 0.15, 0.02, 20)
+    for sz, sx in ((-1, 0.0), (1, 0.0)):
+        for u in (-1, 1):
+            piston(base, (u * 0.09, 0.78, 0.02 + sz * 0.14), (u * 0.11, top - 0.05, 0.02 + sz * 0.15), 0.016)
+    for dx in (-0.03, 0.0, 0.03):
+        cable(base, [(dx, 0.77, 0.02), (dx * 2.5, (0.78 + top) / 2, 0.17), (dx, top - 0.01, 0.02)], 0.009)
     # --- bacia: bloco rígido (como nos humanoides reais) com o motor de guinada de cada anca
     # por baixo, nas asas laterais; as ancas ficam a ±0,165 m (cerca de 0,19 da altura) para o
     # peso passar de um pé para o outro sem balançar o corpo todo ---
+    p = base
     hip_x = BIT["hip"].x
     pelvis = Matrix.Translation((0, 0.738, 0.0))
     mbox(p, "dark", pelvis, (0.3, 0.12, 0.26), 0.03)
@@ -642,12 +687,13 @@ def bit_torso(p, with_neck=True):
         # Cabo do tronco até à anca: entra num conector na asa da bacia.
         cable(p, [(side * 0.06, 0.79, 0.12), (side * 0.13, 0.775, 0.135), (side * (hip_x + 0.03), 0.752, 0.085)], 0.01)
         connector(p, sub(Matrix.Translation((side * (hip_x + 0.03), 0.752, 0.085)), rot=(-90, 0, 0)), 0.013)
-    # --- suportes dos ombros no tronco ---
+    # --- suportes dos ombros: caixa com o motor de arfagem (cubo e tampa aparafusada) ---
+    sy = BIT["shoulder_y"]
     for side in (-1, 1):
-        mbox(p, "dark", Matrix.Translation((side * 0.35, BIT["shoulder_y"], 0.01)), (0.07, 0.17, 0.19), 0.018)
-    # Cabos dos ombros: do tronco ao braço, com folga.
-    for side in (-1, 1):
-        cable(p, [(side * 0.3, 1.36, 0.14), (side * 0.4, 1.4, 0.15), (side * 0.47, 1.2, 0.09)], 0.011)
+        mbox(p, "dark", Matrix.Translation((side * 0.35, sy, 0.01)), (0.07, 0.17, 0.19), 0.018)
+        servo(p, axis_frame((side * 0.33, sy + 0.1, -0.06), "x" if side > 0 else "-x"), 0.035, 0.05, 4)
+        # Cabo da mochila ao ombro: entra pelo centro do eixo (veio oco), sem partir ao rodar.
+        cable(p, [(side * 0.15, sy + 0.04, 0.34), (side * 0.3, sy + 0.1, 0.2), (side * 0.38, sy + 0.04, 0.09), (side * 0.43, sy, 0.01)], 0.011)
 
 
 def bit_shoulder(p, side):
