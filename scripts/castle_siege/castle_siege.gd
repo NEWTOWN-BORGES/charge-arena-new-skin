@@ -113,6 +113,7 @@ var weak_device := false
 var net = null                       # PvP na rede local (siege_net.gd), quando há
 @export var training := false        # SALA DE TREINO (APK de teste): um robô contra um bot, no hangar
 @export var training_skin := 0        # o robô da sala de treino (0 = BIT, 9 = GANCHO)
+@export var training_bot_skin := -1   # …e o do bot (-1 = ao acaso); no treino pode repetir
 @export var spectator := false       # MODO ESPECTADOR: seis bots jogam 3 contra 3 e tu só vês
 var spectate = null                  # a câmara e os botões do espectador (siege_spectator.gd)
 var _net_started := false
@@ -427,7 +428,7 @@ func _make_lineup(skin: int, picks: Array, taken: Array = []) -> Array:
 	var n := 0
 	for team in [Config.TEAM_BLUE, Config.TEAM_RED]:
 		for slot in range(1 if team == Config.TEAM_BLUE and not spectator else 0, team_size):
-			var bot_skin: int = free_skin(pool, used)
+			var bot_skin: int = training_bot_skin if training and training_bot_skin >= 0 else free_skin(pool, used)
 			used.append(SiegePowers.character_of(bot_skin))
 			var wants: Array = lists[n % lists.size()]
 			out.append({"team": team, "skin": bot_skin, "who": "BOT", "local": false, "slot": slot,

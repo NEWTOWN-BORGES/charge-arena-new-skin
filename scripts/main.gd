@@ -83,6 +83,7 @@ var hud_timer = 0.0
 var fps_timer = 0.0
 var pve_paused = false
 var training_arena := -1     # APK de treino: a sala do jogo original com este robô (-1 = não)
+var training_rival := -1     # …e este robô no bot
 var skins = Skins.new()
 var power_shop = PowerShop.new()
 # Bricks already paid into the shop wallet this match.
@@ -126,9 +127,10 @@ func _ready() -> void:
 		# ou uma sala do jogo original com o GANCHO, a ultimate sempre pronta (para ver a âncora).
 		var choice: Array = await _choose_training()
 		if String(choice[0]) == "siege":
-			_open_training(int(choice[1]))
+			_open_training(int(choice[1]), int(choice[2]))
 			return
 		training_arena = int(choice[1])
+		training_rival = int(choice[2])
 	# Statistics and error reports, with the player's consent (nothing before it).
 	analytics = Analytics.install(self)
 	# The saved language, or the phone's on first launch (Portuguese in automated runs).
@@ -325,7 +327,7 @@ func start_pve(layout: Dictionary = {}) -> void:
 	arena.set_view_team(local_team)
 	network_status = ""
 	leave_campaign(layout)
-	use_loadouts(["blast", "rapid"])
+	use_loadouts(["blast", "rapid"], maxi(training_rival, 0))
 	rules.reset_match()
 	dress_pilots(local_team)
 	# Compile what the match can draw during the countdown, not at its first shot.
@@ -1308,7 +1310,7 @@ func dress_pilots(team: int) -> void:
 	arena.unit_shots[1 - team] = ""
 	arena.unit_bricks[1 - team] = ""
 	arena.set_skin(team, worn_skin())
-	arena.set_skin(1 - team, 0)
+	arena.set_skin(1 - team, maxi(training_rival, 0))
 
 func select_skin(index: int) -> void:
 	if not skins.select(index):
@@ -2409,7 +2411,7 @@ func restore_skin_music() -> void:
 ## A SALA DE TREINO do APK de teste: o Castle Siege no hangar, o BIT contra um bot.
 signal training_chosen(choice: Array)
 
-## O menu do APK de treino: que sala e com que robô.
+## O menu do APK de treino: a sala e os dois robôs (o teu e o do bot), só BIT ou GANCHO.
 func _choose_training() -> Array:
 	var layer := CanvasLayer.new()
 	layer.layer = 60
@@ -2422,20 +2424,44 @@ func _choose_training() -> Array:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(center)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 22)
+	box.add_theme_constant_override("separation", 18)
 	center.add_child(box)
 	var title := Label.new()
 	title.text = "SALA DE TREINO"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 54)
+	title.add_theme_font_size_override("font_size", 50)
 	box.add_child(title)
-	for item in [["CASTLE SIEGE · GANCHO", "siege", 9], ["CASTLE SIEGE · BIT", "siege", 0], ["JOGO ORIGINAL · GANCHO", "arena", 9]]:
-		var b := Button.new()
-		b.text = String(item[0])
-		b.custom_minimum_size = Vector2(620, 112)
-		b.add_theme_font_size_override("font_size", 36)
-		b.pressed.connect(func() -> void: training_chosen.emit([item[1], item[2]]))
-		box.add_child(b)
+	# [rótulo, opções [texto, valor]]; a escolha de cada linha fica em `picked`.
+	var rows := [["SALA", [["CASTLE SIEGE", "siege"], ["JOGO ORIGINAL", "arena"]]],
+		["TU", [["BIT", 0], ["GANCHO", 9]]],
+		["BOT", [["BIT", 0], ["GANCHO", 9]]]]
+	var picked := ["siege", 9, 0]
+	for r in rows.size():
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 14)
+		box.add_child(line)
+		var label := Label.new()
+		label.text = String(rows[r][0])
+		label.custom_minimum_size = Vector2(150, 0)
+		label.add_theme_font_size_override("font_size", 34)
+		line.add_child(label)
+		var group := ButtonGroup.new()
+		for option in rows[r][1]:
+			var b := Button.new()
+			b.text = String(option[0])
+			b.toggle_mode = true
+			b.button_group = group
+			b.custom_minimum_size = Vector2(300, 96)
+			b.add_theme_font_size_override("font_size", 32)
+			b.button_pressed = option[1] == picked[r]
+			b.pressed.connect(func() -> void: picked[r] = option[1])
+			line.add_child(b)
+	var go := Button.new()
+	go.text = "JOGAR"
+	go.custom_minimum_size = Vector2(0, 110)
+	go.add_theme_font_size_override("font_size", 40)
+	go.pressed.connect(func() -> void: training_chosen.emit(picked.duplicate()))
+	box.add_child(go)
 	var choice: Array = await training_chosen
 	layer.queue_free()
 	return choice
@@ -2457,11 +2483,12 @@ func _start_training_arena() -> void:
 		if cost > 0 and float(rules.powers[local_team].plunder_time) <= 0.0:
 			rules.powers[local_team].charge[2] = maxf(float(rules.powers[local_team].charge[2]), float(cost)))
 
-func _open_training(skin: int = 0) -> void:
+func _open_training(skin: int = 0, bot_skin: int = -1) -> void:
 	var cs = load("res://scenes/castle_siege/castle_siege.tscn").instantiate()
 	cs.intro = false
 	cs.training = true
 	cs.training_skin = skin
+	cs.training_bot_skin = bot_skin
 	get_tree().root.add_child(cs)
 	get_tree().current_scene = cs
 	queue_free()
