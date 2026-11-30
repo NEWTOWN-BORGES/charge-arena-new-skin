@@ -53,6 +53,21 @@ func run() -> void:
 	check(absf(walk - Config.WALK_SPEED) < 0.3, "anda a %.2f m/s" % walk)
 	check(player.global_position.x < start.x - 1.5, "anda para onde olha")
 	check(player.gait.steps > 0, "o robô dá passos")
+	# O BIT tem tornozelo: a andar, o pé da perna que está à frente fica assente (paralelo ao
+	# chão), contra a inclinação do corpo, da anca e do joelho.
+	var body: Node3D = player.gait.body
+	var ankles := 0
+	var flat := true
+	for side in ["LegL", "LegR"]:
+		var leg: Node3D = body.get_node_or_null(side)
+		var knee: Node3D = leg.get_node_or_null("Knee") if leg != null else null
+		var ankle: Node3D = knee.get_node_or_null("Ankle") if knee != null else null
+		if ankle == null:
+			continue
+		ankles += 1
+		if leg.rotation.x >= 0.0:
+			flat = flat and absf(body.rotation.x + leg.rotation.x + knee.rotation.x + ankle.rotation.x) < 0.02
+	check(int(player.skin) != 0 or (ankles == 2 and flat), "o BIT tem tornozelos e o pé da frente fica assente no chão (%d tornozelos)" % ankles)
 
 	# Correr: mais depressa e com o campo de visão aberto.
 	player.intent.sprint = true

@@ -1321,9 +1321,12 @@ def build_kit():
         DETAIL = detail
         p = Part(name)
         mech_parts.LAST_KNEE = None
+        mech_parts.LAST_ANKLE = None
         fn(p)
         if mech_parts.LAST_KNEE is not None:
             KNEES[name] = float(mech_parts.LAST_KNEE)
+        if mech_parts.LAST_ANKLE is not None:
+            ANKLES[name] = float(mech_parts.LAST_ANKLE)
         root = bpy.data.objects.new(name, None)
         bpy.context.collection.objects.link(root)
         objects[name] = root
@@ -1344,13 +1347,17 @@ def build_kit():
 # Altura do joelho de cada perna (no espaço da perna, anca na origem); o kit parte-as aí.
 KNEES = {}
 KNEE_DEFAULT = -0.24
+# Altura do tornozelo das pernas com pé articulado (hoje a do BIT); o kit corta-as também aí.
+ANKLES = {}
 LEG_NAME = re.compile(r"_leg(_[lr])?$")
 
 
 def split_legs(objects):
     """Cada perna vira também coxa (`<perna>_thigh`, acima do joelho, pivô na anca) e canela
     (`<perna>_shin`, abaixo, pivô no joelho), cortadas no plano do joelho: o jogo dobra o joelho
-    enquanto o robô anda. A perna inteira fica como estava."""
+    enquanto o robô anda. As pernas com tornozelo (ANKLES) cortam-se também aí: a canela fica
+    entre o joelho e o tornozelo e o pé (`<perna>_foot`, pivô no tornozelo) fica à parte, para
+    o jogo o manter assente no chão. A perna inteira fica como estava."""
     roster = json.loads(ROSTER.read_text())
     used = {c["parts"]["legs"] for c in roster["cast"] if "parts" in c}
     used |= {f["legs"] for f in roster["station"]["families"]}
@@ -1362,20 +1369,27 @@ def split_legs(objects):
             continue
         knee = KNEES.get(name, KNEES.get(base, KNEE_DEFAULT))
         KNEES[name] = knee
-        for suffix, upper in (("_thigh", True), ("_shin", False)):
+        ankle = ANKLES.get(name)
+        # (sufixo, corta abaixo de, corta acima de, pivô): z do Blender = y do Godot.
+        pieces = [("_thigh", knee, None, 0.0), ("_shin", ankle, knee, knee)]
+        if ankle is not None:
+            pieces.append(("_foot", None, ankle, ankle))
+        for suffix, lo, hi, pivot in pieces:
             root = bpy.data.objects.new(name + suffix, None)
             bpy.context.collection.objects.link(root)
             objects[name + suffix] = root
             for child in objects[name].children:
                 bm = bmesh.new()
                 bm.from_mesh(child.data)
-                geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
-                # Godot y (cima) é z no Blender: o plano do joelho é z = knee.
-                bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, knee), plane_no=(0, 0, 1),
-                                       clear_inner=upper, clear_outer=not upper)
-                if not upper:
+                if lo is not None:
+                    geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
+                    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, lo), plane_no=(0, 0, 1), clear_inner=True)
+                if hi is not None:
+                    geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
+                    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, hi), plane_no=(0, 0, 1), clear_outer=True)
+                if pivot:
                     for v in bm.verts:
-                        v.co.z -= knee
+                        v.co.z -= pivot
                 if not bm.faces:
                     bm.free()
                     continue
@@ -1401,7 +1415,13 @@ def export():
     print("ROBOT_KIT", OUTPUT.relative_to(ROOT), len(PARTS), "peças", tris, "triângulos", OUTPUT.stat().st_size, "bytes")
     print("HEADS", json.dumps(HEADS))
     sync_heads()
-    (OUTPUT.parent / "knees.json").write_text(json.dumps(KNEES, indent=1, sort_keys=True) + "\n")
+    # Junta-se ao que lá está: os joelhos das pernas de outros scripts (heroic_*.py,
+    # eclipse_mech.py…) também vivem nestes ficheiros.
+    for file_name, table in (("knees.json", KNEES), ("ankles.json", ANKLES)):
+        path = OUTPUT.parent / file_name
+        merged = json.loads(path.read_text()) if path.exists() else {}
+        merged.update(table)
+        path.write_text(json.dumps(merged, indent=1, sort_keys=True) + "\n")
 
 
 def sync_heads():
@@ -1416,8 +1436,14 @@ def sync_heads():
     # face in it), so the game knows where its face is.
     worn = {entry.get("parts", {}).get(slot, "") for entry in json.loads(text)["cast"] for slot in ("head", "torso")}
     fused = lambda name: name.endswith("2_head") or name.endswith("_hull") or name in worn
-    heads = {name: value for name, value in old.items() if not fused(name)}
-    heads.update({name: value for name, value in sorted(HEADS.items()) if fused(name)})
+    # As cabeças feitas por outros scripts (heroic_*.py, eclipse_mech.py…) não estão em HEADS:
+    # ficam como estão, no mesmo sítio; as deste kit atualizam-se no lugar.
+    heads = {}
+    for name, value in old.items():
+        heads[name] = HEADS[name] if fused(name) and name in HEADS else value
+    for name, value in sorted(HEADS.items()):
+        if fused(name) and name not in heads:
+            heads[name] = value
     lines = ",\n".join('\t\t"%s": %s' % (name, json.dumps(value)) for name, value in heads.items())
     new = text[:start] + '"heads": {\n' + lines + text[end:]
     if new != text:

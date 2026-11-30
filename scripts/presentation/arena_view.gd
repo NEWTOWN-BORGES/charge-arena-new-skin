@@ -879,6 +879,7 @@ func emote(team: int, rules, body: Node3D, legs: Array, head: Node3D, arm: Node3
 					leg.rotation.x = (0.9 if i == 0 else -0.25) * kneel
 					if knee != null:
 						knee.rotation.x = (-1.3 if i == 0 else -1.6) * kneel
+					Robots.level_foot(body, leg)
 	elif rules.phase == "countdown":
 		var warm = maxf(0.0, 1.0 - t / 3.0)
 		if head != null:
@@ -1999,6 +2000,7 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 			var knee: Node3D = leg.get_node_or_null("Knee")
 			if knee != null:
 				knee.rotation.x = -(lift * 1.05 + 0.18 + plant * 0.1) * run - (0.12 * plant) * still
+			Robots.level_foot(body, leg)
 		# The head keeps its eyes on the field (against the twist), looks the way it runs and
 		# wobbles when stunned.
 		var head: Node3D = body.get_node_or_null("Head")

@@ -19,6 +19,8 @@ const COSMETICS = preload("res://scripts/progression/cosmetics.gd")
 const ROSTER = preload("res://art/robots/roster.json")
 # Where each leg bends: the knee height in leg space (tools/blender/robot_kit.py writes it).
 const KNEES = preload("res://art/robots/knees.json")
+# Where a leg with an ankle joint (BIT) bends at the ankle, in leg space (robot_kit.py writes it).
+const ANKLES = preload("res://art/robots/ankles.json")
 const PAINT = preload("res://shaders/robot_paint.gdshader")
 const PAINT_LOW = preload("res://shaders/robot_paint_low.gdshader")
 const ArtStyle = preload("res://scripts/presentation/art_style.gd")
@@ -91,6 +93,16 @@ static func recipe(skin: int) -> Dictionary:
 
 static func _vector(values: Array, fallback: Vector3) -> Vector3:
 	return Vector3(values[0], values[1], values[2]) if values.size() == 3 else fallback
+
+## Ankle (legs with a jointed foot): keeps the foot parallel to the ground against the body's,
+## hip's and knee's pitch; `toe` tips the toes down (the back leg peeling off the ground).
+static func level_foot(body: Node3D, leg: Node3D, toe: float = 0.0) -> void:
+	var knee: Node3D = leg.get_node_or_null("Knee")
+	if knee == null:
+		return
+	var foot: Node3D = knee.get_node_or_null("Ankle")
+	if foot != null:
+		foot.rotation.x = -(body.rotation.x + leg.rotation.x + knee.rotation.x) - toe
 
 static func head(name: String) -> Dictionary:
 	return ROSTER.data.heads.get(name, {"top": HEAD_TOP, "center": HEAD_CENTER, "aspect": 1.45})
@@ -287,6 +299,14 @@ static func build(view, body: Node3D, skin: int, team: Color, tint: bool = false
 			knee.position = Vector3(0, float(KNEES.data[leg_part]), 0)
 			leg.add_child(knee)
 			_mount(view, knee, plan.key + ":" + leg_part + "_shin", [[leg_part + "_shin", Transform3D.IDENTITY]], paint)
+			if ANKLES.data.has(leg_part) and not part(leg_part + "_foot").is_empty():
+				# A third piece on its own joint: the foot turns at the ankle (LegL/Knee/Ankle) and
+				# stays flat on the ground while the leg swings (level_foot).
+				var ankle = Node3D.new()
+				ankle.name = "Ankle"
+				ankle.position = Vector3(0, float(ANKLES.data[leg_part]) - float(KNEES.data[leg_part]), 0)
+				knee.add_child(ankle)
+				_mount(view, ankle, plan.key + ":" + leg_part + "_foot", [[leg_part + "_foot", Transform3D.IDENTITY]], paint)
 		else:
 			_mount(view, leg, plan.key + ":" + leg_part, [[leg_part, Transform3D.IDENTITY]], paint)
 	var gun = Node3D.new()

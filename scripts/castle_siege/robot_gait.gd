@@ -24,6 +24,7 @@ var _arm_rest := Vector3.ZERO
 
 var _legs: Array = []
 var _knees: Array = []
+var _ankles: Array = []     # pés articulados (BIT): ficam assentes no chão
 var _leg_rest: Array = []
 var _thigh := 0.24
 var _shin := 0.4
@@ -54,6 +55,7 @@ func _init(p_body: Node3D) -> void:
 		var leg: Node3D = body.get_node_or_null(side)
 		_legs.append(leg)
 		_knees.append(leg.get_node_or_null("Knee") if leg != null else null)
+		_ankles.append(_knees[-1].get_node_or_null("Ankle") if _knees[-1] != null else null)
 		_leg_rest.append(leg.position if leg != null else Vector3.ZERO)
 	if _legs[0] != null:
 		var hip: float = (_legs[0] as Node3D).position.y
@@ -209,6 +211,16 @@ func update(dt: float, local_velocity: Vector3, grounded: bool, crouch: float, s
 	rot.z += _hit.x * 0.35
 	body.position = Vector3(0.0, y * body.scale.y, z)
 	body.rotation = rot
+	# Tornozelos: o pé fica paralelo ao chão (no apoio assenta, a perna de trás descola a
+	# ponta); na cambalhota vai com a canela.
+	for i in 2:
+		var foot: Node3D = _ankles[i]
+		if foot == null:
+			continue
+		var leg_x: float = (_legs[i] as Node3D).rotation.x
+		var level: float = -(rot.x + leg_x + (_knees[i] as Node3D).rotation.x)
+		var toe: float = 0.45 * clampf(-leg_x, 0.0, 0.6) * walk
+		foot.rotation.x = lerpf(level - toe, 0.0, _roll)
 
 	# Braços — seguram a arma (o cano vai no antebraço): apontam para onde a câmara olha, contra
 	# a inclinação do corpo, e balançam pouco com os passos; a correr levam a arma em baixo; no

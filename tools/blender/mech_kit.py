@@ -475,7 +475,7 @@ def foot(p, m, length=0.42, width=0.26, out=1, toes=2, armor="shell", heel="trim
 # largos. 4,7 cabeças de altura.
 # ======================================================================================
 BIT = {
-    "hip": Vector((0.215, 0.64, 0.0)),
+    "hip": Vector((0.165, 0.64, 0.0)),
     "muzzle": Vector((0.44, 0.76, -0.9)),
     "elbow_r": Vector((0.49, 0.99, -0.02)),
     "elbow_l": Vector((-0.5, 0.99, 0.0)),
@@ -621,17 +621,27 @@ def bit_torso(p, with_neck=True):
         piston(p, (side * 0.12, 0.76, 0.14), (side * 0.15, 0.93, 0.15), 0.018)
     for dx in (-0.025, 0.025):
         cable(p, [(dx, 0.76, 0.13), (dx * 1.4, 0.85, 0.2), (dx, 0.93, 0.19)], 0.01)
-    # --- bacia: chassis de distribuição, placa da frente e de trás, alojamentos das ancas ---
-    pelvis = Matrix.Translation((0, 0.67, 0.0))
-    mbox(p, "dark", pelvis, (0.28, 0.18, 0.28), 0.035)
-    mbox(p, "trim", sub(pelvis, 0, -0.01, -0.16, rot=(10, 0, 0)), (0.24, 0.15, 0.05), 0.022)
-    mbox(p, "team", sub(pelvis, 0, 0.03, -0.188, rot=(10, 0, 0)), (0.12, 0.028, 0.01), 0.004, 1)
-    mbox(p, "shell", sub(pelvis, 0, 0.0, 0.16), (0.22, 0.13, 0.05), 0.02)
+    # --- bacia: bloco rígido (como nos humanoides reais) com o motor de guinada de cada anca
+    # por baixo, nas asas laterais; as ancas ficam a ±0,165 m (cerca de 0,19 da altura) para o
+    # peso passar de um pé para o outro sem balançar o corpo todo ---
+    hip_x = BIT["hip"].x
+    pelvis = Matrix.Translation((0, 0.738, 0.0))
+    mbox(p, "dark", pelvis, (0.3, 0.12, 0.26), 0.03)
+    mbox(p, "trim", sub(pelvis, 0, -0.012, -0.142, rot=(8, 0, 0)), (0.22, 0.11, 0.04), 0.018)
+    mbox(p, "team", sub(pelvis, 0, 0.012, -0.164, rot=(8, 0, 0)), (0.12, 0.024, 0.01), 0.004, 1)
+    for u in (-1, 1):
+        screw(p, sub(pelvis, u * 0.085, -0.03, -0.16, rot=(-82, 0, 0)), 0, 0)
+    mbox(p, "shell", sub(pelvis, 0, 0.0, 0.142), (0.2, 0.09, 0.035), 0.014)
     for side in (-1, 1):
-        house = axis_frame((side * 0.152, 0.64, 0.0), "x" if side > 0 else "-x")
-        mtube(p, "dark", house, 0.09, 0.04, 20, bevel=0.006)
-        bolts(p, sub(house, 0, 0.022, 0), 0.075, 6, size=0.01)
-        mtube(p, "metal", sub(house, 0, 0.06, 0), 0.04, 0.1, 12)
+        wing = Matrix.Translation((side * (hip_x - 0.005), 0.748, 0.0))
+        mbox(p, "dark", wing, (0.1, 0.04, 0.17), 0.012)
+        drum = Matrix.Translation((side * hip_x, 0.705, 0.0))
+        mtube(p, "dark", drum, 0.062, 0.05, 20, bevel=0.005)
+        mring(p, "metal", sub(drum, 0, -0.026, 0), 0.058, 0.008, 20, 4)
+        bolts(p, sub(wing, 0, 0.02, 0, rot=(0, 0, 0)), 0.06, 4, size=0.009, phase=0.4)
+        # Cabo do tronco até à anca: entra num conector na asa da bacia.
+        cable(p, [(side * 0.06, 0.79, 0.12), (side * 0.13, 0.775, 0.135), (side * (hip_x + 0.03), 0.752, 0.085)], 0.01)
+        connector(p, sub(Matrix.Translation((side * (hip_x + 0.03), 0.752, 0.085)), rot=(-90, 0, 0)), 0.013)
     # --- suportes dos ombros no tronco ---
     for side in (-1, 1):
         mbox(p, "dark", Matrix.Translation((side * 0.35, BIT["shoulder_y"], 0.01)), (0.07, 0.17, 0.19), 0.018)
@@ -772,71 +782,148 @@ def bit_gun(p):
     mtube(p, "glow", sub(brake, 0, 0.03, 0), 0.05, 0.008, 16)
 
 
+KNEE_Y = -0.275     # joelho, no espaço da perna (anca na origem)
+ANKLE_Y = -0.535    # tornozelo: 0,105 m acima do chão
+
+
 def bit_leg(p, out):
-    """Perna no espaço da perna (pivô da anca na origem, chão em y = -hip.y). `out` é o sinal
-    do lado de fora: +1 na perna direita, -1 na esquerda."""
+    """Perna do BIT como a de um humanoide a sério, no espaço da perna (pivô da anca na origem,
+    chão em y = -hip.y); `out` é o lado de fora (+1 direita, -1 esquerda).
+    - anca: prato de guinada (o motor está na bacia), eixo de rolamento ao longo de Z e o motor
+      de arfagem grande ao longo de X, com a coxa pendurada no garfo;
+    - coxa: viga com o atuador linear do joelho atrás e blindagem à frente e por fora;
+    - joelho: cubo com tampas aparafusadas e a joelheira presa à coxa;
+    - canela: dois atuadores do tornozelo atrás (o peso fica perto da anca, a canela é leve);
+    - tornozelo: junta universal (arfagem ao longo de X, rolamento ao longo de Z) com sensor
+      de força por baixo;
+    - pé: placa rígida, sola com calcanhar e planta, dedo articulado; o tornozelo fica a 1/3
+      do pé a contar do calcanhar.
+    Tudo o que atravessa o joelho ou o tornozelo é redondo e centrado no eixo (cubos, tampas):
+    o jogo corta a perna nesses planos e roda as partes. Os cabos passam pelo centro dos eixos
+    (veio oco), por isso não partem quando a perna dobra."""
+    import mech_parts
+    mech_parts.LAST_KNEE = KNEE_Y
+    mech_parts.LAST_ANKLE = ANKLE_Y
     ground = -BIT["hip"].y
-    knee = Vector((0, -0.24, -0.01))
-    ankle = Vector((0, ground + 0.17, 0.0))
+    knee = Vector((0, KNEE_Y, 0))
+    ankle = Vector((0, ANKLE_Y, 0))
     ox = "x" if out > 0 else "-x"
-    # Anca: bacia → rolamento → eixo (na bacia) → garfo da coxa → coxa. Aqui o cubo gira no
-    # eixo entre as duas faces do garfo, com a tampa de fora aparafusada e a porca do eixo.
-    hub = axis_frame((0.03 * out, 0, 0), ox)
-    mtube(p, "dark", hub, 0.07, 0.07, 18, bevel=0.008)
+    # --- anca ---
+    turn = Matrix.Translation((0, 0.04, 0))
+    mtube(p, "metal", turn, 0.06, 0.014, 20)
+    bolts(p, sub(turn, 0, 0.007, 0), 0.046, 6, size=0.008, proud=0.003)
+    roll = axis_frame((0, 0.012, 0), "z")
+    mtube(p, "dark", roll, 0.03, 0.15, 14, bevel=0.004)
+    for dz in (-1, 1):
+        mtube(p, "metal", axis_frame((0, 0.012, dz * 0.08), "z"), 0.022, 0.012, 12)
     for k in (-1, 1):
-        mbox(p, "dark", Matrix.Translation(((0.03 + k * 0.047) * out, -0.04, 0.0)), (0.02, 0.17, 0.15), 0.01)
-    cap = sub(hub, 0, 0.066, 0)
-    mtube(p, "metal", cap, 0.058, 0.018, 18)
-    bolts(p, sub(cap, 0, 0.01, 0), 0.044, 6, size=0.01)
-    mtube(p, "metal", sub(cap, 0, 0.016, 0), 0.022, 0.02, 6)
-    # Coxa: viga, motor do lado de dentro, atuador linear atrás e blindagem à frente, do lado
-    # de fora e atrás.
-    mbox(p, "dark", Matrix.Translation((0, -0.155, 0.0)), (0.13, 0.15, 0.15), 0.02)
-    servo(p, axis_frame((-0.078 * out, -0.15, 0.0), "-x" if out > 0 else "x"), 0.034, 0.03)
-    piston(p, (0, -0.04, 0.1), (0, knee.y + 0.02, 0.09), 0.022)
-    mbox(p, "shell", sub(Matrix.Translation((0, -0.135, -0.1)), rot=(-4, 0, 0)), (0.24, 0.15, 0.06), 0.025)
-    mbox(p, "trim", Matrix.Translation((0.118 * out, -0.14, 0.0)), (0.035, 0.14, 0.2), 0.014)
-    screw(p, sub(Matrix.Translation((0.136 * out, -0.14, 0.0)), rot=(0, 0, -90 * out)), 0.0, 0.06)
-    screw(p, sub(Matrix.Translation((0.136 * out, -0.14, 0.0)), rot=(0, 0, -90 * out)), 0.0, -0.06)
-    mbox(p, "shell", Matrix.Translation((0, -0.13, 0.135)), (0.12, 0.1, 0.022), 0.01)
-    # Joelho: garfo da coxa, cilindro, eixo, discos com parafusos. A joelheira, presa à
-    # canela por um suporte, protege a junta sem a esconder: ~2 cm de folga até à coxa.
-    hinge(p, axis_frame(knee, "y"), 0.12, 0.064, fork_len=0.08, fork_thick=0.026)
-    guard = sub(Matrix.Translation(knee + Vector((0, -0.035, -0.095))), rot=(18, 0, 0))
-    mbox(p, "trim", guard, (0.17, 0.08, 0.05), 0.02)
-    mbox(p, "dark", Matrix.Translation(knee + Vector((0, -0.03, -0.05))), (0.05, 0.05, 0.05), 0.008, 1)
-    cable(p, [(-0.035 * out, -0.19, 0.08), (-0.04 * out, -0.25, 0.11), (-0.035 * out, -0.31, 0.08)], 0.01)
-    # Canela: quadro, blindagem que afunila, placa com ventilação e aviso no lado de fora,
-    # barriga atrás com tampa de manutenção.
-    mid = (knee.y + ankle.y) / 2
-    mbox(p, "dark", Matrix.Translation((0, mid, 0.01)), (0.12, knee.y - ankle.y, 0.12), 0.018)
-    shin = Matrix.Translation((0, -0.395, -0.068))
-    mbox(p, "shell", sub(shin, rot=(0, 0, 180)), (0.22, 0.14, 0.08), 0.026, taper=(0.8, 0.86))
-    for u in (-1, 1):
-        screw(p, sub(Matrix.Translation((u * 0.07, -0.355, -0.108)), rot=(-90, 0, 0)), 0, 0)
-    side = Matrix.Translation((0.1 * out, mid, 0.035))
-    mbox(p, "trim", side, (0.03, 0.15, 0.12), 0.01)
-    vents(p, sub(side, 0.016 * out, 0.02, 0.0), 3, 0.012, depth=0.08, spacing=0.028)
-    warning(p, plane((0.1155 * out, mid - 0.05, 0.035), (out, 0, 0), (0, 0, -out)), 0.03, 0.003)
-    calf = Matrix.Translation((0, mid + 0.01, 0.085))
-    mbox(p, "shell", calf, (0.16, 0.13, 0.05), 0.018)
-    mbox(p, "dark", sub(calf, 0, 0, 0.027), (0.08, 0.07, 0.006), 0.004, 1)
+        mbox(p, "dark", Matrix.Translation((k * 0.064, -0.005, 0.0)), (0.02, 0.075, 0.12), 0.01)
+    motor = axis_frame((0, 0, 0), ox)
+    mtube(p, "dark", motor, 0.074, 0.106, 22, bevel=0.008)
+    cap = sub(motor, 0, 0.06, 0)
+    mtube(p, "metal", cap, 0.06, 0.014, 20)
+    bolts(p, sub(cap, 0, 0.008, 0), 0.046, 6, size=0.009)
+    mtube(p, "metal", sub(cap, 0, 0.012, 0), 0.02, 0.016, 8)
+    mtube(p, "metal", sub(motor, 0, -0.058, 0), 0.04, 0.012, 16)
+    vents(p, sub(Matrix.Translation((0, -0.002, 0.074)), rot=(90, 0, 0)), 3, 0.06, depth=0.006, spacing=0.022, height=0.008)
+    # --- coxa ---
+    beam_top, beam_bot = -0.05, KNEE_Y + 0.05
+    mbox(p, "dark", sub(Matrix.Translation((0, (beam_top + beam_bot) / 2, 0.0)), rot=(0, 0, 180)),
+         (0.124, beam_top - beam_bot, 0.12), 0.018, taper=(0.86, 0.9))
+    front = sub(Matrix.Translation((0, -0.148, -0.078)), rot=(-5, 0, 0))
+    mbox(p, "shell", front, (0.18, 0.18, 0.05), 0.024)
+    mbox(p, "dark", sub(front, 0, 0.0, -0.026), (0.07, 0.1, 0.006), 0.003, 1)
     for u in (-1, 1):
         for v in (-1, 1):
-            screw(p, sub(calf, u * 0.03, v * 0.025, 0.031, rot=(90, 0, 0)), 0, 0, 0.006)
-    # Tornozelo: colar de borracha, garfo da canela com eixo e discos aparafusados (arfagem),
-    # um olhal com pino ao longo de Z por baixo (inclinação lateral), amortecedor e a placa
-    # de montagem do pé.
-    mring(p, "rubber", Matrix.Translation(ankle + Vector((0, 0.05, 0.01))), 0.058, 0.014, 16, 5)
-    hinge(p, axis_frame(ankle, "y"), 0.075, 0.034, fork_len=0.06, fork_thick=0.02, bolt_count=3)
-    mbox(p, "dark", Matrix.Translation(ankle + Vector((0, -0.045, 0.0))), (0.05, 0.026, 0.09), 0.006, 1)
-    mtube(p, "metal", axis_frame(ankle + Vector((0, -0.045, 0.0)), "z"), 0.011, 0.14, 8)
-    for dz in (-1, 1):
-        mbox(p, "dark", Matrix.Translation(ankle + Vector((0, -0.05, dz * 0.058))), (0.045, 0.036, 0.016), 0.005, 1)
-    piston(p, ankle + Vector((0, 0.08, 0.07)), ankle + Vector((0, -0.07, 0.11)), 0.014)
-    mbox(p, "dark", Matrix.Translation(ankle + Vector((0, -0.068, 0.0))), (0.11, 0.018, 0.13), 0.008, 1)
-    foot(p, Matrix.Translation((0, ground, 0.0)), length=0.46, width=0.3, out=out)
-
+            screw(p, sub(front, u * 0.064, v * 0.066, -0.026, rot=(-90, 0, 0)), 0, 0, 0.007)
+    side_plate = Matrix.Translation((out * 0.073, -0.15, 0.005))
+    mbox(p, "trim", side_plate, (0.024, 0.16, 0.13), 0.011)
+    vents(p, sub(side_plate, out * 0.013, 0.0, 0.0, rot=(0, 0, 0)), 3, 0.012, depth=0.085, spacing=0.027)
+    # Atuador do joelho atrás da coxa: corpo no alto (perto da anca), haste até à junta.
+    piston(p, (0, -0.045, 0.084), (0, KNEE_Y + 0.016, 0.07), 0.025)
+    mbox(p, "dark", Matrix.Translation((0, -0.05, 0.07)), (0.07, 0.03, 0.035), 0.006, 1)
+    # Joelheira, presa à ponta da coxa por cima da junta (não bate na canela ao dobrar).
+    pad = sub(Matrix.Translation((0, KNEE_Y + 0.047, -0.086)), rot=(14, 0, 0))
+    mbox(p, "trim", pad, (0.16, 0.075, 0.045), 0.018)
+    for u in (-1, 1):
+        screw(p, sub(pad, u * 0.045, 0.0, -0.021, rot=(-90, 0, 0)), 0, 0, 0.006)
+    # --- joelho: garfo da coxa (faces redondas no eixo), cubo, tampas aparafusadas ---
+    for k in (-1, 1):
+        cx = k * 0.072
+        mbox(p, "dark", Matrix.Translation((cx, KNEE_Y + 0.045, 0.0)), (0.024, 0.09, 0.1), 0.008)
+        mtube(p, "dark", axis_frame((cx, KNEE_Y, 0), "x"), 0.05, 0.024, 18)
+    hub = axis_frame(knee, ox)
+    mtube(p, "dark", hub, 0.056, 0.12, 20, bevel=0.006)
+    kcap = sub(hub, 0, 0.092, 0)
+    mtube(p, "metal", kcap, 0.04, 0.012, 18)
+    bolts(p, sub(kcap, 0, 0.006, 0), 0.03, 5, size=0.007, proud=0.003)
+    mtube(p, "metal", sub(hub, 0, -0.092, 0), 0.036, 0.012, 16)
+    # --- canela ---
+    shin_top, shin_bot = KNEE_Y - 0.045, ANKLE_Y + 0.045
+    mbox(p, "dark", Matrix.Translation((0, (shin_top + shin_bot) / 2, 0.012)), (0.1, shin_top - shin_bot, 0.09), 0.015)
+    mbox(p, "dark", Matrix.Translation((0, KNEE_Y - 0.03, 0.0)), (0.11, 0.03, 0.1), 0.01, 1)
+    guard = Matrix.Translation((0, (shin_top + shin_bot) / 2 + 0.005, -0.067))
+    mbox(p, "shell", sub(guard, rot=(0, 0, 180)), (0.15, 0.2, 0.046), 0.02, taper=(0.8, 0.9))
+    for u in (-1, 1):
+        for v in (-1, 1):
+            screw(p, sub(guard, u * 0.04, v * 0.06, -0.021, rot=(-90, 0, 0)), 0, 0, 0.006)
+    outer = Matrix.Translation((out * 0.058, (shin_top + shin_bot) / 2, 0.02))
+    mbox(p, "trim", outer, (0.02, 0.14, 0.09), 0.008)
+    warning(p, plane((out * 0.0685, (shin_top + shin_bot) / 2 - 0.035, 0.02), (out, 0, 0), (0, 0, -out)), 0.03, 0.003)
+    # Os dois atuadores do tornozelo (arfagem e rolamento juntos), atrás, a puxar bielas.
+    for u in (-1, 1):
+        piston(p, (u * 0.036, shin_top - 0.005, 0.078), (u * 0.036, ANKLE_Y + 0.022, 0.064), 0.019)
+    calf = Matrix.Translation((0, shin_top - 0.045, 0.108))
+    mbox(p, "shell", calf, (0.13, 0.085, 0.028), 0.012)
+    for u in (-1, 1):
+        screw(p, sub(calf, u * 0.042, 0.0, 0.014, rot=(90, 0, 0)), 0, 0, 0.006)
+    mring(p, "rubber", Matrix.Translation((0, ANKLE_Y + 0.05, 0.01)), 0.052, 0.012, 16, 5)
+    # --- tornozelo: garfo da canela (faces redondas no eixo), cruzeta de dois eixos ---
+    for k in (-1, 1):
+        cx = k * 0.052
+        mbox(p, "dark", Matrix.Translation((cx, ANKLE_Y + 0.03, 0.0)), (0.018, 0.06, 0.07), 0.006)
+        mtube(p, "dark", axis_frame((cx, ANKLE_Y, 0), "x"), 0.035, 0.018, 16)
+    ahub = axis_frame(ankle, ox)
+    mtube(p, "metal", ahub, 0.028, 0.086, 16)
+    acap = sub(ahub, 0, 0.066, 0)
+    mtube(p, "metal", acap, 0.026, 0.01, 14)
+    bolts(p, sub(acap, 0, 0.005, 0), 0.017, 4, size=0.005, proud=0.002)
+    # Por baixo do eixo de arfagem: o bloco do rolamento (pino ao longo de Z) e o sensor de força.
+    roll_y = ANKLE_Y - 0.036
+    mbox(p, "dark", Matrix.Translation((0, roll_y, 0.0)), (0.06, 0.03, 0.1), 0.008, 1)
+    mtube(p, "metal", axis_frame((0, roll_y, 0.0), "z"), 0.011, 0.13, 8)
+    sensor = Matrix.Translation((0, ground + 0.058, 0.0))
+    mtube(p, "metal", sensor, 0.046, 0.018, 18)
+    mtube(p, "dark", sub(sensor, 0, 0.012, 0), 0.034, 0.01, 16)
+    bolts(p, sub(sensor, 0, 0.01, 0), 0.04, 4, size=0.006, proud=0.002, phase=0.785)
+    # --- pé: o tornozelo a 1/3 do pé a contar do calcanhar ---
+    heel_z, toe_z = 0.13, -0.27
+    length = heel_z - toe_z
+    width = 0.235
+    mid_z = (heel_z + toe_z) / 2
+    # Sola: calcanhar e planta (com o arco entre eles), placa de metal por cima.
+    mbox(p, "rubber", Matrix.Translation((0, ground + 0.013, heel_z - 0.055)), (width * 0.92, 0.026, 0.11), 0.01, 2)
+    mbox(p, "rubber", Matrix.Translation((0, ground + 0.013, -0.12)), (width, 0.026, 0.15), 0.01, 2)
+    mbox(p, "metal", Matrix.Translation((0, ground + 0.034, mid_z + 0.03)), (width * 0.94, 0.016, length * 0.82), 0.006, 1)
+    top = Matrix.Translation((0, ground + 0.058, -0.04))
+    mbox(p, "shell", top, (width * 0.84, 0.034, 0.2), 0.016)
+    for u in (-1, 1):
+        for v in (-1, 1):
+            screw(p, sub(top, u * 0.06, 0.018, v * 0.07), 0, 0, 0.006)
+    mbox(p, "trim", Matrix.Translation((0, ground + 0.045, heel_z - 0.022)), (width * 0.76, 0.05, 0.045), 0.016)
+    # Dedo articulado: dobradiça ao longo de X e a placa do dedo.
+    hinge_z = toe_z + 0.1
+    mtube(p, "metal", axis_frame((0, ground + 0.032, hinge_z), "x"), 0.012, width * 0.9, 8)
+    mbox(p, "shell", sub(Matrix.Translation((0, ground + 0.03, toe_z + 0.05)), rot=(4, 0, 0)), (width * 0.9, 0.034, 0.095), 0.014)
+    mbox(p, "rubber", Matrix.Translation((0, ground + 0.011, toe_z + 0.05)), (width * 0.88, 0.022, 0.09), 0.008, 1)
+    # Cabos: da anca ao joelho e do joelho ao tornozelo, pelo centro dos eixos (veio oco), com
+    # braçadeiras na coxa e na canela; do tornozelo vai um ao sensor do pé.
+    kx, ax = out * 0.096, out * 0.075
+    cable(p, [(out * 0.114, 0.0, 0.0), (out * 0.098, -0.07, 0.05), (out * 0.09, -0.16, 0.055), (kx, KNEE_Y + 0.05, 0.03), (kx, KNEE_Y, 0.0)], 0.009)
+    cable(p, [(kx, KNEE_Y, 0.0), (out * 0.08, KNEE_Y - 0.06, 0.04), (out * 0.072, ANKLE_Y + 0.08, 0.04), (ax, ANKLE_Y + 0.03, 0.02), (ax, ANKLE_Y, 0.0)], 0.008)
+    cable(p, [(ax, ANKLE_Y, 0.0), (out * 0.07, roll_y - 0.01, 0.02), (out * 0.05, ground + 0.066, 0.03)], 0.007)
+    for y, z in ((-0.11, 0.054), (KNEE_Y - 0.11, 0.036)):
+        mring(p, "metal", sub(Matrix.Translation((out * 0.088, y, z)), rot=(0, 0, 0)), 0.014, 0.004, 10, 4)
 
 
 BH_TOP = 1.76  # topo do BIT sem pescoço
