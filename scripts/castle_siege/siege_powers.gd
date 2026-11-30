@@ -17,7 +17,10 @@ const Skins = preload("res://scripts/progression/skins.gd")
 const COINS_PER_LEVEL := 30
 const COINS_PER_KILL := 100
 const START_COINS := 700
-const STARTER := ["blast", "air"]          # as duas que todos trazem, de graça
+const STARTER := ["gancho", "bolha"]       # as duas que todos trazem, de graça
+# As abilidades que o Castle Siege oferece agora: as próprias do modo. As do jogo (EXPLOSÃO,
+# LEQUE, METRALHA…) continuam feitas e voltam aos poucos: basta pô-las nesta lista.
+const ACTIVE := ["gancho", "jato", "ariete", "bolha", "trampolim"]
 const ULTIMATE_FULL := 100.0               # carga da ultimate
 const ULTIMATE_PER_LEVEL := 3.0            # cada nível de tijolo inimigo partido (não pelas ultimates)
 const ULTIMATE_PER_KILL := 20.0
@@ -176,6 +179,8 @@ static func shop_list(include_later: bool = false) -> Array:
 	var ready_ids: Array = []
 	var later: Array = []
 	for id in ABILITIES:
+		if not ACTIVE.has(id):
+			continue
 		if bool(ABILITIES[id].ready):
 			ready_ids.append(id)
 		else:

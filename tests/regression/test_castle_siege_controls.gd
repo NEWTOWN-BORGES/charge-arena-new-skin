@@ -130,7 +130,11 @@ func run() -> void:
 	check(not player.intent.fire_held, "largar DISPARAR para de disparar")
 
 	# As abilidades e a ultimate, como no Wild Rift: manter mostra a mira no chão, largar lança,
-	# arrastar até CANCELAR desiste.
+	# arrastar até CANCELAR desiste. (O LEQUE no 2.º lugar: a mira em leque; as do jogo estão
+	# guardadas fora da loja, mas a mira é a mesma para todas.)
+	if not player.kit.owned.has("air"):
+		player.kit.owned.append("air")
+	player.kit.slots[1] = "air"
 	await frames(4)
 	touch(8, button("ability1"), true)
 	await frames(2)

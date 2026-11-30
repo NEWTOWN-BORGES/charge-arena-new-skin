@@ -183,12 +183,12 @@ func run() -> void:
 	var pick = SiegePick.new()
 	root.add_child(pick)
 	await frames(2)
-	pick._act({"id": "ability", "arg": "sniper"})
-	pick._act({"id": "ability", "arg": "mortar"})
+	pick._act({"id": "ability", "arg": "ariete"})
+	pick._act({"id": "ability", "arg": "jato"})
 	var got: Array = []
 	pick.confirmed.connect(func(_skin: int, picks: Array) -> void: got.append(picks))
 	pick._act({"id": "play", "arg": null})
-	check(got.size() == 1 and got[0] == ["sniper", "mortar"], "escolhem-se as duas abilidades iniciais e começa-se")
+	check(got.size() == 1 and got[0] == ["ariete", "jato"], "escolhem-se as duas abilidades iniciais e começa-se")
 	pick.queue_free()
 
 	# O ecrã de carregamento com os cartões das duas equipas.

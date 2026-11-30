@@ -370,7 +370,7 @@ func _draw_shop() -> void:
 	var ids: Array = _tab_ids()
 	for k in ids.size():
 		_card(_card_rect(o, k), ids[k])
-	if tab == "abilities":
+	if tab == "abilities" and not _later_ids().is_empty():
 		_text(o + Vector2(26, 650), "CHEGAM COM OS BOTS", 13, MUTED)
 		var later: Array = _later_ids()
 		for k in later.size():

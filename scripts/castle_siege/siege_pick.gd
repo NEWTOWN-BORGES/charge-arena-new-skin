@@ -22,9 +22,9 @@ const BLUE := Color("00caff")
 
 var skins: Skins
 var skin: int = 0
-var picks: Array = ["blast", "air"]
+var picks: Array = SiegePowers.STARTER.duplicate()
 var slot: int = 0                 # o lugar que a próxima abilidade escolhida ocupa
-var focus: String = "blast"       # a abilidade de que se lê a descrição
+var focus: String = "gancho"      # a abilidade de que se lê a descrição
 var editor                        # o editor de botões, quando aberto
 var auto_fire: bool = false       # opção: TIRO AUTOMÁTICO
 var fire_ads: bool = true          # opção: MIRAR AO DISPARAR

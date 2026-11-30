@@ -61,7 +61,7 @@ func run() -> void:
 
 	# A loja abre ao nascer, na base; a partida começa com as duas de base e 500 de moeda.
 	check(cs.shop.is_open and cs.shop.buy_phase, "a loja abre ao nascer na base")
-	check(kit.coins == SiegePowers.START_COINS and kit.slots == ["blast", "air"], "começa com 500 de moeda e as duas abilidades de base")
+	check(kit.coins == SiegePowers.START_COINS and kit.slots == SiegePowers.STARTER, "começa com a moeda de início e as duas abilidades de base")
 	check(kit.ultimate == SiegePowers.ultimate_for_skin(player.skin), "a ultimate é a do robô")
 	cs.shop.close()
 	check(not cs.shop.is_open, "a loja fecha")
@@ -103,15 +103,17 @@ func run() -> void:
 	cs.shop.open()
 	var ids: Array = SiegePowers.shop_list()
 	var o: Vector2 = cs.shop._sheet().position
-	var k: int = ids.find("rapid")
+	check(not ids.has("rapid") and ids.has("ariete"), "na loja só estão as abilidades próprias do modo (as do jogo voltam aos poucos)")
+	var k: int = ids.find("ariete")
 	cs.shop.tap(cs.shop._card_rect(o, k).get_center())
-	check(cs.shop.selected == "rapid", "tocar numa abilidade mostra-a")
+	check(cs.shop.selected == "ariete", "tocar numa abilidade mostra-a")
 	coins = kit.coins
 	cs.shop.tap(cs.shop._buy_rect(cs.shop._info_rect(cs.shop._sheet())).get_center())
-	check(kit.owned.has("rapid") and kit.slots[0] == "rapid" and kit.coins == coins - SiegePowers.price("rapid"), "COMPRAR gasta a moeda e põe no LUGAR 1")
+	check(kit.owned.has("ariete") and kit.slots[0] == "ariete" and kit.coins == coins - SiegePowers.price("ariete"), "COMPRAR gasta a moeda e põe no LUGAR 1")
+	kit.coins = 100
 	coins = kit.coins
-	check(not cs.shop.buy("laser") and kit.coins == coins and not kit.owned.has("laser"), "sem moeda que chegue, não compra")
-	check(kit.equip(1, "rapid") and kit.slots == ["air", "rapid"], "pôr no outro lugar troca as duas")
+	check(not cs.shop.buy("jato") and kit.coins == coins and not kit.owned.has("jato"), "sem moeda que chegue, não compra")
+	check(kit.equip(1, "ariete") and kit.slots == [SiegePowers.STARTER[1], "ariete"], "pôr no outro lugar troca as duas")
 	check(not cs.shop.buy("stun") and not kit.owned.has("stun"), "as que precisam de bots ainda não se vendem")
 	cs.shop.close()
 

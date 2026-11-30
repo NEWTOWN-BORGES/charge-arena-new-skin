@@ -23,11 +23,11 @@ const INTRUDER := 20.0          # um inimigo a menos disto do nosso castelo: def
 var ROUTES: Array = []
 # O que cada bot leva: as duas primeiras são as iniciais, as outras compra-as na base.
 const WISHLISTS := [
-	["rapid", "cluster", "ariete", "mortar"],
-	["sniper", "mortar", "bolha", "laser"],
-	["walls", "blast", "rebuild", "ariete"],
-	["cluster", "magnet", "bolha", "sniper"],
-	["ariete", "rapid", "laser", "pierce"],
+	["bolha", "ariete", "gancho", "trampolim"],
+	["ariete", "bolha", "jato", "gancho"],
+	["gancho", "ariete", "bolha", "jato"],
+	["ariete", "trampolim", "bolha", "gancho"],
+	["bolha", "gancho", "ariete", "jato"],
 ]
 # A arma que cada bot compra quando a moeda chega (siege_arsenal.gd).
 const WEAPON_PREFS := ["rajada", "metralhadora", "cacadeira", "granadas", "railgun"]
