@@ -98,6 +98,18 @@ var _net_age := 0.0
 var _net_floor := true
 var _net_has := false
 var _fell_sent := false
+# As abilidades próprias do Castle Siege que mexem no robô: a BOLHA (o escudo que aguenta dano),
+# o GANCHO (puxa até um ponto), o JATO (sobe e voa) e o ARIETE/TRAMPOLIM (lançado, sem atrito).
+var bubble_hp: float = 0.0
+var bubble_t: float = 0.0
+var _pull_to := Vector3.INF
+var _pull_t := 0.0
+var _jet_t := 0.0
+var _launch_t := 0.0
+var _flung := false
+const PULL_SPEED := 26.0
+const JET_RISE := 6.5
+const JET_ACCEL := 40.0
 const FLY_SPEED := 9.0
 var ads: float = 0.0             # quanto está a mirar (0..1, suave)
 var _kick := Vector2.ZERO        # o toque do recuo na câmara (x = para cima, y = de lado)
@@ -232,6 +244,10 @@ func spawn_at(pos: Vector3, p_yaw: float) -> void:
 	sliding = false
 	staggered = 0.0
 	_fall_speed = 0.0
+	_pull_t = 0.0
+	_jet_t = 0.0
+	_launch_t = 0.0
+	floor_snap_length = 0.35
 	_hurt = Vector2.ZERO
 	_hurt_v = Vector2.ZERO
 
@@ -350,6 +366,16 @@ func roll_progress() -> float:
 func take_damage(amount: float, from: Vector3 = Vector3.INF, attacker = null) -> void:
 	if net_locked or not alive or shield > 0.0 or amount <= 0.0:
 		return
+	if kit != null and kit.has_method("armor_mult"):
+		amount *= float(kit.armor_mult())
+	if bubble_t > 0.0 and bubble_hp > 0.0:
+		var absorbed: float = minf(bubble_hp, amount)
+		bubble_hp -= absorbed
+		amount -= absorbed
+		if bubble_hp <= 0.0:
+			bubble_t = 0.0
+		if amount <= 0.0:
+			return
 	health = maxf(health - amount, 0.0)
 	var source: Vector3 = from if from != Vector3.INF else global_position - forward() * 3.0
 	_react(amount, source)
@@ -377,7 +403,7 @@ func _react(amount: float, source: Vector3) -> void:
 func net_hurt(amount: float, from: Vector3, left: float) -> void:
 	if not alive:
 		return
-	health = clampf(left, 0.0, Config.MAX_HEALTH)
+	health = clampf(left, 0.0, max_health())
 	_react(amount, from if from != Vector3.INF else global_position - forward() * 3.0)
 
 ## Na rede (P2): destruído por `by` (o anfitrião decidiu).
@@ -460,7 +486,47 @@ func _net_follow(dt: float) -> void:
 
 func heal(amount: float) -> void:
 	if alive and not net_locked:
-		health = minf(health + amount, Config.MAX_HEALTH)
+		health = minf(health + amount, max_health())
+
+## A vida máxima (com as cartas de BLINDAGEM).
+func max_health() -> float:
+	return float(kit.max_health()) if kit != null and kit.has_method("max_health") else Config.MAX_HEALTH
+
+## GANCHO: puxa o robô até `point` (só no telemóvel que o move; no anfitrião, o P2 puxa-se lá).
+func pull_to(point: Vector3, seconds: float) -> void:
+	if remote or not alive:
+		return
+	_pull_to = point
+	_pull_t = seconds
+	floor_snap_length = 0.0
+	sliding = false
+
+## JATO: `seconds` a subir e a voar.
+func jet(seconds: float) -> void:
+	if remote or not alive:
+		return
+	_jet_t = seconds
+	floor_snap_length = 0.0
+
+## Lançado (o ARIETE, o TRAMPOLIM): a velocidade `vel` sem o atrito do chão durante `hold` s.
+func launch(vel: Vector3, hold: float = 0.4) -> void:
+	if remote or not alive:
+		return
+	velocity = vel
+	_launch_t = hold
+	_flung = true
+	floor_snap_length = 0.0
+	sliding = false
+	mantling = false
+
+## BOLHA: aguenta `hp` de dano durante `seconds`.
+func shield_bubble(hp: float, seconds: float) -> void:
+	if alive:
+		bubble_hp = hp
+		bubble_t = seconds
+
+func jetting() -> bool:
+	return _jet_t > 0.0
 
 ## Destruído: o robô desfaz-se em peças e a câmara mostra os destroços até renascer.
 func die(from: Vector3 = Vector3.INF) -> void:
@@ -470,7 +536,11 @@ func die(from: Vector3 = Vector3.INF) -> void:
 	deaths += 1
 	health = 0.0
 	stunned = 0.0
-	respawn_left = Config.RESPAWN_TIME
+	respawn_left = float(kit.respawn_time()) if kit != null and kit.has_method("respawn_time") else Config.RESPAWN_TIME
+	bubble_t = 0.0
+	_pull_t = 0.0
+	_jet_t = 0.0
+	_launch_t = 0.0
 	sliding = false
 	mantling = false
 	rolling = false
@@ -487,7 +557,7 @@ func die(from: Vector3 = Vector3.INF) -> void:
 ## Renasce na torre de menagem da base: as peças voam e encaixam, com um escudo curto.
 func respawn() -> void:
 	alive = true
-	health = Config.MAX_HEALTH
+	health = max_health()
 	shield = Config.SPAWN_SHIELD
 	crouching = false
 	_set_height(Config.STAND_HEIGHT)
@@ -583,6 +653,8 @@ func _physics_process(dt: float) -> void:
 		aiming = false   # correr baixa a arma
 	var target_speed: float = Config.CROUCH_SPEED if crouching else (Config.RUN_SPEED if sprinting else Config.WALK_SPEED)
 	target_speed *= lerpf(1.0, Config.AIM_SPEED, ads)
+	if kit != null and kit.has_method("speed_mult"):
+		target_speed *= float(kit.speed_mult())
 	if staggered > 0.0:
 		target_speed *= 0.4
 	if rolling:
@@ -601,7 +673,7 @@ func _physics_process(dt: float) -> void:
 			if downhill.length() > 0.05 and downhill.dot(hv) > 0.0:
 				hv += downhill * Config.GRAVITY * 0.9 * dt
 				_slide_time = maxf(_slide_time, 0.2)
-	elif on_floor:
+	elif on_floor and _launch_t <= 0.0:
 		if input.length() > 0.05:
 			var target: Vector3 = wish * target_speed
 			var rate: float = Config.GROUND_ACCEL
@@ -617,17 +689,36 @@ func _physics_process(dt: float) -> void:
 	velocity.x = hv.x
 	velocity.z = hv.z
 
-	if not on_floor:
+	if not on_floor and _jet_t <= 0.0 and _pull_t <= 0.0:
 		var g: float = Config.GRAVITY
 		if velocity.y < 0.0:
 			g *= Config.FALL_GRAVITY
-		elif not intent.jump_held:
-			g *= Config.JUMP_CUT_GRAVITY
+		elif not intent.jump_held and not _flung:
+			g *= Config.JUMP_CUT_GRAVITY   # (lançado por um trampolim ou aríete, o voo não se corta)
 		velocity.y -= g * dt
 		_fall_speed = maxf(_fall_speed, -velocity.y)
 
 	if _buffer > 0.0 and _coyote > 0.0 and not rolling and staggered < Config.HEAVY_STAGGER * 0.5:
 		_jump()
+
+	# As abilidades que movem o robô: o GANCHO puxa, o JATO sobe, o lançado guarda o embalo.
+	if _pull_t > 0.0:
+		_pull_t -= dt
+		var to: Vector3 = _pull_to - (global_position + Vector3(0, 1.0, 0))
+		if to.length() < 1.4 or _pull_t <= 0.0:
+			_pull_t = 0.0
+			velocity *= 0.5
+		else:
+			velocity = to.normalized() * PULL_SPEED
+			_fall_speed = 0.0
+	if _jet_t > 0.0:
+		_jet_t -= dt
+		velocity.y = move_toward(velocity.y, JET_RISE, JET_ACCEL * dt)
+		_fall_speed = 0.0
+	if _launch_t > 0.0:
+		_launch_t -= dt
+	if _pull_t <= 0.0 and _jet_t <= 0.0 and _launch_t <= 0.0 and floor_snap_length < 0.3 and velocity.y <= 0.0:
+		floor_snap_length = 0.35
 
 	# Escalar: no ar, a empurrar para a frente contra uma parede com a borda ao alcance.
 	if not is_on_floor() and _try_mantle(input):
@@ -636,6 +727,8 @@ func _physics_process(dt: float) -> void:
 	move_and_slide()
 
 	var now_floor: bool = is_on_floor()
+	if now_floor and _launch_t <= 0.0:
+		_flung = false
 	if now_floor and not _was_on_floor:
 		_on_land()
 	if now_floor:
@@ -809,6 +902,7 @@ func _process(dt: float) -> void:
 	_fov_punch = move_toward(_fov_punch, 0.0, dt * 16.0)
 	gait.ads = ads
 	respawn_flash = move_toward(respawn_flash, 0.0, dt * 1.8)
+	bubble_t = maxf(bubble_t - dt, 0.0)
 	# A cara volta ao normal depois de um golpe ou de renascer.
 	if _mood_time > 0.0:
 		_mood_time -= dt
@@ -829,10 +923,11 @@ func _process(dt: float) -> void:
 	if _vm_flash != null:
 		_vm_flash.scale = Vector3.ONE * maxf(0.001, 0.55 * _flash_k)
 	# Escudo ao renascer: uma bolha na cor da equipa, a pulsar, que se apaga no fim.
-	_bubble.visible = shield > 0.0 and alive and (_tp > 0.35 or not is_local)
+	_bubble.visible = (shield > 0.0 or bubble_t > 0.0) and alive and (_tp > 0.35 or not is_local)
 	if _bubble.visible:
 		var pulse: float = 0.75 + 0.25 * sin(float(Time.get_ticks_msec()) * 0.02)
-		(_bubble.material_override as ShaderMaterial).set_shader_parameter("strength", clampf(shield / 0.5, 0.0, 1.0) * pulse)
+		var k: float = maxf(clampf(shield / 0.5, 0.0, 1.0), clampf(bubble_t / 0.5, 0.0, 1.0) * 1.3)
+		(_bubble.material_override as ShaderMaterial).set_shader_parameter("strength", k * pulse)
 	if not alive:
 		_death_camera(dt)
 		return

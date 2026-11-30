@@ -16,7 +16,7 @@ const Skins = preload("res://scripts/progression/skins.gd")
 
 const COINS_PER_LEVEL := 30
 const COINS_PER_KILL := 100
-const START_COINS := 500
+const START_COINS := 700
 const STARTER := ["blast", "air"]          # as duas que todos trazem, de graça
 const ULTIMATE_FULL := 100.0               # carga da ultimate
 const ULTIMATE_PER_LEVEL := 3.0            # cada nível de tijolo inimigo partido (não pelas ultimates)
@@ -77,6 +77,25 @@ const ABILITIES := {
 		"about": "Cinco segundos em que o teu castelo absorve os tiros inimigos, e cada tiro absorvido carrega as tuas abilidades e a ultimate."},
 	"immune": {"price": 720, "wait": 18.0, "ready": false,
 		"about": "Limpa o gelo e o atordoamento e deixa-te imune a eles durante 6 segundos."},
+	# As próprias do Castle Siege (para o cerco: subir, voar, arrombar, aguentar e saltar).
+	"gancho": {"price": 420, "wait": 9.0, "ready": true,
+		"about": "Um gancho voa até onde apontas (34 m) e puxa-te até lá num instante: sobe às muralhas, às torres e às plataformas, ou foge de uma luta."},
+	"jato": {"price": 480, "wait": 12.0, "ready": true,
+		"about": "Dois segundos e meio de mochila a jato: sobes e voas por cima das muralhas, a disparar lá de cima."},
+	"ariete": {"price": 560, "wait": 11.0, "ready": true,
+		"about": "Investes 14 m em frente como um aríete: 2 níveis a cada tijolo inimigo no caminho e 35 de dano (e um empurrão) a quem apanhares."},
+	"bolha": {"price": 520, "wait": 16.0, "ready": true,
+		"about": "Uma bolha de energia à tua volta durante 5 segundos que aguenta 70 de dano antes de rebentar."},
+	"trampolim": {"price": 380, "wait": 14.0, "ready": true,
+		"about": "Uma plataforma de salto no chão (20 s): quem lhe passar por cima (tu, a tua equipa ou o inimigo) voa alto e longe."},
+}
+## O nome, o curto e a cor das que não vêm do jogo (as próprias do Castle Siege).
+const MODE_INFO := {
+	"gancho": {"name": "Gancho", "short": "Gancho", "color": "ffa502"},
+	"jato": {"name": "Mochila a Jato", "short": "Jato", "color": "ff6348"},
+	"ariete": {"name": "Aríete", "short": "Aríete", "color": "c0392b"},
+	"bolha": {"name": "Bolha de Energia", "short": "Bolha", "color": "48dbfb"},
+	"trampolim": {"name": "Trampolim", "short": "Trampolim", "color": "2ed573"},
 }
 
 const ULTIMATES := {
@@ -108,6 +127,9 @@ const CAST := {
 	"cluster": {"shape": "circle", "range": 32.0, "radius": 3.0},
 	"mortar": {"shape": "circle", "range": 45.0, "radius": 2.0},
 	"walls": {"shape": "wall", "range": 2.6, "width": 5.0},
+	"gancho": {"shape": "line", "range": 34.0, "width": 0.25},
+	"ariete": {"shape": "line", "range": 14.0, "width": 1.4},
+	"trampolim": {"shape": "circle", "range": 14.0, "radius": 1.6},
 	"sun_ray": {"shape": "line", "range": 140.0, "width": 3.7},
 	"sun_beam": {"shape": "line", "range": 140.0, "width": 1.9},
 	"meteors": {"shape": "circle", "range": 50.0, "radius": 5.5},
@@ -131,6 +153,8 @@ static func info(id: String) -> Dictionary:
 	# O que o jogo diz deste poder (nome, curto, cor) mais o que ele faz neste modo.
 	var base: Dictionary = Powers.entry(id)
 	var out: Dictionary = base.duplicate()
+	for key in MODE_INFO.get(id, {}):
+		out[key] = MODE_INFO[id][key]
 	var mode: Dictionary = ABILITIES.get(id, ULTIMATES.get(id, {}))
 	for key in mode:
 		out[key] = mode[key]
@@ -174,8 +198,12 @@ static func icon_id(id: String) -> String:
 	return String(ICON_OF.get(id, id))
 
 static func icon_path(id: String) -> String:
+	if MODE_INFO.has(id):
+		return "res://art/castle_siege/icons/%s.png" % id
 	return "res://art/ui/powers/%s.png" % icon_id(id)
 
 static func color(id: String) -> Color:
+	if MODE_INFO.has(id):
+		return Color(String(MODE_INFO[id].color))
 	var hex := String(Powers.entry(id).get("color", "ffffff"))
 	return Color(hex)

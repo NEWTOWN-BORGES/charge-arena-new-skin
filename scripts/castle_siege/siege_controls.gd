@@ -24,6 +24,7 @@ const Skins = preload("res://scripts/progression/skins.gd")
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
 const SiegePowers = preload("res://scripts/castle_siege/siege_powers.gd")
 const SiegeShop = preload("res://scripts/castle_siege/siege_shop.gd")
+const SiegeArsenal = preload("res://scripts/castle_siege/siege_arsenal.gd")
 
 signal exit_requested
 signal edit_done
@@ -34,16 +35,16 @@ const STICK_DEADZONE := 0.12
 const STICK_RUN := 1.12            # para lá da borda (× raio) e para a frente = correr
 const STICK_LOCK := 1.56           # até ao máximo para cima (× raio) = acende o cadeado da corrida travada
 const LAYOUT_PATH := "user://castle_siege_botoes.cfg"
-const EDIT_IDS := ["stick", "fire", "aim", "jump", "crouch", "ability0", "ability1", "ultimate", "sprint", "camera", "shop", "exit"]
-const EDIT_NAMES := {"ability0": "ABILIDADE 1", "ability1": "ABILIDADE 2", "ultimate": "ULTIMATE", "stick": "MOVER"}
+const EDIT_IDS := ["stick", "fire", "aim", "jump", "crouch", "ability0", "ability1", "ultimate", "gear", "sprint", "camera", "shop", "exit"]
+const EDIT_NAMES := {"ability0": "ABILIDADE 1", "ability1": "ABILIDADE 2", "ultimate": "ULTIMATE", "stick": "MOVER", "gear": "EQUIPAMENTO"}
 const STICK_FOLLOW := 1.6          # mais longe do que isto, a base vem atrás do dedo
 const LOOK_SENSITIVITY := 3.2      # radianos por altura de ecrã arrastada
 const MOUSE_SENSITIVITY := 0.0024  # radianos por píxel
 const TOUCH_GLASS := Color(0.06, 0.08, 0.14, 0.34)
 const TOUCH_RIM := Color(1, 1, 1, 0.55)
 const ACCENT := Color("ffcf4a")
-const DESKTOP_BUTTONS := ["exit", "camera", "shop", "ability0", "ability1", "ultimate"]
-const KEYS := {"ability0": "Q", "ability1": "E", "ultimate": "F", "shop": "B"}
+const DESKTOP_BUTTONS := ["exit", "camera", "shop", "ability0", "ability1", "ultimate", "gear", "card0", "card1", "card2"]
+const KEYS := {"ability0": "Q", "ability1": "E", "ultimate": "F", "shop": "B", "gear": "G", "card0": "1", "card1": "2", "card2": "3"}
 const CANCEL_RADIUS := 44.0
 const BUFF_NAMES := {"rapid": "METRALHA", "ghost": "FANTASMA", "magnet": "ÍMAN", "pierce": "PERFURANTE", "ricochet": "RICOCHETE", "surge": "SOBRECARGA"}
 
@@ -84,6 +85,16 @@ var _hit_crit := false
 var _hit_robot := false
 var _killmark := 0.0
 var layout: Dictionary = {}       # id → Vector3(x, y em fração do ecrã, escala)
+# O ritmo de shooter: a lista de quem destruiu quem, os avisos de abate (DUPLO, TRIPLO,
+# IMPARÁVEL…) e a carta de melhoria por escolher.
+var _feed: Array = []             # [{"a", "a_team", "b", "b_team", "t"}]
+var _banner := ""
+var _banner_t := 0.0
+var _banner_big := false
+var _multi := 0
+var _multi_t := 0.0
+var _streak := 0
+var _last_victim := ""
 var _stick_r: float = STICK_RADIUS
 var _stick_rest := Vector2(150, 570)
 var _run_locked := false          # corrida travada (o robô corre sozinho)
@@ -104,12 +115,64 @@ func setup(p_player) -> void:
 			_hit_crit = crit
 			_hit_robot = kind == "robot")
 	if player.kit != null:
-		player.kit.killed.connect(func() -> void: _killmark = 1.0)
+		player.kit.killed.connect(_on_kill)
+	if player.has_signal("died"):
+		player.died.connect(func(_p: Vector3, _f: Vector3) -> void:
+			_streak = 0
+			_multi = 0)
 	if player.kit != null:
 		_coins_shown = int(player.kit.coins)
 		player.kit.coins_changed.connect(func(_coins: int, delta: int) -> void:
 			if delta > 0:
 				_coin_bump = 1.0)
+
+## Alguém foi destruído: entra na lista (em cima, à esquerda) e, se fui eu, lembra-se o nome.
+func kill_feed(killer, victim) -> void:
+	if victim == null:
+		return
+	var by_me: bool = killer != null and killer == player
+	_feed.push_front({"a": _who(killer) if killer != null and is_instance_valid(killer) else "", "a_team": int(killer.team) if killer != null and is_instance_valid(killer) else -1,
+		"b": _who(victim), "b_team": int(victim.team), "t": 5.0, "mine": by_me or victim == player})
+	if _feed.size() > 5:
+		_feed.resize(5)
+	if by_me:
+		_last_victim = _who(victim)
+
+func _who(r) -> String:
+	if r == player:
+		return "TU"
+	return String(Skins.CATALOG[clampi(int(r.skin), 0, Skins.CATALOG.size() - 1)].name).to_upper()
+
+## Um abate meu: a marca na mira, o aviso (ELIMINASTE…, ou DUPLO, TRIPLO, EM SÉRIE…) e a música.
+func _on_kill() -> void:
+	_killmark = 1.0
+	_multi = _multi + 1 if _multi_t > 0.0 else 1
+	_multi_t = 4.5
+	_streak += 1
+	var text := ""
+	if _multi == 2:
+		text = "ABATE DUPLO!"
+	elif _multi == 3:
+		text = "ABATE TRIPLO!"
+	elif _multi >= 4:
+		text = "MASSACRE!"
+	elif _streak == 3:
+		text = "EM SÉRIE!"
+	elif _streak == 5:
+		text = "IMPARÁVEL!"
+	elif _streak >= 8 and _streak % 4 == 0:
+		text = "LENDÁRIO!"
+	var view = get_parent()
+	if text != "":
+		_banner = text
+		_banner_big = true
+		_banner_t = 1.9
+		if view != null and view.get("audio") != null:
+			view.audio.play("k:jingles_HIT13", -5.0, 1.12)
+	else:
+		_banner = ("ELIMINASTE %s" % _last_victim) if _last_victim != "" else "ABATE!"
+		_banner_big = false
+		_banner_t = 1.4
 
 ## Uma mensagem curta em cima, ao meio (2 segundos).
 func toast(text: String) -> void:
@@ -239,6 +302,10 @@ func _desktop(event: InputEvent) -> void:
 			KEY_G:
 				if free_mode:
 					_press("fly")
+				else:
+					_press("gear")
+			KEY_1, KEY_2, KEY_3:
+				_press("card%d" % (int(event.physical_keycode) - KEY_1))
 			KEY_Q:
 				_press("ability0")
 			KEY_E:
@@ -261,6 +328,13 @@ func _press(id: String) -> void:
 			player.fire_aim = fire_ads   # dispara e mira ao mesmo tempo
 		"ability0", "ability1", "ultimate":
 			_begin_aim(id)
+		"gear":
+			player.intent.cast(3, {})
+		"card0", "card1", "card2":
+			var offer: Array = player.kit.card_offer if player.kit != null else []
+			var k: int = int(id.right(1))
+			if k < offer.size():
+				player.kit.pick_card(String(offer[k]))
 		"shop":
 			if shop != null:
 				_release_all()
@@ -361,7 +435,8 @@ func _clamp_origin(p: Vector2) -> Vector2:
 	return Vector2(clampf(p.x, m, panel.size.x - m), clampf(p.y, m, panel.size.y - m))
 
 func _button_at(p: Vector2) -> String:
-	for b in _buttons:
+	for k in range(_buttons.size() - 1, -1, -1):
+		var b: Dictionary = _buttons[k]
 		if not touch_mode and not (b.id in DESKTOP_BUTTONS):
 			continue
 		if p.distance_to(b.c) <= float(b.r) + 10.0:
@@ -372,6 +447,12 @@ func _button_at(p: Vector2) -> String:
 
 func _process(dt: float) -> void:
 	_clock += dt
+	_banner_t = maxf(_banner_t - dt, 0.0)
+	_multi_t = maxf(_multi_t - dt, 0.0)
+	for e in _feed.duplicate():
+		e.t = float(e.t) - dt
+		if float(e.t) <= 0.0:
+			_feed.erase(e)
 	_hitmark = move_toward(_hitmark, 0.0, dt * 5.0)
 	_killmark = move_toward(_killmark, 0.0, dt * 1.4)
 	_coin_bump = move_toward(_coin_bump, 0.0, dt * 4.0)
@@ -428,6 +509,12 @@ func _feed_intent() -> void:
 func _layout() -> void:
 	_buttons = _defaults(panel.size)
 	var s: Vector2 = panel.size
+	# As cartas de melhoria à escolha: três em cima, ao meio (tocar numa escolhe-a).
+	if player != null and player.kit != null and not (player.kit.card_offer as Array).is_empty():
+		var hh: float = unit(s)
+		var n: int = (player.kit.card_offer as Array).size()
+		for k in n:
+			_buttons.append({"id": "card%d" % k, "c": Vector2(s.x * 0.5 + (k - (n - 1) * 0.5) * 0.25 * hh, 0.33 * hh), "r": 0.105 * hh, "label": ""})
 	if free_mode:
 		var h: float = unit(s)
 		_buttons.append({"id": "fly", "c": Vector2(s.x - 0.09 * h, 0.22 * h), "r": 0.055 * h, "label": "VOAR"})
@@ -458,6 +545,7 @@ func _defaults(s: Vector2) -> Array:
 		{"id": "ability0", "c": Vector2(s.x - 0.457 * h, s.y - 0.55 * h), "r": 0.08 * h, "label": ""},
 		{"id": "ability1", "c": Vector2(s.x - 0.265 * h, s.y - 0.654 * h), "r": 0.08 * h, "label": ""},
 		{"id": "ultimate", "c": Vector2(s.x - 0.10 * h, s.y - 0.72 * h), "r": 0.085 * h, "label": ""},
+		{"id": "gear", "c": Vector2(s.x - 0.83 * h, s.y - 0.33 * h), "r": 0.066 * h, "label": ""},
 		{"id": "sprint", "c": Vector2(0.16 * h, s.y - 0.68 * h), "r": 0.065 * h, "label": "CORRER"},
 		{"id": "camera", "c": Vector2(s.x - 0.09 * h, 0.09 * h), "r": 0.055 * h, "label": "1ª/3ª"},
 		{"id": "shop", "c": Vector2(s.x * 0.5 + 0.2 * h, 0.055 * h), "r": 0.045 * h, "label": "LOJA"},
@@ -644,9 +732,19 @@ func _draw_panel() -> void:
 		if (touch_mode and alive) or b.id in DESKTOP_BUTTONS:
 			if b.id in ["ability0", "ability1", "ultimate"]:
 				_power_button(b)
+			elif b.id == "gear":
+				_gear_button(b)
+			elif String(b.id).begins_with("card"):
+				_card_button(b)
 			else:
 				_button(b)
+				if b.id == "fire" and player.kit != null and String(player.kit.weapon) != "canhao":
+					var st: Dictionary = SiegeArsenal.weapon(String(player.kit.weapon))
+					_label(b.c + Vector2(0, -float(b.r) - 16.0), String(st.short), 13, Color(String(st.color)))
 	_coins(s)
+	_card_bar(s)
+	_draw_feed(s)
+	_draw_banner(s)
 	if _aim_button != "" and alive:
 		_cancel_zone()
 	if alive:
@@ -673,7 +771,7 @@ func _draw_panel() -> void:
 ## da mira a apontar de onde veio o tiro; ao renascer, as margens ficam azuis enquanto protegido.
 func _life_overlays(s: Vector2) -> void:
 	var age: float = float(player.hit_age)
-	var frac: float = float(player.health) / Config.MAX_HEALTH
+	var frac: float = float(player.health) / float(player.max_health())
 	var a: float = clampf(1.0 - age / 0.6, 0.0, 1.0) * 0.55
 	if bool(player.alive) and frac < Config.LOW_HEALTH:
 		a = maxf(a, 0.1 + (0.18 + 0.14 * sin(_clock * 6.0)) * (1.0 - frac / Config.LOW_HEALTH))
@@ -681,6 +779,8 @@ func _life_overlays(s: Vector2) -> void:
 		_vignette(s, Color(0.85, 0.05, 0.08, a))
 	if bool(player.alive) and float(player.shield) > 0.0:
 		_vignette(s, Color(0.2, 0.85, 1.0, 0.22 * clampf(float(player.shield) / 0.5, 0.0, 1.0)))
+	if bool(player.alive) and float(player.get("bubble_t")) > 0.0:
+		_vignette(s, Color(0.3, 0.86, 1.0, 0.16 + 0.05 * sin(_clock * 8.0)))
 	if age < 1.3 and bool(player.alive):
 		var rel: Vector3 = player.global_transform.basis.transposed() * (player.hit_from - player.global_position)
 		var ang: float = atan2(rel.x, -rel.z) - PI * 0.5
@@ -701,7 +801,7 @@ func _health_bar(s: Vector2) -> void:
 	var w := 300.0
 	var h := 16.0
 	var at := Vector2(s.x * 0.5 - w * 0.5, s.y - 44.0)
-	var frac: float = clampf(float(player.health) / Config.MAX_HEALTH, 0.0, 1.0)
+	var frac: float = clampf(float(player.health) / float(player.max_health()), 0.0, 1.0)
 	var col: Color = Color("4ade80").lerp(Color("ffcf4a"), clampf((0.7 - frac) / 0.4, 0.0, 1.0)).lerp(Color("ff3b3b"), clampf((0.35 - frac) / 0.25, 0.0, 1.0))
 	panel.draw_rect(Rect2(at - Vector2(3, 3), Vector2(w + 6, h + 6)), Color(0.03, 0.04, 0.08, 0.62))
 	if frac > 0.0:
@@ -970,3 +1070,134 @@ func _icon_tex(id: String) -> Texture2D:
 func _label(at: Vector2, text: String, size: int, color: Color) -> void:
 	var w: float = _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	panel.draw_string(_font, at + Vector2(-w * 0.5, size * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+
+# ---------------------------------------------------------------- equipamento, cartas, abates
+
+## O equipamento (granada, mina ou choque): o ícone, as cargas e a carga seguinte a encher.
+func _gear_button(b: Dictionary) -> void:
+	var kit = player.kit
+	if kit == null:
+		return
+	var c: Vector2 = b.c
+	var r: float = b.r
+	var kind: String = String(kit.gear)
+	var color: Color = SiegeArsenal.color(kind)
+	var ready: bool = kit.gear_ready()
+	panel.draw_circle(c, r, Color(ACCENT, 0.45) if _pressed.has("gear") else Color(0.05, 0.06, 0.1, 0.62))
+	var tex: Texture2D = _arsenal_tex(kind)
+	if tex != null:
+		var k: float = r * 0.8
+		panel.draw_texture_rect(tex, Rect2(c - Vector2(k, k), Vector2(k, k) * 2.0), false, Color.WHITE if ready else Color(0.5, 0.5, 0.55))
+	else:
+		_gear_glyph(kind, c, r, Color.WHITE if ready else Color(0.6, 0.6, 0.65))
+	if int(kit.gear_charges) < int(kit.gear_max()):
+		var prog: float = 1.0 - clampf(float(kit.gear_t) / maxf(float(kit.gear_recharge()), 0.01), 0.0, 1.0)
+		panel.draw_arc(c, r + 5.0, -PI * 0.5, -PI * 0.5 + TAU * prog, 40, Color(color, 0.8), 4.0, true)
+	panel.draw_arc(c, r, 0, TAU, 40, color if ready else TOUCH_RIM, 3.0 if ready else 2.0, true)
+	var badge: Vector2 = c + Vector2(r * 0.72, -r * 0.72)
+	panel.draw_circle(badge, 13.0, Color(0, 0, 0, 0.75))
+	_label(badge, "%d" % int(kit.gear_charges), 14, color if ready else Color(1, 1, 1, 0.6))
+	_label(c + Vector2(0, r + 14.0), String(SiegeArsenal.gear(kind).short), 12, Color.WHITE)
+	if not touch_mode:
+		panel.draw_circle(c + Vector2(-r * 0.78, -r * 0.78), 11.0, Color(0, 0, 0, 0.7))
+		_label(c + Vector2(-r * 0.78, -r * 0.78), "G", 12, ACCENT)
+
+func _gear_glyph(kind: String, c: Vector2, r: float, col: Color) -> void:
+	var u: float = r * 0.32
+	match kind:
+		"granada":
+			panel.draw_circle(c + Vector2(0, u * 0.2), u * 1.1, col)
+			panel.draw_rect(Rect2(c + Vector2(-u * 0.35, -u * 1.35), Vector2(u * 0.7, u * 0.5)), col)
+			panel.draw_line(c + Vector2(u * 0.35, -u * 1.15), c + Vector2(u * 1.2, -u * 0.5), col, 3.0, true)
+		"mina":
+			panel.draw_rect(Rect2(c + Vector2(-u * 1.4, -u * 0.1), Vector2(u * 2.8, u * 0.7)), col)
+			panel.draw_circle(c + Vector2(0, -u * 0.35), u * 0.4, Color("ff4757"))
+		_:
+			panel.draw_polyline(PackedVector2Array([c + Vector2(u * 0.3, -u * 1.5), c + Vector2(-u * 0.6, u * 0.1), c + Vector2(u * 0.4, u * 0.1), c + Vector2(-u * 0.3, u * 1.5)]), col, 4.0, true)
+
+## Uma carta de melhoria à escolha.
+func _card_button(b: Dictionary) -> void:
+	var kit = player.kit
+	if kit == null:
+		return
+	var k: int = int(String(b.id).right(1))
+	var offer: Array = kit.card_offer
+	if k >= offer.size():
+		return
+	var id: String = offer[k]
+	var info: Dictionary = SiegeArsenal.card(id)
+	var color := Color(String(info.get("color", "ffffff")))
+	var r: float = b.r
+	var rect := Rect2(b.c - Vector2(r, r * 1.2), Vector2(r * 2.0, r * 2.4))
+	var pop: float = 1.0 + 0.03 * sin(_clock * 5.0 + k)
+	rect = rect.grow(r * (pop - 1.0))
+	panel.draw_rect(rect, Color(0.04, 0.05, 0.09, 0.86))
+	panel.draw_rect(Rect2(rect.position, Vector2(rect.size.x, r * 0.42)), Color(color, 0.85))
+	panel.draw_rect(rect, color, false, 2.5)
+	_label(Vector2(rect.get_center().x, rect.position.y + r * 0.21), "MELHORIA", 11, Color(0.05, 0.05, 0.08))
+	var name: String = String(info.get("name", id)).to_upper()
+	_label(Vector2(rect.get_center().x, rect.position.y + r * 0.72), name, 14 if name.length() < 14 else 12, Color.WHITE)
+	var have: int = kit.count(id)
+	if have > 0:
+		_label(Vector2(rect.get_center().x, rect.position.y + r * 1.0), "(tens %d)" % have, 11, Color(1, 1, 1, 0.6))
+	panel.draw_multiline_string(_font, rect.position + Vector2(8, r * 1.32), String(info.get("about", "")), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 16, 12, 4, Color(0.88, 0.9, 1.0))
+	if not touch_mode:
+		_label(Vector2(rect.get_center().x, rect.end.y - 12.0), "tecla %d" % (k + 1), 11, ACCENT)
+	if k == 0:
+		_label(Vector2(panel.size.x * 0.5, rect.position.y - 14.0), "ESCOLHE UMA MELHORIA", 16, ACCENT)
+
+## A barra até à próxima carta de melhoria (por baixo da moeda).
+func _card_bar(s: Vector2) -> void:
+	var kit = player.kit
+	if kit == null or not kit.has_method("card_progress"):
+		return
+	var frac: float = float(kit.card_progress())
+	var w := 208.0
+	var at := Vector2(s.x * 0.5 - w * 0.5, 66.0)
+	panel.draw_rect(Rect2(at, Vector2(w, 6)), Color(0, 0, 0, 0.5))
+	panel.draw_rect(Rect2(at, Vector2(w * frac, 6)), Color("a29bfe"))
+	if not (kit.cards as Array).is_empty():
+		_label(at + Vector2(w + 34.0, 3.0), "%d CARTAS" % (kit.cards as Array).size(), 11, Color("a29bfe"))
+
+## Quem destruiu quem (em cima, à esquerda): os nomes na cor da equipa.
+func _draw_feed(s: Vector2) -> void:
+	var h: float = unit(s)
+	var y: float = 0.075 * h
+	for e in _feed:
+		var a: float = clampf(float(e.t) / 0.6, 0.0, 1.0)
+		var x: float = 0.18 * h
+		var left: String = String(e.a)
+		var right: String = String(e.b)
+		var wl: float = _font.get_string_size(left, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x if left != "" else 0.0
+		var wr: float = _font.get_string_size(right, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		var total: float = wl + wr + (34.0 if left != "" else 22.0)
+		panel.draw_rect(Rect2(x - 6.0, y - 15.0, total + 12.0, 22.0), Color(0.03, 0.04, 0.08, 0.55 * a) if not bool(e.mine) else Color(0.25, 0.2, 0.02, 0.6 * a))
+		if left != "":
+			panel.draw_string(_font, Vector2(x, y), left, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(Config.team_color(int(e.a_team)).lightened(0.3), a))
+			x += wl + 8.0
+		panel.draw_string(_font, Vector2(x, y), "✖" if left != "" else "☠", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, a))
+		x += 20.0
+		panel.draw_string(_font, Vector2(x, y), right, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(Config.team_color(int(e.b_team)).lightened(0.3), a))
+		y += 26.0
+
+## O aviso do abate, a meio do ecrã, com um salto ao aparecer.
+func _draw_banner(s: Vector2) -> void:
+	if _banner_t <= 0.0 or _banner == "":
+		return
+	var total: float = 1.9 if _banner_big else 1.4
+	var age: float = total - _banner_t
+	var a: float = clampf(_banner_t / 0.35, 0.0, 1.0)
+	var pop: float = 1.0 + 0.35 * maxf(0.0, 1.0 - age / 0.18)
+	var size: int = int((46.0 if _banner_big else 24.0) * pop)
+	var font: Font = _font_title
+	var w: float = font.get_string_size(_banner, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var at := Vector2(s.x * 0.5 - w * 0.5, s.y * (0.475 if _banner_big else 0.44))
+	panel.draw_string_outline(font, at, _banner, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 10, Color(0.08, 0.04, 0.0, a))
+	panel.draw_string(font, at, _banner, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(ACCENT if _banner_big else Color.WHITE, a))
+
+func _arsenal_tex(id: String) -> Texture2D:
+	var key := "arsenal:" + id
+	if not _icons.has(key):
+		var path: String = SiegeArsenal.icon_path(id)
+		_icons[key] = load(path) if ResourceLoader.exists(path) else null
+	return _icons[key]

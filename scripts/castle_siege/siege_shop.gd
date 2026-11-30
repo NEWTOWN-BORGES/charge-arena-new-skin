@@ -21,12 +21,15 @@ const MUTED := Color(0.62, 0.68, 0.8)
 const ACCENT := Color("ffcf4a")
 const GOOD := Color("4ade80")
 const BAD := Color("ff5a5a")
+const SiegeArsenal = preload("res://scripts/castle_siege/siege_arsenal.gd")
+const TABS := [["abilities", "ABILIDADES"], ["weapons", "ARMAS"], ["gear", "EQUIPAMENTO"]]
 
 var player
 var is_open: bool = false
 var buy_phase: bool = false      # aberta ao nascer: comprar antes de sair da base
 var selected: String = ""
 var target_slot: int = 0
+var tab: String = "abilities"     # o separador: abilidades, armas ou equipamento
 var panel: Control
 
 var _hits: Array = []
@@ -125,6 +128,9 @@ func _act(h: Dictionary) -> void:
 		_:
 			_ui_sound("click_001")
 	match String(h.action):
+		"tab":
+			tab = String(h.id)
+			selected = _tab_first()
 		"card":
 			selected = String(h.id)
 		"slot":
@@ -138,8 +144,61 @@ func _act(h: Dictionary) -> void:
 		"close":
 			close()
 
+## O primeiro a mostrar num separador: a arma na mão, o equipamento que se tem, ou a abilidade.
+func _tab_first() -> String:
+	match tab:
+		"weapons":
+			return String(player.kit.weapon)
+		"gear":
+			return String(player.kit.gear)
+	return _first_pick()
+
+func _tab_ids() -> Array:
+	match tab:
+		"weapons":
+			return SiegeArsenal.WEAPON_ORDER
+		"gear":
+			return SiegeArsenal.GEAR_ORDER
+	return SiegePowers.shop_list()
+
+## Compra a arma ou o equipamento escolhido (ou pega na arma, ou mais uma carga).
+func _buy_arsenal(id: String) -> bool:
+	var kit = player.kit
+	if tab == "weapons":
+		if kit.weapons.has(id):
+			if kit.equip_weapon(id):
+				_say("Na mão: %s" % String(SiegeArsenal.weapon(id).name), GOOD)
+				return true
+			return false
+		var cost: int = int(SiegeArsenal.weapon(id).price)
+		if kit.coins < cost:
+			_say("Faltam %d de moeda" % (cost - kit.coins), BAD)
+			_ui_sound("error_001")
+			return false
+		if kit.buy_weapon(id):
+			_say("Comprada! %s na mão" % String(SiegeArsenal.weapon(id).name), GOOD)
+			_ui_sound("confirmation_001")
+			return true
+		return false
+	var d: Dictionary = SiegeArsenal.gear(id)
+	var price: int = int(d.refill) if id == kit.gear else int(d.price)
+	if id == kit.gear and kit.gear_charges >= kit.gear_max():
+		_say("Já tens as cargas todas", MUTED)
+		return false
+	if kit.coins < price:
+		_say("Faltam %d de moeda" % (price - kit.coins), BAD)
+		_ui_sound("error_001")
+		return false
+	if kit.buy_gear(id):
+		_say(("Mais uma carga de %s" if id == kit.gear and price == int(d.refill) else "Equipado: %s") % String(d.name), GOOD)
+		_ui_sound("confirmation_001")
+		return true
+	return false
+
 ## Compra a abilidade escolhida e põe-na no lugar escolhido.
 func buy(id: String) -> bool:
+	if tab != "abilities":
+		return _buy_arsenal(id)
 	var kit = player.kit
 	if kit.owned.has(id):
 		return _equip(target_slot)
@@ -193,14 +252,20 @@ func _layout_hits() -> void:
 	_hits.append({"rect": Rect2(o + Vector2(r.size.x - 70, 14), Vector2(56, 56)), "action": "close"})
 	for k in 2:
 		_hits.append({"rect": _slot_rect(o, k), "action": "slot", "slot": k})
-	var ids: Array = SiegePowers.shop_list()
+	for k in TABS.size():
+		_hits.append({"rect": _tab_rect(o, k), "action": "tab", "id": TABS[k][0]})
+	var ids: Array = _tab_ids()
 	for k in ids.size():
 		_hits.append({"rect": _card_rect(o, k), "action": "card", "id": ids[k]})
-	var later: Array = _later_ids()
-	for k in later.size():
-		_hits.append({"rect": _later_rect(o, k), "action": "card", "id": later[k]})
+	if tab == "abilities":
+		var later: Array = _later_ids()
+		for k in later.size():
+			_hits.append({"rect": _later_rect(o, k), "action": "card", "id": later[k]})
 	var info: Rect2 = _info_rect(r)
-	if selected != "" and SiegePowers.is_ready(selected):
+	if tab != "abilities":
+		if selected != "":
+			_hits.append({"rect": _buy_rect(info), "action": "buy"})
+	elif selected != "" and SiegePowers.is_ready(selected):
 		if player.kit.owned.has(selected):
 			for k in 2:
 				_hits.append({"rect": _equip_rect(info, k), "action": "equip", "slot": k})
@@ -222,9 +287,12 @@ func _ult_rect(o: Vector2) -> Rect2:
 	return Rect2(o + Vector2(24 + 2 * 214, 116), Vector2(272, 84))
 
 func _card_rect(o: Vector2, k: int) -> Rect2:
-	var col: int = k % 5
-	var row: int = k / 5
-	return Rect2(o + Vector2(24 + col * 142, 240 + row * 126), Vector2(132, 116))
+	var col: int = k % 7
+	var row: int = k / 7
+	return Rect2(o + Vector2(24 + col * 102, 258 + row * 108), Vector2(96, 100))
+
+func _tab_rect(o: Vector2, k: int) -> Rect2:
+	return Rect2(o + Vector2(24 + k * 196, 214), Vector2(186, 34))
 
 func _later_rect(o: Vector2, k: int) -> Rect2:
 	return Rect2(o + Vector2(236 + k * 48, 622), Vector2(42, 42))
@@ -255,7 +323,7 @@ func _draw_shop() -> void:
 	_round(r, BG, 18.0)
 	_round_outline(r, Color(ACCENT, 0.5), 18.0, 2.0)
 	# Cabeçalho: título, a moeda e fechar.
-	_text(o + Vector2(28, 52), "LOJA DE ABILIDADES", 34, Color.WHITE, true)
+	_text(o + Vector2(28, 52), "LOJA", 34, Color.WHITE, true)
 	if buy_phase:
 		var tag := "PREPARA-TE NA BASE"
 		var tw: float = _font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
@@ -291,18 +359,25 @@ func _draw_shop() -> void:
 	_text(ult.position + Vector2(84, 56), _name(kit.ultimate), 14, Color.WHITE, true, ult.size.x - 92)
 	_text(ult.position + Vector2(84, 74), "carregada a %d%%" % int(kit.ult_progress() * 100.0), 11, MUTED)
 
-	# As abilidades à venda.
-	_text(o + Vector2(26, 232), "ABILIDADES", 14, MUTED)
-	var ids: Array = SiegePowers.shop_list()
+	# Os separadores e o que há à venda em cada um.
+	for k in TABS.size():
+		var tr: Rect2 = _tab_rect(o, k)
+		var on_tab: bool = tab == TABS[k][0]
+		_round(tr, ACCENT if on_tab else Color(1, 1, 1, 0.08), 17.0)
+		var tl: String = TABS[k][1]
+		var tw: float = _font.get_string_size(tl, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		_text(tr.position + Vector2((tr.size.x - tw) * 0.5, 23), tl, 15, Color(0.1, 0.07, 0.0) if on_tab else Color.WHITE, true)
+	var ids: Array = _tab_ids()
 	for k in ids.size():
 		_card(_card_rect(o, k), ids[k])
-	_text(o + Vector2(26, 650), "CHEGAM COM OS BOTS", 13, MUTED)
-	var later: Array = _later_ids()
-	for k in later.size():
-		var rect: Rect2 = _later_rect(o, k)
-		var on: bool = later[k] == selected
-		_round(rect, CARD_ON if on else Color(1, 1, 1, 0.06), 8.0)
-		_icon(later[k], rect.grow(-4), Color(1, 1, 1, 0.35))
+	if tab == "abilities":
+		_text(o + Vector2(26, 650), "CHEGAM COM OS BOTS", 13, MUTED)
+		var later: Array = _later_ids()
+		for k in later.size():
+			var rect: Rect2 = _later_rect(o, k)
+			var on: bool = later[k] == selected
+			_round(rect, CARD_ON if on else Color(1, 1, 1, 0.06), 8.0)
+			_icon(later[k], rect.grow(-4), Color(1, 1, 1, 0.35))
 
 	# À direita: a escolhida, em grande.
 	_info(_info_rect(r))
@@ -317,40 +392,69 @@ func _draw_shop() -> void:
 
 func _card(rect: Rect2, id: String) -> void:
 	var kit = player.kit
-	var owned: bool = kit.owned.has(id)
+	var owned: bool
+	var slot: int = -1
+	var price: int
+	var color: Color
+	var on_tag := ""
+	if tab == "weapons":
+		owned = kit.weapons.has(id)
+		price = int(SiegeArsenal.weapon(id).price)
+		color = SiegeArsenal.color(id)
+		if String(kit.weapon) == id:
+			on_tag = "NA MÃO"
+	elif tab == "gear":
+		owned = String(kit.gear) == id
+		price = int(SiegeArsenal.gear(id).price)
+		color = SiegeArsenal.color(id)
+		if owned:
+			on_tag = "%d/%d CARGAS" % [int(kit.gear_charges), int(kit.gear_max())]
+	else:
+		owned = kit.owned.has(id)
+		slot = kit.slots.find(id)
+		price = SiegePowers.price(id)
+		color = SiegePowers.color(id)
 	var on: bool = id == selected
-	var slot: int = kit.slots.find(id)
-	var price: int = SiegePowers.price(id)
 	var afford: bool = owned or int(kit.coins) >= price
 	_round(rect, CARD_ON if on else CARD, 12.0)
-	_round_outline(rect, ACCENT if on else (Color(SiegePowers.color(id), 0.6) if owned else Color(1, 1, 1, 0.12)), 12.0, 2.5 if on else 1.0)
+	_round_outline(rect, ACCENT if on else (Color(color, 0.6) if owned else Color(1, 1, 1, 0.12)), 12.0, 2.5 if on else 1.0)
 	var bump: float = 1.0 + (0.04 * sin(_clock * 6.0) if on else 0.0)
-	var size: float = 58.0 * bump
-	_icon(id, Rect2(rect.position + Vector2((rect.size.x - size) * 0.5, 8), Vector2(size, size)), Color.WHITE if afford else Color(1, 1, 1, 0.45))
+	var size: float = 52.0 * bump
+	_icon(id, Rect2(rect.position + Vector2((rect.size.x - size) * 0.5, 6), Vector2(size, size)), Color.WHITE if afford else Color(1, 1, 1, 0.45))
 	var short: String = _short(id)
-	var sw: float = _font.get_string_size(short, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-	_text(rect.position + Vector2((rect.size.x - sw) * 0.5, 84), short, 14, Color.WHITE)
+	var fs: int = 13 if short.length() <= 10 else 11
+	var sw: float = _font.get_string_size(short, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	_text(rect.position + Vector2((rect.size.x - sw) * 0.5, 72), short, fs, Color.WHITE)
 	var tag: String
 	var col: Color
-	if slot >= 0:
-		tag = "NO LUGAR %d" % (slot + 1)
+	if on_tag != "":
+		tag = on_tag
+		col = GOOD
+	elif slot >= 0:
+		tag = "LUGAR %d" % (slot + 1)
 		col = GOOD
 	elif owned:
-		tag = "É TUA"
+		tag = "É TUA" if tab != "gear" else "EQUIPADO"
+		col = GOOD
+	elif price == 0:
+		tag = "GRÁTIS"
 		col = GOOD
 	else:
 		tag = _number(price)
 		col = ACCENT if afford else BAD
-	var tw: float = _font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+	var tw: float = _font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 	var x: float = rect.position.x + (rect.size.x - tw) * 0.5
-	if slot < 0 and not owned:
-		x += 9.0
-		coin_glyph(panel, Vector2(x - 13, rect.position.y + 101), 0.62)
-	_text(Vector2(x, rect.position.y + 106), tag, 14, col)
+	if slot < 0 and not owned and on_tag == "" and price > 0:
+		x += 8.0
+		coin_glyph(panel, Vector2(x - 12, rect.position.y + 88), 0.55)
+	_text(Vector2(x, rect.position.y + 92), tag, 12, col)
 
 func _info(rect: Rect2) -> void:
 	_round(rect, CARD, 14.0)
 	if selected == "":
+		return
+	if tab != "abilities":
+		_info_arsenal(rect)
 		return
 	var kit = player.kit
 	var info: Dictionary = SiegePowers.info(selected)
@@ -386,6 +490,54 @@ func _info(rect: Rect2) -> void:
 		_text(b.position + Vector2((b.size.x - lw) * 0.5, 41), label, 24, Color(0.1, 0.07, 0.0) if afford else MUTED, true)
 		_text(o + Vector2(20, b.position.y - o.y - 14), "Vai para o LUGAR %d (toca num lugar do kit para mudar)." % (target_slot + 1), 13, MUTED)
 
+## A arma ou o equipamento escolhido, em grande, com o botão de comprar (ou pegar, ou carregar).
+func _info_arsenal(rect: Rect2) -> void:
+	var kit = player.kit
+	var o: Vector2 = rect.position
+	var weapon: bool = tab == "weapons"
+	var d: Dictionary = SiegeArsenal.weapon(selected) if weapon else SiegeArsenal.gear(selected)
+	var color := Color(String(d.get("color", "ffffff")))
+	_icon(selected, Rect2(o + Vector2(20, 20), Vector2(96, 96)))
+	_text(o + Vector2(132, 52), String(d.get("name", selected)), 26, Color.WHITE, true, rect.size.x - 150)
+	var line: String
+	if weapon:
+		var per_s: float = 1.0 / maxf(float(d.get("interval", 0.25)), 0.01) * float(d.get("burst", 1))
+		line = "%d de dano · %.1f tiros/s · alcance %d m" % [int(d.get("damage", 12)) * maxi(int(d.get("pellets", 1)), 1), per_s, int(d.get("range", 55))]
+	else:
+		line = "%d cargas · uma nova a cada %d s" % [int(kit.gear_max()) if selected == kit.gear else int(d.get("charges", 2)), int(d.get("recharge", 15))]
+	_text(o + Vector2(132, 80), line, 15, color)
+	panel.draw_multiline_string(_font, o + Vector2(20, 150), String(d.get("about", "")), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 40, 18, 7, Color(0.92, 0.94, 1.0))
+	var b: Rect2 = _buy_rect(rect)
+	var label: String
+	var price := 0
+	var active := true
+	if weapon:
+		if String(kit.weapon) == selected:
+			label = "✓ NA MÃO"
+			active = false
+		elif kit.weapons.has(selected):
+			label = "PEGAR NELA"
+		else:
+			price = int(d.get("price", 0))
+			label = "COMPRAR   %s" % _number(price)
+	else:
+		if String(kit.gear) == selected:
+			if int(kit.gear_charges) >= int(kit.gear_max()):
+				label = "✓ CARGAS CHEIAS"
+				active = false
+			else:
+				price = int(d.get("refill", 150))
+				label = "+1 CARGA   %s" % _number(price)
+		else:
+			price = int(d.get("price", 0))
+			label = ("TROCAR   %s" % _number(price)) if price > 0 else "TROCAR"
+	var afford: bool = int(kit.coins) >= price
+	if active and not afford:
+		label = "FALTAM %s" % _number(price - int(kit.coins))
+	_round(b, (ACCENT if afford else Color(1, 1, 1, 0.1)) if active else Color(GOOD, 0.85), 30.0)
+	var lw: float = _font_title.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	_text(b.position + Vector2((b.size.x - lw) * 0.5, 41), label, 24, Color(0.1, 0.07, 0.0) if (afford or not active) else MUTED, true)
+
 # ---------------------------------------------------------------- peças
 
 ## A moeda: um tijolo dourado do jogo, com a almofada por cima.
@@ -407,11 +559,15 @@ func _icon(id: String, rect: Rect2, tint: Color = Color.WHITE) -> void:
 
 func icon(id: String) -> Texture2D:
 	if not _icons.has(id):
-		var path: String = SiegePowers.icon_path(id)
+		var path: String = SiegeArsenal.icon_path(id) if (SiegeArsenal.WEAPONS.has(id) or SiegeArsenal.GEAR.has(id)) else SiegePowers.icon_path(id)
 		_icons[id] = load(path) if ResourceLoader.exists(path) else null
 	return _icons[id]
 
 func _short(id: String) -> String:
+	if SiegeArsenal.WEAPONS.has(id):
+		return String(SiegeArsenal.weapon(id).short)
+	if SiegeArsenal.GEAR.has(id):
+		return String(SiegeArsenal.gear(id).short)
 	return String(SiegePowers.info(id).get("short", id)).to_upper()
 
 func _name(id: String) -> String:

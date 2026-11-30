@@ -17,6 +17,7 @@ extends Node
 
 const Config = preload("res://scripts/castle_siege/siege_config.gd")
 const Skins = preload("res://scripts/progression/skins.gd")
+const SiegeArsenal = preload("res://scripts/castle_siege/siege_arsenal.gd")
 
 signal hit(kind: String, crit: bool, killed: bool)
 
@@ -33,6 +34,8 @@ var _sound := ""
 var _light: OmniLight3D
 var _light_k := 0.0
 var net = null                     # na rede (siege_net.gd): os tiros vão ou vêm pela rede
+var _burst_left := 0               # RAJADA: tiros que faltam desta rajada
+var _burst_t := 0.0
 
 func setup(p_player, p_combat) -> void:
 	player = p_player
@@ -56,6 +59,13 @@ func _ready() -> void:
 			combat.audio.play("cs_kill", -2.0)
 			_buzz(60, 0.9))
 
+## A arma na mão (siege_arsenal.gd): o canhão ou a que se comprou na loja.
+func kind() -> String:
+	return String(player.kit.weapon) if player.kit != null and player.kit.get("weapon") != null else "canhao"
+
+func stats() -> Dictionary:
+	return SiegeArsenal.weapon(kind())
+
 func interval() -> float:
 	var k: float = 1.0
 	if player.kit != null:
@@ -63,13 +73,24 @@ func interval() -> float:
 			k *= 3.0
 		if player.kit.buff("surge") > 0.0:
 			k *= 2.0
-	return maxf(Config.SHOT_INTERVAL / k, MIN_INTERVAL)
+		if player.kit.has_method("rate_mult"):
+			k *= float(player.kit.rate_mult())
+	var base: float = float(stats().get("interval", Config.SHOT_INTERVAL))
+	return maxf(base / k, MIN_INTERVAL if base < 0.3 else base * 0.35)
 
 func can_fire() -> bool:
 	return bool(player.alive) and not player.assembling() and not bool(player.mantling) and not bool(player.rolling) and float(player.stunned) <= 0.0
 
 func _physics_process(dt: float) -> void:
 	_wait = maxf(_wait - dt, 0.0)
+	if _burst_left > 0:
+		_burst_t -= dt
+		if _burst_t <= 0.0 and can_fire():
+			_burst_left -= 1
+			_burst_t = float(stats().get("burst_gap", 0.07))
+			_one_shot()
+		elif not can_fire():
+			_burst_left = 0
 	if bool(player.is_local):
 		_update_target()
 		_magnetism(dt)
@@ -144,9 +165,27 @@ func _magnetism(dt: float) -> void:
 
 ## Um tiro, já.
 func fire() -> Dictionary:
+	var st: Dictionary = stats()
+	if bool(st.get("projectile", false)):
+		return _lob(st)
+	if int(st.get("pellets", 0)) > 0:
+		var last: Dictionary = {}
+		for k in int(st.pellets):
+			last = _one_shot(float(st.get("pellet_spread", 0.08)))
+		return last
+	if int(st.get("burst", 0)) > 1:
+		_burst_left = int(st.burst) - 1
+		_burst_t = float(st.get("burst_gap", 0.07))
+	return _one_shot()
+
+## Um tiro da arma na mão (`extra`: desvio a mais, rad, os chumbos da caçadeira).
+func _one_shot(extra: float = 0.0) -> Dictionary:
 	var kit = player.kit
-	var spread: float = lerpf(Config.SHOT_SPREAD, Config.SHOT_SPREAD_MOVING, float(player.spread()))
-	var dir: Vector3 = player.aim_dir(spread)
+	var st: Dictionary = stats()
+	var spread: float = lerpf(Config.SHOT_SPREAD, Config.SHOT_SPREAD_MOVING, float(player.spread())) * float(st.get("spread", 1.0))
+	if kit != null and kit.has_method("spread_mult"):
+		spread *= float(kit.spread_mult())
+	var dir: Vector3 = player.aim_dir(spread + extra)
 	# Balas magnéticas: rente ao alvo, o tiro curva para ele (para a cabeça, se a mira está lá).
 	if not target.is_empty() and bool(target.bullet) and is_instance_valid(target.robot) and bool(target.robot.alive):
 		var eye: Vector3 = player.eye()
@@ -160,14 +199,19 @@ func fire() -> Dictionary:
 	var opts := {
 		"ghost": kit != null and kit.buff("ghost") > 0.0,
 		"ricochet": 3 if kit != null and kit.buff("ricochet") > 0.0 else 0,
-		"pierce": 3 if kit != null and kit.buff("pierce") > 0.0 else 1,
-		"width": 0.05 if surge else 0.035,
+		"pierce": maxi(3 if kit != null and kit.buff("pierce") > 0.0 else 1, int(st.get("pierce", 1))),
+		"width": 0.05 if surge else float(st.get("width", 0.035)),
+		"life": float(st.get("life", 0.09)),
+		"range": float(st.get("range", Config.SHOT_RANGE)),
+		"damage": float(st.get("damage", Config.SHOT_DAMAGE)) * (float(kit.damage_mult()) if kit != null and kit.has_method("damage_mult") else 1.0),
 	}
+	if kind() != "canhao":
+		opts["color"] = Color(String(st.get("color", "ffffff")))
 	if surge:
 		opts["color"] = Color("ffb703")   # como no jogo: a sobrecarga sai em ouro
 	elif opts.ghost:
 		opts["color"] = Color("c8a8ff")
-	var levels: int = 2 if surge else 1
+	var levels: int = maxi(2 if surge else 1, int(st.get("levels", 1)))
 	var from: Vector3 = player.eye()
 	var muzzle_at: Vector3 = player.muzzle_position()
 	var result: Dictionary = discharge(dir, levels, opts)
@@ -179,8 +223,9 @@ func fire() -> Dictionary:
 ## ou (no anfitrião) um tiro do P2 que chegou pela rede.
 func discharge(dir: Vector3, levels: int, opts: Dictionary) -> Dictionary:
 	shots += 1
-	var result: Dictionary = combat.shoot(player, dir, levels, "shot", Config.SHOT_DAMAGE, opts)
-	player.recoil(1.0)
+	var result: Dictionary = combat.shoot(player, dir, levels, "shot", float(opts.get("damage", Config.SHOT_DAMAGE)), opts)
+	player.recoil(1.0 if kind() != "railgun" else 2.6)
+	_cards_after(result, opts)
 	var muzzle: Vector3 = player.muzzle_position()
 	if combat.gfx != null:
 		combat.gfx.muzzle_flash(muzzle, dir, opts.get("color", Config.team_color(int(player.team)).lerp(Color.WHITE, 0.35)))
@@ -263,3 +308,43 @@ func replay(muzzle: Vector3, end: Vector3, what: String, normal: Vector3, color:
 func net_confirm(c: Dictionary) -> void:
 	if int(c.get("taken", 0)) > 0:
 		hit.emit("brick", false, false)
+
+## As cartas que mudam o tiro: VAMPIRO (vida por cada acerto num robô) e BALAS EXPLOSIVAS (o
+## tiro rebenta onde bate). No P2 só se veem: o anfitrião é que cura e parte.
+func _cards_after(result: Dictionary, opts: Dictionary) -> void:
+	var kit = player.kit
+	if kit == null or not kit.has_method("count"):
+		return
+	if result.has("damage") and kit.count("vampiro") > 0:
+		player.heal(float(result.damage) * 0.2 * kit.count("vampiro"))
+	if kit.count("explosivas") > 0 and bool(result.get("hit", false)):
+		var at: Vector3 = result.get("pos", Vector3.ZERO)
+		combat.explode(player, at, 1.2, 1, "shot", 6.0, opts.get("color", Config.team_color(int(player.team))), "", false)
+		if combat.gfx != null:
+			combat.gfx.wall_hit(at, Vector3.UP, Color("ff7f50"))
+
+## O LANÇA-GRANADAS: uma granada em arco que rebenta ao bater (o equipamento lança-a).
+func _lob(st: Dictionary) -> Dictionary:
+	var gear = combat.view.get("gear") if combat.view != null else null
+	var dir: Vector3 = player.aim_dir(0.004)
+	var from: Vector3 = player.muzzle_position() + dir * 0.3
+	var vel: Vector3 = dir * float(st.get("speed", 30.0)) + Vector3(0, 2.2, 0)
+	shots += 1
+	if net != null and net.is_client():
+		net.ask_lob(from, vel)
+	elif gear != null:
+		gear.lob(player, from, vel)
+	player.recoil(2.2)
+	var color := Color(String(st.get("color", "7bed9f")))
+	if combat.gfx != null:
+		combat.gfx.muzzle_flash(from, dir, color)
+	var vfx = combat.view.get("fx") if combat.view != null else null
+	if vfx != null:
+		vfx.muzzle(from + dir * 0.12, color)
+	if bool(player.is_local):
+		combat.audio.play("cs_punch_%d" % (shots % 3), -3.0, randf_range(0.7, 0.8))
+		combat.audio.play("ability_blast", -10.0, randf_range(1.3, 1.5))
+		_buzz(16, 0.5)
+	else:
+		combat.audio.play_at("cs_punch_%d" % (shots % 3), from, -4.0, randf_range(0.7, 0.8), 0.06)
+	return {"lob": true}

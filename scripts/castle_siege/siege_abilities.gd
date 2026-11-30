@@ -59,6 +59,7 @@ var gfx
 var audio
 var windup: float = WINDUP        # os testes encurtam-na
 var sentries: Array = []          # metralhadoras em campo
+var pads: Array = []              # trampolins no chão
 var walls: Array = []             # muralhas levantadas
 var _jobs: Array = []
 var _rng := RandomNumberGenerator.new()
@@ -143,6 +144,16 @@ func cast(c, id: String, t: Dictionary = {}) -> bool:
 			_cluster(c, t)
 		"mortar":
 			_mortar(c, t)
+		"gancho":
+			ok = _hook(c, t)
+		"jato":
+			_jet(c)
+		"ariete":
+			_ram(c, t)
+		"bolha":
+			_bubble(c)
+		"trampolim":
+			_pad(c, t)
 		_:
 			ok = false
 	if ok:
@@ -791,6 +802,154 @@ func _giant(c, t: Dictionary) -> void:
 		combat.explode(c, end, 2.0, 2, "ultimate", 40.0, color))
 	c.recoil(4.0)
 
+# ---------------------------------------------------------------- as próprias do Castle Siege
+
+const HOOK_TIME := 1.1
+const JET_TIME := 2.5
+const RAM_LENGTH := 14.0
+const RAM_SPEED := 26.0
+const BUBBLE_HP := 70.0
+const BUBBLE_TIME := 5.0
+const PAD_TIME := 20.0
+const PAD_LAUNCH := 17.0
+
+## GANCHO: o gancho voa até onde a mira aponta e puxa o robô até lá (no telemóvel que o move).
+func _hook(c, t: Dictionary) -> bool:
+	var range_m: float = float(SiegePowers.cast("gancho").get("range", 34.0))
+	var r: Dictionary = combat.trace(c, c.eye(), t.get("aim", c.aim_dir(0.0)), range_m)
+	if not bool(r.hit):
+		notice.emit(c, "Nada a que agarrar (aponta a uma parede ou a uma torre)")
+		return false
+	var to: Vector3 = (r.pos as Vector3) + (r.normal as Vector3) * 0.9
+	var color: Color = SiegePowers.color("gancho")
+	var from: Vector3 = c.muzzle_position()
+	combat.tracer(from, r.pos, color, 0.03, 0.18)
+	var job := {"t": 0.0, "end": HOOK_TIME}
+	job["step"] = func(_j: Dictionary, _dt: float) -> void:
+		if is_instance_valid(c) and bool(c.alive):
+			combat.tracer(c.muzzle_position(), r.pos, color, 0.025, 0.05)
+	_jobs.append(job)
+	c.pull_to(to, HOOK_TIME)
+	if gfx.fx != null:
+		gfx.fx.emit("glow", r.pos, Vector3.ZERO, Color(color, 0.9), 0.9, 0.1, 0.4)
+	_sound(c, "ability_sniper")
+	return true
+
+## JATO: dois segundos e meio a subir, com chamas por baixo.
+func _jet(c) -> void:
+	c.jet(JET_TIME)
+	var job := {"t": 0.0, "end": JET_TIME}
+	job["step"] = func(_j: Dictionary, _dt: float) -> void:
+		if is_instance_valid(c) and bool(c.alive) and gfx.fx != null and Engine.get_process_frames() % 2 == 0:
+			var back: Vector3 = c.global_position + Vector3(0, 1.0, 0) - c.forward() * 0.35
+			gfx.fx.emit("glow", back, Vector3(randf_range(-0.6, 0.6), -6.0, randf_range(-0.6, 0.6)), Color(1.0, 0.55, 0.18, 0.95), 0.55, 0.08, 0.3)
+	_jobs.append(job)
+	_sound(c, "boost")
+
+## ARIETE: investe em frente; parte os tijolos inimigos e empurra os robôs que apanhar.
+func _ram(c, t: Dictionary) -> void:
+	var dir: Vector3 = t.get("dir", c.forward())
+	dir = Vector3(dir.x, 0.0, dir.z).normalized() if Vector3(dir.x, 0.0, dir.z).length() > 0.01 else c.forward()
+	var start: Vector3 = c.global_position + Vector3(0, 0.9, 0)
+	c.launch(dir * RAM_SPEED + Vector3(0, 1.5, 0), RAM_LENGTH / RAM_SPEED)
+	var color: Color = SiegePowers.color("ariete")
+	var hit: Dictionary = {}
+	for k in 4:
+		var seg: float = RAM_LENGTH / 4.0
+		_later(0.04 + k * seg / RAM_SPEED, func() -> void:
+			if not is_instance_valid(c):
+				return
+			var from: Vector3 = start + dir * seg * k
+			combat.sweep(c, from, dir, seg + 0.6, 1.1, 2, "power", 0.0)
+			for r in combat.enemy_robots(int(c.team)):
+				if hit.has(r):
+					continue
+				var rel: Vector3 = r.global_position + Vector3(0, 0.9, 0) - from
+				var along: float = rel.dot(dir)
+				if along >= -0.5 and along <= seg + 1.0 and (rel - dir * along).length() < 1.6:
+					hit[r] = true
+					combat.strike_robot(c, r, 35.0, from)
+					r.push(dir * 10.0 + Vector3.UP * 4.0)
+			if gfx != null:
+				gfx.dust(from - Vector3(0, 0.8, 0), Color(color, 0.8), 5, 0.8, 1.2, 0.5))
+	_sound(c, "ability_blast")
+
+## BOLHA: um escudo de energia à volta do robô que aguenta dano.
+func _bubble(c) -> void:
+	c.shield_bubble(BUBBLE_HP, BUBBLE_TIME)
+	if gfx.fx != null:
+		for k in 10:
+			var a: float = TAU * k / 10.0
+			gfx.fx.emit("glow", c.global_position + Vector3(cos(a), 1.0, sin(a)), Vector3(cos(a), 0.5, sin(a)) * 2.0, Color(SiegePowers.color("bolha"), 0.9), 0.5, 0.08, 0.4)
+	_sound(c, "shield")
+
+## TRAMPOLIM: uma plataforma de salto no chão onde a mira aponta (dura 20 s).
+func _pad(c, t: Dictionary) -> void:
+	var at: Vector3 = t.get("point", c.global_position + c.forward() * 3.0)
+	var node := Node3D.new()
+	node.name = "Trampolim"
+	var disc := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 1.0
+	mesh.bottom_radius = 1.1
+	mesh.height = 0.16
+	mesh.radial_segments = 20
+	disc.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	var color: Color = SiegePowers.color("trampolim")
+	mat.albedo_color = color.darkened(0.25)
+	mat.emission_enabled = true
+	mat.emission = color * 0.8
+	disc.material_override = mat
+	disc.position.y = 0.08
+	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(disc)
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.55
+	torus.outer_radius = 0.72
+	ring.mesh = torus
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.albedo_color = color.lerp(Color.WHITE, 0.4)
+	ring.material_override = glow
+	ring.position.y = 0.2
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(ring)
+	add_child(node)
+	node.global_position = at
+	pads.append({"node": node, "ring": ring, "at": at, "left": PAD_TIME, "cool": {}})
+	if gfx != null:
+		gfx.dust(at, Color(color, 0.8), 6, 0.6, 1.0, 0.5)
+	_sound(c, "ability_walls")
+
+## Quem pisa um trampolim voa (só o robô que este telemóvel move; os outros, nos deles).
+func _pads_step(dt: float) -> void:
+	for pad in pads.duplicate():
+		pad.left = float(pad.left) - dt
+		var ring: Node3D = pad.ring
+		ring.position.y = 0.2 + 0.08 * sin(float(Time.get_ticks_msec()) * 0.01)
+		var cool: Dictionary = pad.cool
+		for r in cool.keys():
+			cool[r] = float(cool[r]) - dt
+			if float(cool[r]) <= 0.0:
+				cool.erase(r)
+		if float(pad.left) <= 0.0:
+			pads.erase(pad)
+			(pad.node as Node).queue_free()
+			continue
+		for r in combat.robots:
+			if not is_instance_valid(r) or not bool(r.alive) or bool(r.get("remote")) or cool.has(r):
+				continue
+			var rel: Vector3 = r.global_position - (pad.at as Vector3)
+			if Vector2(rel.x, rel.z).length() < 1.15 and rel.y > -0.5 and rel.y < 1.0:
+				cool[r] = 0.8
+				var hv := Vector3(r.velocity.x, 0.0, r.velocity.z)
+				r.launch(hv * 1.25 + r.forward() * 4.0 + Vector3.UP * PAD_LAUNCH, 0.5)
+				if gfx != null and gfx.fx != null:
+					gfx.fx.emit("glow", pad.at + Vector3(0, 0.4, 0), Vector3.UP * 6.0, Color(SiegePowers.color("trampolim"), 0.9), 0.9, 0.1, 0.35)
+				audio.play_at("bounce", pad.at, -2.0, randf_range(0.95, 1.08))
+
 ## COURAÇA: todos os tijolos do teu castelo em cristal durante 10 segundos (e os cristais do jogo
 ## a subir por cima deles).
 func _plating(c) -> void:
@@ -818,6 +977,7 @@ func _process(dt: float) -> void:
 				done.call()
 	for s in sentries.duplicate():
 		_sentry_step(s, dt)
+	_pads_step(dt)
 	for w in walls.duplicate():
 		w.left -= dt
 		# Sobe da terra no primeiro terço de segundo e volta à terra no fim, como no jogo.

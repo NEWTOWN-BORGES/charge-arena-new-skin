@@ -69,6 +69,16 @@ func run() -> void:
 	check(int(p2.kit.coins) > coins0, "o P2 ganha moeda no anfitrião (%d → %d)" % [coins0, int(p2.kit.coins)])
 	await secs(1.0)
 	check(float(p2.kit.cooldown[0]) > 0.0 or float(p2.kit.cooldown[1]) > 0.0, "a abilidade pedida pelo P2 foi lançada no anfitrião")
+	# O arsenal na rede: a granada do P2 sai no anfitrião, a arma comprada conta, a carta também.
+	var p2_gear := [0]
+	cs.gear.spawned.connect(func(c, _k, _t, _id) -> void:
+		if c == p2:
+			p2_gear[0] += 1)
+	p2.kit.card_offer = ["dano", "vida", "veloz"]
+	await secs(4.5)
+	check(String(p2.kit.weapon) == "rajada", "o P2 compra a rajada (e no anfitrião fica com ela)")
+	check(p2_gear[0] > 0, "a granada do P2 sai no anfitrião")
+	check((p2.kit.cards as Array).size() == 1, "a carta escolhida no P2 conta no anfitrião (%s)" % str(p2.kit.cards))
 	await secs(1.2)
 	# O anfitrião destrói o P2 (a morte é decidida aqui) e ele renasce na base.
 	p2.shield = 0.0
@@ -104,6 +114,9 @@ func _end(host_time: float = -1.0, blue_at_end: int = -1) -> void:
 		check(int(p.get("blue_lives_lost", 0)) > 0, "o P2 vê os tijolos azuis partidos pelo anfitrião")
 		check(int(p.get("coins_after_shots", 0)) > SiegePowers.START_COINS, "a moeda do P2 chega-lhe do anfitrião (%d)" % int(p.get("coins_after_shots", 0)))
 		check(bool(p.get("cast_asked", false)) and int(p.get("cast_seen", 0)) > 0, "a abilidade do P2 volta do anfitrião e vê-se")
+		check(bool(p.get("bought", false)), "o P2 compra uma arma na loja dele")
+		check(int(p.get("gear_seen", 0)) > 0, "o P2 vê a granada que atirou (voltou do anfitrião)")
+		check(int(p.get("offer", 0)) == 3 and int(p.get("cards_after", 0)) == 1, "o P2 recebe as cartas do anfitrião e escolhe uma")
 		check(bool(p.get("died", false)), "a morte do P2 chega-lhe do anfitrião")
 		check(String(p.get("killer", "")) != "", "o P2 sabe quem o destruiu (%s)" % String(p.get("killer", "")))
 		check(bool(p.get("respawned", false)) and float(p.get("health_after_respawn", 0.0)) >= Config.MAX_HEALTH - 0.1, "o P2 renasce com a vida toda")

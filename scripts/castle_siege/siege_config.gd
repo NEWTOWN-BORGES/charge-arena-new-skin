@@ -17,9 +17,9 @@ const BRICK_LOD_NEAR := 8.0                    # até aqui: o tijolo do jogo com
 const BRICK_LOD_FAR := 30.0                    # daqui em diante: a versão mais leve
 
 # Jogador na 1ª pessoa: andar, correr, agachar, deslizar e saltar.
-const WALK_SPEED := 4.6
-const RUN_SPEED := 7.6
-const CROUCH_SPEED := 2.6
+const WALK_SPEED := 5.1
+const RUN_SPEED := 8.5
+const CROUCH_SPEED := 2.9
 const GROUND_ACCEL := 46.0          # arranque (m/s²)
 const GROUND_FRICTION := 34.0       # travagem ao largar
 const AIR_ACCEL := 13.0             # controlo no ar
@@ -30,8 +30,8 @@ const JUMP_HEIGHT := 1.4            # chega para subir caixotes e muretes de 1,3
 const COYOTE_TIME := 0.12           # ainda salta logo depois de sair da borda
 const JUMP_BUFFER := 0.15           # o salto carregado um pouco antes de aterrar conta
 const SLIDE_MIN_SPEED := 6.2        # só desliza a correr
-const SLIDE_BOOST := 2.6
-const SLIDE_TIME := 0.8
+const SLIDE_BOOST := 3.2
+const SLIDE_TIME := 0.95
 const SLIDE_FRICTION := 5.5
 const MANTLE_MIN := 0.35            # escalar: bordas entre 0,35 m…
 const MANTLE_REACH := 1.75          # …e 1,75 m acima dos pés (a saltar, até ~3,1 m do chão)
@@ -48,7 +48,7 @@ const EYE_SLIDE := 0.86
 const CAPSULE_RADIUS := 0.38
 # Vida, dano, morte e renascimento na base.
 const MAX_HEALTH := 100.0
-const RESPAWN_TIME := 4.0           # destruído → renasce na torre de menagem
+const RESPAWN_TIME := 3.0           # destruído → renasce na torre de menagem (depressa: ritmo de shooter)
 const SPAWN_SHIELD := 2.0           # ao renascer, protegido durante uns segundos
 const LOW_HEALTH := 0.3             # abaixo disto o ecrã pulsa a vermelho
 # Arma: o canhão do robô, tiro a tiro (manter carregado dispara a eito).

@@ -17,17 +17,20 @@ const TURN := 7.0               # rad/s, no máximo
 const AIM_ERROR := 0.032        # rad de erro de mira (a variar devagar)
 const ARRIVE := 1.6
 const SIEGE_RANGE := 30.0       # a esta distância do castelo inimigo, cerca-o
+const SiegeArsenal = preload("res://scripts/castle_siege/siege_arsenal.gd")
 const INTRUDER := 20.0          # um inimigo a menos disto do nosso castelo: defender
 # As três rotas vêm do mapa (cada mapa tem as suas: view.map.routes()).
 var ROUTES: Array = []
 # O que cada bot leva: as duas primeiras são as iniciais, as outras compra-as na base.
 const WISHLISTS := [
-	["rapid", "cluster", "pierce", "mortar"],
-	["sniper", "mortar", "ricochet", "laser"],
-	["walls", "blast", "rebuild", "laser"],
-	["cluster", "magnet", "weld", "sniper"],
-	["mortar", "rapid", "laser", "pierce"],
+	["rapid", "cluster", "ariete", "mortar"],
+	["sniper", "mortar", "bolha", "laser"],
+	["walls", "blast", "rebuild", "ariete"],
+	["cluster", "magnet", "bolha", "sniper"],
+	["ariete", "rapid", "laser", "pierce"],
 ]
+# A arma que cada bot compra quando a moeda chega (siege_arsenal.gd).
+const WEAPON_PREFS := ["rajada", "metralhadora", "cacadeira", "granadas", "railgun"]
 
 var player
 var view
@@ -64,6 +67,7 @@ var _was_alive := true
 var _t := 0.0
 var _phase := Vector4.ZERO
 var _rng := RandomNumberGenerator.new()
+var weapon_pref := ""
 
 func setup(p_player, p_view, p_route: int, p_wants: Array) -> void:
 	player = p_player
@@ -131,6 +135,10 @@ func _decide() -> void:
 	_pick_aim()
 	_powers()
 	_shop()
+	# As cartas de melhoria: escolhe uma ao acaso.
+	var kit = player.kit
+	if kit != null and not (kit.card_offer as Array).is_empty():
+		kit.pick_card(String(kit.card_offer[_rng.randi() % (kit.card_offer as Array).size()]))
 
 ## O robô inimigo mais perto que se vê (o que já se combatia conta como mais perto).
 func _spot_enemy():
@@ -212,6 +220,11 @@ func _powers() -> void:
 		if kit.ready(s) and _worth(id, shot, dist) and kit.use(s, view.abilities.aim_target(player, id)):
 			casts += 1
 			return
+	# A granada: a um inimigo a meia distância, de vez em quando.
+	if state == FIGHT and target != null and kit.has_method("gear_ready") and kit.gear_ready() and String(kit.gear) == "granada":
+		var d: float = player.global_position.distance_to(target.global_position)
+		if d > 6.0 and d < 20.0 and _clear and _rng.randf() < 0.08:
+			kit.use_gear({})
 	if kit.ult_ready():
 		_ult_t += THINK
 		var ult: String = String(kit.ultimate)
@@ -232,6 +245,12 @@ func _worth(id: String, shot: bool, dist: float) -> bool:
 			return _broken(own) >= 3 and _rng.randf() < 0.3
 		"walls":
 			return state == FIGHT and shot and dist < 16.0 and float(player.health) < 70.0
+		"bolha":
+			return state == FIGHT and float(player.health) < float(player.max_health()) * 0.65
+		"ariete":
+			return shot and dist <= 13.0 and (state == SIEGE or state == FIGHT)
+		"gancho", "jato", "trampolim":
+			return false
 	return shot and dist <= float(SiegePowers.cast(id).get("range", 30.0))
 
 func _ult_worth(id: String, shot: bool, dist: float) -> bool:
@@ -256,6 +275,11 @@ func _shop() -> void:
 		return
 	_shopped = true
 	var kit = player.kit
+	# A arma: quando a moeda chega para a que prefere (e sobra para uma abilidade depois).
+	if weapon_pref == "":
+		weapon_pref = WEAPON_PREFS[_rng.randi() % WEAPON_PREFS.size()]
+	if kit.has_method("buy_weapon") and String(kit.weapon) == "canhao" and int(kit.coins) >= int(SiegeArsenal.weapon(weapon_pref).price) + 150:
+		kit.buy_weapon(weapon_pref)
 	for id in wants:
 		if kit.owned.has(id):
 			continue

@@ -41,6 +41,7 @@ const SiegePowers = preload("res://scripts/castle_siege/siege_powers.gd")
 const Skins = preload("res://scripts/progression/skins.gd")
 const VideoSettings = preload("res://scripts/settings/video_settings.gd")
 const SiegeNet = preload("res://scripts/castle_siege/siege_net.gd")
+const SiegeGear = preload("res://scripts/castle_siege/siege_gear.gd")
 const BARRIER_SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
@@ -78,6 +79,7 @@ var gfx: SiegeGameFx                 # os efeitos do jogo (o mesmo desenho do mo
 var aim: SiegeAim                    # a mira das abilidades no chão (círculo, linha, leque)
 var combat: SiegeCombat
 var abilities: SiegeAbilities
+var gear                             # o equipamento em campo: granadas, minas, armadilhas (siege_gear.gd)
 var shop: SiegeShop
 var brick_tiers: Dictionary = {}     # os níveis de detalhe dos tijolos de cada cor (feitos uma vez)
 var open_shop_at_start := true       # sem o ecrã de escolha, a loja abre ao nascer na base
@@ -288,6 +290,9 @@ func _build() -> void:
 	abilities = SiegeAbilities.new()
 	abilities.setup(self, combat)
 	add_child(abilities)
+	gear = SiegeGear.new()
+	add_child(gear)
+	gear.setup(self)
 	for team in castles:
 		watch_field(castles[team])
 		combat.fields.append(castles[team])
@@ -540,6 +545,7 @@ func _spawn_robot(e: Dictionary):
 		if not r.kit.owned.has(id):
 			r.kit.owned.append(id)
 	r.kit.slots = Array(e.abilities).duplicate()
+	r.kit.gear_effects = gear
 	r.weapon = SiegeWeapon.new()
 	r.weapon.setup(r, combat)
 	r.add_child(r.weapon)
@@ -561,6 +567,8 @@ func _spawn_robot(e: Dictionary):
 		var chest: Vector3 = r.global_position + Vector3(0, 1.1, 0)
 		fx.hit_sparks(chest + (from - chest).normalized() * 0.35, color))
 	r.died.connect(func(pos: Vector3, _from: Vector3) -> void:
+		if controls != null:
+			controls.kill_feed(r.killer, r)
 		fx.robot_burst(pos, color)
 		# A explosão e o fumo negro do Kenney, com o estrondo (Sci-fi Sounds, CC0).
 		fx.explosion(pos + Vector3(0, 0.9, 0))

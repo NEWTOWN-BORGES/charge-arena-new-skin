@@ -99,6 +99,26 @@ func run() -> void:
 	out["cast_asked"] = used
 	await secs(1.5)
 	out["cast_seen"] = seen[0]
+	# 3b) O arsenal na rede: compra a rajada, atira uma granada e escolhe a carta que o anfitrião dá.
+	out["bought"] = me.kit.buy_weapon("rajada")
+	await secs(0.5)
+	var thrown := [0]
+	cs.gear.spawned.connect(func(c, _k, _t, _id) -> void:
+		if c == me:
+			thrown[0] += 1)
+	out["gear_used"] = me.kit.use_gear({})
+	await secs(1.0)
+	out["gear_seen"] = thrown[0]
+	var t_card := 0.0
+	while (me.kit.card_offer as Array).is_empty() and t_card < 6.0:
+		await secs(0.1)
+		t_card += 0.1
+	out["offer"] = (me.kit.card_offer as Array).size()
+	if not (me.kit.card_offer as Array).is_empty():
+		out["picked"] = String(me.kit.card_offer[0])
+		me.kit.pick_card(String(me.kit.card_offer[0]))
+	await secs(0.8)
+	out["cards_after"] = (me.kit.cards as Array).size()
 	# 4) O anfitrião destrói-me: a morte vem dele (e quem foi), e depois renasço.
 	var t_dead := 0.0
 	while bool(me.alive) and t_dead < 8.0:

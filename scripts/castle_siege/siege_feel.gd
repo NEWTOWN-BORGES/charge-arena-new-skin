@@ -35,7 +35,7 @@ func _process(dt: float) -> void:
 	if p == null or view.audio == null:
 		return
 	var alive: bool = bool(p.alive)
-	var frac: float = clampf(float(p.health) / Config.MAX_HEALTH, 0.0, 1.0)
+	var frac: float = clampf(float(p.health) / float(p.max_health()), 0.0, 1.0)
 	var low: bool = alive and frac < Config.LOW_HEALTH
 	# O som abafado: com pouca vida (mais, quanto menos) e de todo ao ser destruído.
 	view.audio.muffle = 1.0 if not alive else ((0.25 + 0.5 * (1.0 - frac / Config.LOW_HEALTH)) if low else 0.0)

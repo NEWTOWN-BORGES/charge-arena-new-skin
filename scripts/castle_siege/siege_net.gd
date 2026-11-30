@@ -364,6 +364,13 @@ func attach(p_cs) -> void:
 		cs.abilities.notice.connect(func(c, text: String) -> void:
 			if in_match and connected and c == _robot(other_idx):
 				_notice.rpc_id(_other_peer(), text))
+		if cs.gear != null:
+			cs.gear.spawned.connect(func(c, kind: String, t: Dictionary, id: int) -> void:
+				if in_match and connected:
+					_gear_spawn.rpc_id(_other_peer(), _index(c), kind, t, id))
+			cs.gear.boomed.connect(func(id: int, pos: Vector3) -> void:
+				if in_match and connected:
+					_gear_boom.rpc_id(_other_peer(), id, pos))
 	else:
 		for team in cs.castles:
 			var field = cs.castles[team]
@@ -372,6 +379,8 @@ func attach(p_cs) -> void:
 			field.brick_restored.connect(func(_i: int, pos: Vector3) -> void:
 				if cs != null and cs.gfx != null:
 					cs.gfx.siege_rebuild([pos]))
+		if cs.gear != null:
+			cs.gear.visual_only = true
 		var mine_r = _robot(me_idx)
 		if mine_r != null:
 			mine_r.net = self
@@ -730,3 +739,53 @@ func _fell() -> void:
 	var r = _robot(other_idx)
 	if r != null and bool(r.alive):
 		r.die()
+
+# ---------------------------------------------------------------- o arsenal na rede
+
+## (P2) uma compra ou escolha do kit: arma, equipamento, carta.
+func ask_kit(action: String, arg: String) -> void:
+	_ask_kit.rpc_id(1, action, arg)
+
+func ask_gear(t: Dictionary) -> void:
+	_ask_gear.rpc_id(1, t)
+
+func ask_lob(from: Vector3, vel: Vector3) -> void:
+	_ask_lob.rpc_id(1, from, vel)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _ask_kit(action: String, arg: String) -> void:
+	var r = _robot(other_idx)
+	if r == null or r.kit == null:
+		return
+	match action:
+		"card":
+			r.kit.pick_card(arg)
+		"buy_weapon":
+			r.kit.buy_weapon(arg)
+		"weapon":
+			r.kit.equip_weapon(arg)
+		"gear":
+			r.kit.buy_gear(arg)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _ask_gear(t: Dictionary) -> void:
+	var r = _robot(other_idx)
+	if r != null and r.kit != null:
+		r.kit.use_gear(t)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _ask_lob(from: Vector3, vel: Vector3) -> void:
+	var r = _robot(other_idx)
+	if r != null and bool(r.alive) and cs != null and cs.gear != null:
+		cs.gear.lob(r, from, vel)
+
+@rpc("authority", "call_remote", "reliable")
+func _gear_spawn(idx: int, kind: String, t: Dictionary, id: int) -> void:
+	var r = _robot(idx)
+	if r != null and cs != null and cs.gear != null:
+		cs.gear.throw(r, kind, t, id)
+
+@rpc("authority", "call_remote", "reliable")
+func _gear_boom(id: int, pos: Vector3) -> void:
+	if cs != null and cs.gear != null:
+		cs.gear.boom(id, pos)
