@@ -84,7 +84,7 @@ var shop: SiegeShop
 var brick_tiers: Dictionary = {}     # os níveis de detalhe dos tijolos de cada cor (feitos uma vez)
 var open_shop_at_start := true       # sem o ecrã de escolha, a loja abre ao nascer na base
 @export var intro := false           # o ecrã de escolha e o de carregamento (a cena do jogo liga-o)
-@export var team_size := 1           # robôs por equipa (a cena do jogo: 2 — tu e um bot contra 2)
+@export var team_size := 1           # robôs por equipa (a cena do jogo: 3 — tu e dois bots contra 3)
 @export var map_id := "arena"        # o mapa (no jogo escolhe-se no ecrã de escolha)
 @export var twin := false            # o gémeo do mapa: o mesmo mapa, outra hora e outro ambiente
 @export var free_mode := false       # MODO LIVRE: só tu no mapa, sem tempo nem vitória, castelos abertos, a voar se quiseres
@@ -189,12 +189,19 @@ func _net_launch(config: Dictionary) -> void:
 ## As equipas da rede: o anfitrião no lugar 0 dos azuis, o P2 no lugar 0 dos vermelhos e os bots.
 func _make_net_lineup(a: Dictionary, b: Dictionary) -> Array:
 	team_size = 3
-	var out: Array = _make_lineup(int(a.skin), Array(a.picks))
+	# O P2 nunca com a personagem do P1: a escolha já não deixa; isto é a última rede (os dois
+	# a escolher a mesma ao mesmo tempo), e o P2 fica com outra ao acaso.
+	var b_skin: int = int(b.skin)
+	if b_skin < 0 or b_skin >= Skins.CATALOG.size() or SiegePowers.character_of(b_skin) == SiegePowers.character_of(int(a.skin)):
+		var pool: Array = range(Skins.CATALOG.size())
+		pool.shuffle()
+		b_skin = free_skin(pool, [SiegePowers.character_of(int(a.skin))])
+	var out: Array = _make_lineup(int(a.skin), Array(a.picks), [b_skin])
 	out[0]["net"] = "host"
 	for i in out.size():
 		var e: Dictionary = out[i]
 		if int(e.team) == Config.TEAM_RED and int(e.slot) == 0:
-			var skin: int = int(b.skin)
+			var skin: int = b_skin
 			var picks: Array = Array(b.picks) if Array(b.picks).size() == 2 else SiegePowers.STARTER.duplicate()
 			out[i] = {"team": Config.TEAM_RED, "skin": skin, "who": "P2", "local": false, "slot": 0, "net": "client",
 				"abilities": picks, "ultimate": SiegePowers.ultimate_for_skin(skin)}
@@ -369,14 +376,18 @@ func _build() -> void:
 	if not free_mode:
 		audio.play("k:jingles_HIT15", -6.0)
 
-## As duas equipas: tu (com o robô e as abilidades escolhidas) e os bots, com robôs ao acaso.
-func _make_lineup(skin: int, picks: Array) -> Array:
+## As duas equipas: tu (com o robô e as abilidades escolhidas) e os bots, com robôs ao acaso,
+## sem repetir personagens (nem a tua, nem as de `taken`: o P2 na rede).
+func _make_lineup(skin: int, picks: Array, taken: Array = []) -> Array:
 	var start: Array = picks if picks.size() == 2 else SiegePowers.STARTER.duplicate()
 	var out: Array = [{"team": Config.TEAM_BLUE, "skin": skin, "who": "TU", "local": true, "slot": 0,
 		"abilities": start, "ultimate": SiegePowers.ultimate_for_skin(skin)}]
 	if team_size <= 1 or free_mode:
 		return out
-	var pool: Array = range(Skins.CATALOG.size()).filter(func(i): return i != skin)
+	var used: Array = [SiegePowers.character_of(skin)]
+	for t in taken:
+		used.append(SiegePowers.character_of(int(t)))
+	var pool: Array = range(Skins.CATALOG.size())
 	pool.shuffle()
 	var lists: Array = SiegeBot.WISHLISTS.duplicate()
 	lists.shuffle()
@@ -387,7 +398,8 @@ func _make_lineup(skin: int, picks: Array) -> Array:
 	var n := 0
 	for team in [Config.TEAM_BLUE, Config.TEAM_RED]:
 		for slot in range(1 if team == Config.TEAM_BLUE else 0, team_size):
-			var bot_skin: int = pool[n % pool.size()]
+			var bot_skin: int = free_skin(pool, used)
+			used.append(SiegePowers.character_of(bot_skin))
 			var wants: Array = lists[n % lists.size()]
 			out.append({"team": team, "skin": bot_skin, "who": "BOT", "local": false, "slot": slot,
 				"abilities": wants.slice(0, 2), "wants": wants.slice(2),
@@ -395,6 +407,13 @@ func _make_lineup(skin: int, picks: Array) -> Array:
 				"ultimate": SiegePowers.ultimate_for_skin(bot_skin)})
 			n += 1
 	return out
+
+## Um robô de `pool` cuja personagem ainda não está em `used` (há 12 personagens para 6 robôs).
+static func free_skin(pool: Array, used: Array) -> int:
+	for i in pool:
+		if not used.has(SiegePowers.character_of(int(i))):
+			return int(i)
+	return int(pool[0])
 
 ## A barreira do castelo de `team`: só trava a equipa contrária (não entra) e, lá dentro, a
 ## equipa não leva dano (não se mata quem acabou de nascer).

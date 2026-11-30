@@ -167,6 +167,13 @@ static func info(id: String) -> Dictionary:
 		out["ready"] = ULTIMATES.has(id)
 	return out
 
+## A personagem de um robô: as versões difíceis (SALVO BLINDADO, BIT DE ELITE…) são a mesma
+## personagem que a de série. Numa partida não se repete nenhuma personagem.
+static func character_of(skin: int) -> int:
+	if skin < 0 or skin >= Skins.CATALOG.size():
+		return skin
+	return int(Skins.CATALOG[skin].get("hard_of", skin))
+
 static func ultimate_for_skin(skin: int) -> String:
 	if skin < 0 or skin >= Skins.CATALOG.size():
 		return NO_ULTIMATE_SKIN

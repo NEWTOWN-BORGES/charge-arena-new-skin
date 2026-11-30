@@ -8,6 +8,8 @@ const CastleSiege = preload("res://scripts/castle_siege/castle_siege.gd")
 const SiegeControls = preload("res://scripts/castle_siege/siege_controls.gd")
 const SiegePick = preload("res://scripts/castle_siege/siege_pick.gd")
 const SiegeLoading = preload("res://scripts/castle_siege/siege_loading.gd")
+const SiegePowers = preload("res://scripts/castle_siege/siege_powers.gd")
+const Skins = preload("res://scripts/progression/skins.gd")
 
 var failures := 0
 
@@ -36,6 +38,35 @@ func run() -> void:
 	var p = cs.player
 	var red = cs.castles[Config.TEAM_RED]
 	check(cs.robots.size() == 4 and cs.bots.size() == 3, "2 contra 2: tu, um bot aliado e dois bots inimigos")
+	# No jogo (a cena) é 3 contra 3, e numa partida nunca há personagens repetidas (a versão
+	# difícil de um robô conta como a mesma personagem), nem sozinho nem na rede.
+	var scene_cs = load("res://scenes/castle_siege/castle_siege.tscn").instantiate()
+	check(int(scene_cs.team_size) == 3, "o jogo é 3 contra 3 (a cena: %d por equipa)" % int(scene_cs.team_size))
+	scene_cs.free()
+	cs.team_size = 3
+	var repeated := 0
+	var sizes_ok := true
+	for k in 6:
+		for skin in Skins.CATALOG.size():
+			var line: Array = cs._make_lineup(skin, [])
+			sizes_ok = sizes_ok and line.size() == 6
+			var seen := {}
+			for e in line:
+				seen[SiegePowers.character_of(int(e.skin))] = true
+			if seen.size() != line.size():
+				repeated += 1
+	check(sizes_ok and repeated == 0, "sozinho: 6 robôs, todos personagens diferentes (%d equipas com repetidos)" % repeated)
+	repeated = 0
+	for a in Skins.CATALOG.size():
+		for b in [a, int(Skins.CATALOG[a].get("hard_of", (a + 12) % Skins.CATALOG.size())), (a + 1) % Skins.CATALOG.size()]:
+			var line: Array = cs._make_net_lineup({"skin": a, "picks": []}, {"skin": b, "picks": []})
+			var seen := {}
+			for e in line:
+				seen[SiegePowers.character_of(int(e.skin))] = true
+			if seen.size() != 6:
+				repeated += 1
+	check(repeated == 0, "na rede: o P1, o P2 e os bots sempre personagens diferentes, mesmo se os dois escolhem a mesma (%d)" % repeated)
+	cs.team_size = 2
 	check(red.door.is_empty() and p.global_position.distance_to(cs.castles[Config.TEAM_BLUE].center) < 10.0, "nasce-se na torre de menagem, com a porta aberta")
 	var route := PackedVector3Array()
 	for k in 90:

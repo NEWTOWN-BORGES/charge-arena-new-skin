@@ -5,4 +5,4 @@
 [node name="CastleSiege" type="Node3D"]
 script = ExtResource("1")
 intro = true
-team_size = 2
+team_size = 3

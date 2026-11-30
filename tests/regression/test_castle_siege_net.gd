@@ -50,6 +50,10 @@ func run() -> void:
 	var p2 = cs.robots[net.other_idx] if net.other_idx >= 0 else null
 	check(p2 != null and bool(p2.remote) and int(p2.team) == Config.TEAM_RED, "o robô do P2 é vermelho e anda pela rede")
 	check(cs.bots.size() == 4, "4 bots no anfitrião (%d)" % cs.bots.size())
+	var chars := {}
+	for e in cs.lineup:
+		chars[SiegePowers.character_of(int(e.skin))] = true
+	check(chars.size() == 6, "os 6 robôs são personagens diferentes (%d)" % chars.size())
 	if p2 == null:
 		_end()
 		return

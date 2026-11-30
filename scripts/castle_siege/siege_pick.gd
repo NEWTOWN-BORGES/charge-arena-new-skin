@@ -19,6 +19,7 @@ const ACCENT := Color("ffcf4a")
 const MUTED := Color(0.62, 0.68, 0.8)
 const CARD := Color(0.11, 0.135, 0.22, 1.0)
 const BLUE := Color("00caff")
+const RED_TAKEN := Color("ff5a6e")       # na rede: o robô que o outro jogador já tem
 
 var skins: Skins
 var skin: int = 0
@@ -86,6 +87,16 @@ func _hook_net(n) -> void:
 func _net_live() -> bool:
 	return net != null and net.is_on()
 
+## Na sala da rede: este robô é da mesma personagem que o do outro jogador? (não se repetem)
+func _taken_by_other(i: int) -> bool:
+	if not _net_live() or not net.connected:
+		return false
+	var o: int = int(net.other.skin)
+	return o >= 0 and SiegePowers.character_of(i) == SiegePowers.character_of(o)
+
+func _other_name() -> String:
+	return "P2" if net != null and net.is_host() else "P1"
+
 func _on_net_changed() -> void:
 	if net == null:
 		return
@@ -141,6 +152,9 @@ func _act(h: Dictionary) -> void:
 				if not net.connected:
 					_say("Ainda não há P2 na sala (ou sai da sala para jogar sozinho)")
 					return
+				if net.is_client() and _taken_by_other(skin) and not bool(net.me.ready):
+					_say("O P1 já joga com esse robô: escolhe outro")
+					return
 				_ui_sound("confirmation_001")
 				net.set_pick(skin, picks, not bool(net.me.ready))
 				return
@@ -157,7 +171,9 @@ func _act(h: Dictionary) -> void:
 			_ui_sound("click_001")
 	match String(h.id):
 		"robot":
-			if skins.is_unlocked(int(h.arg)):
+			if _taken_by_other(int(h.arg)):
+				_say("O %s já joga com esse robô: escolhe outro" % _other_name())
+			elif skins.is_unlocked(int(h.arg)):
 				skin = int(h.arg)
 		"slot":
 			slot = int(h.arg)
@@ -269,6 +285,10 @@ func _draw() -> void:
 			panel.draw_rect(r, ACCENT, false, 3.0)
 		if not open:
 			_lock(r.get_center())
+		elif _taken_by_other(i):
+			panel.draw_rect(r, Color(0.02, 0.03, 0.06, 0.62))
+			panel.draw_rect(r, RED_TAKEN, false, 2.5)
+			_center(r.get_center() + Vector2(0, 7), _other_name(), 20, Color.WHITE, _title)
 		_hits.append({"rect": r, "id": "robot", "arg": i})
 	# O escolhido, grande, com a arma e a ultimate.
 	var big := Rect2(Vector2(500, 84), Vector2(300, 300))
@@ -471,7 +491,7 @@ func _ui_sound(name: String) -> void:
 	_ui.stream = load(path)
 	_ui.play()
 
-## O modo da partida, com os robôs por equipa do jogo que abriu este ecrã (2 contra 2 na cena).
+## O modo da partida, com os robôs por equipa do jogo que abriu este ecrã (3 contra 3 na cena).
 func _mode_line() -> String:
 	if _net_live():
 		return "3 CONTRA 3 · PVP NA REDE"
