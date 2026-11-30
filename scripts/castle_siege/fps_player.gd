@@ -104,6 +104,7 @@ var bubble_hp: float = 0.0
 var bubble_t: float = 0.0
 var _pull_to := Vector3.INF
 var _pull_t := 0.0
+var _pull_over := false          # puxado pelo GANCHO de um inimigo: passa por cima do que o travar
 var _jet_t := 0.0
 var _launch_t := 0.0
 var _flung := false
@@ -516,11 +517,14 @@ func max_health() -> float:
 	return float(kit.max_health()) if kit != null and kit.has_method("max_health") else Config.MAX_HEALTH
 
 ## GANCHO: puxa o robô até `point` (só no telemóvel que o move; no anfitrião, o P2 puxa-se lá).
-func pull_to(point: Vector3, seconds: float) -> void:
+## `over`: é um inimigo apanhado pelo gancho; se bater numa esquina ou num muro baixo pelo
+## caminho, a corrente levanta-o por cima (não fica preso a meio).
+func pull_to(point: Vector3, seconds: float, over: bool = false) -> void:
 	if remote or not alive:
 		return
 	_pull_to = point
 	_pull_t = seconds
+	_pull_over = over
 	floor_snap_length = 0.0
 	sliding = false
 
@@ -733,6 +737,8 @@ func _physics_process(dt: float) -> void:
 			velocity *= 0.5
 		else:
 			velocity = to.normalized() * PULL_SPEED
+			if _pull_over and is_on_wall():
+				velocity.y = maxf(velocity.y, PULL_SPEED * 0.6)
 			_fall_speed = 0.0
 	if _jet_t > 0.0:
 		_jet_t -= dt

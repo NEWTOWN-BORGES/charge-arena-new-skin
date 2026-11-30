@@ -102,6 +102,13 @@ func aim_target(c, id: String) -> Dictionary:
 		"line", "cone":
 			var r: Dictionary = combat.trace(c, c.eye(), aim, float(t.range))
 			t.point = r.pos
+			if id == "gancho":
+				# A mira do gancho acaba no inimigo que ele vai apanhar (vê-se antes de largar).
+				var foe = r.get("robot")
+				if foe == null or not is_instance_valid(foe) or int(foe.team) == int(c.team) or not bool(foe.alive):
+					foe = hook_grab(c, aim)
+				if foe != null:
+					t.point = foe.global_position + Vector3(0, 1.0, 0)
 		"wall":
 			var axis := Vector3(signf(flat.x), 0, 0) if absf(flat.x) >= absf(flat.z) else Vector3(0, 0, signf(flat.z))
 			t.dir = axis
@@ -894,6 +901,9 @@ func _giant(c, t: Dictionary) -> void:
 # ---------------------------------------------------------------- as próprias do Castle Siege
 
 const HOOK_TIME := 1.1
+const HOOK_GRAB_R := 1.6          # o gancho apanha um inimigo até 1,6 m ao lado da linha da mira
+const HOOK_GRAB_GROW := 0.04      # (e mais 4 cm por metro de distância: ao longe é mais fácil)
+const HOOK_PULL_SPEED := 26.0     # = PULL_SPEED do fps_player: a que velocidade vem o puxado
 const JET_TIME := 2.5
 const RAM_LENGTH := 14.0
 const RAM_SPEED := 26.0
@@ -902,24 +912,77 @@ const BUBBLE_TIME := 5.0
 const PAD_TIME := 20.0
 const PAD_LAUNCH := 17.0
 
-## GANCHO: o gancho voa até onde a mira aponta e puxa o robô até lá (no telemóvel que o move).
+## GANCHO: o inimigo que o gancho apanha se sair agora pela mira `aim`, ou null: o que estiver
+## mais perto da linha da mira (até HOOK_GRAB_R ao lado), ao alcance e à vista. Com o dedo não
+## se acerta em cheio num robô que anda: o raio passava-lhe ao lado e agarrava a muralha de trás.
+func hook_grab(c, aim: Vector3):
+	var range_m: float = float(SiegePowers.cast("gancho").get("range", 34.0))
+	var eye: Vector3 = c.eye()
+	var best = null
+	var best_k: float = 1.0
+	for r in combat.enemy_robots(int(c.team)):
+		var chest: Vector3 = r.global_position + Vector3(0, 1.0, 0)
+		var to: Vector3 = chest - eye
+		var along: float = to.dot(aim)
+		if along < 0.8 or along > range_m:
+			continue
+		var reach: float = HOOK_GRAB_R + along * HOOK_GRAB_GROW
+		var k: float = (to - aim * along).length() / reach
+		if k > best_k:
+			continue
+		if not _in_sight(c, eye, r):
+			continue   # atrás de uma parede ou de tijolos
+		best = r
+		best_k = k
+	return best
+
+## Vê-se `r` dali? Basta a cabeça, o peito ou as pernas (por cima ou ao lado de uma cobertura baixa).
+func _in_sight(c, eye: Vector3, r) -> bool:
+	for h in [1.0, 1.55, 0.45]:
+		var to: Vector3 = r.global_position + Vector3(0, h, 0) - eye
+		var seen: Dictionary = combat.trace(c, eye, to.normalized(), to.length() + 0.6)
+		if seen.robot == r:
+			return true
+	return false
+
+## Na rede: o robô com o índice `idx` (o mesmo nos dois telemóveis), ou null.
+func _net_robot(idx: int):
+	if idx < 0:
+		return null
+	for r in combat.robots:
+		if is_instance_valid(r) and r.has_meta("net_idx") and int(r.get_meta("net_idx")) == idx:
+			return r
+	return null
+
+## GANCHO: o gancho voa até onde a mira aponta. Apontado a um inimigo (ou ali ao lado) agarra-o e
+## puxa-o até à tua frente, imobilizado, de onde estiver dentro do alcance; apontado a uma parede
+## ou a uma torre, puxa-te até lá. Cada robô é puxado no telemóvel que o move.
 func _hook(c, t: Dictionary) -> bool:
 	var range_m: float = float(SiegePowers.cast("gancho").get("range", 34.0))
-	var r: Dictionary = combat.trace(c, c.eye(), t.get("aim", c.aim_dir(0.0)), range_m)
-	if not bool(r.hit):
-		notice.emit(c, "Nada a que agarrar (aponta a uma parede ou a uma torre)")
-		return false
+	var aim: Vector3 = t.get("aim", c.aim_dir(0.0))
+	var r: Dictionary = combat.trace(c, c.eye(), aim, range_m)
+	var foe = null
+	if t.has("grab"):
+		# Na rede, o anfitrião já decidiu quem o gancho apanhou: o P2 repete o mesmo.
+		foe = _net_robot(int(t.grab))
+	else:
+		foe = r.get("robot")
+		if foe == null or not is_instance_valid(foe) or int(foe.team) == int(c.team) or not bool(foe.alive):
+			foe = hook_grab(c, aim)
+		if c.has_meta("net_idx"):
+			t["grab"] = int(foe.get_meta("net_idx", -1)) if foe != null else -1
 	var color: Color = SiegePowers.color("gancho")
 	var from: Vector3 = c.muzzle_position()
-	var foe = r.get("robot")
 	if foe != null and is_instance_valid(foe) and int(foe.team) != int(c.team) and bool(foe.alive):
-		# Apontado a um inimigo: o gancho agarra-o e puxa-o até à tua frente; vem imobilizado.
+		# Apanhou um inimigo: puxa-o até à tua frente e vem imobilizado. Quanto mais longe, mais
+		# tempo a puxar, com folga para passar por cima do que o travar (chega sempre ao pé de ti).
 		var flat := Vector3(foe.global_position.x - c.global_position.x, 0.0, foe.global_position.z - c.global_position.z)
 		var stop: Vector3 = c.global_position + flat.normalized() * minf(2.6, flat.length())
 		stop.y = c.global_position.y + 0.2
-		foe.stun(HOOK_TIME + 0.6)
-		foe.pull_to(stop, HOOK_TIME)
-		var grab := {"t": 0.0, "end": HOOK_TIME}
+		var pull: float = clampf(maxf(flat.length() - 2.6, 0.0) / HOOK_PULL_SPEED + 0.65, 0.6, 2.3)
+		foe.stun(pull + 0.6)
+		foe.pull_to(stop, pull, true)
+		var grab := {"t": 0.0, "end": pull}
 		grab["step"] = func(_j: Dictionary, _dt: float) -> void:
 			if is_instance_valid(c) and is_instance_valid(foe) and bool(c.alive):
 				combat.tracer(c.muzzle_position(), foe.global_position + Vector3(0, 1.1, 0), color, 0.025, 0.05)
@@ -927,6 +990,9 @@ func _hook(c, t: Dictionary) -> bool:
 		combat.tracer(from, foe.global_position + Vector3(0, 1.1, 0), color, 0.03, 0.18)
 		_sound(c, "ability_sniper")
 		return true
+	if not bool(r.hit):
+		notice.emit(c, "Nada a que agarrar (aponta a um inimigo, a uma parede ou a uma torre)")
+		return false
 	var to: Vector3 = (r.pos as Vector3) + (r.normal as Vector3) * 0.9
 	combat.tracer(from, r.pos, color, 0.03, 0.18)
 	var job := {"t": 0.0, "end": HOOK_TIME}

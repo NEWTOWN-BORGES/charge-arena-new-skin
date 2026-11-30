@@ -168,6 +168,31 @@ func run() -> void:
 	var ok_hook: bool = cs.abilities.cast(player, "gancho", {})
 	await seconds(0.8)
 	check(ok_hook and player.global_position.distance_to(before) > 6.0, "o GANCHO puxa o robô até à parede (%.1f m)" % player.global_position.distance_to(before))
+	# Apontado a um inimigo, mesmo um pouco ao lado e com o castelo atrás, o gancho apanha-o a ele
+	# e puxa-o até à tua frente (não te leva para a muralha); de longe também chega ao pé de ti.
+	await seconds(0.6)
+	var prey = enemies[0] if bool(enemies[0].alive) else enemies[1]
+	# (perto: a 16 m da frente do castelo vermelho, a única faixa sem coberturas até lá; longe: a
+	# 31 m, no campo aberto do lado azul)
+	var brick: int = red.nearest_alive(red.front_point() + Vector3(0, 1.35, 1.0))
+	var lanes := [[Vector3(red.front_point().x - 16.0, 0.1, red.positions[brick].z), red.positions[brick], 10.0, 1.0],
+		[Vector3(-36.0, 0.1, -24.0), Vector3(-36.0, 1.5, 10.0), 31.0, 0.8]]
+	for lane in lanes:
+		await aim(lane[0], lane[1])
+		var far: float = lane[2]
+		var me: Vector3 = player.global_position
+		var line: Vector3 = Vector3(player.aim_dir(0.0).x, 0.0, player.aim_dir(0.0).z).normalized()
+		var side := Vector3(-line.z, 0.0, line.x)
+		prey.shield = 0.0
+		prey.teleport(me + line * far + side * float(lane[3]), 0.0)
+		await frames(4)
+		var aim_t: Dictionary = cs.abilities.aim_target(player, "gancho")
+		check((aim_t.point as Vector3).distance_to(prey.global_position + Vector3(0, 1.0, 0)) < 0.5, "a mira do GANCHO acaba no inimigo a %.0f m (e não no que está atrás)" % far)
+		var ok_grab: bool = cs.abilities.cast(player, "gancho", aim_t)
+		await seconds(2.4)
+		var gap: float = prey.global_position.distance_to(player.global_position)
+		check(ok_grab and gap < 5.0, "o GANCHO apanha o inimigo a %.0f m, %.1f m ao lado da mira, e puxa-o até ti (fica a %.1f m)" % [far, float(lane[3]), gap])
+		check(player.global_position.distance_to(me) < 1.5, "e não te leva para trás dele (andaste %.1f m)" % player.global_position.distance_to(me))
 	# O jato sobe.
 	var open_field := Vector3(-33.0, 0.1, 0.0)   # campo aberto (sem tetos por cima)
 	player.teleport(open_field, 0.0)
