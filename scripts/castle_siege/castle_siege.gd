@@ -522,6 +522,9 @@ func _finish(team: int, timed: bool = false) -> void:
 	audio.play("k:jingles_STEEL02" if won else "k:jingles_STEEL05", -3.0)
 	for b in bots:
 		b.active = false
+	for r in robots:
+		if bool(r.alive):
+			r.emote(18 if int(r.team) == team else 5, 999.0)   # troféu ou lágrima no ecrã do BIT
 	if player != null:
 		player.intent.release_all()
 	if controls != null:
@@ -616,6 +619,8 @@ func _spawn_robot(e: Dictionary):
 	r.died.connect(func(pos: Vector3, _from: Vector3) -> void:
 		if controls != null:
 			controls.kill_feed(r.killer, r)
+		if r.killer != null and is_instance_valid(r.killer) and r.killer.alive:
+			r.killer.emote(8, 1.8)   # o ecrã do BIT: olhos de estrela ao destruir alguém
 		fx.robot_burst(pos, color)
 		# A explosão e o fumo negro do Kenney, com o estrondo (Sci-fi Sounds, CC0).
 		fx.explosion(pos + Vector3(0, 0.9, 0))

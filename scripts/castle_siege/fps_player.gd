@@ -145,6 +145,7 @@ var _bubble: MeshInstance3D
 var _hurt := Vector2.ZERO
 var _hurt_v := Vector2.ZERO
 var _mood_time := 0.0
+var _idle_t := 0.0               # há quanto tempo está parado (o ecrã do BIT adormece)
 var _death_spin := 0.0
 var _probes: Dictionary = {}
 var _spawn := Vector3.ZERO
@@ -402,8 +403,11 @@ func _react(amount: float, source: Vector3) -> void:
 	var strength: float = clampf(amount / 35.0, 0.3, 1.2)
 	gait.hit(flat, strength)
 	_hurt_v += Vector2(randf_range(-0.6, 0.6), 1.0) * strength * 2.4
-	Robots.set_mood(robot, 3)
-	_mood_time = 0.9
+	if screen_face():
+		emote(15 if health < max_health() * 0.3 else (6 if amount >= 25.0 else 3), 0.9)
+	else:
+		Robots.set_mood(robot, 3)
+		_mood_time = 0.9
 	damaged.emit(amount, source)
 
 ## Na rede (P2): o anfitrião diz que este robô levou `amount` e ficou com `left` de vida.
@@ -496,6 +500,17 @@ func heal(amount: float) -> void:
 		health = minf(health + amount, max_health())
 
 ## A vida máxima (com as cartas de BLINDAGEM).
+## O BIT tem um ecrã a sério na cara: mostra emoções (riso, estrelas, KO, foco…), não só olhos.
+func screen_face() -> bool:
+	return robot != null and robot.has_meta("rig")
+
+## Mostra uma emoção no ecrã durante `seconds` (os outros robôs ficam com as caras de sempre).
+func emote(mood: int, seconds: float) -> void:
+	if robot == null or (mood >= 4 and not screen_face()):
+		return
+	Robots.set_mood(robot, mood)
+	_mood_time = seconds
+
 func max_health() -> float:
 	return float(kit.max_health()) if kit != null and kit.has_method("max_health") else Config.MAX_HEALTH
 
@@ -554,7 +569,7 @@ func die(from: Vector3 = Vector3.INF) -> void:
 	velocity = Vector3.ZERO
 	_collider.disabled = true
 	var source: Vector3 = from if from != Vector3.INF else global_position - forward() * 3.0
-	Robots.set_mood(robot, 2)
+	Robots.set_mood(robot, 9 if screen_face() else 2)
 	_mood_time = 0.0
 	_death_spin = 0.0
 	_show_robot(true)   # as peças veem-se a voar, mesmo em 1ª pessoa
@@ -574,7 +589,7 @@ func respawn() -> void:
 	respawn_flash = 1.0
 	killer = null
 	_fell_sent = false
-	Robots.set_mood(robot, 1)
+	Robots.set_mood(robot, 14 if screen_face() else 1)
 	_mood_time = 1.6
 	respawned.emit(global_position)
 
@@ -917,6 +932,18 @@ func _process(dt: float) -> void:
 		_mood_time -= dt
 		if _mood_time <= 0.0 and alive:
 			Robots.set_mood(robot, 0)
+	# O ecrã do BIT mostra o que sente: a mirar, foco; com pouca vida, bateria fraca; parado muito
+	# tempo, adormece.
+	_idle_t = _idle_t + dt if horizontal_speed() < 0.3 and not aiming and not fire_aim else 0.0
+	if screen_face() and alive and _mood_time <= 0.0:
+		var calm := 0
+		if ads > 0.5:
+			calm = 10
+		elif health < max_health() * 0.25:
+			calm = 17
+		elif _idle_t > 8.0:
+			calm = 11
+		Robots.set_mood(robot, calm)
 	# Esticão da câmara ao levar dano (mola, passo limitado).
 	var sdt: float = minf(dt, 0.05)
 	_hurt_v += (-_hurt * 220.0 - _hurt_v * 24.0) * sdt
