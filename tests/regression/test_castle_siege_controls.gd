@@ -171,6 +171,34 @@ func run() -> void:
 	check(player.intent.move == Vector2.ZERO, "com a loja aberta, o joystick não mexe")
 	touch(0, base + Vector2(0, -70), false)
 	cs.shop.close()
+	await frames(2)
+
+	# As cartas de melhoria: grandes (letra legível), sem tapar nenhum botão nem a mira do meio;
+	# tocar numa escolhe-a.
+	player.kit.card_offer = ["vampiro", "explosivas", "renascer"]
+	await frames(3)
+	var h: float = controls.unit(size)
+	var cards: Array = controls._buttons.filter(func(b): return String(b.id).begins_with("card"))
+	check(cards.size() == 3, "aparecem três cartas à escolha")
+	var clear := true
+	var big := true
+	for c in cards:
+		var rc: Rect2 = c.rect
+		big = big and rc.size.x >= 0.27 * h - 0.5 and int(c.fs) >= 16 and rc.size.y >= 0.17 * h
+		clear = clear and not rc.has_point(size * 0.5)
+		for b in controls._buttons:
+			if String(b.id).begins_with("card"):
+				continue
+			var near := Vector2(clampf(b.c.x, rc.position.x, rc.end.x), clampf(b.c.y, rc.position.y, rc.end.y))
+			if near.distance_to(b.c) < float(b.r):
+				clear = false
+				print("a carta %s tapa o botão %s" % [c.id, b.id])
+	check(big, "as cartas são grandes e com letra legível (%.0f×%.0f, letra %d)" % [(cards[0].rect as Rect2).size.x, (cards[0].rect as Rect2).size.y, int(cards[0].fs)])
+	check(clear, "as cartas não tapam nenhum botão nem a mira do meio")
+	touch(9, (cards[1].rect as Rect2).get_center() + Vector2(40, 30), true)
+	touch(9, (cards[1].rect as Rect2).get_center() + Vector2(40, 30), false)
+	await frames(2)
+	check((player.kit.cards as Array).has("explosivas") and (player.kit.card_offer as Array).is_empty(), "tocar numa carta (em qualquer sítio dela) escolhe-a")
 	cs.free()
 	for k in 3:
 		await process_frame

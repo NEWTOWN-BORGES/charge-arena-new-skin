@@ -79,6 +79,9 @@ var editing: bool = false         # a mudar os botões de sítio e de tamanho
 var feed: bool = true             # false: os controlos só se desenham (um bot joga por quem joga)
 var auto_fire: bool = false       # opção: dispara sozinho com a mira num inimigo
 var fire_ads: bool = true          # opção: MIRAR AO DISPARAR (disparar e mirar ao mesmo tempo)
+var _cards_area := Rect2()          # onde estão as cartas de melhoria (vazio sem cartas)
+var _card_fit_key := ""
+var _card_fit_val := Vector2.ZERO
 var free_mode: bool = false        # MODO LIVRE: aparece o botão VOAR
 var _hitmark := 0.0               # a marca de acerto na mira (1 → 0)
 var _hit_crit := false
@@ -439,7 +442,10 @@ func _button_at(p: Vector2) -> String:
 		var b: Dictionary = _buttons[k]
 		if not touch_mode and not (b.id in DESKTOP_BUTTONS):
 			continue
-		if p.distance_to(b.c) <= float(b.r) + 10.0:
+		if b.has("rect"):
+			if (b.rect as Rect2).grow(6.0).has_point(p):
+				return String(b.id)
+		elif p.distance_to(b.c) <= float(b.r) + 10.0:
 			return String(b.id)
 	return ""
 
@@ -509,12 +515,6 @@ func _feed_intent() -> void:
 func _layout() -> void:
 	_buttons = _defaults(panel.size)
 	var s: Vector2 = panel.size
-	# As cartas de melhoria à escolha: três em cima, ao meio (tocar numa escolhe-a).
-	if player != null and player.kit != null and not (player.kit.card_offer as Array).is_empty():
-		var hh: float = unit(s)
-		var n: int = (player.kit.card_offer as Array).size()
-		for k in n:
-			_buttons.append({"id": "card%d" % k, "c": Vector2(s.x * 0.5 + (k - (n - 1) * 0.5) * 0.25 * hh, 0.33 * hh), "r": 0.105 * hh, "label": ""})
 	if free_mode:
 		var h: float = unit(s)
 		_buttons.append({"id": "fly", "c": Vector2(s.x - 0.09 * h, 0.22 * h), "r": 0.055 * h, "label": "VOAR"})
@@ -523,9 +523,79 @@ func _layout() -> void:
 		if o is Vector3:
 			b.c = Vector2(o.x * s.x, o.y * s.y)
 			b.r = float(b.r) * o.z
+	# As cartas de melhoria à escolha: três em cima, grandes, no espaço livre entre os botões
+	# (tocar numa escolhe-a). Vêm depois dos botões, para se saber onde eles ficaram.
+	_cards_area = Rect2()
+	if not editing and player != null and player.kit != null and not (player.kit.card_offer as Array).is_empty():
+		var offer: Array = player.kit.card_offer
+		var rects: Array = _card_rects(s, offer.size())
+		var fit: Vector2 = _card_fit(offer, rects[0])
+		for k in rects.size():
+			var rc: Rect2 = rects[k]
+			rc.size.y = fit.y
+			_buttons.append({"id": "card%d" % k, "c": rc.get_center(), "r": rc.size.x * 0.5, "rect": rc, "fs": int(fit.x), "label": ""})
+			_cards_area = rc if k == 0 else _cards_area.merge(rc)
 	var st = layout.get("stick")
 	_stick_rest = Vector2(st.x * s.x, st.y * s.y) if st is Vector3 else Vector2(0.3 * unit(s), s.y - 0.3 * unit(s))
 	_stick_r = 0.115 * unit(s) * (st.z if st is Vector3 else 1.0)
+
+## Onde ficam as cartas de melhoria: uma fila em cima, entre as barras dos castelos e a mira do
+## meio, no espaço livre entre os botões da esquerda e os da direita (não tapam nenhum). Num
+## ecrã largo ficam maiores; ao meio sempre que cabem.
+func _card_rects(s: Vector2, n: int) -> Array:
+	var h: float = unit(s)
+	var top: float = maxf(0.225 * h, 150.0)
+	var bottom: float = minf(maxf(0.47 * h, top + 0.245 * h), s.y * 0.5 - 0.03 * h)
+	var lo: float = 0.03 * h
+	var hi: float = s.x - 0.03 * h
+	for b in _buttons:
+		var c: Vector2 = b.c
+		var r: float = float(b.r)
+		if c.y + r < top or c.y - r > bottom:
+			continue
+		if c.x < s.x * 0.5:
+			lo = maxf(lo, c.x + r + 0.02 * h)
+		else:
+			hi = minf(hi, c.x - r - 0.02 * h)
+	var gap: float = 0.025 * h
+	var w: float = clampf((hi - lo - gap * (n - 1)) / n, 0.27 * h, 0.42 * h)
+	var total: float = w * n + gap * (n - 1)
+	var x0: float = s.x * 0.5 - total * 0.5
+	x0 = clampf(x0, lo, hi - total) if hi - total >= lo else (lo + hi - total) * 0.5
+	var out: Array = []
+	for k in n:
+		out.append(Rect2(Vector2(x0 + k * (w + gap), top), Vector2(w, bottom - top)))
+	return out
+
+## A letra do texto das cartas e a altura que precisam (as três iguais): a maior letra que cabe
+## no espaço que há, e só a altura que o texto pede (sem cartas vazias a tapar o jogo).
+func _card_fit(offer: Array, room: Rect2) -> Vector2:
+	var u: float = unit(panel.size) / 720.0
+	var foot: bool = not touch_mode
+	for id in offer:
+		foot = foot or player.kit.count(String(id)) > 0
+	var key: String = "%s|%d|%d|%s" % [",".join(offer), int(room.size.x), int(room.size.y), foot]
+	if key == _card_fit_key:
+		return _card_fit_val
+	var head: float = card_head(u)
+	var fit := Vector2(round(15.0 * u), room.size.y)
+	for size in [21, 20, 19, 18, 17, 16, 15]:
+		var ds: int = int(round(float(size) * u))
+		var tallest: float = 0.0
+		for id in offer:
+			var about: String = String(SiegeArsenal.card(String(id)).get("about", ""))
+			tallest = maxf(tallest, _font.get_multiline_string_size(about, HORIZONTAL_ALIGNMENT_CENTER, room.size.x - 20.0 * u, ds).y)
+		var need: float = head + 10.0 * u + tallest + (38.0 if foot else 14.0) * u
+		if need <= room.size.y:
+			fit = Vector2(ds, need)
+			break
+	_card_fit_key = key
+	_card_fit_val = fit
+	return fit
+
+## A faixa de cima das cartas de melhoria (com o nome).
+static func card_head(u: float) -> float:
+	return 46.0 * u
 
 ## Onde ficam os botões de origem (antes de cada um os mudar), pensados para os polegares com o
 ## telemóvel deitado. Tudo em frações da altura do ecrã (h), para ter o mesmo tamanho em
@@ -1115,7 +1185,8 @@ func _gear_glyph(kind: String, c: Vector2, r: float, col: Color) -> void:
 		_:
 			panel.draw_polyline(PackedVector2Array([c + Vector2(u * 0.3, -u * 1.5), c + Vector2(-u * 0.6, u * 0.1), c + Vector2(u * 0.4, u * 0.1), c + Vector2(-u * 0.3, u * 1.5)]), col, 4.0, true)
 
-## Uma carta de melhoria à escolha.
+## Uma carta de melhoria à escolha, grande e legível: o nome em cima, na cor da carta, e o que
+## faz por baixo, em letra grande.
 func _card_button(b: Dictionary) -> void:
 	var kit = player.kit
 	if kit == null:
@@ -1127,24 +1198,41 @@ func _card_button(b: Dictionary) -> void:
 	var id: String = offer[k]
 	var info: Dictionary = SiegeArsenal.card(id)
 	var color := Color(String(info.get("color", "ffffff")))
-	var r: float = b.r
-	var rect := Rect2(b.c - Vector2(r, r * 1.2), Vector2(r * 2.0, r * 2.4))
-	var pop: float = 1.0 + 0.03 * sin(_clock * 5.0 + k)
-	rect = rect.grow(r * (pop - 1.0))
-	panel.draw_rect(rect, Color(0.04, 0.05, 0.09, 0.86))
-	panel.draw_rect(Rect2(rect.position, Vector2(rect.size.x, r * 0.42)), Color(color, 0.85))
-	panel.draw_rect(rect, color, false, 2.5)
-	_label(Vector2(rect.get_center().x, rect.position.y + r * 0.21), "MELHORIA", 11, Color(0.05, 0.05, 0.08))
+	var u: float = unit(panel.size) / 720.0     # a letra à escala do ecrã
+	var rect: Rect2 = b.rect
+	rect = rect.grow(0.012 * rect.size.x * sin(_clock * 5.0 + k))
+	var head: float = card_head(u)
+	panel.draw_rect(rect, Color(0.035, 0.045, 0.085, 0.93))
+	panel.draw_rect(Rect2(rect.position, Vector2(rect.size.x, head)), color.darkened(0.12))
+	panel.draw_rect(rect, color.lightened(0.15), false, 3.0)
+	# O nome, o maior que couber.
 	var name: String = String(info.get("name", id)).to_upper()
-	_label(Vector2(rect.get_center().x, rect.position.y + r * 0.72), name, 14 if name.length() < 14 else 12, Color.WHITE)
+	var fs: int = int(round(24.0 * u))
+	while fs > 14 and _font_title.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > rect.size.x - 18.0 * u:
+		fs -= 1
+	var nw: float = _font_title.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var at := Vector2(rect.get_center().x - nw * 0.5, rect.position.y + head * 0.5 + fs * 0.36)
+	panel.draw_string_outline(_font_title, at, name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(int(5.0 * u), 3), Color(0, 0, 0, 0.55))
+	panel.draw_string(_font_title, at, name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+	# O que faz.
+	var ds: int = int(b.get("fs", round(18.0 * u)))
+	panel.draw_multiline_string(_font, rect.position + Vector2(10.0 * u, head + 10.0 * u + _font.get_ascent(ds)), String(info.get("about", "")), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 20.0 * u, ds, -1, Color(0.94, 0.96, 1.0))
+	# Em baixo: quantas já tens e (no computador) a tecla.
+	var foot: Array = []
 	var have: int = kit.count(id)
 	if have > 0:
-		_label(Vector2(rect.get_center().x, rect.position.y + r * 1.0), "(tens %d)" % have, 11, Color(1, 1, 1, 0.6))
-	panel.draw_multiline_string(_font, rect.position + Vector2(8, r * 1.32), String(info.get("about", "")), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 16, 12, 4, Color(0.88, 0.9, 1.0))
+		foot.append("tens %d" % have)
 	if not touch_mode:
-		_label(Vector2(rect.get_center().x, rect.end.y - 12.0), "tecla %d" % (k + 1), 11, ACCENT)
+		foot.append("tecla %d" % (k + 1))
+	if not foot.is_empty():
+		_label(Vector2(rect.get_center().x, rect.end.y - 15.0 * u), " · ".join(foot), int(round(14.0 * u)), Color(color.lightened(0.45), 0.9))
 	if k == 0:
-		_label(Vector2(panel.size.x * 0.5, rect.position.y - 14.0), "ESCOLHE UMA MELHORIA", 16, ACCENT)
+		var title := "ESCOLHE UMA MELHORIA"
+		var ts: int = int(round(21.0 * u))
+		var tw: float = _font_title.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x
+		var tp := Vector2(_cards_area.get_center().x - tw * 0.5, _cards_area.position.y - 9.0 * u)
+		panel.draw_string_outline(_font_title, tp, title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts, maxi(int(6.0 * u), 3), Color(0.06, 0.04, 0.0, 0.85))
+		panel.draw_string(_font_title, tp, title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts, ACCENT)
 
 ## A barra até à próxima carta de melhoria (por baixo da moeda).
 func _card_bar(s: Vector2) -> void:
@@ -1156,8 +1244,11 @@ func _card_bar(s: Vector2) -> void:
 	var at := Vector2(s.x * 0.5 - w * 0.5, 66.0)
 	panel.draw_rect(Rect2(at, Vector2(w, 6)), Color(0, 0, 0, 0.5))
 	panel.draw_rect(Rect2(at, Vector2(w * frac, 6)), Color("a29bfe"))
-	if not (kit.cards as Array).is_empty():
-		_label(at + Vector2(w + 34.0, 3.0), "%d CARTAS" % (kit.cards as Array).size(), 11, Color("a29bfe"))
+	var got: int = (kit.cards as Array).size()
+	if got > 0:
+		var text: String = "1 CARTA" if got == 1 else "%d CARTAS" % got
+		var tw: float = _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		_label(at + Vector2(-10.0 - tw * 0.5, 3.0), text, 13, Color("a29bfe"))
 
 ## Quem destruiu quem (em cima, à esquerda): os nomes na cor da equipa.
 func _draw_feed(s: Vector2) -> void:
@@ -1192,6 +1283,8 @@ func _draw_banner(s: Vector2) -> void:
 	var font: Font = _font_title
 	var w: float = font.get_string_size(_banner, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var at := Vector2(s.x * 0.5 - w * 0.5, s.y * (0.475 if _banner_big else 0.44))
+	if _cards_area.has_area():
+		at.y = maxf(at.y, _cards_area.end.y + (46.0 if _banner_big else 24.0) + 0.06 * unit(s))
 	panel.draw_string_outline(font, at, _banner, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 10, Color(0.08, 0.04, 0.0, a))
 	panel.draw_string(font, at, _banner, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(ACCENT if _banner_big else Color.WHITE, a))
 
