@@ -1015,3 +1015,8 @@ def define_parts():
     @part("bit2_leg_r")
     def _(p):
         bit_leg(p, 1)
+
+    # BIT v3: mãos de cinco dedos e o antebraço direito que se transforma no canhão
+    # (substitui "bit2_arm" e "bit2_gun"; os pivôs vão para art/robots/rigs.json).
+    import bit_arms
+    bit_arms.define(part)

@@ -1417,7 +1417,8 @@ def export():
     sync_heads()
     # Junta-se ao que lá está: os joelhos das pernas de outros scripts (heroic_*.py,
     # eclipse_mech.py…) também vivem nestes ficheiros.
-    for file_name, table in (("knees.json", KNEES), ("ankles.json", ANKLES)):
+    import bit_arms
+    for file_name, table in (("knees.json", KNEES), ("ankles.json", ANKLES), ("rigs.json", bit_arms.RIG)):
         path = OUTPUT.parent / file_name
         merged = json.loads(path.read_text()) if path.exists() else {}
         merged.update(table)

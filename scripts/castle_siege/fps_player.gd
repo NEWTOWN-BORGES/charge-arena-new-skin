@@ -130,6 +130,13 @@ var _vm_pivot: Node3D
 var _vm_barrel: Node3D
 var _vm_muzzle: Node3D
 var _vm_flash: Node3D
+var _vm_rig: Array = []          # braço que se transforma (BIT): as peças copiadas para a 1.ª pessoa
+var _vm_fore: Node3D             # a cópia do antebraço (raiz das peças), na 1.ª pessoa
+var _vm_gun: Node3D              # a cópia do cano, na 1.ª pessoa
+var _vm_elbow := Vector3.ZERO    # onde fica o cotovelo na 1.ª pessoa (relativo à âncora)
+var deploy: float = 0.0          # BIT: 0 = mão, 1 = canhão (a mão transforma-se para lutar)
+var _deploy_calm := 99.0         # há quanto tempo não se luta
+var _deploy_shots := 0
 var _recoil := 0.0
 var _recoil_v := 0.0
 var _flash_k := 0.0
@@ -901,6 +908,8 @@ func _process(dt: float) -> void:
 	_kick = _kick.lerp(Vector2.ZERO, minf(dt * 11.0, 1.0))
 	_fov_punch = move_toward(_fov_punch, 0.0, dt * 16.0)
 	gait.ads = ads
+	if robot != null and robot.has_meta("rig"):
+		_update_deploy(dt)
 	respawn_flash = move_toward(respawn_flash, 0.0, dt * 1.8)
 	bubble_t = maxf(bubble_t - dt, 0.0)
 	# A cara volta ao normal depois de um golpe ou de renascer.
@@ -1031,6 +1040,31 @@ func _death_camera(dt: float) -> void:
 	camera.fov = lerpf(camera.fov, Config.FOV, minf(dt * 4.0, 1.0))
 	viewmodel.visible = false
 
+## BIT: a mão direita vira canhão para lutar (a disparar, a mirar, ou pouco depois de disparar) e
+## volta a ser mão a correr sem disparar ou ao fim de uns segundos em paz. ~0,6 s de cada vez.
+func _update_deploy(dt: float) -> void:
+	var shots: int = int(weapon.shots) if weapon != null else 0
+	var fighting: bool = bool(intent.fire_held) or aiming or fire_aim or shots != _deploy_shots
+	_deploy_shots = shots
+	_deploy_calm = 0.0 if fighting else _deploy_calm + dt
+	var target: float = 1.0 if _deploy_calm < 6.0 else 0.0
+	if sprinting and not bool(intent.fire_held):
+		target = 0.0
+	if not alive:
+		target = deploy
+	# A rapidez: carregar em DISPARAR com a mão transforma depressa (~0,25 s, o primeiro tiro sai
+	# logo que o canhão está pronto); só MIRAR (aprontar sem disparar) é devagar (~1,2 s), para se
+	# ver a transformação; voltar a ser mão leva ~0,8 s.
+	var rate: float = 1.25
+	if target > deploy:
+		rate = 4.0 if bool(intent.fire_held) else 0.85
+	deploy = move_toward(deploy, target, dt * rate)
+	robot.set_meta("deploy", deploy)
+
+## Pode disparar? Com o braço que se transforma, só com o canhão pronto.
+func ready_to_fire() -> bool:
+	return robot == null or not robot.has_meta("rig") or deploy >= 0.95
+
 func _animate_viewmodel(dt: float, phase: float, run_k: float, busy: float) -> void:
 	if _vm_pivot == null:
 		return
@@ -1055,6 +1089,17 @@ func _animate_viewmodel(dt: float, phase: float, run_k: float, busy: float) -> v
 	_vm_pivot.position = pos
 	_vm_pivot.rotation = rot
 	_vm_barrel.position.z = float(gait.kick)
+	if _vm_fore != null:
+		# O braço que se transforma: as mesmas peças e a mesma hora que o robô.
+		var t: float = float(robot.get_meta("deploy", 1.0))
+		Robots.pose_rig(robot, t, _vm_rig)
+		var oq: Array = Robots.sample_rig(_vm_fore.get_meta("rig_keys"), t)
+		_vm_fore.transform = Transform3D(Basis(oq[1]), _vm_elbow + oq[0])
+		var gun: Node3D = robot.get_node_or_null("Gun")
+		if gun != null and _vm_gun != null:
+			var go: Array = Robots.sample_rig(gun.get_meta("rig_keys"), t)
+			var back := Transform3D(Basis.IDENTITY, -(gun.get_meta("rig_axis") as Vector3) * float(gait.kick))
+			_vm_gun.transform = _vm_fore.transform * Transform3D(Basis(go[1]), (gun.get_meta("rig_rest") as Vector3) + go[0]) * back
 
 ## A arma do robô em 1ª pessoa: o canhão inteiro — a caixa do antebraço (recortada da peça dos
 ## braços) e o cano —, à escala pequena e encostado à câmara, a entrar pelo canto do ecrã.
@@ -1073,6 +1118,10 @@ func _build_viewmodel() -> void:
 	_vm_pivot.rotation = VIEWMODEL_AIM
 	var gun: Node3D = robot.get_node_or_null("Gun")
 	if gun == null:
+		return
+	var fore: Node3D = robot.get_node_or_null("Arm/RForearm")
+	if fore != null and gun.has_meta("rig_keys"):
+		_build_rig_viewmodel(gun, fore)
 		return
 	# O cano, no espaço do corpo do robô.
 	var barrel: Array = []
@@ -1116,6 +1165,42 @@ func _build_viewmodel() -> void:
 				mi.material_override = (child as MeshInstance3D).material_override
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				_vm_pivot.add_child(mi)
+
+## A 1.ª pessoa do BIT: cópias do antebraço que se transforma (todas as peças) e do cano, com o
+## cotovelo atrás da âncora; posam-se em cada imagem com a hora do robô (_animate_viewmodel).
+func _build_rig_viewmodel(gun: Node3D, fore: Node3D) -> void:
+	var arms: Node3D = robot.get_node("Arm")
+	var elbow: Vector3 = arms.position + (fore.get_meta("rig_rest") as Vector3)
+	var axis: Vector3 = gun.get_meta("rig_axis")
+	# A âncora (VIEWMODEL_ANCHOR) é o meio do antebraço.
+	var anchor: Vector3 = elbow + axis * 0.32
+	_vm_elbow = elbow - anchor
+	_vm_fore = fore.duplicate() as Node3D
+	_vm_pivot.add_child(_vm_fore)
+	_vm_gun = gun.duplicate() as Node3D
+	_vm_pivot.add_child(_vm_gun)
+	_vm_rig = []
+	var originals: Array = robot.get_meta("rig")
+	for node in originals:
+		var path: String = String(fore.get_path_to(node))
+		var copy: Node3D = _vm_fore.get_node_or_null(path) if path != "." else null
+		if copy == null:
+			copy = _vm_gun.get_node_or_null(String(gun.get_path_to(node)))
+		if copy != null:
+			_vm_rig.append(copy)
+	for root in [_vm_fore, _vm_gun]:
+		for g in (root as Node3D).find_children("*", "GeometryInstance3D", true, false):
+			(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var flash: Node3D = _vm_gun.get_node_or_null("Flash")
+	if flash != null:
+		flash.visible = false
+	_vm_muzzle = Node3D.new()
+	_vm_muzzle.name = "Boca"
+	_vm_muzzle.position = flash.position if flash != null else Vector3.ZERO
+	_vm_gun.add_child(_vm_muzzle)
+	_vm_flash = _view_sphere(Color("fff1c7"))
+	_vm_flash.name = "Clarao"
+	_vm_muzzle.add_child(_vm_flash)
 
 ## Os triângulos de `mesh` (posto no corpo por `xform`) cujo meio cai em `region`, com os
 ## vértices relativos a `anchor`; null se não sobrar nenhum.

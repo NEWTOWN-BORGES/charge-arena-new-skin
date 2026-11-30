@@ -120,6 +120,10 @@ func configure_test_access(enabled: bool) -> void:
 	cosmetics.unlock_all = true
 
 func _ready() -> void:
+	if OS.has_feature("treino"):
+		# O APK de teste do BIT abre logo na sala de treino (1 contra 1).
+		_open_training.call_deferred()
+		return
 	# Statistics and error reports, with the player's consent (nothing before it).
 	analytics = Analytics.install(self)
 	# The saved language, or the phone's on first launch (Portuguese in automated runs).
@@ -2389,3 +2393,12 @@ func restore_skin_music() -> void:
 	if not skin_music_return.is_empty():
 		music.play(skin_music_return)
 		skin_music_return = ""
+
+## A SALA DE TREINO do APK de teste: o Castle Siege no hangar, o BIT contra um bot.
+func _open_training() -> void:
+	var cs = load("res://scenes/castle_siege/castle_siege.tscn").instantiate()
+	cs.intro = false
+	cs.training = true
+	get_tree().root.add_child(cs)
+	get_tree().current_scene = cs
+	queue_free()

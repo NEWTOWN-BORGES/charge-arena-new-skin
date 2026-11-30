@@ -95,7 +95,7 @@ func _physics_process(dt: float) -> void:
 		_update_target()
 		_magnetism(dt)
 	var auto: bool = auto_fire and not target.is_empty() and bool(target.bullet)
-	if (bool(player.intent.fire_held) or auto) and can_fire() and _wait <= 0.0:
+	if (bool(player.intent.fire_held) or auto) and can_fire() and _wait <= 0.0 and (not player.has_method("ready_to_fire") or player.ready_to_fire()):
 		fire()
 		_wait = interval()
 

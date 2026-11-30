@@ -21,6 +21,9 @@ const ROSTER = preload("res://art/robots/roster.json")
 const KNEES = preload("res://art/robots/knees.json")
 # Where a leg with an ankle joint (BIT) bends at the ankle, in leg space (robot_kit.py writes it).
 const ANKLES = preload("res://art/robots/ankles.json")
+# Robots whose arm transforms (BIT: the right hand turns into the cannon, Transformers style):
+# each moving piece's node, parent, pivot and keys (robot_kit.py / bit_arms.py write it).
+const RIGS = preload("res://art/robots/rigs.json")
 const PAINT = preload("res://shaders/robot_paint.gdshader")
 const PAINT_LOW = preload("res://shaders/robot_paint_low.gdshader")
 const ArtStyle = preload("res://scripts/presentation/art_style.gd")
@@ -326,7 +329,10 @@ static func build(view, body: Node3D, skin: int, team: Color, tint: bool = false
 	# Arm joint) on most robots. Where it does, the arms carry it (carry_gun), so it never
 	# comes out of its housing when they swing.
 	var arms: Node3D = body.get_node_or_null("Arm")
-	if arms != null and _holds_gun(arms, gun, placed_gun):
+	var rig_name: String = String(parts.get("arm", "")).trim_suffix("_arm")
+	if arms != null and String(parts.get("arm", "")) != "" and RIGS.data.has(rig_name):
+		_build_rig(view, body, RIGS.data[rig_name], plan, paint, gun, placed_gun, shoulder)
+	elif arms != null and _holds_gun(arms, gun, placed_gun):
 		gun.set_meta("arm_rest", arms.transform.affine_inverse() * gun.transform)
 	var crest = String(parts.get("spin", ""))
 	if crest != "":
@@ -493,6 +499,90 @@ static func _joint(view, body: Node3D, joint_name: String, key: String, placed: 
 		node.position -= pivot
 	return joint
 
+## A transforming arm (rigs.json): one node per moving piece, on its pivot, under its parent (the
+## Arm joint, another piece or the Gun); the barrel (Gun) rides on its piece through carry_gun.
+## Posed at the rig's rest (the cannon out) until someone calls pose_rig.
+static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, paint: Dictionary, gun: Node3D, placed_gun: Array, shoulder: Vector3) -> void:
+	var arms: Node3D = body.get_node("Arm")
+	var holders := {"Arm": arms, "Gun": gun}
+	var pivots := {"Arm": arms.position, "Gun": Vector3.ZERO}
+	var order: Array = []
+	for entry in rig.nodes:
+		var e: Dictionary = entry
+		var pivot: Vector3 = _vector(e.pivot, Vector3.ZERO)
+		var parent_name := String(e.parent)
+		if String(e.name) == "Gun":
+			for node in placed_gun:
+				node.position += shoulder - pivot
+			var flash: Node3D = gun.get_node_or_null("Flash")
+			if flash != null:
+				flash.position = plan.muzzle - pivot
+			gun.set_meta("rig_keys", e.keys)
+			gun.set_meta("rig_rest", pivot - pivots[parent_name])
+			gun.set_meta("rig_parent", "Arm/" + parent_name)
+			gun.set_meta("rig_axis", _vector(rig.get("barrel_dir", []), Vector3(0, 0, -1)))
+			pivots["Gun"] = pivot
+			continue
+		var holder: Node3D = holders.get(parent_name)
+		if holder == null:
+			continue
+		var node := Node3D.new()
+		node.name = String(e.name)
+		holder.add_child(node)
+		node.position = pivot - pivots[parent_name]
+		for mesh in _mount(view, node, plan.key + ":" + String(e.part), [[String(e.part), Transform3D.IDENTITY]], paint):
+			mesh.position -= pivot
+		node.set_meta("rig_rest", node.position)
+		node.set_meta("rig_keys", e.keys)
+		if e.has("show"):
+			node.set_meta("rig_show", e.show)
+		holders[node.name] = node
+		pivots[node.name] = pivot
+		order.append(node)
+	body.set_meta("rig", order)
+	body.set_meta("deploy", float(rig.get("rest", 1.0)))
+	pose_rig(body, float(rig.get("rest", 1.0)))
+
+## Poses a transforming arm at `t` (0 = hand, 1 = cannon): every piece to its keyed offset and
+## turn. The barrel follows in carry_gun (call this first). Also works on a copy of the pieces
+## (the first-person view) given the list of nodes.
+static func pose_rig(body: Node3D, t: float, nodes = null) -> void:
+	if nodes == null and not body.has_meta("rig"):
+		return
+	var order = nodes if nodes != null else body.get_meta("rig")
+	for node in order:
+		var n: Node3D = node
+		var oq: Array = sample_rig(n.get_meta("rig_keys"), t)
+		n.transform = Transform3D(Basis(oq[1]), (n.get_meta("rig_rest") as Vector3) + oq[0])
+		if n.has_meta("rig_show"):
+			var show: Array = n.get_meta("rig_show")
+			n.visible = t >= float(show[0]) and t < float(show[1])
+
+## [offset, rotation] of a rig piece at `t`: eased between its keys ([t, [x, y, z], [qx, qy, qz, qw]]).
+static func sample_rig(keys: Array, t: float) -> Array:
+	var first: Array = keys[0]
+	if t <= float(first[0]):
+		return [_v3(first[1]), _quat(first[2])]
+	for i in range(keys.size() - 1):
+		var a: Array = keys[i]
+		var b: Array = keys[i + 1]
+		if t <= float(b[0]):
+			var x: float = clampf((t - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.0001), 0.0, 1.0)
+			x = x * x * (3.0 - 2.0 * x)
+			var qa: Quaternion = _quat(a[2])
+			var qb: Quaternion = _quat(b[2])
+			if qa.dot(qb) < 0.0:
+				qb = -qb
+			return [_v3(a[1]).lerp(_v3(b[1]), x), qa.slerp(qb, x)]
+	var last: Array = keys[keys.size() - 1]
+	return [_v3(last[1]), _quat(last[2])]
+
+static func _v3(v: Array) -> Vector3:
+	return Vector3(float(v[0]), float(v[1]), float(v[2]))
+
+static func _quat(v: Array) -> Quaternion:
+	return Quaternion(float(v[0]), float(v[1]), float(v[2]), float(v[3])).normalized()
+
 static func _holds_gun(arms: Node3D, gun: Node3D, barrel: Array) -> bool:
 	# Does the arms' piece hold the barrel's housing? It does when the back of the barrel (where
 	# it goes into the forearm) lies inside the arms' bounds.
@@ -524,6 +614,15 @@ static func carry_gun(body: Node3D) -> void:
 		return
 	var slide := Transform3D(Basis.IDENTITY, Vector3(0, 0, float(gun.get_meta("kick", 0.0))))
 	var arms: Node3D = body.get_node_or_null("Arm")
+	if gun.has_meta("rig_keys") and arms != null:
+		# A transforming arm: the barrel rides on its piece (the forearm), keyed by the same t,
+		# and recoils along itself.
+		var piece: Node3D = body.get_node_or_null(String(gun.get_meta("rig_parent")))
+		if piece != null:
+			var oq: Array = sample_rig(gun.get_meta("rig_keys"), float(body.get_meta("deploy", 1.0)))
+			var kick := Transform3D(Basis.IDENTITY, -(gun.get_meta("rig_axis") as Vector3) * float(gun.get_meta("kick", 0.0)))
+			gun.transform = arms.transform * piece.transform * Transform3D(Basis(oq[1]), (gun.get_meta("rig_rest") as Vector3) + oq[0]) * kick
+			return
 	if arms != null and gun.has_meta("arm_rest"):
 		gun.transform = arms.transform * (gun.get_meta("arm_rest") as Transform3D) * slide
 	else:

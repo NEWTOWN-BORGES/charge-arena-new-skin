@@ -14,7 +14,8 @@ const SiegeIslands = preload("res://scripts/castle_siege/siege_islands.gd")
 const SiegeForest = preload("res://scripts/castle_siege/siege_forest.gd")
 const SiegeSea = preload("res://scripts/castle_siege/siege_sea.gd")
 const SiegeSpace = preload("res://scripts/castle_siege/siege_space.gd")
-const MAPS := {"arena": SiegeMap, "ilhas": SiegeIslands, "floresta": SiegeForest, "submarina": SiegeSea, "espaco": SiegeSpace}
+const SiegeTraining = preload("res://scripts/castle_siege/siege_training.gd")
+const MAPS := {"arena": SiegeMap, "ilhas": SiegeIslands, "floresta": SiegeForest, "submarina": SiegeSea, "espaco": SiegeSpace, "treino": SiegeTraining}
 const StaticWorld = preload("res://scripts/castle_siege/static_world.gd")
 const FpsPlayer = preload("res://scripts/castle_siege/fps_player.gd")
 const SiegeControls = preload("res://scripts/castle_siege/siege_controls.gd")
@@ -110,6 +111,7 @@ var _brick_sound := 0
 # resolução 3D a ajustar-se sozinha para manter a fluidez. Repõe-se ao sair do modo.
 var weak_device := false
 var net = null                       # PvP na rede local (siege_net.gd), quando há
+@export var training := false        # SALA DE TREINO (APK de teste): o BIT contra um bot, no hangar
 @export var spectator := false       # MODO ESPECTADOR: seis bots jogam 3 contra 3 e tu só vês
 var spectate = null                  # a câmara e os botões do espectador (siege_spectator.gd)
 var _net_started := false
@@ -139,6 +141,12 @@ func _ready() -> void:
 		var open_net = SiegeNet.find(get_tree())
 		if open_net != null:
 			use_net(open_net)
+		return
+	if training:
+		map_id = "treino"
+		team_size = 1
+		open_shop_at_start = false
+		_start(0, [])   # o BIT
 		return
 	var skins := Skins.new()
 	skins.load_preferences()
@@ -402,7 +410,7 @@ func _make_lineup(skin: int, picks: Array, taken: Array = []) -> Array:
 		"abilities": start, "ultimate": SiegePowers.ultimate_for_skin(skin)}]
 	if spectator:
 		out.clear()      # no MODO ESPECTADOR os seis são bots
-	elif team_size <= 1 or free_mode:
+	elif (team_size <= 1 and not training) or free_mode:
 		return out
 	var used: Array = [] if spectator else [SiegePowers.character_of(skin)]
 	for t in taken:
