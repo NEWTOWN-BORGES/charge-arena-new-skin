@@ -17,6 +17,7 @@ const Config = preload("res://scripts/castle_siege/siege_config.gd")
 const SiegePowers = preload("res://scripts/castle_siege/siege_powers.gd")
 const Skins = preload("res://scripts/progression/skins.gd")
 const GameFeel = preload("res://scripts/settings/game_feel.gd")
+const AnchorShot = preload("res://scripts/presentation/anchor_shot.gd")
 
 const ULT_RANGE := 140.0          # os raios das ultimates atravessam o mapa todo
 const BUFF_TIME := {"rapid": 3.0, "ghost": 8.0, "magnet": 7.0, "pierce": 6.0, "ricochet": 6.0}
@@ -45,7 +46,7 @@ const CAST_VIEW := {
 }
 const ULT_VIEW := {
 	"sun_ray": [SUN_TIME + 0.9, 1.0], "sun_beam": [SUN_TIME + 0.9, 1.0], "meteors": [2.8, 1.0], "thunder": [2.6, 1.0],
-	"singularity": [WAVE_TIME + 0.9, 1.0], "sentries": [2.0, 0.7], "bloom": [2.4, 1.0], "plunder": [2.8, 1.0],
+	"singularity": [WAVE_TIME + 0.9, 1.0], "sentries": [2.0, 0.7], "bloom": [2.4, 1.0], "plunder": [4.6, 1.0],
 	"surge": [1.2, 0.35], "volley": [2.6, 1.0], "plating": [1.5, 0.45], "b_forge": [2.2, 0.85], "b_charge": [2.4, 0.85],
 }
 
@@ -63,6 +64,7 @@ var pads: Array = []              # trampolins no chão
 var walls: Array = []             # muralhas levantadas
 var _jobs: Array = []
 var _rng := RandomNumberGenerator.new()
+var _anchors := {}                # GANCHO: a âncora que se está a formar para a PILHAGEM, por robô
 
 func setup(p_view, p_combat) -> void:
 	view = p_view
@@ -375,6 +377,14 @@ func begin_ultimate(c, id: String, t: Dictionary = {}) -> bool:
 	gfx.start_windup(c, id, windup)
 	_sound(c, "charging")
 	ult_begun.emit(c, id, t)
+	if id == "plunder":
+		# O GANCHO: o braço-canhão faz-se âncora no fim da preparação, pronta a sair.
+		var form: float = minf(0.9, windup)
+		_later(maxf(windup - form, 0.0), func() -> void:
+			if is_instance_valid(c) and bool(c.alive) and AnchorShot.supports(c.robot) and not _anchors.has(c):
+				var shot = AnchorShot.new()
+				shot.start(self, c.robot, form)
+				_anchors[c] = shot)
 	# A preparação (o selo a fechar-se sobre o robô) e a ultimate veem-se de fora.
 	_show(c, ULT_VIEW.get(id, [2.0, 1.0]), windup)
 	_later(windup, func() -> void:
@@ -675,7 +685,19 @@ func _bloom(c) -> void:
 	gfx.siege_bloom(_sample(healed, 30) if not healed.is_empty() else [c.global_position + Vector3(0, 0.5, 0)])
 
 ## PILHAGEM: vinte tijolos da frente do inimigo arrancam-se e voam para os buracos do teu castelo.
+## O GANCHO lança a âncora: ela crava-se na frente do castelo inimigo, arranca-os e traz-os
+## presos; ao chegar, cada tijolo voa do braço dele para o seu buraco.
 func _plunder(c) -> void:
+	var shot = _anchors.get(c)
+	_anchors.erase(c)
+	if (shot == null or not is_instance_valid(shot)) and AnchorShot.supports(c.robot):
+		shot = AnchorShot.new()
+		shot.start(self, c.robot, 0.3)
+	if shot != null and is_instance_valid(shot):
+		# A âncora (sem amarra) voa até ao castelo; os tijolos saem como sempre.
+		var target: Vector3 = combat.enemy_castle(int(c.team)).front_point()
+		var dist: float = c.global_position.distance_to(target)
+		shot.fire(target, clampf(dist / 48.0, 0.45, 1.6), 0.2, clampf(dist / 40.0, 0.7, 1.9))
 	var enemy = combat.enemy_castle(int(c.team))
 	var own = combat.castle(int(c.team))
 	var front: Array = []
@@ -695,6 +717,73 @@ func _plunder(c) -> void:
 		var i: int = pick[k]
 		var hole: int = holes[k] if k < holes.size() else -1
 		_later(0.06 * k, func() -> void: _plunder_one(c, i, hole))
+
+## A pilhagem com a âncora do GANCHO.
+func _plunder_anchor(c, shot) -> void:
+	var enemy = combat.enemy_castle(int(c.team))
+	var target: Vector3 = enemy.front_point()
+	var dist: float = c.global_position.distance_to(target)
+	var glow: Color = SiegePowers.color("plunder")
+	var hooked := func() -> void:
+		if not is_instance_valid(c):
+			return
+		var own = combat.castle(int(c.team))
+		var front: Array = []
+		for i in enemy.count():
+			if enemy.is_alive(i):
+				front.append(i)
+		front.sort_custom(func(a, b): return enemy.positions[a].distance_squared_to(target) < enemy.positions[b].distance_squared_to(target))
+		var holes: Array = []
+		for i in own.count():
+			if not own.is_alive(i) and not _occupied(own.positions[i]):
+				holes.append(i)
+		var gate: Vector3 = own.gate
+		holes.sort_custom(func(a, b): return own.positions[a].distance_squared_to(gate) < own.positions[b].distance_squared_to(gate))
+		gfx.siege_plunder(target, own.front_point())
+		if gfx.fx != null:
+			gfx.fx.emit("glow", target, Vector3.ZERO, Color(glow, 0.9), 2.5, 0.0, 0.5)
+		audio.play_at("blast", target, -2.0)
+		var k := 0
+		for i in front.slice(0, 20):
+			var from: Vector3 = enemy.positions[i]
+			combat.strike_brick(c, enemy, i, 3, "ultimate")
+			if enemy.is_alive(i):
+				continue   # a couraça segurou-o
+			var hole: int = holes[k] if k < holes.size() else -1
+			k += 1
+			var mi := _brick_piece(enemy, from)
+			mi.set_meta("hole", hole)
+			shot.carry(mi)
+	var returned := func() -> void:
+		if not is_instance_valid(c):
+			return
+		var own = combat.castle(int(c.team))
+		var arm: Vector3 = c.global_position + Vector3(0, 1.6, 0)
+		var n := 0
+		for mi in shot.carried:
+			if mi == null or not is_instance_valid(mi):
+				continue
+			var hole: int = int(mi.get_meta("hole", -1))
+			var to: Vector3 = own.positions[hole] if hole >= 0 else c.global_position + Vector3(0, 1.6, 0)
+			var from: Vector3 = arm + Vector3(_rng.randf_range(-0.6, 0.6), _rng.randf_range(0.0, 0.8), _rng.randf_range(-0.6, 0.6))
+			mi.queue_free()
+			_later(0.04 * n, func() -> void: _fly_brick(enemy, from, to, func() -> void: _plunder_land(c, hole, to)))
+			n += 1
+	shot.fire(target, clampf(dist / 48.0, 0.45, 1.6), 0.3, clampf(dist / 40.0, 0.7, 1.9), hooked, returned)
+
+## Um tijolo solto (para ir preso à âncora), no sítio `at`, a rodar devagar.
+func _brick_piece(field, at: Vector3) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = field.brick_mesh
+	mi.material_override = field.brick_material
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	var size: Vector3 = (field.brick_mesh as Mesh).get_aabb().size
+	var fill: Vector3 = Config.BRICK_SIZE * 0.97
+	mi.scale = Vector3(fill.x / size.x, fill.y / size.y, fill.z / size.z)
+	mi.global_position = at
+	mi.rotation = Vector3(_rng.randf_range(-0.6, 0.6), _rng.randf_range(-PI, PI), _rng.randf_range(-0.6, 0.6))
+	return mi
 
 func _plunder_one(c, i: int, hole: int) -> void:
 	var enemy = combat.enemy_castle(int(c.team))
@@ -820,9 +909,25 @@ func _hook(c, t: Dictionary) -> bool:
 	if not bool(r.hit):
 		notice.emit(c, "Nada a que agarrar (aponta a uma parede ou a uma torre)")
 		return false
-	var to: Vector3 = (r.pos as Vector3) + (r.normal as Vector3) * 0.9
 	var color: Color = SiegePowers.color("gancho")
 	var from: Vector3 = c.muzzle_position()
+	var foe = r.get("robot")
+	if foe != null and is_instance_valid(foe) and int(foe.team) != int(c.team) and bool(foe.alive):
+		# Apontado a um inimigo: o gancho agarra-o e puxa-o até à tua frente; vem imobilizado.
+		var flat := Vector3(foe.global_position.x - c.global_position.x, 0.0, foe.global_position.z - c.global_position.z)
+		var stop: Vector3 = c.global_position + flat.normalized() * minf(2.6, flat.length())
+		stop.y = c.global_position.y + 0.2
+		foe.stun(HOOK_TIME + 0.6)
+		foe.pull_to(stop, HOOK_TIME)
+		var grab := {"t": 0.0, "end": HOOK_TIME}
+		grab["step"] = func(_j: Dictionary, _dt: float) -> void:
+			if is_instance_valid(c) and is_instance_valid(foe) and bool(c.alive):
+				combat.tracer(c.muzzle_position(), foe.global_position + Vector3(0, 1.1, 0), color, 0.025, 0.05)
+		_jobs.append(grab)
+		combat.tracer(from, foe.global_position + Vector3(0, 1.1, 0), color, 0.03, 0.18)
+		_sound(c, "ability_sniper")
+		return true
+	var to: Vector3 = (r.pos as Vector3) + (r.normal as Vector3) * 0.9
 	combat.tracer(from, r.pos, color, 0.03, 0.18)
 	var job := {"t": 0.0, "end": HOOK_TIME}
 	job["step"] = func(_j: Dictionary, _dt: float) -> void:

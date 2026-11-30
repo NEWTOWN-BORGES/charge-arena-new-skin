@@ -111,7 +111,8 @@ var _brick_sound := 0
 # resolução 3D a ajustar-se sozinha para manter a fluidez. Repõe-se ao sair do modo.
 var weak_device := false
 var net = null                       # PvP na rede local (siege_net.gd), quando há
-@export var training := false        # SALA DE TREINO (APK de teste): o BIT contra um bot, no hangar
+@export var training := false        # SALA DE TREINO (APK de teste): um robô contra um bot, no hangar
+@export var training_skin := 0        # o robô da sala de treino (0 = BIT, 9 = GANCHO)
 @export var spectator := false       # MODO ESPECTADOR: seis bots jogam 3 contra 3 e tu só vês
 var spectate = null                  # a câmara e os botões do espectador (siege_spectator.gd)
 var _net_started := false
@@ -146,7 +147,7 @@ func _ready() -> void:
 		map_id = "treino"
 		team_size = 1
 		open_shop_at_start = false
-		_start(0, [])   # o BIT
+		_start(training_skin, [])
 		return
 	var skins := Skins.new()
 	skins.load_preferences()
@@ -550,9 +551,10 @@ func watch_field(field) -> void:
 ## Os abanões dos efeitos do jogo chegam à câmara de quem joga.
 func _process(dt: float) -> void:
 	_adapt_resolution(dt)
-	if free_mode and player != null and player.kit != null:
-		# Para testar: moeda à vontade e a ultimate sempre carregada.
-		player.kit.coins = maxi(int(player.kit.coins), 99999)
+	if (free_mode or training) and player != null and player.kit != null:
+		# Para testar: a ultimate sempre carregada (no MODO LIVRE, também moeda à vontade).
+		if free_mode:
+			player.kit.coins = maxi(int(player.kit.coins), 99999)
 		player.kit.ult_charge = SiegePowers.ULTIMATE_FULL
 		player.kit.ult_wait = 0.0
 	if player != null and loading == null and winner < 0 and score != null and not free_mode and (net == null or not net.is_client()):

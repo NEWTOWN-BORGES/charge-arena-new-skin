@@ -29,6 +29,7 @@ const ArenaLife = preload("res://scripts/presentation/arena_life.gd")
 const Fx = preload("res://scripts/presentation/fx.gd")
 const ORB = preload("res://shaders/fx_orb.gdshader")
 const CombatFinish = preload("res://scripts/presentation/combat_finish.gd")
+const AnchorShot = preload("res://scripts/presentation/anchor_shot.gd")
 const ArenaFinish = preload("res://scripts/presentation/arena_finish.gd")
 const ArtStyle = preload("res://scripts/presentation/art_style.gd")
 const GRASS = preload("res://shaders/grass_painted.gdshader")
@@ -2000,7 +2001,10 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 			var knee: Node3D = leg.get_node_or_null("Knee")
 			if knee != null:
 				knee.rotation.x = -(lift * 1.05 + 0.18 + plant * 0.1) * run - (0.12 * plant) * still
-			Robots.level_foot(body, leg)
+			# The foot peels off: the heel rises and the toes bend as it lifts (toes-down while it
+			# rises, flattening as it comes down), and stays flat on the ground when planted.
+			var rising: float = 1.0 if cos(own) > 0.0 else 0.45
+			Robots.pose_foot(body, leg, -0.75 * lift * rising * run, 0.8 * lift * rising * run)
 		# The head keeps its eyes on the field (against the twist), looks the way it runs and
 		# wobbles when stunned.
 		var head: Node3D = body.get_node_or_null("Head")
@@ -2070,6 +2074,8 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 		body.rotation.x += -recoil * 0.05
 		gun.get_node("Flash").scale = Vector3.ONE * maxf(0.001, 0.42 * (1.0 - age / feel.get_value("muzzle_flash_duration")))
 		emote(team, rules, body, legs, head, arm, gun)
+		# The transforming arms (BIT's hand-to-cannon, GANCHO's cannon-to-anchor) take their pose.
+		Robots.pose_rig(body, float(body.get_meta("deploy", 1.0)))
 		Robots.carry_gun(body)
 		if pilot < 2:
 			goals[team].material_override.set_shader_parameter("unlocked", 1.0 if rules.brick_count(team) == 0 else 0.0)
@@ -3774,6 +3780,36 @@ func plating_flash(team: int) -> void:
 	var sheet = torus(self, Vector3(middle.x, 0.45, middle.y), 1.0, 0.08, Color(pale, 0.9), true)
 	effects.append({"node": sheet, "v": Vector3.ZERO, "ttl": 0.7, "life": 0.7, "gravity": false, "base": Vector3.ONE * 7.0, "grow": true, "tint": color})
 	flash(Vector3(middle.x, 1.2, middle.y), color, 5.0, 0.6, 13.0)
+
+## PILHAGEM do GANCHO: enquanto as paredes trocam de lado, o braço-canhão faz-se âncora e lança-a
+## presa à amarra à parede do outro lado; o molinete recolhe-a e o braço é canhão outra vez. Os outros
+## robôs que usem a Pilhagem ficam com o efeito de sempre.
+func plunder_anchor(rules, team: int, pilot: int) -> void:
+	if pilot < 0 or pilot >= units.size() or rules == null:
+		return
+	var body: Node3D = (units[pilot] as Node3D).get_node_or_null("Body")
+	if not AnchorShot.supports(body):
+		return
+	var far := Vector3.ZERO
+	var count := 0
+	for brick in rules.bricks:
+		if int(brick.team) != team:
+			var home: Vector2 = brick.get("home", brick.p)
+			far += Vector3(home.x, 0.0, home.y)
+			count += 1
+	if count == 0:
+		return
+	far /= count
+	far.y = 0.45
+	var color = Rules.power_color("plunder")
+	var shot = AnchorShot.new()
+	shot.chain = true
+	shot.start(self, body, 0.3)
+	shot.fire(far, 0.35, 0.05, 0.45,
+		func() -> void:
+			flash(far + Vector3(0, 0.3, 0), color, 4.0, 0.4, 9.0)
+			burst(Vector2(far.x, far.z), color, true)
+			shake(0.35))
 
 func plunder_land(team: int) -> void:
 	# The two walls touch down on the far side: one thump per brick, and a flash across the

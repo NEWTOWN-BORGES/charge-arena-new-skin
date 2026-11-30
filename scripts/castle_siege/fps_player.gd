@@ -502,7 +502,7 @@ func heal(amount: float) -> void:
 ## A vida máxima (com as cartas de BLINDAGEM).
 ## O BIT tem um ecrã a sério na cara: mostra emoções (riso, estrelas, KO, foco…), não só olhos.
 func screen_face() -> bool:
-	return robot != null and robot.has_meta("rig")
+	return robot != null and bool(robot.get_meta("screen_face", false))
 
 ## Mostra uma emoção no ecrã durante `seconds` (os outros robôs ficam com as caras de sempre).
 func emote(mood: int, seconds: float) -> void:
@@ -923,7 +923,7 @@ func _process(dt: float) -> void:
 	_kick = _kick.lerp(Vector2.ZERO, minf(dt * 11.0, 1.0))
 	_fov_punch = move_toward(_fov_punch, 0.0, dt * 16.0)
 	gait.ads = ads
-	if robot != null and robot.has_meta("rig"):
+	if robot != null and robot.has_meta("rig") and (robot.get_meta("rig_tracks", []) as Array).has("deploy"):
 		_update_deploy(dt)
 	respawn_flash = move_toward(respawn_flash, 0.0, dt * 1.8)
 	bubble_t = maxf(bubble_t - dt, 0.0)
@@ -1088,9 +1088,16 @@ func _update_deploy(dt: float) -> void:
 	deploy = move_toward(deploy, target, dt * rate)
 	robot.set_meta("deploy", deploy)
 
-## Pode disparar? Com o braço que se transforma, só com o canhão pronto.
+## Pode disparar? Com o braço que se transforma, só com o canhão pronto: o do BIT a sair da mão,
+## o do GANCHO enquanto não for âncora (na PILHAGEM).
 func ready_to_fire() -> bool:
-	return robot == null or not robot.has_meta("rig") or deploy >= 0.95
+	if robot == null or not robot.has_meta("rig"):
+		return true
+	if bool(robot.get_meta("anchor_busy", false)):
+		return false
+	if (robot.get_meta("rig_tracks", []) as Array).has("deploy"):
+		return deploy >= 0.95
+	return true
 
 func _animate_viewmodel(dt: float, phase: float, run_k: float, busy: float) -> void:
 	if _vm_pivot == null:
@@ -1120,11 +1127,11 @@ func _animate_viewmodel(dt: float, phase: float, run_k: float, busy: float) -> v
 		# O braço que se transforma: as mesmas peças e a mesma hora que o robô.
 		var t: float = float(robot.get_meta("deploy", 1.0))
 		Robots.pose_rig(robot, t, _vm_rig)
-		var oq: Array = Robots.sample_rig(_vm_fore.get_meta("rig_keys"), t)
+		var oq: Array = Robots.sample_rig(_vm_fore.get_meta("rig_keys"), Robots.track_t(robot, _vm_fore))
 		_vm_fore.transform = Transform3D(Basis(oq[1]), _vm_elbow + oq[0])
 		var gun: Node3D = robot.get_node_or_null("Gun")
 		if gun != null and _vm_gun != null:
-			var go: Array = Robots.sample_rig(gun.get_meta("rig_keys"), t)
+			var go: Array = Robots.sample_rig(gun.get_meta("rig_keys"), Robots.track_t(robot, gun))
 			var back := Transform3D(Basis.IDENTITY, -(gun.get_meta("rig_axis") as Vector3) * float(gait.kick))
 			_vm_gun.transform = _vm_fore.transform * Transform3D(Basis(go[1]), (gun.get_meta("rig_rest") as Vector3) + go[0]) * back
 

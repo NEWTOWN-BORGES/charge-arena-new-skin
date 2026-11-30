@@ -21,6 +21,9 @@ const ROSTER = preload("res://art/robots/roster.json")
 const KNEES = preload("res://art/robots/knees.json")
 # Where a leg with an ankle joint (BIT) bends at the ankle, in leg space (robot_kit.py writes it).
 const ANKLES = preload("res://art/robots/ankles.json")
+# Where the toes of a jointed foot hinge, [y, z] in leg space (robot_kit.py writes it): they bend
+# back on it while the heel lifts, so the foot peels off the ground (BIT, GANCHO).
+const TOES = preload("res://art/robots/toes.json")
 # Robots whose arm transforms (BIT: the right hand turns into the cannon, Transformers style):
 # each moving piece's node, parent, pivot and keys (robot_kit.py / bit_arms.py write it).
 const RIGS = preload("res://art/robots/rigs.json")
@@ -106,6 +109,42 @@ static func level_foot(body: Node3D, leg: Node3D, toe: float = 0.0) -> void:
 	var foot: Node3D = knee.get_node_or_null("Ankle")
 	if foot != null:
 		foot.rotation.x = -(body.rotation.x + leg.rotation.x + knee.rotation.x) - toe
+
+## Ankle and toes of a jointed foot: `pitch` tips the foot away from flat on the ground (+ the
+## toes up, - the heel up) against the body's, hip's and knee's pitch; the toes bend back by
+## `bend` on their hinge (so they stay on the ground while the heel lifts).
+static func pose_foot(body: Node3D, leg: Node3D, pitch: float, bend: float = 0.0) -> void:
+	var knee: Node3D = leg.get_node_or_null("Knee")
+	if knee == null:
+		return
+	var foot: Node3D = knee.get_node_or_null("Ankle")
+	if foot == null:
+		return
+	foot.rotation.x = -(body.rotation.x + leg.rotation.x + knee.rotation.x) + pitch
+	var toe: Node3D = foot.get_node_or_null("Toe")
+	if toe != null:
+		toe.rotation.x = bend
+
+## The foot through one stride, as [pitch, toe bend] for pose_foot. `own` is the leg's phase:
+## sin > 0 with the leg in front, cos > 0 with the foot in the air. On the ground the heel lands
+## with the toes up, the foot goes flat, then the heel peels off behind while the toes stay down
+## and bend; it leaves the ground toes-down and pointing back, the toes still bent, swings through
+## straightening them and comes up toes-first for the next heel strike.
+static func stride_foot(own: float) -> Vector2:
+	var s: float = sin(own)
+	var pitch: float
+	var bend: float
+	if cos(own) <= 0.0:
+		var strike: float = smoothstep(0.55, 1.0, s)
+		var peel: float = 1.0 - smoothstep(-1.0, -0.15, s)
+		pitch = 0.24 * strike - 0.9 * peel
+		bend = 0.9 * peel
+	else:
+		var lift: float = smoothstep(-1.0, -0.3, s)
+		var reach: float = smoothstep(0.35, 1.0, s)
+		pitch = lerpf(-0.9, -0.12, lift) * (1.0 - reach) + 0.24 * reach
+		bend = 0.9 * (1.0 - smoothstep(-1.0, 0.15, s))
+	return Vector2(pitch, bend)
 
 static func head(name: String) -> Dictionary:
 	return ROSTER.data.heads.get(name, {"top": HEAD_TOP, "center": HEAD_CENTER, "aspect": 1.45})
@@ -310,6 +349,15 @@ static func build(view, body: Node3D, skin: int, team: Color, tint: bool = false
 				ankle.position = Vector3(0, float(ANKLES.data[leg_part]) - float(KNEES.data[leg_part]), 0)
 				knee.add_child(ankle)
 				_mount(view, ankle, plan.key + ":" + leg_part + "_foot", [[leg_part + "_foot", Transform3D.IDENTITY]], paint)
+				if TOES.data.has(leg_part) and not part(leg_part + "_toe").is_empty():
+					# The toes on their hinge (LegL/Knee/Ankle/Toe): they stay down while the heel
+					# rises at the end of a step (pose_foot).
+					var toe = Node3D.new()
+					toe.name = "Toe"
+					var hinge: Array = TOES.data[leg_part]
+					toe.position = Vector3(0, float(hinge[0]) - float(ANKLES.data[leg_part]), float(hinge[1]))
+					ankle.add_child(toe)
+					_mount(view, toe, plan.key + ":" + leg_part + "_toe", [[leg_part + "_toe", Transform3D.IDENTITY]], paint)
 		else:
 			_mount(view, leg, plan.key + ":" + leg_part, [[leg_part, Transform3D.IDENTITY]], paint)
 	var gun = Node3D.new()
@@ -507,11 +555,16 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 	var holders := {"Arm": arms, "Gun": gun}
 	var pivots := {"Arm": arms.position, "Gun": Vector3.ZERO}
 	var order: Array = []
+	# Each piece follows a track: "deploy" (BIT: hand to cannon, rests as the cannon) or "anchor"
+	# (GANCHO: cannon to anchor, rests as the cannon); the body keeps each track's value.
+	var rest_track := String(rig.get("track", "deploy"))
+	body.set_meta("rig_tracks", [rest_track])
 	for entry in rig.nodes:
 		var e: Dictionary = entry
 		var pivot: Vector3 = _vector(e.pivot, Vector3.ZERO)
 		var parent_name := String(e.parent)
 		if String(e.name) == "Gun":
+			gun.set_meta("rig_track", String(e.get("track", "deploy")))
 			for node in placed_gun:
 				node.position += shoulder - pivot
 			var flash: Node3D = gun.get_node_or_null("Flash")
@@ -534,13 +587,31 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 			mesh.position -= pivot
 		node.set_meta("rig_rest", node.position)
 		node.set_meta("rig_keys", e.keys)
+		node.set_meta("rig_track", String(e.get("track", "deploy")))
 		if e.has("show"):
 			node.set_meta("rig_show", e.show)
 		holders[node.name] = node
 		pivots[node.name] = pivot
 		order.append(node)
 	body.set_meta("rig", order)
-	body.set_meta("deploy", float(rig.get("rest", 1.0)))
+	body.set_meta(rest_track, float(rig.get("rest", 1.0)))
+	body.set_meta("screen_face", bool(rig.get("screen_face", false)))
+	# The anchor arm (GANCHO): where the chain leaves the forearm (the hawse) and where it holds
+	# the anchor (its ring), as markers on those pieces; the barrel's axis and its reach.
+	if rig.has("hawse") and holders.has(String(rig.get("hawse_node", ""))) and holders.has(String(rig.get("ring_node", ""))):
+		var hawse := Node3D.new()
+		hawse.name = "Hawse"
+		var on: Node3D = holders[String(rig.hawse_node)]
+		on.add_child(hawse)
+		hawse.position = _vector(rig.hawse, Vector3.ZERO) - pivots[String(rig.hawse_node)]
+		var ring := Node3D.new()
+		ring.name = "Ring"
+		var holder: Node3D = holders[String(rig.ring_node)]
+		holder.add_child(ring)
+		ring.position = _vector(rig.ring, Vector3.ZERO) - pivots[String(rig.ring_node)]
+		body.set_meta("rig_hawse", String(body.get_path_to(hawse)))
+		body.set_meta("rig_axis_local", _vector(rig.get("barrel_dir", []), Vector3(0, 0, -1)))
+		body.set_meta("rig_crown", float(rig.get("crown", 0.35)))
 	pose_rig(body, float(rig.get("rest", 1.0)))
 
 ## Poses a transforming arm at `t` (0 = hand, 1 = cannon): every piece to its keyed offset and
@@ -552,11 +623,20 @@ static func pose_rig(body: Node3D, t: float, nodes = null) -> void:
 	var order = nodes if nodes != null else body.get_meta("rig")
 	for node in order:
 		var n: Node3D = node
-		var oq: Array = sample_rig(n.get_meta("rig_keys"), t)
+		# `t` is the hand-to-cannon track (BIT); a piece on another track (GANCHO's anchor) reads
+		# its own value from the body.
+		var track := String(n.get_meta("rig_track", "deploy"))
+		var at: float = t if track == "deploy" else float(body.get_meta(track, 0.0))
+		var oq: Array = sample_rig(n.get_meta("rig_keys"), at)
 		n.transform = Transform3D(Basis(oq[1]), (n.get_meta("rig_rest") as Vector3) + oq[0])
 		if n.has_meta("rig_show"):
 			var show: Array = n.get_meta("rig_show")
-			n.visible = t >= float(show[0]) and t < float(show[1])
+			n.visible = at >= float(show[0]) and at < float(show[1])
+
+## Where a rig piece (or the barrel) is on its track: the body keeps one value per track.
+static func track_t(body: Node3D, node: Node) -> float:
+	var track := String(node.get_meta("rig_track", "deploy"))
+	return float(body.get_meta(track, 1.0 if track == "deploy" else 0.0))
 
 ## [offset, rotation] of a rig piece at `t`: eased between its keys ([t, [x, y, z], [qx, qy, qz, qw]]).
 static func sample_rig(keys: Array, t: float) -> Array:
@@ -619,7 +699,8 @@ static func carry_gun(body: Node3D) -> void:
 		# and recoils along itself.
 		var piece: Node3D = body.get_node_or_null(String(gun.get_meta("rig_parent")))
 		if piece != null:
-			var oq: Array = sample_rig(gun.get_meta("rig_keys"), float(body.get_meta("deploy", 1.0)))
+			var track := String(gun.get_meta("rig_track", "deploy"))
+			var oq: Array = sample_rig(gun.get_meta("rig_keys"), float(body.get_meta(track, 1.0 if track == "deploy" else 0.0)))
 			var kick := Transform3D(Basis.IDENTITY, -(gun.get_meta("rig_axis") as Vector3) * float(gun.get_meta("kick", 0.0)))
 			gun.transform = arms.transform * piece.transform * Transform3D(Basis(oq[1]), (gun.get_meta("rig_rest") as Vector3) + oq[0]) * kick
 			return

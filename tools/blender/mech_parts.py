@@ -17,6 +17,7 @@ from mech_kit import (at, axis_frame, bearing, bolts, boot, cable, capsule, char
 # Altura do joelho da última perna construída (o kit parte as pernas em coxa e canela aí).
 LAST_KNEE = None
 LAST_ANKLE = None   # altura do tornozelo da última perna (só as que têm pé articulado)
+LAST_TOE = None     # (y, z) da charneira dos dedos da última perna (só as que têm dedos articulados)
 
 
 def T(x, y, z):

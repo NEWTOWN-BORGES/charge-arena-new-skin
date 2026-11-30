@@ -211,10 +211,12 @@ func update(dt: float, local_velocity: Vector3, grounded: bool, crouch: float, s
 	rot.z += _hit.x * 0.35
 	body.position = Vector3(0.0, y * body.scale.y, z)
 	body.rotation = rot
-	# Tornozelos: o pé rola como numa passada a sério. Assenta pelo calcanhar (a ponta ainda
-	# levantada), fica plano no apoio, levanta o calcanhar e descola pela ponta; no ar vem com a
-	# ponta para cima (para não tropeçar) até voltar a assentar. Parado fica plano; a saltar
-	# aponta a ponta para baixo; na cambalhota vai com a canela.
+	# Tornozelos e dedos: o pé rola como numa passada a sério. Assenta pelo calcanhar (a ponta
+	# ainda levantada), fica plano no apoio, e atrás levanta o calcanhar enquanto os dedos dobram
+	# e ficam no chão; descola com a ponta para baixo e a apontar para trás, os dedos ainda
+	# dobrados, e no ar endireita-os e vem com a ponta para cima até voltar a assentar
+	# (Robots.stride_foot). Parado fica plano; a saltar aponta a ponta para baixo; na cambalhota
+	# vai com a canela.
 	for i in 2:
 		var foot: Node3D = _ankles[i]
 		if foot == null:
@@ -222,15 +224,12 @@ func update(dt: float, local_velocity: Vector3, grounded: bool, crouch: float, s
 		var leg_x: float = (_legs[i] as Node3D).rotation.x
 		var level: float = -(rot.x + leg_x + (_knees[i] as Node3D).rotation.x)
 		var own: float = phase + (PI if i == 1 else 0.0)
-		var s: float = sin(own)
-		var roll_foot: float
-		if cos(own) > 0.0:
-			roll_foot = lerpf(-0.45, 0.22, (s + 1.0) * 0.5)          # no ar: da ponta ao calcanhar
-		else:
-			roll_foot = 0.22 * _ease(clampf((s - 0.6) / 0.4, 0.0, 1.0)) - 0.45 * _ease(clampf((-s - 0.35) / 0.65, 0.0, 1.0))
-		roll_foot *= walk * fwd * lerpf(1.0, 1.3, _sprint)
-		roll_foot -= 0.25 * _air
+		var step: Vector2 = Robots.stride_foot(own) * walk * clampf(fwd, 0.0, 1.0) * lerpf(1.0, 1.15, _sprint)
+		var roll_foot: float = step.x - 0.25 * _air
 		foot.rotation.x = lerpf(level + roll_foot, 0.0, _roll)
+		var toe: Node3D = foot.get_node_or_null("Toe")
+		if toe != null:
+			toe.rotation.x = step.y * (1.0 - _roll)
 
 	# Braços — seguram a arma (o cano vai no antebraço): apontam para onde a câmara olha, contra
 	# a inclinação do corpo, e balançam pouco com os passos; a correr levam a arma em baixo; no

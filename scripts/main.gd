@@ -82,6 +82,7 @@ var visual_packet_age = 0.0
 var hud_timer = 0.0
 var fps_timer = 0.0
 var pve_paused = false
+var training_arena := -1     # APK de treino: a sala do jogo original com este robô (-1 = não)
 var skins = Skins.new()
 var power_shop = PowerShop.new()
 # Bricks already paid into the shop wallet this match.
@@ -121,9 +122,13 @@ func configure_test_access(enabled: bool) -> void:
 
 func _ready() -> void:
 	if OS.has_feature("treino"):
-		# O APK de teste do BIT abre logo na sala de treino (1 contra 1).
-		_open_training.call_deferred()
-		return
+		# O APK de treino abre num menu: a sala de treino do Castle Siege (com o GANCHO ou o BIT)
+		# ou uma sala do jogo original com o GANCHO, a ultimate sempre pronta (para ver a âncora).
+		var choice: Array = await _choose_training()
+		if String(choice[0]) == "siege":
+			_open_training(int(choice[1]))
+			return
+		training_arena = int(choice[1])
 	# Statistics and error reports, with the player's consent (nothing before it).
 	analytics = Analytics.install(self)
 	# The saved language, or the phone's on first launch (Portuguese in automated runs).
@@ -284,6 +289,8 @@ func _ready() -> void:
 			start_pvp_ai()
 		if arg.begins_with("--capture="):
 			capture_preview(arg.trim_prefix("--capture="))
+	if training_arena >= 0:
+		_start_training_arena.call_deferred()
 
 func use_loadouts(boss_kit: Array, boss_skin: int = 0, rival_ultimate: String = "") -> void:
 	# Two bought powers plus the ultimate that comes with each pilot's skin. The local
@@ -1707,6 +1714,9 @@ func play_events() -> void:
 			release_focus = feel.get_value("ultimate_duck_seconds")
 			arena.shake_level(GameFeel.Level.ULTIMATE)
 			arena.ultimate_accent(event.p, String(event.get("id", "")), ArenaView.CombatFinish.event_pilot(arena, event, rules))
+			if String(event.get("id", "")) == "plunder":
+				# The GANCHO's anchor goes out on its chain to hook the far wall.
+				arena.plunder_anchor(rules, int(event.team), ArenaView.CombatFinish.event_pilot(arena, event, rules))
 			if int(event.team) == local_team:
 				haptic(48 if String(event.get("id", "")) in ["meteors", "sun_ray", "sun_beam", "singularity"] else 30, 0.55)
 			# A hard-mode skin's ultimate sounds deeper and heavier than its boss's.
@@ -2115,6 +2125,8 @@ func idle_frame_rate() -> void:
 var force_tutorials = false
 
 func tutorials_allowed() -> bool:
+	if OS.has_feature("treino"):
+		return false
 	return force_tutorials or DisplayServer.get_name() != "headless"
 
 func maybe_privacy_prompt() -> void:
@@ -2395,10 +2407,61 @@ func restore_skin_music() -> void:
 		skin_music_return = ""
 
 ## A SALA DE TREINO do APK de teste: o Castle Siege no hangar, o BIT contra um bot.
-func _open_training() -> void:
+signal training_chosen(choice: Array)
+
+## O menu do APK de treino: que sala e com que robô.
+func _choose_training() -> Array:
+	var layer := CanvasLayer.new()
+	layer.layer = 60
+	add_child(layer)
+	var bg := ColorRect.new()
+	bg.color = Color(0.04, 0.05, 0.09)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(bg)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(center)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 22)
+	center.add_child(box)
+	var title := Label.new()
+	title.text = "SALA DE TREINO"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 54)
+	box.add_child(title)
+	for item in [["CASTLE SIEGE · GANCHO", "siege", 9], ["CASTLE SIEGE · BIT", "siege", 0], ["JOGO ORIGINAL · GANCHO", "arena", 9]]:
+		var b := Button.new()
+		b.text = String(item[0])
+		b.custom_minimum_size = Vector2(620, 112)
+		b.add_theme_font_size_override("font_size", 36)
+		b.pressed.connect(func() -> void: training_chosen.emit([item[1], item[2]]))
+		box.add_child(b)
+	var choice: Array = await training_chosen
+	layer.queue_free()
+	return choice
+
+## A sala do jogo original do APK de treino: uma partida rápida com o robô escolhido, com a
+## ultimate sempre pronta.
+func _start_training_arena() -> void:
+	skins.unlock_all = true
+	skins.selected = training_arena
+	start_pve()
+	var refill := Timer.new()
+	refill.wait_time = 0.5
+	refill.autostart = true
+	add_child(refill)
+	refill.timeout.connect(func() -> void:
+		if mode != "pve" or rules == null or rules.powers.size() <= local_team:
+			return
+		var cost = rules.power_charge_cost(local_team, 2)
+		if cost > 0 and float(rules.powers[local_team].plunder_time) <= 0.0:
+			rules.powers[local_team].charge[2] = maxf(float(rules.powers[local_team].charge[2]), float(cost)))
+
+func _open_training(skin: int = 0) -> void:
 	var cs = load("res://scenes/castle_siege/castle_siege.tscn").instantiate()
 	cs.intro = false
 	cs.training = true
+	cs.training_skin = skin
 	get_tree().root.add_child(cs)
 	get_tree().current_scene = cs
 	queue_free()

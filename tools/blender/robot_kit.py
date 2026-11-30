@@ -80,6 +80,11 @@ class Part:
     def __init__(self, name):
         self.name = name
         self.meshes = {}
+        # Numa perna: "_thigh", "_shin" ou "_foot" manda a geometria que se junta a seguir, inteira,
+        # para essa parte da perna (o corte no joelho e no tornozelo não lhe toca): o canhão da bota
+        # que sobe por cima do joelho vai com a canela, sem se partir ao meio.
+        self.zone = None
+        self.zoned = {}
 
     def add(self, role, bm, matrix):
         m = CONVERT @ matrix
@@ -89,7 +94,10 @@ class Part:
             bmesh.ops.reverse_faces(bm, faces=bm.faces)
         for f in bm.faces:
             f.smooth = True
-        target = self.meshes.setdefault(role, bpy.data.meshes.new(f"{self.name}__{role}"))
+        if self.zone:
+            target = self.zoned.setdefault((role, self.zone), bpy.data.meshes.new(f"{self.name}__{role}{self.zone}"))
+        else:
+            target = self.meshes.setdefault(role, bpy.data.meshes.new(f"{self.name}__{role}"))
         acc = bmesh.new()
         acc.from_mesh(target)
         tmp = bpy.data.meshes.new("tmp")
@@ -1322,11 +1330,14 @@ def build_kit():
         p = Part(name)
         mech_parts.LAST_KNEE = None
         mech_parts.LAST_ANKLE = None
+        mech_parts.LAST_TOE = None
         fn(p)
         if mech_parts.LAST_KNEE is not None:
             KNEES[name] = float(mech_parts.LAST_KNEE)
         if mech_parts.LAST_ANKLE is not None:
             ANKLES[name] = float(mech_parts.LAST_ANKLE)
+        if mech_parts.LAST_TOE is not None:
+            TOES[name] = [round(float(c), 4) for c in mech_parts.LAST_TOE]
         root = bpy.data.objects.new(name, None)
         bpy.context.collection.objects.link(root)
         objects[name] = root
@@ -1340,6 +1351,15 @@ def build_kit():
             obj = bpy.data.objects.new(f"{name}__{role}", me)
             bpy.context.collection.objects.link(obj)
             obj.parent = root
+        for (role, zone), me in p.zoned.items():
+            for poly in me.polygons:
+                poly.use_smooth = True
+            me.set_sharp_from_angle(angle=math.radians(40))
+            me.materials.append(bpy.data.materials[role])
+            obj = bpy.data.objects.new(f"{name}__{role}{zone}", me)
+            obj["zone"] = zone
+            bpy.context.collection.objects.link(obj)
+            obj.parent = root
     split_legs(objects)
     return objects
 
@@ -1349,6 +1369,9 @@ KNEES = {}
 KNEE_DEFAULT = -0.24
 # Altura do tornozelo das pernas com pé articulado (hoje a do BIT); o kit corta-as também aí.
 ANKLES = {}
+# A charneira dos dedos dos pés articulados: (y, z) no espaço da perna. O pé corta-se aí num
+# plano de frente; os dedos (`<perna>_toe`, pivô na charneira) dobram quando o calcanhar sobe.
+TOES = {}
 LEG_NAME = re.compile(r"_leg(_[lr])?$")
 
 
@@ -1357,7 +1380,9 @@ def split_legs(objects):
     (`<perna>_shin`, abaixo, pivô no joelho), cortadas no plano do joelho: o jogo dobra o joelho
     enquanto o robô anda. As pernas com tornozelo (ANKLES) cortam-se também aí: a canela fica
     entre o joelho e o tornozelo e o pé (`<perna>_foot`, pivô no tornozelo) fica à parte, para
-    o jogo o manter assente no chão. A perna inteira fica como estava."""
+    o jogo o manter assente no chão. Com dedos (TOES), o pé corta-se ainda na charneira dos
+    dedos (`<perna>_toe`, pivô na charneira), que dobram quando o calcanhar levanta. As peças
+    com zona (Part.zone) vão inteiras para a sua parte. A perna inteira fica como estava."""
     roster = json.loads(ROSTER.read_text())
     used = {c["parts"]["legs"] for c in roster["cast"] if "parts" in c}
     used |= {f["legs"] for f in roster["station"]["families"]}
@@ -1370,26 +1395,39 @@ def split_legs(objects):
         knee = KNEES.get(name, KNEES.get(base, KNEE_DEFAULT))
         KNEES[name] = knee
         ankle = ANKLES.get(name)
-        # (sufixo, corta abaixo de, corta acima de, pivô): z do Blender = y do Godot.
-        pieces = [("_thigh", knee, None, 0.0), ("_shin", ankle, knee, knee)]
+        toe = TOES.get(name)
+        # (sufixo, corta abaixo de, corta acima de, frente: +1 só à frente da charneira dos dedos,
+        # -1 só atrás, pivô (y, z) do Godot). z do Blender = y do Godot; y do Blender = -z.
+        pieces = [("_thigh", knee, None, 0, (0.0, 0.0)), ("_shin", ankle, knee, 0, (knee, 0.0))]
         if ankle is not None:
-            pieces.append(("_foot", None, ankle, ankle))
-        for suffix, lo, hi, pivot in pieces:
+            pieces.append(("_foot", None, ankle, -1 if toe else 0, (ankle, 0.0)))
+            if toe:
+                pieces.append(("_toe", None, ankle, 1, (toe[0], toe[1])))
+        for suffix, lo, hi, front, pivot in pieces:
             root = bpy.data.objects.new(name + suffix, None)
             bpy.context.collection.objects.link(root)
             objects[name + suffix] = root
             for child in objects[name].children:
+                zone = child.get("zone")
+                if zone is not None and zone != suffix:
+                    continue
                 bm = bmesh.new()
                 bm.from_mesh(child.data)
-                if lo is not None:
+                if lo is not None and zone is None:
                     geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
                     bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, lo), plane_no=(0, 0, 1), clear_inner=True)
-                if hi is not None:
+                if hi is not None and zone is None:
                     geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
                     bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, hi), plane_no=(0, 0, 1), clear_outer=True)
-                if pivot:
+                if front and zone is None:
+                    # A charneira dos dedos: à frente dela (z do Godot menor) é dedo, atrás é pé.
+                    geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
+                    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, -toe[1], 0), plane_no=(0, 1, 0),
+                                           clear_inner=front > 0, clear_outer=front < 0)
+                if pivot[0] or pivot[1]:
                     for v in bm.verts:
-                        v.co.z -= pivot
+                        v.co.z -= pivot[0]
+                        v.co.y += pivot[1]
                 if not bm.faces:
                     bm.free()
                     continue
@@ -1418,7 +1456,10 @@ def export():
     # Junta-se ao que lá está: os joelhos das pernas de outros scripts (heroic_*.py,
     # eclipse_mech.py…) também vivem nestes ficheiros.
     import bit_arms
-    for file_name, table in (("knees.json", KNEES), ("ankles.json", ANKLES), ("rigs.json", bit_arms.RIG)):
+    import gancho_pirate
+    rigs = dict(bit_arms.RIG)
+    rigs.update(gancho_pirate.RIG)
+    for file_name, table in (("knees.json", KNEES), ("ankles.json", ANKLES), ("toes.json", TOES), ("rigs.json", rigs)):
         path = OUTPUT.parent / file_name
         merged = json.loads(path.read_text()) if path.exists() else {}
         merged.update(table)

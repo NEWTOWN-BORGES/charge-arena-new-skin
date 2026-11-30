@@ -850,6 +850,8 @@ def bit_leg(p, out):
     import mech_parts
     mech_parts.LAST_KNEE = KNEE_Y
     mech_parts.LAST_ANKLE = ANKLE_Y
+    # A charneira do dedo (o tubo de metal por cima da sola): o dedo dobra aí ao descolar.
+    mech_parts.LAST_TOE = (-BIT["hip"].y + 0.032, -0.17)
     ground = -BIT["hip"].y
     knee = Vector((0, KNEE_Y, 0))
     ankle = Vector((0, ANKLE_Y, 0))
@@ -1066,3 +1068,7 @@ def define_parts():
     # (substitui "bit2_arm" e "bit2_gun"; os pivôs vão para art/robots/rigs.json).
     import bit_arms
     bit_arms.define(part)
+    # GANCHO v3: o corsário refeito como um navio que anda (pernas, tronco, braços que se
+    # transformam no canhão de bordo e na âncora); substitui as peças do v2 com os mesmos nomes.
+    import gancho_pirate
+    gancho_pirate.define(part)
