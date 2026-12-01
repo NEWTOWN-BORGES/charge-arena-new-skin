@@ -76,6 +76,15 @@ func _score(r) -> float:
 	var foe = game.castles.get(1 - int(r.team))
 	if foe != null and p.distance_to(foe.center) < 28.0:
 		s += 1.5
+	# SOBRECARGA: quem leva a Carga, quem está perto dela e quem luta no anel de um núcleo ligado.
+	var ov = game.get("overload")
+	if ov != null:
+		if ov.carrier == r:
+			s += 6.0
+		elif p.distance_to(ov.at) < 14.0:
+			s += 2.0
+		if int(ov.plugged) >= 0 and ov.in_ring(r, int(ov.plugged)):
+			s += 3.0
 	if r == target:
 		s += 0.8
 	return s
@@ -116,7 +125,10 @@ func _process(dt: float) -> void:
 			follow(k if k != null and is_instance_valid(k) and bool(k.alive) else _best())
 	else:
 		_dead_t = 0.0
-		if auto and _hold > 7.0 and _check_t <= 0.0:
+		var ov = game.get("overload")
+		if auto and ov != null and ov.carrier != null and is_instance_valid(ov.carrier) and ov.carrier != target and _hold > 1.5:
+			follow(ov.carrier)   # na SOBRECARGA, a câmara vai atrás de quem apanha a Carga
+		elif auto and _hold > 7.0 and _check_t <= 0.0:
 			_check_t = 1.5
 			var b = _best()
 			if b != target and _score(b) > _score(target) + 1.0:

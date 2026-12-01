@@ -58,6 +58,10 @@ func run() -> void:
 		_end()
 		return
 	cs.controls.feed = false
+	# Os bots do anfitrião ficam parados: aqui só interessa a rede (na SOBRECARGA, os que guardam
+	# o núcleo azul abatiam o P2 enquanto ele dispara contra o castelo e lança a abilidade).
+	for b in cs.bots:
+		b.active = false
 	var start_pos: Vector3 = p2.global_position
 	var coins0: int = int(p2.kit.coins)
 	var blue = cs.castles[Config.TEAM_BLUE]
@@ -71,7 +75,11 @@ func run() -> void:
 		lost += Config.BRICK_LIVES - int(blue.lives[i])
 	check(lost > 0, "os tiros do P2 partem tijolos azuis no anfitrião (%d níveis)" % lost)
 	check(int(p2.kit.coins) > coins0, "o P2 ganha moeda no anfitrião (%d → %d)" % [coins0, int(p2.kit.coins)])
-	await secs(1.0)
+	# O pedido do P2 chega quando ele lá chegar (os dois telemóveis não andam ao mesmo passo).
+	var cd_t := 0.0
+	while cd_t < 5.0 and not (float(p2.kit.cooldown[0]) > 0.0 or float(p2.kit.cooldown[1]) > 0.0):
+		await secs(0.2)
+		cd_t += 0.2
 	check(float(p2.kit.cooldown[0]) > 0.0 or float(p2.kit.cooldown[1]) > 0.0, "a abilidade pedida pelo P2 foi lançada no anfitrião")
 	# O arsenal na rede: a granada do P2 sai no anfitrião, a arma comprada conta, a carta também.
 	var p2_gear := [0]
@@ -91,6 +99,16 @@ func run() -> void:
 	await secs(Config.RESPAWN_TIME + 1.5)
 	check(bool(p2.alive), "o P2 renasce no anfitrião")
 	await secs(1.0)
+	# SOBRECARGA: o anfitrião decide a Carga; o P2 recebe o estado e os acontecimentos.
+	check(cs.overload != null and not bool(cs.overload.remote), "a sala joga a SOBRECARGA (o anfitrião decide a Carga)")
+	if cs.overload != null:
+		# Fora do castelo (lá dentro a Carga não entra).
+		cs.player.teleport(cs.nav.closest(Vector3(-24.0, 0.0, 0.0)) + Vector3(0, 0.1, 0), cs.player.yaw)
+		await secs(0.2)
+		cs.overload.pick(cs.player)
+		await secs(0.8)
+		cs.overload.drop(cs.player, Vector3.UP * 2.0)
+		await secs(0.8)
 	var host_time: float = float(cs.time_left)
 	var blue_at_end: int = int(blue.alive_count)
 	cs._finish(Config.TEAM_BLUE)
@@ -127,6 +145,10 @@ func _end(host_time: float = -1.0, blue_at_end: int = -1) -> void:
 		if host_time > 0.0:
 			check(absf(float(p.get("time_left", 0.0)) - host_time) < 12.0, "o tempo do P2 é o do anfitrião (%.1f vs %.1f)" % [float(p.get("time_left", 0.0)), host_time])
 		check(int(p.get("winner", -1)) == Config.TEAM_BLUE, "o fim chega ao P2 (ganham os azuis)")
+		check(bool(p.get("overload", false)) and bool(p.get("overload_remote", false)), "no P2 a SOBRECARGA só mostra o que o anfitrião manda")
+		var evs: Array = p.get("ov_events", [])
+		check(evs.has("pick") and evs.has("drop"), "os acontecimentos da Carga chegam ao P2 (%s)" % str(evs))
+		check(bool(p.get("ov_carried_seen", false)), "o P2 vê quem leva a Carga")
 		if blue_at_end >= 0:
 			check(int(p.get("blue_bricks_end", -1)) == blue_at_end, "no fim, os dois têm os mesmos tijolos azuis de pé (%d e %d)" % [int(p.get("blue_bricks_end", -1)), blue_at_end])
 	print("FAILURES: %d" % failures)

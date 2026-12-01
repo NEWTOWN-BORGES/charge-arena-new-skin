@@ -6,10 +6,16 @@ extends Node
 ## aponta e compra abilidades na base com a moeda que ganha. No castelo inimigo parte os
 ## tijolos todos (vai atrás dos que restam, até ao último). Se houver inimigos dentro do seu
 ## castelo, volta para o defender. Morre e renasce na base.
+## Na SOBRECARGA (siege_overload.gd) joga pelo objetivo: os dois mais perto vão buscar a Carga e o
+## outro guarda o núcleo; quem a apanha leva-a ao núcleo inimigo sem parar para lutar (e passa-a a
+## um colega mais adiantado quando está apertado); os colegas escoltam-no; os da outra equipa caçam
+## quem a leva (com o GANCHO, se o tiverem); com um núcleo ligado, a equipa dele vai desligá-la e a
+## outra vai travar o anel.
 
 const SiegePowers = preload("res://scripts/castle_siege/siege_powers.gd")
+const SiegeOverload = preload("res://scripts/castle_siege/siege_overload.gd")
 
-enum { ADVANCE, FIGHT, SIEGE, DEFEND }
+enum { ADVANCE, FIGHT, SIEGE, DEFEND, CARRY, ESCORT, HUNT, FETCH, UNPLUG, PUSH, GUARD }
 
 const THINK := 0.2              # decide 5 vezes por segundo
 const SIGHT := 34.0             # vê robôs inimigos até aqui (com linha de vista)
@@ -68,6 +74,7 @@ var _t := 0.0
 var _phase := Vector4.ZERO
 var _rng := RandomNumberGenerator.new()
 var weapon_pref := ""
+var _passing = null               # SOBRECARGA: o colega a quem vai passar a Carga
 
 func setup(p_player, p_view, p_route: int, p_wants: Array) -> void:
 	player = p_player
@@ -107,8 +114,12 @@ func _physics_process(dt: float) -> void:
 	_turn(dt, move)
 	var local: Vector3 = Basis(Vector3.UP, -float(player.yaw)) * move
 	intent.move = Vector2(local.x, -local.z).limit_length(1.0)
-	intent.sprint = _aim == null and intent.move.y > 0.7
-	intent.fire_held = _aim != null and _clear and _on_target()
+	intent.sprint = (_aim == null or objective in [CARRY, FETCH, ESCORT, HUNT, UNPLUG]) and intent.move.y > 0.7
+	if bool(player.get("carrying")):
+		# Com a Carga não se dispara: o gatilho é o PASSAR (só quando a mira está no colega).
+		intent.fire_held = _passing != null and _aim != null and _on_target()
+	else:
+		intent.fire_held = _aim != null and _clear and _on_target()
 	_jump_hold = maxf(_jump_hold - dt, 0.0)
 	intent.jump_held = _jump_hold > 0.0
 
@@ -125,14 +136,25 @@ func _decide() -> void:
 		_lost += THINK
 		if _lost > 1.4 or not is_instance_valid(target) or not bool(target.alive):
 			target = null
-	if _intruder() and feet.distance_to(view.castles[team].center) < 75.0:
+	if view.get("overload") != null:
+		objective = _overload_objective()
+		var carrier = view.overload.carrier
+		if objective == HUNT and carrier != null and is_instance_valid(carrier) and _sees(carrier):
+			target = carrier
+			_lost = 0.0
+	elif _intruder() and feet.distance_to(view.castles[team].center) < 75.0:
 		objective = DEFEND
 	elif _leg >= ROUTES[route].size() or feet.distance_to(view.castles[1 - team].center) < SIEGE_RANGE:
 		objective = SIEGE
 	else:
 		objective = ADVANCE
-	state = FIGHT if target != null else objective
+	# Quem leva a Carga não para para lutar; e no anel de um núcleo ligado fica-se lá (a mira
+	# continua no inimigo).
+	state = FIGHT if target != null and not objective in [CARRY, UNPLUG, PUSH, FETCH] else objective
 	_pick_aim()
+	_passing = null
+	if objective == CARRY:
+		_plan_pass()
 	_powers()
 	_shop()
 	# As cartas de melhoria: escolhe uma ao acaso.
@@ -169,6 +191,8 @@ func _intruder() -> bool:
 func _pick_aim() -> void:
 	_aim = null
 	_clear = false
+	if bool(player.get("carrying")):
+		return   # com a Carga olha-se para onde se vai (o passe aponta à parte)
 	var eye: Vector3 = player.eye()
 	var team: int = int(player.team)
 	var enemy = view.castles[1 - team]
@@ -246,10 +270,13 @@ func _worth(id: String, shot: bool, dist: float) -> bool:
 		"walls":
 			return state == FIGHT and shot and dist < 16.0 and float(player.health) < 70.0
 		"bolha":
-			return state == FIGHT and float(player.health) < float(player.max_health()) * 0.65
+			return (state == FIGHT or (objective == CARRY and _spot_enemy() != null)) and float(player.health) < float(player.max_health()) * 0.65
 		"ariete":
 			return shot and dist <= 13.0 and (state == SIEGE or state == FIGHT)
-		"gancho", "jato", "trampolim":
+		"gancho":
+			# SOBRECARGA: o gancho rouba a Carga a quem a leva.
+			return objective == HUNT and target != null and view.get("overload") != null and target == view.overload.carrier and shot and dist > 4.0 and dist < float(SiegePowers.cast("gancho").get("range", 34.0)) * 0.9
+		"jato", "trampolim":
 			return false
 	return shot and dist <= float(SiegePowers.cast(id).get("range", 30.0))
 
@@ -292,6 +319,8 @@ func _shop() -> void:
 
 func _goal_point() -> Vector3:
 	var team: int = int(player.team)
+	if view.get("overload") != null and objective >= CARRY:
+		return _overload_goal()
 	match objective:
 		SIEGE:
 			return _vantage(view.castles[1 - team])
@@ -318,7 +347,8 @@ func _steer(dt: float) -> Vector3:
 			_path_i += 1
 		var p: Vector3 = _path[_path_i]
 		dir = Vector3(p.x - feet.x, 0.0, p.z - feet.z)
-		if _path_i == _path.size() - 1 and dir.length() < ARRIVE:
+		# Para apanhar a Carga é preciso chegar mesmo lá (não basta ficar perto).
+		if _path_i == _path.size() - 1 and dir.length() < (0.3 if objective == FETCH else ARRIVE):
 			dir = Vector3.ZERO
 			if objective == ADVANCE and _leg < ROUTES[route].size():
 				_leg += 1
@@ -400,3 +430,108 @@ func _turn(dt: float, move: Vector3) -> void:
 	player.yaw = float(player.yaw) + clampf(dy * 10.0 * dt, -TURN * dt, TURN * dt)
 	var dp: float = want_pitch - float(player.pitch)
 	player.pitch = clampf(float(player.pitch) + clampf(dp * 10.0 * dt, -4.0 * dt, 4.0 * dt), -1.3, 1.3)
+
+# ---------------------------------------------------------------- SOBRECARGA
+
+## O que fazer pela Carga agora.
+func _overload_objective() -> int:
+	var ov = view.overload
+	var team: int = int(player.team)
+	var st: int = int(ov.state)
+	if st == SiegeOverload.CARRIED:
+		var c = ov.carrier
+		if c == player:
+			return CARRY
+		if c != null and is_instance_valid(c) and int(c.team) == team:
+			return ESCORT
+		# O inimigo tem-na: o mais perto do nosso núcleo guarda-o, os outros caçam.
+		return GUARD if _rank_to(ov.cores[team]) == 0 else HUNT
+	if st == SiegeOverload.PLUGGED:
+		return UNPLUG if int(ov.plugged) == team else PUSH
+	# No meio, no chão ou a voltar: os dois mais perto vão buscá-la, o outro guarda o núcleo.
+	var where: Vector3 = ov.home if st == SiegeOverload.RESET else ov.at
+	return FETCH if _rank_to(where) < 2 else GUARD
+
+## Quantos colegas vivos estão mais perto de `point` do que eu.
+func _rank_to(point: Vector3) -> int:
+	var mine: float = player.global_position.distance_to(point)
+	var n := 0
+	for r in view.robots:
+		if r != player and is_instance_valid(r) and bool(r.alive) and int(r.team) == int(player.team) and r.global_position.distance_to(point) < mine:
+			n += 1
+	return n
+
+func _sees(r) -> bool:
+	var eye: Vector3 = player.eye()
+	var chest: Vector3 = r.global_position + Vector3(0, 1.1, 0)
+	if eye.distance_to(chest) > SIGHT * 1.3:
+		return false
+	var seen: Dictionary = view.combat.trace(player, eye, (chest - eye).normalized(), eye.distance_to(chest) + 0.5)
+	return seen.robot == r
+
+## Para onde ir pela Carga.
+func _overload_goal() -> Vector3:
+	var ov = view.overload
+	var team: int = int(player.team)
+	var own: Vector3 = ov.cores[team]
+	var foe: Vector3 = ov.cores[1 - team]
+	match objective:
+		CARRY:
+			return view.nav.closest(foe)
+		ESCORT:
+			var c = ov.carrier
+			if c != null and is_instance_valid(c):
+				var p: Vector3 = c.global_position
+				var ahead: Vector3 = Vector3(foe.x - p.x, 0.0, foe.z - p.z).normalized()
+				var side := Vector3(-ahead.z, 0.0, ahead.x)
+				return view.nav.closest(p + ahead * 3.5 + side * _spot * 3.5)
+			return view.nav.closest(foe)
+		HUNT:
+			var c = ov.carrier
+			if c != null and is_instance_valid(c):
+				return view.nav.closest(c.global_position)
+			return view.nav.closest(ov.at)
+		FETCH:
+			return view.nav.closest(ov.home if int(ov.state) == SiegeOverload.RESET else ov.at)
+		UNPLUG:
+			return view.nav.closest(own)
+		PUSH:
+			return view.nav.closest(foe + (ov.fronts[1 - team] as Vector3) * 1.2)
+		GUARD:
+			var f: Vector3 = ov.fronts[team]
+			return view.nav.closest(own + f * 4.5 + Vector3(-f.z, 0.0, f.x) * _spot * 3.0)
+	return view.nav.closest(ov.at)
+
+## Com a Carga e apertado (um inimigo perto ou pouca vida): passa-a a um colega mais adiantado,
+## livre e à vista. A mira vai ao peito dele, um pouco acima (a Carga cai em arco).
+func _plan_pass() -> void:
+	var ov = view.overload
+	var team: int = int(player.team)
+	var foe: Vector3 = ov.cores[1 - team]
+	var me: Vector3 = player.global_position
+	var pressed: bool = float(player.health) < float(player.max_health()) * 0.4
+	if not pressed:
+		for r in view.combat.enemy_robots(team):
+			if r.global_position.distance_to(me) < 9.0:
+				pressed = true
+				break
+	if not pressed:
+		return
+	var best = null
+	var best_gain: float = 6.0
+	for r in view.robots:
+		if r == player or not is_instance_valid(r) or not bool(r.alive) or int(r.team) != team:
+			continue
+		var d: float = r.global_position.distance_to(me)
+		var gain: float = me.distance_to(foe) - r.global_position.distance_to(foe)
+		if d > 5.0 and d < 22.0 and gain > best_gain and _sees(r):
+			best = r
+			best_gain = gain
+	if best == null:
+		return
+	_passing = best
+	var chest: Vector3 = best.global_position + Vector3(0, 1.1, 0)
+	var t: float = player.eye().distance_to(chest) / SiegeOverload.THROW_SPEED
+	_aim = chest + Vector3(0, 0.5 * SiegeOverload.GRAVITY * t * t - SiegeOverload.THROW_LIFT * t, 0)
+	_clear = true
+	_aim_tol = clampf(atan2(0.6, player.eye().distance_to(chest)), 0.02, 0.2)

@@ -39,7 +39,7 @@ var my_ip := ""
 var host_ip := ""
 var me := {"skin": 0, "picks": [], "ready": false}
 var other := {"skin": -1, "picks": [], "ready": false}
-var room := {"map": "arena", "twin": false}   # o mapa (escolhe-o o anfitrião)
+var room := {"map": "arena", "twin": false, "objective": "sobrecarga"}   # o mapa e o objetivo (escolhe-os o anfitrião)
 var cs = null                       # a partida a decorrer
 var me_idx := -1                    # o meu robô em cs.robots
 var other_idx := -1                 # o robô do outro humano
@@ -241,9 +241,9 @@ func set_pick(skin: int, picks: Array, ready: bool) -> void:
 		_try_start()
 	changed.emit()
 
-## (anfitrião) o mapa e a versão sombria.
-func set_room(map: String, twin: bool) -> void:
-	room = {"map": map, "twin": twin}
+## (anfitrião) o mapa, a versão sombria e o objetivo (SOBRECARGA ou CERCO).
+func set_room(map: String, twin: bool, objective: String = "sobrecarga") -> void:
+	room = {"map": map, "twin": twin, "objective": objective}
 	_send_lobby()
 	changed.emit()
 
@@ -254,13 +254,14 @@ func _send_lobby() -> void:
 	if role == HOST:
 		d["map"] = room.map
 		d["twin"] = room.twin
+		d["objective"] = String(room.get("objective", "sobrecarga"))
 	_lobby.rpc_id(_other_peer(), d)
 
 @rpc("any_peer", "call_remote", "reliable")
 func _lobby(d: Dictionary) -> void:
 	other = {"skin": int(d.get("skin", -1)), "picks": Array(d.get("picks", [])), "ready": bool(d.get("ready", false))}
 	if role == CLIENT and d.has("map"):
-		room = {"map": String(d.map), "twin": bool(d.get("twin", false))}
+		room = {"map": String(d.map), "twin": bool(d.get("twin", false)), "objective": String(d.get("objective", "sobrecarga"))}
 	changed.emit()
 	if role == HOST:
 		_try_start()
@@ -364,6 +365,11 @@ func attach(p_cs) -> void:
 		cs.abilities.notice.connect(func(c, text: String) -> void:
 			if in_match and connected and c == _robot(other_idx):
 				_notice.rpc_id(_other_peer(), text))
+		if cs.get("overload") != null:
+			# SOBRECARGA: o que acontece à Carga (o estado vai com o dos robôs).
+			cs.overload.event.connect(func(kind: String, team: int, who) -> void:
+				if in_match and connected:
+					_ov_event.rpc_id(_other_peer(), kind, team, _index(who)))
 		if cs.gear != null:
 			cs.gear.spawned.connect(func(c, kind: String, t: Dictionary, id: int) -> void:
 				if in_match and connected:
@@ -497,6 +503,8 @@ func _send_snapshot() -> void:
 		var v: Vector3 = r.velocity
 		data.append_array(PackedFloat32Array([i, p.x, p.y, p.z, v.x, v.y, v.z, r.yaw, r.pitch, r.net_flags(), r.health, r.shield]))
 	_snap.rpc_id(_other_peer(), data)
+	if cs.get("overload") != null:
+		_ov.rpc_id(_other_peer(), cs.overload.net_state())
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
 func _snap(data: PackedFloat32Array) -> void:
@@ -655,6 +663,33 @@ func on_fire(r, from: Vector3, muzzle: Vector3, dir: Vector3, levels: int, opts:
 func coins_for(_r, at: Vector3, amount: int) -> void:
 	if in_match and connected:
 		_coins.rpc_id(_other_peer(), at, amount)
+
+# ---------------------------------------------------------------- SOBRECARGA
+
+## (anfitrião → P2) onde está a Carga, quem a leva, os tempos, os fusíveis e os escudos.
+@rpc("authority", "call_remote", "unreliable_ordered", 2)
+func _ov(state: Array) -> void:
+	if cs != null and is_instance_valid(cs) and cs.get("overload") != null:
+		cs.overload.net_apply(state, _robot)
+
+## (anfitrião → P2) um acontecimento da Carga: os sons, os efeitos e os avisos.
+@rpc("authority", "call_remote", "reliable")
+func _ov_event(kind: String, team: int, who: int) -> void:
+	if cs != null and is_instance_valid(cs) and cs.get("overload") != null:
+		cs.overload.remote_event(kind, team, _robot(who))
+
+## (P2) o PASSAR: o anfitrião atira a Carga para onde o P2 aponta.
+func send_pass(dir: Vector3) -> void:
+	if in_match and connected and role == CLIENT:
+		_ov_pass.rpc_id(1, dir)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _ov_pass(dir: Vector3) -> void:
+	if role != HOST or cs == null or not is_instance_valid(cs) or cs.get("overload") == null:
+		return
+	var p2 = _robot(other_idx)
+	if p2 != null:
+		cs.overload.throw(p2, dir.normalized() if dir.length() > 0.1 else Vector3.ZERO)
 
 ## (anfitrião) o robô do P2 foi empurrado / atordoado: quem o move é o telemóvel dele.
 func forward_push(_r, impulse: Vector3) -> void:

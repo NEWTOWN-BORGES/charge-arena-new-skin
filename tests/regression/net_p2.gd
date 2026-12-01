@@ -62,6 +62,22 @@ func run() -> void:
 		return
 	cs.controls.feed = false
 	var me = cs.player
+	# SOBRECARGA (o objetivo por omissão da sala): a Carga chega do anfitrião.
+	var ov = cs.get("overload")
+	out["overload"] = ov != null
+	out["overload_remote"] = ov != null and bool(ov.remote)
+	out["ov_events"] = []
+	out["ov_carried_seen"] = false
+	if ov != null:
+		ov.event.connect(func(kind: String, _team: int, _who) -> void:
+			(out["ov_events"] as Array).append(kind))
+		var watch := Timer.new()
+		watch.wait_time = 0.1
+		watch.autostart = true
+		root.add_child(watch)
+		watch.timeout.connect(func() -> void:
+			if is_instance_valid(cs) and ov.carrier != null:
+				out["ov_carried_seen"] = true)
 	await secs(0.4)
 	await shot("p2-1-inicio")
 	# 1) Andar: o movimento é meu (o anfitrião segue-o).

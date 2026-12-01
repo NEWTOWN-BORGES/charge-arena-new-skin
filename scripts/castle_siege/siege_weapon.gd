@@ -79,7 +79,7 @@ func interval() -> float:
 	return maxf(base / k, MIN_INTERVAL if base < 0.3 else base * 0.35)
 
 func can_fire() -> bool:
-	return bool(player.alive) and not player.assembling() and not bool(player.mantling) and not bool(player.rolling) and float(player.stunned) <= 0.0
+	return bool(player.alive) and not player.assembling() and not bool(player.mantling) and not bool(player.rolling) and float(player.stunned) <= 0.0 and not bool(player.get("carrying"))
 
 func _physics_process(dt: float) -> void:
 	_wait = maxf(_wait - dt, 0.0)

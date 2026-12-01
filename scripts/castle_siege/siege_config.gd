@@ -20,6 +20,7 @@ const BRICK_LOD_FAR := 30.0                    # daqui em diante: a versão mais
 const WALK_SPEED := 5.1
 const RUN_SPEED := 8.5
 const CROUCH_SPEED := 2.9
+const CARRY_SPEED := 0.92           # SOBRECARGA: quem leva a Carga anda um pouco mais devagar
 const GROUND_ACCEL := 46.0          # arranque (m/s²)
 const GROUND_FRICTION := 34.0       # travagem ao largar
 const AIR_ACCEL := 13.0             # controlo no ar

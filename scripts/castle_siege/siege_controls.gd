@@ -25,6 +25,7 @@ const UiKit = preload("res://scripts/ui/ui_kit.gd")
 const SiegePowers = preload("res://scripts/castle_siege/siege_powers.gd")
 const SiegeShop = preload("res://scripts/castle_siege/siege_shop.gd")
 const SiegeArsenal = preload("res://scripts/castle_siege/siege_arsenal.gd")
+const SiegeOverload = preload("res://scripts/castle_siege/siege_overload.gd")
 
 signal exit_requested
 signal edit_done
@@ -50,6 +51,7 @@ const BUFF_NAMES := {"rapid": "METRALHA", "ghost": "FANTASMA", "magnet": "ÍMAN"
 
 var player
 var shop                     # a loja (SiegeShop): enquanto aberta, os controlos não mexem
+var overload = null          # a SOBRECARGA (SiegeOverload): a Carga, os núcleos e o PASSAR
 var aim                      # a mira no chão (SiegeAim)
 var touch_mode: bool = false
 var panel: Control
@@ -658,7 +660,7 @@ static func save_layout(data: Dictionary) -> void:
 ## As opções do modo (por agora: o tiro automático).
 static func load_options() -> Dictionary:
 	var cfg := ConfigFile.new()
-	var out: Dictionary = {"auto_fire": false, "fire_ads": true, "map": "arena", "gemeo": false}
+	var out: Dictionary = {"auto_fire": false, "fire_ads": true, "map": "arena", "gemeo": false, "objetivo": "sobrecarga"}
 	if cfg.load(LAYOUT_PATH) == OK:
 		for key in out:
 			if cfg.has_section_key("opcoes", key):
@@ -800,6 +802,7 @@ func _draw_panel() -> void:
 		return
 	var s: Vector2 = panel.size
 	if spectator:
+		_draw_objective(s)
 		_draw_feed(s)
 		_draw_banner(s)
 		return
@@ -810,6 +813,7 @@ func _draw_panel() -> void:
 		if not bool(player.third_person):
 			_crosshair(centre)
 	_life_overlays(s)
+	_draw_objective(s)
 	if touch_mode and alive:
 		_stick()
 	for b in _buttons:
@@ -822,7 +826,7 @@ func _draw_panel() -> void:
 				_card_button(b)
 			else:
 				_button(b)
-				if b.id == "fire" and player.kit != null and String(player.kit.weapon) != "canhao":
+				if b.id == "fire" and player.kit != null and String(player.kit.weapon) != "canhao" and not bool(player.get("carrying")):
 					var st: Dictionary = SiegeArsenal.weapon(String(player.kit.weapon))
 					_label(b.c + Vector2(0, -float(b.r) - 16.0), String(st.short), 13, Color(String(st.color)))
 	_coins(s)
@@ -1006,10 +1010,15 @@ func _button(b: Dictionary) -> void:
 	var on: bool = _pressed.has(id) or (id == "sprint" and _sprint_latched) or (id == "crouch" and bool(player.crouching)) or (id == "camera" and bool(player.third_person)) or (id == "aim" and bool(player.aiming))
 	var c: Vector2 = b.c
 	var r: float = b.r
-	panel.draw_circle(c, r, Color(ACCENT, 0.5) if on else TOUCH_GLASS)
-	panel.draw_arc(c, r, 0, TAU, 40, ACCENT if on else TOUCH_RIM, 2.5, true)
-	_icon(id, c, r)
-	_label(c + Vector2(0, r * 0.52), String(b.label), 12 if r < 45 else (14 if r < 70 else 16), Color.WHITE)
+	# SOBRECARGA: quem leva a Carga não dispara, o DISPARAR passa a PASSAR.
+	var passing: bool = id == "fire" and bool(player.get("carrying"))
+	panel.draw_circle(c, r, Color(ACCENT, 0.5) if on else (Color(ACCENT, 0.24 + 0.08 * sin(_clock * 5.0)) if passing else TOUCH_GLASS))
+	panel.draw_arc(c, r, 0, TAU, 40, ACCENT if on or passing else TOUCH_RIM, 3.5 if passing else 2.5, true)
+	if passing:
+		_pass_icon(c, r)
+	else:
+		_icon(id, c, r)
+	_label(c + Vector2(0, r * 0.52), "PASSAR" if passing else String(b.label), 12 if r < 45 else (14 if r < 70 else 16), Color.WHITE)
 
 func _icon(id: String, c: Vector2, r: float) -> void:
 	var w := Color.WHITE
@@ -1308,3 +1317,155 @@ func _arsenal_tex(id: String) -> Texture2D:
 		var path: String = SiegeArsenal.icon_path(id)
 		_icons[key] = load(path) if ResourceLoader.exists(path) else null
 	return _icons[key]
+
+# ---------------------------------------------------------------- SOBRECARGA
+
+## O ícone do PASSAR: a Carga e a seta em arco.
+func _pass_icon(c: Vector2, r: float) -> void:
+	var u: float = r * 0.28
+	var w := Color.WHITE
+	var o: Vector2 = c + Vector2(u * 0.2, u * 0.5)
+	panel.draw_arc(o, u * 1.6, PI * 1.1, PI * 1.82, 18, w, 4.0, true)
+	var a: float = PI * 1.82
+	var tip: Vector2 = o + Vector2(cos(a), sin(a)) * u * 1.6
+	var along := Vector2(-sin(a), cos(a))
+	var side := Vector2(cos(a), sin(a))
+	panel.draw_colored_polygon(PackedVector2Array([tip + along * u * 0.9, tip + side * u * 0.55, tip - side * u * 0.55]), w)
+	panel.draw_circle(o + Vector2(cos(PI * 1.1), sin(PI * 1.1)) * u * 1.6, u * 0.5, Color("ffd23f"))
+
+## Onde está a Carga (um losango por cima dela, mesmo através das paredes, ou uma seta na borda
+## do ecrã), o núcleo inimigo quando a levas e o teu quando está ligado; com o teu núcleo em
+## sobrecarga, as margens piscam a vermelho.
+func _draw_objective(s: Vector2) -> void:
+	if overload == null or player == null:
+		return
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var mine: int = int(player.team)
+	var st: int = int(overload.state)
+	var sun := Color("ffd23f")
+	var mine_carry: bool = st == SiegeOverload.CARRIED and overload.carrier == player and not spectator
+	if st == SiegeOverload.PLUGGED and int(overload.plugged) == mine and not spectator:
+		_vignette(s, Color(1.0, 0.12, 0.08, 0.14 + 0.1 * sin(_clock * 9.0)))
+	var my_core_on: bool = st == SiegeOverload.PLUGGED and int(overload.plugged) == mine and not spectator
+	if st != SiegeOverload.RESET and not mine_carry and not my_core_on:
+		var col: Color = sun
+		var tag := "CARGA"
+		if st == SiegeOverload.CARRIED and overload.carrier != null and is_instance_valid(overload.carrier):
+			col = Config.team_color(int(overload.carrier.team)).lightened(0.15)
+		elif st == SiegeOverload.PLUGGED:
+			col = Color("ff3b2f") if fmod(_clock, 0.5) < 0.3 else Color.WHITE
+			tag = "SOBRECARGA %d" % int(ceil(float(overload.timer)))
+		_marker(s, cam, (overload.at as Vector3) + Vector3(0, 0.6, 0), col, tag)
+	if mine_carry:
+		_marker(s, cam, (overload.cores[1 - mine] as Vector3) + Vector3(0, 2.3, 0), Config.team_color(1 - mine).lightened(0.15), "NÚCLEO INIMIGO")
+		var text := "LEVAS A CARGA  ·  DISPARAR = PASSAR"
+		var w: float = _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		var box := Rect2(s.x * 0.5 - w * 0.5 - 18.0, 160.0, w + 36.0, 30.0)   # por baixo do placar
+		panel.draw_rect(box, Color(0.03, 0.04, 0.08, 0.62))
+		panel.draw_rect(Rect2(box.position, Vector2(4.0, box.size.y)), sun)
+		_label(box.get_center(), text, 15, sun)
+	if my_core_on:
+		var inside: bool = overload.in_ring(player, mine)
+		_marker(s, cam, (overload.cores[mine] as Vector3) + Vector3(0, 2.3, 0), Color("ff3b2f"), "A DESLIGAR" if inside else "DESLIGA!")
+
+## Um marcador por cima de `world`: o losango com o nome e a distância, ou, fora do ecrã (ou atrás
+## da câmara), uma seta na borda a apontar para lá.
+func _marker(s: Vector2, cam: Camera3D, world: Vector3, color: Color, tag: String) -> void:
+	# Atrás da câmara (ou no plano dela) não se projeta: a seta aponta pelo lado de onde está.
+	var local: Vector3 = cam.global_transform.affine_inverse() * world
+	var behind: bool = local.z > -0.1
+	var p: Vector2 = cam.unproject_position(world) if not behind else s * 0.5 + Vector2(local.x, -local.y) * 1000.0
+	var margin := 52.0
+	var top_room := 150.0    # o placar e o relógio, em cima
+	var dist: float = cam.global_position.distance_to(world)
+	var dark := Color(0.03, 0.04, 0.08, 0.7)
+	if not behind and p.x > margin and p.x < s.x - margin and p.y > top_room and p.y < s.y - margin:
+		var r: float = 10.0 + 2.0 * sin(_clock * 5.0)
+		var pts := PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)])
+		panel.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r - 3), p + Vector2(r + 3, 0), p + Vector2(0, r + 3), p + Vector2(-r - 3, 0)]), dark)
+		panel.draw_colored_polygon(pts, color)
+		_label(p + Vector2(0, -r - 14.0), tag, 12, color)
+		_label(p + Vector2(0, r + 13.0), "%d m" % int(round(dist)), 11, Color(1, 1, 1, 0.85))
+		return
+	var c: Vector2 = s * 0.5
+	var dir: Vector2 = p - c
+	if dir.length() < 1.0:
+		dir = Vector2(0, 1)
+	dir = dir.normalized()
+	var half: Vector2 = s * 0.5 - Vector2(margin, margin)
+	var k: float = minf(half.x / maxf(absf(dir.x), 0.001), half.y / maxf(absf(dir.y), 0.001))
+	var at: Vector2 = c + dir * k
+	at.y = maxf(at.y, top_room)
+	var side := Vector2(-dir.y, dir.x)
+	panel.draw_colored_polygon(PackedVector2Array([at + dir * 18.0, at - dir * 4.0 + side * 13.0, at - dir * 4.0 - side * 13.0]), dark)
+	panel.draw_colored_polygon(PackedVector2Array([at + dir * 14.0, at - dir * 2.0 + side * 10.0, at - dir * 2.0 - side * 10.0]), color)
+	_label(at - dir * 24.0, "%s %d m" % [tag, int(round(dist))], 11, color)
+
+## Os avisos da SOBRECARGA, do ponto de vista de quem joga (siege_overload.gd → event).
+func objective_event(kind: String, team: int, who) -> void:
+	if player == null:
+		return
+	var mine: int = int(player.team)
+	var me: bool = who != null and who == player and not spectator
+	var ours: bool = team == mine and not spectator
+	var side: String = "OS AZUIS" if team == Config.TEAM_BLUE else "OS VERMELHOS"
+	var core: String = "AZUL" if team == Config.TEAM_BLUE else "VERMELHO"
+	var text := ""
+	var big := false
+	match kind:
+		"pick":
+			if me:
+				text = "TENS A CARGA!"
+				big = true
+				toast("Leva-a ao núcleo inimigo · DISPARAR = PASSAR")
+			elif spectator:
+				text = "%s TÊM A CARGA" % side
+			else:
+				text = "A TUA EQUIPA TEM A CARGA" if ours else "O INIMIGO TEM A CARGA!"
+		"steal":
+			big = me or not ours
+			if me:
+				text = "ROUBASTE A CARGA!"
+			elif spectator:
+				text = "%s ROUBARAM A CARGA!" % side
+			else:
+				text = "ROUBÁMOS A CARGA!" if ours else "ROUBARAM A CARGA!"
+		"throw":
+			if me:
+				toast("PASSE!")
+		"drop":
+			text = "A CARGA CAIU!"
+		"plug":
+			big = true
+			if spectator:
+				text = "NÚCLEO %s EM SOBRECARGA!" % core
+			elif ours:
+				text = "O TEU NÚCLEO ESTÁ EM SOBRECARGA!"
+				toast("Fica no anel do núcleo para a desligar")
+			else:
+				text = "SOBRECARGA! PROTEGE O NÚCLEO"
+		"unplug":
+			if spectator:
+				text = "DESLIGARAM A CARGA!"
+			else:
+				text = "DESLIGADA!" if ours else "DESLIGARAM A CARGA!"
+		"boom":
+			big = true
+			if spectator:
+				text = "BOOM! O %s PERDEU UM FUSÍVEL" % core
+			else:
+				text = "BOOM! PERDESTE UM FUSÍVEL" if ours else "BOOM! O INIMIGO PERDEU UM FUSÍVEL"
+		"home":
+			text = "A CARGA ESTÁ NO MEIO"
+		"sudden":
+			big = true
+			text = "MORTE SÚBITA!"
+		"outside":
+			if me:
+				toast("A Carga não entra nos castelos: voltou ao meio")
+	if text != "":
+		_banner = text
+		_banner_big = big
+		_banner_t = 1.9 if big else 1.4

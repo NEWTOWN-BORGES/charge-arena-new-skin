@@ -49,6 +49,7 @@ signal rolled(position: Vector3)
 signal damaged(amount: float, from: Vector3)
 signal died(position: Vector3, from: Vector3)
 signal respawned(position: Vector3)
+signal shoved(impulse: Vector3)      # um empurrão (na SOBRECARGA, um forte faz largar a Carga)
 
 var intent = Intent.new()
 var team: int = Config.TEAM_BLUE
@@ -84,6 +85,7 @@ var aiming: bool = false         # MIRAR: zoom, a arma ao olho, mais certeiro e 
 var fire_aim: bool = false       # MIRAR AO DISPARAR: enquanto se dispara, a arma vai ao olho
 var pushed: float = 0.0          # segundos desde um empurrão de abilidade (pode atirar das ilhas)
 var flying: bool = false         # MODO LIVRE: a voar (sem gravidade; saltar sobe, agachar desce)
+var carrying: bool = false       # SOBRECARGA: leva a Carga (não dispara: o DISPARAR passa a PASSAR)
 # Na rede (PvP local, siege_net.gd): `remote` é um robô de outro telemóvel, que anda pelo que chega
 # da rede; `net_locked` (no telemóvel do P2) quer dizer que a vida, a morte e o renascer vêm do
 # anfitrião; `net` avisa a rede do que acontece a este robô (empurrões, atordoar, quedas).
@@ -331,6 +333,7 @@ func net_stun(seconds: float) -> void:
 func push(impulse: Vector3) -> void:
 	if net_locked:
 		return   # no P2: só o que o anfitrião manda (net_push)
+	shoved.emit(impulse)
 	if remote and net != null:
 		net.forward_push(self, impulse)
 		return
@@ -584,6 +587,7 @@ func die(from: Vector3 = Vector3.INF) -> void:
 ## Renasce na torre de menagem da base: as peças voam e encaixam, com um escudo curto.
 func respawn() -> void:
 	alive = true
+	carrying = false
 	health = max_health()
 	shield = Config.SPAWN_SHIELD
 	crouching = false
@@ -682,6 +686,8 @@ func _physics_process(dt: float) -> void:
 	target_speed *= lerpf(1.0, Config.AIM_SPEED, ads)
 	if kit != null and kit.has_method("speed_mult"):
 		target_speed *= float(kit.speed_mult())
+	if carrying:
+		target_speed *= Config.CARRY_SPEED
 	if staggered > 0.0:
 		target_speed *= 0.4
 	if rolling:
@@ -926,7 +932,7 @@ void fragment() {
 func _process(dt: float) -> void:
 	var look: Vector2 = intent.take_look()
 	hit_age += dt
-	ads = move_toward(ads, 1.0 if (aiming or fire_aim) and alive and not sprinting and not mantling and not rolling else 0.0, dt * 7.0)
+	ads = move_toward(ads, 1.0 if (aiming or fire_aim) and alive and not sprinting and not mantling and not rolling and not carrying else 0.0, dt * 7.0)
 	_kick = _kick.lerp(Vector2.ZERO, minf(dt * 11.0, 1.0))
 	_fov_punch = move_toward(_fov_punch, 0.0, dt * 16.0)
 	gait.ads = ads

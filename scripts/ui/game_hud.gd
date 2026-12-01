@@ -329,6 +329,15 @@ var viewer_pinch = 0.0
 var viewer_idle = 9.0
 var viewer_clock = 0.0
 var viewer_fire_timer = 0.6
+# The transforming arm on the turntable (BIT: cannon to hand and back; GANCHO: cannon to anchor
+# and back): every VIEWER_RIG_CYCLE seconds it shows its mechanism, piece by piece, turning the
+# turntable a little so the arm shows best: BIT's hand and gears from the side, GANCHO's anchor
+# from the front (side on, it points at the camera).
+const VIEWER_RIG_CYCLE = 8.0
+const VIEWER_RIG_TURN = {"deploy": -0.4, "anchor": 0.55}
+var viewer_rig_t = 0.0
+var viewer_rig_k = 0.0
+var viewer_rig_turn = 0.0
 var viewer_shots: Array = []
 var viewer_sparks: Array = []
 var viewer_bricks: Array = []
@@ -721,6 +730,8 @@ func build_viewer_pilot() -> void:
 	viewer_locked = locked
 	tint_backdrop()
 	viewer_fire_timer = 0.35
+	viewer_rig_t = 0.6
+	viewer_rig_k = 0.0
 
 func zoom_viewer(amount: float) -> void:
 	if is_zero_approx(amount):
@@ -778,9 +789,10 @@ func animate_viewer(dt: float) -> void:
 			viewer_yaw += dt * 0.6
 		viewer_fire_timer = 1.0
 	elif viewer_idle > VIEWER_SETTLE:
-		viewer_yaw = lerp_angle(viewer_yaw, VIEWER_FRONT, minf(dt * 2.5, 1.0))
+		viewer_yaw = lerp_angle(viewer_yaw, VIEWER_FRONT + viewer_rig_turn * smoothstep(0.0, 0.35, viewer_rig_k), minf(dt * 2.5, 1.0))
 	viewer_turntable.rotation.y = viewer_yaw
 	var body: Node3D = viewer_pilot.get_node("Body")
+	viewer_rig_k = animate_viewer_rig(body, dt)
 	body.position.y = sin(viewer_clock * 2.2) * 0.02
 	arena_view.spin_parts(body, viewer_clock)
 	# Alive on the turntable: the head looks about, the free arm breathes.
@@ -794,7 +806,7 @@ func animate_viewer(dt: float) -> void:
 	var gun: Node3D = body.get_node("Gun")
 	var flash: Node3D = gun.get_node("Flash")
 	viewer_fire_timer -= dt
-	if viewer_fire_timer <= 0:
+	if viewer_fire_timer <= 0 and viewer_rig_k <= 0.0:
 		viewer_fire_timer = 1.6
 		# The barrel slides back into its housing (Robots.carry_gun).
 		gun.set_meta("kick", 0.13)
@@ -827,6 +839,32 @@ func animate_viewer(dt: float) -> void:
 		if spark.ttl <= 0:
 			spark.node.queue_free()
 			viewer_sparks.erase(spark)
+
+## The transforming arm shows its mechanism: rests as the cannon, turns into the hand (BIT) or the
+## anchor (GANCHO) piece by piece, holds it, and turns back. Returns how far from the cannon it is
+## (0 = the cannon, ready to fire; 1 = all the way).
+func animate_viewer_rig(body: Node3D, dt: float) -> float:
+	if not body.has_meta("rig") or viewer_locked:
+		return 0.0
+	viewer_rig_t = fmod(viewer_rig_t + dt, VIEWER_RIG_CYCLE)
+	var phase: float = viewer_rig_t
+	var k := 0.0
+	if phase >= 2.4 and phase < 4.0:
+		k = smoothstep(2.4, 4.0, phase)
+	elif phase >= 4.0 and phase < 5.6:
+		k = 1.0
+	elif phase >= 5.6 and phase < 7.2:
+		k = 1.0 - smoothstep(5.6, 7.2, phase)
+	var tracks: Array = body.get_meta("rig_tracks", [])
+	if tracks.has("deploy"):
+		body.set_meta("deploy", 1.0 - k)
+		Robots.pose_rig(body, 1.0 - k)
+		viewer_rig_turn = float(VIEWER_RIG_TURN.deploy)
+	elif tracks.has("anchor"):
+		body.set_meta("anchor", k)
+		Robots.pose_rig(body, 1.0)
+		viewer_rig_turn = float(VIEWER_RIG_TURN.anchor)
+	return k
 
 func spawn_viewer_shot(origin: Vector3, direction: Vector3) -> void:
 	var shot_color: Color = viewer_palette().shot

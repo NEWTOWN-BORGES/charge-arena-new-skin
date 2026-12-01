@@ -29,6 +29,13 @@ var _tex: Dictionary = {}
 var _shown := 0.0
 var _fade := -1.0
 var _tip := ""
+var objective := "cerco"          # na SOBRECARGA, as dicas são as do objetivo novo
+const OVERLOAD_TIPS := ["Leva a Carga ao núcleo inimigo e liga-a: 3 sobrecargas ganham a partida.",
+	"Com a Carga não disparas: o DISPARAR passa a PASSAR. Atira-a a um colega mais adiantado.",
+	"Núcleo ligado no teu castelo? Fica 3 segundos no anel para o desligar.",
+	"O GANCHO puxa quem leva a Carga e rouba-a.",
+	"Quem leva a Carga vê-se através das paredes: protege-o.",
+	"Depois de um boom, o castelo atingido fica 10 segundos com escudo."]
 
 func setup(p_lineup: Array) -> void:
 	lineup = p_lineup
@@ -38,7 +45,8 @@ func _ready() -> void:
 	name = "Carregamento"
 	_font = UiKit.strong_font()
 	_title = UiKit.title_font()
-	_tip = TIPS[randi() % TIPS.size()]
+	var tips: Array = OVERLOAD_TIPS if objective == "sobrecarga" else TIPS
+	_tip = tips[randi() % tips.size()]
 	panel = Control.new()
 	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP

@@ -43,6 +43,7 @@ const Skins = preload("res://scripts/progression/skins.gd")
 const VideoSettings = preload("res://scripts/settings/video_settings.gd")
 const SiegeNet = preload("res://scripts/castle_siege/siege_net.gd")
 const SiegeGear = preload("res://scripts/castle_siege/siege_gear.gd")
+const SiegeOverload = preload("res://scripts/castle_siege/siege_overload.gd")
 const SiegeSpectator = preload("res://scripts/castle_siege/siege_spectator.gd")
 const BARRIER_SHADER := """
 shader_type spatial;
@@ -61,7 +62,7 @@ void fragment() {
 }
 """
 
-const MATCH_TIME := 600.0  # 10 minutos; no fim ganha quem partiu mais do castelo inimigo
+const MATCH_TIME := 600.0  # CERCO: 10 minutos; no fim ganha quem partiu mais do castelo inimigo (a SOBRECARGA tem 5)
 const DRAW := 2
 const MAIN_SCENE := "res://scenes/main.tscn"
 
@@ -90,6 +91,11 @@ var open_shop_at_start := true       # sem o ecrã de escolha, a loja abre ao na
 @export var map_id := "arena"        # o mapa (no jogo escolhe-se no ecrã de escolha)
 @export var twin := false            # o gémeo do mapa: o mesmo mapa, outra hora e outro ambiente
 @export var free_mode := false       # MODO LIVRE: só tu no mapa, sem tempo nem vitória, castelos abertos, a voar se quiseres
+## O objetivo: "sobrecarga" (levar a Carga ao núcleo inimigo: siege_overload.gd) ou "cerco"
+## (partir o castelo inimigo todo). No jogo escolhe-se no ecrã de escolha (por omissão, a
+## SOBRECARGA); sem ele (os testes e as cenas antigas), o CERCO.
+@export var objective := "cerco"
+var overload = null                  # a SOBRECARGA em jogo (SiegeOverload), quando é esse o objetivo
 var map = SiegeMap                   # o script do mapa: constrói-o e diz onde ficam os castelos e as rotas
 var _models: Dictionary = {}         # modelos do Kenney já lidos (malhas e caixa)
 var lineup: Array = []               # quem joga em cada equipa (para os cartões e para nascer)
@@ -168,7 +174,8 @@ func use_net(n) -> void:
 func _net_begin_host() -> void:
 	if _net_started or not is_inside_tree():
 		return
-	var config := {"map": String(net.room.map), "twin": bool(net.room.twin), "lineup": _make_net_lineup(net.me, net.other)}
+	var config := {"map": String(net.room.map), "twin": bool(net.room.twin), "objective": String(net.room.get("objective", "sobrecarga")),
+		"lineup": _make_net_lineup(net.me, net.other)}
 	net.send_start(config)
 	_net_launch(config)
 
@@ -185,6 +192,7 @@ func _net_launch(config: Dictionary) -> void:
 	team_size = 3
 	map_id = String(config.get("map", "arena"))
 	twin = bool(config.get("twin", false))
+	objective = String(config.get("objective", "cerco"))
 	map = MAPS.get(map_id, SiegeMap)
 	var mine: String = "host" if net.is_host() else "client"
 	lineup = []
@@ -257,11 +265,13 @@ func _start(skin: int, picks: Array) -> void:
 	if intro:
 		map_id = String(SiegeControls.load_options().get("map", "arena"))
 		twin = bool(SiegeControls.load_options().get("gemeo", false))
+		objective = String(SiegeControls.load_options().get("objetivo", "sobrecarga"))
 	map = MAPS.get(map_id, SiegeMap)
 	lineup = _make_lineup(skin, picks)
 	if intro:
 		loading = SiegeLoading.new()
 		loading.setup(lineup)
+		loading.objective = objective
 		add_child(loading)
 	_build()
 
@@ -335,6 +345,13 @@ func _build() -> void:
 		add_child(spectate)
 	gfx.set_robots(robots)
 	gfx.camera = spectate.camera if spectate != null else player.camera
+	if objective == "sobrecarga" and not free_mode and not training:
+		# SOBRECARGA: a Carga no meio e um núcleo à frente de cada castelo; 5 minutos.
+		overload = SiegeOverload.new()
+		add_child(overload)
+		overload.setup(self)
+		overload.remote = net != null and net.is_client()
+		time_left = SiegeOverload.MATCH_TIME
 	aim = SiegeAim.new()
 	aim.setup(player, abilities)
 	add_child(aim)
@@ -350,9 +367,13 @@ func _build() -> void:
 	controls.shop = shop
 	controls.aim = aim
 	controls.exit_requested.connect(leave)
+	controls.overload = overload
 	add_child(controls)
+	if overload != null:
+		overload.event.connect(controls.objective_event)
 	score = SiegeScore.new()
 	score.castles = castles
+	score.overload = overload
 	score.my_team = int(player.team)
 	score.spectator = spectator
 	score.again.connect(func() -> void:
@@ -499,8 +520,12 @@ func _castle_down(team: int) -> void:
 		return   # na rede, o fim chega do anfitrião
 	_finish(1 - team)
 
-## Acabou o tempo: ganha quem partiu mais do castelo inimigo.
+## Acabou o tempo: ganha quem partiu mais do castelo inimigo (na SOBRECARGA, quem rebentou mais
+## fusíveis, ou a morte súbita).
 func _time_up() -> void:
+	if overload != null:
+		overload.time_up()
+		return
 	var blue: float = damage_done(Config.TEAM_BLUE)
 	var red: float = damage_done(Config.TEAM_RED)
 	_finish(DRAW if absf(blue - red) < 0.0001 else (Config.TEAM_BLUE if blue > red else Config.TEAM_RED), true)
@@ -546,7 +571,7 @@ func watch_field(field) -> void:
 	field.brick_broken.connect(func(i: int, pos: Vector3) -> void:
 		gfx.brick_break(pos, Vector3.ZERO, field.color)
 		_brick_audio("break_%d" % (i % 3), pos)
-		if int(field.alive_count) == 0 and not free_mode:
+		if int(field.alive_count) == 0 and not free_mode and overload == null:
 			_castle_down(int(field.team)))
 
 ## Os abanões dos efeitos do jogo chegam à câmara de quem joga.
@@ -559,7 +584,7 @@ func _process(dt: float) -> void:
 		player.kit.ult_charge = SiegePowers.ULTIMATE_FULL
 		player.kit.ult_wait = 0.0
 	if player != null and loading == null and winner < 0 and score != null and not free_mode and (net == null or not net.is_client()):
-		time_left -= dt
+		time_left = maxf(time_left - dt, 0.0)
 		score.time_left = time_left
 		if time_left <= 0.0:
 			_time_up()

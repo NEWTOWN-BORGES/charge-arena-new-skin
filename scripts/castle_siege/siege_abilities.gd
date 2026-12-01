@@ -982,6 +982,8 @@ func _hook(c, t: Dictionary) -> bool:
 		var pull: float = clampf(maxf(flat.length() - 2.6, 0.0) / HOOK_PULL_SPEED + 0.65, 0.6, 2.3)
 		foe.stun(pull + 0.6)
 		foe.pull_to(stop, pull, true)
+		if view != null and view.get("overload") != null:
+			view.overload.hooked(foe, c)   # SOBRECARGA: se ele levava a Carga, fica para quem lançou o gancho
 		var grab := {"t": 0.0, "end": pull}
 		grab["step"] = func(_j: Dictionary, _dt: float) -> void:
 			if is_instance_valid(c) and is_instance_valid(foe) and bool(c.alive):

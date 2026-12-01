@@ -32,6 +32,7 @@ var auto_fire: bool = false       # opção: TIRO AUTOMÁTICO
 var fire_ads: bool = true          # opção: MIRAR AO DISPARAR
 var map_id: String = "arena"      # o mapa onde se joga
 var twin: bool = false             # o gémeo do mapa (outra hora e outro ambiente)
+var objective: String = "sobrecarga"   # o objetivo: SOBRECARGA (levar a Carga ao núcleo) ou CERCO (partir o castelo todo)
 const MAPS := [["arena", "ARENA", "blocos e escadas", "negra · meia-noite"], ["ilhas", "ILHAS", "ilha jardim", "ao anoitecer"], ["floresta", "FLORESTA", "posto terrestre", "sombria · fim do dia"], ["submarina", "SUBMARINA", "base submarina", "abismo · meia-noite"], ["espaco", "ESPAÇO", "estação orbital", "eclipse · meia-noite"]]
 var panel: Control
 var _hits: Array = []
@@ -61,6 +62,9 @@ func _ready() -> void:
 	fire_ads = bool(options.get("fire_ads", true))
 	map_id = String(options.get("map", "arena"))
 	twin = bool(options.get("gemeo", false))
+	objective = String(options.get("objetivo", "sobrecarga"))
+	if not objective in ["sobrecarga", "cerco"]:
+		objective = "sobrecarga"
 	if not MAPS.any(func(m): return m[0] == map_id):
 		map_id = "arena"
 	skin = int(skins.selected)
@@ -142,7 +146,7 @@ func _act(h: Dictionary) -> void:
 		return
 	if _net_live():
 		match String(h.id):
-			"map", "twin":
+			"map", "twin", "objective":
 				if net.is_client():
 					_say("O mapa é escolhido pelo P1 (quem criou a sala)")
 					return
@@ -169,7 +173,7 @@ func _act(h: Dictionary) -> void:
 			_ui_sound("back_001")
 		"auto", "fire_ads", "twin", "free":
 			_ui_sound("toggle_001")
-		"robot", "slot", "ability", "map":
+		"robot", "slot", "ability", "map", "objective":
 			_ui_sound("select_001")
 		_:
 			_ui_sound("click_001")
@@ -208,12 +212,17 @@ func _act(h: Dictionary) -> void:
 			map_id = String(h.arg)
 			SiegeControls.save_option("map", map_id)
 			if _net_live() and net.is_host():
-				net.set_room(map_id, twin)
+				net.set_room(map_id, twin, objective)
 		"twin":
 			twin = not twin
 			SiegeControls.save_option("gemeo", twin)
 			if _net_live() and net.is_host():
-				net.set_room(map_id, twin)
+				net.set_room(map_id, twin, objective)
+		"objective":
+			objective = String(h.arg)
+			SiegeControls.save_option("objetivo", objective)
+			if _net_live() and net.is_host():
+				net.set_room(map_id, twin, objective)
 		"back":
 			back.emit()
 		"play", "free", "spectate":
@@ -241,7 +250,7 @@ func _net_act(h: Dictionary) -> void:
 				ip_text = "%s.%s.%s." % [p[0], p[1], p[2]]
 		"net_host":
 			if not net.is_host() and net.host_room():
-				net.set_room(map_id, twin)
+				net.set_room(map_id, twin, objective)
 				net.set_pick(skin, picks, false)
 		"net_room":
 			if net.join(String(h.arg)):
@@ -379,6 +388,18 @@ func _draw() -> void:
 	_center(Vector2(tr.get_center().x, tr.position.y + 23), "VERSÃO SOMBRIA: SIM" if twin else "VERSÃO SOMBRIA: NÃO", 17, Color.WHITE if twin else MUTED, _title)
 	_center(Vector2(tr.get_center().x, tr.position.y + 43), "como o Vale Corrompido do jogo: outra hora, outro ambiente", 11, Color("ffb86a") if twin else MUTED)
 	_hits.append({"rect": tr, "id": "twin", "arg": null})
+	# O objetivo: SOBRECARGA (levar a Carga ao núcleo inimigo) ou CERCO (partir o castelo todo).
+	var shown_objective: String = String(net.room.get("objective", objective)) if _net_live() and net.is_client() else objective
+	_text(Vector2(36, 420), "OBJETIVO", 13, ACCENT)
+	for k in 2:
+		var oid: String = ["sobrecarga", "cerco"][k]
+		var orr := Rect2(Vector2(36 + k * 214, 428), Vector2(206, 60))
+		var on_o: bool = shown_objective == oid
+		panel.draw_rect(orr, Color(0.17, 0.21, 0.34) if on_o else CARD)
+		panel.draw_rect(orr, ACCENT if on_o else Color(1, 1, 1, 0.25), false, 3.0 if on_o else 1.5)
+		_center(Vector2(orr.get_center().x, orr.position.y + 26), ["SOBRECARGA", "CERCO"][k], 18, Color.WHITE if on_o else MUTED, _title)
+		_center(Vector2(orr.get_center().x, orr.position.y + 47), ["leva a Carga ao núcleo · 5 min", "parte o castelo todo · 10 min"][k], 11, ACCENT if on_o else MUTED)
+		_hits.append({"rect": orr, "id": "objective", "arg": oid})
 	if _msg_t > 0.0:
 		var a: float = clampf(_msg_t / 0.4, 0.0, 1.0)
 		var w: float = _font.get_string_size(_msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
