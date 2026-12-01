@@ -1,6 +1,7 @@
 extends SceneTree
 # Renders the HUD portraits from the real robot models (needs a GPU; omit --headless):
 #   godot -s tools/render_portraits.gd
+#   ONLY=0,9,20 godot -s tools/render_portraits.gd     (just those cast skins, after a redesign)
 # Writes art/robots/portraits/cast_<skin>.png and road_<kind>.png, each with a _dizzy twin,
 # and for every hard skin a cast_<skin>_dark.png: the locked silhouette with only its neon lit
 # (then run tools/glow_dark_portraits.py to bloom that neon).
@@ -54,6 +55,9 @@ func run() -> void:
 			jobs.append([skin, "cast_%d_dark" % skin, true])
 	for kind in range(10):
 		jobs.append([Robots.STATION_SKIN + kind, "road_%d" % kind, false])
+	var only: PackedStringArray = OS.get_environment("ONLY").split(",", false)
+	if not only.is_empty():
+		jobs = jobs.filter(func(job): return job[0] < Robots.STATION_SKIN and only.has(str(job[0])))
 	for job in jobs:
 		Robots.shadow_build = job[2]
 		var pilot: Node3D = view.build_player(Color("72ddc6"), 0, job[0], stage)

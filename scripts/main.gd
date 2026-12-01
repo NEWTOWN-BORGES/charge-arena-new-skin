@@ -4,6 +4,7 @@ const ArenaTheme = preload("res://scripts/presentation/arena_theme.gd")
 const Rules = preload("res://scripts/gameplay/arena_rules.gd")
 const ArenaView = preload("res://scripts/presentation/arena_view.gd")
 const HUD = preload("res://scripts/ui/game_hud.gd")
+const TrainingMenu = preload("res://scripts/ui/training_menu.gd")
 const VideoSettings = preload("res://scripts/settings/video_settings.gd")
 const Music = preload("res://scripts/audio/music_player.gd")
 const Skins = preload("res://scripts/progression/skins.gd")
@@ -123,8 +124,8 @@ func configure_test_access(enabled: bool) -> void:
 
 func _ready() -> void:
 	if OS.has_feature("treino"):
-		# O APK de treino abre num menu: a sala de treino do Castle Siege (com o GANCHO ou o BIT)
-		# ou uma sala do jogo original com o GANCHO, a ultimate sempre pronta (para ver a âncora).
+		# O APK de treino abre no menu da sala de treino: o Castle Siege ou o jogo original, com o
+		# teu robô e o do bot à escolha (BIT, GANCHO ou GANCHO NEGRO) e a ultimate sempre pronta.
 		var choice: Array = await _choose_training()
 		if String(choice[0]) == "siege":
 			_open_training(int(choice[1]), int(choice[2]))
@@ -2408,62 +2409,14 @@ func restore_skin_music() -> void:
 		music.play(skin_music_return)
 		skin_music_return = ""
 
-## A SALA DE TREINO do APK de teste: o Castle Siege no hangar, o BIT contra um bot.
-signal training_chosen(choice: Array)
-
-## O menu do APK de treino: a sala e os dois robôs (o teu e o do bot), só BIT ou GANCHO.
+## O menu do APK de treino (scripts/ui/training_menu.gd): a sala (o Castle Siege ou o jogo
+## original) e os dois robôs, o teu e o do bot (BIT, GANCHO ou GANCHO NEGRO). Devolve
+## [sala, a tua skin, a skin do bot].
 func _choose_training() -> Array:
-	var layer := CanvasLayer.new()
-	layer.layer = 60
-	add_child(layer)
-	var bg := ColorRect.new()
-	bg.color = Color(0.04, 0.05, 0.09)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(bg)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(center)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 18)
-	center.add_child(box)
-	var title := Label.new()
-	title.text = "SALA DE TREINO"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 50)
-	box.add_child(title)
-	# [rótulo, opções [texto, valor]]; a escolha de cada linha fica em `picked`.
-	var rows := [["SALA", [["CASTLE SIEGE", "siege"], ["JOGO ORIGINAL", "arena"]]],
-		["TU", [["BIT", 0], ["GANCHO", 9]]],
-		["BOT", [["BIT", 0], ["GANCHO", 9]]]]
-	var picked := ["siege", 9, 0]
-	for r in rows.size():
-		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation", 14)
-		box.add_child(line)
-		var label := Label.new()
-		label.text = String(rows[r][0])
-		label.custom_minimum_size = Vector2(150, 0)
-		label.add_theme_font_size_override("font_size", 34)
-		line.add_child(label)
-		var group := ButtonGroup.new()
-		for option in rows[r][1]:
-			var b := Button.new()
-			b.text = String(option[0])
-			b.toggle_mode = true
-			b.button_group = group
-			b.custom_minimum_size = Vector2(300, 96)
-			b.add_theme_font_size_override("font_size", 32)
-			b.button_pressed = option[1] == picked[r]
-			b.pressed.connect(func() -> void: picked[r] = option[1])
-			line.add_child(b)
-	var go := Button.new()
-	go.text = "JOGAR"
-	go.custom_minimum_size = Vector2(0, 110)
-	go.add_theme_font_size_override("font_size", 40)
-	go.pressed.connect(func() -> void: training_chosen.emit(picked.duplicate()))
-	box.add_child(go)
-	var choice: Array = await training_chosen
-	layer.queue_free()
+	var menu = TrainingMenu.new()
+	add_child(menu)
+	var choice: Array = await menu.chosen
+	menu.queue_free()
 	return choice
 
 ## A sala do jogo original do APK de treino: uma partida rápida com o robô escolhido, com a
