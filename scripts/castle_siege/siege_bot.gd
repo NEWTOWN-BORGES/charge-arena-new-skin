@@ -71,6 +71,7 @@ var _brick := -1                  # o tijolo inimigo que anda a partir
 var _brick_t := 0.0
 var _unseen := 0.0                # há quanto tempo não vê esse tijolo (então vai até ele)
 var _shopped := false
+var _next_purchase := 0.0
 var _was_alive := true
 var _t := 0.0
 var _phase := Vector4.ZERO
@@ -463,6 +464,9 @@ func _broken(field) -> int:
 
 ## Na base, ao nascer: compra a seguinte da lista se a moeda chegar (para o lugar mais barato).
 func _shop() -> void:
+	if _nexus:
+		_shop_nexus()
+		return
 	if _shopped or player.global_position.distance_to(player._spawn) > 6.0:
 		return
 	_shopped = true
@@ -479,6 +483,30 @@ func _shop() -> void:
 			var slot: int = 0 if SiegePowers.price(String(kit.slots[0])) <= SiegePowers.price(String(kit.slots[1])) else 1
 			kit.buy(id, slot)
 		return
+
+## Compra no início e volta a gastar a moeda ganha em momentos seguros.
+func _shop_nexus() -> void:
+	if _t < _next_purchase or target != null or player.carrying:
+		return
+	_next_purchase = _t + 3.0
+	var kit = player.kit
+	if kit == null or kit.net_locked:
+		return
+	if weapon_pref.is_empty():
+		weapon_pref = WEAPON_PREFS[_rng.randi_range(0, WEAPON_PREFS.size() - 1)]
+	if kit.weapon != weapon_pref and kit.coins >= int(SiegeArsenal.weapon(weapon_pref).price):
+		kit.buy_weapon(weapon_pref)
+	elif kit.weapon == "canhao":
+		var first := "rajada" if route == 0 else "cacadeira"
+		if kit.coins >= int(SiegeArsenal.weapon(first).price):
+			kit.buy_weapon(first)
+	for id in wants:
+		if kit.can_buy(id):
+			var slot: int = 0 if SiegePowers.price(kit.slots[0]) < SiegePowers.price(kit.slots[1]) else 1
+			kit.buy(id, slot)
+			return
+	if not kit.owned.has("air") and not kit.owned.has("blast"):
+		kit.buy("air" if kit.weapon == "cacadeira" else "blast", 1)
 
 # ---------------------------------------------------------------- andar e mirar
 
