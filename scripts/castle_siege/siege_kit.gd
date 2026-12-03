@@ -274,7 +274,7 @@ func spread_mult() -> float:
 	return pow(0.6, count("mira"))
 
 func speed_mult() -> float:
-	return 1.0 + 0.12 * count("veloz")
+	return (1.0 + 0.12 * count("veloz")) * (1.15 if buff("surge_team_speed") > 0.0 else 1.0)
 
 func max_health() -> float:
 	return Config.MAX_HEALTH + 30.0 * count("vida")

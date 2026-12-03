@@ -44,6 +44,7 @@ var color := Color.WHITE
 var positions := PackedVector3Array()   # centro de cada tijolo (mundo)
 var lives := PackedInt32Array()
 var alive_count: int = 0
+var sections: Array = [[], [], []]
 var center := Vector3.ZERO              # meio do castelo
 var front := Vector3.RIGHT              # para onde o castelo olha (o campo)
 var gate := Vector3.ZERO                # o portão (as reconstruções começam por aqui)
@@ -216,6 +217,9 @@ func rebuild(index: int) -> bool:
 ## Na rede (P2): o tijolo `index` passa a ter `value` vidas (o que o anfitrião diz), com os
 ## mesmos sinais (e por isso os mesmos efeitos e sons) de um golpe, de partir ou de voltar.
 func net_set(index: int, value: int) -> void:
+	_set_lives(index, value, true)
+
+func _set_lives(index: int, value: int, notify_break: bool) -> void:
 	if index < 0 or index >= lives.size():
 		return
 	var before: int = lives[index]
@@ -229,7 +233,8 @@ func net_set(index: int, value: int) -> void:
 		alive_count -= 1
 		if body_ok:
 			PhysicsServer3D.body_set_shape_disabled(_chunk_body[_chunk_of[index]], _slot_of[index], true)
-		brick_broken.emit(index, positions[index])
+		if notify_break:
+			brick_broken.emit(index, positions[index])
 	elif before == 0:
 		alive_count += 1
 		if body_ok:
@@ -237,6 +242,51 @@ func net_set(index: int, value: int) -> void:
 		brick_restored.emit(index, positions[index])
 	elif value < before:
 		brick_hit.emit(index, positions[index], value)
+
+## Um único desenho por metade da estrutura. As peças que já tinham caído
+## ficam de fora, e as colisões saem no mesmo instante que os tijolos de pé.
+func collapse_section(stage: int) -> void:
+	if stage < 0 or stage >= sections.size():
+		return
+	var halves: Array = [[], []]
+	for i: int in sections[stage]:
+		if is_alive(i):
+			var side := int(positions[i].z > center.z)
+			halves[side].append(_xform(i))
+			_set_lives(i, 0, false)
+	for side in 2:
+		if not halves[side].is_empty():
+			_tip_masonry(halves[side], -1.0 if side == 0 else 1.0)
+
+func _tip_masonry(bricks: Array, side: float) -> void:
+	var pivot := Vector3.ZERO
+	for xf: Transform3D in bricks:
+		pivot += xf.origin
+	pivot /= bricks.size()
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = brick_mesh
+	batch.instance_count = bricks.size()
+	for k in bricks.size():
+		var xf: Transform3D = bricks[k]
+		xf.origin -= pivot
+		batch.set_instance_transform(k, xf)
+	var chunk := MultiMeshInstance3D.new()
+	chunk.name = "MuralhaEmQueda"
+	chunk.multimesh = batch
+	chunk.material_override = brick_material
+	chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(chunk, true)
+	chunk.position = pivot
+	var fall := chunk.create_tween()
+	fall.tween_property(chunk, "position", pivot + front * 1.2 + Vector3(0, 0.45, side * 0.7), 0.20).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	fall.parallel().tween_property(chunk, "rotation:x", 0.18 * side, 0.20)
+	var landing := Vector3(chunk.position.x, center.y + 0.5, chunk.position.z + side * 2.0) + front * 2.0
+	fall.tween_property(chunk, "position", landing, 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	fall.parallel().tween_property(chunk, "rotation:x", 1.42 * side, 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	fall.tween_interval(0.65)
+	fall.tween_property(chunk, "position:y", center.y - 6.0, 0.55)
+	fall.tween_callback(chunk.queue_free)
 
 ## Couraça de cristal: durante `seconds`, envolve todos os tijolos de pé.
 func set_armor(seconds: float) -> void:

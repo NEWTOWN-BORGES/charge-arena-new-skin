@@ -90,7 +90,7 @@ func enemy_robots(team: int) -> Array:
 ## ghost: atravessa os blocos do mapa (não os tijolos).
 func trace(caster, from: Vector3, dir: Vector3, length: float, ghost: bool = false, skip_robots: bool = false) -> Dictionary:
 	var out := {"hit": false, "pos": from + dir * length, "normal": -dir, "dir": dir, "distance": length,
-		"field": null, "brick": -1, "robot": null, "map": false, "wall": false}
+		"field": null, "brick": -1, "robot": null, "sentry": null, "map": false, "wall": false}
 	var query := PhysicsRayQueryParameters3D.create(from, from + dir * length)
 	query.collision_mask = 0xFFFFFFFF & ~(Config.barrier_bit(0) | Config.barrier_bit(1) | Config.GUARD_BIT)   # as barreiras e a guarda das beiras não travam tiros
 	var exclude: Array[RID] = []
@@ -111,9 +111,12 @@ func trace(caster, from: Vector3, dir: Vector3, length: float, ghost: bool = fal
 	out.normal = hit.normal
 	out.distance = from.distance_to(hit.position)
 	var c = hit.collider
+	out["collider"] = c
 	if c != null and c.has_meta("is_brick_field"):
 		out.field = c
 		out.brick = c.brick_from_hit(hit)
+	elif c != null and c.has_meta("sentry_id"):
+		out.sentry = c
 	elif c != null and c.has_method("take_damage"):
 		out.robot = c
 	elif c != null and c.has_meta("is_siege_wall"):
@@ -196,6 +199,11 @@ func shoot(caster, dir: Vector3, levels: int, kind: String, robot_damage: float,
 				for i in list:
 					taken += strike_brick(caster, result.field, i, lv, kind)
 			elif gfx != null:
+				gfx.wall_hit(result.pos, dir, color)
+		elif result.sentry != null:
+			if view.abilities != null:
+				view.abilities.hit_sentry(result.sentry, caster, robot_damage)
+			if gfx != null:
 				gfx.wall_hit(result.pos, dir, color)
 		elif result.robot != null:
 			# Na cabeça é crítico (como nos shooters da Bungie: número amarelo e outro som).
@@ -293,6 +301,9 @@ func in_line(field, first: int, at: Vector3, dir: Vector3, count: int) -> Packed
 ## Explosão: tira níveis a todos os tijolos inimigos no raio e dano aos robôs (menos ao longe).
 ## visual: a explosão do jogo (false quando o próprio efeito do jogo já a desenha).
 func explode(caster, at: Vector3, radius: float, levels: int, kind: String, robot_damage: float, color: Color, sound: String = "blast", visual: bool = true) -> int:
+	if kind == "ultimate" and view.tactical_cover != null:
+		view.tactical_cover.destroy_near(at, radius)
+	_damage_sentries(caster, at, radius, robot_damage)
 	var before: int = _earned(caster)
 	var taken := 0
 	for f in enemy_fields(int(caster.team)):
@@ -312,6 +323,7 @@ func explode(caster, at: Vector3, radius: float, levels: int, kind: String, robo
 ## O que cai do céu numa zona (meteoro, míssil, raio, granada de morteiro): bate nos tijolos de
 ## cima de cada coluna dentro do círculo (os `rows` de cima) e nos robôs inimigos no círculo.
 func rain(caster, center: Vector3, radius: float, rows: int, levels: int, kind: String, robot_damage: float) -> int:
+	_damage_sentries(caster, center, radius, robot_damage)
 	var before: int = _earned(caster)
 	var taken := 0
 	var top := Vector3(center.x, center.y, center.z)
@@ -325,6 +337,23 @@ func rain(caster, center: Vector3, radius: float, rows: int, levels: int, kind: 
 			strike_robot(caster, r, robot_damage, center + Vector3(0, 6, 0))
 	show_coins(caster, top + Vector3(0, 0.5, 0), _earned(caster) - before)
 	return taken
+
+func _damage_sentries(caster, center: Vector3, radius: float, damage: float) -> void:
+	if view.abilities == null or damage <= 0.0:
+		return
+	for sentry in view.abilities.sentries:
+		if sentry.team == caster.team or not is_instance_valid(sentry.body):
+			continue
+		var point: Vector3 = sentry.body.global_position + Vector3.UP * 0.8
+		var delta: Vector3 = point - center
+		if delta.length() > radius + 0.8:
+			continue
+		if delta.length() < 0.5:
+			view.abilities.hit_sentry(sentry.body, caster, damage)
+			continue
+		var hit: Dictionary = trace(caster, center, delta.normalized(), delta.length() + 0.1)
+		if hit.sentry == sentry.body:
+			view.abilities.hit_sentry(sentry.body, caster, damage)
 
 ## Os tijolos de pé de cima de cada coluna a menos de `radius` (na horizontal) de `center`.
 func top_bricks(field, center: Vector3, radius: float, rows: int) -> PackedInt32Array:

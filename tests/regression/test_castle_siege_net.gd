@@ -109,6 +109,8 @@ func run() -> void:
 		await secs(0.8)
 		cs.overload.drop(cs.player, Vector3.UP * 2.0)
 		await secs(0.8)
+		cs.overload._boom(Config.TEAM_BLUE)
+		await secs(0.4)
 	var host_time: float = float(cs.time_left)
 	var blue_at_end: int = int(blue.alive_count)
 	cs._finish(Config.TEAM_BLUE)
@@ -148,6 +150,7 @@ func _end(host_time: float = -1.0, blue_at_end: int = -1) -> void:
 		check(bool(p.get("overload", false)) and bool(p.get("overload_remote", false)), "no P2 a SOBRECARGA só mostra o que o anfitrião manda")
 		var evs: Array = p.get("ov_events", [])
 		check(evs.has("pick") and evs.has("drop"), "os acontecimentos da Carga chegam ao P2 (%s)" % str(evs))
+		check(evs.has("boom"), "o P2 vê a explosão que derruba o portão azul")
 		check(bool(p.get("ov_carried_seen", false)), "o P2 vê quem leva a Carga")
 		if blue_at_end >= 0:
 			check(int(p.get("blue_bricks_end", -1)) == blue_at_end, "no fim, os dois têm os mesmos tijolos azuis de pé (%d e %d)" % [int(p.get("blue_bricks_end", -1)), blue_at_end])

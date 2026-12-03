@@ -29,11 +29,13 @@ const INTRUDER := 20.0          # um inimigo a menos disto do nosso castelo: def
 var ROUTES: Array = []
 # O que cada bot leva: as duas primeiras são as iniciais, as outras compra-as na base.
 const WISHLISTS := [
-	["bolha", "ariete", "gancho", "trampolim"],
-	["ariete", "bolha", "jato", "gancho"],
-	["gancho", "ariete", "bolha", "jato"],
-	["ariete", "trampolim", "bolha", "gancho"],
-	["bolha", "gancho", "ariete", "jato"],
+	["bolha", "ariete", "blast", "sniper", "gancho"],
+	["ariete", "bolha", "air", "rapid", "jato"],
+	["gancho", "ariete", "cluster", "laser", "bolha"],
+	["ariete", "trampolim", "mortar", "ricochet", "gancho"],
+	["bolha", "gancho", "walls", "rapid", "jato"],
+	["jato", "gancho", "blast", "pierce", "bolha"],
+	["gancho", "bolha", "rebuild", "magnet", "ariete"],
 ]
 # A arma que cada bot compra quando a moeda chega (siege_arsenal.gd).
 const WEAPON_PREFS := ["rajada", "metralhadora", "cacadeira", "granadas", "railgun"]
@@ -75,6 +77,13 @@ var _phase := Vector4.ZERO
 var _rng := RandomNumberGenerator.new()
 var weapon_pref := ""
 var _passing = null               # SOBRECARGA: o colega a quem vai passar a Carga
+var _danger := Vector3.INF
+var _danger_time := 0.0
+var _detour := Vector3.INF
+var _danger_retry := 0.0
+var _tactical_points: Array = []
+var _tactical_objective := -1
+var _tactical_destination := Vector3.INF
 
 func setup(p_player, p_view, p_route: int, p_wants: Array) -> void:
 	player = p_player
@@ -98,6 +107,14 @@ func _physics_process(dt: float) -> void:
 		intent.sprint = false
 		intent.jump_held = false
 		if not bool(player.alive) and _was_alive:
+			if view.map_id == "tatico":
+				route = (route + 1) % ROUTES.size()
+				_tactical_points.clear()
+				_tactical_objective = -1
+				_danger = player.global_position
+				_danger_time = 30.0
+				_detour = Vector3.INF
+				_danger_retry = 0.0
 			_was_alive = false
 			target = null
 			_path = PackedVector3Array()
@@ -105,6 +122,8 @@ func _physics_process(dt: float) -> void:
 			_shopped = false
 		return
 	_was_alive = true
+	_danger_time = maxf(_danger_time - dt, 0.0)
+	_danger_retry = maxf(_danger_retry - dt, 0.0)
 	_t += dt
 	_think -= dt
 	if _think <= 0.0:
@@ -115,11 +134,10 @@ func _physics_process(dt: float) -> void:
 	var local: Vector3 = Basis(Vector3.UP, -float(player.yaw)) * move
 	intent.move = Vector2(local.x, -local.z).limit_length(1.0)
 	intent.sprint = (_aim == null or objective in [CARRY, FETCH, ESCORT, HUNT, UNPLUG]) and intent.move.y > 0.7
-	if bool(player.get("carrying")):
-		# Com a Carga não se dispara: o gatilho é o PASSAR (só quando a mira está no colega).
-		intent.fire_held = _passing != null and _aim != null and _on_target()
-	else:
-		intent.fire_held = _aim != null and _clear and _on_target()
+	var lined_up: bool = _aim != null and _clear and _on_target()
+	intent.fire_held = _passing == null and lined_up
+	if _passing != null and lined_up and player.carrying:
+		view.overload.request_pass(player)
 	_jump_hold = maxf(_jump_hold - dt, 0.0)
 	intent.jump_held = _jump_hold > 0.0
 
@@ -139,7 +157,7 @@ func _decide() -> void:
 	if view.get("overload") != null:
 		objective = _overload_objective()
 		var carrier = view.overload.carrier
-		if objective == HUNT and carrier != null and is_instance_valid(carrier) and _sees(carrier):
+		if carrier != null and int(carrier.team) != team and _sees(carrier):
 			target = carrier
 			_lost = 0.0
 	elif _intruder() and feet.distance_to(view.castles[team].center) < 75.0:
@@ -150,7 +168,7 @@ func _decide() -> void:
 		objective = ADVANCE
 	# Quem leva a Carga não para para lutar; e no anel de um núcleo ligado fica-se lá (a mira
 	# continua no inimigo).
-	state = FIGHT if target != null and not objective in [CARRY, UNPLUG, PUSH, FETCH] else objective
+	state = FIGHT if target != null and not objective in [CARRY, ESCORT, UNPLUG, PUSH, FETCH] else objective
 	_pick_aim()
 	_passing = null
 	if objective == CARRY:
@@ -191,8 +209,6 @@ func _intruder() -> bool:
 func _pick_aim() -> void:
 	_aim = null
 	_clear = false
-	if bool(player.get("carrying")):
-		return   # com a Carga olha-se para onde se vai (o passe aponta à parte)
 	var eye: Vector3 = player.eye()
 	var team: int = int(player.team)
 	var enemy = view.castles[1 - team]
@@ -202,6 +218,28 @@ func _pick_aim() -> void:
 		_clear = _lost <= 0.0
 		_aim_tol = clampf(atan2(0.45, eye.distance_to(chest)), 0.012, 0.25)
 		return
+	# Uma sentinela inimiga junto da Carga ameaça toda a equipa. Aponta-lhe
+	# apenas quando está à vista e pode ser atingida pelos disparos.
+	if view.get("overload") != null:
+		var closest := SIGHT
+		for sentry: Dictionary in view.abilities.sentries:
+			var body = sentry.get("body")
+			if int(sentry.team) == team or not is_instance_valid(body):
+				continue
+			var point: Vector3 = body.global_position + Vector3.UP
+			var distance: float = eye.distance_to(point)
+			if distance >= closest or point.distance_to(view.overload.at) > 25.0:
+				continue
+			var hit: Dictionary = view.combat.trace(player, eye, (point - eye).normalized(), distance + 1.0)
+			if hit.get("sentry") == body:
+				closest = distance
+				_aim = point
+				_clear = true
+				_aim_tol = clampf(atan2(0.55, distance), 0.02, 0.25)
+		if _aim != null:
+			return
+	if view.get("overload") != null:
+		return  # Sem adversário à vista, orienta a corrida para o objetivo.
 	if int(enemy.alive_count) == 0:
 		_brick = -1
 		return
@@ -239,6 +277,9 @@ func _powers() -> void:
 		return
 	var shot: bool = _aim != null and _clear and _on_target()
 	var dist: float = player.eye().distance_to(_aim) if _aim != null else INF
+	if view.get("overload") != null:
+		_overload_powers(kit)
+		return
 	for s in 2:
 		var id: String = String(kit.slots[s])
 		if kit.ready(s) and _worth(id, shot, dist) and kit.use(s, view.abilities.aim_target(player, id)):
@@ -279,6 +320,88 @@ func _worth(id: String, shot: bool, dist: float) -> bool:
 		"jato", "trampolim":
 			return false
 	return shot and dist <= float(SiegePowers.cast(id).get("range", 30.0))
+
+## Os poderes da Sobrecarga respondem à posição dos robôs e do núcleo.
+## Uma mira num tijolo ou num colega para o passe não é um alvo ofensivo.
+func _overload_powers(kit) -> void:
+	var ov = view.overload
+	if _passing != null or view.in_own_castle(player):
+		return
+	var foe = target if is_instance_valid(target) and target.alive and _lost <= 0.0 else null
+	var feet: Vector3 = player.global_position
+	var dist: float = feet.distance_to(foe.global_position) if foe != null else INF
+	var in_action: bool = feet.distance_to(ov.at) < 14.0
+	var ring: bool = ov.plugged >= 0 and ov.in_ring(player, ov.plugged)
+	var aimed: bool = foe != null and _aim != null and _clear and _on_target()
+	if kit.ult_ready():
+		var ult: String = kit.ultimate
+		var spot: Vector3 = foe.global_position if foe != null else feet
+		if ov.plugged >= 0 and foe != null and ov.in_ring(foe, ov.plugged):
+			spot = ov.plugged_point()
+		var worth := false
+		match ult:
+			"meteors", "thunder", "volley":
+				worth = foe != null and feet.distance_to(spot) <= float(SiegePowers.cast(ult).range)
+			"sentries":
+				worth = in_action and (foe != null or ring)
+			"bloom":
+				for ally in view.robots:
+					if ally.team == player.team and ally.alive and feet.distance_to(ally.global_position) <= 10.0 and ally.health <= ally.max_health() - 25.0:
+						worth = true
+						break
+			"plating":
+				worth = foe != null and (in_action or dist < 12.0)
+			"singularity":
+				worth = dist <= 16.0
+			"plunder":
+				worth = foe != null and ((foe == ov.carrier and dist <= 24.0) or (in_action and ov.carrier == null))
+			"surge":
+				worth = foe != null and dist < 26.0
+			_:
+				worth = aimed and dist <= float(SiegePowers.cast(ult).get("range", SIGHT))
+		if worth:
+			var t: Dictionary = view.abilities.aim_target(player, ult)
+			if t.shape == "circle":
+				t.point = spot
+			if kit.use_ultimate(t):
+				ults += 1
+				return
+	if foe != null and dist > 6.0 and dist < 20.0 and kit.gear == "granada" and kit.gear_ready() and aimed and _rng.randf() < 0.08:
+		kit.use_gear({})
+	var mobile: bool = not ring and player.is_on_floor() and not player.jetting() and _goal.is_finite() and feet.distance_to(_goal) > 8.0 and objective in [FETCH, CARRY, ESCORT, HUNT, UNPLUG, PUSH]
+	for s in 2:
+		if not kit.ready(s):
+			continue
+		var id: String = kit.slots[s]
+		match id:
+			"gancho":
+				if foe == null or dist < 3.0 or dist > 34.0 or not (foe == ov.carrier or in_action) or view.abilities.hook_grab(player, player.aim_dir(0.0)) != foe:
+					continue
+			"bolha":
+				if player.bubble_t > 0.0 or foe == null or not (in_action or player.health < player.max_health() * 0.65):
+					continue
+			"ariete":
+				if not aimed or dist > 13.0 or absf(foe.global_position.y - feet.y) > 1.8:
+					continue
+				if objective == CARRY and player.forward().dot(feet.direction_to(ov.target_core(1 - int(player.team), feet))) < 0.6:
+					continue
+			"jato", "trampolim":
+				var blocked: bool = player.is_on_wall() or _stuck > 0.25
+				if not mobile or not (blocked or (objective == HUNT and foe != null and dist < 24.0)):
+					continue
+			_:
+				if not _worth(id, aimed, dist):
+					continue
+		var t: Dictionary = view.abilities.aim_target(player, id)
+		if id == "trampolim":
+			t.point = feet
+		elif id in ["cluster", "mortar"] and foe != null:
+			# A granada deve cair no inimigo avistado, mesmo quando a mira
+			# 3D aponta ao peito e não interseta o chão nesse ponto.
+			t.point = foe.global_position
+		if kit.use(s, t):
+			casts += 1
+			return
 
 func _ult_worth(id: String, shot: bool, dist: float) -> bool:
 	var own = view.castles[int(player.team)]
@@ -335,6 +458,17 @@ func _goal_point() -> Vector3:
 func _steer(dt: float) -> Vector3:
 	var feet: Vector3 = player.global_position
 	var goal: Vector3 = _goal_point()
+	if view.map_id == "tatico" and view.get("overload") != null:
+		goal = _tactical_goal(feet, goal)
+	if view.map_id == "tatico" and _tactical_points.is_empty() and _danger_time > 0.0 and objective not in [CARRY, UNPLUG, PUSH]:
+		if _detour.is_finite() and feet.distance_to(_detour) < 3.0:
+			_detour = Vector3.INF
+			_danger_time = 0.0
+		elif not _detour.is_finite() and _danger_retry <= 0.0:
+			_detour = _safer_route(feet, goal)
+			_danger_retry = 3.0
+		if _detour.is_finite():
+			goal = _detour
 	_repath -= dt
 	if _repath <= 0.0 or goal.distance_to(_goal) > 1.5:
 		_goal = goal
@@ -384,6 +518,69 @@ func _steer(dt: float) -> Vector3:
 	else:
 		_stuck = maxf(_stuck - dt, 0.0)
 	return dir
+
+## Segue a rota atribuída enquanto ela aproxima o robô do objetivo. Quando
+## chega ao último ponto retoma o alvo real, incluindo a Carga em movimento.
+func _tactical_goal(feet: Vector3, destination: Vector3) -> Vector3:
+	if objective != _tactical_objective or not _tactical_destination.is_finite() or destination.distance_to(_tactical_destination) > 24.0:
+		_tactical_points.clear()
+		_tactical_destination = destination
+		_tactical_objective = objective
+		if objective in [FETCH, CARRY, HUNT, UNPLUG, PUSH] and absf(destination.x - feet.x) > 25.0:
+			var direction: float = signf(destination.x - feet.x)
+			var points: Array = ROUTES[route].duplicate()
+			if direction < 0.0:
+				points.reverse()
+			for point: Vector3 in points:
+				var progress: float = (point.x - feet.x) * direction
+				var remaining: float = (destination.x - point.x) * direction
+				if progress > 4.0 and remaining > 5.0:
+					_tactical_points.append(view.nav.closest(point))
+	while not _tactical_points.is_empty() and feet.distance_to(_tactical_points[0]) < 3.0:
+		_tactical_points.pop_front()
+	if not _tactical_points.is_empty():
+		return _tactical_points[0]
+	return destination
+
+## Depois de uma eliminação, evita atravessar a mesma zona durante algum tempo,
+## desde que haja uma rota alternativa realmente ligada à navegação.
+func _safer_route(feet: Vector3, goal: Vector3) -> Vector3:
+	var direct: PackedVector3Array = view.nav.path(feet, goal)
+	if direct.is_empty() or not _near_danger(direct):
+		return Vector3.INF
+	var best := Vector3.INF
+	var best_cost := INF
+	for z in view.map.LANES_Z:
+		if absf(float(z) - _danger.z) < 12.0:
+			continue
+		var via: Vector3 = view.nav.closest(Vector3(_danger.x, feet.y, float(z)))
+		var first: PackedVector3Array = view.nav.path(feet, via)
+		var second: PackedVector3Array = view.nav.path(via, goal)
+		if first.size() < 2 or second.size() < 2 or first[-1].distance_to(via) > 2.0 or second[-1].distance_to(goal) > 3.0:
+			continue
+		if _near_danger(first) or _near_danger(second):
+			continue
+		var cost := _path_length(first) + _path_length(second)
+		if cost < best_cost:
+			best_cost = cost
+			best = via
+	return best
+
+func _near_danger(path: PackedVector3Array) -> bool:
+	for i in range(path.size() - 1):
+		var a: Vector3 = path[i]
+		var b: Vector3 = path[i + 1]
+		var line: Vector3 = b - a
+		var k: float = clampf((_danger - a).dot(line) / maxf(line.length_squared(), 0.001), 0.0, 1.0)
+		if (a + line * k).distance_to(_danger) < 9.0:
+			return true
+	return false
+
+func _path_length(path: PackedVector3Array) -> float:
+	var distance := 0.0
+	for i in range(path.size() - 1):
+		distance += path[i].distance_to(path[i + 1])
+	return distance
 
 ## De onde partir os tijolos do castelo inimigo, por fora (a barreira não deixa entrar): à frente
 ## ou, se o tijolo que anda a partir não se vê, o sítio à volta do castelo mais perto dele.
@@ -445,7 +642,8 @@ func _overload_objective() -> int:
 		if c != null and is_instance_valid(c) and int(c.team) == team:
 			return ESCORT
 		# O inimigo tem-na: o mais perto do nosso núcleo guarda-o, os outros caçam.
-		return GUARD if _rank_to(ov.cores[team]) == 0 else HUNT
+		var danger_at: Vector3 = c.global_position if is_instance_valid(c) else ov.at
+		return GUARD if _rank_to(ov.target_core(team, danger_at)) == 0 else HUNT
 	if st == SiegeOverload.PLUGGED:
 		return UNPLUG if int(ov.plugged) == team else PUSH
 	# No meio, no chão ou a voltar: os dois mais perto vão buscá-la, o outro guarda o núcleo.
@@ -473,8 +671,13 @@ func _sees(r) -> bool:
 func _overload_goal() -> Vector3:
 	var ov = view.overload
 	var team: int = int(player.team)
-	var own: Vector3 = ov.cores[team]
-	var foe: Vector3 = ov.cores[1 - team]
+	var own: Vector3 = ov.target_core(team, player.global_position)
+	var foe: Vector3 = ov.target_core(1 - team, player.global_position)
+	if ov.plugged >= 0:
+		if ov.plugged == team:
+			own = ov.plugged_point()
+		else:
+			foe = ov.plugged_point()
 	match objective:
 		CARRY:
 			return view.nav.closest(foe)
@@ -482,9 +685,15 @@ func _overload_goal() -> Vector3:
 			var c = ov.carrier
 			if c != null and is_instance_valid(c):
 				var p: Vector3 = c.global_position
+				# Um aliado limpa o anel antes de o portador chegar, o outro
+				# acompanha-o para ajudar sob fogo e receber um passe.
+				var carrier_goal: Vector3 = ov.target_core(1 - team, p)
+				if view.map_id == "tatico" and _rank_to(carrier_goal) <= 1:
+					return view.nav.closest(carrier_goal + (ov.fronts[1 - team] as Vector3) * 1.2)
 				var ahead: Vector3 = Vector3(foe.x - p.x, 0.0, foe.z - p.z).normalized()
 				var side := Vector3(-ahead.z, 0.0, ahead.x)
-				return view.nav.closest(p + ahead * 3.5 + side * _spot * 3.5)
+				var lead: float = minf(8.5, p.distance_to(foe))
+				return view.nav.closest(p + ahead * lead + side * _spot * 3.5)
 			return view.nav.closest(foe)
 		HUNT:
 			var c = ov.carrier
@@ -507,7 +716,7 @@ func _overload_goal() -> Vector3:
 func _plan_pass() -> void:
 	var ov = view.overload
 	var team: int = int(player.team)
-	var foe: Vector3 = ov.cores[1 - team]
+	var foe: Vector3 = ov.target_core(1 - team, player.global_position)
 	var me: Vector3 = player.global_position
 	var pressed: bool = float(player.health) < float(player.max_health()) * 0.4
 	if not pressed:

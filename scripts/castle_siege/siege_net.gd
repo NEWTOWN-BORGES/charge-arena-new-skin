@@ -362,14 +362,25 @@ func attach(p_cs) -> void:
 		cs.abilities.ult_begun.connect(func(c, id: String, t: Dictionary) -> void:
 			if in_match and connected:
 				_ult.rpc_id(_other_peer(), _index(c), id, t))
+		cs.abilities.sentry_health.connect(func(id: int, hp: float) -> void:
+			if in_match and connected:
+				_sentry_health.rpc_id(_other_peer(), id, hp))
+		if cs.tactical_cover != null:
+			cs.tactical_cover.changed.connect(func(index: int, intact: bool) -> void:
+				if in_match and connected:
+					_cover_set.rpc_id(_other_peer(), index, intact))
 		cs.abilities.notice.connect(func(c, text: String) -> void:
 			if in_match and connected and c == _robot(other_idx):
 				_notice.rpc_id(_other_peer(), text))
 		if cs.get("overload") != null:
+			cs.overload.castle_collapsing.connect(func(team: int, stage: int) -> void:
+				if in_match and connected:
+					_flush_bricks()
+					_collapse_section.rpc_id(_other_peer(), team, stage))
 			# SOBRECARGA: o que acontece à Carga (o estado vai com o dos robôs).
 			cs.overload.event.connect(func(kind: String, team: int, who) -> void:
 				if in_match and connected:
-					_ov_event.rpc_id(_other_peer(), kind, team, _index(who)))
+					_ov_event.rpc_id(_other_peer(), kind, team, _index(who), int(cs.overload.active_site), int(cs.overload.station_index)))
 		if cs.gear != null:
 			cs.gear.spawned.connect(func(c, kind: String, t: Dictionary, id: int) -> void:
 				if in_match and connected:
@@ -582,6 +593,16 @@ func _ult(idx: int, id: String, t: Dictionary) -> void:
 		cs.abilities.begin_ultimate(r, id, t)
 
 @rpc("authority", "call_remote", "reliable")
+func _sentry_health(id: int, hp: float) -> void:
+	if cs != null and cs.abilities != null:
+		cs.abilities.set_sentry_health(id, hp)
+
+@rpc("authority", "call_remote", "reliable")
+func _cover_set(index: int, intact: bool) -> void:
+	if cs != null and cs.tactical_cover != null:
+		cs.tactical_cover.set_intact(index, intact, false)
+
+@rpc("authority", "call_remote", "reliable")
 func _kit(d: Dictionary) -> void:
 	var r = _robot(me_idx)
 	if r == null or r.kit == null:
@@ -667,6 +688,11 @@ func coins_for(_r, at: Vector3, amount: int) -> void:
 # ---------------------------------------------------------------- SOBRECARGA
 
 ## (anfitrião → P2) onde está a Carga, quem a leva, os tempos, os fusíveis e os escudos.
+@rpc("authority", "call_remote", "reliable")
+func _collapse_section(team: int, stage: int) -> void:
+	if is_instance_valid(cs) and cs.castles.has(team):
+		cs.castles[team].collapse_section(stage)
+
 @rpc("authority", "call_remote", "unreliable_ordered", 2)
 func _ov(state: Array) -> void:
 	if cs != null and is_instance_valid(cs) and cs.get("overload") != null:
@@ -674,8 +700,15 @@ func _ov(state: Array) -> void:
 
 ## (anfitrião → P2) um acontecimento da Carga: os sons, os efeitos e os avisos.
 @rpc("authority", "call_remote", "reliable")
-func _ov_event(kind: String, team: int, who: int) -> void:
+func _ov_event(kind: String, team: int, who: int, site: int, station: int) -> void:
 	if cs != null and is_instance_valid(cs) and cs.get("overload") != null:
+		if cs.overload.tactical:
+			cs.overload.active_site = clampi(site, 0, 2)
+			cs.overload.station_index = clampi(station, 0, 2)
+			cs.overload.home = cs.overload.stations[cs.overload.station_index]
+			if kind == "boom" and team >= 0 and team < 2:
+				cs.overload.site_alive[team][cs.overload.active_site] = false
+				cs.overload.fuses[team] = mini(int(cs.overload.fuses[team]), cs.overload.site_alive[team].count(true))
 		cs.overload.remote_event(kind, team, _robot(who))
 
 ## (P2) o PASSAR: o anfitrião atira a Carga para onde o P2 aponta.

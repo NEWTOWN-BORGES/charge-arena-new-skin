@@ -3,7 +3,7 @@ extends Node3D
 ## partir o castelo todo, fica como o outro objetivo).
 ##
 ## Há uma só Carga no mapa, no meio. Quem lhe toca leva-a a flutuar por cima da cabeça, anda um
-## pouco mais devagar e não dispara: o DISPARAR passa a PASSAR (atira-a para onde aponta; um
+## pouco mais devagar e pode disparar. PASSAR atira a Carga para onde aponta (um
 ## colega apanha-a, um inimigo pode intercetá-la). Larga-a ao morrer, quando o gancho de um
 ## inimigo o puxa (a Carga fica para quem lançou o gancho) ou com um empurrão forte; no chão,
 ## qualquer um a apanha, e ao fim de 6 s volta ao meio. A Carga não entra nos castelos.
@@ -22,6 +22,9 @@ const Config = preload("res://scripts/castle_siege/siege_config.gd")
 enum { HOME, CARRIED, LOOSE, PLUGGED, RESET }
 
 const FUSES := 3
+const POWER_RADIUS := 12.0
+const POWER_PER_SECOND := 1.6
+const POWER_FOR_RESULT := 18.0
 const MATCH_TIME := 300.0          # 5 minutos
 const OVERLOAD_TIME := 8.0         # a sobrecarga, depois de ligada
 const SUDDEN_OVERLOAD := 5.0       # …na morte súbita
@@ -35,7 +38,6 @@ const THROW_SPEED := 18.0
 const THROW_LIFT := 3.0
 const GRAVITY := 9.0               # a Carga é leve: voa em arco comprido
 const PUSH_DROP := 7.5             # um empurrão a partir disto faz largar a Carga
-const BLAST_RADIUS := 5.2          # o pedaço de muralha que rebenta à volta do portão
 const KNOCK_RADIUS := 7.5          # quem está perto do núcleo é empurrado
 const NO_CATCH := 0.5              # quem a atirou não a volta a apanhar logo
 const HOVER := 0.95                # no chão, flutua a esta altura
@@ -50,6 +52,7 @@ const ALARM := Color("ff3b2f")
 ## "sudden" e "outside" (quem a leva entrou no seu castelo: a Carga volta ao meio).
 ## `team` é a equipa de quem o fez (no "plug", "unplug" e "boom": a do núcleo); `who`, o robô.
 signal event(kind: String, team: int, who)
+signal castle_collapsing(team: int, stage: int)
 
 var view
 var state: int = HOME
@@ -67,6 +70,14 @@ var sudden := false                # MORTE SÚBITA
 var time_over := false             # o tempo acabou com a Carga ligada: decide-se quando ela se resolver
 var home := Vector3.ZERO           # onde a Carga nasce (o meio do corredor do meio, no chão)
 var cores: Array = [Vector3.ZERO, Vector3.ZERO]      # o núcleo de cada equipa (no chão)
+var tactical := false
+var sites: Array = [[], []]
+var site_alive: Array = [[], []]
+var stations: Array = []
+var _station_markers: Array = []
+var station_index := 0
+var active_site := 0
+var _target_cache: Dictionary = {}
 var fronts: Array = [Vector3.RIGHT, Vector3.LEFT]   # para onde olha cada castelo
 var remote := false                # na rede, no P2
 var picks := 0                     # para os testes e o diagnóstico
@@ -74,7 +85,6 @@ var throws := 0
 var booms := 0
 
 var _no_catch: Dictionary = {}     # robô → segundos até poder voltar a apanhá-la
-var _fire_was: Dictionary = {}     # robô → o gatilho no último instante (o PASSAR é ao carregar)
 var _orb: Node3D
 var _orb_mat: StandardMaterial3D
 var _ring_mat: StandardMaterial3D
@@ -90,12 +100,34 @@ var _snapped := false              # o meio e os núcleos já encaixados nos cam
 func setup(p_view) -> void:
 	view = p_view
 	name = "Sobrecarga"
+	tactical = view.map.get_script_constant_map().has("CHARGE_STATIONS")
 	home = _home_point()
 	for team in [Config.TEAM_BLUE, Config.TEAM_RED]:
 		var field = view.castles[team]
 		fronts[team] = field.front
 		cores[team] = _core_point(field)
-		_build_core(team)
+		if tactical:
+			for z in view.map.TARGET_LANES:
+				var pos := Vector3(-view.map.TARGET_X if team == Config.TEAM_BLUE else view.map.TARGET_X, 0, z)
+				sites[team].append(pos)
+				site_alive[team].append(true)
+				_build_core(team, sites[team].size() - 1, pos)
+		else:
+			sites[team].append(cores[team])
+			site_alive[team].append(true)
+			_build_core(team, 0, cores[team])
+	if tactical:
+		for p in view.map.CHARGE_STATIONS:
+			stations.append(p + Vector3.UP * HOVER)
+			var ring := TorusMesh.new()
+			ring.inner_radius = 1.1
+			ring.outer_radius = 1.25
+			ring.rings = 24
+			ring.ring_segments = 4
+			var marker: MeshInstance3D = _mesh(self, ring, _mat(SUN, 0.6), p + Vector3.UP * 0.06)
+			_station_markers.append(marker)
+		station_index = 1
+		home = stations[station_index]
 	_build_orb()
 	at = home
 	_net_at = home
@@ -149,6 +181,23 @@ func _snap_to_paths() -> void:
 	if nav == null and not (view.get("bots") as Array).is_empty():
 		return   # os caminhos ainda não começaram
 	_snapped = true
+	if tactical:
+		for team in 2:
+			for k in sites[team].size():
+				var p: Vector3 = sites[team][k]
+				var walk: Vector3 = nav.closest(p) if nav != null else p
+				sites[team][k] = _floor(walk, 3.0, 8.0)
+				(_cores[team * 3 + k].root as Node3D).position = sites[team][k]
+			cores[team] = sites[team][1]
+		for k in stations.size():
+			var p: Vector3 = stations[k] - Vector3.UP * HOVER
+			var walk: Vector3 = nav.closest(p) if nav != null else p
+			stations[k] = _floor(walk, 3.0, 8.0) + Vector3.UP * HOVER
+			(_station_markers[k] as Node3D).position = stations[k] - Vector3.UP * (HOVER - 0.06)
+		home = stations[station_index]
+		if state == HOME:
+			at = home
+		return
 	home = _home_point()
 	for team in 2:
 		cores[team] = _core_point(view.castles[team])
@@ -163,6 +212,7 @@ func _snap_to_paths() -> void:
 			if Vector2(w.x - c.x, w.z - c.z).length() < 2.0 and w != Vector3.ZERO:
 				cores[team] = _floor(w, 1.0, 3.0)
 	for team in 2:
+		sites[team][0] = cores[team]
 		(_cores[team].root as Node3D).position = cores[team]
 	if state == HOME:
 		at = home
@@ -183,7 +233,44 @@ func _flat(a: Vector3, b: Vector3) -> float:
 
 ## Está no anel do núcleo de `team`?
 func in_ring(r, team: int) -> bool:
-	return r != null and is_instance_valid(r) and bool(r.alive) and _flat(r.global_position, cores[team]) < RING and absf(r.global_position.y - cores[team].y) < 2.6
+	var point: Vector3 = plugged_point() if plugged == team else cores[team]
+	return r != null and is_instance_valid(r) and bool(r.alive) and _flat(r.global_position, point) < RING and absf(r.global_position.y - point.y) < 2.6
+
+func plugged_point() -> Vector3:
+	return sites[plugged][active_site] if plugged >= 0 else Vector3.ZERO
+
+func event_point(team: int) -> Vector3:
+	return sites[team][active_site] if tactical else cores[team]
+
+func target_core(team: int, from_position: Vector3) -> Vector3:
+	if not tactical:
+		return cores[team]
+	var cell := Vector2i(floori(from_position.x / 8.0), floori(from_position.z / 8.0))
+	var key := Vector3i(team, cell.x, cell.y)
+	if _target_cache.has(key) and _clock < float(_target_cache[key].until):
+		return _target_cache[key].point
+	var best := Vector3.ZERO
+	var cost := INF
+	for k in sites[team].size():
+		if not site_alive[team][k]:
+			continue
+		var p: Vector3 = sites[team][k]
+		var distance := from_position.distance_to(p)
+		if view.nav != null and view.nav.done:
+			var path: PackedVector3Array = view.nav.path(from_position, p)
+			if path.is_empty() or path[-1].distance_to(p) > 2.0:
+				continue
+			distance = 0.0
+			for i in range(1, path.size()):
+				distance += path[i - 1].distance_to(path[i])
+		if distance < cost:
+			best = p
+			cost = distance
+	var result: Vector3 = best if cost < INF else cores[team]
+	_target_cache[key] = {"point": result, "until": _clock + 2.0}
+	if _target_cache.size() > 128:
+		_target_cache.clear()
+	return result
 
 ## O núcleo de `team` pode ser ligado agora?
 func open(team: int) -> bool:
@@ -201,18 +288,15 @@ func _physics_process(dt: float) -> void:
 			_no_catch.erase(r)
 	if remote:
 		at = at.lerp(_net_at, minf(dt * 14.0, 1.0)) if at.distance_to(_net_at) < 6.0 else _net_at
-		# O PASSAR do P2: o gatilho, ao carregar, com a Carga (o anfitrião é que a atira).
-		var me = view.get("player")
-		if me != null and is_instance_valid(me):
-			var fire: bool = bool(me.intent.fire_held)
-			if fire and not bool(_fire_was.get(me, false)) and state == CARRIED and carrier == me and view.get("net") != null:
-				view.net.send_pass(me.aim_dir(0.0))
-			_fire_was[me] = fire
 		_animate(dt)
 		return
 	if not _snapped:
 		_snap_to_paths()
 	if view.winner < 0:
+		if state == CARRIED or state == PLUGGED:
+			for r in view.robots:
+				if r.alive and r.global_position.distance_squared_to(at) <= POWER_RADIUS * POWER_RADIUS and not view.in_own_castle(r):
+					r.kit.charge_ultimate(dt * POWER_PER_SECOND)
 		match state:
 			HOME:
 				_try_pick()
@@ -255,7 +339,6 @@ func _try_pick() -> void:
 func pick(r, kind: String = "pick") -> void:
 	carrier = r
 	r.carrying = true
-	_fire_was[r] = bool(r.intent.fire_held)   # o gatilho já carregado não conta como passe
 	state = CARRIED
 	velocity = Vector3.ZERO
 	at = r.global_position + Vector3(0, OVER_HEAD, 0)
@@ -279,17 +362,23 @@ func _carry() -> void:
 		_say("outside", int(r.team), r)
 		_go_home()
 		return
-	# PASSAR: o gatilho, no instante em que se carrega.
-	var fire: bool = bool(r.intent.fire_held)
-	if fire and not bool(_fire_was.get(r, false)):
-		_fire_was[r] = true
-		throw(r)
-		return
-	_fire_was[r] = fire
 	# Ligar: tocar no núcleo inimigo (sem escudo).
 	var enemy: int = 1 - int(r.team)
-	if open(enemy) and _flat(r.global_position, cores[enemy]) < PLUG_REACH and absf(r.global_position.y - cores[enemy].y) < 2.5:
-		_plug(r, enemy)
+	if open(enemy):
+		for k in sites[enemy].size():
+			var point: Vector3 = sites[enemy][k]
+			if site_alive[enemy][k] and _flat(r.global_position, point) < PLUG_REACH and absf(r.global_position.y - point.y) < 2.5:
+				active_site = k
+				_plug(r, enemy)
+				break
+
+func request_pass(r) -> void:
+	if view.winner >= 0 or r != carrier or state != CARRIED or not r.alive:
+		return
+	if remote:
+		view.net.send_pass(r.aim_dir(0.0))
+	else:
+		throw(r)
 
 ## PASSAR: a Carga sai para onde `r` aponta (ou `dir`, o que o P2 mandou), em arco.
 func throw(r, dir: Vector3 = Vector3.ZERO) -> void:
@@ -379,7 +468,7 @@ func _plug(r, team: int) -> void:
 	timer = SUDDEN_OVERLOAD if sudden else OVERLOAD_TIME
 	unplug = 0.0
 	contested = false
-	at = cores[team] + Vector3(0, 1.35, 0)
+	at = event_point(team) + Vector3(0, 1.35, 0)
 	_beep = 0.0
 	_say("plug", team, r)
 
@@ -403,19 +492,22 @@ func _overload(dt: float) -> void:
 	_beep -= dt
 	if _beep <= 0.0:
 		_beep = lerpf(0.18, 0.8, clampf(timer / OVERLOAD_TIME, 0.0, 1.0))
-		_sound("cs_tick", cores[team], -2.0, 1.0 + (1.0 - clampf(timer / OVERLOAD_TIME, 0.0, 1.0)) * 0.5)
+		_sound("cs_tick", event_point(team), -2.0, 1.0 + (1.0 - clampf(timer / OVERLOAD_TIME, 0.0, 1.0)) * 0.5)
 	if unplug >= UNPLUG_TIME:
 		_unplug(team)
 	elif timer <= 0.0:
 		_boom(team)
 
 func _unplug(team: int) -> void:
+	for r in view.robots:
+		if r.team == team and in_ring(r, team):
+			r.kit.charge_ultimate(POWER_FOR_RESULT)
 	state = LOOSE
 	plugged = -1
 	plugged_by = null
 	unplug = 0.0
 	contested = false
-	at = cores[team] + Vector3(0, 1.4, 0)
+	at = event_point(team) + Vector3(0, 1.4, 0)
 	velocity = (fronts[team] as Vector3) * 6.0 + Vector3.UP * 6.0
 	timer = LOOSE_TIME
 	_say("unplug", team, null)
@@ -424,7 +516,15 @@ func _unplug(team: int) -> void:
 
 func _boom(team: int) -> void:
 	var by = plugged_by
+	for r in view.robots:
+		if r.team != team and (r == by or in_ring(r, team)):
+			r.kit.charge_ultimate(POWER_FOR_RESULT)
 	fuses[team] = maxi(int(fuses[team]) - 1, 0)
+	if tactical:
+		site_alive[team][active_site] = false
+		_target_cache.clear()
+		station_index = (station_index + 1) % stations.size()
+		home = stations[station_index]
 	booms += 1
 	plugged = -1
 	plugged_by = null
@@ -444,10 +544,10 @@ func _boom(team: int) -> void:
 ## O boom: rebenta o pedaço da muralha à volta do portão e empurra quem está perto do núcleo.
 func _blast(team: int) -> void:
 	var field = view.castles[team]
-	var gate: Vector3 = Vector3(field.gate.x, 1.4, field.gate.z) + (fronts[team] as Vector3) * 1.4
-	for i in field.alive_within(gate, BLAST_RADIUS):
-		field.hit_levels(i, 9, "boom")
-	var core: Vector3 = cores[team]
+	var stage: int = FUSES - int(fuses[team]) - 1
+	castle_collapsing.emit(team, stage)
+	field.collapse_section(stage)
+	var core: Vector3 = event_point(team)
 	for r in view.robots:
 		if not is_instance_valid(r) or not bool(r.alive):
 			continue
@@ -501,15 +601,15 @@ func effects(kind: String, team: int) -> void:
 		"drop":
 			_sound("bounce", at, -2.0)
 		"plug":
-			_sound("surge", cores[team], 0.0)
-			_sound("k:spaceEngineLow_000", cores[team], -4.0)
+			_sound("surge", event_point(team), 0.0)
+			_sound("k:spaceEngineLow_000", event_point(team), -4.0)
 			if view.gfx != null:
-				view.gfx.siege_explosion(cores[team] + Vector3(0, 1.3, 0), 1.2, ALARM)
+				view.gfx.siege_explosion(event_point(team) + Vector3(0, 1.3, 0), 1.2, ALARM)
 		"unplug":
-			_sound("k:forceField_001", cores[team], -1.0)
-			_sound("shield", cores[team], -4.0)
+			_sound("k:forceField_001", event_point(team), -1.0)
+			_sound("shield", event_point(team), -4.0)
 		"boom":
-			var core: Vector3 = cores[team]
+			var core: Vector3 = event_point(team)
 			if view.gfx != null:
 				view.gfx.shake_focus = 1.0
 				view.gfx.siege_explosion(core + Vector3(0, 1.2, 0), 4.0, ALARM)
@@ -594,12 +694,21 @@ func _build_orb() -> void:
 
 ## O núcleo de uma equipa: a base, a esfera na cor da equipa, os três fusíveis, o anel no chão e
 ## a cúpula do escudo.
-func _build_core(team: int) -> void:
+func _build_core(team: int, site: int, point: Vector3) -> void:
 	var color: Color = Config.team_color(team)
 	var root := Node3D.new()
 	root.name = "Nucleo%s" % ("Azul" if team == Config.TEAM_BLUE else "Vermelho")
 	add_child(root)
-	root.position = cores[team]
+	root.position = point
+	if tactical:
+		var label := Label3D.new()
+		label.text = ["A", "B", "C"][site]
+		label.position = Vector3(0, 2.8, 0)
+		label.font_size = 64
+		label.pixel_size = 0.012
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.modulate = color
+		root.add_child(label)
 	var base := CylinderMesh.new()
 	base.top_radius = 0.85
 	base.bottom_radius = 1.05
@@ -646,11 +755,13 @@ func _build_core(team: int) -> void:
 	dome_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var dome_node: MeshInstance3D = _mesh(root, dome, dome_mat, Vector3(0, 0.9, 0))
 	dome_node.visible = false
-	_cores.append({"root": root, "core": core_mat, "fuses": fuse_mats, "ring": ring_mat, "dome": dome_node, "dome_mat": dome_mat, "color": color})
+	_cores.append({"root": root, "core": core_mat, "fuses": fuse_mats, "ring": ring_mat, "dome": dome_node, "dome_mat": dome_mat, "color": color, "team": team, "site": site})
 
 func _animate(dt: float) -> void:
 	if _orb == null:
 		return
+	for k in _station_markers.size():
+		(_station_markers[k] as Node3D).scale = Vector3.ONE * (1.0 + 0.12 * sin(_clock * 4.0) if k == station_index else 0.8)
 	_orb.visible = state != RESET
 	var bob: float = sin(_clock * 3.0) * 0.08 if velocity == Vector3.ZERO and state in [HOME, LOOSE] else 0.0
 	_orb.global_position = at + Vector3(0, bob, 0)
@@ -671,19 +782,20 @@ func _animate(dt: float) -> void:
 	if _light != null:
 		_light.light_color = color
 		_light.light_energy = 2.0 if state == PLUGGED else (0.8 if carried else 1.3)
-	for team in _cores.size():
-		var c: Dictionary = _cores[team]
+	for c: Dictionary in _cores:
+		var team: int = c.team
+		var site: int = c.site
 		var base: Color = c.color
-		var lit: bool = plugged == team
+		var lit: bool = plugged == team and active_site == site
 		var pulse: float = 0.5 + 0.5 * sin(_clock * 12.0)
-		var core_color: Color = ALARM.lerp(Color.WHITE, 0.3 * pulse) if lit else base
+		var core_color: Color = ALARM.lerp(Color.WHITE, 0.3 * pulse) if lit else (base if site_alive[team][site] else Color(0.08, 0.08, 0.1))
 		(c.core as StandardMaterial3D).albedo_color = core_color
 		(c.core as StandardMaterial3D).emission = core_color
 		(c.ring as StandardMaterial3D).albedo_color = Color(ALARM if lit else base, 0.45 + (0.4 * pulse if lit else 0.3))
 		(c.ring as StandardMaterial3D).emission = ALARM if lit else base
 		for k in (c.fuses as Array).size():
 			var m: StandardMaterial3D = c.fuses[k]
-			var alive: bool = k < int(fuses[team])
+			var alive: bool = bool(site_alive[team][site]) if tactical else k < int(fuses[team])
 			m.albedo_color = base if alive else Color(0.08, 0.08, 0.1)
 			m.emission_enabled = alive
 		var s: float = float(shield[team])
@@ -701,7 +813,7 @@ func remote_event(kind: String, team: int, who) -> void:
 ## O estado para o P2 (o anfitrião manda-o com o dos robôs).
 func net_state() -> Array:
 	var who: int = int(carrier.get_meta("net_idx", -1)) if carrier != null and is_instance_valid(carrier) else -1
-	return [state, at, who, timer, plugged, unplug, fuses[0], fuses[1], shield[0], shield[1], sudden, contested]
+	return [state, at, who, timer, plugged, unplug, fuses[0], fuses[1], shield[0], shield[1], sudden, contested, active_site, station_index, site_alive.duplicate(true)]
 
 ## No P2: o que o anfitrião mandou.
 func net_apply(s: Array, robot_of: Callable) -> void:
@@ -719,10 +831,28 @@ func net_apply(s: Array, robot_of: Callable) -> void:
 	timer = float(s[3])
 	plugged = int(s[4])
 	unplug = float(s[5])
-	fuses = [int(s[6]), int(s[7])]
+	if tactical:
+		fuses = [mini(int(fuses[0]), int(s[6])), mini(int(fuses[1]), int(s[7]))]
+	else:
+		fuses = [int(s[6]), int(s[7])]
 	shield = [float(s[8]), float(s[9])]
 	sudden = bool(s[10])
 	contested = bool(s[11])
+	if tactical and s.size() >= 15:
+		var incoming: Array = s[14]
+		var current_destroyed := 0
+		var incoming_destroyed := 0
+		for team in 2:
+			for k in 3:
+				current_destroyed += 0 if site_alive[team][k] else 1
+				incoming_destroyed += 0 if incoming[team][k] else 1
+		if incoming_destroyed >= current_destroyed:
+			active_site = clampi(int(s[12]), 0, 2)
+			station_index = clampi(int(s[13]), 0, stations.size() - 1)
+			home = stations[station_index]
+		for team in 2:
+			for k in 3:
+				site_alive[team][k] = site_alive[team][k] and incoming[team][k]
 	# O escudo de cristal do castelo atingido também se vê aqui.
 	for team in 2:
 		var field = view.castles.get(team)

@@ -27,7 +27,10 @@ var _started: int = 0
 func build(view, wait: bool = false) -> void:
 	name = "Navegacao"
 	navmesh = NavigationMesh.new()
-	navmesh.cell_size = CELL
+	# O mapa tático tem corredores mais largos e uma área quatro vezes maior.
+	# Uma malha menos fina evita multiplicar o tempo e a memória de geração.
+	var cell: float = float(view.map.get_script_constant_map().get("NAV_CELL", CELL))
+	navmesh.cell_size = cell
 	navmesh.cell_height = CELL_HEIGHT
 	navmesh.agent_radius = AGENT_RADIUS
 	navmesh.agent_height = AGENT_HEIGHT
@@ -49,7 +52,7 @@ func build(view, wait: bool = false) -> void:
 			if not field.door.has(i):
 				_source.add_faces(faces, Transform3D(Basis.IDENTITY, field.positions[i]))
 	map = view.get_world_3d().navigation_map
-	NavigationServer3D.map_set_cell_size(map, CELL)
+	NavigationServer3D.map_set_cell_size(map, cell)
 	NavigationServer3D.map_set_cell_height(map, CELL_HEIGHT)
 	_started = Time.get_ticks_msec()
 	if wait:

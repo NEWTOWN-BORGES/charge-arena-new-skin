@@ -18,9 +18,10 @@ const COINS_PER_LEVEL := 30
 const COINS_PER_KILL := 100
 const START_COINS := 700
 const STARTER := ["gancho", "bolha"]       # as duas que todos trazem, de graça
-# As abilidades que o Castle Siege oferece agora: as próprias do modo. As do jogo (EXPLOSÃO,
-# LEQUE, METRALHA…) continuam feitas e voltam aos poucos: basta pô-las nesta lista.
-const ACTIVE := ["gancho", "jato", "ariete", "bolha", "trampolim"]
+const INITIAL := ["gancho", "jato", "ariete", "bolha", "trampolim"]
+# Apenas poderes com funcionamento efetivo no conjunto de regras atual.
+const ACTIVE := ["gancho", "jato", "ariete", "bolha", "trampolim", "blast", "air", "rapid",
+	"laser", "rebuild", "walls", "magnet", "pierce", "sniper", "cluster", "ricochet", "mortar"]
 const ULTIMATE_FULL := 100.0               # carga da ultimate
 const ULTIMATE_PER_LEVEL := 3.0            # cada nível de tijolo inimigo partido (não pelas ultimates)
 const ULTIMATE_PER_KILL := 20.0
@@ -152,7 +153,21 @@ const SHAPE_NAMES := {"circle": "círculo no chão", "line": "linha no chão", "
 static func aim_name(id: String) -> String:
 	return String(SHAPE_NAMES.get(String(cast(id).get("shape", "self")), ""))
 
-static func info(id: String) -> Dictionary:
+const OVERLOAD_ABOUT := {
+	"gancho": "Agarra um inimigo à vista até 34 m. Se for o portador, roubas a Carga. Aponta ao cenário para te puxares até lá.",
+	"ariete": "Investe 14 m. O impacto empurra adversários, abre espaço no anel e pode fazer cair a Carga.",
+	"jato": "Um impulso vertical de 1 s para vencer obstáculos ou escapar com a Carga. Podes disparar durante o voo.",
+	"bolha": "Absorve 70 de dano durante 5 s. Se escoltares o portador aliado a até 7 m, ele também ganha um escudo de 35.",
+	"trampolim": "Põe uma plataforma de salto no percurso. Dura 20 s e também pode ser usada pelo adversário.",
+	"bloom": "Recuperas 40 de vida e curas cada aliado a até 10 m pelo mesmo valor.",
+	"plating": "Tu e os aliados a até 10 m recebem um escudo de 55 durante 6 s.",
+	"sentries": "Três sentinelas cobrem o caminho da Carga durante 20 s. São colocadas até 12 m à tua frente na direção do objetivo e visam robôs.",
+	"singularity": "Três ondas puxam os adversários a até 18 m. Cada onda causa 20 de dano e atordoa durante 0,6 s.",
+	"thunder": "Doze raios caem na zona marcada. Têm preferência pelos robôs que permanecem dentro dela.",
+	"plunder": "A âncora rouba a Carga ao portador inimigo se ele se mantiver à vista e a até 24 m durante a preparação. Sem portador ao alcance ao ativar, pilha a muralha.",
+}
+
+static func info(id: String, overload: bool = false) -> Dictionary:
 	# O que o jogo diz deste poder (nome, curto, cor) mais o que ele faz neste modo.
 	var base: Dictionary = Powers.entry(id)
 	var out: Dictionary = base.duplicate()
@@ -161,6 +176,8 @@ static func info(id: String) -> Dictionary:
 	var mode: Dictionary = ABILITIES.get(id, ULTIMATES.get(id, {}))
 	for key in mode:
 		out[key] = mode[key]
+	if overload and OVERLOAD_ABOUT.has(id):
+		out["about"] = OVERLOAD_ABOUT[id]
 	out["id"] = id
 	out["ultimate"] = ULTIMATES.has(id)
 	if not out.has("ready"):

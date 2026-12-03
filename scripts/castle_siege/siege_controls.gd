@@ -36,7 +36,7 @@ const STICK_DEADZONE := 0.12
 const STICK_RUN := 1.12            # para lá da borda (× raio) e para a frente = correr
 const STICK_LOCK := 1.56           # até ao máximo para cima (× raio) = acende o cadeado da corrida travada
 const LAYOUT_PATH := "user://castle_siege_botoes.cfg"
-const EDIT_IDS := ["stick", "fire", "aim", "jump", "crouch", "ability0", "ability1", "ultimate", "gear", "sprint", "camera", "shop", "exit"]
+const EDIT_IDS := ["stick", "fire", "aim", "jump", "crouch", "ability0", "ability1", "ultimate", "gear", "sprint", "camera", "shop", "exit", "pass"]
 const EDIT_NAMES := {"ability0": "ABILIDADE 1", "ability1": "ABILIDADE 2", "ultimate": "ULTIMATE", "stick": "MOVER", "gear": "EQUIPAMENTO"}
 const STICK_FOLLOW := 1.6          # mais longe do que isto, a base vem atrás do dedo
 const LOOK_SENSITIVITY := 3.2      # radianos por altura de ecrã arrastada
@@ -44,7 +44,7 @@ const MOUSE_SENSITIVITY := 0.0024  # radianos por píxel
 const TOUCH_GLASS := Color(0.06, 0.08, 0.14, 0.34)
 const TOUCH_RIM := Color(1, 1, 1, 0.55)
 const ACCENT := Color("ffcf4a")
-const DESKTOP_BUTTONS := ["exit", "camera", "shop", "ability0", "ability1", "ultimate", "gear", "card0", "card1", "card2"]
+const DESKTOP_BUTTONS := ["exit", "camera", "shop", "ability0", "ability1", "ultimate", "gear", "card0", "card1", "card2", "pass"]
 const KEYS := {"ability0": "Q", "ability1": "E", "ultimate": "F", "shop": "B", "gear": "G", "card0": "1", "card1": "2", "card2": "3"}
 const CANCEL_RADIUS := 44.0
 const BUFF_NAMES := {"rapid": "METRALHA", "ghost": "FANTASMA", "magnet": "ÍMAN", "pierce": "PERFURANTE", "ricochet": "RICOCHETE", "surge": "SOBRECARGA"}
@@ -310,6 +310,9 @@ func _desktop(event: InputEvent) -> void:
 				player.intent.press_crouch()
 			KEY_V:
 				player.intent.press_camera()
+			KEY_R:
+				if overload != null and player.carrying:
+					overload.request_pass(player)
 			KEY_G:
 				if free_mode:
 					_press("fly")
@@ -334,6 +337,9 @@ func _desktop(event: InputEvent) -> void:
 func _press(id: String) -> void:
 	_pressed[id] = true
 	match id:
+		"pass":
+			if overload != null:
+				overload.request_pass(player)
 		"fire":
 			player.intent.fire_held = true
 			player.fire_aim = fire_ads   # dispara e mira ao mesmo tempo
@@ -530,6 +536,9 @@ func _layout() -> void:
 	if free_mode:
 		var h: float = unit(s)
 		_buttons.append({"id": "fly", "c": Vector2(s.x - 0.09 * h, 0.22 * h), "r": 0.055 * h, "label": "VOAR"})
+	if editing or (overload != null and player != null and player.carrying):
+		var h: float = unit(s)
+		_buttons.append({"id": "pass", "c": Vector2(s.x - 0.30 * h, s.y - 0.09 * h), "r": 0.062 * h, "label": "PASSAR" if touch_mode or editing else "PASSAR [R]"})
 	for b in _buttons:
 		var o = layout.get(String(b.id))
 		if o is Vector3:
@@ -826,7 +835,7 @@ func _draw_panel() -> void:
 				_card_button(b)
 			else:
 				_button(b)
-				if b.id == "fire" and player.kit != null and String(player.kit.weapon) != "canhao" and not bool(player.get("carrying")):
+				if b.id == "fire" and player.kit != null and String(player.kit.weapon) != "canhao":
 					var st: Dictionary = SiegeArsenal.weapon(String(player.kit.weapon))
 					_label(b.c + Vector2(0, -float(b.r) - 16.0), String(st.short), 13, Color(String(st.color)))
 	_coins(s)
@@ -1010,15 +1019,14 @@ func _button(b: Dictionary) -> void:
 	var on: bool = _pressed.has(id) or (id == "sprint" and _sprint_latched) or (id == "crouch" and bool(player.crouching)) or (id == "camera" and bool(player.third_person)) or (id == "aim" and bool(player.aiming))
 	var c: Vector2 = b.c
 	var r: float = b.r
-	# SOBRECARGA: quem leva a Carga não dispara, o DISPARAR passa a PASSAR.
-	var passing: bool = id == "fire" and bool(player.get("carrying"))
+	var passing: bool = id == "pass"
 	panel.draw_circle(c, r, Color(ACCENT, 0.5) if on else (Color(ACCENT, 0.24 + 0.08 * sin(_clock * 5.0)) if passing else TOUCH_GLASS))
 	panel.draw_arc(c, r, 0, TAU, 40, ACCENT if on or passing else TOUCH_RIM, 3.5 if passing else 2.5, true)
 	if passing:
 		_pass_icon(c, r)
 	else:
 		_icon(id, c, r)
-	_label(c + Vector2(0, r * 0.52), "PASSAR" if passing else String(b.label), 12 if r < 45 else (14 if r < 70 else 16), Color.WHITE)
+	_label(c + Vector2(0, r * 0.52), String(b.label), 12 if r < 45 else (14 if r < 70 else 16), Color.WHITE)
 
 func _icon(id: String, c: Vector2, r: float) -> void:
 	var w := Color.WHITE
@@ -1359,8 +1367,13 @@ func _draw_objective(s: Vector2) -> void:
 			tag = "SOBRECARGA %d" % int(ceil(float(overload.timer)))
 		_marker(s, cam, (overload.at as Vector3) + Vector3(0, 0.6, 0), col, tag)
 	if mine_carry:
-		_marker(s, cam, (overload.cores[1 - mine] as Vector3) + Vector3(0, 2.3, 0), Config.team_color(1 - mine).lightened(0.15), "NÚCLEO INIMIGO")
-		var text := "LEVAS A CARGA  ·  DISPARAR = PASSAR"
+		if overload.tactical:
+			for k in overload.sites[1 - mine].size():
+				if overload.site_alive[1 - mine][k]:
+					_marker(s, cam, (overload.sites[1 - mine][k] as Vector3) + Vector3(0, 2.3, 0), Config.team_color(1 - mine).lightened(0.15), "NÚCLEO %s" % ["A", "B", "C"][k])
+		else:
+			_marker(s, cam, (overload.cores[1 - mine] as Vector3) + Vector3(0, 2.3, 0), Config.team_color(1 - mine).lightened(0.15), "NÚCLEO INIMIGO")
+		var text := "LEVAS A CARGA  ·  AVANÇA ATÉ AO NÚCLEO"
 		var w: float = _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		var box := Rect2(s.x * 0.5 - w * 0.5 - 18.0, 160.0, w + 36.0, 30.0)   # por baixo do placar
 		panel.draw_rect(box, Color(0.03, 0.04, 0.08, 0.62))
@@ -1368,7 +1381,7 @@ func _draw_objective(s: Vector2) -> void:
 		_label(box.get_center(), text, 15, sun)
 	if my_core_on:
 		var inside: bool = overload.in_ring(player, mine)
-		_marker(s, cam, (overload.cores[mine] as Vector3) + Vector3(0, 2.3, 0), Color("ff3b2f"), "A DESLIGAR" if inside else "DESLIGA!")
+		_marker(s, cam, overload.plugged_point() + Vector3(0, 2.3, 0), Color("ff3b2f"), "A DESLIGAR" if inside else "DESLIGA!")
 
 ## Um marcador por cima de `world`: o losango com o nome e a distância, ou, fora do ecrã (ou atrás
 ## da câmara), uma seta na borda a apontar para lá.
@@ -1419,7 +1432,7 @@ func objective_event(kind: String, team: int, who) -> void:
 			if me:
 				text = "TENS A CARGA!"
 				big = true
-				toast("Leva-a ao núcleo inimigo · DISPARAR = PASSAR")
+				toast("Podes disparar ou passar a Carga a um colega")
 			elif spectator:
 				text = "%s TÊM A CARGA" % side
 			else:

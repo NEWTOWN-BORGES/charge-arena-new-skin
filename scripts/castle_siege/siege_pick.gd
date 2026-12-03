@@ -33,7 +33,7 @@ var fire_ads: bool = true          # opção: MIRAR AO DISPARAR
 var map_id: String = "arena"      # o mapa onde se joga
 var twin: bool = false             # o gémeo do mapa (outra hora e outro ambiente)
 var objective: String = "sobrecarga"   # o objetivo: SOBRECARGA (levar a Carga ao núcleo) ou CERCO (partir o castelo todo)
-const MAPS := [["arena", "ARENA", "blocos e escadas", "negra · meia-noite"], ["ilhas", "ILHAS", "ilha jardim", "ao anoitecer"], ["floresta", "FLORESTA", "posto terrestre", "sombria · fim do dia"], ["submarina", "SUBMARINA", "base submarina", "abismo · meia-noite"], ["espaco", "ESPAÇO", "estação orbital", "eclipse · meia-noite"]]
+const MAPS := [["arena", "ARENA", "blocos e escadas", "negra · meia-noite"], ["ilhas", "ILHAS", "ilha jardim", "ao anoitecer"], ["floresta", "FLORESTA", "posto terrestre", "sombria · fim do dia"], ["submarina", "SUBMARINA", "base submarina", "abismo · meia-noite"], ["espaco", "ESPAÇO", "estação orbital", "eclipse · meia-noite"], ["tatico", "TÁTICO", "protótipo", "protótipo"]]
 var panel: Control
 var _hits: Array = []
 var _font: Font
@@ -314,7 +314,9 @@ func _draw() -> void:
 	_center(Vector2(650, 418), String(entry.name), 30, Color.WHITE, _title)
 	_center(Vector2(650, 444), String(entry.get("weapon", "")), 15, MUTED)
 	var ult: String = SiegePowers.ultimate_for_skin(skin)
-	var ult_info: Dictionary = SiegePowers.info(ult)
+	var shown_objective: String = String(net.room.get("objective", objective)) if _net_live() and net.is_client() else objective
+	var overload: bool = not free and shown_objective == "sobrecarga"
+	var ult_info: Dictionary = SiegePowers.info(ult, overload)
 	var ur := Rect2(Vector2(500, 462), Vector2(300, 150))
 	panel.draw_rect(ur, CARD)
 	var icon: Texture2D = _icon(ult)
@@ -335,7 +337,7 @@ func _draw() -> void:
 		_text(sr.position + Vector2(76, 30), "LUGAR %d" % (k + 1), 11, MUTED)
 		_text(sr.position + Vector2(76, 54), String(SiegePowers.info(String(picks[k])).get("name", picks[k])).to_upper(), 15, Color.WHITE)
 		_hits.append({"rect": sr, "id": "slot", "arg": k})
-	var list: Array = SiegePowers.shop_list()
+	var list: Array = SiegePowers.INITIAL
 	for n in list.size():
 		var id: String = list[n]
 		var r := Rect2(Vector2(840 + (n % 5) * 82, 200 + (n / 5) * 82), Vector2(76, 76))
@@ -349,7 +351,7 @@ func _draw() -> void:
 		if chosen:
 			_center(r.position + Vector2(r.size.x - 11, 15), str(picks.find(id) + 1), 13, ACCENT)
 		_hits.append({"rect": r, "id": "ability", "arg": id})
-	var fi: Dictionary = SiegePowers.info(focus)
+	var fi: Dictionary = SiegePowers.info(focus, overload)
 	_text(Vector2(840, 470), String(fi.get("name", focus)).to_upper(), 17, Color.WHITE)
 	panel.draw_multiline_string(_font, Vector2(840, 494), String(fi.get("about", "")), HORIZONTAL_ALIGNMENT_LEFT, 404, 12, 5, MUTED)
 	# Os botões de baixo.
@@ -374,12 +376,14 @@ func _draw() -> void:
 	_text(Vector2(640, 30), "MAPA", 13, ACCENT)
 	for k in MAPS.size():
 		var m: Array = MAPS[k]
-		var mr := Rect2(Vector2(640 + k * 125, 38), Vector2(119, 50))
+		var mr := Rect2(Vector2(640 + k * 104, 38), Vector2(99, 50))
 		var on: bool = map_id == String(m[0])
 		panel.draw_rect(mr, Color(0.17, 0.21, 0.34) if on else CARD)
 		panel.draw_rect(mr, ACCENT if on else Color(1, 1, 1, 0.25), false, 3.0 if on else 1.5)
-		_center(Vector2(mr.get_center().x, mr.position.y + 22), String(m[1]), 15, Color.WHITE if on else MUTED, _title)
-		_center(Vector2(mr.get_center().x, mr.position.y + 41), String(m[3]) if twin and m.size() > 3 else String(m[2]), 11, Color("ffb86a") if twin else MUTED)
+		var title: String = String(m[1])
+		var subtitle: String = String(m[3]) if twin and m.size() > 3 else String(m[2])
+		_center(Vector2(mr.get_center().x, mr.position.y + 22), title, _map_text_size(_title, title, 15, mr.size.x - 6.0), Color.WHITE if on else MUTED, _title)
+		_center(Vector2(mr.get_center().x, mr.position.y + 41), subtitle, _map_text_size(_font, subtitle, 11, mr.size.x - 6.0), Color("ffb86a") if twin else MUTED)
 		_hits.append({"rect": mr, "id": "map", "arg": String(m[0])})
 	# O gémeo do mapa: o mesmo mapa, outra hora e outro ambiente.
 	var tr := Rect2(Vector2(36, 566), Vector2(420, 52))
@@ -389,7 +393,6 @@ func _draw() -> void:
 	_center(Vector2(tr.get_center().x, tr.position.y + 43), "como o Vale Corrompido do jogo: outra hora, outro ambiente", 11, Color("ffb86a") if twin else MUTED)
 	_hits.append({"rect": tr, "id": "twin", "arg": null})
 	# O objetivo: SOBRECARGA (levar a Carga ao núcleo inimigo) ou CERCO (partir o castelo todo).
-	var shown_objective: String = String(net.room.get("objective", objective)) if _net_live() and net.is_client() else objective
 	_text(Vector2(36, 420), "OBJETIVO", 13, ACCENT)
 	for k in 2:
 		var oid: String = ["sobrecarga", "cerco"][k]
@@ -409,6 +412,12 @@ func _draw() -> void:
 		_hits.clear()
 		_draw_net()
 	panel.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+static func _map_text_size(font: Font, value: String, preferred: int, available: float) -> int:
+	var size := preferred
+	while size > 7 and font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > available:
+		size -= 1
+	return size
 
 ## A linha da sala por baixo do título.
 func _net_line() -> String:

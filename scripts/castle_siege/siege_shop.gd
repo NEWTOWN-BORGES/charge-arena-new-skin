@@ -457,7 +457,7 @@ func _info(rect: Rect2) -> void:
 		_info_arsenal(rect)
 		return
 	var kit = player.kit
-	var info: Dictionary = SiegePowers.info(selected)
+	var info: Dictionary = SiegePowers.info(selected, kit.effects.view.get("overload") != null)
 	var color: Color = SiegePowers.color(selected)
 	var o: Vector2 = rect.position
 	_icon(selected, Rect2(o + Vector2(20, 20), Vector2(96, 96)))

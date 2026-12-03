@@ -31,7 +31,7 @@ var _fade := -1.0
 var _tip := ""
 var objective := "cerco"          # na SOBRECARGA, as dicas são as do objetivo novo
 const OVERLOAD_TIPS := ["Leva a Carga ao núcleo inimigo e liga-a: 3 sobrecargas ganham a partida.",
-	"Com a Carga não disparas: o DISPARAR passa a PASSAR. Atira-a a um colega mais adiantado.",
+	"Levas a Carga? Podes disparar em andamento. Usa PASSAR para a lançar a um colega mais adiantado.",
 	"Núcleo ligado no teu castelo? Fica 3 segundos no anel para o desligar.",
 	"O GANCHO puxa quem leva a Carga e rouba-a.",
 	"Quem leva a Carga vê-se através das paredes: protege-o.",

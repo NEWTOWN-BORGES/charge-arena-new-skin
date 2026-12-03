@@ -6,6 +6,7 @@ extends CanvasLayer
 
 const Config = preload("res://scripts/castle_siege/siege_config.gd")
 const Skins = preload("res://scripts/progression/skins.gd")
+const SiegePowers = preload("res://scripts/castle_siege/siege_powers.gd")
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
 
 const VIEWS := ["PERTO", "LONGE", "DE CIMA"]
@@ -23,6 +24,8 @@ var _hold := 0.0               # há quanto tempo se segue este robô
 var _dead_t := 0.0             # há quanto tempo o seguido está destruído
 var _check_t := 0.0
 var _look := Vector3.ZERO
+var _collapse_time := 0.0
+var _last_cast := {}
 var _hits: Array = []
 var _font: Font
 var _font_title: Font
@@ -47,7 +50,14 @@ func _ready() -> void:
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.draw.connect(_draw_panel)
 	add_child(panel)
+	game.abilities.cast_done.connect(_power_used)
+	game.abilities.ult_begun.connect(_power_used)
 	follow(_best(), true)
+
+func _power_used(r, id: String, _aim: Dictionary) -> void:
+	var ult := SiegePowers.ULTIMATES.has(id)
+	var label: String = ("ULT · " if ult else "") + String(SiegePowers.info(id).get("short", id)).to_upper()
+	_last_cast[r] = {"label": label, "until": Time.get_ticks_msec() + (3200 if ult else 1800), "color": SiegePowers.color(id)}
 
 # ---------------------------------------------------------------- quem seguir
 
@@ -110,6 +120,11 @@ func _step_target(d: int) -> void:
 func _process(dt: float) -> void:
 	if game == null or game.robots.is_empty():
 		return
+	if auto and _collapse_time > 0.0:
+		_collapse_time -= dt
+		panel.queue_redraw()
+		return
+	_collapse_time = 0.0
 	if target == null or not is_instance_valid(target):
 		follow(_best(), true)
 		if target == null:
@@ -137,6 +152,15 @@ func _process(dt: float) -> void:
 	panel.queue_redraw()
 
 # ---------------------------------------------------------------- a câmara
+
+func show_collapse(team: int, _stage: int) -> void:
+	if not auto:
+		return
+	var field = game.castles[team]
+	_look = field.center + Vector3.UP * 2.8
+	camera.global_position = _look + field.front * 22.0 + Vector3(0.0, 13.0, 11.0)
+	camera.look_at(_look, Vector3.UP)
+	_collapse_time = 1.6
 
 func _place(dt: float, snap: bool = false) -> void:
 	var r = target
@@ -262,6 +286,14 @@ func _chip(rc: Rect2, r) -> void:
 	var on: bool = r == target
 	panel.draw_rect(rc, Color(team_color.darkened(0.7), 0.85))
 	panel.draw_rect(rc, ACCENT if on else Color(team_color, 0.8), false, 3.0 if on else 1.5)
+	var recent: Dictionary = _last_cast.get(r, {})
+	if not recent.is_empty() and Time.get_ticks_msec() < int(recent.until):
+		var badge := Rect2(rc.position - Vector2(0, 23), Vector2(rc.size.x, 23))
+		panel.draw_rect(badge, GLASS)
+		var size := 13
+		while size > 9 and _font.get_string_size(recent.label, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > badge.size.x - 4.0:
+			size -= 1
+		_center(badge.get_center() + Vector2(0, 4), recent.label, size, Color(recent.color).lightened(0.35), _font)
 	var fs: int = 15
 	var name: String = _name(r)
 	while fs > 10 and _font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > rc.size.x - 12.0:

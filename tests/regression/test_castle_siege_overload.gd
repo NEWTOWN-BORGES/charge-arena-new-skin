@@ -1,5 +1,5 @@
 extends SceneTree
-## SOBRECARGA (siege_overload.gd): apanhar a Carga a tocar, não disparar com ela, o PASSAR que um
+## SOBRECARGA (siege_overload.gd): apanhar a Carga a tocar, disparar com ela, o PASSAR que um
 ## colega apanha, largar ao morrer e ao ser puxado pelo gancho (fica para quem o lançou), voltar
 ## ao meio, ligar no núcleo inimigo, desligar no anel (e o cabo de guerra), o boom (fusível, muralha,
 ## empurrão e escudo), a vitória aos 3 fusíveis, o fim do tempo e a morte súbita, a Carga que não
@@ -86,16 +86,20 @@ func run() -> void:
 	check(cs.nav.closest(ov.home - Vector3(0, SiegeOverload.HOVER, 0)).distance_to(ov.home - Vector3(0, SiegeOverload.HOVER, 0)) < 1.5, "chega-se à Carga a andar")
 	check(cs.score.status_line()[0] == "CARGA NO MEIO", "o placar diz onde está a Carga")
 
-	# ---------------- apanhar a tocar; com ela não se dispara
+	# ---------------- apanhar a tocar; disparar sem largar a Carga
 	place(p, ov.home - Vector3(0, SiegeOverload.HOVER, 0) + Vector3(0, 0.1, 0))
 	await frames(4)
 	check(ov.carrier == p and bool(p.carrying) and ov.state == SiegeOverload.CARRIED, "tocar na Carga apanha-a")
-	check(not p.weapon.can_fire(), "com a Carga não se dispara a arma")
+	var shots: int = p.weapon.shots
+	cs.controls._press("fire")
+	await seconds(0.65)
+	cs.controls._release("fire")
+	check(p.weapon.shots > shots and ov.carrier == p and ov.throws == 0, "o portador dispara e conserva a Carga")
 	check(cs.score.status_line()[0] == "A TUA EQUIPA TEM A CARGA", "o placar: a tua equipa tem a Carga")
 	cs.controls.objective_event("pick", int(p.team), p)
 	check(cs.controls._banner == "TENS A CARGA!", "o aviso: TENS A CARGA!")
 
-	# ---------------- PASSAR: o gatilho atira-a, um colega apanha-a
+	# ---------------- PASSAR: botão próprio, um colega apanha-a
 	# Em chão plano, no corredor do meio do lado azul.
 	var mate = allies[0]
 	var from: Vector3 = cs.nav.closest(Vector3(-24.0, 0.0, 0.0)) + Vector3(0, 0.1, 0)
@@ -104,12 +108,25 @@ func run() -> void:
 	place(p, from, to + Vector3(0, 1.4, 0))
 	p.pitch = 0.0
 	await frames(4)
-	p.intent.fire_held = true
+	cs.controls._press("pass")
+	cs.controls._release("pass")
 	await frames(2)
-	check(ov.throws == 1 and ov.carrier != p and not bool(p.carrying), "o DISPARAR passa a Carga")
-	p.intent.fire_held = false
+	check(ov.throws == 1 and ov.carrier != p and not bool(p.carrying), "PASSAR lança a Carga")
 	await seconds(1.2)
 	check(ov.carrier == mate, "o colega apanha o passe (%s)" % (ov.carrier.name if ov.carrier != null else "ninguém"))
+
+	# Dá ao portador uma linha de tiro livre, sem colega à frente para receber um passe.
+	place(p, from - Vector3(3, 0, 0))
+	place(mate, from, to)
+	place(enemies[0], to)
+	mate.pitch = 0.0
+	var brain = cs.bots.filter(func(b): return b.player == mate)[0]
+	shots = mate.weapon.shots
+	brain.active = true
+	await seconds(1.0)
+	check(mate.weapon.shots > shots and ov.carrier == mate, "o bot portador dispara sobre um defensor enquanto leva a Carga")
+	brain.active = false
+	place(enemies[0], cs.castles[Config.TEAM_RED].center)
 
 	# ---------------- largar ao morrer; no chão volta ao meio
 	mate.shield = 0.0
@@ -164,14 +181,13 @@ func run() -> void:
 	place(p, core + field_front * 1.2 + Vector3(0, 0.1, 0))
 	await frames(3)
 	var field = cs.castles[red]
-	var gate: Vector3 = Vector3(field.gate.x, 1.4, field.gate.z) + field_front * 1.4
-	var near_before: int = field.alive_within(gate, SiegeOverload.BLAST_RADIUS).size()
+	var before: int = field.alive_count
 	check(ov.state == SiegeOverload.PLUGGED, "ligada outra vez")
 	place(p, core + field_front * 3.0)
 	ov.timer = 0.01
 	await frames(6)
 	check(ov.fuses[red] == 2 and ov.booms == 1, "o boom tira um fusível ao núcleo")
-	check(field.alive_within(gate, SiegeOverload.BLAST_RADIUS).size() < near_before / 3, "rebenta o pedaço de muralha do portão (%d → %d tijolos)" % [near_before, field.alive_within(gate, SiegeOverload.BLAST_RADIUS).size()])
+	check(field.alive_count < before and field.sections[0].all(func(i): return not field.is_alive(i)) and field.get_node_or_null("MuralhaEmQueda") != null, "o portão cai com animação na primeira explosão")
 	check(float(p.pushed) > 0.0 and p.velocity.length() > 5.0, "quem está perto do núcleo é empurrado")
 	check(ov.shield[red] > 9.0 and field.armor_left > 9.0, "o castelo atingido fica com escudo")
 	check(ov.state == SiegeOverload.RESET, "a Carga vai voltar ao meio")
@@ -187,10 +203,19 @@ func run() -> void:
 	check(ov.state == SiegeOverload.PLUGGED, "sem escudo, já se liga")
 
 	# ---------------- o último tijolo não acaba a partida; três fusíveis sim
-	ov.fuses[red] = 1
+	before = field.alive_count
+	ov.timer = 0.01
+	await frames(6)
+	check(ov.fuses[red] == 1 and field.alive_count < before and field.sections[1].all(func(i): return not field.is_alive(i)), "na segunda explosão caem as alas dianteiras")
+	before = field.alive_count
+	ov.shield[red] = 0.0
+	ov.pick(p)
+	place(p, core + field_front * 1.2 + Vector3(0, 0.1, 0))
+	await frames(3)
 	ov.timer = 0.01
 	await frames(6)
 	check(cs.winner == Config.TEAM_BLUE, "o terceiro fusível rebentado ganha a partida")
+	check(field.alive_count < before and field.sections[2].all(func(i): return not field.is_alive(i)), "na terceira explosão cai o topo da torre de menagem")
 	check(String(cs.score.status_line()[0]) != "", "o placar continua a desenhar-se no fim")
 	cs.queue_free()
 	await frames(3)

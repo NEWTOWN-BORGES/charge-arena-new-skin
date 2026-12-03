@@ -72,7 +72,14 @@ static func build(view, team: int, center: Vector3, facing: float, color: Color)
 	view.add_child(field)
 	for cell in c:
 		var group := Vector2i(cell.x / Config.BRICK_CHUNK, cell.z / Config.BRICK_CHUNK)
-		field.add_brick(_pos(center, facing, float(cell.x), (float(cell.y) + 0.5) * by, float(cell.z)), group)
+		var i := field.add_brick(_pos(center, facing, float(cell.x), (float(cell.y) + 0.5) * by, float(cell.z)), group)
+		# Fusíveis por ordem: portão, alas dianteiras e andar superior da torre de menagem.
+		if cell.x >= 16 and cell.z >= 5 and cell.z <= 14:
+			field.sections[0].append(i)
+		elif cell.x >= 14 and (cell.z < 5 or cell.z > 14):
+			field.sections[1].append(i)
+		elif cell.x >= 2 and cell.x <= 8 and cell.z >= 6 and cell.z <= 13 and cell.y >= 3:
+			field.sections[2].append(i)
 	field.center = center
 	field.front = Vector3(facing, 0, 0)
 	field.gate = gate_point(center, facing)

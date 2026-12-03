@@ -53,6 +53,7 @@ const ULT_VIEW := {
 signal notice(caster, text: String)
 signal cast_done(caster, id: String, target: Dictionary)   # na rede, o anfitrião manda-a ao P2
 signal ult_begun(caster, id: String, target: Dictionary)
+signal sentry_health(id: int, hp: float)
 
 var view
 var combat
@@ -60,6 +61,8 @@ var gfx
 var audio
 var windup: float = WINDUP        # os testes encurtam-na
 var sentries: Array = []          # metralhadoras em campo
+var _sentry_serial := 0
+var _sentry_pending: Dictionary = {}
 var pads: Array = []              # trampolins no chão
 var walls: Array = []             # muralhas levantadas
 var _jobs: Array = []
@@ -253,6 +256,9 @@ func _laser_path(c) -> Array:
 
 ## Uma dentada do laser: 1 nível aos dois primeiros tijolos inimigos, ou 4 de dano a um robô.
 func _laser_bite(c, r: Dictionary) -> bool:
+	if r.get("sentry") != null:
+		hit_sentry(r.sentry, c, 4.0)
+		return true
 	if r.field != null and r.brick >= 0:
 		if int(r.field.team) != int(c.team):
 			for i in combat.in_line(r.field, r.brick, r.pos, r.dir, 2):
@@ -380,6 +386,17 @@ func begin_ultimate(c, id: String, t: Dictionary = {}) -> bool:
 		return false
 	if t.is_empty():
 		t = aim_target(c, id)
+	var ov = view.get("overload")
+	if id == "sentries" and not t.has("sentry_id") and (ov == null or not ov.remote):
+		t["sentry_id"] = _sentry_serial
+		_sentry_serial += 3
+	if ov != null and not ov.remote:
+		if id == "sentries":
+			var spot: Vector3 = c.global_position + (ov.at - c.global_position).limit_length(12.0)
+			t["sentry_zone"] = view.nav.closest(spot) if view.nav != null else spot
+		elif id == "plunder":
+			var carrier = ov.carrier
+			t["plunder_target"] = combat.robots.find(carrier) if _can_plunder_carrier(c, carrier) else -1
 	gfx.as_caster(c)
 	gfx.start_windup(c, id, windup)
 	_sound(c, "charging")
@@ -414,13 +431,17 @@ func cast_ultimate(c, id: String, t: Dictionary = {}) -> bool:
 		"singularity":
 			_singularity(c)
 		"sentries":
-			_sentries(c)
+			_sentries(c, t)
 		"bloom":
 			_bloom(c)
 		"plunder":
-			_plunder(c)
+			_plunder(c, t)
 		"surge":
 			c.kit.set_buff("surge", SURGE_TIME)
+			if view.get("map_id") == "tatico":
+				for ally in combat.robots:
+					if ally.alive and ally.team == c.team and ally.global_position.distance_to(c.global_position) <= 10.0:
+						ally.kit.set_buff("surge_team_speed", SURGE_TIME)
 			gfx.as_caster(c)
 			gfx.at_height(c.global_position.y, func() -> void: gfx.surge_flash(_flat(c.global_position)))
 		"volley":
@@ -444,15 +465,20 @@ func cast_ultimate(c, id: String, t: Dictionary = {}) -> bool:
 func _sun(c, id: String, t: Dictionary) -> void:
 	var from: Vector3 = c.muzzle_position()
 	var dir: Vector3 = t.aim
+	var reach: float = combat.map_distance(c.eye(), dir, 55.0) if view.get("map_id") == "tatico" else ULT_RANGE
+	if view.tactical_cover != null:
+		var ray: Dictionary = combat.trace(c, c.eye(), dir, 55.0)
+		if ray.hit and ray.get("collider") == view.tactical_cover.body:
+			view.tactical_cover.destroy_near(ray.pos, 0.5)
 	var half: float = float(t.width) * 0.5
 	var thin: bool = id == "sun_beam"
 	gfx.as_caster(c)
-	gfx.start_sun(from, dir, ULT_RANGE, SUN_TIME, thin)
+	gfx.start_sun(from, dir, reach, SUN_TIME, thin)
 	gfx.at_height(c.global_position.y, func() -> void: gfx.sun_ray(_flat(from), Vector2(dir.x, dir.z).normalized(), half))
 	# O raio desenha-se a sair do cano; o dano vai pela linha da mira (dos olhos), como as outras.
 	var eye: Vector3 = c.eye()
-	combat.sweep(c, eye, dir, ULT_RANGE, half, 2 if thin else 1, "ultimate", 30.0)
-	_later(SUN_TIME * 0.5, func() -> void: combat.sweep(c, eye, dir, ULT_RANGE, half, 1, "ultimate", 30.0))
+	combat.sweep(c, eye, dir, reach, half, 2 if thin else 1, "ultimate", 30.0)
+	_later(SUN_TIME * 0.5, func() -> void: combat.sweep(c, eye, dir, reach, half, 1, "ultimate", 30.0))
 	c.recoil(4.0)
 
 ## CHUVA DE METEOROS: catorze meteoros do jogo sobre o círculo.
@@ -478,10 +504,16 @@ func _thunder(c, t: Dictionary) -> void:
 func _thunder_strike(c, zone: Vector3, radius: float) -> void:
 	var enemy = combat.enemy_castle(int(c.team))
 	var spot: Vector3 = zone + _in_circle(radius)
-	var tops: PackedInt32Array = combat.top_bricks(enemy, zone, radius, 1)
-	if not tops.is_empty() and _rng.randf() < 0.75:
-		var p: Vector3 = enemy.positions[tops[_rng.randi_range(0, tops.size() - 1)]]
-		spot = Vector3(p.x, zone.y, p.z)
+	if view.get("overload") != null:
+		for foe in combat.enemy_robots(int(c.team)):
+			if not combat.protected(foe) and zone.distance_to(foe.global_position) <= radius:
+				spot = foe.global_position
+				break
+	else:
+		var tops: PackedInt32Array = combat.top_bricks(enemy, zone, radius, 1)
+		if not tops.is_empty() and _rng.randf() < 0.75:
+			var p: Vector3 = enemy.positions[tops[_rng.randi_range(0, tops.size() - 1)]]
+			spot = Vector3(p.x, zone.y, p.z)
 	gfx.at_height(spot.y, func() -> void: gfx.thunder_bolt(_flat(spot), 0.9))
 	audio.play_at("thunder", spot, -3.0, _rng.randf_range(0.9, 1.1), 0.12)
 	_later(0.16, func() -> void: combat.rain(c, spot, 1.1, 2, 2, "ultimate", 30.0))
@@ -498,14 +530,17 @@ func _singularity(c) -> void:
 		_later(0.6 * k, func() -> void: _wave(c, at, k))
 
 func _wave(c, at: Vector3, k: int) -> void:
-	gfx.siege_wave(at, k, WAVE_TIME, WAVE_REACH)
+	var reach: float = 18.0 if view.get("overload") != null else WAVE_REACH
+	gfx.siege_wave(at, k, WAVE_TIME, reach)
 	audio.play("void_wave", -4.0 if k == 2 else -8.0)
 	# A frente passa a cada distância d em WAVE_TIME·(1 − d/alcance).
 	for r in combat.enemy_robots(int(c.team)):
 		var d: float = Vector2(r.global_position.x - at.x, r.global_position.z - at.z).length()
-		if d < WAVE_REACH:
-			_later(WAVE_TIME * (1.0 - d / WAVE_REACH), func() -> void: _wave_hit(c, r, at))
-	if k == 2:
+		if d < reach:
+			_later(WAVE_TIME * (1.0 - d / reach), func() -> void:
+				if is_instance_valid(r) and (view.get("overload") == null or at.distance_to(r.global_position) <= reach):
+					_wave_hit(c, r, at))
+	if k == 2 and view.get("overload") == null:
 		var front: Vector3 = combat.enemy_castle(int(c.team)).front_point()
 		var d_front: float = Vector2(front.x - at.x, front.z - at.z).length()
 		_later(WAVE_TIME * (1.0 - clampf(d_front / WAVE_REACH, 0.0, 1.0)), func() -> void: _facade_burst(c))
@@ -519,7 +554,7 @@ func _wave_hit(c, r, at: Vector3) -> void:
 	if r.has_method("push"):
 		r.push(pull.normalized() * 9.0 + Vector3.UP * 3.0)
 	if r.has_method("stun"):
-		r.stun(2.0)
+		r.stun(0.6 if view.get("overload") != null else 2.0)
 
 ## A onda final rebenta contra a fachada do castelo inimigo: 1 nível a cada tijolo da frente.
 func _facade_burst(c) -> void:
@@ -540,8 +575,11 @@ func _facade_burst(c) -> void:
 
 ## SENTINELAS: três sentinelas do jogo aparecem numa zona do lado inimigo escolhida pelo jogo e
 ## disparam sozinhas durante 20 segundos.
-func _sentries(c) -> void:
-	var zone: Vector3 = sentry_zone(c)
+func _sentries(c, t: Dictionary) -> void:
+	var base: int = int(t.get("sentry_id", _sentry_serial))
+	if not t.has("sentry_id"):
+		_sentry_serial += 3
+	var zone: Vector3 = t.sentry_zone if t.has("sentry_zone") else sentry_zone(c)
 	var out: Vector3 = combat.enemy_castle(int(c.team)).front
 	var across := Vector3(-out.z, 0.0, out.x)
 	var spots: Array = [zone + across * 2.6, zone + out * 1.4, zone - across * 2.6]
@@ -550,7 +588,8 @@ func _sentries(c) -> void:
 		var g: float = combat.ground(spot + Vector3.UP * 12.0, 20.0)
 		if g > -999.0:
 			spot.y = g
-		_later(0.15 * k, func() -> void: _place_sentry(c, spot))
+		var id: int = base + k
+		_later(0.15 * k, func() -> void: _place_sentry(c, spot, id))
 
 ## A zona: num dos três caminhos, a 14–26 m da frente do castelo inimigo, num sítio de onde se
 ## vê o castelo. Escolhida ao acaso entre as que servem.
@@ -580,7 +619,11 @@ func sentry_zone(c) -> Vector3:
 				return spot
 	return Vector3(front.x + out.x * 20.0, 0.0, 0.0)
 
-func _place_sentry(c, spot: Vector3) -> void:
+func _place_sentry(c, spot: Vector3, id: int = -1) -> void:
+	if view.get("overload") != null:
+		for box: AABB in view.footprints.values():
+			if box.has_point(spot):
+				return
 	var team: int = gfx.as_caster(c)
 	var node: Node3D = gfx.build_sentry(team)
 	node.global_position = spot
@@ -590,13 +633,43 @@ func _place_sentry(c, spot: Vector3) -> void:
 	drum.rotation.y = atan2(to.x, to.z)
 	gfx.at_height(spot.y, func() -> void: gfx.spawn_flash(_flat(spot), Config.team_color(int(c.team))))
 	audio.play_at("sentry", spot, -2.0)
-	sentries.append({"node": node, "drum": drum, "gun": drum.get_node("Gun"), "caster": c, "team": int(c.team),
+	var body := StaticBody3D.new()
+	body.collision_layer = 1 << 19
+	body.collision_mask = 0
+	body.set_meta("sentry_id", id)
+	body.set_meta("team", int(c.team))
+	var collider := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.0, 1.5, 1.0)
+	collider.shape = box
+	collider.position.y = 0.75
+	body.add_child(collider)
+	node.add_child(body)
+	var hp: float = float(_sentry_pending.get(id, 80.0))
+	_sentry_pending.erase(id)
+	sentries.append({"node": node, "body": body, "id": id, "hp": hp, "drum": drum, "gun": drum.get_node("Gun"), "caster": c, "team": int(c.team),
 		"left": SENTRY_TIME, "reload": 0.6 + _rng.randf_range(0.0, 0.2), "spot": spot, "target": -1, "target_field": null, "retarget": 0.0})
+
+func hit_sentry(body, attacker, damage: float) -> void:
+	if view.get("net") != null and view.net.is_client():
+		return
+	for s in sentries:
+		if s.body == body and s.team != attacker.team and s.hp > 0.0:
+			s.hp = maxf(s.hp - damage, 0.0)
+			sentry_health.emit(int(s.id), float(s.hp))
+			return
+
+func set_sentry_health(id: int, hp: float) -> void:
+	for s in sentries:
+		if s.id == id:
+			s.hp = hp
+			return
+	_sentry_pending[id] = hp
 
 func _sentry_step(s: Dictionary, dt: float) -> void:
 	var node: Node3D = s.node
 	s.left -= dt
-	if s.left <= 0.0 or not is_instance_valid(node):
+	if s.left <= 0.0 or s.hp <= 0.0 or not is_instance_valid(node):
 		sentries.erase(s)
 		if is_instance_valid(node):
 			gfx.at_height(node.global_position.y, func() -> void: gfx.sentry_down(_flat(node.global_position), int(s.team)))
@@ -620,7 +693,7 @@ func _sentry_step(s: Dictionary, dt: float) -> void:
 	s.reload = SENTRY_RELOAD
 	var dir: Vector3 = ((aim as Vector3) - muzzle).normalized()
 	dir = (dir + Vector3(_rng.randf_range(-0.01, 0.01), _rng.randf_range(-0.01, 0.01), _rng.randf_range(-0.01, 0.01))).normalized()
-	var r: Dictionary = combat.trace(s.caster, muzzle, dir, SENTRY_RANGE + 5.0)
+	var r: Dictionary = combat.trace(s.caster, muzzle, dir, (25.0 if view.get("map_id") == "tatico" else SENTRY_RANGE) + 1.0)
 	var color: Color = Config.team_color(int(s.team)).lerp(Color.WHITE, 0.4)
 	combat.tracer(muzzle, r.pos, color, 0.03, 0.07)
 	# O tiro, como no jogo: o cano recua e acende.
@@ -640,8 +713,10 @@ func _sentry_step(s: Dictionary, dt: float) -> void:
 ## Para onde aponta a sentinela: o robô inimigo mais perto à vista, ou um tijolo inimigo.
 func _sentry_target(s: Dictionary, muzzle: Vector3):
 	var best = null
-	var best_d: float = SENTRY_RANGE
+	var best_d: float = 25.0 if view.get("map_id") == "tatico" else SENTRY_RANGE
 	for r in combat.enemy_robots(int(s.team)):
+		if combat.protected(r):
+			continue
 		var chest: Vector3 = r.global_position + Vector3(0, 1.0, 0)
 		var d: float = chest.distance_to(muzzle)
 		if d < best_d:
@@ -649,7 +724,7 @@ func _sentry_target(s: Dictionary, muzzle: Vector3):
 			if seen.robot == r:
 				best = chest
 				best_d = d
-	if best != null:
+	if best != null or view.get("overload") != null:
 		return best
 	var field = s.target_field
 	if field == null or s.target < 0 or not field.is_alive(int(s.target)) or float(s.retarget) <= 0.0:
@@ -682,6 +757,16 @@ func _sentry_target(s: Dictionary, muzzle: Vector3):
 
 ## FLORESCER: o castelo cura-se (2 vidas a cada tijolo), seis partidos voltam e tu ganhas vida.
 func _bloom(c) -> void:
+	if view.tactical_cover != null:
+		view.tactical_cover.restore_near(c.global_position, 18.0)
+	if view.get("overload") != null:
+		var allies: Array = []
+		for r in combat.robots:
+			if r.alive and r.team == c.team and r.global_position.distance_to(c.global_position) <= 10.0:
+				r.heal(40.0)
+				allies.append(r.global_position + Vector3.UP)
+		gfx.siege_bloom(allies)
+		return
 	var field = combat.castle(int(c.team))
 	var healed: Array = []
 	for i in field.count():
@@ -694,12 +779,25 @@ func _bloom(c) -> void:
 ## PILHAGEM: vinte tijolos da frente do inimigo arrancam-se e voam para os buracos do teu castelo.
 ## O GANCHO lança a âncora: ela crava-se na frente do castelo inimigo, arranca-os e traz-os
 ## presos; ao chegar, cada tijolo voa do braço dele para o seu buraco.
-func _plunder(c) -> void:
+func _can_plunder_carrier(c, r) -> bool:
+	return is_instance_valid(r) and r.alive and r.team != c.team and c.global_position.distance_to(r.global_position) <= 24.0 and not combat.protected(c) and not combat.protected(r) and _in_sight(c, c.eye(), r)
+
+func _plunder(c, t: Dictionary) -> void:
 	var shot = _anchors.get(c)
 	_anchors.erase(c)
 	if (shot == null or not is_instance_valid(shot)) and AnchorShot.supports(c.robot):
 		shot = AnchorShot.new()
 		shot.start(self, c.robot, 0.3)
+	var index: int = int(t.get("plunder_target", -1))
+	if view.get("overload") != null and index >= 0 and index < combat.robots.size():
+		var victim = combat.robots[index]
+		var point: Vector3 = victim.global_position + Vector3.UP
+		if is_instance_valid(shot):
+			shot.fire(point, 0.3, 0.15, 0.4)
+		combat.tracer(c.muzzle_position(), point, SiegePowers.color("plunder"), 0.09, 0.3)
+		if view.overload.carrier == victim and _can_plunder_carrier(c, victim):
+			view.overload.hooked(victim, c)
+		return
 	if shot != null and is_instance_valid(shot):
 		# A âncora (sem amarra) voa até ao castelo; os tijolos saem como sempre.
 		var target: Vector3 = combat.enemy_castle(int(c.team)).front_point()
@@ -877,7 +975,8 @@ func _giant(c, t: Dictionary) -> void:
 	var eye: Vector3 = c.eye()
 	var dir: Vector3 = t.aim
 	var color: Color = SiegePowers.color("b_charge")
-	var limit: float = combat.map_distance(eye, dir, ULT_RANGE)
+	var reach: float = 55.0 if view.get("map_id") == "tatico" else ULT_RANGE
+	var limit: float = combat.map_distance(eye, dir, reach)
 	var end: Vector3 = eye + dir * limit
 	var n := 0
 	for f in combat.enemy_fields(int(c.team)):
@@ -1010,8 +1109,9 @@ func _hook(c, t: Dictionary) -> bool:
 
 ## JATO: dois segundos e meio a subir, com chamas por baixo.
 func _jet(c) -> void:
-	c.jet(JET_TIME)
-	var job := {"t": 0.0, "end": JET_TIME}
+	var duration := 1.0 if view.get("overload") != null else JET_TIME
+	c.jet(duration)
+	var job := {"t": 0.0, "end": duration}
 	job["step"] = func(_j: Dictionary, _dt: float) -> void:
 		if is_instance_valid(c) and bool(c.alive) and gfx.fx != null and Engine.get_process_frames() % 2 == 0:
 			var back: Vector3 = c.global_position + Vector3(0, 1.0, 0) - c.forward() * 0.35
@@ -1050,6 +1150,11 @@ func _ram(c, t: Dictionary) -> void:
 ## BOLHA: um escudo de energia à volta do robô que aguenta dano.
 func _bubble(c) -> void:
 	c.shield_bubble(BUBBLE_HP, BUBBLE_TIME)
+	var ov = view.get("overload")
+	if ov != null and is_instance_valid(ov.carrier) and ov.carrier != c:
+		var ally = ov.carrier
+		if ally.team == c.team and ally.global_position.distance_to(c.global_position) <= 7.0:
+			_share_shield(ally, 35.0, BUBBLE_TIME)
 	if gfx.fx != null:
 		for k in 10:
 			var a: float = TAU * k / 10.0
@@ -1126,6 +1231,14 @@ func _pads_step(dt: float) -> void:
 ## COURAÇA: todos os tijolos do teu castelo em cristal durante 10 segundos (e os cristais do jogo
 ## a subir por cima deles).
 func _plating(c) -> void:
+	if view.get("overload") != null:
+		var allies: Array = []
+		for r in combat.robots:
+			if r.alive and r.team == c.team and r.global_position.distance_to(c.global_position) <= 10.0:
+				_share_shield(r, 55.0, 6.0)
+				allies.append(r.global_position + Vector3.UP)
+		gfx.siege_plating(allies)
+		return
 	var field = combat.castle(int(c.team))
 	field.set_armor(10.0)
 	var points: Array = []
@@ -1133,6 +1246,9 @@ func _plating(c) -> void:
 		if field.is_alive(i):
 			points.append(field.positions[i])
 	gfx.siege_plating(_sample(points, 60))
+
+func _share_shield(r, hp: float, seconds: float) -> void:
+	r.shield_bubble(maxf(r.bubble_hp, hp) if r.bubble_t > 0 else hp, maxf(r.bubble_t, seconds))
 
 # ---------------------------------------------------------------- cada frame
 

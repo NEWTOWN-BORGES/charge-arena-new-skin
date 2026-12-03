@@ -103,7 +103,7 @@ func run() -> void:
 	cs.shop.open()
 	var ids: Array = SiegePowers.shop_list()
 	var o: Vector2 = cs.shop._sheet().position
-	check(not ids.has("rapid") and ids.has("ariete"), "na loja só estão as abilidades próprias do modo (as do jogo voltam aos poucos)")
+	check(ids.has("rapid") and ids.has("blast") and ids.has("ariete") and not ids.has("weld") and not ids.has("ghost"), "a loja oferece os poderes adaptados funcionais")
 	var k: int = ids.find("ariete")
 	cs.shop.tap(cs.shop._card_rect(o, k).get_center())
 	check(cs.shop.selected == "ariete", "tocar numa abilidade mostra-a")

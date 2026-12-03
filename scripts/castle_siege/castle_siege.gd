@@ -15,7 +15,8 @@ const SiegeForest = preload("res://scripts/castle_siege/siege_forest.gd")
 const SiegeSea = preload("res://scripts/castle_siege/siege_sea.gd")
 const SiegeSpace = preload("res://scripts/castle_siege/siege_space.gd")
 const SiegeTraining = preload("res://scripts/castle_siege/siege_training.gd")
-const MAPS := {"arena": SiegeMap, "ilhas": SiegeIslands, "floresta": SiegeForest, "submarina": SiegeSea, "espaco": SiegeSpace, "treino": SiegeTraining}
+const SiegeTactical = preload("res://scripts/castle_siege/siege_tactical.gd")
+const MAPS := {"arena": SiegeMap, "ilhas": SiegeIslands, "floresta": SiegeForest, "submarina": SiegeSea, "espaco": SiegeSpace, "treino": SiegeTraining, "tatico": SiegeTactical}
 const StaticWorld = preload("res://scripts/castle_siege/static_world.gd")
 const FpsPlayer = preload("res://scripts/castle_siege/fps_player.gd")
 const SiegeControls = preload("res://scripts/castle_siege/siege_controls.gd")
@@ -96,6 +97,7 @@ var open_shop_at_start := true       # sem o ecrã de escolha, a loja abre ao na
 ## SOBRECARGA); sem ele (os testes e as cenas antigas), o CERCO.
 @export var objective := "cerco"
 var overload = null                  # a SOBRECARGA em jogo (SiegeOverload), quando é esse o objetivo
+var tactical_cover = null
 var map = SiegeMap                   # o script do mapa: constrói-o e diz onde ficam os castelos e as rotas
 var _models: Dictionary = {}         # modelos do Kenney já lidos (malhas e caixa)
 var lineup: Array = []               # quem joga em cada equipa (para os cartões e para nascer)
@@ -288,6 +290,13 @@ func _build() -> void:
 	world = StaticWorld.new()
 	add_child(world)
 	map.build(self)
+	if map_id == "tatico":
+		tactical_cover = load("res://scripts/castle_siege/tactical_cover.gd").new()
+		tactical_cover.name = "CoberturasFrageis"
+		add_child(tactical_cover)
+		tactical_cover.setup(map.COVER_POSITIONS, map.COVER_SIZE)
+		tactical_cover.robots = robots
+		tactical_cover.remote = net != null and net.is_client()
 	# O ar e os sons presos a sítios do mapa (siege_air.gd).
 	var air := SiegeAir.new()
 	air.name = "Ar"
@@ -350,6 +359,8 @@ func _build() -> void:
 		overload = SiegeOverload.new()
 		add_child(overload)
 		overload.setup(self)
+		if spectate != null:
+			overload.castle_collapsing.connect(spectate.show_collapse)
 		overload.remote = net != null and net.is_client()
 		time_left = SiegeOverload.MATCH_TIME
 	aim = SiegeAim.new()
@@ -441,6 +452,8 @@ func _make_lineup(skin: int, picks: Array, taken: Array = []) -> Array:
 	var pool: Array = range(Skins.CATALOG.size())
 	pool.shuffle()
 	var lists: Array = SiegeBot.WISHLISTS.duplicate()
+	if objective == "sobrecarga" and not training and not free_mode:
+		lists.append(["jato", "gancho", "ariete", "bolha"])
 	lists.shuffle()
 	var blue_routes: Array = [1, 0, 2] if spectator else [0, 2]
 	blue_routes.shuffle()

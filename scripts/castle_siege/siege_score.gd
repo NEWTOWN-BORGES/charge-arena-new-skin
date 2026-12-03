@@ -165,7 +165,7 @@ func _draw_overload(s: Vector2) -> void:
 		for k in SiegeOverload.FUSES:
 			var x: float = edge - 18.0 - k * 22.0 if left else edge + 4.0 + k * 22.0
 			var r := Rect2(x, top + 1.0, 14.0, 24.0)
-			var lit: bool = k < int(overload.fuses[team])
+			var lit: bool = bool(overload.site_alive[team][k]) if overload.tactical else k < int(overload.fuses[team])
 			panel.draw_rect(r.grow(2.0), Color(0.03, 0.04, 0.08, 0.8))
 			if lit:
 				var c: Color = color.lerp(Color("ff3b2f"), blink) if alarm else color
@@ -174,6 +174,9 @@ func _draw_overload(s: Vector2) -> void:
 			else:
 				panel.draw_rect(r, Color(0.12, 0.12, 0.16))
 				panel.draw_line(r.position + Vector2(2, 2), r.end - Vector2(2, 2), Color(1, 1, 1, 0.35), 2.0)
+			if overload.tactical:
+				var letter: String = ["A", "B", "C"][k]
+				panel.draw_string(_font, r.position + Vector2(3, 17), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
 		var name: String = "AZUL" if left else "VERMELHO"
 		var nw: float = _font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 		var nx: float = edge - 18.0 - (SiegeOverload.FUSES - 1) * 22.0 - nw - 8.0 if left else edge + 4.0 + SiegeOverload.FUSES * 22.0 + 4.0
