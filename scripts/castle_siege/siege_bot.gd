@@ -85,9 +85,35 @@ var _tactical_points: Array = []
 var _tactical_objective := -1
 var _tactical_destination := Vector3.INF
 
+var _nexus := false
+var _contact := Vector3.INF
+var _contact_until := 0.0
+var _retreat := Vector3.INF
+var _retreat_until := 0.0
+var _exit := Vector3.INF
+var _leaving_spawn := true
+var _sentry_spots: Dictionary = {}
+var _search_leg := 0
+var _listen_until := 0.0
+var _next_scan := 0.0
+
+func _heard(team: int, point: Vector3, reach: float) -> void:
+	if team != player.team and player.alive and player.global_position.distance_squared_to(point) <= reach * reach and target == null:
+		_contact = point
+		_contact_until = _t + 4.0
+
+func _hit(_amount: float, _from: Vector3) -> void:
+	_danger = player.global_position
+	_danger_time = 18.0
+	_danger_retry = 0.0
+
 func setup(p_player, p_view, p_route: int, p_wants: Array) -> void:
 	player = p_player
 	view = p_view
+	_nexus = view.map_id == "nexus"
+	if _nexus:
+		view.combat.combat_noise.connect(_heard)
+		player.damaged.connect(_hit)
 	ROUTES = view.map.routes()
 	route = clampi(p_route, 0, ROUTES.size() - 1)
 	wants = p_wants.duplicate()
@@ -107,7 +133,7 @@ func _physics_process(dt: float) -> void:
 		intent.sprint = false
 		intent.jump_held = false
 		if not bool(player.alive) and _was_alive:
-			if view.map_id == "tatico":
+			if view.map_id in ["tatico", "nexus"]:
 				route = (route + 1) % ROUTES.size()
 				_tactical_points.clear()
 				_tactical_objective = -1
@@ -116,6 +142,10 @@ func _physics_process(dt: float) -> void:
 				_detour = Vector3.INF
 				_danger_retry = 0.0
 			_was_alive = false
+			_leaving_spawn = true
+			_exit = Vector3.INF
+			_contact = Vector3.INF
+			_retreat = Vector3.INF
 			target = null
 			_path = PackedVector3Array()
 			_leg = 0
@@ -149,13 +179,21 @@ func _decide() -> void:
 	var foe = _spot_enemy()
 	if foe != null:
 		target = foe
+		if _nexus:
+			_contact = foe.global_position
+			_contact_until = _t + 5.0
 		_lost = 0.0
 	elif target != null:
 		_lost += THINK
-		if _lost > 1.4 or not is_instance_valid(target) or not bool(target.alive):
+		if _nexus or _lost > 1.4 or not is_instance_valid(target) or not bool(target.alive):
 			target = null
 	if view.get("overload") != null:
 		objective = _overload_objective()
+		if _nexus and _t >= _next_scan:
+			_next_scan = _t + 0.65
+			_scan_sentries()
+			if foe != null and player.health < player.max_health() * 0.34 and objective not in [CARRY, UNPLUG]:
+				_find_cover(foe)
 		var carrier = view.overload.carrier
 		if carrier != null and int(carrier.team) != team and _sees(carrier):
 			target = carrier
@@ -190,6 +228,8 @@ func _spot_enemy():
 			continue
 		var chest: Vector3 = r.global_position + Vector3(0, 1.1, 0)
 		var d: float = eye.distance_to(chest) - (6.0 if r == target else 0.0)
+		if _nexus and d > 5.0 and player.forward().dot(eye.direction_to(chest)) < -0.18:
+			continue
 		if d < best_d:
 			var seen: Dictionary = view.combat.trace(player, eye, (chest - eye).normalized(), eye.distance_to(chest) + 0.5)
 			if seen.robot == r:
@@ -198,6 +238,8 @@ func _spot_enemy():
 	return best
 
 func _intruder() -> bool:
+	if _nexus:
+		return target != null and target.global_position.distance_to(view.castles[int(player.team)].center) < INTRUDER
 	var home: Vector3 = view.castles[int(player.team)].center
 	for r in view.combat.robots:
 		if is_instance_valid(r) and bool(r.alive) and int(r.team) != int(player.team) and r.global_position.distance_to(home) < INTRUDER:
@@ -228,7 +270,7 @@ func _pick_aim() -> void:
 				continue
 			var point: Vector3 = body.global_position + Vector3.UP
 			var distance: float = eye.distance_to(point)
-			if distance >= closest or point.distance_to(view.overload.at) > 25.0:
+			if distance >= closest or (not _nexus and point.distance_to(view.overload.at) > 25.0):
 				continue
 			var hit: Dictionary = view.combat.trace(player, eye, (point - eye).normalized(), distance + 1.0)
 			if hit.get("sentry") == body:
@@ -458,9 +500,15 @@ func _goal_point() -> Vector3:
 func _steer(dt: float) -> Vector3:
 	var feet: Vector3 = player.global_position
 	var goal: Vector3 = _goal_point()
-	if view.map_id == "tatico" and view.get("overload") != null:
+	var priority := false
+	if _nexus:
+		var local_goal := _nexus_priority(goal)
+		if local_goal.is_finite():
+			goal = local_goal
+			priority = true
+	if not priority and view.map_id in ["tatico", "nexus"] and view.get("overload") != null:
 		goal = _tactical_goal(feet, goal)
-	if view.map_id == "tatico" and _tactical_points.is_empty() and _danger_time > 0.0 and objective not in [CARRY, UNPLUG, PUSH]:
+	if not priority and view.map_id in ["tatico", "nexus"] and _tactical_points.is_empty() and _danger_time > 0.0 and objective not in [CARRY, UNPLUG, PUSH]:
 		if _detour.is_finite() and feet.distance_to(_detour) < 3.0:
 			_detour = Vector3.INF
 			_danger_time = 0.0
@@ -489,7 +537,7 @@ func _steer(dt: float) -> Vector3:
 				_repath = 0.0
 		elif dir.length() > 0.01:
 			dir = dir.normalized()
-	if state == FIGHT and target != null:
+	if not priority and state == FIGHT and target != null:
 		var to: Vector3 = target.global_position - feet
 		to.y = 0.0
 		var dist: float = to.length()
@@ -518,6 +566,66 @@ func _steer(dt: float) -> Vector3:
 	else:
 		_stuck = maxf(_stuck - dt, 0.0)
 	return dir
+
+## Threats are remembered only after sight, sound or damage.
+func _scan_sentries() -> void:
+	for point in _sentry_spots.keys():
+		if float(_sentry_spots[point]) <= _t:
+			_sentry_spots.erase(point)
+	for s in view.abilities.sentries:
+		if s.team == player.team or not is_instance_valid(s.body):
+			continue
+		var point: Vector3 = s.body.global_position + Vector3.UP
+		var eye: Vector3 = player.eye()
+		var distance := eye.distance_to(point)
+		if distance < SIGHT and view.combat.trace(player, eye, eye.direction_to(point), distance + 1.0).sentry == s.body:
+			_sentry_spots[point] = _t + 20.0
+
+func _find_cover(foe) -> void:
+	if _retreat.is_finite() and _retreat_until > _t:
+		return
+	var feet: Vector3 = player.global_position
+	var eye: Vector3 = foe.eye()
+	var away := eye.direction_to(feet)
+	away.y = 0.0
+	for angle in [0.0, 0.7, -0.7, 1.4, -1.4]:
+		var position: Vector3 = view.nav.closest(feet + away.rotated(Vector3.UP, angle) * 8.0)
+		var upper := position + Vector3.UP * 1.15
+		var hit: Dictionary = view.combat.trace(foe, eye, eye.direction_to(upper), eye.distance_to(upper))
+		if hit.hit and hit.robot == null and hit.distance + 0.8 < eye.distance_to(upper):
+			var path: PackedVector3Array = view.nav.path(feet, position)
+			if not path.is_empty() and path[-1].distance_to(position) < 1.0 and _path_length(path) < 14.0:
+				_retreat = position
+				_retreat_until = _t + 3.0
+				return
+
+func _nexus_priority(goal: Vector3) -> Vector3:
+	var feet: Vector3 = player.global_position
+	if _leaving_spawn and view.nav.done:
+		if not _exit.is_finite():
+			var best_cost := INF
+			for doorway: Vector3 in view.map.spawn_exits(int(player.team)):
+				var path: PackedVector3Array = view.nav.path(feet, doorway)
+				if path.size() < 2 or path[-1].distance_to(doorway) > 2.0:
+					continue
+				var cost := _path_length(path) + doorway.distance_to(goal) * 0.4
+				if _danger_time > 0.0:
+					cost += maxf(0.0, 22.0 - _danger.distance_to(doorway)) * 3.0
+				for point: Vector3 in _sentry_spots:
+					cost += maxf(0.0, 25.0 - point.distance_to(doorway)) * 3.0
+				if _contact.is_finite() and _contact_until > _t:
+					cost += maxf(0.0, 20.0 - _contact.distance_to(doorway))
+				if cost < best_cost:
+					_exit = doorway
+					best_cost = cost
+		if _exit.is_finite() and feet.distance_to(_exit) > 2.0 and feet.distance_to(player._spawn) < 26.0:
+			return _exit
+		_leaving_spawn = false
+	if _retreat.is_finite() and _retreat_until > _t and objective not in [CARRY, UNPLUG]:
+		return _retreat
+	if target == null and _contact.is_finite() and _t < _contact_until and objective in [GUARD, DEFEND] and feet.distance_to(_contact) < 14.0:
+		return view.nav.closest(_contact)
+	return Vector3.INF
 
 ## Segue a rota atribuída enquanto ela aproxima o robô do objetivo. Quando
 ## chega ao último ponto retoma o alvo real, incluindo a Carga em movimento.
@@ -643,6 +751,8 @@ func _overload_objective() -> int:
 			return ESCORT
 		# O inimigo tem-na: o mais perto do nosso núcleo guarda-o, os outros caçam.
 		var danger_at: Vector3 = c.global_position if is_instance_valid(c) else ov.at
+		if _nexus:
+			danger_at = _contact if _contact.is_finite() and _t < _contact_until else player.global_position
 		return GUARD if _rank_to(ov.target_core(team, danger_at)) == 0 else HUNT
 	if st == SiegeOverload.PLUGGED:
 		return UNPLUG if int(ov.plugged) == team else PUSH
@@ -688,7 +798,7 @@ func _overload_goal() -> Vector3:
 				# Um aliado limpa o anel antes de o portador chegar, o outro
 				# acompanha-o para ajudar sob fogo e receber um passe.
 				var carrier_goal: Vector3 = ov.target_core(1 - team, p)
-				if view.map_id == "tatico" and _rank_to(carrier_goal) <= 1:
+				if view.map_id in ["tatico", "nexus"] and _rank_to(carrier_goal) <= 1:
 					return view.nav.closest(carrier_goal + (ov.fronts[1 - team] as Vector3) * 1.2)
 				var ahead: Vector3 = Vector3(foe.x - p.x, 0.0, foe.z - p.z).normalized()
 				var side := Vector3(-ahead.z, 0.0, ahead.x)
@@ -696,6 +806,17 @@ func _overload_goal() -> Vector3:
 				return view.nav.closest(p + ahead * lead + side * _spot * 3.5)
 			return view.nav.closest(foe)
 		HUNT:
+			if _nexus:
+				if target != null:
+					return view.nav.closest(target.global_position)
+				if _contact.is_finite() and _t < _contact_until:
+					return view.nav.closest(_contact)
+				var sector: Array = ROUTES[route]
+				var patrol: Vector3 = sector[_search_leg % sector.size()]
+				if player.global_position.distance_to(patrol) < 3.0 and _listen_until <= _t:
+					_listen_until = _t + 1.2
+					_search_leg += 1
+				return player.global_position if _listen_until > _t else view.nav.closest(patrol)
 			var c = ov.carrier
 			if c != null and is_instance_valid(c):
 				return view.nav.closest(c.global_position)
@@ -721,7 +842,7 @@ func _plan_pass() -> void:
 	var pressed: bool = float(player.health) < float(player.max_health()) * 0.4
 	if not pressed:
 		for r in view.combat.enemy_robots(team):
-			if r.global_position.distance_to(me) < 9.0:
+			if r.global_position.distance_to(me) < 9.0 and (not _nexus or _sees(r)):
 				pressed = true
 				break
 	if not pressed:

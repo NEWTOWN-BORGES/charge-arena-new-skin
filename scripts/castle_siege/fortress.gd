@@ -65,6 +65,17 @@ static func build(view, team: int, center: Vector3, facing: float, color: Color)
 		_carve(c, 10, 11, door_v, door_v, 0, 2)
 		_carve(c, 13, 14, door_v, door_v, 0, 2)
 
+	if view.get("map_id") == "nexus":
+		# Três saídas deslocadas: quem olha pela porta exterior vê uma antepara.
+		# A wider muster room leaves space for three robots to pass each other.
+		_carve(c, 2, 15, 2, 17, 0, 2)
+		for edge in [0, 18]:
+			_carve(c, 3, 8, edge, edge + 1, 0, 2)
+		_carve(c, 16, 19, 7, 12, 0, 2)
+		_fill(c, 10, 10, 8, 11, 0, 2)
+		for pillar in [5, 14]:
+			_fill(c, 2, 2, pillar, pillar, 0, 2)
+
 	# Um tijolo real por célula, agrupados em blocos de 4×4 colunas para o desenho em lote.
 	var by: float = Config.BRICK_SIZE.y
 	var field: BrickField = BrickField.new()
@@ -87,6 +98,8 @@ static func build(view, team: int, center: Vector3, facing: float, color: Color)
 	field.build(view, team, color)
 
 	# Rampas de colisão pelos bicos dos degraus: as escadas sobem-se a andar.
+	if view.get("map_id") == "nexus":
+		return field
 	var top: float = 4.0 * by
 	var width: float = 2.0 * Config.BRICK_SIZE.x
 	view.ramp(_pos(center, facing, 7.5, 0.0, 2.5), _pos(center, facing, 7.5, top, 6.5), width)

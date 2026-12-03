@@ -51,6 +51,19 @@ const BUFF_NAMES := {"rapid": "METRALHA", "ghost": "FANTASMA", "magnet": "ÍMAN"
 
 var player
 var shop                     # a loja (SiegeShop): enquanto aberta, os controlos não mexem
+var nexus_radar = null
+
+func _has_nexus_map() -> bool:
+	return overload != null and overload.view.map_id == "nexus" and not spectator and overload.carrier == player and overload.state == SiegeOverload.CARRIED
+
+func _physics_process(dt: float) -> void:
+	if _has_nexus_map():
+		if nexus_radar == null:
+			nexus_radar = preload("res://scripts/castle_siege/nexus_minimap.gd").new()
+		nexus_radar.update(overload.view, player, dt, _clock)
+	elif nexus_radar != null and nexus_radar.scan_after != 0:
+		nexus_radar.release()
+
 var overload = null          # a SOBRECARGA (SiegeOverload): a Carga, os núcleos e o PASSAR
 var aim                      # a mira no chão (SiegeAim)
 var touch_mode: bool = false
@@ -112,6 +125,10 @@ var _edit_hits: Array = []
 
 func setup(p_player) -> void:
 	player = p_player
+	var arena = player.get_parent()
+	if not spectator and arena.get("map_id") == "nexus" and arena.overload != null:
+		nexus_radar = preload("res://scripts/castle_siege/nexus_minimap.gd").new()
+		nexus_radar.prepare(arena.nexus_layout)
 	auto_fire = bool(load_options().get("auto_fire", false))
 	fire_ads = bool(load_options().get("fire_ads", true))
 	if player.weapon != null:
@@ -211,6 +228,14 @@ func _input(event: InputEvent) -> void:
 		return
 	if player == null or (shop != null and shop.is_open):
 		return
+	if nexus_radar != null and _has_nexus_map():
+		var toggle: bool = event is InputEventKey and event.keycode == KEY_M and event.pressed and not event.echo
+		if event is InputEventScreenTouch and event.pressed:
+			toggle = nexus_radar.bounds(panel.size).has_point(event.position)
+		if toggle:
+			nexus_radar.show_route = not nexus_radar.show_route
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventScreenTouch:
 		touch_mode = true
 		_touch(event)
@@ -1357,7 +1382,8 @@ func _draw_objective(s: Vector2) -> void:
 	if st == SiegeOverload.PLUGGED and int(overload.plugged) == mine and not spectator:
 		_vignette(s, Color(1.0, 0.12, 0.08, 0.14 + 0.1 * sin(_clock * 9.0)))
 	var my_core_on: bool = st == SiegeOverload.PLUGGED and int(overload.plugged) == mine and not spectator
-	if st != SiegeOverload.RESET and not mine_carry and not my_core_on:
+	var hidden_carrier: bool = overload.view.map_id == "nexus" and st == SiegeOverload.CARRIED and overload.carrier != null and overload.carrier.team != mine and not spectator
+	if st != SiegeOverload.RESET and not mine_carry and not my_core_on and not hidden_carrier:
 		var col: Color = sun
 		var tag := "CARGA"
 		if st == SiegeOverload.CARRIED and overload.carrier != null and is_instance_valid(overload.carrier):
@@ -1367,6 +1393,8 @@ func _draw_objective(s: Vector2) -> void:
 			tag = "SOBRECARGA %d" % int(ceil(float(overload.timer)))
 		_marker(s, cam, (overload.at as Vector3) + Vector3(0, 0.6, 0), col, tag)
 	if mine_carry:
+		if nexus_radar != null and _has_nexus_map():
+			nexus_radar.draw(panel, s, _font, overload.view, player)
 		if overload.tactical:
 			for k in overload.sites[1 - mine].size():
 				if overload.site_alive[1 - mine][k]:

@@ -195,7 +195,7 @@ func _draw_overload(s: Vector2) -> void:
 		# A barra do que os defensores já desligaram.
 		var bar := Rect2(pill.position.x, pill.end.y + 3.0, pill.size.x, 4.0)
 		panel.draw_rect(bar, Color(0.03, 0.04, 0.08, 0.72))
-		panel.draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(float(overload.unplug) / SiegeOverload.UNPLUG_TIME, 0.0, 1.0), bar.size.y)), Config.team_color(int(overload.plugged)))
+		panel.draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(float(overload.unplug) / overload.unplug_seconds, 0.0, 1.0), bar.size.y)), Config.team_color(int(overload.plugged)))
 
 ## O que a linha da Carga diz agora: [texto, cor].
 func status_line() -> Array:

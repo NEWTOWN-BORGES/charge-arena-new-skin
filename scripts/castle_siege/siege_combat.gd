@@ -18,6 +18,7 @@ const COIN_COLOR := Color("ffcf4a")
 const DAMAGE_POPUPS := 10
 const CRIT_COLOR := Color("ffd23f")
 
+signal combat_noise(team: int, point: Vector3, reach: float)
 signal coins_shown(amount: int)
 
 var view                 # o orquestrador (castle_siege): castelos e mapa
@@ -301,6 +302,8 @@ func in_line(field, first: int, at: Vector3, dir: Vector3, count: int) -> Packed
 ## Explosão: tira níveis a todos os tijolos inimigos no raio e dano aos robôs (menos ao longe).
 ## visual: a explosão do jogo (false quando o próprio efeito do jogo já a desenha).
 func explode(caster, at: Vector3, radius: float, levels: int, kind: String, robot_damage: float, color: Color, sound: String = "blast", visual: bool = true) -> int:
+	if view.get("map_id") == "nexus":
+		combat_noise.emit(int(caster.team), at, 40.0)
 	if kind == "ultimate" and view.tactical_cover != null:
 		view.tactical_cover.destroy_near(at, radius)
 	_damage_sentries(caster, at, radius, robot_damage)

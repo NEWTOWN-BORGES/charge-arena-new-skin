@@ -62,6 +62,12 @@ var velocity := Vector3.ZERO       # a voar (atirada ou largada)
 var timer := 0.0                   # no chão: até voltar; ligada: a sobrecarga; depois do boom: até voltar
 var plugged := -1                  # a equipa cujo núcleo está ligado
 var plugged_by = null              # quem a ligou
+const NEXUS_DURATIONS := [5, 8, 10, 15]
+
+static func duration_option(minutes: Variant) -> int:
+	return int(minutes) if int(minutes) in NEXUS_DURATIONS else 10
+
+var unplug_seconds := UNPLUG_TIME
 var unplug := 0.0                  # quanto os defensores já a desligaram (s)
 var contested := false             # há gente das duas equipas no anel
 var fuses: Array = [FUSES, FUSES]  # por equipa: os fusíveis que o núcleo ainda tem
@@ -99,6 +105,7 @@ var _snapped := false              # o meio e os núcleos já encaixados nos cam
 
 func setup(p_view) -> void:
 	view = p_view
+	unplug_seconds = 4.0 if view.map_id == "nexus" else UNPLUG_TIME
 	name = "Sobrecarga"
 	tactical = view.map.get_script_constant_map().has("CHARGE_STATIONS")
 	home = _home_point()
@@ -493,7 +500,7 @@ func _overload(dt: float) -> void:
 	if _beep <= 0.0:
 		_beep = lerpf(0.18, 0.8, clampf(timer / OVERLOAD_TIME, 0.0, 1.0))
 		_sound("cs_tick", event_point(team), -2.0, 1.0 + (1.0 - clampf(timer / OVERLOAD_TIME, 0.0, 1.0)) * 0.5)
-	if unplug >= UNPLUG_TIME:
+	if unplug >= unplug_seconds:
 		_unplug(team)
 	elif timer <= 0.0:
 		_boom(team)

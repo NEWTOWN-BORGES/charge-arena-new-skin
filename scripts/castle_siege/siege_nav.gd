@@ -22,6 +22,11 @@ var done: bool = false
 var bake_ms: int = 0
 var _source: NavigationMeshSourceGeometryData3D
 var _started: int = 0
+var _nexus
+var _static_source: NavigationMeshSourceGeometryData3D
+var _working := false
+var _dirty := false
+var closing := false
 
 ## Prepara a malha a partir do mapa e dos castelos do orquestrador; `wait` = fazê-la já (testes).
 func build(view, wait: bool = false) -> void:
@@ -51,9 +56,55 @@ func build(view, wait: bool = false) -> void:
 		for i in field.count():
 			if not field.door.has(i):
 				_source.add_faces(faces, Transform3D(Basis.IDENTITY, field.positions[i]))
+	if view.get("map_id") == "nexus":
+		_nexus = view
+		_static_source = _source
+		if view.tactical_cover != null:
+			view.tactical_cover.changed.connect(func(_index, _alive): refresh_obstacles())
 	map = view.get_world_3d().navigation_map
 	NavigationServer3D.map_set_cell_size(map, cell)
 	NavigationServer3D.map_set_cell_height(map, CELL_HEIGHT)
+	_bake(wait)
+
+## Coalesce changes during a bake. Keep the previous region active while rebuilding.
+func refresh_obstacles() -> void:
+	if _nexus == null or closing:
+		return
+	_dirty = true
+	if not _working:
+		call_deferred("_refresh_if_needed")
+
+func _refresh_if_needed() -> void:
+	if _dirty and not _working and not closing and is_inside_tree() and not _nexus.is_queued_for_deletion():
+		_bake(false)
+
+func stop_updates() -> void:
+	closing = true
+	_dirty = false
+
+func drain() -> void:
+	stop_updates()
+	while _working and is_inside_tree():
+		await get_tree().process_frame
+
+func _bake(wait: bool) -> void:
+	_dirty = false
+	_working = true
+	if _nexus != null:
+		_source = NavigationMeshSourceGeometryData3D.new()
+		_source.merge(_static_source)
+		var blockers: Array = _nexus.nexus.get_navigation_blockers()
+		var cover = _nexus.tactical_cover
+		if cover != null:
+			for i in cover.positions.size():
+				if cover.alive[i]:
+					blockers.append(AABB(cover.positions[i] - cover.size * 0.5, cover.size))
+		for bounds: AABB in blockers:
+			var a := bounds.position
+			var b := bounds.end
+			_source.add_projected_obstruction(PackedVector3Array([a, Vector3(b.x,a.y,a.z), Vector3(b.x,a.y,b.z), Vector3(a.x,a.y,b.z)]), a.y, bounds.size.y, true)
+		if done:
+			navmesh = navmesh.duplicate()
 	_started = Time.get_ticks_msec()
 	if wait:
 		NavigationServer3D.bake_from_source_geometry_data(navmesh, _source)
@@ -67,16 +118,21 @@ func build(view, wait: bool = false) -> void:
 				nav.call_deferred("_finish"))
 
 func _finish() -> void:
-	if done or not is_inside_tree():
+	if not is_inside_tree():
 		return
 	bake_ms = Time.get_ticks_msec() - _started
 	_source = null
-	region = NavigationRegion3D.new()
-	region.name = "Malha"
+	if region == null:
+		region = NavigationRegion3D.new()
+		region.name = "Malha"
+		add_child(region)
 	region.navigation_mesh = navmesh
-	add_child(region)
+	_working = false
+	var first := not done
 	done = true
-	baked.emit()
+	if first:
+		baked.emit()
+	_refresh_if_needed()
 
 ## O caminho de `from` a `to` pela malha (vazio enquanto a malha não está pronta).
 func path(from: Vector3, to: Vector3) -> PackedVector3Array:

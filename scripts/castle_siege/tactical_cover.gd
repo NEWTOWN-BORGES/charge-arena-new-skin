@@ -9,8 +9,28 @@ var body: StaticBody3D
 var mesh: MultiMesh
 var robots: Array = []
 var remote := false
+var armor: Dictionary = {}
+
+func _physics_process(dt: float) -> void:
+	for i in armor.keys():
+		armor[i] -= dt
+		if armor[i] <= 0.0:
+			armor.erase(i)
+	if armor.is_empty():
+		set_physics_process(false)
+
+func reinforce_near(point: Vector3, radius: float, team: int) -> void:
+	for i in positions.size():
+		if alive[i] and belongs_to(i, team) and point.distance_to(positions[i]) <= radius:
+			armor[i] = 10.0
+	if not armor.is_empty():
+		set_physics_process(true)
+
+func belongs_to(index: int, team: int) -> bool:
+	return positions[index].x < 0.0 if team == 0 else positions[index].x > 0.0
 
 func setup(points: Array, dimensions: Vector3) -> void:
+	set_physics_process(false)
 	positions = points.duplicate()
 	size = dimensions
 	body = StaticBody3D.new()
@@ -55,12 +75,12 @@ func set_intact(index: int, intact: bool, broadcast: bool = true) -> void:
 	if broadcast and not remote:
 		changed.emit(index, intact)
 
-func destroy_near(point: Vector3, radius: float) -> void:
+func destroy_near(point: Vector3, radius: float, defending_team: int = -1) -> void:
 	if remote:
 		return
 	for i in positions.size():
 		var nearest: Vector3 = (point as Vector3).clamp(positions[i] - size * 0.5, positions[i] + size * 0.5)
-		if point.distance_to(nearest) <= radius:
+		if not armor.has(i) and (defending_team < 0 or belongs_to(i, defending_team)) and point.distance_to(nearest) <= radius:
 			set_intact(i, false)
 
 func restore_near(point: Vector3, radius: float) -> void:

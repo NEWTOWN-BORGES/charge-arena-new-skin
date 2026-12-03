@@ -438,7 +438,7 @@ func cast_ultimate(c, id: String, t: Dictionary = {}) -> bool:
 			_plunder(c, t)
 		"surge":
 			c.kit.set_buff("surge", SURGE_TIME)
-			if view.get("map_id") == "tatico":
+			if view.get("map_id") in ["tatico", "nexus"]:
 				for ally in combat.robots:
 					if ally.alive and ally.team == c.team and ally.global_position.distance_to(c.global_position) <= 10.0:
 						ally.kit.set_buff("surge_team_speed", SURGE_TIME)
@@ -465,7 +465,7 @@ func cast_ultimate(c, id: String, t: Dictionary = {}) -> bool:
 func _sun(c, id: String, t: Dictionary) -> void:
 	var from: Vector3 = c.muzzle_position()
 	var dir: Vector3 = t.aim
-	var reach: float = combat.map_distance(c.eye(), dir, 55.0) if view.get("map_id") == "tatico" else ULT_RANGE
+	var reach: float = combat.map_distance(c.eye(), dir, 55.0) if view.get("map_id") in ["tatico", "nexus"] else ULT_RANGE
 	if view.tactical_cover != null:
 		var ray: Dictionary = combat.trace(c, c.eye(), dir, 55.0)
 		if ray.hit and ray.get("collider") == view.tactical_cover.body:
@@ -498,6 +498,10 @@ func _meteors(c, t: Dictionary) -> void:
 func _thunder(c, t: Dictionary) -> void:
 	var zone: Vector3 = t.point
 	var radius: float = float(t.radius)
+	if view.get("map_id") == "nexus":
+		for s in sentries:
+			if s.team != c.team and is_instance_valid(s.body) and s.body.global_position.distance_to(zone) <= radius:
+				hit_sentry(s.body, c, float(s.hp))
 	for k in 12:
 		_later(0.25 * k, func() -> void: _thunder_strike(c, zone, radius))
 
@@ -693,7 +697,7 @@ func _sentry_step(s: Dictionary, dt: float) -> void:
 	s.reload = SENTRY_RELOAD
 	var dir: Vector3 = ((aim as Vector3) - muzzle).normalized()
 	dir = (dir + Vector3(_rng.randf_range(-0.01, 0.01), _rng.randf_range(-0.01, 0.01), _rng.randf_range(-0.01, 0.01))).normalized()
-	var r: Dictionary = combat.trace(s.caster, muzzle, dir, (25.0 if view.get("map_id") == "tatico" else SENTRY_RANGE) + 1.0)
+	var r: Dictionary = combat.trace(s.caster, muzzle, dir, (25.0 if view.get("map_id") in ["tatico", "nexus"] else SENTRY_RANGE) + 1.0)
 	var color: Color = Config.team_color(int(s.team)).lerp(Color.WHITE, 0.4)
 	combat.tracer(muzzle, r.pos, color, 0.03, 0.07)
 	# O tiro, como no jogo: o cano recua e acende.
@@ -713,7 +717,7 @@ func _sentry_step(s: Dictionary, dt: float) -> void:
 ## Para onde aponta a sentinela: o robô inimigo mais perto à vista, ou um tijolo inimigo.
 func _sentry_target(s: Dictionary, muzzle: Vector3):
 	var best = null
-	var best_d: float = 25.0 if view.get("map_id") == "tatico" else SENTRY_RANGE
+	var best_d: float = 25.0 if view.get("map_id") in ["tatico", "nexus"] else SENTRY_RANGE
 	for r in combat.enemy_robots(int(s.team)):
 		if combat.protected(r):
 			continue
@@ -798,6 +802,13 @@ func _plunder(c, t: Dictionary) -> void:
 		if view.overload.carrier == victim and _can_plunder_carrier(c, victim):
 			view.overload.hooked(victim, c)
 		return
+	if view.get("map_id") == "nexus" and view.tactical_cover != null:
+		var strike: Dictionary = combat.trace(c, c.eye(), t.get("dir", c.aim_dir(0.0)), 32.0)
+		if strike.hit and strike.get("collider") == view.tactical_cover.body and (strike.pos.x > 0.0) == (int(c.team) == 0):
+			if is_instance_valid(shot):
+				shot.fire(strike.pos, 0.3, 0.2, 0.4)
+			view.tactical_cover.destroy_near(strike.pos, 1.5, 1 - int(c.team))
+			return
 	if shot != null and is_instance_valid(shot):
 		# A âncora (sem amarra) voa até ao castelo; os tijolos saem como sempre.
 		var target: Vector3 = combat.enemy_castle(int(c.team)).front_point()
@@ -975,7 +986,7 @@ func _giant(c, t: Dictionary) -> void:
 	var eye: Vector3 = c.eye()
 	var dir: Vector3 = t.aim
 	var color: Color = SiegePowers.color("b_charge")
-	var reach: float = 55.0 if view.get("map_id") == "tatico" else ULT_RANGE
+	var reach: float = 55.0 if view.get("map_id") in ["tatico", "nexus"] else ULT_RANGE
 	var limit: float = combat.map_distance(eye, dir, reach)
 	var end: Vector3 = eye + dir * limit
 	var n := 0
@@ -1231,6 +1242,8 @@ func _pads_step(dt: float) -> void:
 ## COURAÇA: todos os tijolos do teu castelo em cristal durante 10 segundos (e os cristais do jogo
 ## a subir por cima deles).
 func _plating(c) -> void:
+	if view.get("map_id") == "nexus" and view.tactical_cover != null:
+		view.tactical_cover.reinforce_near(c.global_position, 18.0, int(c.team))
 	if view.get("overload") != null:
 		var allies: Array = []
 		for r in combat.robots:

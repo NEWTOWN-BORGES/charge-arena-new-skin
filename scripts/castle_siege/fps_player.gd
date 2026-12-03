@@ -567,6 +567,12 @@ func die(from: Vector3 = Vector3.INF) -> void:
 	health = 0.0
 	stunned = 0.0
 	respawn_left = float(kit.respawn_time()) if kit != null and kit.has_method("respawn_time") else Config.RESPAWN_TIME
+	var arena := get_parent()
+	if arena.get("map_id") == "nexus" and not arena.get("free_mode"):
+		# All match durations are whole minutes, so the countdown shares the wave phase.
+		respawn_left = fposmod(float(arena.time_left), 15.0)
+		if respawn_left < 0.001:
+			respawn_left = 15.0
 	bubble_t = 0.0
 	_pull_t = 0.0
 	_jet_t = 0.0

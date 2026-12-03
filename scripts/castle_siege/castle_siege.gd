@@ -16,7 +16,7 @@ const SiegeSea = preload("res://scripts/castle_siege/siege_sea.gd")
 const SiegeSpace = preload("res://scripts/castle_siege/siege_space.gd")
 const SiegeTraining = preload("res://scripts/castle_siege/siege_training.gd")
 const SiegeTactical = preload("res://scripts/castle_siege/siege_tactical.gd")
-const MAPS := {"arena": SiegeMap, "ilhas": SiegeIslands, "floresta": SiegeForest, "submarina": SiegeSea, "espaco": SiegeSpace, "treino": SiegeTraining, "tatico": SiegeTactical}
+const MAPS := {"arena": SiegeMap, "ilhas": SiegeIslands, "floresta": SiegeForest, "submarina": SiegeSea, "espaco": SiegeSpace, "treino": SiegeTraining, "tatico": SiegeTactical, "nexus": preload("res://scripts/castle_siege/siege_nexus.gd")}
 const StaticWorld = preload("res://scripts/castle_siege/static_world.gd")
 const FpsPlayer = preload("res://scripts/castle_siege/fps_player.gd")
 const SiegeControls = preload("res://scripts/castle_siege/siege_controls.gd")
@@ -95,9 +95,12 @@ var open_shop_at_start := true       # sem o ecrã de escolha, a loja abre ao na
 ## O objetivo: "sobrecarga" (levar a Carga ao núcleo inimigo: siege_overload.gd) ou "cerco"
 ## (partir o castelo inimigo todo). No jogo escolhe-se no ecrã de escolha (por omissão, a
 ## SOBRECARGA); sem ele (os testes e as cenas antigas), o CERCO.
+var nexus_minutes := 10
 @export var objective := "cerco"
 var overload = null                  # a SOBRECARGA em jogo (SiegeOverload), quando é esse o objetivo
 var tactical_cover = null
+var nexus = null
+var nexus_layout: Dictionary = {}
 var map = SiegeMap                   # o script do mapa: constrói-o e diz onde ficam os castelos e as rotas
 var _models: Dictionary = {}         # modelos do Kenney já lidos (malhas e caixa)
 var lineup: Array = []               # quem joga em cada equipa (para os cartões e para nascer)
@@ -176,7 +179,7 @@ func use_net(n) -> void:
 func _net_begin_host() -> void:
 	if _net_started or not is_inside_tree():
 		return
-	var config := {"map": String(net.room.map), "twin": bool(net.room.twin), "objective": String(net.room.get("objective", "sobrecarga")),
+	var config := {"minutes": net.room.get("minutes", 10), "map": String(net.room.map), "twin": bool(net.room.twin), "objective": String(net.room.get("objective", "sobrecarga")),
 		"lineup": _make_net_lineup(net.me, net.other)}
 	net.send_start(config)
 	_net_launch(config)
@@ -192,6 +195,7 @@ func _net_launch(config: Dictionary) -> void:
 		pick.queue_free()
 	free_mode = false
 	team_size = 3
+	nexus_minutes = SiegeOverload.duration_option(config.get("minutes", 10))
 	map_id = String(config.get("map", "arena"))
 	twin = bool(config.get("twin", false))
 	objective = String(config.get("objective", "cerco"))
@@ -207,6 +211,8 @@ func _net_launch(config: Dictionary) -> void:
 		lineup.append(d)
 	loading = SiegeLoading.new()
 	loading.setup(lineup)
+	loading.objective = objective
+	loading.nexus = map_id == "nexus"
 	add_child(loading)
 	_build()
 
@@ -265,6 +271,7 @@ func _start(skin: int, picks: Array) -> void:
 		team_size = 3
 		free_mode = false
 	if intro:
+		nexus_minutes = SiegeOverload.duration_option(SiegeControls.load_options().get("nexus_minutes", 10))
 		map_id = String(SiegeControls.load_options().get("map", "arena"))
 		twin = bool(SiegeControls.load_options().get("gemeo", false))
 		objective = String(SiegeControls.load_options().get("objetivo", "sobrecarga"))
@@ -273,6 +280,7 @@ func _start(skin: int, picks: Array) -> void:
 	if intro:
 		loading = SiegeLoading.new()
 		loading.setup(lineup)
+		loading.nexus = map_id == "nexus"
 		loading.objective = objective
 		add_child(loading)
 	_build()
@@ -290,11 +298,14 @@ func _build() -> void:
 	world = StaticWorld.new()
 	add_child(world)
 	map.build(self)
-	if map_id == "tatico":
+	if map_id in ["tatico", "nexus"]:
 		tactical_cover = load("res://scripts/castle_siege/tactical_cover.gd").new()
 		tactical_cover.name = "CoberturasFrageis"
 		add_child(tactical_cover)
-		tactical_cover.setup(map.COVER_POSITIONS, map.COVER_SIZE)
+		if nexus != null:
+			tactical_cover.setup(nexus.cover_positions, map.COVER_SIZE)
+		else:
+			tactical_cover.setup(map.COVER_POSITIONS, map.COVER_SIZE)
 		tactical_cover.robots = robots
 		tactical_cover.remote = net != null and net.is_client()
 	# O ar e os sons presos a sítios do mapa (siege_air.gd).
@@ -362,7 +373,7 @@ func _build() -> void:
 		if spectate != null:
 			overload.castle_collapsing.connect(spectate.show_collapse)
 		overload.remote = net != null and net.is_client()
-		time_left = SiegeOverload.MATCH_TIME
+		time_left = float(nexus_minutes * 60) if map_id == "nexus" else SiegeOverload.MATCH_TIME
 	aim = SiegeAim.new()
 	aim.setup(player, abilities)
 	add_child(aim)
@@ -388,6 +399,8 @@ func _build() -> void:
 	score.my_team = int(player.team)
 	score.spectator = spectator
 	score.again.connect(func() -> void:
+		if nexus != null and nav != null:
+			await nav.drain()
 		Engine.time_scale = 1.0
 		get_tree().reload_current_scene())
 	score.leave.connect(leave)
@@ -395,7 +408,7 @@ func _build() -> void:
 	abilities.notice.connect(func(caster, text: String) -> void:
 		if caster == player and not spectator and (net == null or not net.is_client()):
 			controls.toast(text))
-	if not bots.is_empty():
+	if not bots.is_empty() or (map_id == "nexus" and overload != null):
 		# Os caminhos dos bots: numa thread no jogo (a barra espera por eles), já nos testes.
 		nav = SiegeNav.new()
 		add_child(nav)
@@ -552,6 +565,8 @@ func _finish(team: int, timed: bool = false) -> void:
 	if winner >= 0:
 		return
 	winner = team
+	if nexus != null and nav != null:
+		nav.stop_updates()
 	if net != null:
 		if net.is_host():
 			net.on_finish(team, timed)
@@ -687,6 +702,8 @@ func leave() -> void:
 	if _leaving:
 		return
 	_leaving = true
+	if nexus != null and nav != null:
+		await nav.drain()
 	if net != null and is_instance_valid(net):
 		net.close()
 		net.queue_free()

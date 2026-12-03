@@ -1,4 +1,6 @@
 extends CanvasLayer
+
+const SiegeOverload = preload("res://scripts/castle_siege/siege_overload.gd")
 ## Antes da partida do Castle Siege, na horizontal: escolhe-se o robô (os que já são teus; os
 ## outros aparecem a cinzento, com o cadeado) e as duas abilidades iniciais (de graça, ficam já
 ## no kit). Mostra a ultimate do robô. EDITAR BOTÕES muda os botões do jogo de sítio e de
@@ -30,10 +32,11 @@ var focus: String = "gancho"      # a abilidade de que se lê a descrição
 var editor                        # o editor de botões, quando aberto
 var auto_fire: bool = false       # opção: TIRO AUTOMÁTICO
 var fire_ads: bool = true          # opção: MIRAR AO DISPARAR
+var nexus_minutes := 10
 var map_id: String = "arena"      # o mapa onde se joga
 var twin: bool = false             # o gémeo do mapa (outra hora e outro ambiente)
 var objective: String = "sobrecarga"   # o objetivo: SOBRECARGA (levar a Carga ao núcleo) ou CERCO (partir o castelo todo)
-const MAPS := [["arena", "ARENA", "blocos e escadas", "negra · meia-noite"], ["ilhas", "ILHAS", "ilha jardim", "ao anoitecer"], ["floresta", "FLORESTA", "posto terrestre", "sombria · fim do dia"], ["submarina", "SUBMARINA", "base submarina", "abismo · meia-noite"], ["espaco", "ESPAÇO", "estação orbital", "eclipse · meia-noite"], ["tatico", "TÁTICO", "protótipo", "protótipo"]]
+const MAPS := [["arena", "ARENA", "blocos e escadas", "negra · meia-noite"], ["ilhas", "ILHAS", "ilha jardim", "ao anoitecer"], ["floresta", "FLORESTA", "posto terrestre", "sombria · fim do dia"], ["submarina", "SUBMARINA", "base submarina", "abismo · meia-noite"], ["espaco", "ESPAÇO", "estação orbital", "eclipse · meia-noite"], ["tatico", "TÁTICO", "protótipo", "protótipo"], ["nexus", "NEXUS", "complexo militar", "turno noturno"]]
 var panel: Control
 var _hits: Array = []
 var _font: Font
@@ -60,6 +63,7 @@ func _ready() -> void:
 	var options: Dictionary = SiegeControls.load_options()
 	auto_fire = bool(options.get("auto_fire", false))
 	fire_ads = bool(options.get("fire_ads", true))
+	nexus_minutes = SiegeOverload.duration_option(options.get("nexus_minutes", 10))
 	map_id = String(options.get("map", "arena"))
 	twin = bool(options.get("gemeo", false))
 	objective = String(options.get("objetivo", "sobrecarga"))
@@ -146,7 +150,7 @@ func _act(h: Dictionary) -> void:
 		return
 	if _net_live():
 		match String(h.id):
-			"map", "twin", "objective":
+			"map", "twin", "objective", "duration":
 				if net.is_client():
 					_say("O mapa é escolhido pelo P1 (quem criou a sala)")
 					return
@@ -208,21 +212,27 @@ func _act(h: Dictionary) -> void:
 		"fire_ads":
 			fire_ads = not fire_ads
 			SiegeControls.save_option("fire_ads", fire_ads)
+		"duration":
+			var durations := SiegeOverload.NEXUS_DURATIONS
+			nexus_minutes = durations[(durations.find(nexus_minutes) + 1) % durations.size()]
+			SiegeControls.save_option("nexus_minutes", nexus_minutes)
+			if _net_live() and net.is_host():
+				net.set_room(map_id, twin, objective, nexus_minutes)
 		"map":
 			map_id = String(h.arg)
 			SiegeControls.save_option("map", map_id)
 			if _net_live() and net.is_host():
-				net.set_room(map_id, twin, objective)
+				net.set_room(map_id, twin, objective, nexus_minutes)
 		"twin":
 			twin = not twin
 			SiegeControls.save_option("gemeo", twin)
 			if _net_live() and net.is_host():
-				net.set_room(map_id, twin, objective)
+				net.set_room(map_id, twin, objective, nexus_minutes)
 		"objective":
 			objective = String(h.arg)
 			SiegeControls.save_option("objetivo", objective)
 			if _net_live() and net.is_host():
-				net.set_room(map_id, twin, objective)
+				net.set_room(map_id, twin, objective, nexus_minutes)
 		"back":
 			back.emit()
 		"play", "free", "spectate":
@@ -250,7 +260,7 @@ func _net_act(h: Dictionary) -> void:
 				ip_text = "%s.%s.%s." % [p[0], p[1], p[2]]
 		"net_host":
 			if not net.is_host() and net.host_room():
-				net.set_room(map_id, twin, objective)
+				net.set_room(map_id, twin, objective, nexus_minutes)
 				net.set_pick(skin, picks, false)
 		"net_room":
 			if net.join(String(h.arg)):
@@ -363,7 +373,11 @@ func _draw() -> void:
 	if _net_live() and net.connected:
 		play_label = ("À ESPERA DO P2" if net.is_host() else "À ESPERA DO P1") if bool(net.me.ready) else ("JOGAR" if net.is_host() else "PRONTO")
 	_button(Rect2(Vector2(984, 630), Vector2(260, 70)), play_label, "play", ACCENT, 28 if play_label.length() < 8 else 20)
-	_button(Rect2(Vector2(36, 500), Vector2(420, 54)), "MODO ESPECTADOR: VER 3 CONTRA 3", "spectate", Color("c084fc") if not _net_live() else Color(1, 1, 1, 0.3), 18)
+	var timed_nexus: bool = map_id == "nexus" and shown_objective == "sobrecarga"
+	var minutes: int = int(net.room.get("minutes", 10)) if _net_live() and net.is_client() else nexus_minutes
+	if timed_nexus:
+		_button(Rect2(Vector2(290, 500), Vector2(166, 54)), "TEMPO · %d MIN" % minutes, "duration", ACCENT, 16)
+	_button(Rect2(Vector2(36, 500), Vector2(244 if timed_nexus else 420, 54)), "ESPECTADOR 3v3" if timed_nexus else "MODO ESPECTADOR: VER 3 CONTRA 3", "spectate", Color("c084fc") if not _net_live() else Color(1, 1, 1, 0.3), 18)
 	_button(Rect2(Vector2(984, 566), Vector2(260, 52)), "MODO LIVRE", "free", Color(1, 1, 1, 0.85) if not _net_live() else Color(1, 1, 1, 0.3), 18)
 	# PvP na rede local: o botão da sala e, numa linha por baixo do título, como está a sala.
 	var net_label := "PVP NA REDE"
@@ -376,7 +390,7 @@ func _draw() -> void:
 	_text(Vector2(640, 30), "MAPA", 13, ACCENT)
 	for k in MAPS.size():
 		var m: Array = MAPS[k]
-		var mr := Rect2(Vector2(640 + k * 104, 38), Vector2(99, 50))
+		var mr := _map_card(k)
 		var on: bool = map_id == String(m[0])
 		panel.draw_rect(mr, Color(0.17, 0.21, 0.34) if on else CARD)
 		panel.draw_rect(mr, ACCENT if on else Color(1, 1, 1, 0.25), false, 3.0 if on else 1.5)
@@ -401,7 +415,7 @@ func _draw() -> void:
 		panel.draw_rect(orr, Color(0.17, 0.21, 0.34) if on_o else CARD)
 		panel.draw_rect(orr, ACCENT if on_o else Color(1, 1, 1, 0.25), false, 3.0 if on_o else 1.5)
 		_center(Vector2(orr.get_center().x, orr.position.y + 26), ["SOBRECARGA", "CERCO"][k], 18, Color.WHITE if on_o else MUTED, _title)
-		_center(Vector2(orr.get_center().x, orr.position.y + 47), ["leva a Carga ao núcleo · 5 min", "parte o castelo todo · 10 min"][k], 11, ACCENT if on_o else MUTED)
+		_center(Vector2(orr.get_center().x, orr.position.y + 47), ["leva a Carga ao núcleo · %d min" % (minutes if timed_nexus else 5), "parte o castelo todo · 10 min"][k], 11, ACCENT if on_o else MUTED)
 		_hits.append({"rect": orr, "id": "objective", "arg": oid})
 	if _msg_t > 0.0:
 		var a: float = clampf(_msg_t / 0.4, 0.0, 1.0)
@@ -412,6 +426,10 @@ func _draw() -> void:
 		_hits.clear()
 		_draw_net()
 	panel.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+static func _map_card(index: int) -> Rect2:
+	var pitch := 624.0 / MAPS.size()
+	return Rect2(Vector2(640.0 + index * pitch, 38), Vector2(pitch - 4.0, 50))
 
 static func _map_text_size(font: Font, value: String, preferred: int, available: float) -> int:
 	var size := preferred

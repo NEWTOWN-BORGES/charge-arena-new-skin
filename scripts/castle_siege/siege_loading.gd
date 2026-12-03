@@ -29,6 +29,11 @@ var _tex: Dictionary = {}
 var _shown := 0.0
 var _fade := -1.0
 var _tip := ""
+var nexus := false
+const NEXUS_TIPS := ["Quem leva a Carga vê a planta do piso. Toca nela para alternar a rota.",
+	"Destrói o gerador para abrir atalhos aos restantes objetivos.",
+	"Se o inimigo instalar a Carga, tens oito segundos. Defende o anel durante quatro para a desativar.",
+	"O túnel de manutenção liga os dois lados do complexo. Procura as escadas no setor A."]
 var objective := "cerco"          # na SOBRECARGA, as dicas são as do objetivo novo
 const OVERLOAD_TIPS := ["Leva a Carga ao núcleo inimigo e liga-a: 3 sobrecargas ganham a partida.",
 	"Levas a Carga? Podes disparar em andamento. Usa PASSAR para a lançar a um colega mais adiantado.",
@@ -46,6 +51,8 @@ func _ready() -> void:
 	_font = UiKit.strong_font()
 	_title = UiKit.title_font()
 	var tips: Array = OVERLOAD_TIPS if objective == "sobrecarga" else TIPS
+	if nexus and objective == "sobrecarga":
+		tips = NEXUS_TIPS
 	_tip = tips[randi() % tips.size()]
 	panel = Control.new()
 	panel.set_anchors_preset(Control.PRESET_FULL_RECT)

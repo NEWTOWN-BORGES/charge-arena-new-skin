@@ -242,8 +242,8 @@ func set_pick(skin: int, picks: Array, ready: bool) -> void:
 	changed.emit()
 
 ## (anfitrião) o mapa, a versão sombria e o objetivo (SOBRECARGA ou CERCO).
-func set_room(map: String, twin: bool, objective: String = "sobrecarga") -> void:
-	room = {"map": map, "twin": twin, "objective": objective}
+func set_room(map: String, twin: bool, objective: String = "sobrecarga", minutes: int = 10) -> void:
+	room = {"map": map, "twin": twin, "objective": objective, "minutes": minutes}
 	_send_lobby()
 	changed.emit()
 
@@ -254,6 +254,7 @@ func _send_lobby() -> void:
 	if role == HOST:
 		d["map"] = room.map
 		d["twin"] = room.twin
+		d["minutes"] = room.get("minutes", 10)
 		d["objective"] = String(room.get("objective", "sobrecarga"))
 	_lobby.rpc_id(_other_peer(), d)
 
@@ -261,7 +262,7 @@ func _send_lobby() -> void:
 func _lobby(d: Dictionary) -> void:
 	other = {"skin": int(d.get("skin", -1)), "picks": Array(d.get("picks", [])), "ready": bool(d.get("ready", false))}
 	if role == CLIENT and d.has("map"):
-		room = {"map": String(d.map), "twin": bool(d.get("twin", false)), "objective": String(d.get("objective", "sobrecarga"))}
+		room = {"map": String(d.map), "twin": bool(d.get("twin", false)), "objective": String(d.get("objective", "sobrecarga")), "minutes": int(d.get("minutes", 10))}
 	changed.emit()
 	if role == HOST:
 		_try_start()
@@ -601,6 +602,8 @@ func _sentry_health(id: int, hp: float) -> void:
 func _cover_set(index: int, intact: bool) -> void:
 	if cs != null and cs.tactical_cover != null:
 		cs.tactical_cover.set_intact(index, intact, false)
+		if cs.nav != null and cs.map_id == "nexus":
+			cs.nav.refresh_obstacles()
 
 @rpc("authority", "call_remote", "reliable")
 func _kit(d: Dictionary) -> void:

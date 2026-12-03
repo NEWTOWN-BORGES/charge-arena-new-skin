@@ -223,6 +223,8 @@ func _one_shot(extra: float = 0.0) -> Dictionary:
 ## ou (no anfitrião) um tiro do P2 que chegou pela rede.
 func discharge(dir: Vector3, levels: int, opts: Dictionary) -> Dictionary:
 	shots += 1
+	if combat.view.get("map_id") == "nexus":
+		combat.combat_noise.emit(int(player.team), player.global_position, 23.0)
 	var result: Dictionary = combat.shoot(player, dir, levels, "shot", float(opts.get("damage", Config.SHOT_DAMAGE)), opts)
 	player.recoil(1.0 if kind() != "railgun" else 2.6)
 	_cards_after(result, opts)
@@ -294,6 +296,8 @@ func _magnet(dir: Vector3) -> Vector3:
 ## Na rede (P2): o tiro de outro robô, como o anfitrião o viu (o rasto, o clarão e o som).
 func replay(muzzle: Vector3, end: Vector3, what: String, normal: Vector3, color: Color, width: float) -> void:
 	shots += 1
+	if combat.view.get("map_id") == "nexus":
+		combat.combat_noise.emit(int(player.team), player.global_position, 23.0)
 	combat.replay_shot(player, muzzle, end, what, normal, color, width)
 	player.recoil(1.0)
 	var dir: Vector3 = (end - muzzle).normalized() if end.distance_to(muzzle) > 0.01 else player.forward()
@@ -330,6 +334,8 @@ func _lob(st: Dictionary) -> Dictionary:
 	var from: Vector3 = player.muzzle_position() + dir * 0.3
 	var vel: Vector3 = dir * float(st.get("speed", 30.0)) + Vector3(0, 2.2, 0)
 	shots += 1
+	if combat.view.get("map_id") == "nexus":
+		combat.combat_noise.emit(int(player.team), player.global_position, 23.0)
 	if net != null and net.is_client():
 		net.ask_lob(from, vel)
 	elif gear != null:
