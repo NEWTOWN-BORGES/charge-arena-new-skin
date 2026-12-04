@@ -63,14 +63,27 @@ func _observe(view, player, target, point: Vector3, turret: bool, clock: float) 
 		contacts[target.get_instance_id()] = {"pos": point - Vector3.UP * 0.8, "turret": turret, "expires": clock + 1.5}
 
 func prepare(layout: Dictionary) -> void:
+	plans.clear()
 	for y: float in FLOOR_Y:
 		var plan := Image.create_empty(PLAN_SIZE.x, PLAN_SIZE.y, false, Image.FORMAT_RGBA8)
 		plan.fill(PAPER)
-		for item in layout.get("rooms", []):
-			if item is Dictionary and item.has("p") and item.has("s"):
-				_paint(plan, item, y + 1.0, LANE)
+		# Paint the walkable slabs before the wall section at eye level.
+		for hull in layout.boxes:
+			var top: float = hull.p[1] + hull.s[1] * 0.5
+			if absf(top - y) < 0.2 and hull.s[1] <= 0.6:
+				_paint(plan, hull, hull.p[1], LANE)
+		if y == 0.0:
+			for room in layout.rooms:
+				_paint(plan, room, y + 1.0, Color("2c484d"))
 		for item in layout.get("boxes", []):
 			_paint(plan, item, y + 1.0, WALL)
+		for ramp in layout.ramps:
+			var a := Vector3(ramp.a[0], ramp.a[1], ramp.a[2])
+			var b := Vector3(ramp.b[0], ramp.b[1], ramp.b[2])
+			if minf(a.y, b.y) <= y + 0.2 and y - 0.2 <= maxf(a.y, b.y):
+				var axis := Vector2(b.x - a.x, b.z - a.z)
+				var middle := (a + b) * 0.5
+				_paint(plan, {"p":[middle.x, y, middle.z], "s":[axis.length(), 0.2, ramp.width], "yaw":-rad_to_deg(axis.angle())}, y, Color("537c77"))
 		plans.append(ImageTexture.create_from_image(plan))
 
 func _paint(plan: Image, item: Dictionary, height: float, color: Color) -> void:
@@ -111,6 +124,11 @@ func draw(panel: Control, size: Vector2, font: Font, view, player) -> void:
 		for i in range(1, path.size()):
 			if floor_index(path[i].y) == level and floor_index(path[i-1].y) == level:
 				panel.draw_line(project(path[i-1], rect), project(path[i], rect), Color("7ac9a7"), 1.5)
+	if level == 1:
+		for gate in view.nexus.gates:
+			var pos := project(gate.body.position, rect)
+			var length := Vector2(0, maxf(2, gate.bounds.size.z * rect.size.y / (HALF.y * 4.0)))
+			panel.draw_line(pos - length, pos + length, Color("66d7a4") if gate.open else Color("e58b60"), 2)
 	var cover = view.tactical_cover
 	if cover != null and level == 1:
 		for i in cover.positions.size():

@@ -94,6 +94,9 @@ var _retreat_until := 0.0
 var _exit := Vector3.INF
 var _leaving_spawn := true
 var _sentry_spots: Dictionary = {}
+var _guard_post := Vector3.INF
+var _guard_door := Vector3.INF
+var _guard_refresh := 0.0
 var _search_leg := 0
 var _listen_until := 0.0
 var _next_scan := 0.0
@@ -229,7 +232,7 @@ func _spot_enemy():
 			continue
 		var chest: Vector3 = r.global_position + Vector3(0, 1.1, 0)
 		var d: float = eye.distance_to(chest) - (6.0 if r == target else 0.0)
-		if _nexus and d > 5.0 and player.forward().dot(eye.direction_to(chest)) < -0.18:
+		if _nexus and not _in_view(chest):
 			continue
 		if d < best_d:
 			var seen: Dictionary = view.combat.trace(player, eye, (chest - eye).normalized(), eye.distance_to(chest) + 0.5)
@@ -271,7 +274,7 @@ func _pick_aim() -> void:
 				continue
 			var point: Vector3 = body.global_position + Vector3.UP
 			var distance: float = eye.distance_to(point)
-			if distance >= closest or (not _nexus and point.distance_to(view.overload.at) > 25.0):
+			if (_nexus and not _in_view(point)) or distance >= closest or (not _nexus and point.distance_to(view.overload.at) > 25.0):
 				continue
 			var hit: Dictionary = view.combat.trace(player, eye, (point - eye).normalized(), distance + 1.0)
 			if hit.get("sentry") == body:
@@ -596,6 +599,10 @@ func _steer(dt: float) -> Vector3:
 	return dir
 
 ## Threats are remembered only after sight, sound or damage.
+func _in_view(point: Vector3) -> bool:
+	var eye: Vector3 = player.eye()
+	return eye.distance_squared_to(point) < 25.0 or player.forward().dot(eye.direction_to(point)) >= 0.2
+
 func _scan_sentries() -> void:
 	for point in _sentry_spots.keys():
 		if float(_sentry_spots[point]) <= _t:
@@ -606,7 +613,7 @@ func _scan_sentries() -> void:
 		var point: Vector3 = s.body.global_position + Vector3.UP
 		var eye: Vector3 = player.eye()
 		var distance := eye.distance_to(point)
-		if distance < SIGHT and view.combat.trace(player, eye, eye.direction_to(point), distance + 1.0).sentry == s.body:
+		if distance < SIGHT and _in_view(point) and view.combat.trace(player, eye, eye.direction_to(point), distance + 1.0).sentry == s.body:
 			_sentry_spots[point] = _t + 20.0
 
 func _find_cover(foe) -> void:
@@ -759,6 +766,9 @@ func _turn(dt: float, move: Vector3) -> void:
 	elif move.length() > 0.1:
 		want_yaw = atan2(-move.x, -move.z)
 		want_pitch = -0.06
+	elif _nexus and objective == GUARD and _guard_door.is_finite():
+		var watch: Vector3 = _guard_door - player.global_position
+		want_yaw = atan2(-watch.x, -watch.z)
 	var dy: float = wrapf(want_yaw - float(player.yaw), -PI, PI)
 	player.yaw = float(player.yaw) + clampf(dy * 10.0 * dt, -TURN * dt, TURN * dt)
 	var dp: float = want_pitch - float(player.pitch)
@@ -800,6 +810,8 @@ func _rank_to(point: Vector3) -> int:
 func _sees(r) -> bool:
 	var eye: Vector3 = player.eye()
 	var chest: Vector3 = r.global_position + Vector3(0, 1.1, 0)
+	if _nexus and r.team != player.team and not _in_view(chest):
+		return false
 	if eye.distance_to(chest) > SIGHT * 1.3:
 		return false
 	var seen: Dictionary = view.combat.trace(player, eye, (chest - eye).normalized(), eye.distance_to(chest) + 0.5)
@@ -856,9 +868,40 @@ func _overload_goal() -> Vector3:
 		PUSH:
 			return view.nav.closest(foe + (ov.fronts[1 - team] as Vector3) * 1.2)
 		GUARD:
+			if _nexus:
+				return _guard_approach(own, team)
 			var f: Vector3 = ov.fronts[team]
 			return view.nav.closest(own + f * 4.5 + Vector3(-f.z, 0.0, f.x) * _spot * 3.0)
 	return view.nav.closest(ov.at)
+
+## Cover the entrance from its flank. If a sector shutter is closed, guard an open side door.
+func _guard_approach(core: Vector3, team: int) -> Vector3:
+	var front: Vector3 = view.overload.fronts[team]
+	var doorway := core + front * 12.0
+	for gate in view.nexus.gates:
+		if gate.team == team and not gate.open and absf(gate.body.position.z - core.z) < 1:
+			doorway = core + Vector3(0, 0, signf(_spot) * 12.0)
+			break
+	if _guard_post.is_finite() and doorway.is_equal_approx(_guard_door) and _t < _guard_refresh:
+		return _guard_post
+	_guard_refresh = _t + 4.0
+	_guard_door = doorway
+	var inward := doorway.direction_to(core)
+	var across := Vector3(-inward.z, 0, inward.x) * signf(_spot)
+	_guard_post = view.nav.closest(core + front * 3.0)
+	for side in [1.0, -1.0]:
+		var post: Vector3 = view.nav.closest(doorway + inward * 2.8 + across * float(side) * 4.5)
+		if absf(post.y - core.y) > 1:
+			continue
+		var eye := post + Vector3.UP * 1.25
+		var threshold := doorway + Vector3.UP * 1.25
+		if view.combat.trace(player, eye, eye.direction_to(threshold), eye.distance_to(threshold), false, true).hit:
+			continue
+		var path: PackedVector3Array = view.nav.path(player.global_position, post)
+		if path.size() >= 2 and path[-1].distance_to(post) <= 1:
+			_guard_post = post
+			break
+	return _guard_post
 
 ## Com a Carga e apertado (um inimigo perto ou pouca vida): passa-a a um colega mais adiantado,
 ## livre e à vista. A mira vai ao peito dele, um pouco acima (a Carga cai em arco).
