@@ -5,6 +5,7 @@ const Rules = preload("res://scripts/gameplay/arena_rules.gd")
 const ArenaView = preload("res://scripts/presentation/arena_view.gd")
 const HUD = preload("res://scripts/ui/game_hud.gd")
 const TrainingMenu = preload("res://scripts/ui/training_menu.gd")
+const MatchIntro = preload("res://scripts/ui/match_intro.gd")
 const VideoSettings = preload("res://scripts/settings/video_settings.gd")
 const Music = preload("res://scripts/audio/music_player.gd")
 const Skins = preload("res://scripts/progression/skins.gd")
@@ -53,6 +54,7 @@ var online_room = ""
 var online_wait = 0.0
 var marathon = Marathon.new()
 var marathon_current_player_skin: int = -1
+var marathon_next_skin := -1            # o robô da próxima ronda, já sorteado para o ecrã VS
 var cosmetics = Cosmetics.new()
 var analytics
 var pause_ai = false
@@ -152,7 +154,7 @@ func _ready() -> void:
 	fit_content_scale()
 	hud.play_requested.connect(start_pve)
 	hud.map_previewed.connect(preview_world)
-	hud.map_chosen.connect(func(world): start_pve(Rules.quick_map(world)))
+	hud.map_chosen.connect(func(world): with_intro(func(): return quick_intro(world, false), func(): start_pve(Rules.quick_map(world))))
 	hud.map_picker_closed.connect(func():
 		# The picker toured other worlds in a rebuilt stadium: back in the lobby, put its
 		# stage back (the level's map, your pilot and the boss), or the lobby stood empty.
@@ -163,7 +165,7 @@ func _ready() -> void:
 	hud.map_zoomed.connect(func(factor): arena.zoom_tour(factor))
 	hud.host_requested.connect(host_game)
 	hud.join_requested.connect(join_game)
-	hud.pvp_ai_requested.connect(start_pvp_ai)
+	hud.pvp_ai_requested.connect(func(): with_intro(func(): return quick_intro(ArenaTheme.id_for(Rules.pvp_map()), true), start_pvp_ai))
 	hud.squad_requested.connect(start_squad)
 	hud.test_arena_requested.connect(func(): start_pve(Rules.test_map()))
 	hud.menu_requested.connect(request_menu)
@@ -234,21 +236,24 @@ func _ready() -> void:
 	campaign.load_preferences()
 	sync_boss_skins()
 	hud.sync_campaign(campaign)
-	hud.level_selected.connect(start_level)
+	hud.level_selected.connect(func(index): with_intro(func(): return level_intro(index), func(): start_level(index)))
 	marathon.load_record()
 	hud.marathon_record = marathon.record
 	hud.cosmetics_state = cosmetics
 	hud.cosmetic_bought.connect(buy_cosmetic)
 	hud.cosmetic_equipped.connect(equip_cosmetic)
-	hud.marathon_requested.connect(start_marathon)
+	hud.marathon_requested.connect(func():
+		marathon.start()
+		with_intro(marathon_intro, begin_marathon_round))
 	hud.next_level_requested.connect(func():
 		if marathon_live():
 			marathon.advance()
-			begin_marathon_round()
+			with_intro(marathon_intro, begin_marathon_round)
 		elif not story_run.is_empty():
 			start_story(int(story_run.step) + 1, bool(story_run.hard))
 		else:
-			start_level(Campaign.menu_level(level_index + 1)))
+			var next: int = Campaign.menu_level(level_index + 1)
+			with_intro(func(): return level_intro(next), func(): start_level(next)))
 	hud.levels_requested.connect(func():
 		if not story_run.is_empty():
 			hud.open_powers()
@@ -454,7 +459,8 @@ func begin_marathon_round() -> void:
 	rules.ai_profile = marathon.ai_profile(game_settings.difficulty)
 
 	# 1. Player: sorteio aleatório de personagem desbloqueado (incluindo skins neon)
-	marathon_current_player_skin = marathon_pick_player_skin()
+	marathon_current_player_skin = marathon_next_skin if marathon_next_skin >= 0 else marathon_pick_player_skin()
+	marathon_next_skin = -1
 
 	# 2. Player: sorteio aleatório de poderes (2 habilidades + ultimate)
 	var player_kit: Array = marathon.kit()
@@ -1048,6 +1054,9 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
 		save_skins()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		# The VS screen lasts under two seconds: back waits for the match it announces.
+		if match_intro != null:
+			return
 		# Back during a tutorial skips it, like its own SALTAR.
 		if hud.tutorial_running():
 			hud.tutorial.close(true)
@@ -2131,6 +2140,63 @@ func idle_frame_rate() -> void:
 
 # Automated runs without a screen (the tests) never see a tutorial; a test can force it.
 var force_tutorials = false
+
+# --- ECRÃ VS (match_intro.gd) ------------------------------------------------------------------
+# Antes das partidas que se escolhem no menu (níveis, jogo rápido, coliseu, maratona): o ecrã VS
+# mostra-se logo, a partida monta-se por baixo dele com a função de início de sempre (síncrona) e
+# ele desvanece para a contagem. Sem ecrã (sem janela, nos testes, e no APK de treino), a partida
+# começa no mesmo instante, como sempre.
+var force_match_intro := false
+var match_intro: CanvasLayer = null
+
+func match_intro_allowed() -> bool:
+	if OS.has_feature("treino"):
+		return false
+	return force_match_intro or DisplayServer.get_name() != "headless"
+
+func with_intro(info_fn: Callable, start: Callable) -> void:
+	if not match_intro_allowed() or match_intro != null:
+		start.call()
+		return
+	var info: Dictionary = info_fn.call()
+	if info.is_empty():
+		start.call()
+		return
+	match_intro = MatchIntro.new()
+	match_intro.setup(info, hud)
+	add_child(match_intro)
+	await get_tree().create_timer(MatchIntro.HOLD).timeout
+	if not is_instance_valid(match_intro):
+		match_intro = null
+		return
+	start.call()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(match_intro):
+		match_intro.close()
+	match_intro = null
+
+func level_intro(index: int) -> Dictionary:
+	if not campaign.is_unlocked(index):
+		return {}
+	var level: Dictionary = Campaign.LEVELS[index]
+	var number: int = Campaign.menu_levels().find(Campaign.menu_level(index)) + 1
+	var info := {"you": int(skins.selected), "rival": int(level.boss), "world": ArenaTheme.id_for(level.map),
+		"title": tr("NÍVEL %d · %s") % [number, tr(String(level.name)).to_upper()], "tip": String(level.challenge)}
+	if Campaign.is_minor(index):
+		info["rival_name"] = tr(String(level.name)).to_upper()
+	return info
+
+func quick_intro(world: String, colosseum: bool) -> Dictionary:
+	return {"you": int(skins.selected), "rival": 0, "world": world,
+		"title": tr("COLISEU · 1 CONTRA 1") if colosseum else tr("JOGO RÁPIDO"), "line": tr(String(ArenaTheme.theme(world).get("name", "")))}
+
+## A maratona sorteia já o teu robô da ronda (begin_marathon_round usa-o), para o VS o mostrar.
+func marathon_intro() -> Dictionary:
+	marathon_next_skin = marathon_pick_player_skin()
+	var boss: int = marathon.rival()
+	var level: Dictionary = Campaign.LEVELS[Marathon.level_of(boss)]
+	return {"you": marathon_next_skin, "rival": boss, "world": ArenaTheme.id_for(level.map), "title": tr("MARATONA"), "line": String(Skins.CATALOG[boss].name) if boss >= 0 and boss < Skins.CATALOG.size() else ""}
 
 func tutorials_allowed() -> bool:
 	if OS.has_feature("treino"):

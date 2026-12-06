@@ -72,4 +72,10 @@ func run() -> void:
 	for leftover in [TMP, TMP + "s"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(leftover))
 	print("ULT_SOUND_RESULT failures=", failures)
+	# The cues are still sounding: let their players leave the tree before quitting, or the audio
+	# thread can still hold their streams at exit (as test_boot_screen does).
+	game.queue_free()
+	for i in 3:
+		await process_frame
+	await create_timer(0.2).timeout
 	quit(failures)
