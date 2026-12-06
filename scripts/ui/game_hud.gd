@@ -110,6 +110,8 @@ signal map_picker_closed
 signal map_orbited(dx: float, dy: float)
 signal map_zoomed(factor: float)
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
+# Every menu comes in like the training room's: rising out of the dark (scripts/ui/ui_motion.gd).
+const UiMotion = preload("res://scripts/ui/ui_motion.gd")
 const Online = preload("res://scripts/network/online.gd")
 const AnalyticsConfig = preload("res://systems/analytics/AnalyticsConfig.gd")
 const Localization = preload("res://systems/localization/Localization.gd")
@@ -1279,6 +1281,7 @@ func open_skins() -> void:
 	# Built afresh every time the hangar opens, whatever the last visit left on the turntable.
 	viewer_skin = -1
 	skins_overlay.show()
+	UiMotion.enter(skins_panel)
 	viewer_yaw = VIEWER_FRONT
 	preview_skin(skins_progress.selected if skins_progress != null else 0)
 
@@ -1370,10 +1373,15 @@ func _process(dt: float) -> void:
 	elif skins_overlay.visible and skin_ultimate_demo != null:
 		demo_clock += dt
 		skin_ultimate_demo.queue_redraw()
+	# In the lobby the JOGAR key breathes, as in the training room; only the key is redrawn.
+	if mode == "menu" and is_instance_valid(campaign_button) and campaign_button.is_visible_in_tree() and not menu_overlay_open():
+		campaign_button.queue_redraw()
 
 func show_pause(value: bool) -> void:
 	reset_touch()
 	pause_overlay.visible = value
+	if value:
+		UiMotion.enter(pause_panel)
 	queue_redraw()
 
 var credits_overlay: ColorRect
@@ -1423,6 +1431,8 @@ func open_credits() -> void:
 		column.add_child(close)
 	move_child(credits_overlay, -1)
 	credits_overlay.show()
+	if credits_overlay.get_child_count() > 0 and credits_overlay.get_child(0) is Control:
+		UiMotion.enter(credits_overlay.get_child(0))
 
 func make_button(text: String, primary: bool) -> Button:
 	# 72 px: a big, easy thumb target on a phone, and it still reads well on a monitor.
@@ -1447,7 +1457,10 @@ func label(text: String, font_size: int, color: Color, bold: bool = false) -> La
 
 func build_menu() -> void:
 	menu = PanelContainer.new()
-	menu.add_theme_stylebox_override("panel", UiKit.panel_style(Color(UiKit.PANEL, 0.97)))
+	# Your panel in the training room: the dark plate, a rim in your cyan and the stripe on top.
+	menu.add_theme_stylebox_override("panel", UiKit.panel_style(Color(UiKit.PANEL, 0.97), Color(UiKit.CYAN, 0.42), 22))
+	menu.draw.connect(func():
+		menu.draw_rect(Rect2(Vector2(18, 0), Vector2(menu.size.x - 36, 5)), UiKit.CYAN))
 	add_child(menu)
 	var list = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 13)
@@ -1480,7 +1493,7 @@ func build_menu() -> void:
 	var level_row = HBoxContainer.new()
 	level_row.add_theme_constant_override("separation", 6)
 	list.add_child(level_row)
-	var level_caption = label("IA", 15, MUTED, true)
+	var level_caption = label("IA", 15, UiKit.SUN, true)
 	level_caption.custom_minimum_size.x = 30
 	level_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	level_row.add_child(level_caption)
@@ -1509,6 +1522,10 @@ func build_menu() -> void:
 	campaign_button = make_button("JOGAR", true)
 	campaign_button.custom_minimum_size = Vector2(220, 96)
 	campaign_button.add_theme_font_size_override("font_size", 38)
+	# The training room's key: the sun face on its lip, breathing while the lobby waits.
+	campaign_button.draw.connect(func():
+		if mode == "menu":
+			UiKit.halo(campaign_button, Rect2(Vector2.ZERO, campaign_button.size), Time.get_ticks_msec() / 1000.0))
 	play_row.add_child(campaign_button)
 	campaign_button.pressed.connect(play_chosen_mode)
 	add_child(lobby)
@@ -1655,6 +1672,7 @@ func open_map_picker() -> void:
 	lobby.hide()
 	menu.hide()
 	map_overlay.show()
+	UiMotion.enter(map_panel)
 	layout()
 	pick_world(chosen_world)
 
@@ -1861,6 +1879,7 @@ func pvp_step(number: String, text: String) -> Control:
 func open_pvp() -> void:
 	reset_touch()
 	pvp_overlay.show()
+	UiMotion.enter(pvp_panel)
 
 func close_pvp() -> void:
 	pvp_overlay.hide()
@@ -2684,6 +2703,7 @@ func open_powers() -> void:
 	# Always on top, also when it is opened from the story or a result screen.
 	move_child(powers_overlay, -1)
 	powers_overlay.show()
+	UiMotion.enter(powers_panel)
 	refresh_powers()
 	powers_opened.emit()
 
@@ -2924,6 +2944,19 @@ func menu_swipe(event: InputEvent) -> void:
 	else:
 		swipe_start = Vector2.INF
 
+func draw_lobby_backdrop() -> void:
+	# The training room's night round the stage: dark behind the profile at the top and behind
+	# the dock and the shortcut keys at the bottom, so the plates sit on it instead of floating
+	# over the arena. The pilot keeps the light in the middle.
+	var night: Color = UiKit.NIGHT
+	var clear := Color(night, 0.0)
+	var top_h: float = safe_top + 210.0
+	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, top_h), Vector2(0, top_h)]),
+		PackedColorArray([Color(night, 0.82), Color(night, 0.82), clear, clear]))
+	var from_y: float = menu.position.y - (180.0 if vertical else 120.0)
+	draw_polygon(PackedVector2Array([Vector2(0, from_y), Vector2(size.x, from_y), Vector2(size.x, size.y), Vector2(0, size.y)]),
+		PackedColorArray([clear, clear, Color(night, 0.95), Color(night, 0.95)]))
+
 func draw_menu_level() -> void:
 	# The lobby's stage is your pilot; the words under it say who it is.
 	var stage = lobby_stage()
@@ -2937,6 +2970,8 @@ func draw_menu_level() -> void:
 func open_levels() -> void:
 	reset_touch()
 	levels_overlay.show()
+	UiMotion.enter(levels_panel)
+	UiMotion.cascade(level_cards, 0.08)
 	for card in level_cards:
 		card.get_child(0).queue_redraw()
 
@@ -3424,6 +3459,7 @@ func show_privacy_prompt() -> void:
 	reset_touch()
 	move_child(privacy_overlay, -1)
 	privacy_overlay.show()
+	UiMotion.enter(privacy_panel)
 	layout()
 
 func privacy_prompt_open() -> bool:
@@ -3440,6 +3476,7 @@ func open_video() -> void:
 	reset_touch()
 	show_options_tab(0)
 	video_overlay.show()
+	UiMotion.enter(video_panel)
 	video_opened.emit()
 
 func close_video() -> void:
@@ -3683,6 +3720,8 @@ func show_menu(message: String = "") -> void:
 	if message != "":
 		menu_status.text = message
 	layout()
+	# The lobby comes in: the profile on top, the dock, then the shortcut keys.
+	UiMotion.cascade([lobby.profile, menu, lobby.navbar if vertical else lobby.rail], 0.0, 0.06)
 
 func show_game(new_mode: String, local_team: int) -> void:
 	wall_health = [-1, -1]
@@ -4160,6 +4199,8 @@ func draw_hud() -> void:
 	if mode != "menu":
 		draw_logo(Vector2(28, 26) + top if vertical else Vector2(49, 47) + top, not vertical)
 	if mode == "menu":
+		if not map_overlay.visible:
+			draw_lobby_backdrop()
 		# Flavour for the menu alone. In a match that strip belongs to the stick's caption and
 		# to the frame counter, and the three of them were landing on top of each other.
 		if not vertical:
@@ -4882,6 +4923,7 @@ func open_bosses(entries: Dictionary) -> void:
 	reset_touch()
 	bosses_entries = entries
 	bosses_overlay.show()
+	UiMotion.enter(bosses_panel)
 	layout_bosses()
 	show_bosses_tab(bosses_hard)
 

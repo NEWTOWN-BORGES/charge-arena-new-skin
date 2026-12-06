@@ -5,6 +5,7 @@ extends Control
 ## shortcuts stand in a rail down the left instead. The mode card opens a sheet with the four
 ## ways to play; PLAY then starts whichever is chosen.
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
+const UiMotion = preload("res://scripts/ui/ui_motion.gd")
 const Skins = preload("res://scripts/progression/skins.gd")
 const Campaign = preload("res://scripts/progression/campaign.gd")
 const Powers = preload("res://scripts/gameplay/powers.gd")
@@ -25,6 +26,21 @@ const MODES = [
 const RAIL_KEY = Vector2(88, 88)
 # The shortcut bar under the dock on a phone: four keys the full width of the screen.
 const NAV_HEIGHT = 96.0
+# The picture behind each mode's card, as the training room shows its rooms: the two rooms' own
+# pictures, then the arenas'. `focus` is the height of the picture the card shows (0 to 1).
+const MODE_PICTURES = {
+	"castle_siege": ["res://art/ui/treino/sala_siege.jpg", 0.62],
+	"quick": ["res://art/ui/treino/sala_arena.jpg", 0.42],
+	"bosses": ["res://art/ui/maps/aurora_sombria.png", 0.35],
+	"marathon": ["res://art/ui/maps/abismo_neon.png", 0.4],
+	"campaign": ["res://art/ui/maps/terra.png", 0.55],
+	"pvp": ["res://art/ui/maps/cidade.png", 0.45],
+	"test": ["res://art/ui/maps/oceano.png", 0.5],
+}
+const CARD_RADIUS = 18.0
+# The cards of the mode sheet: at least this tall, and on a tall phone they grow up to the
+# second number, so the pictures read.
+const SHEET_CARD = Vector2(82, 128)
 
 var hud
 var mode_id = "quick"
@@ -38,6 +54,8 @@ var mode_card: Button
 var sheet: ColorRect
 var sheet_panel: PanelContainer
 var sheet_cards: Dictionary = {}
+var chosen_rim: StyleBoxFlat        # the gold rim of the chosen mode (made once)
+var mode_textures: Dictionary = {}  # the modes' pictures, by mode id
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -45,8 +63,9 @@ func _ready() -> void:
 	profile = Button.new()
 	profile.focus_mode = Control.FOCUS_NONE
 	profile.tooltip_text = "Hangar: muda de piloto"
-	profile.add_theme_stylebox_override("normal", UiKit.panel_style(Color(UiKit.PANEL, 0.9), UiKit.PANEL_EDGE, 20))
-	profile.add_theme_stylebox_override("hover", UiKit.panel_style(Color(UiKit.CARD, 0.95), UiKit.CARD_EDGE, 20))
+	# Your plate, as the training room draws yours: the dark face and a rim in your team's cyan.
+	profile.add_theme_stylebox_override("normal", UiKit.panel_style(Color(UiKit.PANEL, 0.92), Color(UiKit.CYAN, 0.38), 20))
+	profile.add_theme_stylebox_override("hover", UiKit.panel_style(Color(UiKit.CARD, 0.95), Color(UiKit.CYAN, 0.6), 20))
 	profile.add_theme_stylebox_override("pressed", UiKit.panel_style(UiKit.CARD_HI, UiKit.SUN, 20))
 	profile.draw.connect(draw_profile)
 	profile.pressed.connect(func(): hud.open_skins())
@@ -105,27 +124,35 @@ func build_mode_card() -> Button:
 	return mode_card
 
 func build_sheet() -> void:
+	load_mode_pictures()
 	sheet = ColorRect.new()
-	sheet.color = Color(UiKit.NIGHT, 0.9)
+	sheet.color = Color(UiKit.NIGHT, 0.92)
 	sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	sheet.gui_input.connect(func(event):
 		if event is InputEventMouseButton and event.pressed:
 			close_sheet())
+	# The training room's backdrop behind the list: a soft cyan glow and a coral one.
+	sheet.draw.connect(func():
+		UiKit.glow(sheet, Vector2(sheet.size.x * 0.22, sheet.size.y * 0.3), 360.0, UiKit.CYAN, 0.02)
+		UiKit.glow(sheet, Vector2(sheet.size.x * 0.8, sheet.size.y * 0.72), 360.0, UiKit.CORAL, 0.02))
 	add_child(sheet)
 	sheet_panel = PanelContainer.new()
-	sheet_panel.add_theme_stylebox_override("panel", UiKit.panel_style())
+	sheet_panel.add_theme_stylebox_override("panel", UiKit.panel_style(Color(UiKit.PANEL, 0.97), Color(UiKit.SUN, 0.35), 22))
+	sheet_panel.draw.connect(func():
+		# The stripe on top of the plate, as on the training room's panels.
+		sheet_panel.draw_rect(Rect2(Vector2(18, 0), Vector2(sheet_panel.size.x - 36, 5)), UiKit.SUN))
 	sheet.add_child(sheet_panel)
 	var list = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 12)
 	sheet_panel.add_child(list)
-	list.add_child(hud.label("ESCOLHE O MODO", 28, UiKit.WHITE, true))
-	list.add_child(hud.label("O modo fica no lobby: depois é só carregar em JOGAR.", 14, UiKit.MUTED))
+	list.add_child(hud.label("ESCOLHE O MODO", 36, UiKit.WHITE, true))
+	list.add_child(hud.label("O modo fica no lobby: depois é só carregar em JOGAR.", 15, UiKit.MUTED))
 	for entry in MODES:
 		# The test arena belongs to the LAB build only.
 		if entry.id == "test" and not (OS.has_feature("open_test") or OS.has_feature("editor")):
 			continue
 		var card = Button.new()
-		card.custom_minimum_size = Vector2(0, 82)
+		card.custom_minimum_size = Vector2(0, SHEET_CARD.x)
 		card.focus_mode = Control.FOCUS_NONE
 		for state in ["normal", "hover", "pressed"]:
 			card.add_theme_stylebox_override(state, UiKit.flat(UiKit.CARD if state == "normal" else UiKit.CARD_HI, UiKit.CARD_EDGE, 18, 5, UiKit.LIP))
@@ -152,6 +179,8 @@ func open_sheet() -> void:
 	hud.reset_touch()
 	arrange()
 	sheet.show()
+	UiMotion.enter(sheet_panel)
+	UiMotion.cascade(sheet_cards.values(), 0.06)
 	for card in sheet_cards.values():
 		card.queue_redraw()
 
@@ -190,8 +219,18 @@ func arrange() -> void:
 	navbar.size = Vector2(size.x - 32, NAV_HEIGHT)
 	rail.position = Vector2(16, top + 92.0)
 	rail.size = Vector2(RAIL_KEY.x, 0)
-	var panel_width = minf(size.x - 48, 560)
+	# The mode sheet: on a phone nearly the whole screen, its cards growing (up to SHEET_CARD.y)
+	# into the height so their pictures read; on a wide screen a column at the thumb.
+	var panel_width = minf(size.x - 32, 640)
+	for card in sheet_cards.values():
+		card.custom_minimum_size.y = SHEET_CARD.x
 	sheet_panel.size = Vector2(panel_width, 0)
+	if hud.vertical and not sheet_cards.is_empty():
+		var least: float = sheet_panel.get_combined_minimum_size().y
+		var room: float = size.y - hud.safe_top - hud.safe_bottom - 48.0
+		var grow: float = clampf((room - least) / float(sheet_cards.size()), 0.0, SHEET_CARD.y - SHEET_CARD.x)
+		for card in sheet_cards.values():
+			card.custom_minimum_size.y = SHEET_CARD.x + floorf(grow)
 	sheet_panel.size = sheet_panel.get_combined_minimum_size().max(Vector2(panel_width, 0))
 	sheet_panel.position = hud.thumb_panel_position(sheet_panel.size)
 	queue_redraw()
@@ -235,21 +274,23 @@ func brick_glyph(c: CanvasItem, at: Vector2, k: float) -> void:
 	UiKit.fill(c, Rect2(at + Vector2(-1, -9) * k, Vector2(2, 13) * k), UiKit.SUN_LIP)
 
 func draw_profile() -> void:
+	# The training room's pilot, small: the portrait rising out of its disc, a cyan rim round it.
 	var skins = hud.skins_progress
 	var skin: int = skins.selected if skins != null else 0
-	var at = Vector2(40, 38)
-	UiKit.disc(profile, at, 30, UiKit.FIELD)
+	var radius := 28.0
+	var at = Vector2(42, profile.size.y * 0.5 + 6.0)
+	profile.draw_circle(at, radius + 4.0, Color(UiKit.CYAN, 0.16))
+	profile.draw_circle(at, radius, Color(0.045, 0.06, 0.11))
 	var picture: Texture2D = hud.robot_portrait(skin, false)
-	if picture != null:
-		profile.draw_texture_rect(picture, Rect2(at - Vector2(36, 40), Vector2(72, 72)), false)
-	UiKit.ring(profile, at, 30, Color(UiKit.CYAN, 0.8))
+	UiKit.disc_portrait(profile, picture, at, radius, Rect2(at - Vector2(radius, radius * 1.3), Vector2(radius, radius) * 2.0))
+	profile.draw_arc(at, radius + 1.0, 0.0, TAU, 48, UiKit.CYAN, 2.5, true)
 	var name = String(Skins.CATALOG[clampi(skin, 0, Skins.CATALOG.size() - 1)].name)
-	profile.draw_string(UiKit.title_font(), Vector2(82, 32), tr(name), HORIZONTAL_ALIGNMENT_LEFT, profile.size.x - 96, 24, UiKit.WHITE)
+	profile.draw_string(UiKit.title_font(), Vector2(84, 33), tr(name), HORIZONTAL_ALIGNMENT_LEFT, profile.size.x - 98, 24, UiKit.WHITE)
 	var state = hud.campaign_state
 	var done: int = state.completed.size() if state != null else 0
 	var total: int = Campaign.menu_levels().size()
-	profile.draw_string(UiKit.strong_font(), Vector2(82, 53), tr("CAMPANHA %d/%d") % [mini(done, total), total], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UiKit.MUTED)
-	var bar = Rect2(82, 59, profile.size.x - 100, 7)
+	profile.draw_string(UiKit.strong_font(), Vector2(84, 53), tr("CAMPANHA %d/%d") % [mini(done, total), total], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UiKit.SUN)
+	var bar = Rect2(84, 59, profile.size.x - 102, 7)
 	UiKit.box(profile, bar, UiKit.FIELD, Color.TRANSPARENT, true)
 	UiKit.box(profile, Rect2(bar.position, Vector2(bar.size.x * clampf(float(done) / maxi(total, 1), 0, 1), bar.size.y)), UiKit.SUN, Color.TRANSPARENT, true)
 
@@ -336,12 +377,30 @@ func mode_glyph(c: CanvasItem, at: Vector2, id: String, color: Color) -> void:
 			c.draw_line(at + Vector2(-9, -9), at + Vector2(9, 9), UiKit.CORAL, 4.0, true)
 			c.draw_line(at + Vector2(9, -9), at + Vector2(-9, 9), UiKit.CYAN, 4.0, true)
 
+## The pictures of the modes, loaded with the sheet: a texture loaded in the middle of a draw
+## comes out blank on that draw.
+func load_mode_pictures() -> void:
+	for id in MODE_PICTURES:
+		var path: String = String(MODE_PICTURES[id][0])
+		if not mode_textures.has(id) and ResourceLoader.exists(path):
+			mode_textures[id] = load(path)
+
+## The picture of a mode filling a card's face, and the shade from the left that the words sit on
+## (the training room's rooms, with the cards' round corners).
+func mode_picture(c: CanvasItem, face: Rect2, id: String, light: float) -> void:
+	var tex: Texture2D = mode_textures.get(id)
+	if tex != null:
+		UiKit.cover_round(c, tex, face, CARD_RADIUS, float(MODE_PICTURES[id][1]), Color(light, light, minf(light * 1.05, 1.0)))
+	UiKit.shade_round(c, face, CARD_RADIUS, Color(0.02, 0.03, 0.07, 0.93), 0.82)
+
 func draw_mode_card() -> void:
 	var entry = mode_entry()
 	var sink = 3.0 if mode_card.button_pressed else 0.0
+	var face = Rect2(Vector2(0, sink), Vector2(mode_card.size.x, mode_card.size.y - 5.0 - sink))
+	mode_picture(mode_card, face, String(entry.id), 0.95 if mode_card.is_hovered() else 0.8)
 	mode_glyph(mode_card, Vector2(42, 46 + sink), entry.id, UiKit.SUN)
 	var f = UiKit.strong_font()
-	mode_card.draw_string(f, Vector2(80, 28 + sink), tr("MODO  ▾"), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UiKit.MUTED)
+	mode_card.draw_string(f, Vector2(80, 28 + sink), tr("MODO  ▾"), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UiKit.SUN)
 	var name: String = tr(String(entry.name))
 	var about: String = tr(String(entry.about))
 	var room = mode_card.size.x - 84
@@ -368,11 +427,34 @@ func draw_mode_card() -> void:
 	mode_card.draw_string(UiKit.body_font(), Vector2(80, 78 + sink), tr(about), HORIZONTAL_ALIGNMENT_LEFT, room, 14, UiKit.MUTED)
 
 func draw_sheet_card(card: Button, entry: Dictionary) -> void:
+	# A room of the training room: the mode's picture, the shade, the name and the line under it;
+	# the chosen one lit, with the gold rim and its tick.
 	var chosen: bool = entry.id == mode_id
+	var sink = 3.0 if card.button_pressed else 0.0
+	var face = Rect2(Vector2(0, sink), Vector2(card.size.x, card.size.y - 5.0 - sink))
+	mode_picture(card, face, String(entry.id), 1.0 if chosen else (0.78 if card.is_hovered() else 0.58))
+	var mid: float = face.position.y + face.size.y * 0.5
+	mode_glyph(card, Vector2(44, mid), entry.id, UiKit.SUN if chosen else UiKit.WHITE)
+	# The line under the name may take two lines (the Castle Siege's does): the name goes up a
+	# little to make room for the second.
+	var width: float = card.size.x - 84.0 - 76.0
+	var about: String = tr(entry.about)
+	var lines: int = 2 if UiKit.strong_font().get_string_size(about, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x > width else 1
+	var top: float = mid - (8.0 if lines == 2 else 1.0)
+	card.draw_string(UiKit.title_font(), Vector2(84, top), tr(entry.name), HORIZONTAL_ALIGNMENT_LEFT, width, 24, UiKit.WHITE if chosen else Color(UiKit.WHITE, 0.85))
+	card.draw_multiline_string(UiKit.strong_font(), Vector2(85, top + 23.0), about, HORIZONTAL_ALIGNMENT_LEFT, width, 13, 2, UiKit.MUTED if chosen else Color(UiKit.MUTED, 0.8))
 	if chosen:
-		UiKit.box(card, Rect2(0, 8, 6, card.size.y - 21), UiKit.SUN, Color.TRANSPARENT, true)
-	mode_glyph(card, Vector2(44, 38), entry.id, UiKit.SUN if chosen else UiKit.WHITE)
-	card.draw_string(UiKit.title_font(), Vector2(84, 38), tr(entry.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, UiKit.WHITE)
-	card.draw_string(UiKit.body_font(), Vector2(84, 60), tr(entry.about), HORIZONTAL_ALIGNMENT_LEFT, card.size.x - 170, 13, UiKit.MUTED)
-	if chosen:
-		card.draw_string(UiKit.strong_font(), Vector2(card.size.x - 92, 24), tr("ESCOLHIDO"), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, UiKit.SUN)
+		if chosen_rim == null:
+			chosen_rim = StyleBoxFlat.new()
+			chosen_rim.draw_center = false
+			chosen_rim.set_border_width_all(3)
+			chosen_rim.border_color = UiKit.SUN
+			chosen_rim.set_corner_radius_all(int(CARD_RADIUS))
+			chosen_rim.corner_detail = 8
+			chosen_rim.anti_aliasing = true
+		chosen_rim.draw(card.get_canvas_item(), face)
+		UiKit.check(card, Vector2(card.size.x - 46, face.position.y + 32), UiKit.SUN, 14.0)
+		var f = UiKit.strong_font()
+		var word: String = tr("ESCOLHIDO")
+		var w: float = f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+		card.draw_string(f, Vector2(card.size.x - 46 - w * 0.5, face.position.y + 62), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, UiKit.SUN)

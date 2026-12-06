@@ -8,21 +8,22 @@ extends RefCounted
 const TITLE_FILE = preload("res://art/fonts/LilitaOne-Regular.ttf")
 const BODY_FILE = preload("res://art/fonts/Rubik-Variable.ttf")
 
-# Stadium blues for the plates, bright ink for the words, one warm sun for the action that
-# matters, the teams' own colours for everything that belongs to a side. The names keep
-# their roles: WHITE is the main text colour and PANEL the plates, whatever their tone.
-const NIGHT = Color("0d1b35")
-const PANEL = Color("18365d")
-const PANEL_EDGE = Color("477db4")
-const CARD = Color("24558a")
-const CARD_HI = Color("326eaa")
-const CARD_EDGE = Color("4687c4")
-const FIELD = Color("102442")
-const LIP = Color("08152d")
-const EMPTY = Color("1a2d49")
+# The training room's navy (training_menu.gd): deep night behind every screen, dark plates with a
+# quiet rim, bright ink for the words, one warm sun for the action that matters and the teams'
+# own colours for everything that belongs to a side. The names keep their roles: WHITE is the
+# main text colour and PANEL the plates, whatever their tone.
+const NIGHT = Color("090c18")
+const PANEL = Color("121829")
+const PANEL_EDGE = Color("2c3b5e")
+const CARD = Color("1a2135")
+const CARD_HI = Color("252f48")
+const CARD_EDGE = Color("36466b")
+const FIELD = Color("0d1221")
+const LIP = Color("05070f")
+const EMPTY = Color("161c2c")
 const INK = Color("101b30")
 const WHITE = Color("f4f9ff")
-const MUTED = Color("b2c9e4")
+const MUTED = Color("a9b6d3")
 const SUN = Color("ffd23f")
 const SUN_LIP = Color("d7931d")
 # The sun as ink: gold that reads on the dark plates, for accent words.
@@ -159,6 +160,116 @@ static func box(canvas: CanvasItem, rect: Rect2, color: Color, rim: Color = Colo
 	slice(canvas, rect, SMALL if small else BOX, corner, color, 1.0 if small else 0.8)
 	if rim.a > 0.0:
 		slice(canvas, rect, SMALL_RIM if small else BOX_RIM, corner, rim, 1.0 if small else 0.8)
+
+## A soft glow behind a panel, in a team's colour (the training room's backdrop).
+static func glow(canvas: CanvasItem, center: Vector2, radius: float, color: Color, strength: float = 0.018) -> void:
+	for i in 6:
+		disc(canvas, center, radius * (1.0 - float(i) * 0.136), Color(color, strength))
+
+## An image filling `rect` (cropping what is left over), centred at height `focus` (0 to 1).
+static func cover(canvas: CanvasItem, tex: Texture2D, rect: Rect2, focus: float = 0.5, tint: Color = Color.WHITE, zoom: float = 1.0) -> void:
+	if tex == null:
+		return
+	var ts: Vector2 = tex.get_size()
+	var fit: float = maxf(rect.size.x / ts.x, rect.size.y / ts.y) * maxf(zoom, 1.0)
+	var src := Vector2(rect.size.x / fit, rect.size.y / fit)
+	var at := Vector2((ts.x - src.x) * 0.5, clampf(ts.y * focus - src.y * 0.5, 0.0, ts.y - src.y))
+	canvas.draw_texture_rect_region(tex, rect, Rect2(at, src), tint)
+
+# --- the training room's pieces, for every screen ---------------------------------------------
+
+## The outline of a rounded box as one polygon, clockwise (for pictures and shades that must keep
+## the round corners of the card under them).
+static func round_points(rect: Rect2, radius: float, steps: int = 6) -> PackedVector2Array:
+	var r: float = minf(radius, minf(rect.size.x, rect.size.y) * 0.5)
+	var centers := [Vector2(rect.end.x - r, rect.position.y + r), rect.end - Vector2(r, r),
+		Vector2(rect.position.x + r, rect.end.y - r), rect.position + Vector2(r, r)]
+	var pts := PackedVector2Array()
+	for k in 4:
+		var start: float = -PI * 0.5 + float(k) * PI * 0.5
+		for i in steps + 1:
+			var a: float = start + PI * 0.5 * float(i) / float(steps)
+			pts.append(centers[k] + Vector2(cos(a), sin(a)) * r)
+	return pts
+
+## An image filling `rect` with round corners (cropping what is left over, centred at height
+## `focus`): the pictures on the cards.
+static func cover_round(canvas: CanvasItem, tex: Texture2D, rect: Rect2, radius: float, focus: float = 0.5, tint: Color = Color.WHITE, zoom: float = 1.0) -> void:
+	if tex == null:
+		return
+	var ts: Vector2 = tex.get_size()
+	var fit: float = maxf(rect.size.x / ts.x, rect.size.y / ts.y) * maxf(zoom, 1.0)
+	var src := Vector2(rect.size.x / fit, rect.size.y / fit)
+	var at := Vector2((ts.x - src.x) * 0.5, clampf(ts.y * focus - src.y * 0.5, 0.0, ts.y - src.y))
+	var pts := round_points(rect, radius)
+	var uvs := PackedVector2Array()
+	for p in pts:
+		uvs.append((at + (p - rect.position) / fit) / ts)
+	canvas.draw_polygon(pts, PackedColorArray([tint]), uvs, tex)
+
+## A shade over a picture, with the same round corners: `dark` on the left fading to nothing at
+## `reach` of the width, so the words over the picture read (the training room's rooms).
+static func shade_round(canvas: CanvasItem, rect: Rect2, radius: float, dark: Color, reach: float = 0.75) -> void:
+	var pts := round_points(rect, radius)
+	var colors := PackedColorArray()
+	for p in pts:
+		var t: float = clampf((p.x - rect.position.x) / maxf(rect.size.x * reach, 1.0), 0.0, 1.0)
+		colors.append(Color(dark, dark.a * (1.0 - t)))
+	canvas.draw_polygon(pts, colors)
+
+## A portrait `tex` (drawn in `r`) inside the disc of centre `c`: the circle cuts the bottom half
+## and the top stays free, so the head and the shoulders rise over the rim.
+static func disc_portrait(canvas: CanvasItem, tex: Texture2D, c: Vector2, radius: float, r: Rect2, tint: Color = Color.WHITE) -> void:
+	if tex == null:
+		return
+	var pts := PackedVector2Array([Vector2(c.x - radius, r.position.y), Vector2(c.x + radius, r.position.y)])
+	for i in 33:
+		var a: float = PI * float(i) / 32.0
+		pts.append(c + Vector2(cos(a), sin(a)) * radius)
+	var uvs := PackedVector2Array()
+	for p in pts:
+		uvs.append((p - r.position) / r.size)
+	canvas.draw_polygon(pts, PackedColorArray([tint]), uvs, tex)
+
+## The tick of what is chosen: a disc with the check mark in ink.
+static func check(canvas: CanvasItem, c: Vector2, color: Color = SUN, radius: float = 15.0) -> void:
+	var k: float = radius / 15.0
+	canvas.draw_circle(c, radius, color)
+	canvas.draw_polyline(PackedVector2Array([c + Vector2(-7, 0) * k, c + Vector2(-2, 6) * k, c + Vector2(8, -6) * k]), INK, 3.5 * k, true)
+
+## The title of a screen and the line under it (the training room's header). `at` is the
+## title's baseline. Returns how far down the two of them reach.
+static func header(canvas: CanvasItem, at: Vector2, title: String, line: String = "", size: int = 40, width: float = -1.0) -> float:
+	canvas.draw_string(title_font(), at, canvas.tr(title), HORIZONTAL_ALIGNMENT_LEFT, width, size, WHITE)
+	if line == "":
+		return at.y + size * 0.25
+	var below := at + Vector2(2, size * 0.7)
+	canvas.draw_string(strong_font(), below, canvas.tr(line), HORIZONTAL_ALIGNMENT_LEFT, width, 15, MUTED)
+	return below.y + 6.0
+
+## A gold caption over a group ("SALA", "ESCOLHE O ROBÔ").
+static func section(canvas: CanvasItem, at: Vector2, text: String, size: int = 13) -> void:
+	canvas.draw_string(strong_font(), at, canvas.tr(text), HORIZONTAL_ALIGNMENT_LEFT, -1, size, SUN)
+
+## The breath round the house's yellow key (JOGAR): a soft band just outside `rect` that swells
+## and fades with `clock`. Only the band is drawn, so it can go over the key itself.
+static func halo(canvas: CanvasItem, rect: Rect2, clock: float, color: Color = SUN, radius: int = 22) -> void:
+	var pulse: float = 0.5 + 0.5 * sin(clock * 3.0)
+	for i in 2:
+		var width: float = 5.0 + pulse * 3.0 + float(i) * 4.0
+		var key := "halo|%d|%d" % [radius, i]
+		var s: StyleBoxFlat = _styles.get(key)
+		if s == null:
+			s = StyleBoxFlat.new()
+			s.draw_center = false
+			s.corner_detail = 8
+			s.anti_aliasing = true
+			_styles[key] = s
+		s.set_corner_radius_all(radius + int(width))
+		s.set_border_width_all(int(ceil(width)))
+		s.set_expand_margin_all(width)
+		s.border_color = Color(color, (0.16 + pulse * 0.1) * (1.0 - float(i) * 0.55))
+		s.draw(canvas.get_canvas_item(), rect)
 
 static func plate(canvas: CanvasItem, rect: Rect2, color: Color = PANEL, rim: Color = PANEL_EDGE, lip: float = 5.0) -> void:
 	# A panel: soft shadow, a darker lip under it, the face and its lit rim.
