@@ -23,6 +23,8 @@ func _ready() -> void:
 	theme = UiKit.theme()
 	card = PanelContainer.new()
 	card.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.PANEL, UiKit.SUN, 22))
+	# The stripe on top of the plate, as on the training room's panels.
+	card.draw.connect(func(): card.draw_rect(Rect2(Vector2(18, 0), Vector2(card.size.x - 36, 5)), UiKit.SUN))
 	add_child(card)
 	var stack = VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 10)

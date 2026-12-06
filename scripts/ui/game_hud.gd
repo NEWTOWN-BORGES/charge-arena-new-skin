@@ -284,6 +284,21 @@ var skin_state: Label
 var skin_progress: ProgressBar
 var skin_swatches: Control
 var skin_thumbs: Array = []
+# The hangar opens on its collection: every pilot in a card, two to a row on a phone, the robot
+# whole and in high resolution (art/ui/cards/robots, tools/render_robot_cards.gd). A card opens
+# that pilot's page (skins_panel: the turntable, EQUIPAR and the workshop).
+var hangar_grid: Control
+var hangar_column: VBoxContainer
+var hangar_scroll: ScrollContainer
+var hangar_box: GridContainer
+var hangar_cards: Array = []
+var hangar_tabs: Array = []
+var hangar_count: Label
+var hangar_empty: Label
+var hangar_filter := 0
+var robot_art: Dictionary = {}
+var robot_dark_art: Dictionary = {}   # the locked twins: the silhouette with its neon lit
+var robot_card_rim: StyleBoxFlat
 var skin_action: Button
 var skins_progress = null
 var preview_index = 0
@@ -404,18 +419,33 @@ func _ready() -> void:
 func style(color: Color, border: Color = Color.TRANSPARENT, radius: int = 16) -> StyleBoxFlat:
 	return UiKit.flat(color, border, radius)
 
+## A menu on the training room's plate: the dark face, a rim in `accent` and the stripe of that
+## colour on top (the hangar and the options in your cyan, the shops and arenas in gold, the
+## rivals in coral).
+func sheet_style(panel: PanelContainer, accent: Color = SUN) -> void:
+	panel.add_theme_stylebox_override("panel", UiKit.panel_style(Color(UiKit.PANEL, 0.97), Color(accent, 0.38), 22))
+	panel.draw.connect(func():
+		panel.draw_rect(Rect2(Vector2(18, 0), Vector2(panel.size.x - 36, 5)), accent))
+
+## The training room's backdrop behind a menu: the night with two soft glows, cyan and coral.
+func sheet_backdrop(overlay: ColorRect) -> void:
+	overlay.draw.connect(func():
+		UiKit.glow(overlay, Vector2(overlay.size.x * 0.22, overlay.size.y * 0.3), 360.0, CYAN, 0.02)
+		UiKit.glow(overlay, Vector2(overlay.size.x * 0.8, overlay.size.y * 0.72), 360.0, CORAL, 0.02))
+
 func build_pause_menu() -> void:
 	pause_overlay = ColorRect.new()
 	pause_overlay.color = Color(UiKit.NIGHT, 0.88)
 	pause_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(pause_overlay)
 	pause_panel = PanelContainer.new()
-	pause_panel.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.PANEL, SUN))
+	sheet_backdrop(pause_overlay)
+	sheet_style(pause_panel, SUN)
 	pause_overlay.add_child(pause_panel)
 	var list = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 18)
 	pause_panel.add_child(list)
-	list.add_child(label("JOGO EM PAUSA", 26, WHITE, true))
+	list.add_child(label("JOGO EM PAUSA", 32, WHITE, true))
 	var resume = make_button("VOLTAR AO JOGO", true)
 	list.add_child(resume)
 	resume.pressed.connect(func(): resume_requested.emit())
@@ -431,7 +461,8 @@ func build_skins_menu() -> void:
 	skins_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(skins_overlay)
 	skins_panel = PanelContainer.new()
-	skins_panel.add_theme_stylebox_override("panel", UiKit.panel_style())
+	sheet_backdrop(skins_overlay)
+	sheet_style(skins_panel, CYAN)
 	skins_overlay.add_child(skins_panel)
 	var list = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 10)
@@ -441,7 +472,7 @@ func build_skins_menu() -> void:
 	var titles = VBoxContainer.new()
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(titles)
-	titles.add_child(label("HANGAR · PILOTOS", 28, WHITE, true))
+	titles.add_child(label("HANGAR · PILOTOS", 32, WHITE, true))
 	titles.add_child(label("Arrasta para girar · dois dedos para zoom.", 17, MUTED))
 	skins_total = label("", 16, CYAN, true)
 	titles.add_child(skins_total)
@@ -580,11 +611,11 @@ func build_skins_menu() -> void:
 	var done = make_button("VOLTAR", false)
 	done.custom_minimum_size.x = 120
 	done.pressed.connect(func():
-		if workshop_mode:
-			set_workshop(false)
-		else:
+		# The workshop goes back to the pilot, the pilot to the collection.
+		if not hangar_back():
 			close_skins())
 	actions.add_child(done)
+	build_hangar_grid()
 	skins_overlay.hide()
 
 func build_skin_viewer() -> void:
@@ -970,7 +1001,7 @@ func build_workshop() -> void:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 10)
 	workshop_scroll.add_child(column)
-	workshop_title = label("OFICINA", 26, WHITE, true)
+	workshop_title = label("OFICINA", 30, WHITE, true)
 	column.add_child(workshop_title)
 	workshop_wallet = label("", 17, UiKit.SUN_INK, true)
 	column.add_child(workshop_wallet)
@@ -1218,6 +1249,7 @@ func refresh_skins() -> void:
 		thumb.add_theme_stylebox_override("normal", style(UiKit.CARD_HI if index == preview_index else UiKit.CARD, SUN if index == preview_index else UiKit.CARD_EDGE, 16))
 		thumb.get_child(0).queue_redraw()
 	skin_swatches.queue_redraw()
+	refresh_hangar_grid()
 	if skins_overlay.visible:
 		# A boss beaten while the panel is open swaps to its true colours.
 		build_viewer_pilot()
@@ -1281,9 +1313,9 @@ func open_skins() -> void:
 	# Built afresh every time the hangar opens, whatever the last visit left on the turntable.
 	viewer_skin = -1
 	skins_overlay.show()
-	UiMotion.enter(skins_panel)
 	viewer_yaw = VIEWER_FRONT
 	preview_skin(skins_progress.selected if skins_progress != null else 0)
+	show_hangar_grid()
 
 func close_skins() -> void:
 	if workshop_mode:
@@ -1291,6 +1323,256 @@ func close_skins() -> void:
 	skins_overlay.hide()
 	skin_preview_closed.emit()
 	clear_viewer_shots()
+
+## The round back key of a full-screen menu, top left: an arrow on the plate, a thumb wide.
+func make_back_button() -> Button:
+	var b = Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(62, 62)
+	b.tooltip_text = "Voltar"
+	var styles: Dictionary = UiKit.key_styles("secondary")
+	for state in ["normal", "hover", "pressed", "hover_pressed"]:
+		var s: StyleBoxFlat = (styles[state] as StyleBoxFlat).duplicate()
+		s.set_corner_radius_all(31)
+		s.content_margin_left = 0
+		s.content_margin_right = 0
+		b.add_theme_stylebox_override(state, s)
+	b.draw.connect(func():
+		var c := Vector2(b.size.x * 0.5 - 2.0, (b.size.y - 6.0) * 0.5 + (3.0 if b.button_pressed else 0.0))
+		b.draw_polyline(PackedVector2Array([c + Vector2(7, -12), c + Vector2(-6, 0), c + Vector2(7, 12)]), WHITE, 5.0, true))
+	return b
+
+func build_hangar_grid() -> void:
+	hangar_grid = Control.new()
+	hangar_grid.name = "HangarGrid"
+	hangar_grid.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hangar_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	skins_overlay.add_child(hangar_grid)
+	hangar_column = VBoxContainer.new()
+	hangar_column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hangar_column.add_theme_constant_override("separation", 14)
+	hangar_grid.add_child(hangar_column)
+	# The top bar: back, the title and how much of the collection is yours.
+	var bar = HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 14)
+	hangar_column.add_child(bar)
+	var back = make_back_button()
+	back.pressed.connect(close_skins)
+	bar.add_child(back)
+	var titles = VBoxContainer.new()
+	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	titles.add_theme_constant_override("separation", -2)
+	bar.add_child(titles)
+	titles.add_child(label("HANGAR", 38, WHITE, true))
+	titles.add_child(label("Toca num piloto para o veres de perto.", 15, MUTED))
+	hangar_count = label("", 20, CYAN, true)
+	hangar_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	bar.add_child(hangar_count)
+	# The filter, three keys a thumb wide: everyone, yours, still to beat.
+	var tabs = HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 8)
+	hangar_column.add_child(tabs)
+	var group = ButtonGroup.new()
+	var chosen: Dictionary = UiKit.key_styles("toggle")
+	for i in range(3):
+		var tab = make_button("", false)
+		tab.toggle_mode = true
+		tab.button_group = group
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.custom_minimum_size.y = 54
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.add_theme_font_size_override("font_size", 15)
+		tab.add_theme_stylebox_override("pressed", chosen.pressed)
+		tab.add_theme_stylebox_override("hover_pressed", chosen.pressed)
+		tab.add_theme_color_override("font_pressed_color", INK)
+		tab.add_theme_color_override("font_hover_pressed_color", INK)
+		tab.pressed.connect(func(): set_hangar_filter(i))
+		tabs.add_child(tab)
+		hangar_tabs.append(tab)
+	hangar_tabs[0].button_pressed = true
+	hangar_scroll = ScrollContainer.new()
+	hangar_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hangar_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	hangar_column.add_child(hangar_scroll)
+	hangar_box = GridContainer.new()
+	hangar_box.columns = 2
+	hangar_box.add_theme_constant_override("h_separation", 12)
+	hangar_box.add_theme_constant_override("v_separation", 12)
+	hangar_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hangar_scroll.add_child(hangar_box)
+	# A filter with nothing in it says so instead of leaving the page blank.
+	hangar_empty = label("", 18, MUTED, true)
+	hangar_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hangar_empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hangar_empty.custom_minimum_size.y = 120
+	hangar_column.add_child(hangar_empty)
+	hangar_column.move_child(hangar_empty, hangar_scroll.get_index())
+	var empty := StyleBoxEmpty.new()
+	for index in range(Skins.CATALOG.size()):
+		var path := "res://art/ui/cards/robots/cast_%d.png" % index
+		robot_art[index] = load(path) if ResourceLoader.exists(path) else null
+		var dark_path := "res://art/ui/cards/robots/cast_%d_dark.png" % index
+		robot_dark_art[index] = load(dark_path) if ResourceLoader.exists(dark_path) else null
+		var card = Button.new()
+		card.focus_mode = Control.FOCUS_NONE
+		for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+			card.add_theme_stylebox_override(state, empty)
+		card.draw.connect(func(): draw_robot_card(card, index))
+		card.pressed.connect(func(): open_skin_detail(index))
+		hangar_box.add_child(card)
+		hangar_cards.append(card)
+
+## The collection on screen (the pilot's page out of the way), its numbers brought up to date.
+func show_hangar_grid() -> void:
+	if workshop_mode:
+		set_workshop(false)
+	skins_panel.hide()
+	hangar_grid.show()
+	# The turntable is not seen from here: it draws again when a pilot is opened.
+	if is_instance_valid(viewer_viewport):
+		viewer_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
+	refresh_hangar_grid()
+	UiMotion.enter(hangar_column)
+	var shown: Array = hangar_cards.filter(func(c): return c.visible)
+	UiMotion.cascade(shown.slice(0, 6), 0.05)
+
+## A card tapped: that pilot's page, on the turntable.
+func open_skin_detail(index: int) -> void:
+	reset_touch()
+	hangar_grid.hide()
+	skins_panel.show()
+	if is_instance_valid(viewer_viewport):
+		viewer_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	viewer_yaw = VIEWER_FRONT
+	preview_skin(index)
+	UiMotion.enter(skins_panel)
+
+## Back inside the hangar: the workshop to its pilot, the pilot to the collection. False when the
+## collection itself is showing (back then closes the hangar).
+func hangar_back() -> bool:
+	if not skins_overlay.visible:
+		return false
+	if workshop_mode:
+		set_workshop(false)
+		return true
+	if skins_panel.visible:
+		show_hangar_grid()
+		return true
+	return false
+
+func set_hangar_filter(index: int) -> void:
+	hangar_filter = index
+	if index < hangar_tabs.size() and not hangar_tabs[index].button_pressed:
+		hangar_tabs[index].button_pressed = true
+	refresh_hangar_grid()
+	hangar_scroll.scroll_vertical = 0
+	UiMotion.cascade(hangar_cards.filter(func(c): return c.visible).slice(0, 6), 0.0)
+
+func refresh_hangar_grid() -> void:
+	if hangar_grid == null or skins_progress == null:
+		return
+	var mine: int = skins_progress.unlocked_count()
+	var total: int = Skins.CATALOG.size()
+	hangar_count.text = "%d/%d" % [mine, total]
+	var names := [tr("TODOS · %d") % total, tr("TEUS · %d") % mine, tr("POR VENCER · %d") % (total - mine)]
+	for i in range(hangar_tabs.size()):
+		hangar_tabs[i].text = names[i]
+	for index in range(hangar_cards.size()):
+		var open: bool = skins_progress.is_unlocked(index)
+		var card: Button = hangar_cards[index]
+		card.visible = hangar_filter == 0 or (hangar_filter == 1 and open) or (hangar_filter == 2 and not open)
+		card.queue_redraw()
+	var none: bool = hangar_cards.all(func(c): return not c.visible)
+	hangar_empty.visible = none
+	hangar_empty.text = tr("Já venceste todos os pilotos: a coleção está completa!") if hangar_filter == 2 else tr("Ainda não tens pilotos desta lista.")
+
+## Sizes the cards to the screen: two to a row on a phone, four on a wide screen.
+func layout_hangar_grid() -> void:
+	if hangar_grid == null:
+		return
+	hangar_column.offset_left = 16
+	hangar_column.offset_right = -16
+	hangar_column.offset_top = safe_top + 14
+	hangar_column.offset_bottom = -(safe_bottom + 12)
+	var width: float = size.x - 32.0
+	hangar_box.columns = 2 if width < 900.0 else 4
+	var gap := 12.0
+	var card_w: float = floorf((width - gap * float(hangar_box.columns - 1)) / float(hangar_box.columns))
+	for card in hangar_cards:
+		card.custom_minimum_size = Vector2(card_w, floorf(card_w * 1.3) + 6.0)
+
+func draw_robot_card(card: Button, index: int) -> void:
+	var locked: bool = skins_progress != null and not skins_progress.is_unlocked(index)
+	var worn: bool = skins_progress != null and skins_progress.selected == index
+	var entry: Dictionary = Skins.CATALOG[index]
+	var sink: float = 3.0 if card.button_pressed else 0.0
+	var face := Rect2(Vector2(0, sink), Vector2(card.size.x, card.size.y - 6.0))
+	var tone: Color = SUN if worn else (CORAL if locked else CYAN)
+	# The lip under the card, then its face: the toy keys' look, a card you press.
+	UiKit.flat(UiKit.LIP, Color.TRANSPARENT, 20).draw(card.get_canvas_item(), Rect2(Vector2(0, 6), face.size))
+	UiKit.flat(UiKit.CARD_HI if card.is_hovered() else UiKit.CARD, Color(tone, 0.35) if not worn else Color.TRANSPARENT, 20).draw(card.get_canvas_item(), face)
+	# Light behind the robot in the card's colour, a floor under its feet.
+	var feet := Vector2(face.get_center().x, face.position.y + face.size.y * 0.79)
+	UiKit.glow(card, Vector2(feet.x, face.position.y + face.size.y * 0.42), face.size.x * 0.5, tone, 0.03 if locked else 0.045)
+	card.draw_set_transform(feet, 0.0, Vector2(1.0, 0.24))
+	card.draw_circle(Vector2.ZERO, face.size.x * 0.34, Color(tone, 0.16))
+	card.draw_set_transform(Vector2.ZERO)
+	# A pilot still to beat stands in the dark with its neon lit (its own dark render); without
+	# one, its picture dimmed.
+	var dark: Texture2D = robot_dark_art.get(index) if locked else null
+	var tex: Texture2D = dark if dark != null else robot_art.get(index)
+	if tex != null:
+		var room := Rect2(face.position + Vector2(face.size.x * 0.04, 10.0), Vector2(face.size.x * 0.92, face.size.y * 0.78))
+		var scale: float = minf(room.size.x / tex.get_width(), room.size.y / tex.get_height())
+		var shown: Vector2 = tex.get_size() * scale
+		var at := Vector2(room.get_center().x - shown.x * 0.5, room.end.y - shown.y)
+		var tint := Color.WHITE if (dark != null or not locked) else Color(0.13, 0.15, 0.22)
+		card.draw_texture_rect(tex, Rect2(at, shown), false, tint)
+	# The words sit on a shade at the bottom of the card.
+	var band_top: float = face.position.y + face.size.y * 0.7
+	var clear := Color(UiKit.NIGHT, 0.0)
+	var shade := Color(UiKit.NIGHT, 0.9)
+	card.draw_polygon(PackedVector2Array([Vector2(face.position.x + 2, band_top), Vector2(face.end.x - 2, band_top), Vector2(face.end.x - 2, face.end.y - 14), Vector2(face.position.x + 2, face.end.y - 14)]),
+		PackedColorArray([clear, clear, shade, shade]))
+	UiKit.flat(shade, Color.TRANSPARENT, 20).draw(card.get_canvas_item(), Rect2(Vector2(face.position.x, face.end.y - 30), Vector2(face.size.x, 30)))
+	var name := tr(String(entry.name))
+	var size: int = fit_font_size(name, face.size.x - 24.0, 21, 14)
+	card.draw_string(UiKit.title_font(), Vector2(12, face.end.y - 30), name, HORIZONTAL_ALIGNMENT_LEFT, face.size.x - 24.0, size, MUTED if locked else WHITE)
+	var line: String
+	var ink: Color
+	if locked:
+		line = tr("POR VENCER · HISTÓRIA DIFÍCIL") if entry.has("hard_of") else tr("POR VENCER · MODO HISTÓRIA")
+		ink = Color(CORAL, 0.9)
+	else:
+		line = tr(String(entry.weapon)).to_upper()
+		ink = UiKit.SUN_INK
+	card.draw_string(UiKit.strong_font(), Vector2(13, face.end.y - 11), line, HORIZONTAL_ALIGNMENT_LEFT, face.size.x - 26.0, 11, ink)
+	# The badges: yours in gold, a lock for the ones to beat, the corrupted mark.
+	if worn:
+		if robot_card_rim == null:
+			robot_card_rim = StyleBoxFlat.new()
+			robot_card_rim.draw_center = false
+			robot_card_rim.set_border_width_all(3)
+			robot_card_rim.border_color = SUN
+			robot_card_rim.set_corner_radius_all(20)
+			robot_card_rim.corner_detail = 8
+			robot_card_rim.anti_aliasing = true
+		robot_card_rim.draw(card.get_canvas_item(), face)
+		var word := tr("EQUIPADO")
+		var pill := Rect2(face.position + Vector2(10, 10), Vector2(UiKit.strong_font().get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 22.0, 24))
+		UiKit.flat(SUN, Color.TRANSPARENT, 12).draw(card.get_canvas_item(), pill)
+		card.draw_string(UiKit.strong_font(), pill.position + Vector2(11, 17), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, INK)
+	if locked:
+		var c := Vector2(face.end.x - 26, face.position.y + 26)
+		card.draw_circle(c, 17, Color(UiKit.NIGHT, 0.85))
+		card.draw_arc(c + Vector2(0, -3), 6.0, PI, TAU, 16, MUTED, 2.5, true)
+		UiKit.flat(MUTED, Color.TRANSPARENT, 3).draw(card.get_canvas_item(), Rect2(c + Vector2(-8, -2), Vector2(16, 12)))
+	elif entry.has("hard_of"):
+		var word := tr("CORROMPIDO")
+		var w: float = UiKit.strong_font().get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 18.0
+		var tag := Rect2(Vector2(face.end.x - w - 10, face.position.y + 10), Vector2(w, 22))
+		UiKit.flat(CORAL, Color.TRANSPARENT, 11).draw(card.get_canvas_item(), tag)
+		card.draw_string(UiKit.strong_font(), tag.position + Vector2(9, 15), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, WHITE)
 
 func prepare_unlock_notice() -> void:
 	if is_instance_valid(unlock_notice): return
@@ -1405,6 +1687,7 @@ func open_credits() -> void:
 		credits_overlay = ColorRect.new()
 		credits_overlay.color = Color(UiKit.NIGHT, 1.0)
 		credits_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		sheet_backdrop(credits_overlay)
 		add_child(credits_overlay)
 		var column = VBoxContainer.new()
 		column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1414,7 +1697,7 @@ func open_credits() -> void:
 		column.offset_bottom = -24 - safe_bottom
 		column.add_theme_constant_override("separation", 14)
 		credits_overlay.add_child(column)
-		column.add_child(label("CRÉDITOS E LICENÇAS", 26, WHITE, true))
+		column.add_child(label("CRÉDITOS E LICENÇAS", 32, WHITE, true))
 		var scroll = ScrollContainer.new()
 		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		column.add_child(scroll)
@@ -1587,12 +1870,12 @@ func build_map_picker() -> void:
 	map_title.add_theme_constant_override("outline_size", 10)
 	map_overlay.add_child(map_title)
 	map_panel = PanelContainer.new()
-	map_panel.add_theme_stylebox_override("panel", UiKit.panel_style())
+	sheet_style(map_panel, SUN)
 	map_overlay.add_child(map_panel)
 	var column = VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
 	map_panel.add_child(column)
-	column.add_child(label("ESCOLHE O MAPA", 22, WHITE, true))
+	column.add_child(label("ESCOLHE O MAPA", 26, WHITE, true))
 	var strip = ScrollContainer.new()
 	strip.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	strip.custom_minimum_size.y = 168
@@ -1701,12 +1984,13 @@ func build_pvp_menu() -> void:
 	pvp_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(pvp_overlay)
 	pvp_panel = PanelContainer.new()
-	pvp_panel.add_theme_stylebox_override("panel", UiKit.panel_style())
+	sheet_backdrop(pvp_overlay)
+	sheet_style(pvp_panel, CORAL)
 	pvp_overlay.add_child(pvp_panel)
 	var list = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 14)
 	pvp_panel.add_child(list)
-	list.add_child(label("PvP", 28, WHITE, true))
+	list.add_child(label("PvP", 34, WHITE, true))
 	var tabs = HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
 	list.add_child(tabs)
@@ -1892,7 +2176,8 @@ func build_powers_menu() -> void:
 	powers_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(powers_overlay)
 	powers_panel = PanelContainer.new()
-	powers_panel.add_theme_stylebox_override("panel", UiKit.panel_style())
+	sheet_backdrop(powers_overlay)
+	sheet_style(powers_panel, SUN)
 	powers_overlay.add_child(powers_panel)
 	var list = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 10)
@@ -1902,7 +2187,7 @@ func build_powers_menu() -> void:
 	var titles = VBoxContainer.new()
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(titles)
-	titles.add_child(label("PODERES", 25, WHITE, true))
+	titles.add_child(label("PODERES", 30, WHITE, true))
 	titles.add_child(label("Compra com os tijolos que destruíres e leva dois para a partida.", 14, MUTED))
 	powers_wallet = label("", 15, CYAN, true)
 	header.add_child(powers_wallet)
@@ -2719,7 +3004,8 @@ func build_levels_menu() -> void:
 	levels_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(levels_overlay)
 	levels_panel = PanelContainer.new()
-	levels_panel.add_theme_stylebox_override("panel", UiKit.panel_style())
+	sheet_backdrop(levels_overlay)
+	sheet_style(levels_panel, SUN)
 	levels_overlay.add_child(levels_panel)
 	var list = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 12)
@@ -2729,7 +3015,7 @@ func build_levels_menu() -> void:
 	var titles = VBoxContainer.new()
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(titles)
-	titles.add_child(label("ARENAS", 30, WHITE, true))
+	titles.add_child(label("ARENAS", 34, WHITE, true))
 	titles.add_child(label("Cada arena tem o seu desafio e o seu boss.", 15, MUTED))
 	levels_progress = label("", 15, CYAN, true)
 	levels_progress.size_flags_vertical = Control.SIZE_SHRINK_END
@@ -3005,12 +3291,13 @@ func build_video_menu() -> void:
 	video_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(video_overlay)
 	video_panel = PanelContainer.new()
-	video_panel.add_theme_stylebox_override("panel", UiKit.panel_style())
+	sheet_backdrop(video_overlay)
+	sheet_style(video_panel, CYAN)
 	video_overlay.add_child(video_panel)
 	var option_stack = VBoxContainer.new()
 	option_stack.add_theme_constant_override("separation", 14)
 	video_panel.add_child(option_stack)
-	option_stack.add_child(label("OPÇÕES", 30, WHITE, true))
+	option_stack.add_child(label("OPÇÕES", 34, WHITE, true))
 	var tabs = HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
 	option_stack.add_child(tabs)
@@ -3094,7 +3381,7 @@ func build_video_menu() -> void:
 	credits.pressed.connect(open_credits)
 	game.add_child(credits)
 	# PRIVACIDADE: the same two choices as the first-launch screen, changeable any time.
-	game.add_child(label("PRIVACIDADE", 19, WHITE, true))
+	game.add_child(label("PRIVACIDADE", 24, WHITE, true))
 	analytics_choice = big_toggle(game, "Estatísticas de jogo anónimas")
 	errors_choice = big_toggle(game, "Relatórios de erros")
 	analytics_choice.toggled.connect(func(_v): privacy_chosen.emit(analytics_choice.button_pressed, errors_choice.button_pressed, "options"))
@@ -3425,7 +3712,8 @@ func build_privacy_prompt() -> void:
 	privacy_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(privacy_overlay)
 	privacy_panel = PanelContainer.new()
-	privacy_panel.add_theme_stylebox_override("panel", UiKit.panel_style())
+	sheet_backdrop(privacy_overlay)
+	sheet_style(privacy_panel, CYAN)
 	privacy_overlay.add_child(privacy_panel)
 	var list = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 14)
@@ -3537,6 +3825,7 @@ func layout() -> void:
 		workshop_scroll.custom_minimum_size.y = detail_room
 	skins_panel.size = skins_size
 	skins_panel.position = Vector2((size.x - skins_size.x)*0.5, safe_top + 24)
+	layout_hangar_grid()
 	layout_bosses()
 	# Nearly the whole screen: the options are for thumbs, not for a small floating card.
 	var options_width = minf(size.x - 28.0, 640.0)
@@ -4861,12 +5150,13 @@ func build_bosses_menu() -> void:
 	bosses_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bosses_overlay)
 	bosses_panel = PanelContainer.new()
-	bosses_panel.add_theme_stylebox_override("panel", UiKit.panel_style())
+	sheet_backdrop(bosses_overlay)
+	sheet_style(bosses_panel, CORAL)
 	bosses_overlay.add_child(bosses_panel)
 	var stack = VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 12)
 	bosses_panel.add_child(stack)
-	stack.add_child(label("MODO HISTÓRIA", 30, WHITE, true))
+	stack.add_child(label("MODO HISTÓRIA", 34, WHITE, true))
 	bosses_note = label("", 16, MUTED)
 	bosses_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stack.add_child(bosses_note)

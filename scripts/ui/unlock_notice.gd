@@ -29,6 +29,8 @@ func _ready() -> void:
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# A reward, so it wears the sun: a gold rim over the usual plate, and a NOVO! tab.
 	card.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.PANEL, UiKit.SUN, 20))
+	# The stripe on top of the plate, as on the training room's panels.
+	card.draw.connect(func(): card.draw_rect(Rect2(Vector2(16, 0), Vector2(card.size.x - 32, 5)), UiKit.SUN))
 	add_child(card)
 	icon = Control.new()
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE

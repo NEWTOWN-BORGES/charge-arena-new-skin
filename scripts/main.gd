@@ -1056,6 +1056,9 @@ func _notification(what: int) -> void:
 		if hud.story_talk_running():
 			hud.story_talk.close(true)
 			return
+		# In the hangar, back goes one step: the workshop, then the pilot's page, then the collection.
+		if hud.skins_overlay.visible and hud.hangar_back():
+			return
 		request_menu()
 
 func host_game() -> void:
@@ -1289,7 +1292,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if hud.video_overlay.visible:
 			hud.close_video()
 		elif hud.skins_overlay.visible:
-			hud.close_skins()
+			# A pilot's page goes back to the collection first.
+			if not hud.hangar_back():
+				hud.close_skins()
 		elif hud.levels_overlay.visible:
 			hud.close_levels()
 		elif hud.powers_overlay.visible:
