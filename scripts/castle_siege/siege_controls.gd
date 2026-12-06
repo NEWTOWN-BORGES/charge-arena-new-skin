@@ -698,7 +698,7 @@ static func save_layout(data: Dictionary) -> void:
 ## As opções do modo (por agora: o tiro automático).
 static func load_options() -> Dictionary:
 	var cfg := ConfigFile.new()
-	var out: Dictionary = {"auto_fire": false, "fire_ads": true, "map": "arena", "gemeo": false, "objetivo": "sobrecarga", "nexus_minutes": 10}
+	var out: Dictionary = {"auto_fire": false, "fire_ads": true, "map": "arena", "gemeo": false, "objetivo": "sobrecarga", "nexus_minutes": 10, "equipas": 3}
 	if cfg.load(LAYOUT_PATH) == OK:
 		for key in out:
 			if cfg.has_section_key("opcoes", key):

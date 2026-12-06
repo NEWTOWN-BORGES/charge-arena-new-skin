@@ -111,10 +111,11 @@ static func gate_point(center: Vector3, facing: float) -> Vector3:
 	return _pos(center, facing, 17.0, 0.0, 9.5)
 
 ## Onde a equipa nasce: no meio da torre de menagem, no rés-do-chão. Cada robô da equipa tem o
-## seu lugar (slot 0 ao meio, 1 e 2 dos lados).
+## seu lugar (slot 0 ao meio, 1 e 2 dos lados; no 5 contra 5, 3 e 4 um passo atrás).
+const SPAWN_SPOTS := [Vector2(4.0, 0.0), Vector2(4.0, -1.3), Vector2(4.0, 1.3), Vector2(2.6, -0.65), Vector2(2.6, 0.65)]
 static func spawn_point(center: Vector3, facing: float, slot: int = 0) -> Vector3:
-	var side: float = [0.0, -1.3, 1.3][clampi(slot, 0, 2)]
-	return _pos(center, facing, 4.0, 0.05, 9.5 + side)
+	var spot: Vector2 = SPAWN_SPOTS[clampi(slot, 0, SPAWN_SPOTS.size() - 1)]
+	return _pos(center, facing, spot.x, 0.05, 9.5 + spot.y)
 
 ## O chão do castelo (com as torres do portão), de -1 m a 30 m de altura: onde fica a barreira
 ## que a equipa contrária não atravessa e onde a própria equipa não leva dano.

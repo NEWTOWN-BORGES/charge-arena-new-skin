@@ -33,6 +33,7 @@ var editor                        # o editor de botões, quando aberto
 var auto_fire: bool = false       # opção: TIRO AUTOMÁTICO
 var fire_ads: bool = true          # opção: MIRAR AO DISPARAR
 var nexus_minutes := 10
+var teams := 3                     # EQUIPAS no NEXUS: 3 contra 3 ou 5 contra 5
 var map_id: String = "arena"      # o mapa onde se joga
 var twin: bool = false             # o gémeo do mapa (outra hora e outro ambiente)
 var objective: String = "sobrecarga"   # o objetivo: SOBRECARGA (levar a Carga ao núcleo) ou CERCO (partir o castelo todo)
@@ -76,6 +77,7 @@ func _ready() -> void:
 	auto_fire = bool(options.get("auto_fire", false))
 	fire_ads = bool(options.get("fire_ads", true))
 	nexus_minutes = SiegeOverload.duration_option(options.get("nexus_minutes", 10))
+	teams = 5 if int(options.get("equipas", 3)) == 5 else 3
 	map_id = String(options.get("map", "arena"))
 	twin = bool(options.get("gemeo", false))
 	objective = String(options.get("objetivo", "sobrecarga"))
@@ -162,7 +164,7 @@ func _act(h: Dictionary) -> void:
 		return
 	if _net_live():
 		match String(h.id):
-			"map", "twin", "objective", "duration":
+			"map", "twin", "objective", "duration", "teams":
 				if net.is_client():
 					_say("O mapa é escolhido pelo P1 (quem criou a sala)")
 					return
@@ -187,7 +189,7 @@ func _act(h: Dictionary) -> void:
 			_ui_sound("confirmation_001")
 		"back":
 			_ui_sound("back_001")
-		"auto", "fire_ads", "twin", "free":
+		"auto", "fire_ads", "twin", "free", "teams":
 			_ui_sound("toggle_001")
 		"robot", "slot", "ability", "map", "objective", "tab":
 			_ui_sound("select_001")
@@ -222,6 +224,11 @@ func _act(h: Dictionary) -> void:
 				editor = null
 				_rotate(false)
 				panel.queue_redraw())
+		"teams":
+			teams = int(h.arg) if h.arg != null else (3 if teams == 5 else 5)
+			SiegeControls.save_option("equipas", teams)
+			if _net_live() and net.is_host():
+				net.set_room(map_id, twin, objective, nexus_minutes, teams)
 		"tab":
 			tab = int(h.arg)
 		"options":
@@ -239,22 +246,22 @@ func _act(h: Dictionary) -> void:
 			nexus_minutes = durations[(durations.find(nexus_minutes) + 1) % durations.size()]
 			SiegeControls.save_option("nexus_minutes", nexus_minutes)
 			if _net_live() and net.is_host():
-				net.set_room(map_id, twin, objective, nexus_minutes)
+				net.set_room(map_id, twin, objective, nexus_minutes, teams)
 		"map":
 			map_id = String(h.arg)
 			SiegeControls.save_option("map", map_id)
 			if _net_live() and net.is_host():
-				net.set_room(map_id, twin, objective, nexus_minutes)
+				net.set_room(map_id, twin, objective, nexus_minutes, teams)
 		"twin":
 			twin = not twin
 			SiegeControls.save_option("gemeo", twin)
 			if _net_live() and net.is_host():
-				net.set_room(map_id, twin, objective, nexus_minutes)
+				net.set_room(map_id, twin, objective, nexus_minutes, teams)
 		"objective":
 			objective = String(h.arg)
 			SiegeControls.save_option("objetivo", objective)
 			if _net_live() and net.is_host():
-				net.set_room(map_id, twin, objective, nexus_minutes)
+				net.set_room(map_id, twin, objective, nexus_minutes, teams)
 		"back":
 			back.emit()
 		"play", "free", "spectate":
@@ -283,7 +290,7 @@ func _net_act(h: Dictionary) -> void:
 				ip_text = "%s.%s.%s." % [p[0], p[1], p[2]]
 		"net_host":
 			if not net.is_host() and net.host_room():
-				net.set_room(map_id, twin, objective, nexus_minutes)
+				net.set_room(map_id, twin, objective, nexus_minutes, teams)
 				net.set_pick(skin, picks, false)
 		"net_room":
 			if net.join(String(h.arg)):
@@ -416,6 +423,8 @@ func _draw_wide() -> void:
 	_button(Rect2(Vector2(984, 630), Vector2(260, 70)), play_label, "play", ACCENT, 28 if play_label.length() < 8 else 20)
 	var timed_nexus: bool = map_id == "nexus" and shown_objective == "sobrecarga"
 	var minutes: int = int(net.room.get("minutes", 10)) if _net_live() and net.is_client() else nexus_minutes
+	if _room_map() == "nexus":
+		_button(Rect2(Vector2(840, 300), Vector2(404, 54)), "EQUIPAS · %d CONTRA %d" % [_room_teams(), _room_teams()], "teams", ACCENT, 18)
 	if timed_nexus:
 		_button(Rect2(Vector2(290, 500), Vector2(166, 54)), "TEMPO · %d MIN" % minutes, "duration", ACCENT, 16)
 	_button(Rect2(Vector2(36, 500), Vector2(244 if timed_nexus else 420, 54)), "ESPECTADOR 3v3" if timed_nexus else "MODO ESPECTADOR: VER 3 CONTRA 3", "spectate", Color("c084fc") if not _net_live() else Color(1, 1, 1, 0.3), 18)
@@ -639,6 +648,18 @@ func _tab_map(shown_objective: String, timed_nexus: bool, minutes: int) -> void:
 	_hits.append({"rect": tr, "id": "twin", "arg": null})
 	if timed_nexus:
 		_key(Rect2(Vector2(366, 800), Vector2(334, 96)), "TEMPO · %d MIN" % minutes, "duration", ACCENT, 24)
+	if _room_map() == "nexus":
+		_text(Vector2(24, 930), "EQUIPAS", 15, ACCENT)
+		for k in 2:
+			var n: int = [3, 5][k]
+			var er := Rect2(Vector2(20 + k * 346, 942), Vector2(334, 90))
+			var on_e: bool = _room_teams() == n
+			_box(er, Color(0.17, 0.21, 0.34) if on_e else CARD, ACCENT if on_e else Color(1, 1, 1, 0.14), 14, 3 if on_e else 1)
+			_text(er.position + Vector2(18, 42), "%d CONTRA %d" % [n, n], 24, Color.WHITE if on_e else MUTED, _title)
+			_text(er.position + Vector2(18, 70), ["tu e 2 bots contra 3", "tu e 4 bots contra 5"][k], 14, ACCENT if on_e else MUTED)
+			if on_e:
+				UiKit.check(panel, er.position + Vector2(er.size.x - 26, 26), ACCENT, 12.0)
+			_hits.append({"rect": er, "id": "teams", "arg": n})
 
 ## As opções numa folha que sobe de baixo; tocar fora fecha-a.
 func _draw_sheet() -> void:
@@ -776,6 +797,13 @@ static func _rotate(landscape: bool) -> void:
 		return
 	DisplayServer.screen_set_orientation(DisplayServer.SCREEN_LANDSCAPE if landscape else int(ProjectSettings.get_setting("display/window/handheld/orientation", DisplayServer.SCREEN_PORTRAIT)))
 
+## O mapa e as equipas que contam: na rede, os da sala (escolhe-os o P1).
+func _room_map() -> String:
+	return String(net.room.get("map", map_id)) if _net_live() and net.is_client() else map_id
+
+func _room_teams() -> int:
+	return int(net.room.get("teams", 3)) if _net_live() and net.is_client() else teams
+
 static func _map_card(index: int) -> Rect2:
 	var pitch := 624.0 / MAPS.size()
 	return Rect2(Vector2(640.0 + index * pitch, 38), Vector2(pitch - 4.0, 50))
@@ -897,9 +925,11 @@ func _ui_sound(name: String) -> void:
 ## O modo da partida, com os robôs por equipa do jogo que abriu este ecrã (3 contra 3 na cena).
 func _mode_line() -> String:
 	if _net_live():
-		return "3 CONTRA 3 · PVP NA REDE"
+		return "%d CONTRA %d · PVP NA REDE" % [_room_teams(), _room_teams()] if _room_map() == "nexus" else "3 CONTRA 3 · PVP NA REDE"
 	var game := get_parent()
 	var n: int = int(game.get("team_size")) if game != null and game.get("team_size") != null else 2
+	if n >= 2 and _room_map() == "nexus" and teams == 5:
+		return "5 CONTRA 5 · TU E QUATRO BOTS CONTRA CINCO BOTS"
 	match n:
 		2:
 			return "2 CONTRA 2 · TU E UM BOT CONTRA DOIS BOTS"

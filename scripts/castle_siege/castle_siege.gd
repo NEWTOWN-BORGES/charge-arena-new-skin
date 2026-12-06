@@ -183,7 +183,7 @@ func use_net(n) -> void:
 func _net_begin_host() -> void:
 	if _net_started or not is_inside_tree():
 		return
-	var config := {"minutes": net.room.get("minutes", 10), "map": String(net.room.map), "twin": bool(net.room.twin), "objective": String(net.room.get("objective", "sobrecarga")),
+	var config := {"minutes": net.room.get("minutes", 10), "map": String(net.room.map), "twin": bool(net.room.twin), "objective": String(net.room.get("objective", "sobrecarga")), "teams": int(net.room.get("teams", 3)),
 		"lineup": _make_net_lineup(net.me, net.other)}
 	net.send_start(config)
 	_net_launch(config)
@@ -198,7 +198,7 @@ func _net_launch(config: Dictionary) -> void:
 	if pick != null:
 		pick.queue_free()
 	free_mode = false
-	team_size = 3
+	team_size = teams_for(String(config.get("map", "arena")), int(config.get("teams", 3)))
 	nexus_minutes = SiegeOverload.duration_option(config.get("minutes", 10))
 	map_id = String(config.get("map", "arena"))
 	twin = bool(config.get("twin", false))
@@ -223,7 +223,7 @@ func _net_launch(config: Dictionary) -> void:
 
 ## As equipas da rede: o anfitrião no lugar 0 dos azuis, o P2 no lugar 0 dos vermelhos e os bots.
 func _make_net_lineup(a: Dictionary, b: Dictionary) -> Array:
-	team_size = 3
+	team_size = teams_for(String(net.room.map), int(net.room.get("teams", 3))) if net != null else 3
 	# O P2 nunca com a personagem do P1: a escolha já não deixa; isto é a última rede (os dois
 	# a escolher a mesma ao mesmo tempo), e o P2 fica com outra ao acaso.
 	var b_skin: int = int(b.skin)
@@ -280,6 +280,7 @@ func _start(skin: int, picks: Array) -> void:
 		map_id = String(SiegeControls.load_options().get("map", "arena"))
 		twin = bool(SiegeControls.load_options().get("gemeo", false))
 		objective = String(SiegeControls.load_options().get("objetivo", "sobrecarga"))
+		team_size = teams_for(map_id, int(SiegeControls.load_options().get("equipas", 3)))
 	map = MAPS.get(map_id, SiegeMap)
 	lineup = _make_lineup(skin, picks)
 	if intro:
@@ -290,6 +291,10 @@ func _start(skin: int, picks: Array) -> void:
 		loading.objective = objective
 		add_child(loading)
 	_build()
+
+## Robôs por equipa: 5 contra 5 só no NEXUS (quando escolhido); nos outros mapas, 3 contra 3.
+static func teams_for(map_name: String, teams: int) -> int:
+	return 5 if map_name == "nexus" and teams == 5 else 3
 
 ## Com o ecrã de carregamento, cada passo deixa desenhar uma imagem (a barra avança); sem ele
 ## (os testes), tudo fica pronto de uma vez.
@@ -474,7 +479,7 @@ func _make_lineup(skin: int, picks: Array, taken: Array = []) -> Array:
 	if objective == "sobrecarga" and not training and not free_mode:
 		lists.append(["jato", "gancho", "ariete", "bolha"])
 	lists.shuffle()
-	var blue_routes: Array = [1, 0, 2] if spectator else [0, 2]
+	var blue_routes: Array = [1, 0, 2] if spectator or team_size > 3 else [0, 2]
 	blue_routes.shuffle()
 	var red_routes: Array = [1, 0, 2]
 	red_routes.shuffle()
@@ -486,7 +491,7 @@ func _make_lineup(skin: int, picks: Array, taken: Array = []) -> Array:
 			var wants: Array = lists[n % lists.size()]
 			out.append({"team": team, "skin": bot_skin, "who": "BOT", "local": false, "slot": slot,
 				"abilities": wants.slice(0, 2), "wants": wants.slice(2),
-				"route": (blue_routes[slot % 3] if spectator else blue_routes[(slot - 1) % 2]) if team == Config.TEAM_BLUE else red_routes[slot % 3],
+				"route": (blue_routes[slot % 3] if spectator else blue_routes[(slot - 1) % blue_routes.size()]) if team == Config.TEAM_BLUE else red_routes[slot % 3],
 				"ultimate": SiegePowers.ultimate_for_skin(bot_skin)})
 			n += 1
 	return out

@@ -151,15 +151,19 @@ func _card(r: Rect2, e: Dictionary, a: float) -> void:
 	if tex != null:
 		panel.draw_texture_rect(tex, por, false, Color(1, 1, 1, a))
 	var name: String = String(Skins.CATALOG[int(e.skin)].name)
-	_center(Vector2(r.get_center().x, por.end.y + 28), name, 19, Color(1, 1, 1, a), _title)
+	var name_size := 19
+	while name_size > 10 and _title.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x > r.size.x - 10.0:
+		name_size -= 1
+	_center(Vector2(r.get_center().x, por.end.y + 28), name, name_size, Color(1, 1, 1, a), _title)
 	_center(Vector2(r.get_center().x, por.end.y + 50), String(e.who), 14, Color(color.lightened(0.3), a))
 	# A ultimate e as duas abilidades.
 	var icons: Array = [String(e.ultimate)] + Array(e.abilities)
+	var ks: float = clampf((r.size.x - 24.0) / 160.0, 0.45, 1.0)   # num cartão estreito (5 contra 5), mais pequenos
 	for i in icons.size():
 		var ic: Texture2D = _load(SiegePowers.icon_path(String(icons[i])))
-		var size: float = 46.0 if i == 0 else 38.0
-		var x: float = r.position.x + 14.0 + (0.0 if i == 0 else 60.0 + (i - 1) * 50.0)
-		var y: float = por.end.y + 66.0 + (0.0 if i == 0 else 4.0)
+		var size: float = (46.0 if i == 0 else 38.0) * ks
+		var x: float = r.position.x + 12.0 + (0.0 if i == 0 else (56.0 + (i - 1) * 46.0) * ks)
+		var y: float = por.end.y + 66.0 + (0.0 if i == 0 else 4.0 * ks)
 		if ic != null:
 			panel.draw_texture_rect(ic, Rect2(Vector2(x, y), Vector2(size, size)), false, Color(1, 1, 1, a))
 		if i == 0:

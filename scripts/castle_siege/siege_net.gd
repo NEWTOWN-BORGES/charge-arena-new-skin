@@ -39,7 +39,7 @@ var my_ip := ""
 var host_ip := ""
 var me := {"skin": 0, "picks": [], "ready": false}
 var other := {"skin": -1, "picks": [], "ready": false}
-var room := {"map": "arena", "twin": false, "objective": "sobrecarga"}   # o mapa e o objetivo (escolhe-os o anfitrião)
+var room := {"map": "arena", "twin": false, "objective": "sobrecarga", "teams": 3}   # o mapa e o objetivo (escolhe-os o anfitrião)
 var cs = null                       # a partida a decorrer
 var me_idx := -1                    # o meu robô em cs.robots
 var other_idx := -1                 # o robô do outro humano
@@ -242,8 +242,8 @@ func set_pick(skin: int, picks: Array, ready: bool) -> void:
 	changed.emit()
 
 ## (anfitrião) o mapa, a versão sombria e o objetivo (SOBRECARGA ou CERCO).
-func set_room(map: String, twin: bool, objective: String = "sobrecarga", minutes: int = 10) -> void:
-	room = {"map": map, "twin": twin, "objective": objective, "minutes": minutes}
+func set_room(map: String, twin: bool, objective: String = "sobrecarga", minutes: int = 10, teams: int = 3) -> void:
+	room = {"map": map, "twin": twin, "objective": objective, "minutes": minutes, "teams": teams}
 	_send_lobby()
 	changed.emit()
 
@@ -255,6 +255,7 @@ func _send_lobby() -> void:
 		d["map"] = room.map
 		d["twin"] = room.twin
 		d["minutes"] = room.get("minutes", 10)
+		d["teams"] = int(room.get("teams", 3))
 		d["objective"] = String(room.get("objective", "sobrecarga"))
 	_lobby.rpc_id(_other_peer(), d)
 
@@ -262,7 +263,7 @@ func _send_lobby() -> void:
 func _lobby(d: Dictionary) -> void:
 	other = {"skin": int(d.get("skin", -1)), "picks": Array(d.get("picks", [])), "ready": bool(d.get("ready", false))}
 	if role == CLIENT and d.has("map"):
-		room = {"map": String(d.map), "twin": bool(d.get("twin", false)), "objective": String(d.get("objective", "sobrecarga")), "minutes": int(d.get("minutes", 10))}
+		room = {"map": String(d.map), "twin": bool(d.get("twin", false)), "objective": String(d.get("objective", "sobrecarga")), "minutes": int(d.get("minutes", 10)), "teams": int(d.get("teams", 3))}
 	changed.emit()
 	if role == HOST:
 		_try_start()
