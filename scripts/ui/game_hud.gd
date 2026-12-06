@@ -2201,7 +2201,17 @@ func build_powers_menu() -> void:
 	header.add_child(titles)
 	titles.add_child(label("PODERES", 36, WHITE, true))
 	titles.add_child(label("Compra com os tijolos que destruíres e leva dois para a partida.", 14, MUTED))
-	powers_wallet = label("", 15, CYAN, true)
+	# The wallet: a gold chip with the brick and the balance, big.
+	powers_wallet = label("", 24, UiKit.SUN_INK, true)
+	powers_wallet.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	powers_wallet.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var chip: StyleBoxFlat = UiKit.flat(Color(UiKit.SUN, 0.12), Color(UiKit.SUN, 0.7), 24).duplicate()
+	chip.content_margin_left = 50
+	chip.content_margin_right = 18
+	chip.content_margin_top = 8
+	chip.content_margin_bottom = 8
+	powers_wallet.add_theme_stylebox_override("normal", chip)
+	powers_wallet.draw.connect(func(): lobby.brick_glyph(powers_wallet, Vector2(26, powers_wallet.size.y * 0.5 + 2), 1.0))
 	header.add_child(powers_wallet)
 	# The chosen power, big, next to its name, numbers and story.
 	# The backpack: the two powers you take into a match, big, on top.
@@ -2253,7 +2263,7 @@ func build_powers_menu() -> void:
 	hero_row.add_theme_constant_override("separation", 12)
 	sheet_list.add_child(hero_row)
 	power_hero = Control.new()
-	power_hero.custom_minimum_size = Vector2(150, 150)
+	power_hero.custom_minimum_size = Vector2(200, 200)
 	power_hero.mouse_filter = Control.MOUSE_FILTER_STOP
 	power_hero.draw.connect(draw_power_hero)
 	power_hero.gui_input.connect(hero_input)
@@ -2262,7 +2272,7 @@ func build_powers_menu() -> void:
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.add_theme_constant_override("separation", 4)
 	hero_row.add_child(info)
-	power_hero_name = label("", 24, WHITE, true)
+	power_hero_name = label("", 30, WHITE, true)
 	info.add_child(power_hero_name)
 	power_hero_stats = label("", 13, Color("d9822b"), true)
 	info.add_child(power_hero_stats)
@@ -2270,6 +2280,17 @@ func build_powers_menu() -> void:
 	powers_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	powers_detail.custom_minimum_size = Vector2(300, 40)
 	info.add_child(powers_detail)
+	# A round X in the corner closes the sheet (as does a tap outside it).
+	var shut = make_back_button()
+	shut.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	for d in shut.draw.get_connections():
+		shut.draw.disconnect(d.callable)
+	shut.draw.connect(func():
+		var c := Vector2(shut.size.x * 0.5, (shut.size.y - 6.0) * 0.5 + (3.0 if shut.button_pressed else 0.0))
+		shut.draw_line(c + Vector2(-9, -9), c + Vector2(9, 9), WHITE, 5.0, true)
+		shut.draw_line(c + Vector2(9, -9), c + Vector2(-9, 9), WHITE, 5.0, true))
+	shut.pressed.connect(close_power_sheet)
+	hero_row.add_child(shut)
 	# How it works: a tap on the panel moves on to the next step.
 	power_demo = Control.new()
 	power_demo.clip_contents = true
@@ -2296,7 +2317,10 @@ func build_powers_menu() -> void:
 	power_buy.add_theme_stylebox_override("disabled", style(UiKit.FIELD, UiKit.CARD_EDGE))
 	power_buy.add_theme_color_override("font_disabled_color", MUTED)
 	power_buy.pressed.connect(func(): power_bought.emit(String(shop_entries()[shop_index].id)))
-	actions.add_child(power_buy)
+	power_buy.custom_minimum_size.y = 72
+	power_buy.add_theme_font_size_override("font_size", 26)
+	sheet_list.add_child(power_buy)
+	sheet_list.move_child(power_buy, actions.get_index())
 	for slot in range(Powers.KIT_SIZE):
 		var equip = make_button(tr("SLOT %d") % (slot + 1), false)
 		equip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2310,6 +2334,7 @@ func build_powers_menu() -> void:
 	var leave = make_button("FECHAR", false)
 	leave.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	leave.pressed.connect(close_power_sheet)
+	leave.hide()
 	actions.add_child(leave)
 	# Fourteen cards do not fit a phone screen, so the grid scrolls inside the panel.
 	shop_scroll = ScrollContainer.new()
@@ -2375,6 +2400,11 @@ func animate_shop(dt: float) -> void:
 	hero_party = maxf(hero_party - dt * 0.8, 0.0)
 	power_hero.queue_redraw()
 	power_demo.queue_redraw()
+	# The gold dots of what can be bought breathe.
+	if Engine.get_process_frames() % 3 == 0:
+		for card in power_cards:
+			if card.visible:
+				card.get_child(0).queue_redraw()
 
 func hero_input(event: InputEvent) -> void:
 	# Drag to spin the coin, tap to flip it.
@@ -2462,7 +2492,7 @@ func refresh_powers() -> void:
 	var entry: Dictionary = shop_entries()[shop_index]
 	var ultimate: bool = Powers.is_ultimate(String(entry.id))
 	var owned: bool = ultimate or power_shop.is_owned(entry.id)
-	powers_wallet.text = tr("TIJOLOS: %d") % power_shop.bricks
+	powers_wallet.text = str(power_shop.bricks)
 	power_hero_name.text = tr(String(entry.name))
 	power_hero_stats.text = tr("%s  ·  CARGA %d TIJOLOS  ·  RECARGA %d s") % [tr(String(entry.kind)).to_upper(), entry.charge, entry.wait]
 	powers_detail.text = tr(String(entry.about)).replace("**", "")
@@ -3062,7 +3092,10 @@ func open_power_sheet() -> void:
 	power_sheet_shade.show()
 	power_sheet.show()
 	layout_power_sheet()
-	UiMotion.enter(power_sheet)
+	var rest: float = power_sheet.position.y
+	power_sheet.position.y = size.y
+	var tween := power_sheet.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(power_sheet, "position:y", rest, 0.28)
 
 func close_power_sheet() -> void:
 	power_sheet.hide()
@@ -3072,6 +3105,9 @@ func layout_power_sheet() -> void:
 	if power_sheet == null:
 		return
 	var width: float = minf(size.x - 24.0, 680.0)
+	# What fits inside: the coin (200), the X (62), the gaps and the plate's margins.
+	powers_detail.custom_minimum_size.x = maxf(width - 44.0 - 200.0 - 62.0 - 24.0, 160.0)
+	power_demo.custom_minimum_size.x = width - 44.0
 	power_sheet.size = Vector2(width, 0)
 	power_sheet.size = power_sheet.get_combined_minimum_size().max(Vector2(width, 0))
 	power_sheet.position = Vector2((size.x - width) * 0.5, size.y - safe_bottom - power_sheet.size.y - 12.0)
@@ -3096,15 +3132,17 @@ func draw_power_backpack() -> void:
 	var w: float = (c.size.x - gap) * 0.5
 	for slot in range(2):
 		var r := Rect2(Vector2(slot * (w + gap), 0), Vector2(w, c.size.y))
-		UiKit.flat(UiKit.CARD, Color(SUN, 0.45), 18).draw(c.get_canvas_item(), r)
 		var id := String(power_shop.kit[slot]) if slot < power_shop.kit.size() else ""
 		var entry: Dictionary = Powers.entry(id) if id != "" else {}
+		var tone: Color = Color(entry.color) if not entry.is_empty() else MUTED
+		UiKit.flat(UiKit.CARD, Color(tone, 0.8), 18).draw(c.get_canvas_item(), r)
+		UiKit.glow(c, r.position + Vector2(r.size.y * 0.5, r.size.y * 0.5), r.size.y * 0.6, tone, 0.03)
 		var art = power_texture(id) if id != "" else null
 		if art != null:
 			c.draw_texture_rect(art, Rect2(r.position + Vector2(10, 10), Vector2(r.size.y - 20, r.size.y - 20)), false)
 		var left: float = r.position.x + r.size.y + 4.0
 		c.draw_string(UiKit.strong_font(), Vector2(left, r.position.y + 32), tr("SLOT %d") % (slot + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, SUN)
-		var name := tr(String(entry.get("short", entry.get("name", "VAZIO")))) if not entry.is_empty() else tr("VAZIO")
+		var name := tr(String(entry.get("short", entry.get("name", "VAZIO")))) if not entry.is_empty() else tr("Toca num poder")
 		c.draw_string(UiKit.title_font(), Vector2(left, r.position.y + 62), name, HORIZONTAL_ALIGNMENT_LEFT, r.end.x - left - 8, 22, WHITE)
 
 ## A square tile of the shop: the power's coin big, its name, and the price or where it is.
@@ -3114,7 +3152,25 @@ func draw_power_tile(canvas: Control, index: int) -> void:
 	var owned: bool = Powers.is_ultimate(String(entry.id)) or (power_shop != null and power_shop.is_owned(entry.id))
 	var slot: int = power_shop.kit.find(entry.id) if power_shop != null else -1
 	var s: Vector2 = canvas.size
+	var face := Rect2(Vector2(3, 3), s - Vector2(6, 6))
+	# The power's colour rising from the bottom of the card.
+	var deep := Color(color, 0.0)
+	var tint := Color(color, 0.32 if owned else 0.14)
+	canvas.draw_polygon(PackedVector2Array([face.position, Vector2(face.end.x, face.position.y), face.end, Vector2(face.position.x, face.end.y)]), PackedColorArray([deep, deep, tint, tint]))
+	if owned:
+		UiKit.flat(Color.TRANSPARENT, Color(color, 0.8), 16).draw(canvas.get_canvas_item(), face)
 	UiKit.glow(canvas, Vector2(s.x * 0.5, s.y * 0.38), s.x * 0.42, color, 0.03 if owned else 0.015)
+	# The kind in the corner: coral attacks, cyan defends.
+	var attack: bool = String(entry.kind) == "ataque"
+	var kind := tr(String(entry.kind)).to_upper()
+	var kw: float = font_bold.get_string_size(kind, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x + 12.0
+	UiKit.flat(Color(CORAL if attack else CYAN, 0.85), Color.TRANSPARENT, 8).draw(canvas.get_canvas_item(), Rect2(Vector2(8, 8), Vector2(kw, 17)))
+	canvas.draw_string(font_bold, Vector2(14, 21), kind, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, WHITE)
+	# Can be bought right now: a gold dot that breathes.
+	if not owned and power_shop != null and power_shop.can_buy(entry.id):
+		var pulse: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 300.0)
+		canvas.draw_circle(Vector2(s.x - 16, 16), 6.0 + pulse * 2.0, Color(SUN, 0.35))
+		canvas.draw_circle(Vector2(s.x - 16, 16), 5.0, SUN)
 	var art = power_texture(String(entry.id))
 	var r: float = minf(s.x * 0.34, s.y * 0.27)
 	var at := Vector2(s.x * 0.5, s.y * 0.38)
@@ -3127,7 +3183,8 @@ func draw_power_tile(canvas: Control, index: int) -> void:
 	var w: float = font_bold.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	canvas.draw_string(font_bold, Vector2((s.x - w) * 0.5, s.y * 0.74), name, HORIZONTAL_ALIGNMENT_LEFT, -1, size, WHITE if owned else Color(WHITE, 0.6))
 	var status := tr("SLOT %d") % (slot + 1) if slot >= 0 else (tr("TEU") if owned else tr("%d TIJOLOS") % entry.price)
-	var ink: Color = INK if slot >= 0 else (CYAN if owned else UiKit.SUN_INK)
+	var affordable: bool = power_shop != null and power_shop.can_buy(entry.id)
+	var ink: Color = INK if slot >= 0 else (CYAN if owned else (UiKit.SUN_INK if affordable else MUTED))
 	var pw: float = font_bold.get_string_size(status, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 20.0
 	var pill := Rect2(Vector2((s.x - pw) * 0.5, s.y * 0.8), Vector2(pw, 22))
 	UiKit.flat(SUN if slot >= 0 else Color(UiKit.FIELD, 0.9), Color.TRANSPARENT, 11).draw(canvas.get_canvas_item(), pill)
@@ -4002,7 +4059,7 @@ func layout() -> void:
 	# the window empty.
 	shop_grid.columns = 3 if minf(size.x - 48, 640) >= 600 or not vertical else 2
 	if is_instance_valid(power_actions):
-		power_actions.columns = 2 if vertical else 4
+		power_actions.columns = 2
 	if shop_scroll != null:
 		(shop_scroll.get_child(0) as GridContainer).columns = 3
 	# Leave room for the header, the demonstration, the description and the buttons.
@@ -4011,8 +4068,7 @@ func layout() -> void:
 	for card in power_cards:
 		card.custom_minimum_size = Vector2(tile_w, floorf(tile_w * 1.12))
 	layout_power_sheet()
-	powers_detail.custom_minimum_size.x = minf(size.x - 96, 600) - 162
-	power_demo.custom_minimum_size = Vector2(minf(size.x - 96, 600), 178 if vertical else 196)
+	power_demo.custom_minimum_size.y = 178 if vertical else 196
 	powers_panel.size = powers_panel.get_combined_minimum_size().max(Vector2(minf(size.x - 48, 640) if vertical else 0.0, 0))
 	powers_panel.position = thumb_panel_position(powers_panel.size)
 	if vertical:
