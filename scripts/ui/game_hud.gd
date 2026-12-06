@@ -1886,30 +1886,30 @@ func build_map_picker() -> void:
 	column.add_child(label("ESCOLHE O MAPA", 26, WHITE, true))
 	var strip = ScrollContainer.new()
 	strip.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	strip.custom_minimum_size.y = 168
+	strip.custom_minimum_size.y = 188
 	column.add_child(strip)
 	var row = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	strip.add_child(row)
 	for world in ArenaTheme.WORLDS:
 		var tile = Button.new()
-		tile.custom_minimum_size = Vector2(118, 158)
+		tile.custom_minimum_size = Vector2(220, 176)
 		tile.focus_mode = Control.FOCUS_NONE
 		row.add_child(tile)
 		var picture = TextureRect.new()
-		picture.texture = load(ArenaTheme.WORLD_PICTURE % world)
+		picture.texture = world_picture(world)
 		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		picture.position = Vector2(7, 7)
-		picture.size = Vector2(104, 104)
+		picture.size = Vector2(206, 128)
 		tile.add_child(picture)
 		var name = label(String(ArenaTheme.theme(world).name).to_upper().replace("ARENA ", ""), 12, WHITE, true)
 		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		name.position = Vector2(4, 114)
-		name.size = Vector2(110, 40)
+		name.position = Vector2(4, 138)
+		name.size = Vector2(212, 34)
 		tile.add_child(name)
 		tile.pressed.connect(func(): pick_world(world))
 		map_tiles[world] = tile
@@ -3206,11 +3206,15 @@ func build_levels_menu() -> void:
 	list.add_theme_constant_override("separation", 12)
 	levels_panel.add_child(list)
 	var header = HBoxContainer.new()
+	header.add_theme_constant_override("separation", 14)
 	list.add_child(header)
+	var back_key = make_back_button()
+	back_key.pressed.connect(close_levels)
+	header.add_child(back_key)
 	var titles = VBoxContainer.new()
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(titles)
-	titles.add_child(label("ARENAS", 34, WHITE, true))
+	titles.add_child(label("ARENAS", 38, WHITE, true))
 	titles.add_child(label("Cada arena tem o seu desafio e o seu boss.", 15, MUTED))
 	levels_progress = label("", 15, CYAN, true)
 	levels_progress.size_flags_vertical = Control.SIZE_SHRINK_END
@@ -3228,9 +3232,8 @@ func build_levels_menu() -> void:
 		var card = Button.new()
 		card.focus_mode = Control.FOCUS_NONE
 		card.clip_contents = true
-		card.add_theme_stylebox_override("normal", style(UiKit.CARD, UiKit.CARD_EDGE, 18))
-		card.add_theme_stylebox_override("hover", style(UiKit.CARD_HI, UiKit.PANEL_EDGE, 18))
-		card.add_theme_stylebox_override("pressed", style(UiKit.CARD_HI, SUN, 18))
+		for state in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+			card.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		levels_grid.add_child(card)
 		var face = Control.new()
@@ -3240,6 +3243,8 @@ func build_levels_menu() -> void:
 		card.add_child(face)
 		card.pressed.connect(func(): choose_level(index))
 		level_cards.append(card)
+		# Loaded with the menu: a picture loaded in the middle of a draw comes out blank.
+		world_picture(ArenaTheme.id_for(Campaign.LEVELS[index].map))
 	var leave = make_button("VOLTAR", false)
 	leave.custom_minimum_size.y = 64
 	list.add_child(leave)
@@ -3325,42 +3330,70 @@ func fit_font_size(text: String, width: float, largest: int, smallest: int) -> i
 		font_size -= 1
 	return font_size
 
+var world_art: Dictionary = {}
+
+## The high-resolution picture of a world (art/ui/cards/worlds, tools/render_world_cards.gd),
+## loaded once; the old 256 px thumbnail if there is none.
+func world_picture(world: String) -> Texture2D:
+	if not world_art.has(world):
+		var path := "res://art/ui/cards/worlds/%s.png" % world
+		if not ResourceLoader.exists(path):
+			path = ArenaTheme.WORLD_PICTURE % world
+		world_art[world] = load(path) if ResourceLoader.exists(path) else null
+	return world_art[world]
+
+## An arena card: its world in high resolution, the level's number and name on a shade, the
+## boss in a disc on the corner and where you stand (done, to play, locked).
 func draw_level_card(canvas: Control, index: int) -> void:
 	var level: Dictionary = Campaign.LEVELS[index]
 	var open = campaign_state != null and campaign_state.is_unlocked(index)
 	var done = campaign_state != null and campaign_state.is_completed(index)
 	var beaten = skins_progress != null and skins_progress.is_unlocked(level.boss)
-	var size_c: Vector2 = canvas.size
-	# The arena plan on the left, as tall as the card.
-	var map_rect = Rect2(Vector2(10, 10), Vector2(size_c.y * 0.72, size_c.y - 20))
-	draw_arena_map(canvas, map_rect, level, open)
-	# The boss on the right, inside the card, in a ring of the arena's colour.
-	var boss_c = Vector2(size_c.x - 58, size_c.y * 0.5)
-	UiKit.disc(canvas, boss_c, 44, Color(arena_tint(level), 0.16))
-	UiKit.ring(canvas, boss_c, 44, Color(arena_tint(level), 0.6))
+	var s: Vector2 = canvas.size
+	var face := Rect2(Vector2.ZERO, s - Vector2(0, 6))
+	var pressed: bool = (canvas.get_parent() as Button).button_pressed
+	if pressed:
+		face.position.y += 3
+	UiKit.flat(UiKit.LIP, Color.TRANSPARENT, 18).draw(canvas.get_canvas_item(), Rect2(Vector2(0, 6), face.size))
+	UiKit.flat(UiKit.CARD, Color.TRANSPARENT, 18).draw(canvas.get_canvas_item(), face)
+	var tex: Texture2D = world_picture(ArenaTheme.id_for(level.map))
+	var light: float = 1.0 if open else 0.35
+	UiKit.cover_round(canvas, tex, Rect2(face.position, Vector2(face.size.x, face.size.y * 0.62)), 18.0, 0.5, Color(light, light, light))
+	var shade_top: float = face.position.y + face.size.y * 0.42
+	var clear := Color(UiKit.CARD, 0.0)
+	canvas.draw_polygon(PackedVector2Array([Vector2(0, shade_top), Vector2(s.x, shade_top), Vector2(s.x, face.position.y + face.size.y * 0.63), Vector2(0, face.position.y + face.size.y * 0.63)]), PackedColorArray([clear, clear, UiKit.CARD, UiKit.CARD]))
+	var tone: Color = SUN if done else (arena_tint(level) if open else MUTED)
+	UiKit.flat(Color.TRANSPARENT, Color(tone, 0.85 if done else 0.45), 18).draw(canvas.get_canvas_item(), face)
+	# The number on a pill at the top left.
+	var number := tr("NÍVEL %02d") % (Campaign.menu_levels().find(index) + 1)
+	var nw: float = font_bold.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 18.0
+	UiKit.flat(Color(UiKit.NIGHT, 0.8), Color.TRANSPARENT, 11).draw(canvas.get_canvas_item(), Rect2(face.position + Vector2(10, 10), Vector2(nw, 22)))
+	canvas.draw_string(font_bold, face.position + Vector2(19, 26), number, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UiKit.SUN_INK if done else WHITE)
+	# The boss in a disc that straddles the picture's edge.
+	var boss_c := Vector2(s.x - 44, face.position.y + face.size.y * 0.62)
+	UiKit.disc(canvas, boss_c, 34, UiKit.FIELD)
 	var picture: Texture2D = robot_portrait(level.boss, false)
 	if picture != null:
-		var tone = Color.WHITE if beaten else Color(CORAL.darkened(0.55), 1.0)
-		canvas.draw_texture_rect(picture, Rect2(boss_c - Vector2(46, 50), Vector2(92, 92)), false, tone if open else Color(0.5, 0.52, 0.56, 0.7))
-	# The words between them, sized to fit.
-	var x0 = map_rect.end.x + 14
-	var width = boss_c.x - 52 - x0
-	var number = tr("NÍVEL %02d") % (Campaign.menu_levels().find(index) + 1)
-	canvas.draw_string(font_bold, Vector2(x0, 30), tr(number), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiKit.SUN_INK if done else UiKit.MINT_LIP)
-	var name = tr(String(level.name)).to_upper()
-	canvas.draw_string(font_bold, Vector2(x0, 58), tr(name), HORIZONTAL_ALIGNMENT_LEFT, width, fit_font_size(name, width, 21, 13), WHITE)
-	canvas.draw_string(font_bold, Vector2(x0, 80), tr(String(level.tag)), HORIZONTAL_ALIGNMENT_LEFT, width, 14, UiKit.GOLD)
-	var boss_name = tr("BOSS · ") + String(Skins.CATALOG[level.boss].name) if level.boss < Skins.CATALOG.size() else ""
-	canvas.draw_string(font, Vector2(x0, 101), tr(boss_name), HORIZONTAL_ALIGNMENT_LEFT, width, 13, MUTED)
-	# Where you stand: done, next to play, or locked.
-	var chip_text = tr("✓ CONCLUÍDA") if done else (tr("JOGAR  ▶") if open else tr("BLOQUEADA"))
-	var chip_color = SUN if done else (UiKit.MINT if open else UiKit.EMPTY)
-	var chip_w = font_bold.get_string_size(chip_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 22
-	var chip = Rect2(Vector2(x0, size_c.y - 36), Vector2(chip_w, 26))
-	canvas.draw_style_box(style(chip_color, Color.TRANSPARENT, 13), chip)
-	canvas.draw_string(font_bold, chip.position + Vector2(11, 18), tr(chip_text), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiKit.INK)
+		var tint := Color.WHITE if beaten else Color(CORAL.darkened(0.55), 1.0)
+		UiKit.disc_portrait(canvas, picture, boss_c, 34.0, Rect2(boss_c - Vector2(34, 42), Vector2(68, 68)), tint if open else Color(0.45, 0.47, 0.52))
+	canvas.draw_arc(boss_c, 35.0, 0.0, TAU, 40, tone, 2.5, true)
+	# The words under the picture.
+	var x0 := 12.0
+	var width: float = boss_c.x - 40.0 - x0
+	var name := tr(String(level.name)).to_upper()
+	canvas.draw_string(font_title, Vector2(x0, face.position.y + face.size.y * 0.62 + 30), name, HORIZONTAL_ALIGNMENT_LEFT, s.x - 24.0, fit_font_size(name, s.x - 24.0, 21, 13), WHITE if open else MUTED)
+	canvas.draw_string(font_bold, Vector2(x0, face.position.y + face.size.y * 0.62 + 50), tr(String(level.tag)), HORIZONTAL_ALIGNMENT_LEFT, s.x - 24.0, 12, UiKit.GOLD if open else MUTED)
+	var chip_text: String = tr("✓ CONCLUÍDA") if done else (tr("JOGAR  ▶") if open else tr("BLOQUEADA"))
+	var chip_color: Color = SUN if done else (UiKit.MINT if open else UiKit.EMPTY)
+	var chip_w: float = font_bold.get_string_size(chip_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 22.0
+	var chip := Rect2(Vector2(x0, face.end.y - 36), Vector2(chip_w, 26))
+	UiKit.flat(chip_color, Color.TRANSPARENT, 13).draw(canvas.get_canvas_item(), chip)
+	canvas.draw_string(font_bold, chip.position + Vector2(11, 18), chip_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UiKit.INK if open or done else MUTED)
 	if not open:
-		canvas.draw_rect(Rect2(Vector2.ZERO, size_c), Color(UiKit.NIGHT, 0.35))
+		var lc := Vector2(s.x * 0.5, face.position.y + face.size.y * 0.3)
+		canvas.draw_circle(lc, 22, Color(UiKit.NIGHT, 0.85))
+		canvas.draw_arc(lc + Vector2(0, -4), 7.0, PI, TAU, 16, MUTED, 3.0, true)
+		UiKit.flat(MUTED, Color.TRANSPARENT, 3).draw(canvas.get_canvas_item(), Rect2(lc + Vector2(-10, -3), Vector2(20, 14)))
 
 func choose_level(index: int) -> void:
 	if campaign_state == null or not campaign_state.is_unlocked(index):
@@ -4043,10 +4076,10 @@ func layout() -> void:
 	var menu_height = menu.get_combined_minimum_size().y
 	# The arenas fill the screen: one column of wide cards on a phone, two on a wide screen.
 	var levels_width = minf(size.x - 32, 1100)
-	levels_grid.columns = 1 if levels_width < 900 else 2
-	var card_w = (levels_width - 44 - (levels_grid.columns - 1) * 12) / levels_grid.columns
+	levels_grid.columns = 2 if levels_width < 900 else 4
+	var card_w = floorf((levels_width - 44 - (levels_grid.columns - 1) * 12) / levels_grid.columns)
 	for card in level_cards:
-		card.custom_minimum_size = Vector2(card_w, 138)
+		card.custom_minimum_size = Vector2(card_w, floorf(card_w * 1.08))
 	levels_panel.size = Vector2(levels_width, size.y - safe_top - safe_bottom - 32)
 	levels_panel.position = Vector2((size.x - levels_width) * 0.5, safe_top + 16)
 	pvp_panel.size = pvp_panel.get_combined_minimum_size().max(Vector2(minf(size.x - 48, 520), 0))
@@ -5437,54 +5470,62 @@ func show_bosses_tab(hard: bool) -> void:
 	bosses_scroll.scroll_vertical = 0
 
 func boss_card(step: int, entry: Dictionary, hard: bool) -> Button:
+	# A rival as in the hangar's collection: the robot whole in high resolution, a silhouette
+	# while locked (a hard rival's neon alight), its number, name and where you stand with it.
 	var card = Button.new()
-	card.custom_minimum_size = Vector2(0, 176)
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var open: bool = entry.open
-	var beaten: bool = entry.beaten
-	var rim = UiKit.GOLD if beaten else (UiKit.SUN if open else UiKit.CARD_EDGE)
-	# A locked hard boss stands in the dark like in the hangar, only its neon alight.
-	var in_the_dark = not open and dark_portrait(int(entry.skin)) != null
-	var fill = Color("15161c") if in_the_dark else (UiKit.CARD if open else UiKit.EMPTY)
-	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
-		card.add_theme_stylebox_override(state, style(fill, Color("2a2c36") if in_the_dark else rim, 18))
-	card.disabled = not open
+	card.focus_mode = Control.FOCUS_NONE
+	for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		card.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	card.disabled = not bool(entry.open)
+	card.custom_minimum_size = Vector2(boss_card_width, floorf(boss_card_width * 1.25))
 	card.pressed.connect(func():
 		close_bosses()
 		story_boss_chosen.emit(step, hard))
-	var picture = TextureRect.new()
-	picture.texture = robot_portrait(int(entry.skin), false)
-	if in_the_dark:
-		picture.texture = dark_portrait(int(entry.skin))
-	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	picture.offset_bottom = -54
-	picture.offset_top = 6
-	picture.modulate = Color.WHITE if open or in_the_dark else Color(0.25, 0.27, 0.32)
-	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(picture)
-	var caption = label("%d · %s" % [step + 1, String(entry.name)], 17, Color("e8eaf0") if in_the_dark else WHITE, true)
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	caption.offset_top = -52
-	caption.offset_bottom = -28
-	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(caption)
-	var status = label("VENCIDO ✓" if beaten else (("REVANCHE" if entry.get("passed", false) else "JOGAR") if open else "BLOQUEADO"), 14, UiKit.MINT_LIP if beaten else (UiKit.SUN_INK if open else (Color("8a8e9c") if in_the_dark else MUTED)), true)
-	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	status.offset_top = -28
-	status.offset_bottom = -6
-	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(status)
+	card.draw.connect(func(): draw_boss_card(card, step, entry))
 	return card
+
+var boss_card_width := 300.0
+
+func draw_boss_card(card: Button, step: int, entry: Dictionary) -> void:
+	var open: bool = entry.open
+	var beaten: bool = entry.beaten
+	var skin: int = int(entry.skin)
+	var sink: float = 3.0 if card.button_pressed else 0.0
+	var face := Rect2(Vector2(0, sink), Vector2(card.size.x, card.size.y - 6.0))
+	var tone: Color = UiKit.GOLD if beaten else (SUN if open else CORAL)
+	UiKit.flat(UiKit.LIP, Color.TRANSPARENT, 20).draw(card.get_canvas_item(), Rect2(Vector2(0, 6), face.size))
+	UiKit.flat(UiKit.CARD, Color(tone, 0.8 if open else 0.35), 20).draw(card.get_canvas_item(), face)
+	var feet := Vector2(face.get_center().x, face.position.y + face.size.y * 0.78)
+	UiKit.glow(card, Vector2(feet.x, face.position.y + face.size.y * 0.4), face.size.x * 0.5, tone, 0.04 if open else 0.025)
+	card.draw_set_transform(feet, 0.0, Vector2(1.0, 0.24))
+	card.draw_circle(Vector2.ZERO, face.size.x * 0.34, Color(tone, 0.16))
+	card.draw_set_transform(Vector2.ZERO)
+	var dark: Texture2D = robot_dark_art.get(skin) if not open else null
+	var tex: Texture2D = dark if dark != null else robot_art.get(skin)
+	if tex != null:
+		var room := Rect2(face.position + Vector2(face.size.x * 0.05, 10.0), Vector2(face.size.x * 0.9, face.size.y * 0.74))
+		var k: float = minf(room.size.x / tex.get_width(), room.size.y / tex.get_height())
+		var shown: Vector2 = tex.get_size() * k
+		card.draw_texture_rect(tex, Rect2(Vector2(room.get_center().x - shown.x * 0.5, room.end.y - shown.y), shown), false)
+	UiKit.flat(Color(UiKit.NIGHT, 0.9), Color.TRANSPARENT, 20).draw(card.get_canvas_item(), Rect2(Vector2(0, face.end.y - 58), Vector2(face.size.x, 58)))
+	var name := "%d · %s" % [step + 1, tr(String(entry.name))]
+	card.draw_string(font_title, Vector2(12, face.end.y - 32), name, HORIZONTAL_ALIGNMENT_LEFT, face.size.x - 24.0, fit_font_size(name, face.size.x - 24.0, 20, 13), WHITE if open else MUTED)
+	var status: String = tr("VENCIDO ✓") if beaten else ((tr("REVANCHE") if entry.get("passed", false) else tr("JOGAR  ▶")) if open else tr("BLOQUEADO"))
+	card.draw_string(font_bold, Vector2(13, face.end.y - 12), status, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UiKit.MINT if beaten else (UiKit.SUN_INK if open else Color(CORAL, 0.85)))
+	if not open:
+		var c := Vector2(face.end.x - 26, face.position.y + 26)
+		card.draw_circle(c, 17, Color(UiKit.NIGHT, 0.85))
+		card.draw_arc(c + Vector2(0, -3), 6.0, PI, TAU, 16, MUTED, 2.5, true)
+		UiKit.flat(MUTED, Color.TRANSPARENT, 3).draw(card.get_canvas_item(), Rect2(c + Vector2(-8, -2), Vector2(16, 12)))
 
 func layout_bosses() -> void:
 	if bosses_overlay == null or not bosses_overlay.visible:
 		return
 	var width = minf(size.x - 24.0, 720.0)
-	bosses_grid.columns = 2 if width < 420 else 3
+	bosses_grid.columns = 2
+	boss_card_width = floorf((width - 48.0 - 10.0) / 2.0)
+	for card in bosses_grid.get_children():
+		card.custom_minimum_size = Vector2(boss_card_width, floorf(boss_card_width * 1.25))
 	bosses_scroll.custom_minimum_size = Vector2(width - 48.0, maxf(260.0, size.y - safe_top - safe_bottom - 420.0))
 	bosses_panel.size = Vector2(width, bosses_panel.get_combined_minimum_size().y)
 	bosses_panel.position = Vector2((size.x - width) * 0.5, maxf(safe_top + 10.0, (size.y - bosses_panel.size.y) * 0.5))
