@@ -455,11 +455,25 @@ func build_pause_menu() -> void:
 	pause_panel.add_child(list)
 	list.add_child(label("JOGO EM PAUSA", 32, WHITE, true))
 	var resume = make_button("VOLTAR AO JOGO", true)
+	resume.custom_minimum_size.y = 84
+	resume.add_theme_font_size_override("font_size", 28)
 	list.add_child(resume)
 	resume.pressed.connect(func(): resume_requested.emit())
+	# The options are one tap away from the pause (the same screen as the lobby's).
+	var settings = make_button("OPÇÕES", false)
+	list.add_child(settings)
+	settings.pressed.connect(open_video)
 	var leave = make_button("TERMINAR E IR AO MENU", false)
 	list.add_child(leave)
 	leave.pressed.connect(func(): quit_requested.emit())
+	# The big pause sign in the middle of the dimmed match; the keys wait under the thumb.
+	pause_overlay.draw.connect(func():
+		var c := Vector2(pause_overlay.size.x * 0.5, pause_overlay.size.y * 0.36)
+		UiKit.glow(pause_overlay, c, 220.0, SUN, 0.03)
+		pause_overlay.draw_circle(c, 74.0, Color(UiKit.PANEL, 0.95))
+		pause_overlay.draw_arc(c, 74.0, 0.0, TAU, 64, SUN, 4.0, true)
+		for side in [-1.0, 1.0]:
+			UiKit.flat(SUN, Color.TRANSPARENT, 6).draw(pause_overlay.get_canvas_item(), Rect2(c + Vector2(side * 18.0 - 9.0, -30.0), Vector2(18, 60))))
 	pause_overlay.hide()
 
 func build_skins_menu() -> void:
@@ -1705,10 +1719,27 @@ func open_credits() -> void:
 		column.offset_bottom = -24 - safe_bottom
 		column.add_theme_constant_override("separation", 14)
 		credits_overlay.add_child(column)
-		column.add_child(label("CRÉDITOS E LICENÇAS", 32, WHITE, true))
+		var bar = HBoxContainer.new()
+		bar.add_theme_constant_override("separation", 14)
+		column.add_child(bar)
+		var back_key = make_back_button()
+		back_key.pressed.connect(func(): credits_overlay.hide())
+		bar.add_child(back_key)
+		var title = label("CRÉDITOS E LICENÇAS", 32, WHITE, true)
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		bar.add_child(title)
+		# The text on a card of its own, scrolling under the finger.
+		var sheet = PanelContainer.new()
+		var box: StyleBoxFlat = UiKit.flat(Color(UiKit.CARD, 0.8), UiKit.CARD_EDGE, 20).duplicate()
+		box.set_content_margin_all(16)
+		sheet.add_theme_stylebox_override("panel", box)
+		sheet.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		column.add_child(sheet)
 		var scroll = ScrollContainer.new()
 		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		column.add_child(scroll)
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		sheet.add_child(scroll)
 		var parts: Array = []
 		for info in Engine.get_copyright_info():
 			parts.append("- " + String(info.get("name", "")))
@@ -1717,7 +1748,6 @@ func open_credits() -> void:
 		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		scroll.add_child(body)
 		var close = make_button("FECHAR", true)
-		close.custom_minimum_size.y = 60
 		close.pressed.connect(func(): credits_overlay.hide())
 		column.add_child(close)
 	move_child(credits_overlay, -1)
@@ -1998,23 +2028,42 @@ func build_pvp_menu() -> void:
 	var list = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 14)
 	pvp_panel.add_child(list)
-	list.add_child(label("PvP", 34, WHITE, true))
+	var bar = HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 14)
+	list.add_child(bar)
+	var back_key = make_back_button()
+	back_key.pressed.connect(close_pvp)
+	bar.add_child(back_key)
+	var titles = VBoxContainer.new()
+	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	titles.add_theme_constant_override("separation", -2)
+	bar.add_child(titles)
+	titles.add_child(label("PvP", 38, WHITE, true))
+	titles.add_child(label("Joga contra outra pessoa ou contra a IA.", 15, MUTED))
+	# Three big cards instead of tabs: a picture and a line for each way to play.
 	var tabs = HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 8)
+	tabs.add_theme_constant_override("separation", 10)
 	list.add_child(tabs)
 	var pages: Array = []
 	var tab_buttons: Array = []
 	var show_page = func(index: int):
 		for k in range(pages.size()):
 			pages[k].visible = k == index
-			paint_button(tab_buttons[k], k == index)
-	for title in ["AMIGO · WI-FI", "CONTRA A IA", "ONLINE"]:
-		var tab = make_button(title, false)
-		tab.custom_minimum_size.y = 56
-		tab.add_theme_font_size_override("font_size", 18)
+			tab_buttons[k].set_meta("on", k == index)
+			tab_buttons[k].queue_redraw()
+		UiMotion.enter(pages[index])
+	var cards := [["wifi", "AMIGO · WI-FI", "Na mesma rede"], ["ai", "CONTRA A IA", "Duelo e 3 contra 3"], ["online", "ONLINE", "Pelo servidor"]]
+	for info in cards:
+		var tab = Button.new()
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.custom_minimum_size = Vector2(0, 148)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for state in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+			tab.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		tab.draw.connect(func(): draw_pvp_card(tab, String(info[0]), String(info[1]), String(info[2])))
 		tabs.add_child(tab)
 		tab_buttons.append(tab)
+	for _card in cards:
 		var page = VBoxContainer.new()
 		page.add_theme_constant_override("separation", 12)
 		list.add_child(page)
@@ -2142,6 +2191,47 @@ func build_pvp_menu() -> void:
 	leave.pressed.connect(close_pvp)
 	show_page.call(0)
 	pvp_overlay.hide()
+
+## A way to play PvP as a big card: its picture drawn on a plate, the name and a line; the
+## chosen one lit with the gold rim.
+func draw_pvp_card(card: Button, kind: String, title: String, line: String) -> void:
+	var on: bool = card.get_meta("on", false)
+	var sink: float = 3.0 if card.button_pressed else 0.0
+	var face := Rect2(Vector2(0, sink), Vector2(card.size.x, card.size.y - 6.0))
+	var tone: Color = CYAN if kind == "wifi" else (CORAL if kind == "ai" else SUN)
+	UiKit.flat(UiKit.LIP, Color.TRANSPARENT, 18).draw(card.get_canvas_item(), Rect2(Vector2(0, 6), face.size))
+	UiKit.flat(UiKit.CARD_HI if on else UiKit.CARD, SUN if on else Color(tone, 0.4), 18).draw(card.get_canvas_item(), face)
+	var c := Vector2(face.get_center().x, face.position.y + face.size.y * 0.34)
+	UiKit.glow(card, c, 60.0, tone, 0.04 if on else 0.02)
+	var ink: Color = tone if on else Color(tone, 0.75)
+	match kind:
+		"wifi":
+			for i in range(3):
+				var r := 10.0 + i * 9.0
+				card.draw_arc(c + Vector2(0, 14), r, -PI * 0.78, -PI * 0.22, 16, ink, 4.0, true)
+			card.draw_circle(c + Vector2(0, 14), 4.5, ink)
+		"ai":
+			UiKit.flat(ink, Color.TRANSPARENT, 7).draw(card.get_canvas_item(), Rect2(c + Vector2(-20, -16), Vector2(40, 32)))
+			UiKit.flat(UiKit.INK, Color.TRANSPARENT, 5).draw(card.get_canvas_item(), Rect2(c + Vector2(-15, -11), Vector2(30, 22)))
+			card.draw_circle(c + Vector2(-6, 0), 3.5, ink)
+			card.draw_circle(c + Vector2(6, 0), 3.5, ink)
+			card.draw_line(c + Vector2(0, -16), c + Vector2(0, -24), ink, 3.0, true)
+			card.draw_circle(c + Vector2(0, -26), 3.5, SUN)
+		_:
+			card.draw_arc(c, 20.0, 0.0, TAU, 32, ink, 3.5, true)
+			card.draw_set_transform(c, 0.0, Vector2(0.45, 1.0))
+			card.draw_arc(Vector2.ZERO, 20.0, 0.0, TAU, 32, ink, 3.5 / 0.45 * 0.5, true)
+			card.draw_set_transform(Vector2.ZERO)
+			card.draw_line(c + Vector2(-20, 0), c + Vector2(20, 0), ink, 3.0, true)
+	var name := tr(title)
+	var size: int = fit_font_size(name, face.size.x - 12.0, 18, 11)
+	var w: float = font_title.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var title_y: float = face.position.y + face.size.y * 0.7
+	card.draw_string(font_title, Vector2((face.size.x - w) * 0.5, title_y), name, HORIZONTAL_ALIGNMENT_LEFT, -1, size, WHITE if on else Color(WHITE, 0.8))
+	var sub := tr(line)
+	var sub_size: int = fit_font_size(sub, face.size.x - 12.0, 12, 9)
+	var sw: float = font_bold.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x
+	card.draw_string(font_bold, Vector2((face.size.x - sw) * 0.5, title_y + 21.0), sub, HORIZONTAL_ALIGNMENT_LEFT, face.size.x - 8.0, sub_size, MUTED)
 
 func pvp_note(text: String) -> Label:
 	var note = label(text, 15, MUTED)
@@ -3525,7 +3615,15 @@ func build_video_menu() -> void:
 	var option_stack = VBoxContainer.new()
 	option_stack.add_theme_constant_override("separation", 14)
 	video_panel.add_child(option_stack)
-	option_stack.add_child(label("OPÇÕES", 34, WHITE, true))
+	var option_bar = HBoxContainer.new()
+	option_bar.add_theme_constant_override("separation", 14)
+	option_stack.add_child(option_bar)
+	var option_back = make_back_button()
+	option_back.pressed.connect(close_video)
+	option_bar.add_child(option_back)
+	var option_title_label = label("OPÇÕES", 38, WHITE, true)
+	option_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	option_bar.add_child(option_title_label)
 	var tabs = HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
 	option_stack.add_child(tabs)
@@ -3561,9 +3659,16 @@ func build_video_menu() -> void:
 		page.add_theme_constant_override("separation", 18)
 		pages.add_child(page)
 		option_pages.append(page)
-	var controls: VBoxContainer = option_pages[0]
-	var game: VBoxContainer = option_pages[1]
-	var image: VBoxContainer = option_pages[2]
+	# Each page in cards, one per subject, with its gold caption.
+	var controls: VBoxContainer = option_section(option_pages[0], "DISPARO")
+	var aim: VBoxContainer
+	var game: VBoxContainer = option_section(option_pages[1], "IDIOMA E IA")
+	var feel: VBoxContainer
+	var help: VBoxContainer
+	var privacy: VBoxContainer
+	var image: VBoxContainer = option_section(option_pages[2], "BATERIA")
+	var picture: VBoxContainer
+	var sound: VBoxContainer
 	# CONTROLOS: how you shoot, where the button sits, how fast you turn.
 	fire_control_choice = video_option(controls, "Modo de disparo", ["Automático", "Botão", "No joystick"])
 	fire_preview = Control.new()
@@ -3580,9 +3685,10 @@ func build_video_menu() -> void:
 	fire_size_slider.value_changed.connect(fire_slider_changed)
 	fire_x_slider.value_changed.connect(fire_slider_changed)
 	fire_y_slider.value_changed.connect(fire_slider_changed)
-	sensitivity_choice = video_option(controls, "Sensibilidade", ["Muito lenta", "Lenta", "Normal", "Rápida", "Muito rápida"])
+	aim = option_section(option_pages[0], "MIRA")
+	sensitivity_choice = video_option(aim, "Sensibilidade", ["Muito lenta", "Lenta", "Normal", "Rápida", "Muito rápida"])
 	sensitivity_choice.item_selected.connect(func(index): sensitivity_changed.emit(index))
-	guide_choice = big_toggle(controls, "Guia de mira")
+	guide_choice = big_toggle(aim, "Guia de mira")
 	guide_choice.toggled.connect(func(value): guide_changed.emit(value))
 	automatic_choice = CheckButton.new()
 	automatic_choice.hide()
@@ -3592,66 +3698,70 @@ func build_video_menu() -> void:
 	language_choice.item_selected.connect(func(index): language_chosen.emit(Localization.LANGUAGES[index]))
 	cup_difficulty = video_option(game, "Dificuldade da IA", ["Fácil", "Normal", "Difícil"])
 	cup_difficulty.item_selected.connect(func(index): difficulty_changed.emit(index))
-	camera_choice = video_option(game, "Tremor da câmara", ["Desligado", "Suave", "Completo"])
-	effects_choice = video_option(game, "Efeitos", ["Reduzidos", "Completos"])
+	feel = option_section(option_pages[1], "SENSAÇÃO")
+	camera_choice = video_option(feel, "Tremor da câmara", ["Desligado", "Suave", "Completo"])
+	effects_choice = video_option(feel, "Efeitos", ["Reduzidos", "Completos"])
 	effects_choice.item_selected.connect(func(index): effects_changed.emit(index == 1))
-	haptic_choice = big_toggle(game, "Vibração")
+	haptic_choice = big_toggle(feel, "Vibração")
+	help = option_section(option_pages[1], "AJUDA")
 	var tutorials = make_button("REVER TUTORIAIS", false)
 	tutorials.custom_minimum_size.y = 64
 	tutorials.add_theme_font_size_override("font_size", 18)
 	tutorials.pressed.connect(func():
 		close_video()
 		tutorials_reset.emit())
-	game.add_child(tutorials)
+	help.add_child(tutorials)
 	var credits = make_button("CRÉDITOS E LICENÇAS", false)
 	credits.custom_minimum_size.y = 64
 	credits.add_theme_font_size_override("font_size", 18)
 	credits.pressed.connect(open_credits)
-	game.add_child(credits)
+	help.add_child(credits)
 	# PRIVACIDADE: the same two choices as the first-launch screen, changeable any time.
-	game.add_child(label("PRIVACIDADE", 24, WHITE, true))
-	analytics_choice = big_toggle(game, "Estatísticas de jogo anónimas")
-	errors_choice = big_toggle(game, "Relatórios de erros")
+	privacy = option_section(option_pages[1], "PRIVACIDADE")
+	analytics_choice = big_toggle(privacy, "Estatísticas de jogo anónimas")
+	errors_choice = big_toggle(privacy, "Relatórios de erros")
 	analytics_choice.toggled.connect(func(_v): privacy_chosen.emit(analytics_choice.button_pressed, errors_choice.button_pressed, "options"))
 	errors_choice.toggled.connect(func(_v): privacy_chosen.emit(analytics_choice.button_pressed, errors_choice.button_pressed, "options"))
 	privacy_id_label = label("", 14, MUTED)
 	privacy_id_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	game.add_child(privacy_id_label)
+	privacy.add_child(privacy_id_label)
 	if AnalyticsConfig.PRIVACY_URL != "":
 		var policy = make_button("POLÍTICA DE PRIVACIDADE", false)
 		policy.custom_minimum_size.y = 64
 		policy.add_theme_font_size_override("font_size", 18)
 		policy.pressed.connect(func(): OS.shell_open(AnalyticsConfig.PRIVACY_URL))
-		game.add_child(policy)
+		privacy.add_child(policy)
 	var camera_help = label("Câmara: arrasta no mapa para rodar e aproximar; a tua vista fica guardada. Toca duas vezes no mapa para voltar à vista normal.", 16, MUTED)
 	camera_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	game.add_child(camera_help)
+	help.add_child(camera_help)
 	if OS.has_feature("open_test") or OS.has_feature("editor"):
 		# The LAB build carries the game-feel tuning panel.
 		var tuning = make_button("AFINAR SENSAÇÃO (LAB)", false)
 		tuning.custom_minimum_size.y = 64
 		tuning.add_theme_font_size_override("font_size", 18)
 		tuning.pressed.connect(func(): feel_tuning_requested.emit())
-		game.add_child(tuning)
+		help.add_child(tuning)
 	# IMAGEM E SOM. The battery saver first: one switch that overrides the two below.
 	battery_choice = big_toggle(image, "Poupança de bateria")
 	battery_choice.toggled.connect(func(on): battery_saver_changed.emit(on))
 	var saver_note = label("30 FPS e qualidade Leve: o telemóvel aquece menos e a bateria dura mais.", 15, MUTED)
 	saver_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	image.add_child(saver_note)
-	quality_choice = video_option(image, "Qualidade", ["Leve", "Médio", "Alto"])
-	fps_choice = video_option(image, "Limite de FPS", ["30", "45", "60", "90"])
-	sync_choice = big_toggle(image, "VSync")
-	shadow_choice = big_toggle(image, "Sombras reais (mais pesado)")
+	picture = option_section(option_pages[2], "IMAGEM")
+	quality_choice = video_option(picture, "Qualidade", ["Leve", "Médio", "Alto"])
+	fps_choice = video_option(picture, "Limite de FPS", ["30", "45", "60", "90"])
+	sync_choice = big_toggle(picture, "VSync")
+	shadow_choice = big_toggle(picture, "Sombras reais (mais pesado)")
 	# Real shadows are gone from the game: the toggle stays built but hidden.
 	shadow_choice.visible = false
-	counter_choice = big_toggle(image, "Mostrar FPS")
-	sfx_slider = volume_slider(image, "Efeitos sonoros")
-	music_choice = big_toggle(image, "Música")
-	music_volume = volume_slider(image, "Volume da música")
+	counter_choice = big_toggle(picture, "Mostrar FPS")
+	sound = option_section(option_pages[2], "SOM")
+	sfx_slider = volume_slider(sound, "Efeitos sonoros")
+	music_choice = big_toggle(sound, "Música")
+	music_volume = volume_slider(sound, "Volume da música")
 	video_note = label("", 15, MUTED)
 	video_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	image.add_child(video_note)
+	option_pages[2].add_child(video_note)
 	camera_choice.item_selected.connect(func(_v): emit_feedback())
 	haptic_choice.toggled.connect(func(_v): emit_feedback())
 	automatic_choice.toggled.connect(func(_v): emit_feedback())
@@ -3673,10 +3783,29 @@ func show_options_tab(index: int) -> void:
 	for i in range(option_pages.size()):
 		option_pages[i].visible = i == index
 		option_tabs[i].set_pressed_no_signal(i == index)
-		UiKit.paint_key(option_tabs[i], "primary" if i == index else "secondary")
+		UiKit.paint_key(option_tabs[i], "toggle" if i == index else "secondary")
+	if index < option_pages.size() and option_pages[index].is_inside_tree():
+		UiMotion.cascade(option_pages[index].get_children(), 0.0, 0.05)
 	if is_instance_valid(options_scroll):
 		options_scroll.scroll_vertical = 0
 	refresh_option_chips()
+
+## A card of the options, one per subject: its gold caption, then the settings in it.
+func option_section(page: VBoxContainer, title: String) -> VBoxContainer:
+	var card = PanelContainer.new()
+	var box: StyleBoxFlat = UiKit.flat(Color(UiKit.CARD, 0.7), UiKit.CARD_EDGE, 20).duplicate()
+	box.content_margin_left = 16
+	box.content_margin_right = 16
+	box.content_margin_top = 14
+	box.content_margin_bottom = 18
+	card.add_theme_stylebox_override("panel", box)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page.add_child(card)
+	var column = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 14)
+	card.add_child(column)
+	column.add_child(label(title, 14, SUN, true))
+	return column
 
 func option_title(parent: VBoxContainer, title: String) -> HBoxContainer:
 	var row = HBoxContainer.new()
@@ -3743,7 +3872,7 @@ func big_toggle(parent: VBoxContainer, title: String) -> CheckButton:
 	toggle.add_theme_icon_override("checked_disabled", switch_icon(true))
 	toggle.add_theme_icon_override("unchecked_disabled", switch_icon(false))
 	for state in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
-		var box = style(UiKit.CARD, UiKit.CARD_EDGE, 16)
+		var box: StyleBoxFlat = style(UiKit.FIELD, UiKit.CARD_EDGE, 16).duplicate()
 		box.content_margin_left = 18
 		box.content_margin_right = 14
 		toggle.add_theme_stylebox_override(state, box)
@@ -3946,7 +4075,23 @@ func build_privacy_prompt() -> void:
 	var list = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 14)
 	privacy_panel.add_child(list)
-	list.add_child(label("ANTES DE JOGAR", 25, WHITE, true))
+	# A shield over the question: what is asked is about you, and it is yours to answer.
+	var shield = Control.new()
+	shield.custom_minimum_size = Vector2(0, 92)
+	shield.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shield.draw.connect(func():
+		var c := Vector2(shield.size.x * 0.5, 46.0)
+		UiKit.glow(shield, c, 90.0, CYAN, 0.035)
+		var outline := PackedVector2Array([c + Vector2(0, -38), c + Vector2(32, -26), c + Vector2(28, 10), c + Vector2(0, 38), c + Vector2(-28, 10), c + Vector2(-32, -26)])
+		shield.draw_colored_polygon(outline, Color(UiKit.PANEL, 1.0))
+		var rim := outline.duplicate()
+		rim.append(outline[0])
+		shield.draw_polyline(rim, CYAN, 4.0, true)
+		shield.draw_polyline(PackedVector2Array([c + Vector2(-13, 0), c + Vector2(-3, 11), c + Vector2(15, -11)]), CYAN, 5.0, true))
+	list.add_child(shield)
+	var heading = label("ANTES DE JOGAR", 28, WHITE, true)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	list.add_child(heading)
 	var about = label("Podemos contar, de forma anónima, como o jogo é jogado (modos, progresso, desempenho do telemóvel)? Ajuda-nos a melhorar o Charge Arena. Não há contas nem publicidade, e o jogo é igual com ou sem isto.", 16, Color(WHITE, 0.9))
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	about.custom_minimum_size.x = 400
@@ -3956,12 +4101,10 @@ func build_privacy_prompt() -> void:
 	errors_note.custom_minimum_size.x = 400
 	list.add_child(errors_note)
 	var yes = make_button("SIM, PODEM CONTAR", true)
-	yes.custom_minimum_size.y = 60
 	list.add_child(yes)
 	yes.pressed.connect(func(): answer_privacy(true))
 	# The refusal is as big and as easy as the yes.
 	var no = make_button("NÃO, OBRIGADO", true)
-	no.custom_minimum_size.y = 60
 	list.add_child(no)
 	no.pressed.connect(func(): answer_privacy(false))
 	if AnalyticsConfig.PRIVACY_URL != "":
@@ -4062,8 +4205,10 @@ func layout() -> void:
 	video_panel.size = panel_size
 	video_panel.position = Vector2((size.x - panel_size.x) * 0.5, maxf(safe_top + 12.0, (size.y - panel_size.y) * 0.5))
 	if is_instance_valid(pause_panel):
-		pause_panel.size = pause_panel.get_combined_minimum_size().max(Vector2(420, 0))
-		pause_panel.position = (size - pause_panel.size) * 0.5
+		# Wide and low, where the thumb rests; the pause sign keeps the middle of the screen.
+		var pause_width: float = minf(size.x - 32.0, 560.0)
+		pause_panel.size = pause_panel.get_combined_minimum_size().max(Vector2(pause_width, 0))
+		pause_panel.position = Vector2((size.x - pause_panel.size.x) * 0.5, maxf(size.y * 0.5, size.y - safe_bottom - pause_panel.size.y - 24.0))
 	# No stick any more: the pilot walks to whatever you point at. Under the right hand
 	# sit the two arrows that step from target to target; the power keys stay on the left.
 	move_home = Vector2(size.x * (0.70 if vertical else 0.88), size.y - safe_bottom - (132 if vertical else 139))
@@ -4082,7 +4227,7 @@ func layout() -> void:
 		card.custom_minimum_size = Vector2(card_w, floorf(card_w * 1.08))
 	levels_panel.size = Vector2(levels_width, size.y - safe_top - safe_bottom - 32)
 	levels_panel.position = Vector2((size.x - levels_width) * 0.5, safe_top + 16)
-	pvp_panel.size = pvp_panel.get_combined_minimum_size().max(Vector2(minf(size.x - 48, 520), 0))
+	pvp_panel.size = pvp_panel.get_combined_minimum_size().max(Vector2(minf(size.x - 28, 640), 0))
 	pvp_panel.position = thumb_panel_position(pvp_panel.size)
 	if is_instance_valid(privacy_panel):
 		privacy_panel.size = privacy_panel.get_combined_minimum_size().max(Vector2(minf(size.x - 48, 520), 0))
@@ -4131,8 +4276,6 @@ func layout() -> void:
 		reach += button
 		power_centers[index] = Vector2(reach, row_y)
 		reach += button + 14.0
-	for result_button in [next_button, replay, levels_button]:
-		result_button.size = Vector2(260, 50)
 	place_result_buttons()
 	if vertical:
 		# On a phone the lists take the whole screen, like the hangar: the list grows into
@@ -4216,12 +4359,31 @@ func thumb_panel_position(panel_size: Vector2) -> Vector2:
 	return Vector2(centered_position.x, maxf(safe_top + 20, size.y - safe_bottom - panel_size.y - 40))
 
 func place_result_buttons() -> void:
-	# Stack whichever end-of-match buttons are showing, under the result message.
-	var row = 0
-	for result_button in [next_button, replay, levels_button]:
-		if result_button.visible:
-			result_button.position = message_center + Vector2(-130, 72 + row * 74)
-			row += 1
+	# The end-of-match keys in a bar at the bottom, where the thumb is: wide, one above the
+	# other in their order (next, replay, levels), over a shade so they read on the arena.
+	var shown: Array = [next_button, replay, levels_button].filter(func(b): return b.visible)
+	var width: float = minf(size.x - 48.0, 520.0)
+	var tall := 72.0
+	var gap := 12.0
+	var top: float = size.y - safe_bottom - 28.0 - shown.size() * tall - maxf(shown.size() - 1, 0) * gap
+	for i in range(shown.size()):
+		var b: Button = shown[i]
+		b.size = Vector2(width, tall)
+		b.position = Vector2((size.x - width) * 0.5, top + i * (tall + gap))
+	result_bar_top = top if not shown.is_empty() else -1.0
+	queue_redraw()
+
+var result_bar_top := -1.0
+
+## The shade under the result keys, from clear to night.
+func draw_result_shade() -> void:
+	if result_bar_top < 0.0 or not (next_button.visible or replay.visible or levels_button.visible):
+		return
+	var from_y: float = result_bar_top - 140.0
+	var night: Color = UiKit.NIGHT
+	draw_polygon(PackedVector2Array([Vector2(0, from_y), Vector2(size.x, from_y), Vector2(size.x, result_bar_top), Vector2(0, result_bar_top)]),
+		PackedColorArray([Color(night, 0.0), Color(night, 0.0), Color(night, 0.8), Color(night, 0.8)]))
+	draw_rect(Rect2(0, result_bar_top, size.x, size.y - result_bar_top), Color(night, 0.88))
 
 func show_menu(message: String = "") -> void:
 	show_pause(false)
@@ -4734,6 +4896,7 @@ func draw_hud() -> void:
 		return
 	if match_data.is_empty():
 		return
+	draw_result_shade()
 	var s = score_rect.position
 	panel(score_rect, Color(UiKit.PANEL, 0.94), Color(SUN, 0.5))
 	var digits = str(match_data.scores[0]) + "  :  " + str(match_data.scores[1])
@@ -4771,7 +4934,9 @@ func draw_hud() -> void:
 		panel(banner, Color(UiKit.PANEL, 0.95), Color(SUN, 0.7))
 		centered(tr("PARALISADO   %.1f s") % p.stun, Vector2(banner.get_center().x, banner.get_center().y + 6), 17, UiKit.SUN_INK, true)
 	draw_moment()
-	draw_stick()
+	var result_up: bool = result_bar_top >= 0.0 and (next_button.visible or replay.visible or levels_button.visible)
+	if not result_up:
+		draw_stick()
 	if defense_notice_time > 0 and match_data.phase == "play":
 		# A warning, not news: red plate, white capitals, and it sits over your own half.
 		var notice_at = Vector2(arena_rect.get_center().x, arena_rect.position.y + 28) if vertical else Vector2(size.x * 0.5, 145)
@@ -4779,7 +4944,12 @@ func draw_hud() -> void:
 		var fade = clampf(defense_notice_time * 3.0, 0.0, 1.0)
 		UiKit.plate(self, plate, Color(UiKit.DANGER.darkened(0.15), 0.95 * fade), Color(WHITE, 0.35 * fade), 4.0)
 		centered(defense_notice, notice_at + Vector2(0, 5), 17, Color(WHITE, fade), true)
-	draw_powers()
+	if not result_up:
+		draw_powers()
+	else:
+		# The power sigils live on their own layer: without the keys they go too.
+		icon_marks.clear()
+		coach_at = Vector2(-1, -1)
 
 func draw_moment() -> void:
 	# The big words in the middle: the countdown, a goal, the end of the match.

@@ -125,6 +125,9 @@ func run() -> void:
 	check(hud.score_rect == Rect2(488, 19, 304, 59) and hud.touch_top == 302.4, "Landscape score and touch zone keep their positions")
 	game.return_to_menu()
 	await settle()
+	# The dock comes in with the menu's motion (UiMotion: a short step, then 0.3 s growing
+	# from 96.5%): its resting place is what is measured, so the motion ends first.
+	await create_timer(0.5).timeout
 	check(game.arena.lobby_view and hud.menu.position.x == 124 and is_equal_approx(hud.menu.get_rect().end.y, 680), "Landscape lobby: the dock sits bottom-left, within thumb reach, right of the rail, with the pilot to its right")
 	print("PORTRAIT_RESULT failures=", failures)
 	quit(failures)
