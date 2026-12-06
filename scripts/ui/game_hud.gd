@@ -263,6 +263,14 @@ var power_cards: Array = []
 var power_slot_buttons: Array = []
 var power_buy: Button
 var power_actions: GridContainer
+# The shop is a page of cards (the backpack on top, the kinds, the grid); a card opens the
+# power's sheet from the bottom: the coin, the lesson and COMPRAR / SLOT 1 / SLOT 2.
+var power_sheet: PanelContainer
+var power_sheet_shade: ColorRect
+var power_backpack: Control
+var power_tabs: Array = []
+var power_filter := 0
+const POWER_KINDS = ["", "ataque", "defesa"]
 var power_shop = null
 var shop_index = 0
 var power_demo: Control
@@ -2183,18 +2191,67 @@ func build_powers_menu() -> void:
 	list.add_theme_constant_override("separation", 10)
 	powers_panel.add_child(list)
 	var header = HBoxContainer.new()
+	header.add_theme_constant_override("separation", 14)
 	list.add_child(header)
+	var back_key = make_back_button()
+	back_key.pressed.connect(close_powers)
+	header.add_child(back_key)
 	var titles = VBoxContainer.new()
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(titles)
-	titles.add_child(label("PODERES", 30, WHITE, true))
+	titles.add_child(label("PODERES", 36, WHITE, true))
 	titles.add_child(label("Compra com os tijolos que destruíres e leva dois para a partida.", 14, MUTED))
 	powers_wallet = label("", 15, CYAN, true)
 	header.add_child(powers_wallet)
 	# The chosen power, big, next to its name, numbers and story.
+	# The backpack: the two powers you take into a match, big, on top.
+	list.add_child(label("A TUA MOCHILA", 14, SUN, true))
+	power_backpack = Control.new()
+	power_backpack.custom_minimum_size = Vector2(0, 96)
+	power_backpack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	power_backpack.draw.connect(draw_power_backpack)
+	list.add_child(power_backpack)
+	# The kinds, three keys a thumb wide.
+	var kinds = HBoxContainer.new()
+	kinds.add_theme_constant_override("separation", 8)
+	list.add_child(kinds)
+	var group = ButtonGroup.new()
+	var chosen: Dictionary = UiKit.key_styles("toggle")
+	for i in range(POWER_KINDS.size()):
+		var tab = make_button(["TODOS", "ATAQUE", "DEFESA"][i], false)
+		tab.toggle_mode = true
+		tab.button_group = group
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.custom_minimum_size.y = 54
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.add_theme_font_size_override("font_size", 15)
+		tab.add_theme_stylebox_override("pressed", chosen.pressed)
+		tab.add_theme_stylebox_override("hover_pressed", chosen.pressed)
+		tab.add_theme_color_override("font_pressed_color", INK)
+		tab.add_theme_color_override("font_hover_pressed_color", INK)
+		tab.pressed.connect(func(): set_power_filter(i))
+		kinds.add_child(tab)
+		power_tabs.append(tab)
+	power_tabs[0].button_pressed = true
+	# The sheet of one power, over a shade, rising from the bottom.
+	power_sheet_shade = ColorRect.new()
+	power_sheet_shade.color = Color(UiKit.NIGHT, 0.7)
+	power_sheet_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	power_sheet_shade.gui_input.connect(func(event):
+		if event is InputEventMouseButton and event.pressed:
+			close_power_sheet())
+	power_sheet_shade.hide()
+	powers_overlay.add_child(power_sheet_shade)
+	power_sheet = PanelContainer.new()
+	sheet_style(power_sheet, SUN)
+	power_sheet.hide()
+	powers_overlay.add_child(power_sheet)
+	var sheet_list = VBoxContainer.new()
+	sheet_list.add_theme_constant_override("separation", 10)
+	power_sheet.add_child(sheet_list)
 	var hero_row = HBoxContainer.new()
 	hero_row.add_theme_constant_override("separation", 12)
-	list.add_child(hero_row)
+	sheet_list.add_child(hero_row)
 	power_hero = Control.new()
 	power_hero.custom_minimum_size = Vector2(150, 150)
 	power_hero.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -2224,7 +2281,7 @@ func build_powers_menu() -> void:
 			tutorial_step = (tutorial_step + 1) % TUTORIAL_STEPS.size()
 			step_clock = 0.0
 			demo_clock = 0.0)
-	list.add_child(power_demo)
+	sheet_list.add_child(power_demo)
 	# A grid and not a row: four buttons at this type size do not fit across a phone, and
 	# the panel used to grow wider than the screen to hold them.
 	power_actions = GridContainer.new()
@@ -2233,7 +2290,7 @@ func build_powers_menu() -> void:
 	power_actions.add_theme_constant_override("v_separation", 8)
 	power_actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var actions = power_actions
-	list.add_child(actions)
+	sheet_list.add_child(actions)
 	power_buy = make_button("COMPRAR", true)
 	power_buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	power_buy.add_theme_stylebox_override("disabled", style(UiKit.FIELD, UiKit.CARD_EDGE))
@@ -2250,9 +2307,9 @@ func build_powers_menu() -> void:
 			hero_pop = 1.0)
 		actions.add_child(equip)
 		power_slot_buttons.append(equip)
-	var leave = make_button("VOLTAR", false)
+	var leave = make_button("FECHAR", false)
 	leave.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	leave.pressed.connect(close_powers)
+	leave.pressed.connect(close_power_sheet)
 	actions.add_child(leave)
 	# Fourteen cards do not fit a phone screen, so the grid scrolls inside the panel.
 	shop_scroll = ScrollContainer.new()
@@ -2268,7 +2325,7 @@ func build_powers_menu() -> void:
 	shop_scroll.add_child(grid)
 	for index in range(shop_entries().size()):
 		var card = Button.new()
-		card.custom_minimum_size = Vector2(190, 92)
+		card.custom_minimum_size = Vector2(190, 200)
 		card.focus_mode = Control.FOCUS_NONE
 		card.add_theme_stylebox_override("hover", style(UiKit.CARD_HI, UiKit.PANEL_EDGE, 16))
 		card.add_theme_stylebox_override("pressed", style(UiKit.CARD_HI, SUN, 16))
@@ -2276,9 +2333,11 @@ func build_powers_menu() -> void:
 		var face = Control.new()
 		face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		face.draw.connect(func(): draw_power_card(face, index))
+		face.draw.connect(func(): draw_power_tile(face, index))
 		card.add_child(face)
-		card.pressed.connect(func(): preview_power(index))
+		card.pressed.connect(func():
+			preview_power(index)
+			open_power_sheet())
 		power_cards.append(card)
 	powers_overlay.hide()
 
@@ -2424,6 +2483,8 @@ func refresh_powers() -> void:
 		var card: Button = power_cards[index]
 		card.add_theme_stylebox_override("normal", style(UiKit.CARD_HI if index == shop_index else UiKit.CARD, SUN if index == shop_index else UiKit.CARD_EDGE, 16))
 		card.get_child(0).queue_redraw()
+	if power_backpack != null:
+		power_backpack.queue_redraw()
 
 func draw_power_card(canvas: Control, index: int) -> void:
 	# A ceramic tile: brass medallion with the sigil, the name, a type pill and the state.
@@ -2993,7 +3054,84 @@ func open_powers() -> void:
 	powers_opened.emit()
 
 func close_powers() -> void:
+	close_power_sheet()
 	powers_overlay.hide()
+
+func open_power_sheet() -> void:
+	reset_touch()
+	power_sheet_shade.show()
+	power_sheet.show()
+	layout_power_sheet()
+	UiMotion.enter(power_sheet)
+
+func close_power_sheet() -> void:
+	power_sheet.hide()
+	power_sheet_shade.hide()
+
+func layout_power_sheet() -> void:
+	if power_sheet == null:
+		return
+	var width: float = minf(size.x - 24.0, 680.0)
+	power_sheet.size = Vector2(width, 0)
+	power_sheet.size = power_sheet.get_combined_minimum_size().max(Vector2(width, 0))
+	power_sheet.position = Vector2((size.x - width) * 0.5, size.y - safe_bottom - power_sheet.size.y - 12.0)
+
+func set_power_filter(index: int) -> void:
+	power_filter = index
+	if index < power_tabs.size() and not power_tabs[index].button_pressed:
+		power_tabs[index].button_pressed = true
+	var entries: Array = shop_entries()
+	for i in range(power_cards.size()):
+		var kind := String(entries[i].kind)
+		power_cards[i].visible = index == 0 or kind == POWER_KINDS[index] or (index == 2 and kind != "ataque")
+	shop_scroll.scroll_vertical = 0
+	UiMotion.cascade(power_cards.filter(func(c): return c.visible).slice(0, 9), 0.0)
+
+## The backpack: the two slots side by side, each with its power's coin and name.
+func draw_power_backpack() -> void:
+	var c: Control = power_backpack
+	if power_shop == null:
+		return
+	var gap := 10.0
+	var w: float = (c.size.x - gap) * 0.5
+	for slot in range(2):
+		var r := Rect2(Vector2(slot * (w + gap), 0), Vector2(w, c.size.y))
+		UiKit.flat(UiKit.CARD, Color(SUN, 0.45), 18).draw(c.get_canvas_item(), r)
+		var id := String(power_shop.kit[slot]) if slot < power_shop.kit.size() else ""
+		var entry: Dictionary = Powers.entry(id) if id != "" else {}
+		var art = power_texture(id) if id != "" else null
+		if art != null:
+			c.draw_texture_rect(art, Rect2(r.position + Vector2(10, 10), Vector2(r.size.y - 20, r.size.y - 20)), false)
+		var left: float = r.position.x + r.size.y + 4.0
+		c.draw_string(UiKit.strong_font(), Vector2(left, r.position.y + 32), tr("SLOT %d") % (slot + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, SUN)
+		var name := tr(String(entry.get("short", entry.get("name", "VAZIO")))) if not entry.is_empty() else tr("VAZIO")
+		c.draw_string(UiKit.title_font(), Vector2(left, r.position.y + 62), name, HORIZONTAL_ALIGNMENT_LEFT, r.end.x - left - 8, 22, WHITE)
+
+## A square tile of the shop: the power's coin big, its name, and the price or where it is.
+func draw_power_tile(canvas: Control, index: int) -> void:
+	var entry: Dictionary = shop_entries()[index]
+	var color := Color(entry.color)
+	var owned: bool = Powers.is_ultimate(String(entry.id)) or (power_shop != null and power_shop.is_owned(entry.id))
+	var slot: int = power_shop.kit.find(entry.id) if power_shop != null else -1
+	var s: Vector2 = canvas.size
+	UiKit.glow(canvas, Vector2(s.x * 0.5, s.y * 0.38), s.x * 0.42, color, 0.03 if owned else 0.015)
+	var art = power_texture(String(entry.id))
+	var r: float = minf(s.x * 0.34, s.y * 0.27)
+	var at := Vector2(s.x * 0.5, s.y * 0.38)
+	if art != null:
+		canvas.draw_texture_rect(art, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1, 1, 1, 1.0 if owned else 0.55))
+	else:
+		power_icon(String(entry.id), at, color if owned else Color(color, 0.45), canvas)
+	var name := tr(String(entry.short))
+	var size: int = fit_font_size(name, s.x - 16.0, 17, 11)
+	var w: float = font_bold.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	canvas.draw_string(font_bold, Vector2((s.x - w) * 0.5, s.y * 0.74), name, HORIZONTAL_ALIGNMENT_LEFT, -1, size, WHITE if owned else Color(WHITE, 0.6))
+	var status := tr("SLOT %d") % (slot + 1) if slot >= 0 else (tr("TEU") if owned else tr("%d TIJOLOS") % entry.price)
+	var ink: Color = INK if slot >= 0 else (CYAN if owned else UiKit.SUN_INK)
+	var pw: float = font_bold.get_string_size(status, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 20.0
+	var pill := Rect2(Vector2((s.x - pw) * 0.5, s.y * 0.8), Vector2(pw, 22))
+	UiKit.flat(SUN if slot >= 0 else Color(UiKit.FIELD, 0.9), Color.TRANSPARENT, 11).draw(canvas.get_canvas_item(), pill)
+	canvas.draw_string(font_bold, pill.position + Vector2(10, 16), status, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, ink)
 
 func build_levels_menu() -> void:
 	# The arenas: a whole screen of its own (the 3D behind is switched off while it is open),
@@ -3865,8 +4003,14 @@ func layout() -> void:
 	shop_grid.columns = 3 if minf(size.x - 48, 640) >= 600 or not vertical else 2
 	if is_instance_valid(power_actions):
 		power_actions.columns = 2 if vertical else 4
+	if shop_scroll != null:
+		(shop_scroll.get_child(0) as GridContainer).columns = 3
 	# Leave room for the header, the demonstration, the description and the buttons.
-	shop_scroll.custom_minimum_size.y = clampf(size.y - (820 if vertical else 640), 170, 430)
+	shop_scroll.custom_minimum_size.y = 170
+	var tile_w: float = floorf((minf(size.x - 48, 680) - 44 - 20) / 3.0)
+	for card in power_cards:
+		card.custom_minimum_size = Vector2(tile_w, floorf(tile_w * 1.12))
+	layout_power_sheet()
 	powers_detail.custom_minimum_size.x = minf(size.x - 96, 600) - 162
 	power_demo.custom_minimum_size = Vector2(minf(size.x - 96, 600), 178 if vertical else 196)
 	powers_panel.size = powers_panel.get_combined_minimum_size().max(Vector2(minf(size.x - 48, 640) if vertical else 0.0, 0))
