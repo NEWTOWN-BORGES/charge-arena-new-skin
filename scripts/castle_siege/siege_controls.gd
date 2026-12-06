@@ -226,6 +226,10 @@ func _input(event: InputEvent) -> void:
 	if editing:
 		_edit_input(event)
 		return
+	# Ainda a carregar (o ecrã do carregamento por cima): os toques ainda não são da partida
+	# (um toque no SAIR, escondido por baixo, saía do modo).
+	if get_parent() != null and get_parent().get("loading") != null:
+		return
 	if player == null or (shop != null and shop.is_open):
 		return
 	if nexus_radar != null and _has_nexus_map():
@@ -694,7 +698,7 @@ static func save_layout(data: Dictionary) -> void:
 ## As opções do modo (por agora: o tiro automático).
 static func load_options() -> Dictionary:
 	var cfg := ConfigFile.new()
-	var out: Dictionary = {"auto_fire": false, "fire_ads": true, "map": "arena", "gemeo": false, "objetivo": "sobrecarga"}
+	var out: Dictionary = {"auto_fire": false, "fire_ads": true, "map": "arena", "gemeo": false, "objetivo": "sobrecarga", "nexus_minutes": 10}
 	if cfg.load(LAYOUT_PATH) == OK:
 		for key in out:
 			if cfg.has_section_key("opcoes", key):

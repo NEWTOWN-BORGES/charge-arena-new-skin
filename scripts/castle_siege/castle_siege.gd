@@ -139,8 +139,11 @@ func _ready() -> void:
 	# O "voltar" do Android regressa ao menu (não fecha o jogo); repõe-se ao sair do modo.
 	_quit_on_back = get_tree().quit_on_go_back
 	get_tree().quit_on_go_back = false
-	_set_landscape()
+	_prepare_device()
 	if intro:
+		# A escolha faz-se ao alto, como os menus (também ao voltar de uma partida com JOGAR
+		# OUTRA VEZ); o telemóvel só roda para deitado quando o carregamento começa.
+		_rotate_portrait()
 		# Primeiro escolhe-se o robô e as abilidades iniciais (e mudam-se os botões, se se quiser).
 		var pick := SiegePick.new()
 		add_child(pick)
@@ -155,6 +158,7 @@ func _ready() -> void:
 		if open_net != null:
 			use_net(open_net)
 		return
+	_rotate_landscape()
 	if training:
 		map_id = "treino"
 		team_size = 1
@@ -209,6 +213,7 @@ func _net_launch(config: Dictionary) -> void:
 		if who != "bot":
 			d["who"] = "TU" if d.local else ("P2" if who == "client" else "P1")
 		lineup.append(d)
+	_rotate_landscape()
 	loading = SiegeLoading.new()
 	loading.setup(lineup)
 	loading.objective = objective
@@ -278,6 +283,7 @@ func _start(skin: int, picks: Array) -> void:
 	map = MAPS.get(map_id, SiegeMap)
 	lineup = _make_lineup(skin, picks)
 	if intro:
+		_rotate_landscape()
 		loading = SiegeLoading.new()
 		loading.setup(lineup)
 		loading.nexus = map_id == "nexus"
@@ -755,14 +761,24 @@ static func is_weak_gpu(adapter: String) -> bool:
 			return true
 	return false
 
-func _set_landscape() -> void:
-	# Este modo joga-se com o telemóvel de lado (horizontal).
+## O telemóvel e a imagem 3D: os fracos com menos resolução (o _build e os mapas leem weak_device,
+## por isso corre logo no _ready, em todos os caminhos).
+func _prepare_device() -> void:
 	_scale_before = get_viewport().scaling_3d_scale
 	if OS.has_feature("mobile"):
-		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_LANDSCAPE)
 		weak_device = is_weak_gpu(RenderingServer.get_video_adapter_name()) or VideoSettings.is_budget_phone()
 		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 		get_viewport().scaling_3d_scale = 0.75 if weak_device else 0.9
+
+## Este modo joga-se com o telemóvel de lado (horizontal): roda quando o carregamento começa.
+func _rotate_landscape() -> void:
+	if OS.has_feature("mobile"):
+		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_LANDSCAPE)
+
+## A escolha (e o editor dos botões, de volta) ao alto, como os menus do jogo.
+static func _rotate_portrait() -> void:
+	if OS.has_feature("mobile"):
+		DisplayServer.screen_set_orientation(int(ProjectSettings.get_setting("display/window/handheld/orientation", DisplayServer.SCREEN_PORTRAIT)))
 
 ## O campo da arena original de que o mapa é gémeo (o chão da área dos castelos); na versão
 ## sombria, o do gémeo escuro.

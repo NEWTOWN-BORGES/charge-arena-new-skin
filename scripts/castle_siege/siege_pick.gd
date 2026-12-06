@@ -51,6 +51,18 @@ var ip_text := ""
 var _msg := ""
 var _msg_t := 0.0
 var _clock := 0.0
+# Ao alto (o telemóvel na vertical, como os menus do jogo): uma folha de 720 de largura que estica
+# com o telemóvel; três separadores (ROBÔ, ABILIDADES, MAPA E OBJETIVO), VOLTAR e JOGAR sempre em
+# baixo e as opções numa folha que sobe. Deitada fica a folha de 1280×720 de sempre.
+const TALL_W := 720.0
+const TALL_MIN := 1370.0
+const TALL_MAX := 1700.0
+const TABS := ["ROBÔ", "ABILIDADES", "MAPA E OBJETIVO"]
+var tab := 0                       # ao alto: o separador aberto
+var sheet_open := false            # ao alto: a folha das opções
+var _tall := false
+var _h := TALL_MIN
+var _styles: Dictionary = {}
 
 func _ready() -> void:
 	layer = 9
@@ -177,7 +189,7 @@ func _act(h: Dictionary) -> void:
 			_ui_sound("back_001")
 		"auto", "fire_ads", "twin", "free":
 			_ui_sound("toggle_001")
-		"robot", "slot", "ability", "map", "objective":
+		"robot", "slot", "ability", "map", "objective", "tab":
 			_ui_sound("select_001")
 		_:
 			_ui_sound("click_001")
@@ -199,13 +211,23 @@ func _act(h: Dictionary) -> void:
 			picks[slot] = id
 			slot = other
 		"edit":
+			sheet_open = false
+			# Os botões são os do jogo, que se joga deitado: edita-se deitado e volta-se ao alto.
+			_rotate(true)
 			editor = SiegeControls.new()
 			editor.editing = true
 			add_child(editor)
 			editor.edit_done.connect(func() -> void:
 				editor.queue_free()
 				editor = null
+				_rotate(false)
 				panel.queue_redraw())
+		"tab":
+			tab = int(h.arg)
+		"options":
+			sheet_open = true
+		"sheet_close":
+			sheet_open = false
 		"auto":
 			auto_fire = not auto_fire
 			SiegeControls.save_option("auto_fire", auto_fire)
@@ -253,6 +275,7 @@ func _net_act(h: Dictionary) -> void:
 			if net == null:
 				_hook_net(SiegeNet.ensure(get_tree()))
 			net_open = true
+			sheet_open = false
 			if not net.is_on():
 				net.search()
 			if ip_text == "" and net.my_ip.count(".") == 3:
@@ -290,10 +313,28 @@ func _process(dt: float) -> void:
 func _draw() -> void:
 	var s: Vector2 = panel.size
 	panel.draw_rect(Rect2(Vector2.ZERO, s), Color(0.035, 0.045, 0.09))
-	_k = minf(s.x / SHEET.x, s.y / SHEET.y)
-	_o = (s - SHEET * _k) * 0.5
+	_tall = s.y > s.x
+	if _tall:
+		# Ao alto: 720 de largura e a altura do telemóvel, entre o recorte da câmara e a barra de
+		# gestos (como o menu da sala de treino).
+		var inset: Vector2 = _insets(s)
+		var usable: float = maxf(s.y - inset.x - inset.y, 1.0)
+		_k = minf(s.x / TALL_W, usable / TALL_MIN)
+		_h = clampf(usable / _k, TALL_MIN, TALL_MAX)
+		_o = Vector2((s.x - TALL_W * _k) * 0.5, inset.x + (usable - _h * _k) * 0.5)
+	else:
+		_k = minf(s.x / SHEET.x, s.y / SHEET.y)
+		_o = (s - SHEET * _k) * 0.5
 	panel.draw_set_transform(_o, 0.0, Vector2(_k, _k))
 	_hits.clear()
+	if _tall:
+		_draw_tall()
+	else:
+		_draw_wide()
+	panel.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+## Deitada (tablets e janelas largas): a folha de 1280×720 de sempre.
+func _draw_wide() -> void:
 	_text(Vector2(36, 54), "CASTLE SIEGE", 34, Color.WHITE, _title)
 	_text(Vector2(300, 52), _mode_line(), 13, MUTED)
 	# Os robôs (6 colunas).
@@ -426,6 +467,314 @@ func _draw() -> void:
 		_hits.clear()
 		_draw_net()
 	panel.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+# ---------------------------------------------------------------- ao alto (720 de largura)
+
+func _draw_tall() -> void:
+	var h: float = _h
+	var shown_objective: String = String(net.room.get("objective", objective)) if _net_live() and net.is_client() else objective
+	var overload: bool = not free and shown_objective == "sobrecarga"
+	var timed_nexus: bool = map_id == "nexus" and shown_objective == "sobrecarga"
+	var minutes: int = int(net.room.get("minutes", 10)) if _net_live() and net.is_client() else nexus_minutes
+	# Em cima: o título, o modo e duas teclas redondas (a sala da rede e as opções).
+	_text(Vector2(28, 64), "CASTLE SIEGE", 36, Color.WHITE, _title)
+	_text(Vector2(30, 92), _mode_line(), 13, MUTED)
+	if _net_live():
+		_text(Vector2(30, 116), _net_line(), _map_text_size(_font, _net_line(), 12, 500.0), Color("4ade80") if net.connected else ACCENT)
+	_round_key(Vector2(590, 58), "net", BLUE)
+	_round_key(Vector2(666, 58), "options", Color(1, 1, 1, 0.85))
+	# Os três separadores.
+	for i in TABS.size():
+		var r := Rect2(Vector2(20 + i * 230, 136), Vector2(220, 60))
+		var on: bool = tab == i
+		_box(r, ACCENT if on else CARD, Color.TRANSPARENT if on else Color(1, 1, 1, 0.14), 16, 0 if on else 1)
+		var label: String = TABS[i]
+		_center(r.get_center() + Vector2(0, 7), label, _map_text_size(_title, label, 19, r.size.x - 16.0), UiKit.INK if on else MUTED, _title)
+		_hits.append({"rect": r, "id": "tab", "arg": i})
+	match tab:
+		0:
+			_tab_robot(overload)
+		1:
+			_tab_abilities(overload)
+		_:
+			_tab_map(shown_objective, timed_nexus, minutes)
+	# Em baixo, sempre: o resumo, VOLTAR e JOGAR (onde está o polegar).
+	var a0: String = String(SiegePowers.info(String(picks[0])).get("name", picks[0])).to_upper()
+	var a1: String = String(SiegePowers.info(String(picks[1])).get("name", picks[1])).to_upper()
+	var map_title := ""
+	for m in MAPS:
+		if String(m[0]) == map_id:
+			map_title = String(m[1]) + (" SOMBRIA" if twin else "")
+	var summary := "%s · %s + %s · %s · %s" % [String(Skins.CATALOG[skin].name), a0, a1, map_title, "SOBRECARGA" if shown_objective == "sobrecarga" else "CERCO"]
+	_text(Vector2(24, h - 160), summary, _map_text_size(_font, summary, 14, 672.0), MUTED)
+	_key(Rect2(Vector2(20, h - 140), Vector2(200, 88)), "VOLTAR", "back", Color(1, 1, 1, 0.85), 24)
+	var play_label := "JOGAR"
+	if _net_live() and net.connected:
+		play_label = ("À ESPERA DO P2" if net.is_host() else "À ESPERA DO P1") if bool(net.me.ready) else ("JOGAR" if net.is_host() else "PRONTO")
+	var play := Rect2(Vector2(236, h - 140), Vector2(464, 88))
+	UiKit.halo(panel, play, _clock, ACCENT, 18)
+	_key(play, play_label, "play", ACCENT, 34 if play_label.length() < 8 else 24, true)
+	if _msg_t > 0.0:
+		var a: float = clampf(_msg_t / 0.4, 0.0, 1.0)
+		var size: int = _map_text_size(_font, _msg, 17, 660.0)
+		var w: float = _font.get_string_size(_msg, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		_box(Rect2(Vector2(360 - w * 0.5 - 18, h - 232), Vector2(w + 36, 44)), Color(0.03, 0.04, 0.08, 0.94 * a), Color(ACCENT, 0.5 * a), 14, 1)
+		_center(Vector2(360, h - 203), _msg, size, Color(1, 1, 1, a))
+	if net_open and net != null:
+		_hits.clear()
+		_draw_net_tall()
+	elif sheet_open:
+		_hits.clear()
+		_draw_sheet()
+
+## ROBÔ: o escolhido em grande (a arma e a ultimate) e, por baixo, a grelha dos 24.
+func _tab_robot(overload: bool) -> void:
+	var entry: Dictionary = Skins.CATALOG[skin]
+	var hero := Rect2(Vector2(20, 214), Vector2(680, 300))
+	_box(hero, Color(0.07, 0.09, 0.155, 0.97), Color(BLUE, 0.4), 18, 2)
+	UiKit.glow(panel, Vector2(150, 370), 190.0, BLUE)
+	var tex: Texture2D = _portrait(skin)
+	if tex != null:
+		panel.draw_texture_rect(tex, Rect2(Vector2(28, 226), Vector2(256, 256)), false)
+	var robot_name := String(entry.name)
+	_text(Vector2(300, 266), robot_name, _map_text_size(_title, robot_name, 32, 384.0), Color.WHITE, _title)
+	_text(Vector2(302, 292), String(entry.get("weapon", "")), 15, MUTED)
+	var ult: String = SiegePowers.ultimate_for_skin(skin)
+	var info: Dictionary = SiegePowers.info(ult, overload)
+	var ur := Rect2(Vector2(296, 310), Vector2(390, 190))
+	_box(ur, CARD, Color(ACCENT, 0.35), 14, 1)
+	var icon: Texture2D = _icon(ult)
+	if icon != null:
+		panel.draw_texture_rect(icon, Rect2(ur.position + Vector2(12, 12), Vector2(56, 56)), false)
+	_text(ur.position + Vector2(80, 32), "ULTIMATE", 12, ACCENT)
+	var ult_name := String(info.get("name", ult)).to_upper()
+	_text(ur.position + Vector2(80, 58), ult_name, _map_text_size(_font, ult_name, 19, 296.0), Color.WHITE)
+	panel.draw_multiline_string(_font, ur.position + Vector2(12, 96), String(info.get("about", "")), HORIZONTAL_ALIGNMENT_LEFT, ur.size.x - 24, 13, 5, MUTED)
+	_text(Vector2(24, 550), "ESCOLHE O ROBÔ", 15, ACCENT)
+	var tile := 106.0
+	var gap: float = (680.0 - tile * 6.0) / 5.0
+	for i in Skins.CATALOG.size():
+		var r := Rect2(Vector2(20 + (i % 6) * (tile + gap), 562 + (i / 6) * (tile + gap)), Vector2(tile, tile))
+		var open: bool = skins.is_unlocked(i)
+		_box(r, Color(0.17, 0.21, 0.34) if i == skin else CARD, ACCENT if i == skin else Color(1, 1, 1, 0.1), 14, 3 if i == skin else 1)
+		var pic: Texture2D = _portrait(i)
+		if pic != null:
+			panel.draw_texture_rect(pic, r.grow(-5), false, Color(1, 1, 1) if open else Color(0.25, 0.27, 0.33))
+		if i == skin:
+			UiKit.check(panel, r.position + Vector2(r.size.x - 16, 16), ACCENT, 11.0)
+		if not open:
+			_lock(r.get_center())
+		elif _taken_by_other(i):
+			_box(r, Color(0.02, 0.03, 0.06, 0.62), RED_TAKEN, 14, 3)
+			_center(r.get_center() + Vector2(0, 8), _other_name(), 24, Color.WHITE, _title)
+		_hits.append({"rect": r, "id": "robot", "arg": i})
+
+## ABILIDADES: os dois lugares em grande, as cinco para escolher e a descrição da que se lê.
+func _tab_abilities(overload: bool) -> void:
+	_text(Vector2(24, 244), "ABILIDADES INICIAIS", 15, ACCENT)
+	_text(Vector2(24, 268), "Duas de graça, já no kit da partida. Toca num lugar e depois numa abilidade.", 13, MUTED)
+	for k in 2:
+		var sr := Rect2(Vector2(20 + k * 346, 286), Vector2(334, 120))
+		var on: bool = k == slot
+		_box(sr, Color(0.17, 0.21, 0.34) if on else CARD, ACCENT if on else Color(1, 1, 1, 0.16), 16, 3 if on else 1)
+		var ic: Texture2D = _icon(String(picks[k]))
+		if ic != null:
+			panel.draw_texture_rect(ic, Rect2(sr.position + Vector2(14, 16), Vector2(88, 88)), false)
+		_text(sr.position + Vector2(116, 48), "LUGAR %d" % (k + 1), 13, ACCENT if on else MUTED)
+		var pick_name := String(SiegePowers.info(String(picks[k])).get("name", picks[k])).to_upper()
+		_text(sr.position + Vector2(116, 82), pick_name, _map_text_size(_title, pick_name, 22, 204.0), Color.WHITE, _title)
+		_hits.append({"rect": sr, "id": "slot", "arg": k})
+	_text(Vector2(24, 446), "ESCOLHE", 15, ACCENT)
+	var list: Array = SiegePowers.INITIAL
+	var tile := 126.0
+	var gap: float = (680.0 - tile * list.size()) / maxf(list.size() - 1, 1)
+	for n in list.size():
+		var id: String = list[n]
+		var r := Rect2(Vector2(20 + n * (tile + gap), 458), Vector2(tile, tile))
+		var chosen: bool = picks.has(id)
+		_box(r, Color(0.17, 0.21, 0.34) if chosen else CARD, Color.WHITE if id == focus else Color(1, 1, 1, 0.12), 16, 2 if id == focus else 1)
+		var ic2: Texture2D = _icon(id)
+		if ic2 != null:
+			panel.draw_texture_rect(ic2, r.grow(-16), false)
+		if chosen:
+			var badge := r.position + Vector2(r.size.x - 18, 18)
+			panel.draw_circle(badge, 13.0, ACCENT)
+			_center(badge + Vector2(0, 6), str(picks.find(id) + 1), 16, UiKit.INK, _title)
+		_hits.append({"rect": r, "id": "ability", "arg": id})
+	var fi: Dictionary = SiegePowers.info(focus, overload)
+	_text(Vector2(24, 640), String(fi.get("name", focus)).to_upper(), 24, Color.WHITE, _title)
+	panel.draw_multiline_string(_font, Vector2(24, 672), String(fi.get("about", "")), HORIZONTAL_ALIGNMENT_LEFT, 672, 16, 8, MUTED)
+
+## MAPA E OBJETIVO: os sete mapas em duas colunas, o objetivo, a versão sombria e o tempo (NEXUS).
+func _tab_map(shown_objective: String, timed_nexus: bool, minutes: int) -> void:
+	_text(Vector2(24, 244), "MAPA", 15, ACCENT)
+	for k in MAPS.size():
+		var m: Array = MAPS[k]
+		var mr := Rect2(Vector2(20 + (k % 2) * 346, 256 + (k / 2) * 96), Vector2(334, 84))
+		var on: bool = map_id == String(m[0])
+		_box(mr, Color(0.17, 0.21, 0.34) if on else CARD, ACCENT if on else Color(1, 1, 1, 0.14), 14, 3 if on else 1)
+		var title: String = String(m[1])
+		var subtitle: String = String(m[3]) if twin and m.size() > 3 else String(m[2])
+		_text(mr.position + Vector2(18, 38), title, _map_text_size(_title, title, 24, 260.0), Color.WHITE if on else MUTED, _title)
+		_text(mr.position + Vector2(18, 64), subtitle, _map_text_size(_font, subtitle, 14, 290.0), Color("ffb86a") if twin else MUTED)
+		if on:
+			UiKit.check(panel, mr.position + Vector2(mr.size.x - 26, 26), ACCENT, 12.0)
+		_hits.append({"rect": mr, "id": "map", "arg": String(m[0])})
+	_text(Vector2(24, 668), "OBJETIVO", 15, ACCENT)
+	for k in 2:
+		var oid: String = ["sobrecarga", "cerco"][k]
+		var orr := Rect2(Vector2(20 + k * 346, 680), Vector2(334, 100))
+		var on_o: bool = shown_objective == oid
+		_box(orr, Color(0.17, 0.21, 0.34) if on_o else CARD, ACCENT if on_o else Color(1, 1, 1, 0.14), 14, 3 if on_o else 1)
+		_text(orr.position + Vector2(18, 42), ["SOBRECARGA", "CERCO"][k], 24, Color.WHITE if on_o else MUTED, _title)
+		_text(orr.position + Vector2(18, 72), ["leva a Carga ao núcleo · %d min" % (minutes if timed_nexus else 5), "parte o castelo todo · 10 min"][k], 14, ACCENT if on_o else MUTED)
+		if on_o:
+			UiKit.check(panel, orr.position + Vector2(orr.size.x - 26, 26), ACCENT, 12.0)
+		_hits.append({"rect": orr, "id": "objective", "arg": oid})
+	# O gémeo do mapa (outra hora e outro ambiente) e, no NEXUS com SOBRECARGA, o tempo.
+	var tr := Rect2(Vector2(20, 800), Vector2(334.0 if timed_nexus else 680.0, 96))
+	_box(tr, Color(0.27, 0.16, 0.24) if twin else CARD, Color("ffb86a") if twin else Color(1, 1, 1, 0.14), 14, 2 if twin else 1)
+	_text(tr.position + Vector2(18, 42), "VERSÃO SOMBRIA: SIM" if twin else "VERSÃO SOMBRIA: NÃO", 22, Color.WHITE if twin else MUTED, _title)
+	_text(tr.position + Vector2(18, 70), "outra hora, outro ambiente", 14, Color("ffb86a") if twin else MUTED)
+	_hits.append({"rect": tr, "id": "twin", "arg": null})
+	if timed_nexus:
+		_key(Rect2(Vector2(366, 800), Vector2(334, 96)), "TEMPO · %d MIN" % minutes, "duration", ACCENT, 24)
+
+## As opções numa folha que sobe de baixo; tocar fora fecha-a.
+func _draw_sheet() -> void:
+	var h: float = _h
+	panel.draw_rect(Rect2(Vector2(-TALL_W, -h), Vector2(TALL_W * 3.0, h * 3.0)), Color(0, 0, 0, 0.6))
+	var top: float = h - 560.0
+	_box(Rect2(Vector2(0, top), Vector2(TALL_W, 620)), Color(0.06, 0.08, 0.14, 0.99), Color(ACCENT, 0.5), 26, 2)
+	_text(Vector2(28, top + 58), "OPÇÕES", 30, Color.WHITE, _title)
+	var close_c := Vector2(662, top + 46)
+	panel.draw_circle(close_c, 28.0, CARD)
+	panel.draw_line(close_c + Vector2(-9, -9), close_c + Vector2(9, 9), Color.WHITE, 3.5, true)
+	panel.draw_line(close_c + Vector2(9, -9), close_c + Vector2(-9, 9), Color.WHITE, 3.5, true)
+	_hits.append({"rect": Rect2(close_c - Vector2(30, 30), Vector2(60, 60)), "id": "sheet_close", "arg": null})
+	var dim := Color(1, 1, 1, 0.3)
+	var rows := [
+		["EDITAR BOTÕES DO JOGO", "edit", Color(1, 1, 1, 0.85)],
+		["TIRO AUTO: %s" % ("SIM" if auto_fire else "NÃO"), "auto", Color("4ade80") if auto_fire else Color(1, 1, 1, 0.6)],
+		["MIRAR AO DISPARAR: %s" % ("SIM" if fire_ads else "NÃO"), "fire_ads", Color("4ade80") if fire_ads else Color(1, 1, 1, 0.6)],
+		["MODO LIVRE: ANDAR E VOAR NO MAPA", "free", Color(1, 1, 1, 0.85) if not _net_live() else dim],
+		["MODO ESPECTADOR: VER 3 CONTRA 3", "spectate", Color("c084fc") if not _net_live() else dim],
+	]
+	for i in rows.size():
+		_key(Rect2(Vector2(20, top + 92 + i * 88), Vector2(680, 76)), String(rows[i][0]), String(rows[i][1]), rows[i][2], 20)
+	_hits.append({"rect": Rect2(Vector2(-TALL_W, -h), Vector2(TALL_W * 3.0, h + top)), "id": "sheet_close", "arg": null})
+
+## A sala da rede ao alto: criar a sala (P1) ou entrar numa (P2), pelas salas encontradas ou pelo IP.
+func _draw_net_tall() -> void:
+	var h: float = _h
+	panel.draw_rect(Rect2(Vector2(-TALL_W, -h), Vector2(TALL_W * 3.0, h * 3.0)), Color(0, 0, 0, 0.6))
+	var box := Rect2(Vector2(16, 40), Vector2(688, h - 80))
+	_box(box, Color(0.05, 0.07, 0.13, 0.99), BLUE, 22, 3)
+	var x := 44.0
+	var y: float = box.position.y
+	_text(Vector2(x, y + 58), "PVP NA REDE LOCAL", 30, Color.WHITE, _title)
+	panel.draw_multiline_string(_font, Vector2(x, y + 88), "Os dois telemóveis na mesma rede Wi-Fi · tu e 2 bots (azul) contra o P2 e 2 bots (vermelho)", HORIZONTAL_ALIGNMENT_LEFT, 632, 14, 2, MUTED)
+	_key(Rect2(Vector2(x - 4, y + 138), Vector2(640, 80)), "SALA ABERTA ✓" if net.is_host() else "CRIAR SALA", "net_host", Color("4ade80") if net.is_host() else ACCENT, 28)
+	var lines: Array = ["Ficas o P1 (azul) e escolhes o mapa.", "O outro telemóvel carrega PVP NA REDE e entra na tua sala."]
+	if net.is_host():
+		lines = ["O teu IP: %s" % (net.my_ip if net.my_ip != "" else "sem rede Wi-Fi?"), "No outro telemóvel: PVP NA REDE e tocar na sala (ou escrever este IP)."]
+	for k in lines.size():
+		_text(Vector2(x, y + 256 + k * 26), String(lines[k]), _map_text_size(_font, String(lines[k]), 15, 632.0), Color.WHITE if net.is_host() and k == 0 else MUTED)
+	var bottom: float = box.end.y
+	if net.is_host():
+		_text(Vector2(x, y + 360), "PARA O P2 ENTRAR", 18, ACCENT)
+		_text(Vector2(x, y + 390), "No outro telemóvel: PVP NA REDE e tocar na sala.", 15, MUTED)
+		_text(Vector2(x, y + 416), "Se não aparecer, escreve lá este IP:", 15, MUTED)
+		_text(Vector2(x, y + 488), net.my_ip if net.my_ip != "" else "sem rede Wi-Fi", 52, Color.WHITE, _title)
+		var dots: String = ".".repeat(1 + int(_clock * 2.0) % 3)
+		_text(Vector2(x, y + 532), ("P2 ligado ✓" if net.connected else "À espera do P2" + dots), 20, Color("4ade80") if net.connected else ACCENT)
+	else:
+		_text(Vector2(x, y + 360), "ENTRAR NUMA SALA", 18, ACCENT)
+		var n := 0
+		for ip in net.rooms:
+			if n >= 3:
+				break
+			_key(Rect2(Vector2(x - 4, y + 376 + n * 70), Vector2(640, 60)), "%s · %s" % [ip, String(net.rooms[ip].get("map", "")).to_upper()], "net_room", BLUE, 20, false, ip)
+			n += 1
+		if n == 0:
+			_text(Vector2(x, y + 412), "À procura de salas nesta rede…", 15, MUTED)
+		var iy: float = y + 620
+		_text(Vector2(x, iy - 12), "OU ESCREVE O IP DO P1:", 14, MUTED)
+		var ipr := Rect2(Vector2(x - 4, iy), Vector2(470, 64))
+		_box(ipr, CARD, Color(1, 1, 1, 0.45), 14, 2)
+		_text(ipr.position + Vector2(16, 44), ip_text + ("|" if int(_clock * 2.0) % 2 == 0 else ""), 28, Color.WHITE)
+		_key(Rect2(Vector2(x + 478, iy), Vector2(162, 64)), "LIGAR", "net_join", ACCENT, 22)
+		var keys := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ".", "<"]
+		var kw: float = (640.0 - 5.0 * 10.0) / 6.0
+		for k in keys.size():
+			var kr := Rect2(Vector2(x - 4 + (k % 6) * (kw + 10.0), iy + 80 + (k / 6) * 76), Vector2(kw, 66))
+			_key(kr, "⌫" if keys[k] == "<" else String(keys[k]), "net_key", Color(1, 1, 1, 0.85), 26, false, keys[k])
+	_text(Vector2(x, bottom - 112), net.status, _map_text_size(_font, String(net.status), 16, 632.0), Color("4ade80") if net.connected else Color("ffcf4a"))
+	if net.is_host() or net.is_on():
+		_key(Rect2(Vector2(x - 4, bottom - 92), Vector2(312, 68)), "SAIR DA SALA", "net_leave", Color("ff5a5a"), 20)
+	_key(Rect2(Vector2(x + 324, bottom - 92), Vector2(316, 68)), "FECHAR", "net_close", Color(1, 1, 1, 0.85), 22)
+
+## Uma tecla de cantos redondos: com aro na cor (ou cheia, como o JOGAR, com o lábio por baixo).
+func _key(r: Rect2, label: String, id: String, color: Color, size: int = 20, filled: bool = false, arg = null) -> void:
+	if filled:
+		_box(Rect2(r.position + Vector2(0, 6), r.size), UiKit.SUN_LIP, Color.TRANSPARENT, 18, 0)
+		_box(r, color, Color.TRANSPARENT, 18, 0)
+	else:
+		_box(r, Color(0.08, 0.1, 0.18, 0.97), color, 18, 2)
+	var f: Font = _title if size > 19 else _font
+	var fit: int = _map_text_size(f, label, size, r.size.x - 20.0)
+	_center(r.get_center() + Vector2(0, fit * 0.36), label, fit, UiKit.INK if filled else color, f)
+	_hits.append({"rect": r, "id": id, "arg": arg})
+
+## As duas teclas redondas do topo: a sala da rede (o Wi-Fi, com uma luz quando está aberta) e as opções.
+func _round_key(c: Vector2, id: String, color: Color) -> void:
+	panel.draw_circle(c, 32.0, Color(0.08, 0.1, 0.18, 0.97))
+	panel.draw_arc(c, 31.0, 0.0, TAU, 40, color, 2.5, true)
+	if id == "net":
+		for i in 3:
+			panel.draw_arc(c + Vector2(0, 10), 7.0 + i * 7.0, -PI * 0.78, -PI * 0.22, 14, color, 3.0, true)
+		panel.draw_circle(c + Vector2(0, 10), 3.5, color)
+		if _net_live():
+			panel.draw_circle(c + Vector2(22, -22), 7.0, Color("4ade80") if net.connected else ACCENT)
+	else:
+		for i in 8:
+			var d := Vector2(cos(TAU * i / 8.0), sin(TAU * i / 8.0))
+			panel.draw_line(c + d * 9.0, c + d * 17.0, color, 6.0, true)
+		panel.draw_circle(c, 11.0, color)
+		panel.draw_circle(c, 5.0, Color(0.08, 0.1, 0.18))
+	_hits.append({"rect": Rect2(c - Vector2(32, 32), Vector2(64, 64)), "id": id, "arg": null})
+
+## Uma caixa de cantos redondos (StyleBoxFlat), com aro opcional (feitas uma vez cada).
+func _box(r: Rect2, fill: Color, rim: Color, radius: int, width: int) -> void:
+	var key := "%s|%s|%d|%d" % [fill, rim, radius, width]
+	var s: StyleBoxFlat = _styles.get(key)
+	if s == null:
+		s = StyleBoxFlat.new()
+		s.bg_color = fill
+		s.set_corner_radius_all(radius)
+		s.corner_detail = 8
+		s.anti_aliasing = true
+		if width > 0 and rim.a > 0.0:
+			s.border_color = rim
+			s.set_border_width_all(width)
+		_styles[key] = s
+	s.draw(panel.get_canvas_item(), r)
+
+## O recorte da câmara e a barra de gestos (em unidades do ecrã): x = em cima, y = em baixo.
+func _insets(s: Vector2) -> Vector2:
+	if not OS.has_feature("mobile"):
+		return Vector2.ZERO
+	var screen: Vector2i = DisplayServer.window_get_size()
+	var safe: Rect2i = DisplayServer.get_display_safe_area()
+	if screen.y <= 0 or safe.size.y <= 0:
+		return Vector2.ZERO
+	return Vector2(maxf(0, safe.position.y), maxf(0, screen.y - safe.end.y)) * (s.y / screen.y)
+
+## O telemóvel deitado (para editar os botões do jogo) ou de volta ao alto.
+static func _rotate(landscape: bool) -> void:
+	if not OS.has_feature("mobile"):
+		return
+	DisplayServer.screen_set_orientation(DisplayServer.SCREEN_LANDSCAPE if landscape else int(ProjectSettings.get_setting("display/window/handheld/orientation", DisplayServer.SCREEN_PORTRAIT)))
 
 static func _map_card(index: int) -> Rect2:
 	var pitch := 624.0 / MAPS.size()
