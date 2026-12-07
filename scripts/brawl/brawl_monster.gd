@@ -109,6 +109,13 @@ const AWAKE_RANGE := 30.0
 var asleep := false
 var _wake_check := 0.0
 var _hidden_t := 0.0
+# Os ERRANTES: andam pelo mapa todo (pelas trilhas), sem covil; atacam quem passa perto e dão moedas.
+# A trela conta a partir de onde a luta começou; destruídos, renascem noutro sítio, longe dos robôs.
+const ROAM_NOTICE := 6.0
+var roamer := false
+var respawn_time := -1.0            # (> 0: renasce passado este tempo, em vez do do tipo)
+var _roam_to := Vector3.INF
+var _roam_t := 0.0
 var _tele: MeshInstance3D           # o aviso no chão (anel, cone ou linha) antes de um golpe grande
 var _shape: CollisionShape3D
 
@@ -188,6 +195,8 @@ func take_damage(amount: float, from: Vector3 = Vector3.INF, attacker = null) ->
 		return
 	health = maxf(health - amount, 0.0)
 	if attacker != null and is_instance_valid(attacker) and attacker != self and attacker.get("kit") != null:
+		if roamer and state != CHASE:
+			home = global_position          # a trela conta de onde a luta começou
 		if target == null or not is_instance_valid(target) or not bool(target.alive):
 			target = attacker
 		state = CHASE
@@ -228,7 +237,7 @@ func _hide(hidden: bool) -> void:
 func _die(killer) -> void:
 	alive = false
 	state = DEAD
-	respawn_left = float(info.respawn)
+	respawn_left = respawn_time if respawn_time > 0.0 else float(info.respawn)
 	_windup = 0.0
 	_breath = 0.0
 	_charge_left = 0.0
@@ -251,7 +260,8 @@ const NOTICE := 3.5
 func _intruder():
 	if game == null:
 		return null
-	var lair: float = maxf(leash - 1.5, 2.0) if boss else LAIR_RADIUS
+	var lair: float = maxf(leash - 1.5, 2.0) if boss else (0.0 if roamer else LAIR_RADIUS)
+	var notice: float = ROAM_NOTICE if roamer else NOTICE
 	var best = null
 	var best_d := INF
 	for r in game.robots:
@@ -259,10 +269,19 @@ func _intruder():
 			continue
 		var d_me: float = global_position.distance_to(r.global_position)
 		var d_home: float = Vector2(r.global_position.x - home.x, r.global_position.z - home.z).length()
-		if (d_home <= lair or d_me <= NOTICE) and d_me < best_d:
+		if (d_home <= lair or d_me <= notice) and d_me < best_d:
 			best_d = d_me
 			best = r
 	return best
+
+## O ERRANTE a passear: um ponto das trilhas por perto; muda quando lá chega (ou ao fim de 14 s).
+func _roam_goal(dt: float) -> Vector3:
+	_roam_t += dt
+	var flat := Vector2(_roam_to.x - global_position.x, _roam_to.z - global_position.z)
+	if not _roam_to.is_finite() or flat.length() < 1.5 or _roam_t > 14.0:
+		_roam_t = 0.0
+		_roam_to = game.mobs.roam_point(global_position) if game.get("mobs") != null else home
+	return _roam_to
 
 ## Algum robô vivo a menos de `reach` metros?
 func _robot_near(reach: float) -> bool:
@@ -283,6 +302,8 @@ func _physics_process(dt: float) -> void:
 		if state == DEAD:
 			respawn_left -= dt
 			if respawn_left <= 0.0:
+				if roamer and game.get("mobs") != null:
+					home = game.mobs.roam_spawn()
 				appear()
 		return
 	if state == IDLE:
@@ -294,6 +315,8 @@ func _physics_process(dt: float) -> void:
 				# Atacam quem passa perto: quem entra no covil (ou no fosso) é perseguido.
 				var intruder = _intruder()
 				if intruder != null:
+					if roamer:
+						home = global_position      # a trela conta daqui
 					target = intruder
 					state = CHASE
 					_hidden_t = 0.0
@@ -307,7 +330,10 @@ func _physics_process(dt: float) -> void:
 	var speed: float = float(info.speed)
 	match state:
 		IDLE:
-			if not patrol.is_empty():
+			if roamer:
+				goal = _roam_goal(dt)
+				speed *= 0.45
+			elif not patrol.is_empty():
 				goal = patrol[_patrol_i]
 				if Vector2(goal.x - global_position.x, goal.z - global_position.z).length() < 0.9:
 					_patrol_i = (_patrol_i + 1) % patrol.size()

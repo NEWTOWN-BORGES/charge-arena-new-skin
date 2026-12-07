@@ -15,6 +15,12 @@ extends Node
 const Monster = preload("res://scripts/brawl/brawl_monster.gd")
 const SiegePowers = preload("res://scripts/castle_siege/siege_powers.gd")
 
+## Os ERRANTES: robôs de lata mais pequenos que andam pelo mapa todo (não ficas à espera dos covis);
+## atacam quem passa perto e dão moedas. Destruídos, renascem passado ROAM_RESPAWN, longe dos robôs.
+const ROAMERS := ["lata", "mola", "parafuso", "pistao", "lata", "mola", "parafuso", "pistao"]
+const ROAM_RESPAWN := 30.0
+const ROAM_SIZE := 0.85
+
 ## Quando cada barão aparece (segundos de partida).
 const BOSS_AT := {"arauto": 45.0, "dragao": 80.0, "tita": 115.0}
 const BUFFS := {"tita": ["titan", 60.0], "dragao": ["dragon", 45.0], "arauto": ["herald", 45.0]}
@@ -51,6 +57,13 @@ func setup(p_game, layout: Dictionary) -> void:
 			var mine: Array = ring.duplicate()
 			mine.reverse()
 			_add(kind, at + off, mine, 0.9)
+	for kind in ROAMERS:
+		var r = _add(String(kind), roam_spawn(), [], ROAM_SIZE)
+		r.roamer = true
+		r.leash = 14.0
+		r.reward_k = 0.7
+		r.respawn_time = ROAM_RESPAWN
+		r.display_name = "%s ERRANTE" % r.display_name
 	for o in layout.get("objectives", []):
 		var m = _add(String(o.id), Vector3(float(o.at[0]), 0.1, float(o.at[1])), [], 1.0)
 		m.leash = float(o.radius) + 2.0
@@ -73,6 +86,41 @@ func _process(dt: float) -> void:
 		if m.state == Monster.WAIT and _clock >= float(BOSS_AT.get(id, 60.0)):
 			m.appear()
 			_announce("%s APARECEU %s!" % [m.display_name, WHERE.get(id, "")])
+
+## Onde nasce um ERRANTE: um ponto das trilhas longe de todos os robôs (mais de 22 m) e dos covis.
+func roam_spawn() -> Vector3:
+	var pts: Array = game.trail_points
+	if pts.is_empty():
+		return Vector3(0, 0.1, 0)
+	var best: Vector3 = pts[randi() % pts.size()]
+	var best_d := -1.0
+	for n in 24:
+		var p: Vector3 = pts[randi() % pts.size()]
+		var d := INF
+		for r in game.robots:
+			if is_instance_valid(r) and bool(r.alive):
+				d = minf(d, p.distance_to(r.global_position))
+		for m in list:
+			if not bool(m.get("roamer")) and not m.boss:
+				d = minf(d, p.distance_to(m.home) * 2.5)
+		if d >= 22.0:
+			return p + Vector3(0, 0.1, 0)
+		if d > best_d:
+			best_d = d
+			best = p
+	return best + Vector3(0, 0.1, 0)
+
+## Para onde passeia um ERRANTE: um ponto das trilhas entre 8 e 28 m de `from`.
+func roam_point(from: Vector3) -> Vector3:
+	var pts: Array = game.trail_points
+	if pts.is_empty():
+		return from
+	for n in 16:
+		var p: Vector3 = pts[randi() % pts.size()]
+		var d: float = p.distance_to(from)
+		if d >= 8.0 and d <= 28.0:
+			return p
+	return pts[randi() % pts.size()]
 
 ## Para os bots: o monstro vivo mais perto (os barões só se `bosses_too`).
 func nearest(from: Vector3, reach: float, bosses_too: bool):

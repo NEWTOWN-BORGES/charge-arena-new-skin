@@ -44,7 +44,7 @@ func run() -> void:
 		b.active = false
 	var me = game.player
 	me.shield = 999.0
-	var small: Array = game.monsters.filter(func(m): return not m.boss)
+	var small: Array = game.monsters.filter(func(m): return not m.boss and not m.roamer)
 	var kinds := {}
 	for m in small:
 		kinds[m.kind] = true

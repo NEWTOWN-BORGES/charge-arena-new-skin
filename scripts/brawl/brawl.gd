@@ -14,6 +14,7 @@ const BrawlControls = preload("res://scripts/brawl/brawl_controls.gd")
 const BrawlScore = preload("res://scripts/brawl/brawl_score.gd")
 const BrawlCamera = preload("res://scripts/brawl/brawl_camera.gd")
 const BrawlMonsters = preload("res://scripts/brawl/brawl_monsters.gd")
+const BrawlHealth = preload("res://scripts/brawl/brawl_health.gd")
 
 const ROBOTS := 10
 const BRAWL_TIME := 300.0
@@ -31,6 +32,7 @@ var board                           # o pódio (BrawlScore)
 var top_cam                         # a câmara de cima (BrawlCamera)
 var mobs                            # os monstros dos covis e os barões (BrawlMonsters)
 var monsters: Array = []            # (o combate junta-os aos alvos: explosões e abilidades)
+var heal_spots                      # os PONTOS DE VIDA espalhados pelo mapa (BrawlHealth)
 
 func _ready() -> void:
 	_quit_on_back = get_tree().quit_on_go_back
@@ -191,6 +193,10 @@ func _build() -> void:
 	add_child(mobs)
 	mobs.setup(self, BrawlMap.layout())
 	monsters = mobs.list
+	# Os PONTOS DE VIDA: caixas de reparação espalhadas pelo mapa.
+	heal_spots = BrawlHealth.new()
+	add_child(heal_spots)
+	heal_spots.setup(self)
 	var steps := SiegeSteps.new()
 	steps.name = "Passos"
 	add_child(steps)

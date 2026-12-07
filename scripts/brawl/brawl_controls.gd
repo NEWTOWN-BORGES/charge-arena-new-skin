@@ -527,6 +527,21 @@ func _overheads(s: Vector2, font: Font) -> void:
 		var label: String = "TU" if mine and not spectator else _name_of(r)
 		_center(p + Vector2(1.5, -4.5) * _k, label, int(13 * _k), Color(0, 0, 0, 0.75), font)
 		_center(p + Vector2(0, -6.0) * _k, label, int(13 * _k), Color.WHITE, font)
+	# Os PONTOS DE VIDA prontos: um "+" verde por cima de cada caixa (vê-se mesmo entre os arbustos).
+	if game.get("heal_spots") != null:
+		for spot in game.heal_spots.spots:
+			if not bool(spot.ready):
+				continue
+			var top3: Vector3 = (spot.pos as Vector3) + Vector3(0, 2.3, 0)
+			if cam.is_position_behind(top3):
+				continue
+			var hp_at: Vector2 = cam.unproject_position(top3)
+			if hp_at.x < -30.0 or hp_at.y < -30.0 or hp_at.x > s.x + 30.0 or hp_at.y > s.y + 30.0:
+				continue
+			panel.draw_circle(hp_at, 15.0 * _k, Color(0, 0, 0, 0.55))
+			panel.draw_circle(hp_at, 12.0 * _k, Color("22c55e"))
+			panel.draw_rect(Rect2(hp_at - Vector2(7, 2.2) * _k, Vector2(14, 4.4) * _k), Color.WHITE)
+			panel.draw_rect(Rect2(hp_at - Vector2(2.2, 7) * _k, Vector2(4.4, 14) * _k), Color.WHITE)
 	# Os monstros: a vida a laranja (os barões com o nome por cima).
 	for m in game.monsters:
 		if not is_instance_valid(m) or not bool(m.alive) or not m.visible:

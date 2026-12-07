@@ -87,6 +87,11 @@ func _pick_aim() -> void:
 
 func _goal_point() -> Vector3:
 	var feet: Vector3 = player.global_position
+	# Com pouca vida (sem luta, ou a fugir): vai ao ponto de vida pronto mais perto.
+	if (target == null or _fleeing) and float(player.health) < float(player.max_health()) * 0.45 and view.get("heal_spots") != null:
+		var spot = view.heal_spots.nearest_ready(feet, 40.0)
+		if spot != null:
+			return spot
 	if target != null and is_instance_valid(target):
 		if _fleeing:
 			var away: Vector3 = (feet - target.global_position)
