@@ -69,6 +69,10 @@ var _jobs: Array = []
 var _rng := RandomNumberGenerator.new()
 var _anchors := {}                # GANCHO: a âncora que se está a formar para a PILHAGEM, por robô
 
+## Sem castelos por perto (a SOBRECARGA, o MATA-MATA): as abilidades usam as suas versões de campo aberto.
+func _open_field() -> bool:
+	return view != null and (view.get("overload") != null or view.get("no_castles") == true)
+
 func setup(p_view, p_combat) -> void:
 	view = p_view
 	combat = p_combat
@@ -508,7 +512,7 @@ func _thunder(c, t: Dictionary) -> void:
 func _thunder_strike(c, zone: Vector3, radius: float) -> void:
 	var enemy = combat.enemy_castle(int(c.team))
 	var spot: Vector3 = zone + _in_circle(radius)
-	if view.get("overload") != null:
+	if _open_field():
 		for foe in combat.enemy_robots(int(c.team)):
 			if not combat.protected(foe) and zone.distance_to(foe.global_position) <= radius:
 				spot = foe.global_position
@@ -534,7 +538,7 @@ func _singularity(c) -> void:
 		_later(0.6 * k, func() -> void: _wave(c, at, k))
 
 func _wave(c, at: Vector3, k: int) -> void:
-	var reach: float = 18.0 if view.get("overload") != null else WAVE_REACH
+	var reach: float = 18.0 if _open_field() else WAVE_REACH
 	gfx.siege_wave(at, k, WAVE_TIME, reach)
 	audio.play("void_wave", -4.0 if k == 2 else -8.0)
 	# A frente passa a cada distância d em WAVE_TIME·(1 − d/alcance).
@@ -558,7 +562,7 @@ func _wave_hit(c, r, at: Vector3) -> void:
 	if r.has_method("push"):
 		r.push(pull.normalized() * 9.0 + Vector3.UP * 3.0)
 	if r.has_method("stun"):
-		r.stun(0.6 if view.get("overload") != null else 2.0)
+		r.stun(0.6 if _open_field() else 2.0)
 
 ## A onda final rebenta contra a fachada do castelo inimigo: 1 nível a cada tijolo da frente.
 func _facade_burst(c) -> void:
@@ -624,7 +628,7 @@ func sentry_zone(c) -> Vector3:
 	return Vector3(front.x + out.x * 20.0, 0.0, 0.0)
 
 func _place_sentry(c, spot: Vector3, id: int = -1) -> void:
-	if view.get("overload") != null:
+	if _open_field():
 		for box: AABB in view.footprints.values():
 			if box.has_point(spot):
 				return
@@ -728,7 +732,7 @@ func _sentry_target(s: Dictionary, muzzle: Vector3):
 			if seen.robot == r:
 				best = chest
 				best_d = d
-	if best != null or view.get("overload") != null:
+	if best != null or _open_field():
 		return best
 	var field = s.target_field
 	if field == null or s.target < 0 or not field.is_alive(int(s.target)) or float(s.retarget) <= 0.0:
@@ -763,7 +767,7 @@ func _sentry_target(s: Dictionary, muzzle: Vector3):
 func _bloom(c) -> void:
 	if view.tactical_cover != null:
 		view.tactical_cover.restore_near(c.global_position, 18.0)
-	if view.get("overload") != null:
+	if _open_field():
 		var allies: Array = []
 		for r in combat.robots:
 			if r.alive and r.team == c.team and r.global_position.distance_to(c.global_position) <= 10.0:
@@ -793,7 +797,7 @@ func _plunder(c, t: Dictionary) -> void:
 		shot = AnchorShot.new()
 		shot.start(self, c.robot, 0.3)
 	var index: int = int(t.get("plunder_target", -1))
-	if view.get("overload") != null and index >= 0 and index < combat.robots.size():
+	if _open_field() and index >= 0 and index < combat.robots.size():
 		var victim = combat.robots[index]
 		var point: Vector3 = victim.global_position + Vector3.UP
 		if is_instance_valid(shot):
@@ -1092,7 +1096,7 @@ func _hook(c, t: Dictionary) -> bool:
 		var pull: float = clampf(maxf(flat.length() - 2.6, 0.0) / HOOK_PULL_SPEED + 0.65, 0.6, 2.3)
 		foe.stun(pull + 0.6)
 		foe.pull_to(stop, pull, true)
-		if view != null and view.get("overload") != null:
+		if view != null and _open_field():
 			view.overload.hooked(foe, c)   # SOBRECARGA: se ele levava a Carga, fica para quem lançou o gancho
 		var grab := {"t": 0.0, "end": pull}
 		grab["step"] = func(_j: Dictionary, _dt: float) -> void:
@@ -1120,7 +1124,7 @@ func _hook(c, t: Dictionary) -> bool:
 
 ## JATO: dois segundos e meio a subir, com chamas por baixo.
 func _jet(c) -> void:
-	var duration := 1.0 if view.get("overload") != null else JET_TIME
+	var duration := 1.0 if _open_field() else JET_TIME
 	c.jet(duration)
 	var job := {"t": 0.0, "end": duration}
 	job["step"] = func(_j: Dictionary, _dt: float) -> void:
@@ -1244,7 +1248,7 @@ func _pads_step(dt: float) -> void:
 func _plating(c) -> void:
 	if view.get("map_id") == "nexus" and view.tactical_cover != null:
 		view.tactical_cover.reinforce_near(c.global_position, 18.0, int(c.team))
-	if view.get("overload") != null:
+	if _open_field():
 		var allies: Array = []
 		for r in combat.robots:
 			if r.alive and r.team == c.team and r.global_position.distance_to(c.global_position) <= 10.0:

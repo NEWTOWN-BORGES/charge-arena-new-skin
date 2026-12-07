@@ -1874,6 +1874,8 @@ func play_chosen_mode() -> void:
 	match lobby.mode_id:
 		"castle_siege":
 			get_tree().change_scene_to_file("res://scenes/castle_siege/castle_siege.tscn")
+		"matamata":
+			get_tree().change_scene_to_file("res://scenes/brawl/brawl.tscn")
 		"quick":
 			open_map_picker()
 		"bosses":

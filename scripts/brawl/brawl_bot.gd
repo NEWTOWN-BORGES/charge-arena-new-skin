@@ -1,0 +1,100 @@
+extends "res://scripts/castle_siege/siege_bot.gd"
+## Um bot do MATA-MATA (todos contra todos, sem castelos): caça o inimigo mais perto que vê, foge
+## quando tem pouca vida e está a perder, e sem ninguém à vista vagueia pelas trilhas do ferro-velho.
+## O andar pela navmesh, o virar, a visão, o salto, as abilidades e a loja são os do siege_bot.
+
+## As abilidades que funcionam sem castelos (as outras não se compram neste modo).
+const OPEN_FIELD := ["blast", "air", "rapid", "ghost", "pierce", "ricochet", "magnet", "laser", "walls", "sniper",
+	"cluster", "mortar", "gancho", "jato", "ariete", "bolha", "trampolim"]
+
+var _wander := Vector3.INF
+var _wander_until := 0.0
+var _fleeing := false
+
+func setup(p_player, p_view, p_route: int, p_wants: Array) -> void:
+	super.setup(p_player, p_view, p_route, p_wants.filter(func(id): return OPEN_FIELD.has(String(id))))
+
+func _decide() -> void:
+	var foe = _spot_enemy()
+	if foe != null:
+		target = foe
+		_lost = 0.0
+	elif target != null:
+		_lost += THINK
+		if _lost > 1.4 or not is_instance_valid(target) or not bool(target.alive):
+			target = null
+	objective = ADVANCE
+	state = FIGHT if target != null else ADVANCE
+	_fleeing = target != null and float(player.health) < float(player.max_health()) * 0.3 and float(target.health) > float(player.health) * 1.2
+	_pick_aim()
+	_powers()
+	_shop()
+	var kit = player.kit
+	if kit != null and not (kit.card_offer as Array).is_empty():
+		kit.pick_card(String(kit.card_offer[_rng.randi() % (kit.card_offer as Array).size()]))
+
+## O inimigo mais perto que se vê (os que estão escondidos num arbusto não contam).
+func _spot_enemy():
+	var eye: Vector3 = player.eye()
+	var best = null
+	var best_d: float = SIGHT
+	for r in view.combat.robots:
+		if not is_instance_valid(r) or r == player or not bool(r.alive) or int(r.team) == int(player.team) or view.combat.protected(r):
+			continue
+		if view.hidden_from(player, r):
+			continue
+		var chest: Vector3 = r.global_position + Vector3(0, 1.1, 0)
+		var d: float = eye.distance_to(chest) - (6.0 if r == target else 0.0)
+		if d < best_d:
+			var seen: Dictionary = view.combat.trace(player, eye, (chest - eye).normalized(), eye.distance_to(chest) + 0.5)
+			if seen.robot == r:
+				best = r
+				best_d = d
+	return best
+
+func _pick_aim() -> void:
+	_aim = null
+	_clear = false
+	if target != null and is_instance_valid(target):
+		var eye: Vector3 = player.eye()
+		var chest: Vector3 = target.global_position + Vector3(0, 1.05, 0)
+		_aim = chest
+		_clear = _lost <= 0.0
+		_aim_tol = clampf(atan2(0.45, eye.distance_to(chest)), 0.012, 0.25)
+
+func _goal_point() -> Vector3:
+	var feet: Vector3 = player.global_position
+	if target != null and is_instance_valid(target):
+		if _fleeing:
+			var away: Vector3 = (feet - target.global_position)
+			away.y = 0.0
+			var half: Vector2 = view.map.HALF - Vector2(4, 4)
+			var p: Vector3 = feet + away.normalized() * 12.0
+			return Vector3(clampf(p.x, -half.x, half.x), 0.0, clampf(p.z, -half.y, half.y))
+		return target.global_position
+	if not _wander.is_finite() or feet.distance_to(_wander) < 3.0 or _t > _wander_until:
+		var pts: Array = view.trail_points
+		if not pts.is_empty():
+			_wander = pts[_rng.randi() % pts.size()]
+		_wander_until = _t + 12.0
+	return _wander if _wander.is_finite() else feet
+
+func _worth(id: String, shot: bool, dist: float) -> bool:
+	match id:
+		"rapid", "ghost", "pierce", "ricochet", "magnet", "laser", "sniper":
+			return shot
+		"walls", "bolha":
+			return state == FIGHT and float(player.health) < float(player.max_health()) * 0.6
+		"jato", "trampolim", "air":
+			return _fleeing or (target != null and dist > 14.0 and dist < 26.0)
+		"ariete", "gancho":
+			return shot and dist <= 13.0
+	return shot and dist <= float(SiegePowers.cast(id).get("range", 30.0))
+
+func _ult_worth(id: String, shot: bool, dist: float) -> bool:
+	match id:
+		"bloom", "plating", "plunder":
+			return false
+		"singularity", "sentries", "surge":
+			return state == FIGHT
+	return shot and dist <= float(SiegePowers.cast(id).get("range", 50.0))

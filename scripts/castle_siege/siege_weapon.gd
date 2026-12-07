@@ -148,7 +148,7 @@ func _update_target() -> void:
 ## O magnetismo: com o alvo debaixo da mira e a jogar (a disparar, a andar ou em tiro
 ## automático), a vista acompanha-o um pouco.
 func _magnetism(dt: float) -> void:
-	if target.is_empty() or not bool(player.alive):
+	if target.is_empty() or not bool(player.alive) or player.get("top_down") == true:
 		return
 	var busy: bool = bool(player.intent.fire_held) or player.intent.move.length() > 0.2 or auto_fire
 	if not busy:

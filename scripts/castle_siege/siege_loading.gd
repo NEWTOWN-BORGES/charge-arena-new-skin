@@ -12,7 +12,12 @@ const Config = preload("res://scripts/castle_siege/siege_config.gd")
 signal finished
 
 const SHEET := Vector2(1280, 720)
+const FFA_TIPS := ["Todos contra todos: ganha quem tiver mais abates ao fim de 5 minutos.",
+	"Arrasta o joystick da direita para apontar e larga para disparar; um toque rápido dispara ao mais perto.",
+	"Quem é destruído renasce no nascimento mais longe dos inimigos."]
+var ffa := false                   # o MATA-MATA: os dez numa fila, sem VS
 const BACKDROP := "res://art/ui/treino/sala_siege.jpg"   # o Castle Siege, em fundo
+const BACKDROP_FFA := "res://art/ui/treino/sala_matamata.jpg"   # o MATA-MATA, em fundo
 var _base_o := Vector2.ZERO        # a folha no ecrã (para desenhar rodado por cima dela)
 var _base_k := 1.0
 const MUTED := Color(0.62, 0.68, 0.8)
@@ -56,6 +61,8 @@ func _ready() -> void:
 	var tips: Array = OVERLOAD_TIPS if objective == "sobrecarga" else TIPS
 	if nexus and objective == "sobrecarga":
 		tips = NEXUS_TIPS
+	if ffa:
+		tips = FFA_TIPS
 	_tip = tips[randi() % tips.size()]
 	panel = Control.new()
 	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -97,6 +104,13 @@ static func card_rect(side: int, i: int, n: int, slide: float = 1.0) -> Rect2:
 	var x0: float = (600.0 - total) if side == 0 else 680.0
 	return Rect2(Vector2(x0 + i * (w + gap), 110.0 + (1.0 - slide) * 30.0), Vector2(w, 430))
 
+## O cartão `i` de `n` numa fila só (o MATA-MATA: todos contra todos).
+static func ffa_rect(i: int, n: int, slide: float = 1.0) -> Rect2:
+	var gap := 10.0
+	var w: float = minf(150.0, (1200.0 - (n - 1) * gap) / maxf(n, 1))
+	var total: float = n * w + (n - 1) * gap
+	return Rect2(Vector2((1280.0 - total) * 0.5 + i * (w + gap), 110.0 + (1.0 - slide) * 30.0), Vector2(w, 300))
+
 func _draw() -> void:
 	var s: Vector2 = panel.size
 	var a: float = 1.0 - clampf(_fade / 0.45, 0.0, 1.0) if _fade >= 0.0 else 1.0
@@ -107,7 +121,7 @@ func _draw() -> void:
 		_draw_turn(s, a)
 		return
 	# Em fundo, o Castle Siege (escurecido, com um zoom lento), para as cartas e as letras se lerem.
-	var bg: Texture2D = _load(BACKDROP)
+	var bg: Texture2D = _load(BACKDROP_FFA if ffa else BACKDROP)
 	if bg != null:
 		UiKit.cover(panel, bg, Rect2(Vector2.ZERO, s), 0.6, Color(0.4, 0.44, 0.56, a), 1.0 + minf(_shown, 12.0) * 0.012)
 		panel.draw_rect(Rect2(Vector2.ZERO, s), Color(0.02, 0.03, 0.07, 0.4 * a))
@@ -115,16 +129,21 @@ func _draw() -> void:
 	_base_o = (s - SHEET * k) * 0.5
 	_base_k = k
 	panel.draw_set_transform(_base_o, 0.0, Vector2(k, k))
-	_center(Vector2(640, 60), "CASTLE SIEGE", 34, Color(1, 1, 1, a), _title)
+	_center(Vector2(640, 60), "MATA-MATA" if ffa else "CASTLE SIEGE", 34, Color(1, 1, 1, a), _title)
+	if ffa:
+		for i in lineup.size():
+			var slide_f: float = clampf((_shown - 0.05 * i) / 0.35, 0.0, 1.0)
+			_card(ffa_rect(i, lineup.size(), slide_f), lineup[i], a * slide_f)
 	var blue: Array = lineup.filter(func(e): return int(e.team) == Config.TEAM_BLUE)
 	var red: Array = lineup.filter(func(e): return int(e.team) == Config.TEAM_RED)
-	for side in 2:
+	for side in (0 if ffa else 2):
 		var team_list: Array = blue if side == 0 else red
 		var n: int = team_list.size()
 		for i in n:
 			var slide: float = clampf((_shown - 0.08 * i) / 0.35, 0.0, 1.0)
 			_card(card_rect(side, i, n, slide), team_list[i], a * slide)
-	_center(Vector2(640, 340), "VS", 46, Color(1, 1, 1, a), _title)
+	if not ffa:
+		_center(Vector2(640, 340), "VS", 46, Color(1, 1, 1, a), _title)
 	# Nos primeiros segundos, um selo a lembrar que o modo se joga deitado.
 	if _shown < 2.4:
 		var fade_in: float = clampf(_shown / 0.3, 0.0, 1.0) * clampf((2.4 - _shown) / 0.4, 0.0, 1.0) * a

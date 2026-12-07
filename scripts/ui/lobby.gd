@@ -16,6 +16,7 @@ const MODES = [
 	# The story mode (the Taça Aurora) is out of the lobby until its new form is decided; its
 	# code stays behind the "story" id.
 	{"id": "castle_siege", "name": "CASTLE SIEGE 3v3", "about": "Shooter na 1ª pessoa: leva a Carga ao núcleo inimigo — três sobrecargas ganham"},
+	{"id": "matamata", "name": "MATA-MATA", "about": "10 robôs, todos contra todos, vistos de cima: ganha quem tiver mais abates"},
 	{"id": "quick", "name": "JOGO RÁPIDO", "about": "Uma partida contra a IA, já"},
 	{"id": "bosses", "name": "MODO HISTÓRIA", "about": "A aventura do BIT na Taça"},
 	{"id": "marathon", "name": "MARATONA", "about": "Rivais seguidos até perderes"},
@@ -30,6 +31,7 @@ const NAV_HEIGHT = 96.0
 # pictures, then the arenas'. `focus` is the height of the picture the card shows (0 to 1).
 const MODE_PICTURES = {
 	"castle_siege": ["res://art/ui/treino/sala_siege.jpg", 0.62],
+	"matamata": ["res://art/ui/treino/sala_matamata.jpg", 0.5],
 	"quick": ["res://art/ui/treino/sala_arena.jpg", 0.42],
 	"bosses": ["res://art/ui/maps/aurora_sombria.png", 0.35],
 	"marathon": ["res://art/ui/maps/abismo_neon.png", 0.4],
@@ -356,6 +358,12 @@ func mode_glyph(c: CanvasItem, at: Vector2, id: String, color: Color) -> void:
 			UiKit.box(c, Rect2(at + Vector2(5, -9), Vector2(7, 18)), color, Color.TRANSPARENT, true)
 			UiKit.box(c, Rect2(at + Vector2(-5, 0), Vector2(10, 9)), color, Color.TRANSPARENT, true)
 			UiKit.fill(c, Rect2(at + Vector2(-2, 3), Vector2(4, 6)), UiKit.FIELD)
+		"matamata":
+			# Uma explosão de raios à volta de um ponto: todos contra todos.
+			for i in range(8):
+				var d := Vector2.from_angle(TAU * float(i) / 8.0)
+				c.draw_line(at + d * 7.0, at + d * (13.0 if i % 2 == 0 else 10.0), color, 3.0, true)
+			UiKit.disc(c, at, 4, color)
 		"campaign":
 			UiKit.fill(c, Rect2(at + Vector2(-7, -12), Vector2(3, 24)), color)
 			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-4, -12), at + Vector2(11, -7), at + Vector2(-4, -1)]), color)

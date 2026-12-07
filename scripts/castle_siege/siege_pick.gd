@@ -34,6 +34,7 @@ var auto_fire: bool = false       # opção: TIRO AUTOMÁTICO
 var fire_ads: bool = true          # opção: MIRAR AO DISPARAR
 var nexus_minutes := 10
 var teams := 3                     # EQUIPAS no NEXUS: 3 contra 3 ou 5 contra 5
+var brawl := false                 # o MATA-MATA: só o robô e as abilidades (sempre ao alto)
 var map_id: String = "arena"      # o mapa onde se joga
 var twin: bool = false             # o gémeo do mapa (outra hora e outro ambiente)
 var objective: String = "sobrecarga"   # o objetivo: SOBRECARGA (levar a Carga ao núcleo) ou CERCO (partir o castelo todo)
@@ -320,7 +321,7 @@ func _process(dt: float) -> void:
 func _draw() -> void:
 	var s: Vector2 = panel.size
 	panel.draw_rect(Rect2(Vector2.ZERO, s), Color(0.035, 0.045, 0.09))
-	_tall = s.y > s.x
+	_tall = s.y > s.x or brawl
 	if _tall:
 		# Ao alto: 720 de largura e a altura do telemóvel, entre o recorte da câmara e a barra de
 		# gestos (como o menu da sala de treino).
@@ -342,7 +343,7 @@ func _draw() -> void:
 
 ## Deitada (tablets e janelas largas): a folha de 1280×720 de sempre.
 func _draw_wide() -> void:
-	_text(Vector2(36, 54), "CASTLE SIEGE", 34, Color.WHITE, _title)
+	_text(Vector2(36, 54), "MATA-MATA" if brawl else "CASTLE SIEGE", 34, Color.WHITE, _title)
 	_text(Vector2(300, 52), _mode_line(), 13, MUTED)
 	# Os robôs (6 colunas).
 	_text(Vector2(36, 98), "ROBÔ", 16, ACCENT)
@@ -486,18 +487,21 @@ func _draw_tall() -> void:
 	var timed_nexus: bool = map_id == "nexus" and shown_objective == "sobrecarga"
 	var minutes: int = int(net.room.get("minutes", 10)) if _net_live() and net.is_client() else nexus_minutes
 	# Em cima: o título, o modo e duas teclas redondas (a sala da rede e as opções).
-	_text(Vector2(28, 64), "CASTLE SIEGE", 36, Color.WHITE, _title)
+	_text(Vector2(28, 64), "MATA-MATA" if brawl else "CASTLE SIEGE", 36, Color.WHITE, _title)
 	_text(Vector2(30, 92), _mode_line(), 13, MUTED)
 	if _net_live():
 		_text(Vector2(30, 116), _net_line(), _map_text_size(_font, _net_line(), 12, 500.0), Color("4ade80") if net.connected else ACCENT)
-	_round_key(Vector2(590, 58), "net", BLUE)
-	_round_key(Vector2(666, 58), "options", Color(1, 1, 1, 0.85))
-	# Os três separadores.
-	for i in TABS.size():
-		var r := Rect2(Vector2(20 + i * 230, 136), Vector2(220, 60))
+	if not brawl:
+		_round_key(Vector2(590, 58), "net", BLUE)
+		_round_key(Vector2(666, 58), "options", Color(1, 1, 1, 0.85))
+	# Os separadores (três; no MATA-MATA, só ROBÔ e ABILIDADES).
+	var tabs: Array = TABS.slice(0, 2) if brawl else TABS
+	var tw: float = (680.0 - (tabs.size() - 1) * 10.0) / tabs.size()
+	for i in tabs.size():
+		var r := Rect2(Vector2(20 + i * (tw + 10.0), 136), Vector2(tw, 60))
 		var on: bool = tab == i
 		_box(r, ACCENT if on else CARD, Color.TRANSPARENT if on else Color(1, 1, 1, 0.14), 16, 0 if on else 1)
-		var label: String = TABS[i]
+		var label: String = tabs[i]
 		_center(r.get_center() + Vector2(0, 7), label, _map_text_size(_title, label, 19, r.size.x - 16.0), UiKit.INK if on else MUTED, _title)
 		_hits.append({"rect": r, "id": "tab", "arg": i})
 	match tab:
@@ -515,6 +519,8 @@ func _draw_tall() -> void:
 		if String(m[0]) == map_id:
 			map_title = String(m[1]) + (" SOMBRIA" if twin else "")
 	var summary := "%s · %s + %s · %s · %s" % [String(Skins.CATALOG[skin].name), a0, a1, map_title, "SOBRECARGA" if shown_objective == "sobrecarga" else "CERCO"]
+	if brawl:
+		summary = "%s · %s + %s · FERRO-VELHO" % [String(Skins.CATALOG[skin].name), a0, a1]
 	_text(Vector2(24, h - 160), summary, _map_text_size(_font, summary, 14, 672.0), MUTED)
 	_key(Rect2(Vector2(20, h - 140), Vector2(200, 88)), "VOLTAR", "back", Color(1, 1, 1, 0.85), 24)
 	var play_label := "JOGAR"
@@ -924,6 +930,8 @@ func _ui_sound(name: String) -> void:
 
 ## O modo da partida, com os robôs por equipa do jogo que abriu este ecrã (3 contra 3 na cena).
 func _mode_line() -> String:
+	if brawl:
+		return "MATA-MATA · 10 ROBÔS · TODOS CONTRA TODOS"
 	if _net_live():
 		return "%d CONTRA %d · PVP NA REDE" % [_room_teams(), _room_teams()] if _room_map() == "nexus" else "3 CONTRA 3 · PVP NA REDE"
 	var game := get_parent()

@@ -57,6 +57,8 @@ var skin: int = 0
 var yaw: float = 0.0
 var pitch: float = 0.0
 var third_person: bool = false
+var top_down := false          # o MATA-MATA: visto de cima (o corpo à vista, sem arma de 1.ª pessoa)
+var raise_arm := false         # o MATA-MATA: a apontar com o joystick da direita, o braço já vira canhão
 var cast_view: float = 0.0     # segundos que a câmara ainda fica de fora a mostrar o que se lançou
 var cast_far: float = 0.0      # 0 = 3ª pessoa ao ombro; 1 = afastada e alta
 var sprinting: bool = false
@@ -236,10 +238,11 @@ func setup(view, p_team: int, p_skin: int, team_color: Color, local: bool = true
 	camera.near = 0.05
 	camera.far = 260.0
 	arm.add_child(camera)
-	camera.current = local
-	if local:
+	top_down = view.get("top_down") == true
+	camera.current = local and not top_down
+	if local and not top_down:
 		_build_viewmodel()
-	_show_robot(not local)
+	_show_robot(not local or top_down)
 
 ## Põe o jogador num sítio, a olhar para `p_yaw` (0 = -Z).
 func spawn_at(pos: Vector3, p_yaw: float) -> void:
@@ -272,7 +275,7 @@ func forward() -> Vector3:
 ## efeitos grandes tapam o ecrã): `far` 0 = 3ª pessoa ao ombro, 1 = afastada e alta. Volta
 ## sozinha à vista de antes ao fim de `seconds`. Só para quem joga neste ecrã.
 func show_cast(seconds: float, far: float) -> void:
-	if not is_local or seconds <= 0.0:
+	if not is_local or seconds <= 0.0 or top_down:
 		return
 	cast_far = far if cast_view <= 0.0 else maxf(cast_far, far)
 	cast_view = maxf(cast_view, seconds)
@@ -1057,7 +1060,7 @@ func _process(dt: float) -> void:
 	var f: float = _far * _far * (3.0 - 2.0 * _far)
 	arm.position = SHOULDER * t + Vector3(0.0, CAST_FAR_RISE * f * t, 0.0)
 	arm.spring_length = lerpf(THIRD_PERSON_DISTANCE, CAST_FAR_DISTANCE, f) * t
-	var show_body: bool = _tp > 0.35 or not is_local
+	var show_body: bool = _tp > 0.35 or not is_local or top_down
 	if show_body != robot.get_meta("shown", false):
 		_show_robot(show_body)
 	if viewmodel != null:
@@ -1069,7 +1072,7 @@ func _process(dt: float) -> void:
 ## Destruído: a câmara sai do robô e, por cima dos destroços, vira-se para quem o destruiu (se
 ## houver; senão roda devagar à volta deles).
 func _death_camera(dt: float) -> void:
-	if not is_local:
+	if not is_local or top_down:
 		return
 	if killer != null and is_instance_valid(killer) and killer != self:
 		var to: Vector3 = killer.global_position - global_position
@@ -1090,7 +1093,7 @@ func _death_camera(dt: float) -> void:
 ## volta a ser mão a correr sem disparar ou ao fim de uns segundos em paz. ~0,6 s de cada vez.
 func _update_deploy(dt: float) -> void:
 	var shots: int = int(weapon.shots) if weapon != null else 0
-	var fighting: bool = bool(intent.fire_held) or aiming or fire_aim or shots != _deploy_shots
+	var fighting: bool = bool(intent.fire_held) or aiming or fire_aim or raise_arm or shots != _deploy_shots
 	_deploy_shots = shots
 	_deploy_calm = 0.0 if fighting else _deploy_calm + dt
 	var target: float = 1.0 if _deploy_calm < 6.0 else 0.0
