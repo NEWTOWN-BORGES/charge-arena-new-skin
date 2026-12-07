@@ -15,11 +15,13 @@ const MAP_LAYER := 4      # o mapa fixo também está nesta camada (raios só co
 const TRACERS := 28
 const POPUPS := 16
 const COIN_COLOR := Color("ffcf4a")
-const DAMAGE_POPUPS := 10
+const DAMAGE_POPUPS := 12
 const CRIT_COLOR := Color("ffd23f")
+const MOB_COLOR := Color("ffa53a")   # o dano nos bichos do MATA-MATA
 
 signal combat_noise(team: int, point: Vector3, reach: float)
 signal coins_shown(amount: int)
+signal dealt(caster, target, amount: float)   # dano feito a um robô ou a um bicho (as contas do fim do MATA-MATA)
 
 var view                 # o orquestrador (castle_siege): castelos e mapa
 var gfx                  # os efeitos do jogo (SiegeGameFx)
@@ -169,6 +171,7 @@ func strike_robot(caster, robot, damage: float, from: Vector3) -> bool:
 			gfx.wall_hit(robot.global_position + Vector3(0, 1.1, 0), Vector3.ZERO, Config.team_color(int(robot.team)))
 		return false
 	robot.take_damage(damage, from, caster)
+	dealt.emit(caster, robot, damage)
 	if gfx != null:
 		gfx.robot_hit(robot.global_position + Vector3(0, 1.1, 0), Config.team_color(int(robot.team)))
 	return true
@@ -221,7 +224,7 @@ func shoot(caster, dir: Vector3, levels: int, kind: String, robot_damage: float,
 				result["damage"] = dmg
 				result["crit"] = crit
 				result["killed"] = not bool(r.alive)
-				show_damage(caster, result.pos, dmg, crit)
+				show_damage(caster, result.pos, dmg, crit, r.get("boss") != null)
 				if float(opts.get("stun", 0.0)) > 0.0 and r.has_method("stun"):
 					r.stun(float(opts.stun))
 		elif result.map or result.wall:
@@ -320,7 +323,9 @@ func explode(caster, at: Vector3, radius: float, levels: int, kind: String, robo
 	for r in enemy_robots(int(caster.team)):
 		var d: float = (r.global_position + Vector3(0, 0.9, 0)).distance_to(at)
 		if d <= radius + 0.6:
-			strike_robot(caster, r, robot_damage * clampf(1.25 - d / (radius + 0.6), 0.35, 1.0), at)
+			var hurt: float = robot_damage * clampf(1.25 - d / (radius + 0.6), 0.35, 1.0)
+			if strike_robot(caster, r, hurt, at):
+				show_damage(caster, r.global_position + Vector3(0, 1.6, 0), hurt, false, r.get("boss") != null)
 	show_coins(caster, at, _earned(caster) - before)
 	if visual and gfx != null:
 		gfx.siege_explosion(at, radius, color)
@@ -443,9 +448,10 @@ func show_coins(caster, at: Vector3, amount: int) -> void:
 	label.visible = true
 	coins_shown.emit(amount)
 
-## O número do dano, de onde o tiro bateu (branco; amarelo e maior se foi na cabeça).
-func show_damage(caster, at: Vector3, amount: float, crit: bool) -> void:
-	if not bool(caster.get("is_local")):
+## O número do dano, de onde o tiro bateu (branco; amarelo e maior se foi na cabeça; laranja num
+## bicho do MATA-MATA).
+func show_damage(caster, at: Vector3, amount: float, crit: bool, mob: bool = false) -> void:
+	if not bool(caster.get("is_local")) or amount < 0.5:
 		return
 	var label: Label3D = _take(_numbers, "number")
 	label.text = str(int(round(amount)))
@@ -454,6 +460,7 @@ func show_damage(caster, at: Vector3, amount: float, crit: bool) -> void:
 	label.set_meta("from", label.global_position)
 	label.set_meta("age", 0.0)
 	label.set_meta("crit", crit)
+	label.set_meta("mob", mob)
 	label.visible = true
 
 static func _popup_size(amount: int) -> int:
@@ -510,7 +517,7 @@ func _process(dt: float) -> void:
 			continue
 		label.global_position = (label.get_meta("from") as Vector3) + Vector3(0, 0.9 * (1.0 - pow(1.0 - n_age / 0.7, 2.0)), 0)
 		var na: float = clampf((0.7 - n_age) / 0.25, 0.0, 1.0)
-		var tint: Color = CRIT_COLOR if bool(label.get_meta("crit")) else Color(1, 1, 1)
+		var tint: Color = CRIT_COLOR if bool(label.get_meta("crit")) else (MOB_COLOR if bool(label.get_meta("mob", false)) else Color(1, 1, 1))
 		label.modulate = Color(tint, na)
 		label.outline_modulate = Color(0, 0, 0, 0.85 * na)
 		label.scale = Vector3.ONE * (1.0 + 0.5 * maxf(0.0, 1.0 - n_age / 0.12))

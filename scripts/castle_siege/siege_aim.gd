@@ -51,6 +51,8 @@ var abilities
 var id: String = ""               # o que está a ser apontado ("" = nada)
 var target: Dictionary = {}       # o alvo que a mira mostra agora
 var cancelling: bool = false      # o dedo está em CANCELAR
+var reach_k: float = -1.0         # (MATA-MATA) arrastar um poder: o círculo cai a esta fração do alcance (-1: onde a mira bate)
+var reach_max: float = -1.0       # (MATA-MATA) o alcance dos círculos não passa disto (o que se vê de cima; -1: sem limite)
 
 var _circle: MeshInstance3D
 var _line: MeshInstance3D
@@ -109,6 +111,8 @@ func _process(_dt: float) -> void:
 
 func _update() -> void:
 	target = abilities.aim_target(player, id)
+	if reach_k >= 0.0 and String(target.shape) == "circle":
+		target = at_reach(target, reach_k)
 	var color: Color = RED if cancelling else BLUE
 	for mat in _materials:
 		(mat as ShaderMaterial).set_shader_parameter("tint", color)
@@ -136,6 +140,21 @@ func _update() -> void:
 			var across := Vector3(-axis.z, 0, axis.x)
 			var p: Vector3 = target.point
 			_strip(_wall, p - across * float(target.width) * 0.5, across, float(target.width), 0.6)
+
+## O círculo a `k` do alcance, para onde o robô está virado (no chão): no MATA-MATA, o comprimento
+## do arrasto escolhe a distância.
+func at_reach(t: Dictionary, k: float) -> Dictionary:
+	var dir: Vector3 = t.dir
+	dir.y = 0.0
+	if dir.length() < 0.01:
+		return t
+	var feet: Vector3 = t.origin
+	var full: float = float(t.range) if reach_max <= 0.0 else minf(float(t.range), reach_max)
+	var spot: Vector3 = feet + dir.normalized() * full * clampf(k, 0.0, 1.0)
+	var g: float = abilities.combat.ground(Vector3(spot.x, 30.0, spot.z), 60.0)
+	spot.y = g if g > -999.0 else feet.y
+	t.point = spot
+	return t
 
 ## Uma faixa no chão de `from`, na direção `dir`, com `length` de comprido e `width` de largo.
 func _strip(mi: MeshInstance3D, from: Vector3, dir: Vector3, length: float, width: float) -> void:

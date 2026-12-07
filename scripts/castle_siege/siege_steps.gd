@@ -28,7 +28,15 @@ func _process(_dt: float) -> void:
 			db -= 7.0
 		if bool(r.is_local):
 			db -= 6.0
-		view.audio.play_step("cs_step_%s_%d" % [surface(String(view.map_id), r.global_position, float(view.castle_x())), n % 3], r.global_position, db, randf_range(0.92, 1.08))
+		# O mapa pode dizer o chão que tem (o FERRO-VELHO: brawl.step_surface); "river" é a água rasa
+		# (a areia do fundo, mais grave e um pouco mais alta).
+		var ground: String = view.step_surface(r.global_position) if view.has_method("step_surface") else surface(String(view.map_id), r.global_position, float(view.castle_x()))
+		var pitch: float = randf_range(0.92, 1.08)
+		if ground == "river":
+			ground = "sand"
+			pitch *= 0.78
+			db += 2.0
+		view.audio.play_step("cs_step_%s_%d" % [ground, n % 3], r.global_position, db, pitch)
 
 ## O chão debaixo de um ponto, em cada mapa.
 static func surface(map_id: String, at: Vector3, castle_x: float) -> String:

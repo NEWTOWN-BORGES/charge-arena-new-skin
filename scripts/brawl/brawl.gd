@@ -15,11 +15,21 @@ const BrawlScore = preload("res://scripts/brawl/brawl_score.gd")
 const BrawlCamera = preload("res://scripts/brawl/brawl_camera.gd")
 const BrawlMonsters = preload("res://scripts/brawl/brawl_monsters.gd")
 const BrawlHealth = preload("res://scripts/brawl/brawl_health.gd")
+const BrawlRecords = preload("res://scripts/brawl/brawl_records.gd")
 
 const ROBOTS := 10
 const BRAWL_TIME := 300.0
 const REVEAL := 4.0                 # a esta distância vê-se quem está dentro de um arbusto
 const SHOT_REVEAL := 1.2            # quem dispara de dentro de um arbusto fica à vista um bocado
+# O que prende: as sequências, os abates seguidos e o prémio na cabeça do líder.
+const MULTI_GAP := 4.0              # abates a menos disto um do outro: DUPLO!, TRIPLO!…
+const BOUNTY_MIN := 3               # o líder com pelo menos isto (e à frente de todos) leva o prémio na cabeça
+const BOUNTY := 150                 # o que ganha quem o destrói
+const HIT_STOP := 0.07              # o tempo quase para quando destróis alguém
+# A música da partida (uma só, em ciclo) e o som do sítio (o rio, o vento, o fosso do barão).
+const MUSIC := {"calma": "res://audio/polished/music_match.ogg", "barao": "res://audio/polished/music_skin_1.ogg"}
+const RIVER_SOUND := [Vector3(-48, 0.3, -48), Vector3(-16, 0.3, -16), Vector3(16, 0.3, 16), Vector3(48, 0.3, 48)]
+const WIND_SOUND := [Vector3(-50, 3, 50), Vector3(50, 3, -50)]
 
 var top_down := true                # (FpsPlayer: o corpo à vista, sem arma de 1.ª pessoa)
 var no_castles := true              # (abilidades: as versões sem castelos)
@@ -33,6 +43,25 @@ var top_cam                         # a câmara de cima (BrawlCamera)
 var mobs                            # os monstros dos covis e os barões (BrawlMonsters)
 var monsters: Array = []            # (o combate junta-os aos alvos: explosões e abilidades)
 var heal_spots                      # os PONTOS DE VIDA espalhados pelo mapa (BrawlHealth)
+# As contas da partida (para as sequências, os anúncios e o resumo do fim).
+var streak: Dictionary = {}         # robô -> abates seguidos sem ser destruído
+var best_streak: Dictionary = {}
+var deaths: Dictionary = {}
+var mob_kills: Dictionary = {}      # robô -> bichos destruídos
+var damage_by: Dictionary = {}    # robô -> dano feito (a robôs e a bichos)
+var first_blood := false
+var bounty = null                   # o líder com o prémio na cabeça
+var _multi: Dictionary = {}         # robô -> [abates seguidos, quando foi o último]
+var _nemesis: Dictionary = {}       # robô -> quem o destruiu por último (para a VINGANÇA)
+var _bounty_paid: Dictionary = {}   # robô -> os abates que tinha quando lhe tiraram o prémio (só volta com mais)
+var _clock := 0.0
+var records_path: String = BrawlRecords.PATH
+var summary: Dictionary = {}        # o resumo do fim (as tuas contas e os recordes)
+var music: AudioStreamPlayer
+var music_key := ""
+var _music_streams: Dictionary = {}
+var _music_db := -15.0
+var _sonar: AudioStreamPlayer3D     # o zumbido do fosso do barão vivo mais perto
 
 func _ready() -> void:
 	_quit_on_back = get_tree().quit_on_go_back
@@ -201,6 +230,10 @@ func _build() -> void:
 	steps.name = "Passos"
 	add_child(steps)
 	steps.setup(self)
+	combat.dealt.connect(func(caster, _target, amount: float) -> void:
+		if caster != null and robots.has(caster):
+			damage_by[caster] = float(damage_by.get(caster, 0.0)) + amount)
+	_start_sound()
 	if not spectator:   # no MODO ESPECTADOR não há sensação (tremer, vinheta): ninguém joga
 		var feel := SiegeFeel.new()
 		feel.name = "Sensacao"
@@ -258,6 +291,7 @@ func _spawn_robot(e: Dictionary):
 				killer.emote(8, 1.8)
 		if pad != null:
 			pad.kill_feed(killer, r)
+		_on_kill(r, killer)
 		fx.robot_burst(pos, color)
 		fx.explosion(pos + Vector3(0, 0.9, 0))
 		audio.play_at("k:explosionCrunch_%03d" % randi_range(0, 4), pos, -1.0, randf_range(0.92, 1.06))
@@ -274,6 +308,232 @@ func _spawn_robot(e: Dictionary):
 		r.add_child(bot)
 		bots.append(bot)
 	return r
+
+## Um robô destruído: as contas (a sequência dele acaba; a de quem o destruiu cresce), as moedas a
+## mais (PRIMEIRO SANGUE, FIM DA SEQUÊNCIA, VINGANÇA, SEQUÊNCIA ×3, IMPARÁVEL, o PRÉMIO na cabeça) — os
+## bots também as ganham —, as letras grandes para quem joga (no espectador, para o seguido), o toque,
+## a vibração e o hit-stop.
+func _on_kill(victim, killer) -> void:
+	deaths[victim] = int(deaths.get(victim, 0)) + 1
+	var ended: int = int(streak.get(victim, 0))
+	streak[victim] = 0
+	var viewer = pad.watch if spectator and pad != null else player
+	var by_robot: bool = killer != null and is_instance_valid(killer) and killer != victim and robots.has(killer) and winner < 0
+	if victim == player and pad != null and not spectator:
+		pad.killed_by = pad._name_of(killer) if killer != null and is_instance_valid(killer) and killer != victim else ""
+	if not by_robot:
+		_update_bounty()
+		return
+	streak[killer] = int(streak.get(killer, 0)) + 1
+	var st: int = int(streak[killer])
+	best_streak[killer] = maxi(int(best_streak.get(killer, 0)), st)
+	var rec: Array = _multi.get(killer, [0, -99.0])
+	var multi: int = (int(rec[0]) + 1) if _clock - float(rec[1]) < MULTI_GAP else 1
+	_multi[killer] = [multi, _clock]
+	# Do menos ao mais importante: as letras grandes mostram o último que se juntar.
+	var bonus := 0
+	var big := ""
+	var color := Color("ffd23f")
+	var sound := ""
+	var news := ""                  # o que os outros ficam a saber (no aviso)
+	var who: String = pad._name_of(killer) if pad != null else ""
+	if not first_blood:
+		first_blood = true
+		bonus += 50
+		big = "PRIMEIRO SANGUE"
+		color = Color("ff4d5e")
+		sound = "goal"
+		news = "PRIMEIRO SANGUE: %s" % who
+	if ended >= 3:
+		bonus += 50
+		big = "FIM DA SEQUÊNCIA"
+		color = Color("7dd3fc")
+		sound = "k:jingles_HIT15"
+		news = "%s ACABOU COM A SEQUÊNCIA DE %d" % [who, ended]
+	if _nemesis.get(killer) == victim:
+		bonus += 50
+		big = "VINGANÇA!"
+		color = Color("c084fc")
+		sound = "k:jingles_HIT15"
+	_nemesis.erase(killer)
+	_nemesis[victim] = killer
+	if st == 3:
+		bonus += 50
+		big = "SEQUÊNCIA ×3"
+		color = Color("ffd23f")
+		sound = "power"
+	elif st >= 5 and st % 2 == 1:
+		bonus += 100
+		big = "IMPARÁVEL ×%d" % st
+		color = Color("ff8a2a")
+		sound = "power"
+		news = "%s ESTÁ IMPARÁVEL (×%d)!" % [who, st]
+	if multi >= 2:
+		big = ["DUPLO!", "TRIPLO!", "QUÁDRUPLO!"][multi - 2] if multi <= 4 else "MASSACRE!"
+		color = Color("ffd23f") if multi == 2 else Color("ff8a2a")
+		sound = "surge" if multi == 2 else "unleash"
+	if victim == bounty:
+		_bounty_paid[victim] = int(kills.get(victim, 0))
+		bonus += BOUNTY
+		big = "PRÉMIO!"
+		color = Color("ffd23f")
+		sound = "k:jingles_STEEL02"
+		news = "%s GANHOU O PRÉMIO (+%d)" % [who, BOUNTY]
+	if bonus > 0 and killer.kit != null:
+		killer.kit.earn(bonus)
+		if combat != null:
+			combat.show_coins(killer, killer.global_position + Vector3(0, 2.4, 0), bonus)
+	if pad != null:
+		if killer == viewer:
+			var gain: int = bonus + (SiegePowers.COINS_PER_KILL if not spectator else 0)
+			var line: String = ("DESTRUÍSTE O %s" % pad._name_of(victim)) if not spectator else ("%s DESTRUIU O %s" % [who, pad._name_of(victim)])
+			if gain > 0:
+				line += " · +%d" % gain
+			pad.banner(big if big != "" else "ABATE!", line, color)
+			if sound != "":
+				audio.play(sound, -4.0)
+			if killer == player and not spectator:
+				pad.buzz(110 if multi >= 2 else 60, 1.0 if multi >= 2 else 0.75)
+				_hit_stop()
+		elif news != "":
+			pad.toast(news)
+	_update_bounty()
+
+## O prémio na cabeça: o líder com pelo menos BOUNTY_MIN abates e à frente de todos leva uma coroa;
+## quem o destrói ganha BOUNTY moedas.
+func _update_bounty() -> void:
+	var order: Array = ranking()
+	var lead = null
+	if not order.is_empty():
+		var top: int = int(kills.get(order[0], 0))
+		if top >= BOUNTY_MIN and (order.size() < 2 or top > int(kills.get(order[1], 0))) and top > int(_bounty_paid.get(order[0], -1)):
+			lead = order[0]
+	if lead == bounty:
+		return
+	bounty = lead
+	if pad == null:
+		return
+	pad.bounty = lead
+	pad.bounty_coins = BOUNTY
+	if lead != null:
+		if lead == player and not spectator:
+			pad.toast("TENS UM PRÉMIO NA CABEÇA! (+%d PARA QUEM TE DESTRUIR)" % BOUNTY)
+		else:
+			pad.toast("PRÉMIO NA CABEÇA DE %s: +%d" % [pad._name_of(lead), BOUNTY])
+
+## O hit-stop: o tempo quase para um instante quando destróis alguém (sem ecrã, não).
+func _hit_stop() -> void:
+	if DisplayServer.get_name() == "headless" or winner >= 0 or not is_inside_tree():
+		return
+	Engine.time_scale = 0.05
+	get_tree().create_timer(HIT_STOP, true, false, true).timeout.connect(func() -> void:
+		if winner < 0 and Engine.time_scale < 0.5:
+			Engine.time_scale = 1.0)
+
+## O chão debaixo de um ponto (os passos, siege_steps): a água rasa do rio e dos lagos (o fundo está
+## abaixo do chão), o metal dos hexágonos (os nascimentos e os fossos dos barões), a areia das trilhas e
+## dos covis e a relva no resto.
+func step_surface(at: Vector3) -> String:
+	if at.y < -0.22:
+		return "river"
+	var q := Vector2(at.x, at.z)
+	for sp in spawn_points:
+		if q.distance_to(Vector2(sp.x, sp.z)) < 3.2:
+			return "metal"
+	var lay: Dictionary = BrawlMap.layout()
+	for o in lay.get("objectives", []):
+		if q.distance_to(Vector2(float(o.at[0]), float(o.at[1]))) < float(o.radius):
+			return "metal"
+	for c in lay.get("camps", []):
+		if q.distance_to(Vector2(float(c.at[0]), float(c.at[1]))) < 5.5:
+			return "sand"
+	for p in trail_points:
+		if q.distance_to(Vector2(p.x, p.z)) < 2.2:
+			return "sand"
+	return "grass"
+
+## A música e o som do sítio. A música segue as Opções (ligada e o volume).
+func _start_sound() -> void:
+	for p in RIVER_SOUND:
+		_ambient("pt_rio", p, -6.0, 6.0, 30.0)
+	for p in WIND_SOUND:
+		_ambient("pt_vento", p, -9.0, 10.0, 42.0)
+	_sonar = _ambient("pt_sonar", Vector3(0, 1, 0), -9.0, 7.0, 32.0)
+	_sonar.stop()
+	var cfg := ConfigFile.new()
+	var on := true
+	var vol := 0.8
+	if cfg.load("user://audio_settings.cfg") == OK:
+		on = bool(cfg.get_value("music", "enabled", true))
+		vol = float(cfg.get_value("music", "volume", 0.8))
+	if not on:
+		return
+	_music_db = linear_to_db(maxf(vol * vol, 0.00001)) - 11.0
+	for key in MUSIC:
+		_music_streams[key] = SiegeAir.looped(String(MUSIC[key]))
+	music = AudioStreamPlayer.new()
+	music.name = "Musica"
+	music.volume_db = -40.0
+	add_child(music)
+
+func _ambient(file: String, at: Vector3, db: float, unit: float, far: float) -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new()
+	p.name = "Som_" + file
+	p.stream = SiegeAir.looped("res://audio/sfx/siege/%s.wav" % file)
+	p.volume_db = db
+	p.unit_size = unit
+	p.max_distance = far
+	p.bus = SiegeAudio.WORLD_BUS
+	add_child(p)
+	p.position = at
+	p.play()
+	return p
+
+## A música: a calma; com um barão vivo ou no último minuto, a intensa; no fim, cala-se (tocam os
+## toques da vitória). Troca a descer até se calar e a subir de novo.
+func _update_sound(dt: float) -> void:
+	var boss = _nearest_boss()
+	if _sonar != null:
+		if boss != null:
+			_sonar.global_position = boss.global_position + Vector3(0, 1.0, 0)
+			if not _sonar.playing:
+				_sonar.play()
+		elif _sonar.playing:
+			_sonar.stop()
+	if music == null:
+		return
+	var want: String = ""
+	if winner < 0 and loading == null:
+		want = "barao" if boss != null or time_left <= 60.0 else "calma"
+	if want != music_key:
+		music.volume_db = move_toward(music.volume_db, -40.0, 30.0 * dt)
+		if music.volume_db <= -39.0 or not music.playing:
+			music_key = want
+			if want == "":
+				music.stop()
+			else:
+				music.stream = _music_streams[want]
+				music.volume_db = -40.0
+				music.play()
+	elif music.playing:
+		music.volume_db = move_toward(music.volume_db, _music_db, 12.0 * dt)
+
+## O barão vivo mais perto de quem ouve (ou nenhum).
+func _nearest_boss():
+	if mobs == null:
+		return null
+	var ears = top_cam.target if top_cam != null and top_cam.target != null else player
+	var best = null
+	var best_d := INF
+	for id in mobs.bosses:
+		var m = mobs.bosses[id]
+		if not is_instance_valid(m) or not bool(m.alive):
+			continue
+		var d: float = m.global_position.distance_to(ears.global_position) if ears != null and is_instance_valid(ears) else 0.0
+		if d < best_d:
+			best_d = d
+			best = m
+	return best
 
 ## O nascimento mais longe dos inimigos vivos (o mais seguro para voltar).
 func respawn_spot(who) -> Vector3:
@@ -342,6 +602,9 @@ func _update_bushes(dt: float) -> void:
 
 func _process(dt: float) -> void:
 	_adapt_resolution(dt)
+	_clock += dt
+	if player != null:
+		_update_sound(dt)
 	if player != null:
 		_update_bushes(dt)
 		# O DRAGÃO DE FERRO: quem o derrotou regenera.
@@ -385,4 +648,28 @@ func _finish_brawl() -> void:
 		aim.hide_aim()
 	Engine.time_scale = 0.35
 	get_tree().create_timer(1.1, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)
-	board.show_podium(order, kills, null if spectator else player)
+	# O resumo e os recordes (no MODO ESPECTADOR não se guardam: ninguém jogou).
+	summary = {}
+	if not spectator and player != null:
+		var stats := {"kills": int(kills.get(player, 0)), "deaths": int(deaths.get(player, 0)),
+			"streak": int(best_streak.get(player, 0)), "mobs": int(mob_kills.get(player, 0)),
+			"coins": int(player.kit.earned) if player.kit != null else 0,
+			"damage": roundi(float(damage_by.get(player, 0.0))), "place": order.find(player) + 1}
+		var saved: Dictionary = BrawlRecords.submit(stats, records_path)
+		summary = {"stats": stats, "records": saved.records, "beaten": saved.beaten}
+		if not (saved.beaten as Array).is_empty():
+			get_tree().create_timer(1.4, true, false, true).timeout.connect(func() -> void:
+				if is_instance_valid(audio):
+					audio.play("k:jingles_HIT13", -4.0))
+	board.show_podium(order, kills, null if spectator else player, summary)
+
+func _exit_tree() -> void:
+	# Nada fica a tocar ao sair (a música e os sons do sítio largam o ficheiro).
+	if music != null:
+		music.stop()
+		music.stream = null
+	for c in get_children():
+		if c is AudioStreamPlayer3D:
+			(c as AudioStreamPlayer3D).stop()
+			(c as AudioStreamPlayer3D).stream = null
+	super._exit_tree()

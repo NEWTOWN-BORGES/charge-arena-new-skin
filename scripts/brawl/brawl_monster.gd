@@ -78,6 +78,10 @@ var home := Vector3.ZERO
 var leash := 9.0
 var patrol: Array = []
 var target = null
+# Os sons do bicho: os bips quando está quieto, os passos (metálicos; graves nos barões).
+var _chirp_t := randf_range(2.0, 9.0)
+var _stride := 0.0
+var _steps := 0
 var respawn_left := 0.0
 var skin := -1                      # (não é um robô do elenco)
 # O que o código dos robôs lê de um alvo (um monstro não se agacha nem desliza, não é da rede).
@@ -199,6 +203,8 @@ func take_damage(amount: float, from: Vector3 = Vector3.INF, attacker = null) ->
 			home = global_position          # a trela conta de onde a luta começou
 		if target == null or not is_instance_valid(target) or not bool(target.alive):
 			target = attacker
+		if state != CHASE and health > 0.0:
+			_aggro_sound()
 		state = CHASE
 		_hidden_t = 0.0
 	if health <= 0.0:
@@ -249,6 +255,28 @@ func _die(killer) -> void:
 		game.audio.play_at("k:explosionCrunch_%03d" % randi_range(0, 4), pos, 0.0 if boss else -3.0, randf_range(0.85, 1.0) if boss else randf_range(1.1, 1.3))
 	_hide(true)
 	died.emit(self, killer)
+
+# ---------------------------------------------------------------- os sons
+
+## Um som deste bicho, de onde ele está (os barões mais graves, os pequenos mais agudos).
+func _say(sound: String, db: float, pitch: float = 1.0) -> void:
+	if game == null or game.audio == null:
+		return
+	var voice: float = 0.72 if boss else 1.15 / sqrt(maxf(size_k, 0.5))
+	game.audio.play_at(sound, global_position + Vector3(0, 0.8, 0), db, pitch * voice * randf_range(0.94, 1.06), 0.06)
+
+## Começou a perseguir: um bip mecânico (nos barões, um rugido grave).
+func _aggro_sound() -> void:
+	if boss:
+		_say("power", -2.0, 0.85)
+	else:
+		_say("k:select_001", -6.0, 0.62)
+
+## Quem ouve (o robô que a câmara segue) está a menos de `reach` m?
+func _heard(reach: float) -> bool:
+	var cam = game.get("top_cam")
+	var ears = cam.target if cam != null and is_instance_valid(cam) else game.get("player")
+	return ears != null and is_instance_valid(ears) and (ears as Node3D).global_position.distance_to(global_position) < reach
 
 # ---------------------------------------------------------------- a cabeça
 
@@ -320,8 +348,14 @@ func _physics_process(dt: float) -> void:
 					target = intruder
 					state = CHASE
 					_hidden_t = 0.0
+					_aggro_sound()
 		if asleep:
 			return
+		_chirp_t -= dt
+		if _chirp_t <= 0.0:
+			_chirp_t = randf_range(4.0, 9.0)
+			if _heard(16.0):
+				_say("k:click_002", -15.0, 0.6)
 	else:
 		asleep = false
 	_stun = maxf(_stun - dt, 0.0)
@@ -402,6 +436,15 @@ func _move(goal: Vector3, speed: float, dt: float) -> void:
 	velocity.y = velocity.y - 18.0 * dt if not is_on_floor() else -0.5
 	_push = _push.lerp(Vector3.ZERO, minf(dt * 5.0, 1.0))
 	move_and_slide()
+	# Os passos: metálicos, graves e espaçados nos barões, curtos e agudos nos pequenos (só perto de
+	# quem ouve: poupa as vozes dos passos dos robôs).
+	_stride += Vector2(velocity.x, velocity.z).length() * dt
+	var stride: float = 2.4 if boss else 1.1 * size_k
+	if _stride >= stride:
+		_stride = 0.0
+		_steps += 1
+		if game.audio != null and _heard(18.0 if boss else 12.0):
+			game.audio.play_step("cs_step_metal_%d" % (_steps % 3), global_position, -6.0 if boss else -15.0, (0.6 if boss else 1.3) * randf_range(0.94, 1.06))
 
 # ---------------------------------------------------------------- os golpes
 
@@ -416,13 +459,16 @@ func _attack(_dt: float) -> void:
 		"tita":
 			_windup = 0.8
 			_show_ring(float(info.reach))
+			_say("charging", -3.0, 0.8)
 		"dragao":
 			_windup = 0.55
 			_show_cone(float(info.reach))
+			_say("charging", -4.0, 1.1)
 		"arauto":
 			_windup = 0.7
 			_charge_dir = to.normalized()
 			_show_line(_charge_dir, float(info.reach))
+			_say("charging", -4.0, 1.3)
 		_:
 			_bite()
 
@@ -430,6 +476,7 @@ func _bite() -> void:
 	_attack_t = float(info.every)
 	var amount: float = float(info.damage) * (1.0 + (size_k - 1.0))
 	target.take_damage(amount, global_position + Vector3(0, 0.8, 0), self)
+	_say(("cs_punch_%d" if randf() < 0.6 else "cs_metal_%d") % randi_range(0, 2), -5.0)
 	if game.fx != null:
 		game.fx.hit_sparks(target.global_position + Vector3(0, 1.0, 0), Color(String(info.color)))
 	if pieces.has("body"):
@@ -447,9 +494,11 @@ func _update_strikes(dt: float) -> void:
 				"dragao":
 					_breath = 1.3
 					_breath_tick = 0.0
+					_say("sun_ray", -1.0, 0.75)
 				"arauto":
 					_charge_left = 0.65
 					_charge_hit.clear()
+					_say("boost", -2.0, 0.8)
 	if _breath > 0.0:
 		_breath -= dt
 		_breath_tick -= dt
@@ -485,6 +534,7 @@ func _slam() -> void:
 		game.gfx.shake_event(0.6, 0.45, 18.0)
 	if game.audio != null:
 		game.audio.play_at("k:explosionCrunch_00%d" % randi_range(0, 4), at, 2.0, 0.7)
+		game.audio.play_at("blast", at, 0.0, 0.7)
 
 ## O DRAGÃO: um sopro de fogo num cone à frente (vários golpes pequenos).
 func _breathe() -> void:

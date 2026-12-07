@@ -1,24 +1,37 @@
 extends CanvasLayer
 ## Os controlos do MATA-MATA, ao estilo do Brawl Stars (telemóvel deitado, vista de cima):
 ## - o joystick da esquerda anda (aparece onde se toca, na metade esquerda);
-## - o botão de ataque (o joystick da direita), à Wild Rift: segurar sem arrastar prende o alvo (o robô
-##   inimigo mais perto no ecrã; sem robôs, o bicho mais perto) e dispara sem parar enquanto seguras;
-##   o alvo só se solta quando morre (ou quando o perdes de vista mais de LOCK_LOST s); um toque rápido
-##   dá um tiro ao alvo; arrastar aponta à mão (a linha no chão) e dispara ao largar;
-## - as duas abilidades e a ultimate ao lado (tocar lança para onde se aponta);
-## - em cima: SAIR, o tempo, os teus abates e o teu lugar, o top 3 e a LOJA com as moedas;
-## - os abates (quem destruiu quem) e os avisos.
+## - o joystick da direita roda o robô e aponta (a linha no chão); ao largar fica virado para lá e quem
+##   estiver nessa linha fica preso — arrastar não dispara. O centro dele é o botão de disparo (com a
+##   mira desenhada): tocar dá um tiro (ao alvo preso à vista; sem alvo, ao mais perto à vista; logo
+##   depois de apontar à mão, para onde apontaste); segurar o centro, à Wild Rift, prende o alvo (o robô
+##   inimigo mais perto no ecrã; sem robôs, o bicho mais perto) e dispara sem parar; o alvo só se solta
+##   quando morre (ou quando o perdes de vista mais de LOCK_LOST s);
+## - as duas abilidades e a ultimate ao lado: tocar lança (para o alvo preso ou para onde apontas);
+##   segurar e arrastar aponta com o marcador no chão (SiegeAim) e largar lança; voltar ao botão
+##   cancela; a recarga escurece o botão em fatia, com os segundos; pronto, pulsa e toca;
+## - em cima: SAIR, o tempo, os teus abates e o teu lugar, o top 3, a LOJA com as moedas e a barra da
+##   próxima melhoria; as cartas de melhoria, quando as há (tocar escolhe);
+## - os abates (quem destruiu quem), os avisos, as letras grandes das sequências (DUPLO!, PRÉMIO!…),
+##   a coroa do líder com prémio na cabeça e a beira do ecrã a vermelho com pouca vida.
 ## Desenhado em unidades do ecrã com `k` = altura/720 (o ecrã deitado tem 720 a 1280 de altura).
 
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
 const Skins = preload("res://scripts/progression/skins.gd")
 const SiegePowers = preload("res://scripts/castle_siege/siege_powers.gd")
+const SiegeArsenal = preload("res://scripts/castle_siege/siege_arsenal.gd")
 
 const STICK := 95.0                 # raio dos joysticks (em unidades de 720)
 const TAP := 0.22                   # um toque mais curto do que isto no da direita: tiro automático
 const AUTO_RANGE := 24.0            # o tiro automático procura inimigos até aqui (m)
 const HOLD := 0.12                  # segurar o ataque mais do que isto, sem arrastar: prende o alvo e dispara
 const LOCK_LOST := 4.0              # o alvo preso fora de vista (fora do ecrã ou num arbusto) mais do que isto: solta-se
+const FIRE_R := 0.45                # o botão de disparo: o centro do joystick da direita (em raios do joystick)
+const MANUAL_KEEP := 2.5            # depois de apontar à mão: os toques disparam para lá e o robô fica virado para lá
+const LINE_COS := 0.965             # quem está a menos de ~15° da linha apontada fica preso
+const BANNER_TIME := 2.2            # as letras grandes (DUPLO!, PRIMEIRO SANGUE…)
+const CAST_REACH := 16.0            # os poderes em círculo não caem mais longe do que isto (o que se vê de cima)
+const TAP_REACH := 10.0             # um toque num poder em círculo sem alvo preso: cai a esta distância, em frente
 
 signal exit_requested
 
@@ -67,6 +80,32 @@ var _watch_t := 0.0
 var _dead_t := 0.0
 var _killers: Dictionary = {}       # vítima -> quem a destruiu (para seguir o assassino)
 var _portraits: Dictionary = {}     # skin -> retrato (carregados fora do desenho)
+# O disparo no centro e a mira à mão.
+var _aim_dragged := false           # este toque no da direita já arrastou: é mira, não dispara
+var _manual_t := -99.0              # quando se apontou à mão pela última vez
+var _shots_seen := 0                # (o recuo da câmara a cada tiro teu)
+# Os poderes com mira: segurar e arrastar um botão aponta; largar lança; voltar ao botão cancela.
+var _cast_id := -1
+var _cast_slot := -1
+var _cast_home := Vector2.ZERO
+var _cast_rad := 52.0
+var _cast_vec := Vector2.ZERO
+var _cast_start := 0.0
+var _cast_dragged := false
+var _was_ready: Array = [true, true, true]
+var _pulse: Array = [0.0, 0.0, 0.0]  # o anel que pulsa quando um poder fica pronto
+# A sensação: as letras grandes, a beira vermelha, as cartas, a vibração.
+var _banner := ""
+var _banner_sub := ""
+var _banner_t := 0.0
+var _banner_color := Color.WHITE
+var _hurt := 0.0
+var _card_icons: Dictionary = {}
+var _card_flash := 0.0
+var bounty = null                   # o líder com o prémio na cabeça (posto pelo brawl.gd)
+var bounty_coins := 150
+var killed_by := ""                 # quem te destruiu ("DESTRUÍDO POR …")
+var buzzes := 0                     # quantas vezes vibrou (para os testes)
 
 func setup(p_game, p_player) -> void:
 	game = p_game
@@ -113,6 +152,8 @@ func _ready() -> void:
 	game.add_child(_ring)
 	if player != null:
 		aim_world = Vector3(-sin(float(player.yaw)), 0, -cos(float(player.yaw)))
+		if not spectator:
+			player.damaged.connect(_on_hurt)
 
 # ---------------------------------------------------------------- toques
 
@@ -168,6 +209,10 @@ func _input(event: InputEvent) -> void:
 			_move_vec = ((pos - _move_home) / (STICK * _k)).limit_length(1.0)
 		elif index == _aim_id:
 			_aim_vec = ((pos - _home_aim(s)) / (STICK * _k)).limit_length(1.0)
+			if _aim_vec.length() >= 0.25:
+				_aim_dragged = true
+		elif index == _cast_id:
+			_drag_cast(pos)
 		return
 	if pressed:
 		# As teclas de cima (SAIR e LOJA) e as abilidades primeiro.
@@ -178,13 +223,17 @@ func _input(event: InputEvent) -> void:
 				return
 		for b in _buttons(s):
 			if pos.distance_to(b[0]) <= float(b[1]) * 1.15:
-				_cast(int(b[2]))
+				if _cast_id < 0:
+					_begin_cast(int(b[2]), b[0], float(b[1]), index)
 				get_viewport().set_input_as_handled()
 				return
-		if pos.distance_to(_home_aim(s)) <= STICK * _k * 1.5 and _aim_id < 0:
+		var off: Vector2 = (pos - _home_aim(s)) / (STICK * _k)
+		if off.length() <= 1.5 and _aim_id < 0:
 			_aim_id = index
 			_aim_start = _clock
-			_aim_vec = Vector2.ZERO
+			# No centro (o botão de disparo): tocar dispara, segurar prende o alvo. Fora dele: aponta logo.
+			_aim_dragged = off.length() > FIRE_R
+			_aim_vec = off.limit_length(1.0) if _aim_dragged else Vector2.ZERO
 		elif pos.x < s.x * 0.45 and _move_id < 0:
 			_move_id = index
 			# Um toque junto ao entalhe põe o joystick logo ao lado dele, todo à vista.
@@ -197,17 +246,19 @@ func _input(event: InputEvent) -> void:
 			_move_vec = Vector2.ZERO
 		elif index == _aim_id:
 			_aim_id = -1
-			if _aim_vec.length() >= 0.25:
-				# Arrastado: a mira à mão, um tiro para onde se apontou (o alvo preso fica).
-				aim_world = Vector3(_aim_vec.x, 0, _aim_vec.y).normalized()
-				_shoot()
+			if _aim_dragged:
+				# Arrastado: só apontou (o robô fica virado para lá; quem estiver na linha fica preso).
+				_end_manual_aim()
 			elif not holding:
-				# Um toque rápido: um tiro ao alvo preso (sem alvo, prende o mais perto à vista).
+				# Um toque no centro: um tiro ao alvo preso (sem alvo, ao mais perto à vista).
 				_auto_aim()
 				_shoot()
 			# Seguro: já disparou enquanto se segurava; largar só para.
 			holding = false
 			_aim_vec = Vector2.ZERO
+			_aim_dragged = false
+		elif index == _cast_id:
+			_release_cast()
 
 ## Larga o joystick da direita: um ataque para onde se apontou.
 func _shoot() -> void:
@@ -216,10 +267,12 @@ func _shoot() -> void:
 	_shot_wait = SHOT_WAIT
 
 func _press(id: String) -> void:
+	_sfx("k:click_001", -9.0)
 	match id:
 		"exit":
 			exit_requested.emit()
 		"shop":
+			_cancel_cast()
 			if game.shop != null:
 				game.shop.open(false)
 		"auto":
@@ -233,10 +286,24 @@ func _press(id: String) -> void:
 				if i >= 0 and i < game.robots.size():
 					_follow(game.robots[i])
 					auto = false
+			elif id.begins_with("card:"):
+				pick_card(int(id.substr(5)))
+
+## Escolhe a carta de melhoria `i` das que estão à escolha (com som, vibração e aviso).
+func pick_card(i: int) -> void:
+	var kit = player.kit
+	if kit == null or i < 0 or i >= (kit.card_offer as Array).size():
+		return
+	var id: String = String(kit.card_offer[i])
+	if kit.pick_card(id):
+		_sfx("k:confirmation_001", -4.0)
+		buzz(35, 0.6)
+		_card_flash = 1.0
+		toast("MELHORIA: %s" % String(SiegeArsenal.card(id).get("name", id)).to_upper())
 
 ## Um toque rápido no da direita: vira-se para o alvo preso, ou prende o mais perto à vista, e dispara.
 func _auto_aim() -> void:
-	if not _lock_alive():
+	if not _lock_alive() and _clock - _manual_t > MANUAL_KEEP:
 		lock = _pick_target()
 		_lock_unseen = 0.0
 	if _lock_visible():
@@ -283,18 +350,172 @@ func _pick_target():
 			best = m
 	return best
 
+## Larga a mira à mão: o robô fica virado para onde se apontou e quem estiver nessa linha (à vista)
+## fica preso; sem ninguém na linha, o alvo solta-se e os toques no centro disparam para lá.
+func _end_manual_aim() -> void:
+	if _aim_vec.length() >= 0.25:
+		aim_world = Vector3(_aim_vec.x, 0, _aim_vec.y).normalized()
+	_manual_t = _clock
+	lock = _target_along(aim_world)
+	_lock_unseen = 0.0
+
+## O inimigo à vista mais perto na linha `dir` (a menos de ~15° dela e até AUTO_RANGE): primeiro os
+## robôs, depois os bichos.
+func _target_along(dir: Vector3):
+	for list in [game.combat.robots, game.monsters]:
+		var best = null
+		var best_d := INF
+		for r in list:
+			if not is_instance_valid(r) or r == player or not bool(r.alive) or game.hidden_from(player, r):
+				continue
+			if r.get("kit") != null and int(r.team) == int(player.team):
+				continue
+			if not game.on_screen(r.global_position + Vector3(0, 0.7, 0)):
+				continue
+			var to: Vector3 = r.global_position - player.global_position
+			to.y = 0.0
+			var d: float = to.length()
+			if d < 0.4 or d > AUTO_RANGE or to.normalized().dot(dir) < LINE_COS:
+				continue
+			if d < best_d:
+				best_d = d
+				best = r
+		if best != null:
+			return best
+	return null
+
+func _slot_id(slot: int) -> String:
+	var kit = player.kit
+	if kit == null:
+		return ""
+	if slot == 2:
+		return String(kit.ultimate)
+	return String(kit.slots[slot]) if slot < kit.slots.size() else ""
+
+func _slot_ready(slot: int) -> bool:
+	var kit = player.kit
+	return kit != null and (kit.ult_ready() if slot == 2 else kit.ready(slot))
+
 func _cast(slot: int) -> void:
 	var kit = player.kit
 	if kit == null or not bool(player.alive):
 		return
-	var id: String = String(kit.ultimate) if slot == 2 else String(kit.slots[slot])
-	if id == "" or (slot == 2 and not kit.ult_ready()) or (slot < 2 and not kit.ready(slot)):
+	var id: String = _slot_id(slot)
+	if id == "" or not _slot_ready(slot):
 		return
 	# À Wild Rift: com um alvo preso à vista, a abilidade vai para ele.
-	if _lock_visible():
+	var locked: bool = _lock_visible()
+	if locked:
 		_aim_at_lock()
 	_face(aim_world)
-	player.intent.cast(slot, game.abilities.aim_target(player, id))
+	var t: Dictionary = game.abilities.aim_target(player, id)
+	if not locked and String(t.shape) == "circle" and game.aim != null:
+		# Sem alvo, um círculo cai à frente, à vista (não no fim do alcance, fora do ecrã).
+		t = game.aim.at_reach(t, minf(1.0, TAP_REACH / maxf(float(t.range), 0.1)))
+	_launch(slot, t)
+
+func _launch(slot: int, t: Dictionary) -> void:
+	player.intent.cast(slot, t)
+	buzz(25, 0.5)
+
+## Carrega num poder: se estiver pronto, espera para ver se é um toque (lança ao largar) ou se arrasta
+## (aponta com o marcador no chão). Sem estar pronto, um "não" baixinho.
+func _begin_cast(slot: int, center: Vector2, rad: float, index: int) -> void:
+	if not bool(player.alive) or _slot_id(slot) == "" or not _slot_ready(slot):
+		_sfx("k:error_001", -14.0)
+		return
+	_cast_id = index
+	_cast_slot = slot
+	_cast_home = center
+	_cast_rad = rad
+	_cast_vec = Vector2.ZERO
+	_cast_start = _clock
+	_cast_dragged = false
+
+## O dedo do poder anda: fora do botão aponta (a direção e, nos círculos, a distância); de volta ao
+## botão, a mira fica vermelha e largar cancela.
+func _drag_cast(pos: Vector2) -> void:
+	var off: Vector2 = pos - _cast_home
+	if not _cast_dragged and off.length() > _cast_rad * 1.25:
+		_cast_dragged = true
+	if not _cast_dragged:
+		return
+	var aim_node = game.aim
+	var back: bool = off.length() <= _cast_rad
+	if aim_node != null:
+		aim_node.cancelling = back
+	if not back:
+		_cast_vec = (off / (STICK * _k * 1.6)).limit_length(1.0)
+		aim_world = Vector3(off.x, 0, off.y).normalized()
+		_face(aim_world)
+		if aim_node != null:
+			aim_node.reach_max = CAST_REACH
+			aim_node.reach_k = clampf((off.length() - _cast_rad) / (STICK * _k * 1.6), 0.12, 1.0)
+
+## Larga o poder: cancelado não faz nada; arrastado lança onde a mira mostra; um toque (ou segurar sem
+## arrastar) lança como o toque rápido (para o alvo preso ou para onde apontas).
+func _release_cast() -> void:
+	var slot: int = _cast_slot
+	var aim_node = game.aim
+	var cancel: bool = aim_node != null and bool(aim_node.cancelling)
+	var t: Dictionary = {}
+	if _cast_dragged and aim_node != null and String(aim_node.id) != "" and not cancel:
+		_face(aim_world)
+		t = aim_node.current_target()
+	var dragged: bool = _cast_dragged
+	_cancel_cast()
+	if cancel:
+		_sfx("k:back_001", -10.0)
+		return
+	if dragged and not t.is_empty():
+		if _slot_ready(slot):
+			_launch(slot, t)
+	else:
+		_cast(slot)
+
+func _cancel_cast() -> void:
+	_cast_id = -1
+	_cast_slot = -1
+	_cast_dragged = false
+	_cast_vec = Vector2.ZERO
+	if game != null and game.aim != null:
+		game.aim.reach_k = -1.0
+		game.aim.reach_max = -1.0
+		game.aim.hide_aim()
+
+## Um som de interface (os botões, as cartas).
+func _sfx(sound: String, db: float, pitch: float = 1.0) -> void:
+	if game != null and game.audio != null:
+		game.audio.play(sound, db, pitch, 0.05)
+
+## Vibra (só no telemóvel e a jogar: no MODO ESPECTADOR não).
+func buzz(ms: int, amp: float = 0.6) -> void:
+	if spectator:
+		return
+	buzzes += 1
+	if OS.has_feature("mobile"):
+		Input.vibrate_handheld(ms, amp)
+
+## Levaste dano: a beira do ecrã a vermelho, um abanão da câmara (do lado de onde veio) e uma vibração.
+func _on_hurt(amount: float, from: Vector3) -> void:
+	if amount <= 0.0 or player == null or not is_instance_valid(player):
+		return
+	var frac: float = amount / maxf(float(player.max_health()), 1.0)
+	_hurt = clampf(_hurt + 0.35 + frac * 2.0, 0.0, 1.0)
+	buzz(int(clampf(30.0 + frac * 160.0, 30.0, 90.0)), clampf(0.35 + frac * 2.0, 0.35, 1.0))
+	if game.gfx != null:
+		var dir := Vector3.ZERO
+		if from.is_finite():
+			dir = player.global_position - from
+			dir.y = 0.0
+		game.gfx.shake_event(clampf(0.1 + frac * 1.2, 0.1, 0.45), 0.18, 24.0, dir.normalized() if dir.length() > 0.01 else Vector3.ZERO)
+
+## As letras grandes ao meio (DUPLO!, PRIMEIRO SANGUE, PRÉMIO!…), com uma linha por baixo.
+func banner(big: String, small: String = "", color: Color = Color("ffd23f")) -> void:
+	_banner = big
+	_banner_sub = small
+	_banner_color = color
+	_banner_t = BANNER_TIME
 
 # ---------------------------------------------------------------- todos os frames
 
@@ -306,6 +527,9 @@ func _face(dir: Vector3) -> void:
 func _process(dt: float) -> void:
 	_clock += dt
 	_toast_t = maxf(_toast_t - dt, 0.0)
+	_banner_t = maxf(_banner_t - dt, 0.0)
+	_hurt = maxf(_hurt - dt * 1.6, 0.0)
+	_card_flash = maxf(_card_flash - dt * 2.0, 0.0)
 	for f in _feed:
 		f[1] -= dt
 	_feed = _feed.filter(func(f): return float(f[1]) > 0.0)
@@ -326,12 +550,15 @@ func _process(dt: float) -> void:
 		_move_vec = Vector2.ZERO
 		_aim_vec = Vector2.ZERO
 		holding = false
+		if _cast_id >= 0:
+			_cancel_cast()
 		intent.move = Vector2.ZERO
 		intent.fire_held = false
 		_line.visible = false
 		_ring.visible = false
 		panel.queue_redraw()
 		return
+	_load_cards()
 	var world_move := Vector3(_move_vec.x, 0, _move_vec.y)
 	var aiming: bool = _aim_id >= 0 and _aim_vec.length() > 0.25
 	# A mira presa: segurar sem arrastar prende o alvo e dispara sem parar.
@@ -343,18 +570,32 @@ func _process(dt: float) -> void:
 			lock = null
 	else:
 		lock = null
-	holding = _aim_id >= 0 and not aiming and _clock - _aim_start >= HOLD and bool(player.alive)
+	holding = _aim_id >= 0 and not _aim_dragged and _clock - _aim_start >= HOLD and bool(player.alive)
 	if holding and lock == null:
 		lock = _pick_target()
 		_lock_unseen = 0.0
 	var firing_lock: bool = holding and _lock_visible()
-	if firing_lock:
+	# Um poder seguro: sem arrastar, a mira aparece (virada para o alvo preso ou para onde apontas).
+	if _cast_id >= 0:
+		if not bool(player.alive) or not _slot_ready(_cast_slot):
+			_cancel_cast()
+		elif game.aim != null and String(game.aim.id) == "" and (_cast_dragged or _clock - _cast_start >= HOLD):
+			if not _cast_dragged and _lock_visible():
+				_aim_at_lock()
+			_face(aim_world)
+			game.aim.show_for(_slot_id(_cast_slot))
+	var casting: bool = _cast_id >= 0 and game.aim != null and String(game.aim.id) != ""
+	# Para onde o robô olha: o poder a apontar; o alvo preso a disparar; a mira à mão (e, logo depois
+	# de largar, para onde se apontou: anda de lado); o tiro a sair; senão, para onde anda.
+	if casting:
+		_face(aim_world)
+	elif firing_lock:
 		_aim_at_lock()
 		_face(aim_world)
 	elif aiming:
 		aim_world = Vector3(_aim_vec.x, 0, _aim_vec.y).normalized()
 		_face(aim_world)
-	elif _shot_pending:
+	elif _shot_pending or _clock - _manual_t < MANUAL_KEEP:
 		_face(aim_world)
 	elif world_move.length() > 0.2:
 		_face(world_move.normalized())
@@ -367,7 +608,23 @@ func _process(dt: float) -> void:
 		var fired: bool = player.weapon != null and int(player.weapon.shots) > _shot_from
 		if fired or _shot_wait <= 0.0 or not bool(player.alive):
 			_shot_pending = false
-	intent.fire_held = (_shot_pending or firing_lock) and bool(player.alive)
+	# Segurar o centro dispara sem parar (ao alvo preso à vista ou para onde o robô olha).
+	intent.fire_held = (_shot_pending or holding) and bool(player.alive)
+	# Cada tiro teu: um pequeno recuo da câmara.
+	if player.weapon != null:
+		var n: int = int(player.weapon.shots)
+		if n > _shots_seen and game.gfx != null:
+			game.gfx.shake_event(0.05, 0.07, 30.0, -aim_world)
+		_shots_seen = n
+	# Um poder que fica pronto: o botão pulsa e toca (a ultimate tem o seu toque no SiegeFeel).
+	for slot in 3:
+		var ok: bool = _slot_ready(slot) and _slot_id(slot) != ""
+		if ok and not bool(_was_ready[slot]):
+			_pulse[slot] = 1.0
+			if slot < 2:
+				_sfx("k:select_001", -12.0, 1.25)
+		_was_ready[slot] = ok
+		_pulse[slot] = maxf(float(_pulse[slot]) - dt * 1.4, 0.0)
 	player.raise_arm = aiming
 	if game.top_cam != null:
 		game.top_cam.aim = aim_world if aiming else Vector3.ZERO
@@ -387,6 +644,16 @@ func _process(dt: float) -> void:
 		_line.global_position = from + aim_world * reach * 0.5
 		_line.global_basis = Basis(Vector3.UP, atan2(-aim_world.x, -aim_world.z)) * Basis.from_scale(Vector3(1, 1, reach))
 	panel.queue_redraw()
+
+## Os ícones das cartas de melhoria à escolha (carregados fora do desenho).
+func _load_cards() -> void:
+	var kit = player.kit
+	if kit == null:
+		return
+	for id in kit.card_offer:
+		if not _card_icons.has(String(id)):
+			var path: String = SiegeArsenal.icon_path(String(id))
+			_card_icons[String(id)] = load(path) if ResourceLoader.exists(path) else null
 
 ## Os ícones das abilidades e da ultimate que tens agora (a loja pode trocá-los).
 func _load_icons() -> void:
@@ -430,6 +697,11 @@ func _draw() -> void:
 	if spectator:
 		_draw_spectator(s, font, title)
 		return
+	# As beiras do ecrã a vermelho: a pulsar com pouca vida, num relâmpago ao levar dano.
+	_edges(s)
+	# Por cima de cada robô: a vida (tu a azul, os outros a vermelho) e o nome, como no Brawl Stars
+	# (por baixo dos botões e das placas: não os tapam).
+	_overheads(s, font)
 	# Em cima: SAIR, o tempo, os abates e o lugar, a LOJA com as moedas.
 	var exit_r := Rect2(Vector2(16 * _k + _safe.x, 14 * _k + _safe.y), Vector2(96, 44) * _k)
 	UiKit.flat(Color(0.05, 0.06, 0.11, 0.8), Color(1, 1, 1, 0.3), int(14 * _k)).draw(panel.get_canvas_item(), exit_r)
@@ -455,26 +727,36 @@ func _draw() -> void:
 	UiKit.flat(Color(0.08, 0.07, 0.03, 0.85), UiKit.SUN, int(14 * _k)).draw(panel.get_canvas_item(), shop_r)
 	_center(shop_r.get_center() + Vector2(0, 6 * _k), "LOJA · %d" % int(player.kit.coins if player.kit != null else 0), int(17 * _k), UiKit.SUN, title)
 	_hits.append({"rect": shop_r, "id": "shop"})
+	# Por baixo da loja: a barra até à próxima carta de melhoria.
+	if player.kit != null:
+		var bar := Rect2(Vector2(shop_r.position.x + 70 * _k, shop_r.end.y + 6 * _k), Vector2(shop_r.size.x - 70 * _k, 7 * _k))
+		panel.draw_rect(bar, Color(0, 0, 0, 0.55))
+		panel.draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(float(player.kit.card_progress()), 0.0, 1.0), bar.size.y)), Color("a29bfe").lightened(0.4 * _card_flash))
+		_right(Vector2(bar.position.x - 6 * _k, bar.end.y + 1 * _k), "MELHORIA", int(11 * _k), Color("c9c3ff"), font)
 	# O top 3 (por baixo da loja), numa placa escura.
-	UiKit.flat(Color(0.05, 0.06, 0.11, 0.72), Color.TRANSPARENT, int(12 * _k)).draw(panel.get_canvas_item(), Rect2(Vector2(s.x - _safe.z - 250 * _k, 66 * _k + _safe.y), Vector2(234, 30 + 24 * mini(3, order.size())) * _k))
+	UiKit.flat(Color(0.05, 0.06, 0.11, 0.72), Color.TRANSPARENT, int(12 * _k)).draw(panel.get_canvas_item(), Rect2(Vector2(s.x - _safe.z - 250 * _k, 78 * _k + _safe.y), Vector2(234, 30 + 24 * mini(3, order.size())) * _k))
 	for i in mini(3, order.size()):
 		var r = order[i]
 		var line := "%dº %s · %d" % [i + 1, _name_of(r), int(game.kills.get(r, 0))]
 		var col: Color = UiKit.CYAN if r == player else Color(1, 1, 1, 0.85)
-		_right(Vector2(s.x - _safe.z - 18 * _k, (88 + i * 24) * _k + _safe.y), line, int(15 * _k), col, font)
+		_right(Vector2(s.x - _safe.z - 18 * _k, (100 + i * 24) * _k + _safe.y), line, int(15 * _k), col, font)
 	# Os abates (à esquerda, por baixo do SAIR).
 	for i in _feed.size():
 		var a: float = clampf(float(_feed[i][1]), 0.0, 1.0)
 		var w: float = font.get_string_size(String(_feed[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * _k)).x
 		UiKit.flat(Color(0.05, 0.06, 0.11, 0.72 * a), Color.TRANSPARENT, int(8 * _k)).draw(panel.get_canvas_item(), Rect2(Vector2(12 * _k + _safe.x, (74 + i * 24) * _k + _safe.y), Vector2(w + 12 * _k, 22 * _k)))
 		panel.draw_string(font, Vector2(18, 91 + i * 24) * _k + Vector2(_safe.x, _safe.y), String(_feed[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * _k), Color(1, 1, 1, a))
+	# As cartas de melhoria (quando as há, por cima de tudo); o aviso fica por baixo delas.
+	var cards_end: float = _draw_cards(s, font, title)
 	if _toast_t > 0.0:
-		_center(Vector2(s.x * 0.5, 150 * _k + _safe.y), _toast, int(20 * _k), Color(1, 1, 1, clampf(_toast_t / 0.4, 0.0, 1.0)), title)
-	# Por cima de cada robô: a vida (tu a azul, os outros a vermelho) e o nome, como no Brawl Stars.
-	_overheads(s, font)
+		var ty: float = maxf(150 * _k + _safe.y, cards_end + 30 * _k)
+		_outlined(Vector2(s.x * 0.5, ty), _toast, int(20 * _k), Color(1, 1, 1, clampf(_toast_t / 0.4, 0.0, 1.0)), title)
+	# As letras grandes (abaixo das cartas, se as houver).
+	_draw_banner(s, font, title, cards_end)
 	# A vida (por cima do joystick da esquerda) e a morte.
 	if not bool(player.alive):
-		_center(Vector2(s.x * 0.5, s.y * 0.45), "DESTRUÍDO · A RENASCER…", int(28 * _k), Color.WHITE, title)
+		var dead_line: String = "DESTRUÍDO POR %s · A RENASCER…" % killed_by if killed_by != "" else "DESTRUÍDO · A RENASCER…"
+		_outlined(Vector2(s.x * 0.5, s.y * 0.45), dead_line, _fit(title, dead_line, int(28 * _k), s.x - 80 * _k), Color.WHITE, title)
 	var hb := Rect2(Vector2(24 * _k + _safe.x, s.y - _safe.w - 48 * _k), Vector2(260, 16) * _k)
 	UiKit.flat(Color(0, 0, 0, 0.5), Color.TRANSPARENT, int(8 * _k)).draw(panel.get_canvas_item(), hb)
 	var hp: float = clampf(float(player.health) / maxf(float(player.max_health()), 1.0), 0.0, 1.0)
@@ -485,23 +767,53 @@ func _draw() -> void:
 		_stick(_move_home, _move_vec, UiKit.CYAN)
 	else:
 		panel.draw_string(font, Vector2(40 * _k + _safe.x, s.y - _safe.w - 70 * _k), "ANDAR", HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * _k), Color(1, 1, 1, 0.45))
-	_stick(_home_aim(s), _aim_vec, UiKit.SUN)
+	_aim_stick(_home_aim(s))
 	# As abilidades e a ultimate.
 	var kit = player.kit
 	for b in _buttons(s):
 		var c: Vector2 = b[0]
 		var rad: float = b[1]
 		var slot: int = b[2]
-		var id: String = (String(kit.ultimate) if slot == 2 else String(kit.slots[slot])) if kit != null else ""
-		var ready: bool = kit != null and (kit.ult_ready() if slot == 2 else kit.ready(slot))
-		panel.draw_circle(c, rad, Color(0.05, 0.06, 0.11, 0.75))
+		var id: String = _slot_id(slot)
+		var ready: bool = _slot_ready(slot)
+		var tint: Color = UiKit.SUN if slot == 2 else UiKit.CYAN
+		var held: bool = _cast_id >= 0 and _cast_slot == slot
+		var cancel: bool = held and _cast_dragged and game.aim != null and bool(game.aim.cancelling)
+		panel.draw_circle(c, rad * (1.08 if held else 1.0), Color(0.45, 0.06, 0.06, 0.85) if cancel else Color(0.05, 0.06, 0.11, 0.75))
 		var icon: Texture2D = _icons.get(id)
 		if icon != null:
-			panel.draw_texture_rect(icon, Rect2(c - Vector2(rad, rad) * 0.72, Vector2(rad, rad) * 1.44), false, Color(1, 1, 1, 1.0 if ready else 0.4))
+			panel.draw_texture_rect(icon, Rect2(c - Vector2(rad, rad) * 0.72, Vector2(rad, rad) * 1.44), false, Color(1, 1, 1, 1.0 if ready else 0.55))
 		var fill: float = 1.0
-		if kit != null:
-			fill = clampf(float(kit.ult_charge) / SiegePowers.ULTIMATE_FULL, 0.0, 1.0) if slot == 2 else (1.0 if ready else clampf(float(kit.cooldown_progress(slot)), 0.0, 1.0))
-		panel.draw_arc(c, rad, -PI * 0.5, -PI * 0.5 + TAU * fill, 40, UiKit.SUN if slot == 2 else UiKit.CYAN, 4.0 * _k, true)
+		if kit != null and not ready:
+			# A recarga: uma fatia escura que encolhe, com os segundos que faltam (a ultimate: a carga).
+			var left: float = 0.0
+			var secs: float = 0.0
+			if slot == 2:
+				fill = clampf(float(kit.ult_charge) / SiegePowers.ULTIMATE_FULL, 0.0, 1.0)
+				left = 1.0 - fill
+			else:
+				left = clampf(float(kit.cooldown_progress(slot)), 0.0, 1.0)
+				secs = float(kit.cooldown[slot])
+				fill = 1.0 - left
+			if left > 0.001:
+				_pie(c, rad * 0.97, left, Color(0, 0, 0, 0.58))
+			if secs > 0.05:
+				var txt: String = str(int(ceil(secs))) if secs >= 1.0 else "%.1f" % secs
+				_outlined(c + Vector2(0, 9 * _k), txt, int(26 * _k), Color.WHITE, title)
+			elif slot == 2 and fill < 1.0:
+				_outlined(c + Vector2(0, 7 * _k), "%d%%" % int(fill * 100.0), int(18 * _k), Color(1, 1, 1, 0.92), font)
+		panel.draw_arc(c, rad, -PI * 0.5, -PI * 0.5 + TAU * fill, 40, tint, 4.0 * _k, true)
+		if ready:
+			# Pronto: o anel que se solta quando fica pronto; a ultimate pronta brilha sempre.
+			var pulse: float = float(_pulse[slot])
+			if pulse > 0.0:
+				panel.draw_arc(c, rad * (1.0 + 0.6 * (1.0 - pulse)), 0.0, TAU, 40, Color(tint, pulse), 5.0 * _k, true)
+			if slot == 2:
+				panel.draw_arc(c, rad + (5.0 + 2.0 * sin(_clock * 6.0)) * _k, 0.0, TAU, 40, Color(tint, 0.65), 3.0 * _k, true)
+		if held:
+			panel.draw_arc(c, rad * 1.08 + 3.0 * _k, 0.0, TAU, 40, Color("ff5a5a") if cancel else Color(1, 1, 1, 0.9), 3.0 * _k, true)
+			if cancel:
+				_outlined(c + Vector2(0, -rad - 14 * _k), "CANCELAR", int(16 * _k), Color("ff8a8a"), title)
 
 func _overheads(s: Vector2, font: Font) -> void:
 	var cam: Camera3D = game.top_cam
@@ -527,6 +839,8 @@ func _overheads(s: Vector2, font: Font) -> void:
 		var label: String = "TU" if mine and not spectator else _name_of(r)
 		_center(p + Vector2(1.5, -4.5) * _k, label, int(13 * _k), Color(0, 0, 0, 0.75), font)
 		_center(p + Vector2(0, -6.0) * _k, label, int(13 * _k), Color.WHITE, font)
+		if r == bounty:
+			_crown(p + Vector2(0, -36.0 * _k), font)
 	# Os PONTOS DE VIDA prontos: um "+" verde por cima de cada caixa (vê-se mesmo entre os arbustos).
 	if game.get("heal_spots") != null:
 		for spot in game.heal_spots.spots:
@@ -563,11 +877,133 @@ func _overheads(s: Vector2, font: Font) -> void:
 			_center(q + Vector2(1.5, -5.5) * _k, m.display_name, int(14 * _k), Color(0, 0, 0, 0.75), font)
 			_center(q + Vector2(0, -7.0) * _k, m.display_name, int(14 * _k), Color("ffd27a"), font)
 
+## O joystick da direita: o anel para apontar (com a seta para onde o robô olha) e, ao meio, o botão de
+## disparo com a mira desenhada (vermelho enquanto dispara; anda com o dedo quando se aponta).
+func _aim_stick(c: Vector2) -> void:
+	var r: float = STICK * _k
+	panel.draw_circle(c, r, Color(0.05, 0.06, 0.11, 0.35))
+	panel.draw_arc(c, r, 0.0, TAU, 48, Color(UiKit.SUN, 0.6), 3.0 * _k, true)
+	var look := Vector2(aim_world.x, aim_world.z)
+	if look.length() > 0.1:
+		var d: Vector2 = look.normalized()
+		var tip: Vector2 = c + d * (r + 14.0 * _k)
+		var side := Vector2(-d.y, d.x) * 9.0 * _k
+		panel.draw_colored_polygon(PackedVector2Array([tip, c + d * (r + 2.0 * _k) + side, c + d * (r + 2.0 * _k) - side]), Color(UiKit.SUN, 0.85))
+	var knob: Vector2 = c + _aim_vec * r
+	var fr: float = r * FIRE_R
+	var firing: bool = holding or (_aim_id >= 0 and not _aim_dragged)
+	if holding:
+		fr *= 1.0 + 0.07 * sin(_clock * 18.0)
+	var hot: Color = Color("ff5a3a") if firing else UiKit.SUN
+	panel.draw_circle(knob, fr, Color(hot, 0.92))
+	panel.draw_arc(knob, fr, 0.0, TAU, 40, Color(1, 1, 1, 0.8), 2.5 * _k, true)
+	var cr: float = fr * 0.42
+	var ink := Color(0.12, 0.05, 0.02, 0.9)
+	panel.draw_arc(knob, cr, 0.0, TAU, 28, ink, 3.0 * _k, true)
+	for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+		panel.draw_line(knob + d * cr * 0.45, knob + d * cr * 1.65, ink, 3.0 * _k, true)
+
+## As letras grandes (DUPLO!, PRIMEIRO SANGUE…): saltam ao aparecer e desvanecem no fim.
+func _draw_banner(s: Vector2, font: Font, title: Font, below: float = 0.0) -> void:
+	if _banner_t <= 0.0:
+		return
+	var age: float = BANNER_TIME - _banner_t
+	var pop: float = 1.0 + 0.4 * maxf(0.0, 1.0 - age / 0.14)
+	var ba: float = clampf(_banner_t / 0.35, 0.0, 1.0)
+	var by: float = maxf(s.y * 0.30, below + 70 * _k)
+	_outlined(Vector2(s.x * 0.5, by), _banner, int(52 * _k * pop), Color(_banner_color, ba), title)
+	if _banner_sub != "":
+		_outlined(Vector2(s.x * 0.5, by + 34 * _k), _banner_sub, _fit(font, _banner_sub, int(20 * _k), s.x - 60 * _k), Color(1, 1, 1, ba), font)
+
+## Uma fatia de círculo (de cima, no sentido dos ponteiros): a recarga dos poderes.
+func _pie(c: Vector2, r: float, frac: float, color: Color) -> void:
+	var f: float = clampf(frac, 0.0, 0.999)
+	var n: int = maxi(3, int(40.0 * f))
+	var pts := PackedVector2Array([c])
+	for i in n + 1:
+		var a: float = -PI * 0.5 + TAU * f * float(i) / float(n)
+		pts.append(c + Vector2(cos(a), sin(a)) * r)
+	panel.draw_colored_polygon(pts, color)
+
+## As beiras do ecrã a vermelho (do vermelho na beira ao transparente para dentro).
+func _edges(s: Vector2) -> void:
+	var hp: float = clampf(float(player.health) / maxf(float(player.max_health()), 1.0), 0.0, 1.0)
+	var low: float = 0.0
+	if bool(player.alive) and hp < 0.35:
+		low = 0.18 + (0.35 - hp) / 0.35 * (0.45 + 0.25 * sin(_clock * 6.0))
+	var a: float = clampf(maxf(low, _hurt * 0.5), 0.0, 0.65)
+	if a <= 0.01:
+		return
+	var red := Color(0.85, 0.05, 0.05, a)
+	var clear := Color(0.85, 0.05, 0.05, 0.0)
+	var w: float = 0.17 * s.y
+	panel.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(s.x, 0), Vector2(s.x - w, w), Vector2(w, w)]), PackedColorArray([red, red, clear, clear]))
+	panel.draw_polygon(PackedVector2Array([Vector2(0, s.y), Vector2(w, s.y - w), Vector2(s.x - w, s.y - w), Vector2(s.x, s.y)]), PackedColorArray([red, clear, clear, red]))
+	panel.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, w), Vector2(w, s.y - w), Vector2(0, s.y)]), PackedColorArray([red, clear, clear, red]))
+	panel.draw_polygon(PackedVector2Array([Vector2(s.x, 0), Vector2(s.x, s.y), Vector2(s.x - w, s.y - w), Vector2(s.x - w, w)]), PackedColorArray([red, red, clear, clear]))
+
+## A coroa dourada por cima do líder com o prémio na cabeça (e quanto vale).
+func _crown(at: Vector2, font: Font) -> void:
+	var w: float = 30.0 * _k
+	var h: float = 18.0 * _k
+	var gold := Color("ffd23f")
+	var bob: Vector2 = Vector2(0, sin(_clock * 4.0) * 2.0 * _k)
+	var pts := PackedVector2Array([Vector2(-0.5, 0.5), Vector2(-0.5, -0.3), Vector2(-0.25, 0.05), Vector2(0, -0.5), Vector2(0.25, 0.05), Vector2(0.5, -0.3), Vector2(0.5, 0.5)])
+	for i in pts.size():
+		pts[i] = at + bob + Vector2(pts[i].x * w, pts[i].y * h)
+	panel.draw_colored_polygon(pts, gold)
+	var outline := pts.duplicate()
+	outline.append(pts[0])
+	panel.draw_polyline(outline, Color(0.35, 0.2, 0.0, 0.9), 2.0 * _k, true)
+	_outlined(at + bob + Vector2(0, -h * 0.6 - 3.0 * _k), "+%d" % bounty_coins, int(13 * _k), gold, font)
+
+## As cartas de melhoria à escolha: três em cima, ao meio (o ícone, o nome e o que fazem); tocar numa
+## escolhe-a. Devolve onde acabam (0 sem cartas).
+func _draw_cards(s: Vector2, font: Font, title: Font) -> float:
+	var kit = player.kit
+	if kit == null or (kit.card_offer as Array).is_empty() or not bool(player.alive):
+		return 0.0
+	var offer: Array = kit.card_offer
+	var ci: RID = panel.get_canvas_item()
+	var cw: float = 196.0 * _k
+	var ch: float = 96.0 * _k
+	var gap: float = 12.0 * _k
+	var total: float = offer.size() * cw + (offer.size() - 1) * gap
+	var y: float = 132.0 * _k + _safe.y
+	var x0: float = s.x * 0.5 - total * 0.5
+	_outlined(Vector2(s.x * 0.5, y - 10 * _k), "ESCOLHE UMA MELHORIA", int(17 * _k), UiKit.SUN, title)
+	for i in offer.size():
+		var id: String = String(offer[i])
+		var info: Dictionary = SiegeArsenal.card(id)
+		var color := Color(String(info.get("color", "ffffff")))
+		var rc := Rect2(Vector2(x0 + i * (cw + gap), y), Vector2(cw, ch))
+		rc = rc.grow(2.0 * _k * sin(_clock * 5.0 + i))
+		UiKit.flat(Color(0.035, 0.045, 0.085, 0.93), color.lightened(0.15), int(12 * _k)).draw(ci, rc)
+		var head := Rect2(rc.position + Vector2(3, 3) * _k, Vector2(rc.size.x - 6 * _k, 32 * _k))
+		UiKit.flat(color.darkened(0.2), Color.TRANSPARENT, int(10 * _k)).draw(ci, head)
+		var icon = _card_icons.get(id)
+		var tx: float = head.position.x + 8 * _k
+		if icon != null:
+			panel.draw_texture_rect(icon, Rect2(Vector2(tx, head.position.y + 3 * _k), Vector2(26, 26) * _k), false)
+			tx += 32 * _k
+		var cname: String = String(info.get("name", id)).to_upper()
+		panel.draw_string(title, Vector2(tx, head.position.y + 23 * _k), cname, HORIZONTAL_ALIGNMENT_LEFT, -1, _fit(title, cname, int(17 * _k), head.end.x - tx - 6 * _k), Color.WHITE)
+		panel.draw_multiline_string(font, Vector2(rc.position.x + 10 * _k, head.end.y + 20 * _k), String(info.get("about", "")), HORIZONTAL_ALIGNMENT_CENTER, rc.size.x - 20 * _k, int(14 * _k), 3, Color(0.94, 0.96, 1.0))
+		_hits.append({"rect": rc, "id": "card:%d" % i})
+	return y + ch
+
 func _stick(c: Vector2, v: Vector2, color: Color) -> void:
 	var r: float = STICK * _k
 	panel.draw_circle(c, r, Color(0.05, 0.06, 0.11, 0.35))
 	panel.draw_arc(c, r, 0.0, TAU, 48, Color(color, 0.6), 3.0 * _k, true)
 	panel.draw_circle(c + v * r, r * 0.42, Color(color, 0.85))
+
+## Texto ao meio com contorno escuro (lê-se em cima do chão claro do ferro-velho).
+func _outlined(at: Vector2, text: String, size: int, color: Color, font: Font) -> void:
+	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var p := Vector2(at.x - w * 0.5, at.y)
+	panel.draw_string_outline(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, maxi(int(size * 0.22), 3), Color(0, 0, 0, 0.7 * color.a))
+	panel.draw_string(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 
 func _center(at: Vector2, text: String, size: int, color: Color, font: Font) -> void:
 	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
@@ -683,6 +1119,7 @@ func _draw_spectator(s: Vector2, font: Font, title: Font) -> void:
 	if _toast_t > 0.0:
 		_center(Vector2(s.x * 0.5, 150 * _k + _safe.y), _toast, int(20 * _k), Color(1, 1, 1, clampf(_toast_t / 0.4, 0.0, 1.0)), title)
 	_overheads(s, font)
+	_draw_banner(s, font, title)
 	# Quem se segue e os botões AUTO, ◀ e ▶ (por cima da fila dos robôs).
 	var ch: float = 104.0 * _k
 	var bar_top: float = s.y - _safe.w - 12.0 * _k - ch

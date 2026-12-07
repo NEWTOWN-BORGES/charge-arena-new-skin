@@ -5,7 +5,7 @@ extends SceneTree
 # - a navmesh liga os nascimentos de um lado ao outro;
 # - um abate conta, dá moedas e o robô destruído renasce num nascimento;
 # - os arbustos escondem quem lá está (de longe), não de perto;
-# - o joystick da direita aponta e, ao largar, dispara;
+# - o joystick da direita aponta (ao largar fica virado para lá, sem disparar) e o centro dele dispara;
 # - os bots lutam sozinhos uns segundos sem erros;
 # - o fim do tempo mostra o pódio pelos abates.
 const Brawl = preload("res://scripts/brawl/brawl.gd")
@@ -112,7 +112,7 @@ func run() -> void:
 	check(not game.hidden_from(me, hider) and hider.visible, "de perto, vê-se quem está no arbusto")
 	me.global_position = spots[0]
 
-	# O joystick da direita: arrasta para a direita (aponta a leste) e larga (dispara).
+	# O joystick da direita: arrasta para a direita (aponta a leste) e larga (só aponta); o centro dispara.
 	for i in 10:
 		await physics_frame
 	var s: Vector2 = game.pad.panel.size
@@ -125,10 +125,16 @@ func run() -> void:
 	var east := Vector3(-sin(float(me.yaw)), 0, -cos(float(me.yaw)))
 	check(east.x > 0.9 and game.pad._line.visible, "o joystick da direita aponta (a linha no chão mostra para onde)")
 	touch(3, home + Vector2(200, 0), false)
+	for i in 20:
+		await physics_frame
+	east = Vector3(-sin(float(me.yaw)), 0, -cos(float(me.yaw)))
+	check(int(me.weapon.shots) == shots0 and east.x > 0.9, "ao largar, fica virado para onde se apontou (sem disparar)")
+	touch(3, home, true)
+	touch(3, home, false)
 	t0 = Time.get_ticks_msec()
 	while int(me.weapon.shots) == shots0 and Time.get_ticks_msec() - t0 < 2500:
 		await process_frame
-	check(int(me.weapon.shots) > shots0, "ao largar, dispara para onde se apontou")
+	check(int(me.weapon.shots) > shots0, "um toque no centro dispara para onde se apontou")
 
 	# Os bots lutam sozinhos (sem erros).
 	for b in game.bots:

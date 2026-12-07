@@ -140,6 +140,8 @@ func _on_died(m, killer) -> void:
 		game.pad.kill_feed(killer, m)
 	if killer == null or not is_instance_valid(killer) or not game.robots.has(killer) or killer.kit == null:
 		return
+	if game.get("mob_kills") != null:
+		game.mob_kills[killer] = int(game.mob_kills.get(killer, 0)) + 1
 	var kit = killer.kit
 	var coins: int = roundi(float(m.info.coins) * float(m.reward_k) * float(kit.coin_mult()))
 	kit.earn(coins)
@@ -158,7 +160,7 @@ func _on_died(m, killer) -> void:
 	var who: String = game.pad._name_of(killer)
 	_announce("%s DERROTOU O %s!" % [who, m.display_name])
 	if game.audio != null:
-		game.audio.play("k:jingles_HIT12", -4.0)
+		game.audio.play("k:jingles_STEEL02", -4.0)
 
 func _announce(text: String) -> void:
 	if game.pad != null:
