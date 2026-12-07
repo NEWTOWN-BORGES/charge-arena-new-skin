@@ -17,6 +17,9 @@ const RENDER_SCALES = [1.0, 1.0, 1.0]
 const RECOVER_WINDOWS = 12
 const CONFIG_PATH = "user://video_settings.cfg"
 static func is_budget_phone() -> bool:
+	# A versão feita para o Redmi 15C (marca "redmi15c" na exportação) é sempre a de um telemóvel barato.
+	if OS.has_feature("redmi15c"):
+		return true
 	if not OS.has_feature("mobile"):
 		return false
 	var model = OS.get_model_name().to_lower()
@@ -28,13 +31,87 @@ static func default_fps() -> int:
 	if not OS.has_feature("mobile"):
 		return 60
 	if is_budget_phone():
-		return 45
+		return budget_fps(DisplayServer.screen_get_refresh_rate())
 	if low_end():
 		return 30
 	return 60
 
-# An entry-level phone (like a Redmi 15C, Redmi A3, or under ~3.5 GB of memory)
-# starts on Leve at a steady 45 FPS on 90 Hz displays or 30 FPS.
+# A budget phone's frame rate follows its panel: 45 divides only a 90 Hz screen evenly (Galaxy
+# A15); on a 60 or 120 Hz screen (Redmi 14C/15C) every 45 FPS frame lasts one refresh, then two,
+# a steady judder. Those start at 60 instead, and Leve's adapt() falls back to 30: both even there.
+static func budget_fps(refresh: float) -> int:
+	return 45 if refresh >= 85.0 and refresh < 110.0 else 60
+
+# The saved rate of a budget phone, moved once per step: the first step (budget_v1) put every
+# one on 45; the second (budget_v2) moves the 45 of a 60/120 Hz panel to its even rate. Any
+# other choice made in Options stays.
+static func budget_migration(saved_fps: int, v1: int, v2: int, refresh: float) -> int:
+	if v1 < 1 or (v2 < 1 and saved_fps == 45):
+		return budget_fps(refresh)
+	return saved_fps
+
+# The lowest 3D resolution a phone gets during a match: never under ~480 lines of picture
+# (a 720p screen like the Redmi 15C stops at 0.67), and never under 0.55 anywhere.
+static func scale_floor(short_side: int) -> float:
+	return maxf(0.55, 480.0 / float(maxi(short_side, 1)))
+
+# The adaptation of a 3D match (Castle Siege, MATA-MATA) on a phone. `state` holds the 3D
+# resolution ("scale"), the frame limit in use ("fps"), the steady seconds ("good"), the wait
+# before stepping the frame rate up ("recover") and whether the last step up is on trial
+# ("recovered"). Every measurement (`window` seconds of frames):
+# - well under the limit: the resolution comes down first, to `floor_scale`; a phone that still
+#   cannot keep up drops one step on the panel's ladder (60 -> 30) and gets the sharp picture back;
+# - at the limit: after 6 steady seconds the resolution climbs back to `top_scale`; after
+#   `recover` steady seconds the frame rate climbs one step towards the chosen one, and a step up
+#   that did not hold doubles the next wait.
+static func adapt_match(state: Dictionary, measured: float, chosen_fps: int, top_scale: float, floor_scale: float, refresh: float, window: float = 1.5) -> Dictionary:
+	var s: Dictionary = state.duplicate()
+	var limit: int = int(s.get("fps", chosen_fps))
+	var scale: float = float(s.get("scale", top_scale))
+	var good: float = float(s.get("good", 0.0))
+	var recover: float = float(s.get("recover", RECOVER_WINDOWS * window))
+	var recovered: bool = bool(s.get("recovered", false))
+	if measured < float(limit) * 0.84:
+		good = 0.0
+		if recovered:
+			recovered = false
+			recover = minf(recover * 2.0, 180.0)
+		if scale > floor_scale + 0.001:
+			scale = maxf(scale - 0.1, floor_scale)
+		else:
+			var lower: int = limit
+			for step in ladder(refresh):
+				if int(step) < limit:
+					lower = int(step)
+					break
+			if lower < limit:
+				limit = lower
+				scale = top_scale
+	elif measured >= float(limit) * 0.95:
+		good += window
+		if good >= 6.0 and scale < top_scale - 0.001:
+			scale = minf(scale + 0.05, top_scale)
+			good = 0.0
+		elif good >= recover and limit < chosen_fps:
+			var steps: Array = ladder(refresh)
+			steps.reverse()
+			for step in steps:
+				if int(step) > limit:
+					limit = mini(chosen_fps, int(step))
+					break
+			good = 0.0
+			recovered = true
+	else:
+		good = 0.0
+	s["fps"] = limit
+	s["scale"] = scale
+	s["good"] = good
+	s["recover"] = recover
+	s["recovered"] = recovered
+	return s
+
+# An entry-level phone (like a Redmi 15C, Redmi A3, or under ~3.5 GB of memory) starts on Leve
+# at a steady 45 FPS on 90 Hz displays, or 60 (falling back to 30) on 60/120 Hz displays.
 var fps = default_fps()
 # A phone starts on the performance profile; a PC has no reason to.
 var quality = 0 if (low_end() or is_budget_phone()) else ((1 if OS.has_feature("mobile") else 2) if OS.has_feature("open_test") else (0 if OS.has_feature("mobile") else 2))
@@ -92,10 +169,12 @@ func load_preferences(path: String = CONFIG_PATH) -> void:
 	if low_end() and int(config.get_value("video", "low_end_version", 0)) < 1:
 		saved_quality = 0
 		saved_fps = 30
-	# Budget devices (e.g. Redmi 13C/14C/15C with 90 Hz displays) default to Leve and 45 FPS.
-	if is_budget_phone() and int(config.get_value("video", "budget_v1", 0)) < 1:
-		saved_quality = 0
-		saved_fps = 45
+	# Budget devices (e.g. Redmi 13C at 90 Hz, Redmi 14C/15C at 60/120 Hz) default to Leve, at the
+	# frame rate their panel shows evenly (budget_fps).
+	if is_budget_phone():
+		if int(config.get_value("video", "budget_v1", 0)) < 1:
+			saved_quality = 0
+		saved_fps = budget_migration(saved_fps, int(config.get_value("video", "budget_v1", 0)), int(config.get_value("video", "budget_v2", 0)), DisplayServer.screen_get_refresh_rate())
 	configure(saved_fps, saved_quality, bool(config.get_value("video", "vsync", true)), bool(config.get_value("video", "show_fps", false)), int(bool(config.get_value("video", "shadows", false))))
 	battery_saver = bool(config.get_value("video", "battery_saver", false))
 
@@ -131,6 +210,7 @@ func save_preferences(path: String = CONFIG_PATH) -> Error:
 	config.set_value("video", "presentation_version", 3)
 	config.set_value("video", "low_end_version", 1)
 	config.set_value("video", "budget_v1", 1)
+	config.set_value("video", "budget_v2", 1)
 	return config.save(path)
 
 # The frame limit and picture actually used: the battery saver overrides the choices.

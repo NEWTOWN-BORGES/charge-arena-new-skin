@@ -134,6 +134,11 @@ var _scale_before := 1.0
 var _frames := 0
 var _frame_time := 0.0
 var _good_time := 0.0
+var video_fps := 60                  # o limite escolhido nas Opções (a poupança de bateria põe 30)
+var show_fps := false                # "mostrar FPS" das Opções: o contador no canto
+var _adapt := {}                     # a adaptação da imagem no telemóvel (VideoSettings.adapt_match)
+var _rated := false                  # a partida já está no seu ritmo (a escolha, antes, não conta)
+var _fps_label: Label
 
 func _ready() -> void:
 	# O "voltar" do Android regressa ao menu (não fecha o jogo); repõe-se ao sair do modo.
@@ -735,27 +740,78 @@ func _exit_tree() -> void:
 
 ## No telemóvel: a resolução 3D desce quando o jogo não aguenta ~50 imagens por segundo e volta
 ## a subir quando sobra folga (a interface fica sempre nítida).
+## A meta é o limite em uso (o das Opções, 60 por omissão; ver _match_rate), não um número fixo:
+## a 30 FPS o jogo está a cumprir e a imagem não perde nitidez. Primeiro desce a resolução, até
+## ~480 linhas; se mesmo assim não chegar, desce um degrau de FPS (60 → 30) e a imagem volta a
+## ficar nítida (VideoSettings.adapt_match). Durante o carregamento não mede.
 func _adapt_resolution(dt: float) -> void:
+	_update_fps_label()
 	if not OS.has_feature("mobile"):
 		return
+	if not _rated or loading != null:
+		_frames = 0
+		_frame_time = 0.0
+		return
 	_frames += 1
-	_frame_time += dt
+	# O tempo real: o abrandar do fim (Engine.time_scale) não pode parecer uma quebra.
+	_frame_time += dt / maxf(Engine.time_scale, 0.01)
 	if _frame_time < 1.5:
 		return
 	var fps: float = float(_frames) / _frame_time
 	_frames = 0
 	_frame_time = 0.0
 	var vp := get_viewport()
-	if fps < 48.0 and vp.scaling_3d_scale > 0.56:
-		vp.scaling_3d_scale = maxf(vp.scaling_3d_scale - 0.1, 0.55)
-		_good_time = 0.0
-	elif fps > 57.0:
-		_good_time += 1.5
-		if _good_time >= 6.0 and vp.scaling_3d_scale < (0.75 if weak_device else 0.9):
-			vp.scaling_3d_scale = minf(vp.scaling_3d_scale + 0.05, 0.75 if weak_device else 0.9)
-			_good_time = 0.0
-	else:
-		_good_time = 0.0
+	if _adapt.is_empty():
+		_adapt = {"scale": vp.scaling_3d_scale, "fps": video_fps}
+	var screen: Vector2i = DisplayServer.window_get_size()
+	_adapt = VideoSettings.adapt_match(_adapt, fps, video_fps, 0.75 if weak_device else 0.9, VideoSettings.scale_floor(mini(screen.x, screen.y)), DisplayServer.screen_get_refresh_rate())
+	vp.scaling_3d_scale = float(_adapt.scale)
+	if Engine.max_fps != int(_adapt.fps):
+		Engine.max_fps = int(_adapt.fps)
+
+## O ritmo da partida. O menu deixa o motor a descansar a 30 imagens por segundo (main.gd,
+## IDLE_FPS) e a troca de cena não o repunha: as partidas corriam a 30 e a resolução 3D caía ao
+## mínimo. Quando o carregamento começa, passa ao limite das Opções e o ecrã fica ligado; o
+## main.gd repõe as duas coisas ao voltar ao menu. Sem ecrã (os testes) o motor corre livre.
+func _match_rate(force: bool = false) -> void:
+	var video = VideoSettings.new()
+	video.load_preferences()
+	video_fps = int(video.target_fps())
+	show_fps = bool(video.show_fps)
+	_adapt = {}
+	_rated = true
+	if force or DisplayServer.get_name() != "headless":
+		Engine.max_fps = video_fps
+	DisplayServer.screen_set_keep_on(true)
+
+## "Mostrar FPS" nas Opções: no canto, as imagens por segundo, a resolução 3D e o tempo de cada
+## imagem (para se ver o que o telemóvel aguenta).
+func _update_fps_label() -> void:
+	if not show_fps:
+		if _fps_label != null:
+			_fps_label.visible = false
+		return
+	if _fps_label == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 90
+		layer.name = "ContadorFPS"
+		add_child(layer)
+		_fps_label = Label.new()
+		_fps_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		_fps_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_fps_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_fps_label.add_theme_font_size_override("font_size", 15)
+		_fps_label.add_theme_color_override("font_outline_color", Color.BLACK)
+		_fps_label.add_theme_constant_override("outline_size", 5)
+		layer.add_child(_fps_label)
+	_fps_label.visible = true
+	# Em baixo, ao meio (fora dos botões e do entalhe, que com o telemóvel deitado fica de lado).
+	_fps_label.offset_bottom = -4.0
+	var fps: float = Engine.get_frames_per_second()
+	# A física em uso (a versão do Redmi 15C usa a do Jolt).
+	var engine: String = "Jolt" if String(ProjectSettings.get_setting_with_override("physics/3d/physics_engine")) == "Jolt Physics" else "Godot"
+	_fps_label.text = "%d FPS · %d%% · %.1f ms · %s" % [roundi(fps), roundi(get_viewport().scaling_3d_scale * 100.0), 1000.0 / maxf(fps, 1.0), engine]
 
 ## GPU de telemóvel de gama baixa (Mali-G52/G57 dos Helio e Dimensity de entrada, PowerVR,
 ## Adreno 5xx e 610/619).
@@ -776,7 +832,9 @@ func _prepare_device() -> void:
 		get_viewport().scaling_3d_scale = 0.75 if weak_device else 0.9
 
 ## Este modo joga-se com o telemóvel de lado (horizontal): roda quando o carregamento começa.
+## É também aí que a partida passa ao seu ritmo (_match_rate).
 func _rotate_landscape() -> void:
+	_match_rate()
 	if OS.has_feature("mobile"):
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_LANDSCAPE)
 

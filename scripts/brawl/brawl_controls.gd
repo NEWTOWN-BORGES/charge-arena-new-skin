@@ -44,6 +44,9 @@ var _toast_t := 0.0
 var _line: MeshInstance3D           # a linha da mira no chão
 var _hits: Array = []
 var _icons: Dictionary = {}         # id -> Texture2D (carregados fora do desenho: a meio dele saem em branco)
+# O entalhe da câmara (no Redmi 15C, uma gota num dos lados com o telemóvel deitado): as margens
+# seguras (esquerda, cima, direita, baixo) afastam dele os botões, os joysticks e os textos.
+var _safe := Vector4.ZERO
 
 func setup(p_game, p_player) -> void:
 	game = p_game
@@ -77,7 +80,7 @@ func _ready() -> void:
 # ---------------------------------------------------------------- toques
 
 func _home_aim(s: Vector2) -> Vector2:
-	return Vector2(s.x - 190.0 * _k, s.y - 170.0 * _k)
+	return Vector2(s.x - _safe.z - 190.0 * _k, s.y - _safe.w - 170.0 * _k)
 
 func _buttons(s: Vector2) -> Array:
 	# [centro, raio, id]: as duas abilidades e a ultimate à volta do joystick da direita.
@@ -134,7 +137,8 @@ func _input(event: InputEvent) -> void:
 			_aim_vec = Vector2.ZERO
 		elif pos.x < s.x * 0.45 and _move_id < 0:
 			_move_id = index
-			_move_home = pos
+			# Um toque junto ao entalhe põe o joystick logo ao lado dele, todo à vista.
+			_move_home = Vector2(maxf(pos.x, _safe.x + STICK * 0.6 * _k), pos.y)
 			_move_vec = Vector2.ZERO
 		get_viewport().set_input_as_handled()
 	else:
@@ -216,6 +220,7 @@ func _process(dt: float) -> void:
 	if player == null or not is_instance_valid(player):
 		return
 	_k = panel.size.y / 720.0
+	_safe = UiKit.safe_margins(panel.size)
 	_load_icons()
 	var intent = player.intent
 	var world_move := Vector3(_move_vec.x, 0, _move_vec.y)
@@ -282,21 +287,22 @@ func _name_of(r) -> String:
 func _draw() -> void:
 	var s: Vector2 = panel.size
 	_k = s.y / 720.0
+	_safe = UiKit.safe_margins(s)
 	_hits.clear()
 	var font: Font = UiKit.strong_font()
 	var title: Font = UiKit.title_font()
 	# Em cima: SAIR, o tempo, os abates e o lugar, a LOJA com as moedas.
-	var exit_r := Rect2(Vector2(16, 14) * _k, Vector2(96, 44) * _k)
+	var exit_r := Rect2(Vector2(16 * _k + _safe.x, 14 * _k + _safe.y), Vector2(96, 44) * _k)
 	UiKit.flat(Color(0.05, 0.06, 0.11, 0.8), Color(1, 1, 1, 0.3), int(14 * _k)).draw(panel.get_canvas_item(), exit_r)
 	_center(exit_r.get_center() + Vector2(0, 6 * _k), "SAIR", int(17 * _k), Color.WHITE, title)
 	_hits.append({"rect": exit_r, "id": "exit"})
 	var t: int = int(ceil(float(game.time_left)))
 	# O tempo, os abates e o lugar numa placa escura (o chão do ferro-velho é claro).
-	UiKit.flat(Color(0.05, 0.06, 0.11, 0.72), Color.TRANSPARENT, int(16 * _k)).draw(panel.get_canvas_item(), Rect2(Vector2(s.x * 0.5 - 130 * _k, 12 * _k), Vector2(260, 76) * _k))
-	_center(Vector2(s.x * 0.5, 50 * _k), "%d:%02d" % [t / 60, t % 60], int(34 * _k), Color.WHITE, title)
+	UiKit.flat(Color(0.05, 0.06, 0.11, 0.72), Color.TRANSPARENT, int(16 * _k)).draw(panel.get_canvas_item(), Rect2(Vector2(s.x * 0.5 - 130 * _k, 12 * _k + _safe.y), Vector2(260, 76) * _k))
+	_center(Vector2(s.x * 0.5, 50 * _k + _safe.y), "%d:%02d" % [t / 60, t % 60], int(34 * _k), Color.WHITE, title)
 	var order: Array = game.ranking()
 	var place: int = order.find(player) + 1
-	_center(Vector2(s.x * 0.5, 78 * _k), "%d ABATES · %dº LUGAR" % [int(game.kills.get(player, 0)), place], int(15 * _k), UiKit.SUN, font)
+	_center(Vector2(s.x * 0.5, 78 * _k + _safe.y), "%d ABATES · %dº LUGAR" % [int(game.kills.get(player, 0)), place], int(15 * _k), UiKit.SUN, font)
 	# Os prémios dos barões que tens agora, com o tempo que falta.
 	if player.kit != null:
 		var parts: Array = []
@@ -305,32 +311,32 @@ func _draw() -> void:
 			if left > 0.0:
 				parts.append("%s %ds" % [id[1], int(ceil(left))])
 		if not parts.is_empty():
-			_center(Vector2(s.x * 0.5, 108 * _k), " · ".join(parts), int(14 * _k), Color("ffd27a"), font)
-	var shop_r := Rect2(Vector2(s.x - 210 * _k, 14 * _k), Vector2(194, 44) * _k)
+			_center(Vector2(s.x * 0.5, 108 * _k + _safe.y), " · ".join(parts), int(14 * _k), Color("ffd27a"), font)
+	var shop_r := Rect2(Vector2(s.x - _safe.z - 210 * _k, 14 * _k + _safe.y), Vector2(194, 44) * _k)
 	UiKit.flat(Color(0.08, 0.07, 0.03, 0.85), UiKit.SUN, int(14 * _k)).draw(panel.get_canvas_item(), shop_r)
 	_center(shop_r.get_center() + Vector2(0, 6 * _k), "LOJA · %d" % int(player.kit.coins if player.kit != null else 0), int(17 * _k), UiKit.SUN, title)
 	_hits.append({"rect": shop_r, "id": "shop"})
 	# O top 3 (por baixo da loja), numa placa escura.
-	UiKit.flat(Color(0.05, 0.06, 0.11, 0.72), Color.TRANSPARENT, int(12 * _k)).draw(panel.get_canvas_item(), Rect2(Vector2(s.x - 250 * _k, 66 * _k), Vector2(234, 30 + 24 * mini(3, order.size())) * _k))
+	UiKit.flat(Color(0.05, 0.06, 0.11, 0.72), Color.TRANSPARENT, int(12 * _k)).draw(panel.get_canvas_item(), Rect2(Vector2(s.x - _safe.z - 250 * _k, 66 * _k + _safe.y), Vector2(234, 30 + 24 * mini(3, order.size())) * _k))
 	for i in mini(3, order.size()):
 		var r = order[i]
 		var line := "%dº %s · %d" % [i + 1, _name_of(r), int(game.kills.get(r, 0))]
 		var col: Color = UiKit.CYAN if r == player else Color(1, 1, 1, 0.85)
-		_right(Vector2(s.x - 18 * _k, (88 + i * 24) * _k), line, int(15 * _k), col, font)
+		_right(Vector2(s.x - _safe.z - 18 * _k, (88 + i * 24) * _k + _safe.y), line, int(15 * _k), col, font)
 	# Os abates (à esquerda, por baixo do SAIR).
 	for i in _feed.size():
 		var a: float = clampf(float(_feed[i][1]), 0.0, 1.0)
 		var w: float = font.get_string_size(String(_feed[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * _k)).x
-		UiKit.flat(Color(0.05, 0.06, 0.11, 0.72 * a), Color.TRANSPARENT, int(8 * _k)).draw(panel.get_canvas_item(), Rect2(Vector2(12 * _k, (74 + i * 24) * _k), Vector2(w + 12 * _k, 22 * _k)))
-		panel.draw_string(font, Vector2(18, 91 + i * 24) * _k, String(_feed[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * _k), Color(1, 1, 1, a))
+		UiKit.flat(Color(0.05, 0.06, 0.11, 0.72 * a), Color.TRANSPARENT, int(8 * _k)).draw(panel.get_canvas_item(), Rect2(Vector2(12 * _k + _safe.x, (74 + i * 24) * _k + _safe.y), Vector2(w + 12 * _k, 22 * _k)))
+		panel.draw_string(font, Vector2(18, 91 + i * 24) * _k + Vector2(_safe.x, _safe.y), String(_feed[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * _k), Color(1, 1, 1, a))
 	if _toast_t > 0.0:
-		_center(Vector2(s.x * 0.5, 150 * _k), _toast, int(20 * _k), Color(1, 1, 1, clampf(_toast_t / 0.4, 0.0, 1.0)), title)
+		_center(Vector2(s.x * 0.5, 150 * _k + _safe.y), _toast, int(20 * _k), Color(1, 1, 1, clampf(_toast_t / 0.4, 0.0, 1.0)), title)
 	# Por cima de cada robô: a vida (tu a azul, os outros a vermelho) e o nome, como no Brawl Stars.
 	_overheads(s, font)
 	# A vida (por cima do joystick da esquerda) e a morte.
 	if not bool(player.alive):
 		_center(Vector2(s.x * 0.5, s.y * 0.45), "DESTRUÍDO · A RENASCER…", int(28 * _k), Color.WHITE, title)
-	var hb := Rect2(Vector2(24 * _k, s.y - 48 * _k), Vector2(260, 16) * _k)
+	var hb := Rect2(Vector2(24 * _k + _safe.x, s.y - _safe.w - 48 * _k), Vector2(260, 16) * _k)
 	UiKit.flat(Color(0, 0, 0, 0.5), Color.TRANSPARENT, int(8 * _k)).draw(panel.get_canvas_item(), hb)
 	var hp: float = clampf(float(player.health) / maxf(float(player.max_health()), 1.0), 0.0, 1.0)
 	if hp > 0.0:
@@ -339,7 +345,7 @@ func _draw() -> void:
 	if _move_id >= 0:
 		_stick(_move_home, _move_vec, UiKit.CYAN)
 	else:
-		panel.draw_string(font, Vector2(40 * _k, s.y - 70 * _k), "ANDAR", HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * _k), Color(1, 1, 1, 0.45))
+		panel.draw_string(font, Vector2(40 * _k + _safe.x, s.y - _safe.w - 70 * _k), "ANDAR", HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * _k), Color(1, 1, 1, 0.45))
 	_stick(_home_aim(s), _aim_vec, UiKit.SUN)
 	# As abilidades e a ultimate.
 	var kit = player.kit

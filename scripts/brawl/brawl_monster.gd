@@ -102,6 +102,12 @@ var _stun := 0.0
 var _push := Vector3.ZERO
 var _path := PackedVector3Array()
 var _path_t := 0.0
+var _path_goal := Vector3(INF, 0, INF)   # o destino do último caminho pedido
+# Quieto no covil e sem nenhum robô a menos de AWAKE_RANGE (fora do ecrã de todos): descansa, sem
+# andar nem animar (num telemóvel fraco, 16 monstros a patrulhar sem ninguém ver pesavam).
+const AWAKE_RANGE := 30.0
+var asleep := false
+var _wake_check := 0.0
 var _hidden_t := 0.0
 var _tele: MeshInstance3D           # o aviso no chão (anel, cone ou linha) antes de um golpe grande
 var _shape: CollisionShape3D
@@ -237,6 +243,16 @@ func _die(killer) -> void:
 
 # ---------------------------------------------------------------- a cabeça
 
+## Algum robô vivo a menos de `reach` metros?
+func _robot_near(reach: float) -> bool:
+	if game == null:
+		return true
+	var here: Vector3 = global_position
+	for r in game.robots:
+		if is_instance_valid(r) and bool(r.alive) and here.distance_squared_to(r.global_position) < reach * reach:
+			return true
+	return false
+
 func _valid(r) -> bool:
 	return r != null and is_instance_valid(r) and bool(r.alive)
 
@@ -248,6 +264,15 @@ func _physics_process(dt: float) -> void:
 			if respawn_left <= 0.0:
 				appear()
 		return
+	if state == IDLE:
+		_wake_check -= dt
+		if _wake_check <= 0.0:
+			_wake_check = 0.25
+			asleep = not _robot_near(AWAKE_RANGE)
+		if asleep:
+			return
+	else:
+		asleep = false
 	_stun = maxf(_stun - dt, 0.0)
 	_attack_t = maxf(_attack_t - dt, 0.0)
 	var goal: Vector3 = global_position
@@ -298,8 +323,12 @@ func _move(goal: Vector3, speed: float, dt: float) -> void:
 		var next: Vector3 = goal
 		_path_t -= dt
 		if to.length() > 2.5 and game.nav != null:
-			if _path_t <= 0.0 or _path.is_empty():
+			# Um caminho novo a cada 0,6 s, ou logo que o destino mude (o ponto seguinte da patrulha,
+			# o alvo que fugiu). Sem caminho (fora da malha) segue a direito e não volta a perguntar a
+			# cada passo: isso custava meio milissegundo por monstro em cada passo da física.
+			if _path_t <= 0.0 or (goal.distance_to(_path_goal) > 1.5 and _path_t <= 0.45):
 				_path = game.nav.path(global_position, goal)
+				_path_goal = goal
 				_path_t = 0.6
 			while _path.size() > 1 and Vector2(_path[0].x - global_position.x, _path[0].z - global_position.z).length() < 0.7:
 				_path.remove_at(0)

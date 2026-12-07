@@ -53,6 +53,25 @@ static var _atlas: Texture2D
 static var _symbols: Font
 static var _fonts: Dictionary = {}
 static var _theme: Theme
+# A simulated cutout for tests and screenshots, in interface units (left, top, right, bottom);
+# negative means "read the phone".
+static var safe_test := Vector4(-1, -1, -1, -1)
+
+# The parts of the screen the camera cutout (a waterdrop notch, like the Redmi 15C's) or the
+# gesture bar cover, in interface units of a canvas of size `canvas`: x = left, y = top,
+# z = right, w = bottom. Lying down the notch sits on a side; standing up, at the top.
+static func safe_margins(canvas: Vector2) -> Vector4:
+	if safe_test.x >= 0.0:
+		return safe_test
+	if not OS.has_feature("mobile"):
+		return Vector4.ZERO
+	var screen: Vector2i = DisplayServer.window_get_size()
+	var safe: Rect2i = DisplayServer.get_display_safe_area()
+	if screen.x <= 0 or screen.y <= 0 or safe.size.x <= 0 or safe.size.y <= 0:
+		return Vector4.ZERO
+	var kx: float = canvas.x / float(screen.x)
+	var ky: float = canvas.y / float(screen.y)
+	return Vector4(maxf(0.0, safe.position.x) * kx, maxf(0.0, safe.position.y) * ky, maxf(0.0, screen.x - safe.end.x) * kx, maxf(0.0, screen.y - safe.end.y) * ky)
 static var _styles: Dictionary = {}
 
 # --- type ----------------------------------------------------------------------------------

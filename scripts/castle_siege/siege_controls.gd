@@ -573,6 +573,12 @@ func _layout() -> void:
 		if o is Vector3:
 			b.c = Vector2(o.x * s.x, o.y * s.y)
 			b.r = float(b.r) * o.z
+	# O entalhe da câmara (no Redmi 15C, uma gota num dos lados com o telemóvel deitado): nenhum
+	# botão fica por baixo dele, nem os mudados no editor dos botões.
+	var safe: Vector4 = UiKit.safe_margins(s)
+	if safe != Vector4.ZERO:
+		for b in _buttons:
+			b.c = _shift_safe(b.c, float(b.r), s, safe)
 	# As cartas de melhoria à escolha: três em cima, grandes, no espaço livre entre os botões
 	# (tocar numa escolhe-a). Vêm depois dos botões, para se saber onde eles ficaram.
 	_cards_area = Rect2()
@@ -588,6 +594,19 @@ func _layout() -> void:
 	var st = layout.get("stick")
 	_stick_rest = Vector2(st.x * s.x, st.y * s.y) if st is Vector3 else Vector2(0.3 * unit(s), s.y - 0.3 * unit(s))
 	_stick_r = 0.115 * unit(s) * (st.z if st is Vector3 else 1.0)
+	if safe != Vector4.ZERO:
+		_stick_rest = _shift_safe(_stick_rest, _stick_r, s, safe)
+
+## Um botão de raio `r` em `c`, longe do entalhe: a faixa de fora do lado do entalhe (os 40% da
+## beira) desliza toda por igual (os botões não se juntam uns aos outros; os do meio, como a LOJA,
+## ficam onde estão) e, se mesmo assim faltar, fica à beira da zona segura.
+static func _shift_safe(c: Vector2, r: float, s: Vector2, safe: Vector4) -> Vector2:
+	var x: float = c.x
+	if c.x < s.x * 0.4:
+		x += safe.x
+	elif c.x > s.x * 0.6:
+		x -= safe.z
+	return Vector2(clampf(x, safe.x + r, maxf(safe.x + r, s.x - safe.z - r)), clampf(c.y, safe.y + r, maxf(safe.y + r, s.y - safe.w - r)))
 
 ## Onde ficam as cartas de melhoria: uma fila em cima, entre as barras dos castelos e a mira do
 ## meio, no espaço livre entre os botões da esquerda e os da direita (não tapam nenhum). Num
