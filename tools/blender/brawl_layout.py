@@ -245,6 +245,7 @@ def build():
     p.set(RIVER_CAMP[1][0], RIVER_CAMP[1][1], LAIR)
     camps.append(RIVER_CAMP)
     _fill_motifs(p, spawns, camps)
+    _fill_cover(p, spawns, camps)
     return p, spawns, camps
 
 
@@ -312,6 +313,102 @@ def _fill_motifs(p, spawns, camps):
                 break
             for (a, b), c in saved.items():
                 p.g[b][a] = c
+
+
+# O abrigo que enche os descampados (pedido depois de jogar: "o mapa tem muito descampado"): muros
+# curtos, arbustos e montes de sucata (caixas, bidões, pneus), pequenos para não fecharem caminhos.
+COVER = [
+    ["WW"], ["W", "W"], ["WWW"], ["W", "W", "W"], ["WW", "W."], ["WW", ".W"],
+    ["BB", "BB"], ["BBB"], ["B", "B", "B"], ["BB"], ["B", "B"],
+    ["C"], ["R"], ["T"], ["CC"], ["C", "R"], ["RT"], ["TT"], ["CRC"],
+    ["WB"], ["B", "W"], ["WC"], ["T", "B"],
+]
+COVER_MAX_OPEN = 3      # o maior quadrado de chão sem nada (ladrilhos de 2 m: 6 m), fora das clareiras
+
+
+def _protected(p, spawns, camps):
+    """Onde o abrigo não entra: a borda, o rio (só as margens de fora levam), os fossos, os
+    nascimentos e o meio de cada covil (onde os bichos estão)."""
+    res = set()
+    for j in range(N):
+        for i in range(N):
+            if abs(i - j) <= 2 or i <= 1 or j <= 1 or i >= N - 2 or j >= N - 2:
+                res.add((i, j))
+            for o in OBJECTIVES:
+                if math.hypot(i - o["c"][0], j - o["c"][1]) <= o["r"] + 1.0 + MOAT + 0.6:
+                    res.add((i, j))
+    for (i, j) in spawns:
+        for dj in range(-2, 3):
+            for di in range(-2, 3):
+                res.add((i + di, j + dj))
+    for _, (i, j) in camps:
+        for dj in range(-3, 4):
+            for di in range(-3, 4):
+                res.add((i + di, j + dj))
+    return res
+
+
+def _open_squares(p):
+    """Para cada ladrilho, o lado do maior quadrado de chão livre (relva ou terra, sem nada) que acaba
+    nele (em baixo, à direita). O rio, os fossos e os nascimentos não contam: têm o seu desenho."""
+    free = (GROUND, LAIR)
+    dp = [[0] * N for _ in range(N)]
+    for j in range(N):
+        for i in range(N):
+            if p.get(i, j) in free:
+                dp[j][i] = 1 + (min(dp[j - 1][i], dp[j][i - 1], dp[j - 1][i - 1]) if i and j else 0)
+    return dp
+
+
+def _try_cover(p, rng, res, spawns, spot):
+    order = list(range(len(COVER)))
+    rng.shuffle(order)
+    for k in order:
+        rows = COVER[k]
+        h, w = len(rows), max(len(r) for r in rows)
+        i0, j0 = spot[0] - w // 2, spot[1] - h // 2
+        box = [(i0 + di, j0 + dj) for dj in range(h) for di in range(w) if rows[dj][di:di + 1] not in ("", ".")]
+        if any(q in res or p.get(*q) != GROUND or q[0] < q[1] + 2 for q in box):
+            continue
+        saved = {(i0 + di, j0 + dj): p.get(i0 + di, j0 + dj) for dj in range(h) for di in range(w)}
+        saved.update({(b, a): p.get(b, a) for (a, b) in list(saved)})
+        p.stamp(i0, j0, [r.replace(".", " ") for r in rows])
+        if _all_connected(p, spawns[0]):
+            return True
+        for (a, b), c in saved.items():
+            p.g[b][a] = c
+    return False
+
+
+def _fill_cover(p, spawns, camps):
+    rng = random.Random(2512)
+    # Dentro de cada covil: sucata nos cantos (o meio fica livre para os bichos).
+    for (_, _, (ci, cj)) in CAMPS_NE:
+        for (di, dj, c) in ((-3, -2, CRATE), (3, -2, BARREL), (-3, 2, TYRE), (3, 2, CRATE)):
+            if p.get(ci + di, cj + dj) == GROUND:
+                p.set(ci + di, cj + dj, c)
+    res = _protected(p, spawns, camps)
+    tried = set()
+    for _ in range(600):
+        dp = _open_squares(p)
+        # O maior quadrado vazio que ainda tem onde pôr abrigo (na metade NE; o espelho trata da outra).
+        best, spot = COVER_MAX_OPEN, None
+        for j in range(N):
+            for i in range(N):
+                k = dp[j][i]
+                if k <= best:
+                    continue
+                cx, cy = i - (k - 1) / 2.0, j - (k - 1) / 2.0
+                cells = sorted(((a, b) for b in range(j - k + 1, j + 1) for a in range(i - k + 1, i + 1)),
+                               key=lambda q: (q[0] - cx) ** 2 + (q[1] - cy) ** 2)
+                for q in cells:
+                    if q[0] >= q[1] + 2 and q not in res and q not in tried and p.get(*q) == GROUND:
+                        best, spot = k, q
+                        break
+        if spot is None:
+            return
+        if not _try_cover(p, rng, res, spawns, spot):
+            tried.add(spot)
 
 
 def _all_connected(p, start):

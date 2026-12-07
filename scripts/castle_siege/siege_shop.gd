@@ -38,6 +38,12 @@ var _font: Font
 var _font_title: Font
 var _message := ""
 var _message_color := Color.WHITE
+# A folha cresce por igual num ecrã largo de telemóvel (num de 1600×720, cerca de 1,25): desenha-se
+# nas medidas de sempre e passa para o ecrã com esta escala e este canto.
+var _u := 1.0
+var _origin := Vector2.ZERO
+var _cols := 7                   # as cartas por fila (num ecrã largo, 20:9, cabem 9 mais estreitas: menos
+var _pitch := 102.0              # filas, e a folha fica maior); o passo de uma carta à seguinte
 var _message_t := 0.0
 var _clock := 0.0
 
@@ -112,6 +118,7 @@ func _input(event: InputEvent) -> void:
 ## Um toque (ou clique) em `p`: o que está por baixo.
 func tap(p: Vector2) -> void:
 	_layout_hits()
+	p = (p - _origin) / _u
 	for k in range(_hits.size() - 1, -1, -1):
 		var h: Dictionary = _hits[k]
 		if (h.rect as Rect2).has_point(p):
@@ -239,10 +246,37 @@ func _process(dt: float) -> void:
 
 # ---------------------------------------------------------------- arrumação
 
+## A folha: ocupa o ecrã (menos a zona segura e uma margem) e cresce por igual até caber; devolve-a
+## nas medidas do desenho (com o canto em 0,0). A altura segue as filas de cartas.
 func _sheet() -> Rect2:
 	var s: Vector2 = panel.size
-	var size := Vector2(minf(s.x - 24.0, SHEET.x), minf(s.y - 20.0, SHEET.y))
-	return Rect2((s - size) * 0.5, size)
+	var safe: Vector4 = UiKit.safe_margins(s)
+	var area := Rect2(Vector2(safe.x, safe.y) + Vector2(10, 10), s - Vector2(safe.x + safe.z, safe.y + safe.w) - Vector2(20, 20))
+	var wide: bool = area.size.x >= area.size.y * 2.0
+	_cols = 9 if wide else 7
+	_pitch = 92.0 if wide else 102.0
+	var need := Vector2(SHEET.x, _sheet_height())
+	_u = clampf(minf(area.size.x / need.x, area.size.y / need.y), 0.45, 1.4)
+	_origin = area.position
+	return Rect2(Vector2.ZERO, area.size / _u)
+
+## A altura que a folha precisa: a coluna das cartas (com a fila das que chegam com os bots e a linha
+## dos avisos) ou a da escolhida, a que for maior.
+func _sheet_height() -> float:
+	var rows: int = 1
+	for ids in [SiegePowers.shop_list(), SiegeArsenal.WEAPON_ORDER, SiegeArsenal.GEAR_ORDER]:
+		rows = maxi(rows, int(ceil((ids as Array).size() / float(_cols))))
+	var later: float = 50.0 if not _later_ids().is_empty() else 0.0
+	return maxf(258.0 + rows * 108.0 + 8.0 + later + 44.0, 556.0)
+
+## Um ponto da folha (nas medidas do desenho) no ecrã.
+func to_screen(p: Vector2) -> Vector2:
+	_sheet()
+	return _origin + p * _u
+
+## Onde fica a fila das que chegam com os bots: logo a seguir às cartas.
+func _later_y() -> float:
+	return 258.0 + ceil(SiegePowers.shop_list().size() / float(_cols)) * 108.0 + 8.0
 
 ## As zonas de toque (o desenho usa as mesmas contas).
 func _layout_hits() -> void:
@@ -287,18 +321,19 @@ func _ult_rect(o: Vector2) -> Rect2:
 	return Rect2(o + Vector2(24 + 2 * 214, 116), Vector2(272, 84))
 
 func _card_rect(o: Vector2, k: int) -> Rect2:
-	var col: int = k % 7
-	var row: int = k / 7
-	return Rect2(o + Vector2(24 + col * 102, 258 + row * 108), Vector2(96, 100))
+	var col: int = k % _cols
+	var row: int = k / _cols
+	return Rect2(o + Vector2(24 + col * _pitch, 258 + row * 108), Vector2(_pitch - 6.0, 100))
 
 func _tab_rect(o: Vector2, k: int) -> Rect2:
 	return Rect2(o + Vector2(24 + k * 196, 214), Vector2(186, 34))
 
 func _later_rect(o: Vector2, k: int) -> Rect2:
-	return Rect2(o + Vector2(236 + k * 48, 622), Vector2(42, 42))
+	return Rect2(o + Vector2(236 + k * 48, _later_y()), Vector2(42, 42))
 
 func _info_rect(r: Rect2) -> Rect2:
-	return Rect2(r.position + Vector2(752, 96), Vector2(r.size.x - 752 - 24, r.size.y - 96 - 96))
+	var x: float = 38.0 + _cols * _pitch
+	return Rect2(r.position + Vector2(x, 96), Vector2(r.size.x - x - 24, r.size.y - 96 - 20))
 
 func _buy_rect(info: Rect2) -> Rect2:
 	return Rect2(info.position + Vector2(20, info.size.y - 82), Vector2(info.size.x - 40, 62))
@@ -307,8 +342,9 @@ func _equip_rect(info: Rect2, k: int) -> Rect2:
 	var w: float = (info.size.x - 52) * 0.5
 	return Rect2(info.position + Vector2(20 + k * (w + 12), info.size.y - 82), Vector2(w, 62))
 
+## VOLTAR AO JOGO: no cabeçalho, entre as moedas e o fechar (a coluna da escolhida fica com a altura toda).
 func _play_rect(r: Rect2) -> Rect2:
-	return Rect2(r.position + Vector2(r.size.x - 24 - 300, r.size.y - 80), Vector2(300, 60))
+	return Rect2(r.position + Vector2(r.size.x - 82 - 260, 20), Vector2(260, 50))
 
 # ---------------------------------------------------------------- desenho
 
@@ -317,9 +353,11 @@ func _draw_shop() -> void:
 		return
 	var kit = player.kit
 	var s: Vector2 = panel.size
+	panel.draw_set_transform(Vector2.ZERO)
 	panel.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 0.55))
 	var r: Rect2 = _sheet()
 	var o: Vector2 = r.position
+	panel.draw_set_transform(_origin, 0.0, Vector2(_u, _u))
 	_round(r, BG, 18.0)
 	_round_outline(r, Color(ACCENT, 0.5), 18.0, 2.0)
 	# Cabeçalho: título, a moeda e fechar.
@@ -330,7 +368,7 @@ func _draw_shop() -> void:
 		_round(Rect2(o + Vector2(410, 26), Vector2(tw + 24, 30)), Color(ACCENT, 0.9), 15.0)
 		_text(o + Vector2(422, 47), tag, 14, Color(0.1, 0.07, 0.0))
 	_text(o + Vector2(28, 80), "Compra com a moeda da partida: 10 por nível de tijolo inimigo partido, 100 por abate.", 15, MUTED)
-	var chip := Rect2(o + Vector2(r.size.x - 310, 20), Vector2(222, 50))
+	var chip := Rect2(o + Vector2(r.size.x - 82 - 260 - 12 - 222, 20), Vector2(222, 50))
 	_round(chip, Color(0.0, 0.0, 0.0, 0.45), 25.0)
 	coin_glyph(panel, chip.position + Vector2(32, 25), 1.2)
 	_text(chip.position + Vector2(58, 37), _number(int(kit.coins)), 30, ACCENT, true)
@@ -371,7 +409,7 @@ func _draw_shop() -> void:
 	for k in ids.size():
 		_card(_card_rect(o, k), ids[k])
 	if tab == "abilities" and not _later_ids().is_empty():
-		_text(o + Vector2(26, 650), "CHEGAM COM OS BOTS", 13, MUTED)
+		_text(o + Vector2(26, _later_y() + 28), "CHEGAM COM OS BOTS", 13, MUTED)
 		var later: Array = _later_ids()
 		for k in later.size():
 			var rect: Rect2 = _later_rect(o, k)
@@ -384,11 +422,12 @@ func _draw_shop() -> void:
 	var play: Rect2 = _play_rect(r)
 	_round(play, ACCENT, 30.0)
 	var label := "SAIR DA BASE" if buy_phase else "VOLTAR AO JOGO"
-	var lw: float = _font_title.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
-	_text(play.position + Vector2((play.size.x - lw) * 0.5, 40), label, 26, Color(0.1, 0.07, 0.0), true)
+	var lw: float = _font_title.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+	_text(play.position + Vector2((play.size.x - lw) * 0.5, 34), label, 22, Color(0.1, 0.07, 0.0), true)
 	if _message_t > 0.0:
 		var a: float = clampf(_message_t / 0.4, 0.0, 1.0)
-		_text(o + Vector2(26, r.size.y - 36), _message, 20, Color(_message_color, a), true)
+		_text(o + Vector2(26, r.size.y - 14), _message, 20, Color(_message_color, a), true)
+	panel.draw_set_transform(Vector2.ZERO)
 
 func _card(rect: Rect2, id: String) -> void:
 	var kit = player.kit
@@ -467,8 +506,8 @@ func _info(rect: Rect2) -> void:
 	var details: String = "Espera %d s   ·   Mira: %s" % [int(SiegePowers.wait(selected)), SiegePowers.aim_name(selected)]
 	if ready and not kit.owned.has(selected):
 		details += "   ·   Preço %s" % _number(SiegePowers.price(selected))
-	_text(o + Vector2(132, 104), details, 14, MUTED)
-	panel.draw_multiline_string(_font, o + Vector2(20, 150), String(info.get("about", "")), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 40, 18, 7, Color(0.92, 0.94, 1.0))
+	_text(o + Vector2(132, 104), details, _fit_size(details, 14, rect.size.x - 150), MUTED)
+	_multiline(o + Vector2(20, 150), String(info.get("about", "")), rect.size.x - 40, 18, 7, Color(0.92, 0.94, 1.0))
 	if not ready:
 		_text(o + Vector2(20, rect.size.y - 40), "Chega com os bots (precisa de robôs inimigos).", 16, MUTED)
 		return
@@ -505,8 +544,8 @@ func _info_arsenal(rect: Rect2) -> void:
 		line = "%d de dano · %.1f tiros/s · alcance %d m" % [int(d.get("damage", 12)) * maxi(int(d.get("pellets", 1)), 1), per_s, int(d.get("range", 55))]
 	else:
 		line = "%d cargas · uma nova a cada %d s" % [int(kit.gear_max()) if selected == kit.gear else int(d.get("charges", 2)), int(d.get("recharge", 15))]
-	_text(o + Vector2(132, 80), line, 15, color)
-	panel.draw_multiline_string(_font, o + Vector2(20, 150), String(d.get("about", "")), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 40, 18, 7, Color(0.92, 0.94, 1.0))
+	_text(o + Vector2(132, 80), line, _fit_size(line, 15, rect.size.x - 150), color)
+	_multiline(o + Vector2(20, 150), String(d.get("about", "")), rect.size.x - 40, 18, 7, Color(0.92, 0.94, 1.0))
 	var b: Rect2 = _buy_rect(rect)
 	var label: String
 	var price := 0
@@ -581,9 +620,24 @@ static func _number(n: int) -> String:
 		t = t.substr(0, t.length() - 3)
 	return ("-" if n < 0 else "") + t + out
 
+## A maior letra (até `size`, nunca abaixo de 10) com que `text` cabe em `width`.
+func _fit_size(text: String, size: int, width: float) -> int:
+	var fs: int = size
+	while fs > 10 and _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > width:
+		fs -= 1
+	return fs
+
+## O texto escreve-se já do tamanho do ecrã (com a escala da folha, sem esticar a letra: fica nítido).
 func _text(at: Vector2, text: String, size: int, color: Color, title: bool = false, width: float = -1.0) -> void:
 	var f: Font = _font_title if title else _font
-	panel.draw_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, width, size, color)
+	panel.draw_set_transform(Vector2.ZERO)
+	panel.draw_string(f, _origin + at * _u, text, HORIZONTAL_ALIGNMENT_LEFT, width * _u if width > 0.0 else -1.0, maxi(roundi(size * _u), 1), color)
+	panel.draw_set_transform(_origin, 0.0, Vector2(_u, _u))
+
+func _multiline(at: Vector2, text: String, width: float, size: int, lines: int, color: Color) -> void:
+	panel.draw_set_transform(Vector2.ZERO)
+	panel.draw_multiline_string(_font, _origin + at * _u, text, HORIZONTAL_ALIGNMENT_LEFT, width * _u, maxi(roundi(size * _u), 1), lines, color)
+	panel.draw_set_transform(_origin, 0.0, Vector2(_u, _u))
 
 func _round(rect: Rect2, color: Color, radius: float) -> void:
 	var sb := StyleBoxFlat.new()

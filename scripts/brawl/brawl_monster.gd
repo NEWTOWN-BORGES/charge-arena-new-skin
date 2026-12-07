@@ -243,6 +243,27 @@ func _die(killer) -> void:
 
 # ---------------------------------------------------------------- a cabeça
 
+## Quem entrou no covil: o robô vivo mais perto a menos de LAIR_RADIUS do covil (nos barões, dentro do
+## fosso) ou a menos de NOTICE do bicho, que não esteja escondido num arbusto.
+const LAIR_RADIUS := 6.0
+const NOTICE := 3.5
+
+func _intruder():
+	if game == null:
+		return null
+	var lair: float = maxf(leash - 1.5, 2.0) if boss else LAIR_RADIUS
+	var best = null
+	var best_d := INF
+	for r in game.robots:
+		if not is_instance_valid(r) or not bool(r.alive) or game.hidden_from(self, r):
+			continue
+		var d_me: float = global_position.distance_to(r.global_position)
+		var d_home: float = Vector2(r.global_position.x - home.x, r.global_position.z - home.z).length()
+		if (d_home <= lair or d_me <= NOTICE) and d_me < best_d:
+			best_d = d_me
+			best = r
+	return best
+
 ## Algum robô vivo a menos de `reach` metros?
 func _robot_near(reach: float) -> bool:
 	if game == null:
@@ -269,6 +290,13 @@ func _physics_process(dt: float) -> void:
 		if _wake_check <= 0.0:
 			_wake_check = 0.25
 			asleep = not _robot_near(AWAKE_RANGE)
+			if not asleep:
+				# Atacam quem passa perto: quem entra no covil (ou no fosso) é perseguido.
+				var intruder = _intruder()
+				if intruder != null:
+					target = intruder
+					state = CHASE
+					_hidden_t = 0.0
 		if asleep:
 			return
 	else:

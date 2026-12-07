@@ -105,10 +105,10 @@ func run() -> void:
 	var o: Vector2 = cs.shop._sheet().position
 	check(ids.has("rapid") and ids.has("blast") and ids.has("ariete") and not ids.has("weld") and not ids.has("ghost"), "a loja oferece os poderes adaptados funcionais")
 	var k: int = ids.find("ariete")
-	cs.shop.tap(cs.shop._card_rect(o, k).get_center())
+	cs.shop.tap(cs.shop.to_screen(cs.shop._card_rect(o, k).get_center()))
 	check(cs.shop.selected == "ariete", "tocar numa abilidade mostra-a")
 	coins = kit.coins
-	cs.shop.tap(cs.shop._buy_rect(cs.shop._info_rect(cs.shop._sheet())).get_center())
+	cs.shop.tap(cs.shop.to_screen(cs.shop._buy_rect(cs.shop._info_rect(cs.shop._sheet())).get_center()))
 	check(kit.owned.has("ariete") and kit.slots[0] == "ariete" and kit.coins == coins - SiegePowers.price("ariete"), "COMPRAR gasta a moeda e põe no LUGAR 1")
 	kit.coins = 100
 	coins = kit.coins

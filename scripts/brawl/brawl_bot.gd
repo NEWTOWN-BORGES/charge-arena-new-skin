@@ -16,6 +16,9 @@ func setup(p_player, p_view, p_route: int, p_wants: Array) -> void:
 
 func _decide() -> void:
 	var foe = _spot_enemy()
+	if foe == null:
+		# Um bicho a perseguir-me (atacam quem passa perto): defendo-me.
+		foe = _chasing_monster()
 	if foe != null:
 		target = foe
 		_lost = 0.0
@@ -45,6 +48,10 @@ func _decide() -> void:
 		kit.pick_card(String(kit.card_offer[_rng.randi() % (kit.card_offer as Array).size()]))
 
 ## O inimigo mais perto que se vê (os que estão escondidos num arbusto não contam).
+## Justo para quem joga: um bot só te vê se tu o vês a ele (está no teu ecrã, game.on_screen); entre
+## bots, até BOT_SIGHT. Antes viam até 34 m e atiravam de fora do teu ecrã.
+const BOT_SIGHT := 18.0
+
 func _spot_enemy():
 	var eye: Vector3 = player.eye()
 	var best = null
@@ -53,6 +60,11 @@ func _spot_enemy():
 		if not is_instance_valid(r) or r == player or not bool(r.alive) or int(r.team) == int(player.team) or view.combat.protected(r):
 			continue
 		if view.hidden_from(player, r):
+			continue
+		if r == view.player:
+			if view.has_method("on_screen") and not view.on_screen(player.global_position + Vector3(0, 1.0, 0)):
+				continue
+		elif eye.distance_to(r.global_position) > BOT_SIGHT:
 			continue
 		var chest: Vector3 = r.global_position + Vector3(0, 1.1, 0)
 		var d: float = eye.distance_to(chest) - (6.0 if r == target else 0.0)
@@ -109,3 +121,16 @@ func _ult_worth(id: String, shot: bool, dist: float) -> bool:
 		"singularity", "sentries", "surge":
 			return state == FIGHT
 	return shot and dist <= float(SiegePowers.cast(id).get("range", 50.0))
+
+## O bicho vivo mais perto que me está a perseguir (até 20 m), ou nada.
+func _chasing_monster():
+	var best = null
+	var best_d := 20.0
+	for m in view.get("monsters") if view.get("monsters") != null else []:
+		if not is_instance_valid(m) or not bool(m.alive) or m.get("target") != player:
+			continue
+		var d: float = m.global_position.distance_to(player.global_position)
+		if d < best_d:
+			best_d = d
+			best = m
+	return best

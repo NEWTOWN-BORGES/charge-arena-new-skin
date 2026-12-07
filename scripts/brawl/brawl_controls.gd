@@ -1,8 +1,10 @@
 extends CanvasLayer
 ## Os controlos do MATA-MATA, ao estilo do Brawl Stars (telemóvel deitado, vista de cima):
 ## - o joystick da esquerda anda (aparece onde se toca, na metade esquerda);
-## - o joystick da direita aponta (a linha no chão mostra para onde) e, ao largar, dispara; um toque
-##   rápido dispara ao inimigo mais perto;
+## - o botão de ataque (o joystick da direita), à Wild Rift: segurar sem arrastar prende o alvo (o robô
+##   inimigo mais perto no ecrã; sem robôs, o bicho mais perto) e dispara sem parar enquanto seguras;
+##   o alvo só se solta quando morre (ou quando o perdes de vista mais de LOCK_LOST s); um toque rápido
+##   dá um tiro ao alvo; arrastar aponta à mão (a linha no chão) e dispara ao largar;
 ## - as duas abilidades e a ultimate ao lado (tocar lança para onde se aponta);
 ## - em cima: SAIR, o tempo, os teus abates e o teu lugar, o top 3 e a LOJA com as moedas;
 ## - os abates (quem destruiu quem) e os avisos.
@@ -15,6 +17,8 @@ const SiegePowers = preload("res://scripts/castle_siege/siege_powers.gd")
 const STICK := 95.0                 # raio dos joysticks (em unidades de 720)
 const TAP := 0.22                   # um toque mais curto do que isto no da direita: tiro automático
 const AUTO_RANGE := 24.0            # o tiro automático procura inimigos até aqui (m)
+const HOLD := 0.12                  # segurar o ataque mais do que isto, sem arrastar: prende o alvo e dispara
+const LOCK_LOST := 4.0              # o alvo preso fora de vista (fora do ecrã ou num arbusto) mais do que isto: solta-se
 
 signal exit_requested
 
@@ -47,6 +51,11 @@ var _icons: Dictionary = {}         # id -> Texture2D (carregados fora do desenh
 # O entalhe da câmara (no Redmi 15C, uma gota num dos lados com o telemóvel deitado): as margens
 # seguras (esquerda, cima, direita, baixo) afastam dele os botões, os joysticks e os textos.
 var _safe := Vector4.ZERO
+# A mira presa (à Wild Rift).
+var lock = null                     # o alvo preso: um robô ou um bicho; só se solta quando morre
+var holding := false                # o ataque está seguro (sem arrastar): dispara ao alvo preso
+var _lock_unseen := 0.0
+var _ring: MeshInstance3D           # o anel vermelho no chão, debaixo do alvo preso
 
 func setup(p_game, p_player) -> void:
 	game = p_game
@@ -74,6 +83,23 @@ func _ready() -> void:
 	_line.material_override = mat
 	_line.visible = false
 	game.add_child(_line)
+	# O anel vermelho do alvo preso.
+	_ring = MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.78
+	torus.outer_radius = 0.95
+	torus.rings = 24
+	torus.ring_segments = 4
+	_ring.mesh = torus
+	var ring_mat := StandardMaterial3D.new()
+	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring_mat.albedo_color = Color("ff3b3b")
+	ring_mat.no_depth_test = true
+	ring_mat.render_priority = 2
+	_ring.material_override = ring_mat
+	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ring.visible = false
+	game.add_child(_ring)
 	if player != null:
 		aim_world = Vector3(-sin(float(player.yaw)), 0, -cos(float(player.yaw)))
 
@@ -89,6 +115,10 @@ func _buttons(s: Vector2) -> Array:
 
 func _input(event: InputEvent) -> void:
 	if player == null or not is_instance_valid(player):
+		return
+	# A loja aberta fica com os toques (antes estes controlos ficavam com eles e os botões dela não
+	# respondiam).
+	if game.shop != null and game.shop.is_open:
 		return
 	var s: Vector2 = panel.size
 	var index := -1
@@ -147,11 +177,16 @@ func _input(event: InputEvent) -> void:
 			_move_vec = Vector2.ZERO
 		elif index == _aim_id:
 			_aim_id = -1
-			if _clock - _aim_start < TAP or _aim_vec.length() < 0.25:
-				_auto_aim()
-			else:
+			if _aim_vec.length() >= 0.25:
+				# Arrastado: a mira à mão, um tiro para onde se apontou (o alvo preso fica).
 				aim_world = Vector3(_aim_vec.x, 0, _aim_vec.y).normalized()
-			_shoot()
+				_shoot()
+			elif not holding:
+				# Um toque rápido: um tiro ao alvo preso (sem alvo, prende o mais perto à vista).
+				_auto_aim()
+				_shoot()
+			# Seguro: já disparou enquanto se segurava; largar só para.
+			holding = false
 			_aim_vec = Vector2.ZERO
 
 ## Larga o joystick da direita: um ataque para onde se apontou.
@@ -168,31 +203,54 @@ func _press(id: String) -> void:
 			if game.shop != null:
 				game.shop.open(false)
 
-## Um toque rápido no da direita: vira-se para o inimigo (ou monstro) mais perto e dispara.
+## Um toque rápido no da direita: vira-se para o alvo preso, ou prende o mais perto à vista, e dispara.
 func _auto_aim() -> void:
+	if not _lock_alive():
+		lock = _pick_target()
+		_lock_unseen = 0.0
+	if _lock_visible():
+		_aim_at_lock()
+
+## O alvo preso ainda conta (vivo)?
+func _lock_alive() -> bool:
+	return lock != null and is_instance_valid(lock) and bool(lock.alive)
+
+## O alvo preso à vista para lhe atirar: no ecrã e fora dos arbustos.
+func _lock_visible() -> bool:
+	return _lock_alive() and game.on_screen(lock.global_position + Vector3(0, 0.8, 0)) and not game.hidden_from(player, lock)
+
+func _aim_at_lock() -> void:
+	var to: Vector3 = lock.global_position - player.global_position
+	to.y = 0.0
+	if to.length() > 0.1:
+		aim_world = to.normalized()
+
+## O alvo a prender: o robô inimigo mais perto no teu ecrã (fora dos arbustos); sem nenhum, o bicho
+## mais perto no ecrã.
+func _pick_target():
 	var best = null
-	var best_d := AUTO_RANGE
+	var best_d := INF
 	for r in game.combat.robots:
 		if not is_instance_valid(r) or r == player or not bool(r.alive) or int(r.team) == int(player.team) or game.hidden_from(player, r):
+			continue
+		if not game.on_screen(r.global_position + Vector3(0, 0.8, 0)):
 			continue
 		var d: float = r.global_position.distance_to(player.global_position)
 		if d < best_d:
 			best_d = d
 			best = r
-	if best == null:
-		# Sem inimigos perto: o monstro mais perto.
-		for m in game.monsters:
-			if not is_instance_valid(m) or not bool(m.alive):
-				continue
-			var dm: float = m.global_position.distance_to(player.global_position)
-			if dm < best_d:
-				best_d = dm
-				best = m
 	if best != null:
-		var to: Vector3 = best.global_position - player.global_position
-		to.y = 0.0
-		if to.length() > 0.1:
-			aim_world = to.normalized()
+		return best
+	for m in game.monsters:
+		if not is_instance_valid(m) or not bool(m.alive) or game.hidden_from(player, m):
+			continue
+		if not game.on_screen(m.global_position + Vector3(0, 0.6, 0)):
+			continue
+		var dm: float = m.global_position.distance_to(player.global_position)
+		if dm < best_d:
+			best_d = dm
+			best = m
+	return best
 
 func _cast(slot: int) -> void:
 	var kit = player.kit
@@ -201,6 +259,9 @@ func _cast(slot: int) -> void:
 	var id: String = String(kit.ultimate) if slot == 2 else String(kit.slots[slot])
 	if id == "" or (slot == 2 and not kit.ult_ready()) or (slot < 2 and not kit.ready(slot)):
 		return
+	# À Wild Rift: com um alvo preso à vista, a abilidade vai para ele.
+	if _lock_visible():
+		_aim_at_lock()
 	_face(aim_world)
 	player.intent.cast(slot, game.abilities.aim_target(player, id))
 
@@ -223,9 +284,39 @@ func _process(dt: float) -> void:
 	_safe = UiKit.safe_margins(panel.size)
 	_load_icons()
 	var intent = player.intent
+	if game.shop != null and game.shop.is_open:
+		# A loja aberta: os joysticks largam-se e o robô para.
+		_move_id = -1
+		_aim_id = -1
+		_move_vec = Vector2.ZERO
+		_aim_vec = Vector2.ZERO
+		holding = false
+		intent.move = Vector2.ZERO
+		intent.fire_held = false
+		_line.visible = false
+		_ring.visible = false
+		panel.queue_redraw()
+		return
 	var world_move := Vector3(_move_vec.x, 0, _move_vec.y)
 	var aiming: bool = _aim_id >= 0 and _aim_vec.length() > 0.25
-	if aiming:
+	# A mira presa: segurar sem arrastar prende o alvo e dispara sem parar.
+	if not bool(player.alive):
+		lock = null
+	elif _lock_alive():
+		_lock_unseen = 0.0 if _lock_visible() else _lock_unseen + dt
+		if _lock_unseen > LOCK_LOST:
+			lock = null
+	else:
+		lock = null
+	holding = _aim_id >= 0 and not aiming and _clock - _aim_start >= HOLD and bool(player.alive)
+	if holding and lock == null:
+		lock = _pick_target()
+		_lock_unseen = 0.0
+	var firing_lock: bool = holding and _lock_visible()
+	if firing_lock:
+		_aim_at_lock()
+		_face(aim_world)
+	elif aiming:
 		aim_world = Vector3(_aim_vec.x, 0, _aim_vec.y).normalized()
 		_face(aim_world)
 	elif _shot_pending:
@@ -241,10 +332,18 @@ func _process(dt: float) -> void:
 		var fired: bool = player.weapon != null and int(player.weapon.shots) > _shot_from
 		if fired or _shot_wait <= 0.0 or not bool(player.alive):
 			_shot_pending = false
-	intent.fire_held = _shot_pending and bool(player.alive)
+	intent.fire_held = (_shot_pending or firing_lock) and bool(player.alive)
 	player.raise_arm = aiming
 	if game.top_cam != null:
 		game.top_cam.aim = aim_world if aiming else Vector3.ZERO
+	# O anel vermelho debaixo do alvo preso (só quando está à vista: não denuncia quem se esconde).
+	_ring.visible = _lock_visible()
+	if _ring.visible:
+		var rad: float = 0.75
+		if lock.get("info") != null:
+			rad = float(lock.info.radius) * float(lock.size_k) + 0.35
+		_ring.global_position = lock.global_position + Vector3(0, 0.06, 0)
+		_ring.scale = Vector3(rad, 1.0, rad)
 	# A linha da mira no chão, enquanto se aponta.
 	_line.visible = aiming and bool(player.alive)
 	if _line.visible:
@@ -381,6 +480,8 @@ func _overheads(s: Vector2, font: Font) -> void:
 		var bw: float = 74.0 * _k
 		var bar := Rect2(p - Vector2(bw * 0.5, 0), Vector2(bw, 10.0 * _k))
 		panel.draw_rect(bar.grow(2.0 * _k), Color(0, 0, 0, 0.6))
+		if r == lock:
+			panel.draw_rect(bar.grow(3.5 * _k), Color("ff3b3b"), false, 2.5 * _k)
 		var hp: float = clampf(float(r.health) / maxf(float(r.max_health()), 1.0), 0.0, 1.0)
 		panel.draw_rect(Rect2(bar.position, Vector2(bw * hp, bar.size.y)), UiKit.CYAN if mine else Color("ff4d5e"))
 		var label: String = "TU" if mine else _name_of(r)
@@ -399,6 +500,8 @@ func _overheads(s: Vector2, font: Font) -> void:
 		var w: float = (150.0 if m.boss else 56.0) * _k
 		var rect := Rect2(q - Vector2(w * 0.5, 0), Vector2(w, (11.0 if m.boss else 8.0) * _k))
 		panel.draw_rect(rect.grow(2.0 * _k), Color(0, 0, 0, 0.6))
+		if m == lock:
+			panel.draw_rect(rect.grow(3.5 * _k), Color("ff3b3b"), false, 2.5 * _k)
 		var frac: float = clampf(float(m.health) / maxf(float(m.hp_max), 1.0), 0.0, 1.0)
 		panel.draw_rect(Rect2(rect.position, Vector2(w * frac, rect.size.y)), Color("ffb020"))
 		if m.boss:

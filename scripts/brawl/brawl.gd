@@ -281,6 +281,15 @@ func in_own_castle(_r) -> bool:
 
 ## Os arbustos escondem: quem lá está não se vê (nem os bots o veem) a mais de REVEAL metros, a
 ## não ser que tenha disparado há pouco.
+## Um ponto dentro da imagem da tua câmara (com uma margem): o que tu vês. Os bots só te veem se tu
+## os vês a eles (brawl_bot), e a mira presa só prende o que está no ecrã (brawl_controls).
+func on_screen(pos: Vector3, margin: float = 0.03) -> bool:
+	if top_cam == null or not is_instance_valid(top_cam) or not top_cam.is_inside_tree() or top_cam.is_position_behind(pos):
+		return false
+	var size: Vector2 = top_cam.get_viewport().get_visible_rect().size
+	var p: Vector2 = top_cam.unproject_position(pos)
+	return p.x >= size.x * margin and p.x <= size.x * (1.0 - margin) and p.y >= size.y * margin and p.y <= size.y * (1.0 - margin)
+
 func hidden_from(viewer, r) -> bool:
 	if r == viewer or r == null or not bool(r.alive):
 		return false

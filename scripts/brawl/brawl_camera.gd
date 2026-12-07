@@ -3,8 +3,10 @@ extends Camera3D
 ## Stars), a seguir suave e a espreitar um nada para onde apontas. O tremor dos efeitos entra pelo
 ## h_offset/v_offset (brawl.gd).
 
-const HEIGHT := 16.0
-const BACK := 9.0
+# Mais alta do que no início (16 e 9): vê-se cerca de 25% mais mapa à volta (pedido depois de
+# jogar no telemóvel: "estou limitado pela tela").
+const HEIGHT := 20.0
+const BACK := 11.5
 const LEAD := 2.5                  # quanto espreita para onde se aponta (m)
 
 var target: Node3D

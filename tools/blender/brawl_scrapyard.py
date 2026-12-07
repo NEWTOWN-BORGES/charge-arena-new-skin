@@ -70,7 +70,9 @@ si.COLORS.update({
 })
 GLOW = {"core_tita": 2.4, "core_arauto": 2.4, "core_dragao": 2.4, "core_lair": 1.6}
 # As folhas das árvores e dos arbustos à volta do ringue do jogo (as da FLORESTA) e as flores.
-LEAVES = [("5f8f3e", "8ab25e"), ("4f7f3a", "7fa656"), ("6b8f35", "9ab65a"), ("587a34", "86a24e")]
+# Os arbustos num verde mais escuro e azulado do que a relva (antes eram quase da cor dela e não se
+# viam de cima: "o mapa tem muito descampado").
+LEAVES = [("2f6b3a", "4f9a55"), ("2a6440", "4a9160"), ("33703a", "56a05a"), ("2d6a46", "4f9668")]
 BLOSSOM = ["ff6fa8", "ffd84a", "ffffff", "b58cff", "ff8a3d"]
 for _k, (_a, _b) in enumerate(LEAVES):
     si.COLORS["leaf_%d" % _k] = _a
@@ -381,7 +383,7 @@ def bushes(c, p):
             rng = random.Random(i * 131 + j)
             k = ((i // 5) + (j // 5)) % len(LEAVES)
             low_bush(Tinted(at(c, x + rng.uniform(-0.2, 0.2), 0.0, z + rng.uniform(-0.2, 0.2)), k, rng.randrange(len(BLOSSOM))),
-                     i * 1000 + j, rng.uniform(1.0, 1.12), flowers=rng.randint(1, 3))
+                     i * 1000 + j, rng.uniform(1.12, 1.26), flowers=rng.randint(1, 3))
             n += 1
     return n
 
