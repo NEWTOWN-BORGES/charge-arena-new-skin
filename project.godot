@@ -34,6 +34,7 @@ pointing/emulate_mouse_from_touch=true
 common/physics_ticks_per_second=60
 common/physics_jitter_fix=0.0
 3d/physics_engine.redmi15c="Jolt Physics"
+3d/physics_engine.a15="Jolt Physics"
 
 [internationalization]
 

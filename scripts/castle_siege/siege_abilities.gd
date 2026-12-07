@@ -171,6 +171,15 @@ func cast(c, id: String, t: Dictionary = {}) -> bool:
 		"trampolim":
 			_pad(c, t)
 		_:
+			# As do MATA-MATA (SiegePowers.BRAWL) vivem no brawl_powers.gd da partida, com os seus
+			# próprios efeitos e sons.
+			var powers = view.get("powers") if view != null else null
+			if powers != null and SiegePowers.BRAWL.has(id):
+				ok = powers.cast(c, id, t)
+				if ok:
+					gfx.shake_level(GameFeel.Level.POWER)
+					cast_done.emit(c, id, t)
+				return ok
 			ok = false
 	if ok:
 		var team: int = gfx.as_caster(c)

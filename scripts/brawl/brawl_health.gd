@@ -3,6 +3,8 @@ extends Node3D
 ## lado da diagonal e o seu espelho, como a planta). Passar por cima de uma com a vida incompleta dá
 ## HEAL da vida máxima; a caixa volta passado RESPAWN segundos. Os bots com pouca vida vão buscá-las
 ## (brawl_bot); quem joga vê "+N VIDA".
+## A CAIXA-SURPRESA (brawl_powers) é uma destas, falsa: igual às outras, rebenta no primeiro inimigo de
+## quem a pousou que lhe tocar e desaparece (ou some passados uns segundos).
 
 const BrawlMap = preload("res://scripts/brawl/brawl_map.gd")
 
@@ -13,7 +15,7 @@ const REACH := 1.4               # a esta distância (no chão) apanha-se
 const GREEN := Color("4ade80")
 
 var game
-var spots: Array = []            # {pos, node, kit, ready, left}
+var spots: Array = []            # {pos, node, kit, ready, left} (as falsas: mais trap, until, damage)
 var _clock := 0.0
 
 func setup(p_game) -> void:
@@ -75,7 +77,7 @@ static func pick_points(trails: Array, spawns: Array, layout: Dictionary) -> Arr
 		out.append(Vector3(q.y, 0.0, q.x))
 	return out
 
-func _make(p: Vector3) -> void:
+func _make(p: Vector3) -> Dictionary:
 	var root := Node3D.new()
 	root.name = "Vida"
 	add_child(root)
@@ -121,7 +123,37 @@ func _make(p: Vector3) -> void:
 		bar.material_override = white
 		bar.position.y = 0.28
 		kit.add_child(bar)
-	spots.append({"pos": p, "node": root, "kit": kit, "ready": true, "left": 0.0})
+	var spot := {"pos": p, "node": root, "kit": kit, "ready": true, "left": 0.0}
+	spots.append(spot)
+	return spot
+
+## A CAIXA-SURPRESA de `owner`: igual às outras; rebenta (`damage`) no primeiro inimigo que lhe toca e
+## atordoa-o 1 s; some passados `seconds` segundos.
+func add_trap(p: Vector3, owner, seconds: float, damage: float) -> void:
+	var spot: Dictionary = _make(p)
+	spot["trap"] = owner
+	spot["until"] = _clock + seconds
+	spot["damage"] = damage
+
+func _remove(spot: Dictionary) -> void:
+	(spot.node as Node3D).queue_free()
+	spots.erase(spot)
+
+## Alguém que não é de quem a pousou tocou na caixa falsa: rebenta.
+func _spring(spot: Dictionary, victim) -> void:
+	var owner = spot.trap
+	var at: Vector3 = (spot.pos as Vector3) + Vector3(0, 0.8, 0)
+	if owner != null and is_instance_valid(owner) and game.combat != null:
+		game.combat.explode(owner, at, 2.5, 0, "power", float(spot.damage), Color("ff4757"), "blast")
+	else:
+		victim.take_damage(float(spot.damage), at, null)
+	if victim.has_method("stun"):
+		victim.stun(1.0)
+	if game.fx != null:
+		game.fx.explosion(at)
+	if victim == game.player and not bool(game.get("spectator")) and game.pad != null:
+		game.pad.toast("CAIXA-SURPRESA!")
+	_remove(spot)
 
 func _process(dt: float) -> void:
 	_clock += dt
@@ -134,7 +166,23 @@ func _process(dt: float) -> void:
 func _physics_process(dt: float) -> void:
 	if game == null:
 		return
+	# As caixas falsas (CAIXA-SURPRESA): rebentam no primeiro inimigo de quem as pousou; somem com o tempo.
+	for t in spots.duplicate():
+		if t.get("trap") == null:
+			continue
+		if _clock > float(t.until):
+			_remove(t)
+			continue
+		var owner = t.trap
+		for r in game.robots:
+			if not is_instance_valid(r) or not bool(r.alive) or r == owner or (owner != null and is_instance_valid(owner) and int(r.team) == int(owner.team)):
+				continue
+			if Vector2(r.global_position.x - t.pos.x, r.global_position.z - t.pos.z).length() <= REACH:
+				_spring(t, r)
+				break
 	for s in spots:
+		if s.get("trap") != null:
+			continue
 		if not bool(s.ready):
 			s.left = float(s.left) - dt
 			if float(s.left) <= 0.0:
@@ -164,12 +212,13 @@ func _physics_process(dt: float) -> void:
 				game.pad.toast("+%d VIDA" % roundi(amount))
 			break
 
-## Para os bots: o ponto de vida pronto mais perto (até `reach` m), ou nada.
-func nearest_ready(from: Vector3, reach: float):
+## Para os bots: o ponto de vida pronto mais perto (até `reach` m), ou nada. As caixas falsas contam
+## (é para isso que servem), menos as do próprio `for_robot`.
+func nearest_ready(from: Vector3, reach: float, for_robot = null):
 	var best = null
 	var best_d: float = reach
 	for s in spots:
-		if not bool(s.ready):
+		if not bool(s.ready) or (for_robot != null and s.get("trap") == for_robot):
 			continue
 		var d: float = from.distance_to(s.pos)
 		if d < best_d:

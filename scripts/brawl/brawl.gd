@@ -16,6 +16,7 @@ const BrawlCamera = preload("res://scripts/brawl/brawl_camera.gd")
 const BrawlMonsters = preload("res://scripts/brawl/brawl_monsters.gd")
 const BrawlHealth = preload("res://scripts/brawl/brawl_health.gd")
 const BrawlRecords = preload("res://scripts/brawl/brawl_records.gd")
+const BrawlPowers = preload("res://scripts/brawl/brawl_powers.gd")
 
 const ROBOTS := 10
 const BRAWL_TIME := 300.0
@@ -43,6 +44,7 @@ var top_cam                         # a câmara de cima (BrawlCamera)
 var mobs                            # os monstros dos covis e os barões (BrawlMonsters)
 var monsters: Array = []            # (o combate junta-os aos alvos: explosões e abilidades)
 var heal_spots                      # os PONTOS DE VIDA espalhados pelo mapa (BrawlHealth)
+var powers                          # as 15 abilidades do MATA-MATA (BrawlPowers)
 # As contas da partida (para as sequências, os anúncios e o resumo do fim).
 var streak: Dictionary = {}         # robô -> abates seguidos sem ser destruído
 var best_streak: Dictionary = {}
@@ -109,28 +111,26 @@ static func field_ultimate(id: String) -> String:
 
 ## Tu e 9 bots, cada um na sua equipa (0 a 9), com 10 personagens diferentes.
 func _make_lineup(skin: int, picks: Array, _taken: Array = []) -> Array:
-	var start: Array = picks if picks.size() == 2 else SiegePowers.STARTER.duplicate()
+	# No MATA-MATA só há as abilidades de lá (SiegePowers.BRAWL).
+	var start: Array = picks if picks.size() == 2 and SiegePowers.BRAWL.has(String(picks[0])) and SiegePowers.BRAWL.has(String(picks[1])) else SiegePowers.BRAWL_STARTER.duplicate()
 	var out: Array = [{"team": 0, "skin": skin, "who": "TU", "local": true, "slot": 0,
 		"abilities": start, "ultimate": field_ultimate(SiegePowers.ultimate_for_skin(skin))}]
 	var used: Array = [SiegePowers.character_of(skin)]
 	var pool: Array = range(Skins.CATALOG.size())
 	pool.shuffle()
-	var lists: Array = SiegeBot.WISHLISTS.duplicate()
-	lists.shuffle()
 	for t in range(1, ROBOTS):
 		var bot_skin: int = free_skin(pool, used)
 		used.append(SiegePowers.character_of(bot_skin))
-		var wants: Array = (lists[t % lists.size()] as Array).filter(func(id): return BrawlBot.OPEN_FIELD.has(String(id)))
-		if wants.size() < 2:
-			wants = SiegePowers.STARTER.duplicate() + wants
+		# Cada bot leva duas das 15 ao calhas e quer comprar as outras (pela ordem em que lhe saíram).
+		var wants: Array = SiegePowers.BRAWL.duplicate()
+		wants.shuffle()
 		out.append({"team": t, "skin": bot_skin, "who": "BOT", "local": false, "slot": t,
 			"abilities": wants.slice(0, 2), "wants": wants.slice(2), "route": t % 3,
 			"ultimate": field_ultimate(SiegePowers.ultimate_for_skin(bot_skin))})
 	if spectator:
 		# MODO ESPECTADOR: o teu lugar também é de um bot (com o robô que escolheste); tu só vês.
-		var wants0: Array = (lists[0] as Array).filter(func(id): return BrawlBot.OPEN_FIELD.has(String(id)))
-		if wants0.size() < 2:
-			wants0 = SiegePowers.STARTER.duplicate() + wants0
+		var wants0: Array = SiegePowers.BRAWL.duplicate()
+		wants0.shuffle()
 		out[0] = {"team": 0, "skin": skin, "who": "BOT", "local": false, "slot": 0,
 			"abilities": wants0.slice(0, 2), "wants": wants0.slice(2), "route": 0,
 			"ultimate": field_ultimate(SiegePowers.ultimate_for_skin(skin))}
@@ -195,6 +195,7 @@ func _build() -> void:
 	aim.setup(player, abilities)
 	add_child(aim)
 	shop = SiegeShop.new()
+	shop.catalog = SiegePowers.brawl_list()      # só as do MATA-MATA
 	shop.setup(player)
 	add_child(shop)
 	pad = BrawlControls.new()
@@ -226,6 +227,10 @@ func _build() -> void:
 	heal_spots = BrawlHealth.new()
 	add_child(heal_spots)
 	heal_spots.setup(self)
+	# As 15 abilidades do MATA-MATA (o que deixam no mapa, os iscos, os bichos domados…).
+	powers = BrawlPowers.new()
+	add_child(powers)
+	powers.setup(self)
 	var steps := SiegeSteps.new()
 	steps.name = "Passos"
 	add_child(steps)
@@ -267,6 +272,7 @@ func _spawn_robot(e: Dictionary):
 	r.kit.slots = Array(e.abilities).duplicate()
 	r.kit.ultimate = String(e.ultimate)
 	r.kit.gear_effects = gear
+	r.kit.cards_on = false          # sem cartas de melhoria no MATA-MATA (por agora)
 	r.weapon = SiegeWeapon.new()
 	r.weapon.setup(r, combat)
 	r.add_child(r.weapon)
@@ -284,6 +290,10 @@ func _spawn_robot(e: Dictionary):
 		fx.hit_sparks(chest + (from - chest).normalized() * 0.35, color))
 	r.died.connect(func(pos: Vector3, _from: Vector3) -> void:
 		var killer = r.killer
+		if powers != null:
+			# Um bicho domado dá o abate ao dono; marcado (MARCA DO CAÇADOR), dá o prémio a quem marcou.
+			killer = powers.credit(killer)
+			powers.mark_bonus(r)
 		# (quem destrói pode ser um monstro: esse abate não conta para ninguém)
 		if killer != null and is_instance_valid(killer) and killer != r and robots.has(killer) and winner < 0:
 			kills[killer] = int(kills.get(killer, 0)) + 1
@@ -578,7 +588,10 @@ func hidden_from(viewer, r) -> bool:
 		return false
 	if float((_shots.get(r, [0, 0.0]) as Array)[1]) > 0.0:
 		return false
-	if not BrawlMap.in_bush(r.global_position):
+	# O RADAR e a MARCA DO CAÇADOR mostram-no; o ARBUSTO DE BOLSO esconde como os do mapa.
+	if powers != null and powers.is_revealed(r):
+		return false
+	if not BrawlMap.in_bush(r.global_position) and (powers == null or not powers.in_bush(r.global_position)):
 		return false
 	return viewer == null or viewer.global_position.distance_to(r.global_position) > REVEAL
 

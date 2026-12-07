@@ -4,6 +4,9 @@ em creme e cor, pousado num disco gordo na cor do poder, com a luz suave do rend
 
     python3 tools/blender/power_icons.py [amostras] [ids...]   # escreve art/ui/powers/<id>.png
 
+As 15 abilidades do MATA-MATA (BRAWL) vão para art/castle_siege/icons/<id>.png (é lá que o
+SiegePowers.icon_path as procura).
+
 Coordenadas como no kit dos robôs (tools/blender/robot_kit.py): unidades do Godot, Y para
 cima, a câmara olha de -Z (a frente do objeto). O disco tem raio 1.
 """
@@ -19,6 +22,9 @@ import robot_kit as rk  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "art" / "ui" / "powers"
+BRAWL_OUT = ROOT / "art" / "castle_siege" / "icons"
+BRAWL = ["bumerangue", "radar", "arbusto", "isco", "marca", "troca", "drone", "barril",
+         "surpresa", "eco", "portal", "isca", "choque_rio", "domador", "provocar"]
 SIZE = 256
 CREAM = "fff4e2"
 DARK = "2a3140"
@@ -33,6 +39,10 @@ COLORS = {
     "volley": "ff7a3c", "plating": "ffb81a",
     "sniper": "e8d84a", "cluster": "ff8a3d", "drain": "b45cff", "ricochet": "2fd8a8", "emp": "5c96ff",
     "mortar": "ff5c3d", "dome": "4fd0f0", "slow": "6fd86f", "sponge": "ffc233", "immune": "c8d2ff",
+    # As do MATA-MATA (as cores do SiegePowers.MODE_INFO).
+    "bumerangue": "ffa502", "radar": "7bed9f", "arbusto": "3fae5a", "isco": "48dbfb", "marca": "ff4757",
+    "troca": "a29bfe", "drone": "eccc68", "barril": "ff6348", "surpresa": "2ed573", "eco": "70a1ff",
+    "portal": "c56cf0", "isca": "e1b12c", "choque_rio": "4facfe", "domador": "ff9f43", "provocar": "ff4d6d",
 }
 ICONS = {}
 
@@ -419,6 +429,154 @@ def _(p):
     p.box("glow", (0, 0.1, -0.46), (0.5, 0.14, 0.06), radius=0.03)
 
 
+# --- as 15 do MATA-MATA ---------------------------------------------------------------------
+
+@icon("bumerangue")
+def _(p):
+    # A serra de sucata (dentes à volta e o eixo) e a seta curva de quem vai e volta.
+    p.ring("shell", (0.05, -0.05, -0.36), 0.36, 0.11, rot=(90, 0, 0), detail=40)
+    p.tube("dark", (0.05, -0.05, -0.36), 0.12, 0.16, rot=(90, 0, 0), detail=20)
+    for i in range(8):
+        a = math.radians(i * 45)
+        p.wedge("metal", (0.05 + math.cos(a) * 0.5, -0.05 + math.sin(a) * 0.5, -0.36), (0.16, 0.14, 0.12),
+                rot=(0, 0, math.degrees(a) - 90), taper=0.0, radius=0.02)
+    p.path("trim", [(-0.62, 0.1, -0.5), (-0.55, 0.45, -0.5), (-0.25, 0.65, -0.5), (0.15, 0.66, -0.5)], [0.05, 0.05, 0.05, 0.05])
+    arrow_head(p, "trim", (0.36, 0.62), (1, -0.15), 0.24, -0.5)
+
+
+@icon("radar")
+def _(p):
+    # As ondas do radar e o ponto do inimigo apanhado.
+    for r in (0.24, 0.44, 0.64):
+        p.ring("team", (0, -0.05, -0.32), r, 0.04, rot=(90, 0, 0), detail=40)
+    p.strut("glow", (0, -0.05, -0.4), (0.44, 0.38, -0.4), 0.04)
+    p.ball("shell", (0, -0.05, -0.4), (0.18, 0.18, 0.18))
+    p.ball("glow", (0.4, 0.3, -0.42), (0.16, 0.16, 0.16))
+
+
+@icon("arbusto")
+def _(p):
+    # Um arbusto redondo (folhas em bola) com um olho a espreitar lá de dentro.
+    for x, y, r in ((-0.36, -0.2, 0.36), (0.36, -0.2, 0.36), (0, 0.08, 0.44), (-0.2, -0.38, 0.32), (0.2, -0.38, 0.32)):
+        p.ball("team", (x, y, -0.3), (r, r, r * 0.8), detail=20)
+    p.ball("shell", (0.02, -0.12, -0.62), (0.2, 0.13, 0.08))
+    p.ball("dark", (0.04, -0.12, -0.68), (0.08, 0.08, 0.04))
+
+
+@icon("isco")
+def _(p):
+    # O robô e a sua cópia holográfica, atrás, desfasada.
+    for dx, role in ((0.22, "label"), (-0.12, "team")):
+        p.tube(role, (dx, -0.3, -0.3 if role == "team" else -0.18), 0.2, 0.5, detail=20, bevel=0.06)
+        p.ball(role, (dx, 0.1, -0.3 if role == "team" else -0.18), (0.36, 0.3, 0.3))
+    p.ball("glow", (-0.12, 0.12, -0.5), (0.18, 0.08, 0.06))
+
+
+@icon("marca")
+def _(p):
+    # A mira do caçador e o losango da marca ao meio.
+    p.ring("team", (0, 0, -0.32), 0.52, 0.06, rot=(90, 0, 0), detail=40)
+    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        p.strut("shell", (dx * 0.42, dy * 0.42, -0.36), (dx * 0.72, dy * 0.72, -0.36), 0.05)
+    prism(p, "glow", [(0, 0.26), (-0.2, 0), (0, -0.26), (0.2, 0)], 0.16, -0.42, 0.03)
+
+
+@icon("troca")
+def _(p):
+    # Duas setas curvas, uma para cada lado: trocam de lugar.
+    p.path("team", [(-0.5, 0.05, -0.4), (-0.42, 0.42, -0.4), (0.0, 0.56, -0.4), (0.38, 0.4, -0.4)], [0.07, 0.07, 0.07, 0.07])
+    arrow_head(p, "team", (0.56, 0.22), (0.7, -0.7), 0.28, -0.4)
+    p.path("shell", [(0.5, -0.05, -0.4), (0.42, -0.42, -0.4), (0.0, -0.56, -0.4), (-0.38, -0.4, -0.4)], [0.07, 0.07, 0.07, 0.07])
+    arrow_head(p, "shell", (-0.56, -0.22), (-0.7, 0.7), 0.28, -0.4)
+
+
+@icon("drone")
+def _(p):
+    # O drone caçador: o corpo, quatro hélices e o olho aceso.
+    p.box("shell", (0, -0.05, -0.32), (0.56, 0.26, 0.42), radius=0.1)
+    for x, y in ((-0.42, 0.24), (0.42, 0.24), (-0.42, -0.34), (0.42, -0.34)):
+        p.strut("dark", (x * 0.45, y * 0.6 - 0.02, -0.32), (x, y, -0.32), 0.04)
+        p.ring("team", (x, y, -0.36), 0.2, 0.035, rot=(90, 0, 0), detail=24)
+    p.ball("glow", (0, -0.08, -0.56), (0.16, 0.12, 0.08))
+
+
+@icon("barril")
+def _(p):
+    # O barril explosivo com as cintas escuras e a faísca do rastilho.
+    p.tube("team", (0, -0.15, -0.32), 0.36, 0.8, detail=28, bevel=0.06)
+    for y in (-0.42, 0.12):
+        p.tube("dark", (0, y, -0.32), 0.375, 0.07, detail=28)
+    p.path("shell", [(0.08, 0.26, -0.32), (0.18, 0.42, -0.36), (0.32, 0.5, -0.4)], [0.035, 0.035, 0.035])
+    p.ball("glow", (0.36, 0.54, -0.42), (0.17, 0.17, 0.17))
+
+
+@icon("surpresa")
+def _(p):
+    # A caixa de vida (com a cruz) e o rastilho aceso que a denuncia.
+    p.box("team", (0, -0.2, -0.3), (0.86, 0.6, 0.5), radius=0.08)
+    p.box("shell", (0, -0.2, -0.56), (0.48, 0.14, 0.06), radius=0.03)
+    p.box("shell", (0, -0.2, -0.56), (0.14, 0.44, 0.06), radius=0.03)
+    p.path("dark", [(0.3, 0.1, -0.3), (0.38, 0.34, -0.34), (0.5, 0.46, -0.38)], [0.035, 0.035, 0.035])
+    p.ball("glow", (0.54, 0.5, -0.42), (0.16, 0.16, 0.16))
+
+
+@icon("eco")
+def _(p):
+    # O robô e os seus ecos (cada vez mais ténues) e a seta de quem volta atrás.
+    for i, (x, sc, role) in enumerate(((0.38, 0.22, "label"), (0.14, 0.28, "label"), (-0.16, 0.34, "team"))):
+        p.ball(role, (x, -0.12, -0.3 - i * 0.08), (sc, sc, sc * 0.8), detail=20)
+    p.path("trim", [(0.46, 0.3, -0.52), (0.1, 0.5, -0.52), (-0.3, 0.42, -0.52)], [0.05, 0.05, 0.05])
+    arrow_head(p, "trim", (-0.52, 0.3), (-0.85, -0.5), 0.24, -0.52)
+
+
+@icon("portal")
+def _(p):
+    # Dois portais ligados: o anel grande aceso e o pequeno, ao fundo.
+    p.ring("team", (-0.12, -0.05, -0.34), 0.42, 0.1, rot=(90, 0, 0), detail=40)
+    p.ball("glow", (-0.12, -0.05, -0.3), (0.62, 0.62, 0.1), detail=32)
+    p.ring("label", (0.46, 0.42, -0.2), 0.2, 0.06, rot=(90, 0, 0), detail=28)
+    p.ball("glow", (0.46, 0.42, -0.18), (0.26, 0.26, 0.06))
+
+
+@icon("isca")
+def _(p):
+    # Um monte de sucata e o anzol da isca.
+    p.box("metal", (-0.28, -0.42, -0.3), (0.4, 0.22, 0.34), radius=0.05, rot=(0, 0, 12))
+    p.box("shell", (0.22, -0.44, -0.3), (0.36, 0.2, 0.3), radius=0.05, rot=(0, 0, -10))
+    p.box("team", (-0.02, -0.22, -0.32), (0.34, 0.2, 0.3), radius=0.05, rot=(0, 0, 6))
+    p.path("trim", [(0.0, 0.66, -0.4), (0.02, 0.2, -0.4), (0.06, 0.04, -0.42), (0.22, 0.02, -0.42), (0.28, 0.16, -0.42)], [0.04, 0.04, 0.04, 0.04, 0.04])
+    p.ball("glow", (0.0, 0.66, -0.42), (0.1, 0.1, 0.1))
+
+
+@icon("choque_rio")
+def _(p):
+    # Duas ondas de água e o raio elétrico por cima.
+    for y in (-0.36, -0.56):
+        pts = [(-0.66 + i * 0.22, y + (0.07 if i % 2 else -0.07), -0.32) for i in range(7)]
+        p.path("team", pts, [0.05] * len(pts))
+    bolt(p, "glow", 0.85, (0.02, 0.18, -0.42))
+
+
+@icon("domador")
+def _(p):
+    # Um bicho de lata domado: a cabeça com os olhos, a coleira e a trela.
+    p.ball("team", (-0.05, 0.02, -0.3), (0.56, 0.48, 0.44), detail=24)
+    for x in (-0.22, 0.12):
+        p.ball("shell", (x, 0.1, -0.68), (0.13, 0.13, 0.06))
+        p.ball("dark", (x, 0.1, -0.73), (0.06, 0.06, 0.03))
+    p.ring("trim", (-0.05, -0.38, -0.3), 0.38, 0.06, rot=(70, 0, 0), detail=32)
+    p.path("shell", [(0.3, -0.42, -0.4), (0.5, -0.5, -0.42), (0.66, -0.36, -0.44)], [0.035, 0.035, 0.035])
+
+
+@icon("provocar")
+def _(p):
+    # O megafone da provocação e os gritos a sair.
+    p.tube("team", (-0.12, -0.1, -0.34), 0.16, 0.62, rot=(0, 0, -90), radius2=0.36, detail=24, bevel=0.04)
+    p.box("dark", (-0.5, -0.1, -0.34), (0.18, 0.26, 0.2), radius=0.04)
+    for i, (dy, ln) in enumerate(((0.32, 0.22), (0.0, 0.26), (-0.32, 0.22))):
+        p.strut("glow", (0.32, -0.1 + dy * 0.6, -0.4), (0.32 + ln, -0.1 + dy, -0.4), 0.045)
+
+
 # --- scene ------------------------------------------------------------------------------
 def disc(p):
     """The dark metal coin every icon stands on, facing the camera, with a lit rim."""
@@ -513,8 +671,9 @@ def render(name, samples):
         # Seen from the front, Godot's +X falls on the camera's left: mirror it back.
         obj.scale.x = -1
         bpy.context.scene.collection.objects.link(obj)
-    OUT.mkdir(parents=True, exist_ok=True)
-    bpy.context.scene.render.filepath = str(OUT / (name + ".png"))
+    out = BRAWL_OUT if name in BRAWL else OUT
+    out.mkdir(parents=True, exist_ok=True)
+    bpy.context.scene.render.filepath = str(out / (name + ".png"))
     bpy.ops.render.render(write_still=True)
     print("ICON", name)
 

@@ -95,6 +95,18 @@ var shield := 0.0
 var pieces: Dictionary = {}
 var _patrol_i := 0
 var _clock := 0.0
+# A vida só volta depois de REGEN_AFTER segundos sem levar dano, devagar (antes voltava a 30% por
+# segundo a caminho do covil e cheia ao lá chegar: os bichos fugiam e regressavam como novos).
+const REGEN_AFTER := 10.0
+const REGEN_RATE := 0.05              # da vida máxima por segundo
+var _last_hit := -99.0
+# As abilidades do MATA-MATA (brawl_powers): o DOMADOR faz do bicho um ajudante de um robô durante um
+# tempo (segue-o e ataca os inimigos dele); a ISCA e a PROVOCAÇÃO mandam-no atrás de alguém, sem trela.
+var tamer = null
+var tame_left := 0.0
+var lure_left := 0.0
+var _pet_t := 0.0
+var _tame_ring: MeshInstance3D
 var _attack_t := 1.0
 var _windup := 0.0
 var _breath := 0.0
@@ -197,8 +209,11 @@ func forward() -> Vector3:
 func take_damage(amount: float, from: Vector3 = Vector3.INF, attacker = null) -> void:
 	if not alive or state == RETURN or amount <= 0.0:
 		return
+	if game != null and game.get("powers") != null:
+		amount *= float(game.powers.damage_mult(self))
 	health = maxf(health - amount, 0.0)
-	if attacker != null and is_instance_valid(attacker) and attacker != self and attacker.get("kit") != null:
+	_last_hit = _clock
+	if tamer == null and attacker != null and is_instance_valid(attacker) and attacker != self and attacker.get("kit") != null:
 		if roamer and state != CHASE:
 			home = global_position          # a trela conta de onde a luta começou
 		if target == null or not is_instance_valid(target) or not bool(target.alive):
@@ -221,6 +236,100 @@ func stun(seconds: float) -> void:
 
 # ---------------------------------------------------------------- nascer e morrer
 
+## DOMADOR: passa a ser de `owner` durante `seconds` (da equipa dele: os tiros dele não lhe tocam).
+func tame(owner, seconds: float) -> void:
+	tamer = owner
+	tame_left = seconds
+	team = int(owner.team)
+	target = null
+	lure_left = 0.0
+	state = IDLE
+	asleep = false
+	if _tame_ring == null:
+		_tame_ring = MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = float(info.radius) * size_k + 0.15
+		torus.outer_radius = float(info.radius) * size_k + 0.32
+		torus.rings = 20
+		torus.ring_segments = 3
+		_tame_ring.mesh = torus
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color("4fc3ff") if owner == game.get("player") and not bool(game.get("spectator")) else Color("ff9f43")
+		_tame_ring.material_override = mat
+		_tame_ring.position.y = 0.08
+		_tame_ring.scale = Vector3(1, 0.3, 1)
+		_tame_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_tame_ring)
+
+## Acaba o DOMADOR: volta a ser um bicho do covil (e volta para lá).
+func untame() -> void:
+	tamer = null
+	tame_left = 0.0
+	team = NEUTRAL
+	target = null
+	if alive:
+		state = RETURN
+	if _tame_ring != null:
+		_tame_ring.queue_free()
+		_tame_ring = null
+
+## ISCA / PROVOCAÇÃO: persegue `victim` durante `seconds`, sem trela nem perder o rasto.
+func lure(victim, seconds: float) -> void:
+	if not alive or tamer != null or victim == null or not is_instance_valid(victim):
+		return
+	target = victim
+	state = CHASE
+	_hidden_t = 0.0
+	lure_left = seconds
+	asleep = false
+	if roamer:
+		home = global_position
+	_aggro_sound()
+
+## O passo de um bicho domado: ataca o inimigo do dono mais perto (até 10 m do dono) ou segue-o.
+func _pet_step(dt: float) -> void:
+	tame_left -= dt
+	if tame_left <= 0.0 or not is_instance_valid(tamer) or not bool(tamer.alive):
+		untame()
+		return
+	asleep = false
+	_stun = maxf(_stun - dt, 0.0)
+	_attack_t = maxf(_attack_t - dt, 0.0)
+	_pet_t -= dt
+	if _pet_t <= 0.0 or not _valid(target):
+		_pet_t = 0.4
+		target = _pet_target()
+	var goal: Vector3
+	if _valid(target):
+		state = CHASE
+		goal = target.global_position
+		_attack(dt)
+	else:
+		state = IDLE
+		var back: Vector3 = tamer.forward()
+		back.y = 0.0
+		goal = tamer.global_position - (back.normalized() if back.length() > 0.05 else Vector3.FORWARD) * 2.2
+	_update_strikes(dt)
+	_move(goal, 0.0 if _stun > 0.0 else float(info.speed) * 1.15, dt)
+	_animate(dt)
+
+## O inimigo do dono mais perto deste bicho, a menos de 10 m do dono (robôs, iscos e bichos).
+func _pet_target():
+	var powers = game.get("powers")
+	if powers == null:
+		return null
+	var best = null
+	var best_d := INF
+	for r in powers._enemies(tamer):
+		if r == self or r.global_position.distance_to(tamer.global_position) > 10.0 or game.hidden_from(tamer, r):
+			continue
+		var d: float = r.global_position.distance_to(global_position)
+		if d < best_d:
+			best_d = d
+			best = r
+	return best
+
 ## O barão aparece (ou o monstrinho renasce) no seu covil.
 func appear() -> void:
 	alive = true
@@ -241,6 +350,8 @@ func _hide(hidden: bool) -> void:
 		_tele.visible = false
 
 func _die(killer) -> void:
+	if tamer != null:
+		untame()
 	alive = false
 	state = DEAD
 	respawn_left = respawn_time if respawn_time > 0.0 else float(info.respawn)
@@ -334,6 +445,13 @@ func _physics_process(dt: float) -> void:
 					home = game.mobs.roam_spawn()
 				appear()
 		return
+	# Passados REGEN_AFTER segundos sem dano, a vida volta devagar (levar dano para-a).
+	if health < hp_max and _clock - _last_hit >= REGEN_AFTER:
+		health = minf(hp_max, health + hp_max * REGEN_RATE * dt)
+	if tamer != null:
+		_pet_step(dt)
+		return
+	lure_left = maxf(lure_left - dt, 0.0)
 	if state == IDLE:
 		_wake_check -= dt
 		if _wake_check <= 0.0:
@@ -380,7 +498,7 @@ func _physics_process(dt: float) -> void:
 				_hidden_t += dt
 			else:
 				_hidden_t = 0.0
-			if not _valid(target) or home.distance_to(target.global_position) > leash or _hidden_t > 1.2:
+			if not _valid(target) or (lure_left <= 0.0 and (home.distance_to(target.global_position) > leash or _hidden_t > 1.2)):
 				target = null
 				state = RETURN
 			else:
@@ -389,10 +507,8 @@ func _physics_process(dt: float) -> void:
 		RETURN:
 			goal = home
 			speed *= 1.6
-			health = minf(hp_max, health + hp_max * 0.3 * dt)
 			if Vector2(home.x - global_position.x, home.z - global_position.z).length() < 1.0:
 				state = IDLE
-				health = hp_max
 	_update_strikes(dt)
 	if _stun > 0.0 or _windup > 0.0 or _breath > 0.0:
 		speed = 0.0

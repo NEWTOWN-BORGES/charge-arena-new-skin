@@ -87,6 +87,10 @@ func _ready() -> void:
 	if not MAPS.any(func(m): return m[0] == map_id):
 		map_id = "arena"
 	skin = int(skins.selected)
+	if brawl:
+		# O MATA-MATA tem as suas abilidades (SiegePowers.BRAWL): começa com as duas iniciais de lá.
+		picks = SiegePowers.BRAWL_STARTER.duplicate()
+		focus = String(picks[0])
 	panel = Control.new()
 	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -396,7 +400,7 @@ func _draw_wide() -> void:
 		_text(sr.position + Vector2(76, 30), "LUGAR %d" % (k + 1), 11, MUTED)
 		_text(sr.position + Vector2(76, 54), String(SiegePowers.info(String(picks[k])).get("name", picks[k])).to_upper(), 15, Color.WHITE)
 		_hits.append({"rect": sr, "id": "slot", "arg": k})
-	var list: Array = SiegePowers.INITIAL
+	var list: Array = _ability_list()
 	for n in list.size():
 		var id: String = list[n]
 		var r := Rect2(Vector2(840 + (n % 5) * 82, 200 + (n / 5) * 82), Vector2(76, 76))
@@ -603,12 +607,15 @@ func _tab_abilities(overload: bool) -> void:
 		_text(sr.position + Vector2(116, 82), pick_name, _map_text_size(_title, pick_name, 22, 204.0), Color.WHITE, _title)
 		_hits.append({"rect": sr, "id": "slot", "arg": k})
 	_text(Vector2(24, 446), "ESCOLHE", 15, ACCENT)
-	var list: Array = SiegePowers.INITIAL
-	var tile := 126.0
-	var gap: float = (680.0 - tile * list.size()) / maxf(list.size() - 1, 1)
+	var list: Array = _ability_list()
+	# Uma fila de cinco (Castle Siege) ou três filas de cinco (as 15 do MATA-MATA).
+	var cols: int = mini(list.size(), 5)
+	var rows: int = int(ceil(list.size() / float(maxi(cols, 1))))
+	var tile: float = 126.0 if rows == 1 else 104.0
+	var gap: float = (680.0 - tile * cols) / maxf(cols - 1, 1)
 	for n in list.size():
 		var id: String = list[n]
-		var r := Rect2(Vector2(20 + n * (tile + gap), 458), Vector2(tile, tile))
+		var r := Rect2(Vector2(20 + (n % cols) * (tile + gap), 458 + (n / cols) * (tile + 10.0)), Vector2(tile, tile))
 		var chosen: bool = picks.has(id)
 		_box(r, Color(0.17, 0.21, 0.34) if chosen else CARD, Color.WHITE if id == focus else Color(1, 1, 1, 0.12), 16, 2 if id == focus else 1)
 		var ic2: Texture2D = _icon(id)
@@ -619,9 +626,14 @@ func _tab_abilities(overload: bool) -> void:
 			panel.draw_circle(badge, 13.0, ACCENT)
 			_center(badge + Vector2(0, 6), str(picks.find(id) + 1), 16, UiKit.INK, _title)
 		_hits.append({"rect": r, "id": "ability", "arg": id})
+	var below: float = 458.0 + rows * (tile + 10.0) - 10.0
 	var fi: Dictionary = SiegePowers.info(focus, overload)
-	_text(Vector2(24, 640), String(fi.get("name", focus)).to_upper(), 24, Color.WHITE, _title)
-	panel.draw_multiline_string(_font, Vector2(24, 672), String(fi.get("about", "")), HORIZONTAL_ALIGNMENT_LEFT, 672, 16, 8, MUTED)
+	_text(Vector2(24, maxf(640.0, below + 46.0)), String(fi.get("name", focus)).to_upper(), 24, Color.WHITE, _title)
+	panel.draw_multiline_string(_font, Vector2(24, maxf(672.0, below + 78.0)), String(fi.get("about", "")), HORIZONTAL_ALIGNMENT_LEFT, 672, 16, 8 if rows == 1 else 5, MUTED)
+
+## As abilidades que se escolhem: as do MATA-MATA (as 15 de lá) ou as iniciais do Castle Siege.
+func _ability_list() -> Array:
+	return SiegePowers.BRAWL if brawl else SiegePowers.INITIAL
 
 ## MAPA E OBJETIVO: os sete mapas em duas colunas, o objetivo, a versão sombria e o tempo (NEXUS).
 func _tab_map(shown_objective: String, timed_nexus: bool, minutes: int) -> void:

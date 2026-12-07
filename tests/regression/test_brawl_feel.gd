@@ -3,7 +3,7 @@ extends SceneTree
 # - o joystick da direita: arrastar roda e aponta sem disparar (e prende quem está na linha); tocar no
 #   centro dá um tiro; segurar o centro prende o alvo e dispara sem parar;
 # - os poderes: segurar e arrastar aponta (a mira no chão) e largar lança; voltar ao botão cancela;
-# - as cartas de melhoria aparecem quando há oferta e tocar numa escolhe-a;
+# - no MATA-MATA não há cartas de melhoria (ganhar moedas não as oferece);
 # - levar dano acende a beira vermelha; as sequências: PRIMEIRO SANGUE, DUPLO!, SEQUÊNCIA ×3 (+50);
 #   o líder leva o prémio na cabeça e quem o destrói ganha +150 (e o prémio sai);
 # - os passos: areia nas trilhas, metal nos hexágonos, a água no rio;
@@ -156,23 +156,17 @@ func run() -> void:
 	await frames(20)
 	check(red and float(me.kit.cooldown[1]) <= 0.0 and String(game.aim.id) == "", "voltar ao botão cancela o poder")
 
-	# As cartas de melhoria: aparecem e tocar numa escolhe-a.
-	var ids: Array = SiegeArsenal.CARDS.keys().slice(0, 3)
-	me.kit.card_offer = ids.duplicate()
+	# Sem cartas de melhoria no MATA-MATA (por agora): ganhar moedas não as oferece.
+	me.kit.earn(SiegeArsenal.CARD_STEPS[1] + 50)
 	await frames(2)
 	pad.panel.queue_redraw()
 	await process_frame
 	await process_frame
-	var card_hit = null
+	var card_hits: int = 0
 	for h in pad._hits:
-		if String(h.id) == "card:1":
-			card_hit = h
-	var buzz0: int = int(pad.buzzes)
-	if card_hit != null:
-		pad._input(touch((card_hit.rect as Rect2).get_center(), true, 2))
-		pad._input(touch((card_hit.rect as Rect2).get_center(), false, 2))
-	check(card_hit != null and (me.kit.cards as Array).has(ids[1]) and (me.kit.card_offer as Array).is_empty() and int(pad.buzzes) > buzz0, "as cartas aparecem e tocar numa escolhe-a (com vibração)")
-
+		if String(h.id).begins_with("card:"):
+			card_hits += 1
+	check(not bool(me.kit.cards_on) and (me.kit.card_offer as Array).is_empty() and card_hits == 0, "no MATA-MATA não há cartas de melhoria")
 	# Levar dano acende a beira vermelha.
 	me.shield = 0.0
 	me.health = float(me.max_health())

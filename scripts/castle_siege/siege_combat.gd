@@ -217,7 +217,7 @@ func shoot(caster, dir: Vector3, levels: int, kind: String, robot_damage: float,
 		elif result.robot != null:
 			# Na cabeça é crítico (como nos shooters da Bungie: número amarelo e outro som).
 			var r = result.robot
-			var head_y: float = 0.88 if bool(r.get("crouching")) else 1.38
+			var head_y: float = 0.88 if r.get("crouching") == true else 1.38   # (os bichos e os iscos não se agacham)
 			var crit: bool = float(result.pos.y) - float(r.global_position.y) > head_y
 			var dmg: float = robot_damage * (1.4 if lv > levels else 1.0) * (Config.CRIT_MULTIPLIER if crit else 1.0)
 			if strike_robot(caster, r, dmg, from):

@@ -2,7 +2,8 @@ extends SceneTree
 # Os monstros do MATA-MATA:
 # - os covis têm os robôs de lata (o chefe e dois monstrinhos), a ENGRENAGEM rola no rio e os
 #   barões esperam pela hora de aparecer;
-# - atacado, o monstro persegue quem lhe bateu; longe da trela, volta ao covil e regenera;
+# - atacado, o monstro persegue quem lhe bateu; longe da trela, volta ao covil sem se curar (a vida
+#   só volta, devagar, passados 10 s sem levar dano);
 # - destruído: quem deu o último golpe ganha moedas; o monstro renasce no covil;
 # - as explosões também lhes acertam;
 # - os barões aparecem à hora e dão o prémio (o ARAUTO: velocidade e a ultimate cheia);
@@ -64,7 +65,15 @@ func run() -> void:
 		if mob.state == Monster.IDLE:
 			back = true
 			break
-	check(back and is_equal_approx(mob.health, mob.hp_max) and mob.global_position.distance_to(mob.home) < 3.0, "longe da trela, volta ao covil e regenera")
+	check(back and float(mob.health) < float(mob.hp_max) - 30.0 and mob.global_position.distance_to(mob.home) < 3.0, "longe da trela, volta ao covil sem se curar")
+	var hp_back: float = float(mob.health)
+	for i in 60:
+		await physics_frame
+	check(float(mob.health) <= hp_back + 0.01, "antes de 10 s sem dano, a vida não volta")
+	mob._last_hit = mob._clock - 10.5
+	for i in 60:
+		await physics_frame
+	check(float(mob.health) > hp_back + 1.0 and float(mob.health) < float(mob.hp_max), "passados 10 s sem dano, a vida volta devagar")
 
 	# Destruído: as moedas para quem deu o último golpe; renasce no covil.
 	var coins0: int = int(me.kit.coins)

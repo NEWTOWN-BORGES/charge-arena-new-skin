@@ -3,19 +3,28 @@ extends "res://scripts/castle_siege/siege_bot.gd"
 ## quando tem pouca vida e está a perder, e sem ninguém à vista vagueia pelas trilhas do ferro-velho.
 ## O andar pela navmesh, o virar, a visão, o salto, as abilidades e a loja são os do siege_bot.
 
-## As abilidades que funcionam sem castelos (as outras não se compram neste modo).
-const OPEN_FIELD := ["blast", "air", "rapid", "ghost", "pierce", "ricochet", "magnet", "laser", "walls", "sniper",
-	"cluster", "mortar", "gancho", "jato", "ariete", "bolha", "trampolim"]
+## As abilidades deste modo: só as 15 do MATA-MATA (SiegePowers.BRAWL, em brawl_powers.gd).
+const OPEN_FIELD = SiegePowers.BRAWL
 
 var _wander := Vector3.INF
 var _wander_until := 0.0
 var _fleeing := false
+# A PROVOCAÇÃO de outro robô: durante uns segundos só o ataca a ele.
+var _taunted_by = null
+var _taunt_until := 0.0
+
+## Provocado por `by` durante `seconds` (brawl_powers).
+func taunt(by, seconds: float) -> void:
+	_taunted_by = by
+	_taunt_until = _t + seconds
 
 func setup(p_player, p_view, p_route: int, p_wants: Array) -> void:
 	super.setup(p_player, p_view, p_route, p_wants.filter(func(id): return OPEN_FIELD.has(String(id))))
 
 func _decide() -> void:
 	var foe = _spot_enemy()
+	if _taunted_by != null and is_instance_valid(_taunted_by) and bool(_taunted_by.alive) and _t < _taunt_until:
+		foe = _taunted_by
 	if foe == null:
 		# Um bicho a perseguir-me (atacam quem passa perto): defendo-me.
 		foe = _chasing_monster()
@@ -56,7 +65,11 @@ func _spot_enemy():
 	var eye: Vector3 = player.eye()
 	var best = null
 	var best_d: float = SIGHT
-	for r in view.combat.robots:
+	# (os ISCOS também contam: é para isso que servem)
+	var list: Array = view.combat.robots
+	if view.get("powers") != null and not view.powers.decoys.is_empty():
+		list = list + view.powers.decoys
+	for r in list:
 		if not is_instance_valid(r) or r == player or not bool(r.alive) or int(r.team) == int(player.team) or view.combat.protected(r):
 			continue
 		if view.hidden_from(player, r):
@@ -89,7 +102,7 @@ func _goal_point() -> Vector3:
 	var feet: Vector3 = player.global_position
 	# Com pouca vida (sem luta, ou a fugir): vai ao ponto de vida pronto mais perto.
 	if (target == null or _fleeing) and float(player.health) < float(player.max_health()) * 0.45 and view.get("heal_spots") != null:
-		var spot = view.heal_spots.nearest_ready(feet, 40.0)
+		var spot = view.heal_spots.nearest_ready(feet, 40.0, player)
 		if spot != null:
 			return spot
 	if target != null and is_instance_valid(target):
@@ -108,7 +121,40 @@ func _goal_point() -> Vector3:
 	return _wander if _wander.is_finite() else feet
 
 func _worth(id: String, shot: bool, dist: float) -> bool:
+	var hp: float = float(player.health) / maxf(float(player.max_health()), 1.0)
+	var powers = view.get("powers")
 	match id:
+		# As 15 do MATA-MATA.
+		"bumerangue":
+			return shot and dist <= 12.5
+		"radar":
+			return target == null and _rng.randf() < 0.12
+		"arbusto":
+			return _fleeing or (state == FIGHT and hp < 0.45)
+		"isco":
+			return state == FIGHT and (hp < 0.6 or _rng.randf() < 0.1)
+		"marca":
+			return shot and dist <= 21.0
+		"troca":
+			return shot and dist >= 5.0 and dist <= 15.0 and (_fleeing or _rng.randf() < 0.25)
+		"drone":
+			return target != null and dist <= 19.0
+		"barril":
+			return shot and dist >= 4.0 and dist <= 10.0 and _rng.randf() < 0.35
+		"surpresa":
+			return _fleeing or (target == null and _rng.randf() < 0.06)
+		"eco":
+			return state == FIGHT and shot and dist <= 14.0 and hp > 0.5
+		"portal":
+			return _fleeing or (target != null and dist > 14.0 and dist < 24.0 and _rng.randf() < 0.3)
+		"isca":
+			return shot and dist <= 14.0 and powers != null and target != null and powers.monsters_near(target.global_position, 12.0) > 0
+		"choque_rio":
+			return powers != null and powers.enemies_in_water(player, 26.0) > 0
+		"domador":
+			return powers != null and powers.tameable(player) != null and (state == FIGHT or _rng.randf() < 0.1)
+		"provocar":
+			return state == FIGHT and hp > 0.6 and dist <= 9.0
 		"rapid", "ghost", "pierce", "ricochet", "magnet", "laser", "sniper":
 			return shot
 		"walls", "bolha":

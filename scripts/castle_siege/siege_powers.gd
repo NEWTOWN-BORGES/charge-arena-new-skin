@@ -18,6 +18,11 @@ const COINS_PER_LEVEL := 30
 const COINS_PER_KILL := 100
 const START_COINS := 700
 const STARTER := ["gancho", "bolha"]       # as duas que todos trazem, de graça
+# As do MATA-MATA (todos contra todos, arbustos, rio, bichos e barões): lá só há estas; ficam fora de
+# ACTIVE, por isso o Castle Siege não as mostra. Funcionam em scripts/brawl/brawl_powers.gd.
+const BRAWL := ["bumerangue", "radar", "arbusto", "isco", "marca", "troca", "drone", "barril",
+	"surpresa", "eco", "portal", "isca", "choque_rio", "domador", "provocar"]
+const BRAWL_STARTER := ["bumerangue", "radar"]
 const INITIAL := ["gancho", "jato", "ariete", "bolha", "trampolim"]
 # Apenas poderes com funcionamento efetivo no conjunto de regras atual.
 const ACTIVE := ["gancho", "jato", "ariete", "bolha", "trampolim", "blast", "air", "rapid",
@@ -92,6 +97,37 @@ const ABILITIES := {
 		"about": "Uma bolha de energia à tua volta durante 5 segundos que aguenta 70 de dano antes de rebentar."},
 	"trampolim": {"price": 380, "wait": 14.0, "ready": true,
 		"about": "Uma plataforma de salto no chão (20 s): quem lhe passar por cima (tu, a tua equipa ou o inimigo) voa alto e longe."},
+	# As do MATA-MATA (BRAWL).
+	"bumerangue": {"price": 450, "wait": 8.0, "ready": true,
+		"about": "Uma serra de sucata voa 13 m e volta: cada inimigo que apanha leva 22 de dano à ida e 22 à volta."},
+	"radar": {"price": 380, "wait": 12.0, "ready": true,
+		"about": "Uma onda mostra todos os inimigos até 20 m durante 5 segundos, mesmo dentro dos arbustos."},
+	"arbusto": {"price": 420, "wait": 14.0, "ready": true,
+		"about": "Nasce à tua volta um arbusto (2,5 m) durante 6 segundos: quem lá está fica escondido, como nos arbustos do mapa."},
+	"isco": {"price": 480, "wait": 15.0, "ready": true,
+		"about": "Uma cópia holográfica tua corre 10 m para onde apontas e fica 5 segundos (60 de vida): os bots e a mira automática dos outros atiram-lhe."},
+	"marca": {"price": 500, "wait": 12.0, "ready": true,
+		"about": "Marca o inimigo para onde apontas (22 m) durante 6 segundos: não se consegue esconder e leva mais 30% de dano. Destruído marcado, dá-te +80 moedas."},
+	"troca": {"price": 560, "wait": 14.0, "ready": true,
+		"about": "Trocas de lugar com o primeiro inimigo na linha (16 m), robô ou bicho: atira-o para um covil ou para o rio."},
+	"drone": {"price": 520, "wait": 12.0, "ready": true,
+		"about": "Um drone caçador voa até ao inimigo mais perto (até 20 m, mesmo escondido) e rebenta: 35 de dano."},
+	"barril": {"price": 420, "wait": 12.0, "ready": true,
+		"about": "Pousas um barril explosivo: quando alguém lhe acerta, rebenta (3,5 m, 45 de dano) e o abate é de quem o fez rebentar."},
+	"surpresa": {"price": 460, "wait": 16.0, "ready": true,
+		"about": "Pousas uma caixa de vida falsa, igual às verdes (30 s): o primeiro inimigo que lhe toca leva uma explosão de 40 e fica atordoado 1 segundo."},
+	"eco": {"price": 580, "wait": 15.0, "ready": true,
+		"about": "Deixas um eco onde estás: 3 segundos depois voltas a ele e recuperas 40% do dano que levaste nesse tempo."},
+	"portal": {"price": 600, "wait": 18.0, "ready": true,
+		"about": "Abre dois portais ligados, aos teus pés e 14 m à frente, durante 8 segundos: quem entra num sai no outro."},
+	"isca": {"price": 540, "wait": 18.0, "ready": true,
+		"about": "Atiras sucata para o círculo: os bichos até 12 m dela atacam o robô mais perto da isca (nunca tu) durante 6 segundos."},
+	"choque_rio": {"price": 520, "wait": 16.0, "ready": true,
+		"about": "Eletrifica a água durante 3 segundos: os inimigos no rio e nos lagos levam 12 de dano por segundo e andam a metade da velocidade."},
+	"domador": {"price": 640, "wait": 22.0, "ready": true,
+		"about": "O bicho pequeno mais perto (até 9 m) passa a ser teu durante 15 segundos: segue-te e ataca robôs e bichos; os abates dele contam para ti."},
+	"provocar": {"price": 600, "wait": 18.0, "ready": true,
+		"about": "Durante 3 segundos, os bots e os bichos até 10 m só te atacam a ti e levas menos 40% de dano; a mira automática dos jogadores também te escolhe."},
 }
 ## O nome, o curto e a cor das que não vêm do jogo (as próprias do Castle Siege).
 const MODE_INFO := {
@@ -100,6 +136,21 @@ const MODE_INFO := {
 	"ariete": {"name": "Aríete", "short": "Aríete", "color": "c0392b"},
 	"bolha": {"name": "Bolha de Energia", "short": "Bolha", "color": "48dbfb"},
 	"trampolim": {"name": "Trampolim", "short": "Trampolim", "color": "2ed573"},
+	"bumerangue": {"name": "Bumerangue de Sucata", "short": "Bumerangue", "color": "ffa502"},
+	"radar": {"name": "Radar", "short": "Radar", "color": "7bed9f"},
+	"arbusto": {"name": "Arbusto de Bolso", "short": "Arbusto", "color": "3fae5a"},
+	"isco": {"name": "Isco Holográfico", "short": "Isco", "color": "48dbfb"},
+	"marca": {"name": "Marca do Caçador", "short": "Marca", "color": "ff4757"},
+	"troca": {"name": "Troca", "short": "Troca", "color": "a29bfe"},
+	"drone": {"name": "Drone Caçador", "short": "Drone", "color": "eccc68"},
+	"barril": {"name": "Barril Explosivo", "short": "Barril", "color": "ff6348"},
+	"surpresa": {"name": "Caixa-Surpresa", "short": "Surpresa", "color": "2ed573"},
+	"eco": {"name": "Eco", "short": "Eco", "color": "70a1ff"},
+	"portal": {"name": "Portal", "short": "Portal", "color": "c56cf0"},
+	"isca": {"name": "Isca de Bichos", "short": "Isca", "color": "e1b12c"},
+	"choque_rio": {"name": "Choque no Rio", "short": "Choque", "color": "4facfe"},
+	"domador": {"name": "Domador", "short": "Domador", "color": "ff9f43"},
+	"provocar": {"name": "Provocação", "short": "Provocação", "color": "ff4d6d"},
 }
 
 const ULTIMATES := {
@@ -134,6 +185,14 @@ const CAST := {
 	"gancho": {"shape": "line", "range": 34.0, "width": 0.25},
 	"ariete": {"shape": "line", "range": 14.0, "width": 1.4},
 	"trampolim": {"shape": "circle", "range": 14.0, "radius": 1.6},
+	"bumerangue": {"shape": "line", "range": 13.0, "width": 1.0},
+	"isco": {"shape": "line", "range": 10.0, "width": 1.0},
+	"marca": {"shape": "line", "range": 22.0, "width": 0.4},
+	"troca": {"shape": "line", "range": 16.0, "width": 0.5},
+	"portal": {"shape": "line", "range": 14.0, "width": 1.2},
+	"barril": {"shape": "circle", "range": 10.0, "radius": 1.0},
+	"surpresa": {"shape": "circle", "range": 8.0, "radius": 1.0},
+	"isca": {"shape": "circle", "range": 14.0, "radius": 2.0},
 	"sun_ray": {"shape": "line", "range": 140.0, "width": 3.7},
 	"sun_beam": {"shape": "line", "range": 140.0, "width": 1.9},
 	"meteors": {"shape": "circle", "range": 50.0, "radius": 5.5},
@@ -213,6 +272,12 @@ static func shop_list(include_later: bool = false) -> Array:
 	ready_ids.sort_custom(by_price)
 	later.sort_custom(by_price)
 	return ready_ids + later if include_later else ready_ids
+
+## As do MATA-MATA na loja de lá: das mais baratas às mais caras.
+static func brawl_list() -> Array:
+	var out: Array = BRAWL.duplicate()
+	out.sort_custom(func(a, b): return int(ABILITIES[a].price) < int(ABILITIES[b].price) or (int(ABILITIES[a].price) == int(ABILITIES[b].price) and String(a) < String(b)))
+	return out
 
 static func price(id: String) -> int:
 	return int(ABILITIES.get(id, {}).get("price", 0))

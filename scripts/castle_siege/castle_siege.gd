@@ -827,7 +827,8 @@ static func is_weak_gpu(adapter: String) -> bool:
 func _prepare_device() -> void:
 	_scale_before = get_viewport().scaling_3d_scale
 	if OS.has_feature("mobile"):
-		weak_device = is_weak_gpu(RenderingServer.get_video_adapter_name()) or VideoSettings.is_budget_phone()
+		# (a versão do Samsung A15 é mais bonita: não conta como fraco, mesmo com a Mali-G57)
+		weak_device = VideoSettings.weak_match_device(VideoSettings.is_a15_build(), is_weak_gpu(RenderingServer.get_video_adapter_name()), VideoSettings.is_budget_phone())
 		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 		get_viewport().scaling_3d_scale = 0.75 if weak_device else 0.9
 

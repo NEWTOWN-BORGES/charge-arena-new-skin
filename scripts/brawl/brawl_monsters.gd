@@ -136,6 +136,10 @@ func nearest(from: Vector3, reach: float, bosses_too: bool):
 	return best
 
 func _on_died(m, killer) -> void:
+	# (um bicho domado dá o abate ao dono; marcado, dá o prémio da MARCA a quem marcou)
+	if game.get("powers") != null:
+		killer = game.powers.credit(killer)
+		game.powers.mark_bonus(m)
 	if game.pad != null:
 		game.pad.kill_feed(killer, m)
 	if killer == null or not is_instance_valid(killer) or not game.robots.has(killer) or killer.kit == null:

@@ -3,10 +3,13 @@ extends CanvasLayer
 ## - o joystick da esquerda anda (aparece onde se toca, na metade esquerda);
 ## - o joystick da direita roda o robô e aponta (a linha no chão); ao largar fica virado para lá e quem
 ##   estiver nessa linha fica preso — arrastar não dispara. O centro dele é o botão de disparo (com a
-##   mira desenhada): tocar dá um tiro (ao alvo preso à vista; sem alvo, ao mais perto à vista; logo
-##   depois de apontar à mão, para onde apontaste); segurar o centro, à Wild Rift, prende o alvo (o robô
-##   inimigo mais perto no ecrã; sem robôs, o bicho mais perto) e dispara sem parar; o alvo só se solta
-##   quando morre (ou quando o perdes de vista mais de LOCK_LOST s);
+##   mira desenhada): tocar dá um tiro ao alvo; segurar o centro dispara sem parar e segue-o.
+##   A mira é semi-automática, com prioridade aos robôs (bots e jogadores): o alvo escolhe-se sozinho
+##   entre o que está no ecrã (primeiro os robôs, o mais perto da direção para onde apontas; os bichos
+##   só sem robôs à vista) e fica enquanto está vivo e à vista; escondido ou fora do ecrã passa logo ao
+##   seguinte à vista; um bicho escolhido sozinho dá lugar a um robô que apareça; arrastar o joystick
+##   para outro inimigo troca-o, e arrastar para o vazio não o solta. Sem alvo, um anel ténue mostra
+##   quem leva o próximo tiro;
 ## - as duas abilidades e a ultimate ao lado: tocar lança (para o alvo preso ou para onde apontas);
 ##   segurar e arrastar aponta com o marcador no chão (SiegeAim) e largar lança; voltar ao botão
 ##   cancela; a recarga escurece o botão em fatia, com os segundos; pronto, pulsa e toca;
@@ -25,7 +28,6 @@ const STICK := 95.0                 # raio dos joysticks (em unidades de 720)
 const TAP := 0.22                   # um toque mais curto do que isto no da direita: tiro automático
 const AUTO_RANGE := 24.0            # o tiro automático procura inimigos até aqui (m)
 const HOLD := 0.12                  # segurar o ataque mais do que isto, sem arrastar: prende o alvo e dispara
-const LOCK_LOST := 4.0              # o alvo preso fora de vista (fora do ecrã ou num arbusto) mais do que isto: solta-se
 const FIRE_R := 0.45                # o botão de disparo: o centro do joystick da direita (em raios do joystick)
 const MANUAL_KEEP := 2.5            # depois de apontar à mão: os toques disparam para lá e o robô fica virado para lá
 const LINE_COS := 0.965             # quem está a menos de ~15° da linha apontada fica preso
@@ -67,8 +69,11 @@ var _safe := Vector4.ZERO
 # A mira presa (à Wild Rift).
 var lock = null                     # o alvo preso: um robô ou um bicho; só se solta quando morre
 var holding := false                # o ataque está seguro (sem arrastar): dispara ao alvo preso
-var _lock_unseen := 0.0
+var _manual_lock := false           # o alvo foi escolhido à mão (arrastando): fica mesmo que seja um bicho
+var hint = null                     # sem alvo preso: quem levaria o próximo tiro (o anel ténue)
+var _hint_t := 0.0
 var _ring: MeshInstance3D           # o anel vermelho no chão, debaixo do alvo preso
+var _hint_ring: MeshInstance3D      # o anel ténue, debaixo de quem levaria o próximo tiro
 # O MODO ESPECTADOR: ninguém joga (os 10 são bots). A câmara segue um robô de cada vez; em AUTO muda
 # sozinha para onde há luta e, quando o seguido é destruído, passa para quem o destruiu. Em baixo,
 # os 10 robôs: tocar num segue-o; ◀ e ▶ passam ao anterior e ao seguinte.
@@ -150,6 +155,18 @@ func _ready() -> void:
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ring.visible = false
 	game.add_child(_ring)
+	_hint_ring = MeshInstance3D.new()
+	_hint_ring.mesh = torus
+	var hint_mat := StandardMaterial3D.new()
+	hint_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hint_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hint_mat.albedo_color = Color(1.0, 0.35, 0.3, 0.38)
+	hint_mat.no_depth_test = true
+	hint_mat.render_priority = 1
+	_hint_ring.material_override = hint_mat
+	_hint_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_hint_ring.visible = false
+	game.add_child(_hint_ring)
 	if player != null:
 		aim_world = Vector3(-sin(float(player.yaw)), 0, -cos(float(player.yaw)))
 		if not spectator:
@@ -159,6 +176,10 @@ func _ready() -> void:
 
 func _home_aim(s: Vector2) -> Vector2:
 	return Vector2(s.x - _safe.z - 190.0 * _k, s.y - _safe.w - 170.0 * _k)
+
+## O sítio do joystick de andar quando ninguém lhe toca (o espelho do da direita).
+func _home_move(s: Vector2) -> Vector2:
+	return Vector2(_safe.x + 190.0 * _k, s.y - _safe.w - 170.0 * _k)
 
 func _buttons(s: Vector2) -> Array:
 	# [centro, raio, id]: as duas abilidades e a ultimate à volta do joystick da direita.
@@ -301,11 +322,14 @@ func pick_card(i: int) -> void:
 		_card_flash = 1.0
 		toast("MELHORIA: %s" % String(SiegeArsenal.card(id).get("name", id)).to_upper())
 
-## Um toque rápido no da direita: vira-se para o alvo preso, ou prende o mais perto à vista, e dispara.
+## Um toque no centro: vira-se para o alvo (sem alvo, escolhe o melhor à vista; logo depois de apontar
+## à mão para o vazio, sem alvo nenhum, dispara para onde se apontou).
 func _auto_aim() -> void:
-	if not _lock_alive() and _clock - _manual_t > MANUAL_KEEP:
-		lock = _pick_target()
-		_lock_unseen = 0.0
+	if not _lock_alive():
+		lock = null
+		if _clock - _manual_t > MANUAL_KEEP:
+			lock = _pick_target()
+			_manual_lock = false
 	if _lock_visible():
 		_aim_at_lock()
 
@@ -323,26 +347,15 @@ func _aim_at_lock() -> void:
 	if to.length() > 0.1:
 		aim_world = to.normalized()
 
-## O alvo a prender: o robô inimigo mais perto no teu ecrã (fora dos arbustos); sem nenhum, o bicho
-## mais perto no ecrã.
+## O alvo automático (a mira semi-automática, com prioridade aos robôs): um robô inimigo (ou um isco)
+## à vista; sem nenhum, o bicho mais perto no ecrã.
 func _pick_target():
-	var best = null
-	var best_d := INF
-	for r in game.combat.robots:
-		if not is_instance_valid(r) or r == player or not bool(r.alive) or int(r.team) == int(player.team) or game.hidden_from(player, r):
-			continue
-		if not game.on_screen(r.global_position + Vector3(0, 0.8, 0)):
-			continue
-		var d: float = r.global_position.distance_to(player.global_position)
-		if d < best_d:
-			best_d = d
-			best = r
+	var best = _pick_robot()
 	if best != null:
 		return best
+	var best_d := INF
 	for m in game.monsters:
-		if not is_instance_valid(m) or not bool(m.alive) or game.hidden_from(player, m):
-			continue
-		if not game.on_screen(m.global_position + Vector3(0, 0.6, 0)):
+		if not _can_target(m):
 			continue
 		var dm: float = m.global_position.distance_to(player.global_position)
 		if dm < best_d:
@@ -350,27 +363,66 @@ func _pick_target():
 			best = m
 	return best
 
+## O robô (ou isco) à vista para a mira: quem te provoca (PROVOCAÇÃO, até 10 m) primeiro; depois o mais
+## perto da direção para onde apontas e de ti.
+func _pick_robot():
+	var best = null
+	var best_s := INF
+	for r in _robot_targets():
+		if not _can_target(r):
+			continue
+		var to: Vector3 = r.global_position - player.global_position
+		to.y = 0.0
+		var d: float = to.length()
+		if r.get("kit") != null and float(r.kit.buff("provocar")) > 0.0 and d < 10.0:
+			return r
+		var dot: float = to.normalized().dot(aim_world) if d > 0.1 and aim_world.length() > 0.1 else 1.0
+		var score: float = d + (1.0 - dot) * 8.0
+		if score < best_s:
+			best_s = score
+			best = r
+	return best
+
+## Os robôs e os iscos (que, para a mira, contam como robôs).
+func _robot_targets() -> Array:
+	var out: Array = game.combat.robots.duplicate()
+	var powers = game.get("powers")
+	if powers != null:
+		out.append_array(powers.decoys)
+	return out
+
+## Pode ser alvo: vivo, de outra equipa (o teu isco e o teu bicho domado são da tua), no teu ecrã e fora
+## dos arbustos.
+func _can_target(r) -> bool:
+	if not is_instance_valid(r) or r == player or not bool(r.alive) or game.hidden_from(player, r):
+		return false
+	if r.get("team") != null and int(r.team) == int(player.team):
+		return false
+	return game.on_screen(r.global_position + Vector3(0, 0.7, 0))
+
+## Um bicho (não um robô nem um isco)?
+static func _is_monster(t) -> bool:
+	return t != null and is_instance_valid(t) and t.get("kit") == null and t.get("decoy") != true
+
 ## Larga a mira à mão: o robô fica virado para onde se apontou e quem estiver nessa linha (à vista)
-## fica preso; sem ninguém na linha, o alvo solta-se e os toques no centro disparam para lá.
+## passa a ser o alvo; para o vazio, o alvo fica (não se solta).
 func _end_manual_aim() -> void:
 	if _aim_vec.length() >= 0.25:
 		aim_world = Vector3(_aim_vec.x, 0, _aim_vec.y).normalized()
 	_manual_t = _clock
-	lock = _target_along(aim_world)
-	_lock_unseen = 0.0
+	var along = _target_along(aim_world)
+	if along != null:
+		lock = along
+		_manual_lock = true
 
 ## O inimigo à vista mais perto na linha `dir` (a menos de ~15° dela e até AUTO_RANGE): primeiro os
-## robôs, depois os bichos.
+## robôs (e os iscos), depois os bichos.
 func _target_along(dir: Vector3):
-	for list in [game.combat.robots, game.monsters]:
+	for list in [_robot_targets(), game.monsters]:
 		var best = null
 		var best_d := INF
 		for r in list:
-			if not is_instance_valid(r) or r == player or not bool(r.alive) or game.hidden_from(player, r):
-				continue
-			if r.get("kit") != null and int(r.team) == int(player.team):
-				continue
-			if not game.on_screen(r.global_position + Vector3(0, 0.7, 0)):
+			if not _can_target(r):
 				continue
 			var to: Vector3 = r.global_position - player.global_position
 			to.y = 0.0
@@ -403,7 +455,12 @@ func _cast(slot: int) -> void:
 	var id: String = _slot_id(slot)
 	if id == "" or not _slot_ready(slot):
 		return
-	# À Wild Rift: com um alvo preso à vista, a abilidade vai para ele.
+	# A abilidade vai para o alvo (sem alvo, para o melhor à vista, que passa a ser o alvo).
+	if not _lock_visible() and _clock - _manual_t > MANUAL_KEEP:
+		var pick = _pick_target()
+		if pick != null:
+			lock = pick
+			_manual_lock = false
 	var locked: bool = _lock_visible()
 	if locked:
 		_aim_at_lock()
@@ -556,24 +613,37 @@ func _process(dt: float) -> void:
 		intent.fire_held = false
 		_line.visible = false
 		_ring.visible = false
+		_hint_ring.visible = false
 		panel.queue_redraw()
 		return
 	_load_cards()
 	var world_move := Vector3(_move_vec.x, 0, _move_vec.y)
 	var aiming: bool = _aim_id >= 0 and _aim_vec.length() > 0.25
-	# A mira presa: segurar sem arrastar prende o alvo e dispara sem parar.
-	if not bool(player.alive):
+	# A mira semi-automática (prioridade aos robôs): o alvo fica enquanto está vivo e à vista; escondido
+	# ou fora do ecrã passa logo ao melhor à vista; um bicho escolhido sozinho dá lugar a um robô que
+	# apareça (ou a quem te provoca).
+	if not bool(player.alive) or not _lock_alive():
 		lock = null
-	elif _lock_alive():
-		_lock_unseen = 0.0 if _lock_visible() else _lock_unseen + dt
-		if _lock_unseen > LOCK_LOST:
-			lock = null
-	else:
-		lock = null
+	if lock != null and not _lock_visible():
+		var other = _pick_target()
+		if other != null:
+			lock = other
+			_manual_lock = false
+	elif lock != null and not _manual_lock and (_is_monster(lock) or (lock.get("kit") != null and float(lock.kit.buff("provocar")) <= 0.0)):
+		var robot = _pick_robot()
+		if robot != null and (_is_monster(lock) or (robot.get("kit") != null and float(robot.kit.buff("provocar")) > 0.0)):
+			lock = robot
 	holding = _aim_id >= 0 and not _aim_dragged and _clock - _aim_start >= HOLD and bool(player.alive)
 	if holding and lock == null:
 		lock = _pick_target()
-		_lock_unseen = 0.0
+		_manual_lock = false
+	# Sem alvo: quem levaria o próximo tiro (o anel ténue), visto de 0,12 em 0,12 s.
+	_hint_t -= dt
+	if lock != null:
+		hint = null
+	elif _hint_t <= 0.0:
+		_hint_t = 0.12
+		hint = _pick_target() if bool(player.alive) else null
 	var firing_lock: bool = holding and _lock_visible()
 	# Um poder seguro: sem arrastar, a mira aparece (virada para o alvo preso ou para onde apontas).
 	if _cast_id >= 0:
@@ -631,11 +701,10 @@ func _process(dt: float) -> void:
 	# O anel vermelho debaixo do alvo preso (só quando está à vista: não denuncia quem se esconde).
 	_ring.visible = _lock_visible()
 	if _ring.visible:
-		var rad: float = 0.75
-		if lock.get("info") != null:
-			rad = float(lock.info.radius) * float(lock.size_k) + 0.35
-		_ring.global_position = lock.global_position + Vector3(0, 0.06, 0)
-		_ring.scale = Vector3(rad, 1.0, rad)
+		_place_ring(_ring, lock)
+	_hint_ring.visible = lock == null and hint != null and is_instance_valid(hint) and bool(hint.alive)
+	if _hint_ring.visible:
+		_place_ring(_hint_ring, hint)
 	# A linha da mira no chão, enquanto se aponta.
 	_line.visible = aiming and bool(player.alive)
 	if _line.visible:
@@ -644,6 +713,14 @@ func _process(dt: float) -> void:
 		_line.global_position = from + aim_world * reach * 0.5
 		_line.global_basis = Basis(Vector3.UP, atan2(-aim_world.x, -aim_world.z)) * Basis.from_scale(Vector3(1, 1, reach))
 	panel.queue_redraw()
+
+## Um anel no chão debaixo de `t` (do tamanho do bicho, nos bichos).
+func _place_ring(ring: MeshInstance3D, t) -> void:
+	var rad: float = 0.75
+	if t.get("info") != null:
+		rad = float(t.info.radius) * float(t.size_k) + 0.35
+	ring.global_position = t.global_position + Vector3(0, 0.06, 0)
+	ring.scale = Vector3(rad, 1.0, rad)
 
 ## Os ícones das cartas de melhoria à escolha (carregados fora do desenho).
 func _load_cards() -> void:
@@ -717,7 +794,8 @@ func _draw() -> void:
 	# Os prémios dos barões que tens agora, com o tempo que falta.
 	if player.kit != null:
 		var parts: Array = []
-		for id in [["titan", "TITÃ +DANO"], ["dragon", "DRAGÃO COURAÇA"], ["herald", "ARAUTO +VELOCIDADE"]]:
+		for id in [["titan", "TITÃ +DANO"], ["dragon", "DRAGÃO COURAÇA"], ["herald", "ARAUTO +VELOCIDADE"],
+				["marca", "MARCADO"], ["provocar", "PROVOCAÇÃO"], ["choque", "ELETRIFICADO"]]:
 			var left: float = float(player.kit.buff(String(id[0])))
 			if left > 0.0:
 				parts.append("%s %ds" % [id[1], int(ceil(left))])
@@ -727,8 +805,9 @@ func _draw() -> void:
 	UiKit.flat(Color(0.08, 0.07, 0.03, 0.85), UiKit.SUN, int(14 * _k)).draw(panel.get_canvas_item(), shop_r)
 	_center(shop_r.get_center() + Vector2(0, 6 * _k), "LOJA · %d" % int(player.kit.coins if player.kit != null else 0), int(17 * _k), UiKit.SUN, title)
 	_hits.append({"rect": shop_r, "id": "shop"})
-	# Por baixo da loja: a barra até à próxima carta de melhoria.
-	if player.kit != null:
+	# Por baixo da loja: a barra até à próxima carta de melhoria (só quando há cartas: no MATA-MATA, por
+	# agora, não há).
+	if player.kit != null and bool(player.kit.get("cards_on")):
 		var bar := Rect2(Vector2(shop_r.position.x + 70 * _k, shop_r.end.y + 6 * _k), Vector2(shop_r.size.x - 70 * _k, 7 * _k))
 		panel.draw_rect(bar, Color(0, 0, 0, 0.55))
 		panel.draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(float(player.kit.card_progress()), 0.0, 1.0), bar.size.y)), Color("a29bfe").lightened(0.4 * _card_flash))
@@ -762,11 +841,9 @@ func _draw() -> void:
 	var hp: float = clampf(float(player.health) / maxf(float(player.max_health()), 1.0), 0.0, 1.0)
 	if hp > 0.0:
 		UiKit.flat(Color("4ade80") if hp > 0.35 else Color("ff5a5a"), Color.TRANSPARENT, int(8 * _k)).draw(panel.get_canvas_item(), Rect2(hb.position, Vector2(hb.size.x * hp, hb.size.y)))
-	# O joystick da esquerda (onde se tocou) e o da direita (sempre no sítio).
-	if _move_id >= 0:
-		_stick(_move_home, _move_vec, UiKit.CYAN)
-	else:
-		panel.draw_string(font, Vector2(40 * _k + _safe.x, s.y - _safe.w - 70 * _k), "ANDAR", HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * _k), Color(1, 1, 1, 0.45))
+	# O joystick de andar: sempre desenhado no seu sítio (em baixo, à esquerda); ao tocar na metade
+	# esquerda vai para onde se tocou e, ao largar, volta. O da direita está sempre no sítio.
+	_move_stick(_move_home if _move_id >= 0 else _home_move(s), _move_vec, _move_id >= 0, font)
 	_aim_stick(_home_aim(s))
 	# As abilidades e a ultimate.
 	var kit = player.kit
@@ -819,7 +896,12 @@ func _overheads(s: Vector2, font: Font) -> void:
 	var cam: Camera3D = game.top_cam
 	if cam == null:
 		return
-	for r in game.robots:
+	var powers = game.get("powers")
+	# Os robôs e os ISCOS (com o nome do dono: é para enganar).
+	var list: Array = game.robots
+	if powers != null and not powers.decoys.is_empty():
+		list = list + powers.decoys
+	for r in list:
 		if not is_instance_valid(r) or not bool(r.alive) or not r.visible:
 			continue
 		var head: Vector3 = r.global_position + Vector3(0, 2.4, 0)
@@ -829,18 +911,21 @@ func _overheads(s: Vector2, font: Font) -> void:
 		if p.x < -60.0 or p.y < -40.0 or p.x > s.x + 60.0 or p.y > s.y + 40.0:
 			continue
 		var mine: bool = (r == watch) if spectator else (r == player)
+		var mine_decoy: bool = not spectator and r.get("owner_robot") == player
 		var bw: float = 74.0 * _k
 		var bar := Rect2(p - Vector2(bw * 0.5, 0), Vector2(bw, 10.0 * _k))
 		panel.draw_rect(bar.grow(2.0 * _k), Color(0, 0, 0, 0.6))
 		if r == lock:
 			panel.draw_rect(bar.grow(3.5 * _k), Color("ff3b3b"), false, 2.5 * _k)
 		var hp: float = clampf(float(r.health) / maxf(float(r.max_health()), 1.0), 0.0, 1.0)
-		panel.draw_rect(Rect2(bar.position, Vector2(bw * hp, bar.size.y)), UiKit.CYAN if mine else Color("ff4d5e"))
+		panel.draw_rect(Rect2(bar.position, Vector2(bw * hp, bar.size.y)), UiKit.CYAN if mine or mine_decoy else Color("ff4d5e"))
 		var label: String = "TU" if mine and not spectator else _name_of(r)
 		_center(p + Vector2(1.5, -4.5) * _k, label, int(13 * _k), Color(0, 0, 0, 0.75), font)
 		_center(p + Vector2(0, -6.0) * _k, label, int(13 * _k), Color.WHITE, font)
 		if r == bounty:
 			_crown(p + Vector2(0, -36.0 * _k), font)
+		if powers != null and powers.marks.has(r):
+			_mark_icon(p + Vector2(bw * 0.5 + 12.0 * _k, 4.0 * _k))
 	# Os PONTOS DE VIDA prontos: um "+" verde por cima de cada caixa (vê-se mesmo entre os arbustos).
 	if game.get("heal_spots") != null:
 		for spot in game.heal_spots.spots:
@@ -856,6 +941,9 @@ func _overheads(s: Vector2, font: Font) -> void:
 			panel.draw_circle(hp_at, 12.0 * _k, Color("22c55e"))
 			panel.draw_rect(Rect2(hp_at - Vector2(7, 2.2) * _k, Vector2(14, 4.4) * _k), Color.WHITE)
 			panel.draw_rect(Rect2(hp_at - Vector2(2.2, 7) * _k, Vector2(4.4, 14) * _k), Color.WHITE)
+			if spot.get("trap") == player and not spectator:
+				# A tua CAIXA-SURPRESA: só tu a vês com o contorno vermelho.
+				panel.draw_arc(hp_at, 17.0 * _k, 0.0, TAU, 24, Color("ff4757"), 3.0 * _k, true)
 	# Os monstros: a vida a laranja (os barões com o nome por cima).
 	for m in game.monsters:
 		if not is_instance_valid(m) or not bool(m.alive) or not m.visible:
@@ -876,6 +964,43 @@ func _overheads(s: Vector2, font: Font) -> void:
 		if m.boss:
 			_center(q + Vector2(1.5, -5.5) * _k, m.display_name, int(14 * _k), Color(0, 0, 0, 0.75), font)
 			_center(q + Vector2(0, -7.0) * _k, m.display_name, int(14 * _k), Color("ffd27a"), font)
+		if powers != null and powers.marks.has(m):
+			_mark_icon(q + Vector2(w * 0.5 + 12.0 * _k, 4.0 * _k))
+	# O RADAR (e a MARCA): os revelados fora do ecrã, com uma seta vermelha na beira do ecrã.
+	if powers != null and not spectator:
+		var center: Vector2 = s * 0.5
+		for r in powers.revealed_targets():
+			if r == player:
+				continue
+			var at3: Vector3 = r.global_position + Vector3(0, 1.0, 0)
+			if game.on_screen(at3, 0.0) or cam.is_position_behind(at3):
+				continue
+			var dir2: Vector2 = cam.unproject_position(at3) - center
+			if dir2.length() < 1.0:
+				continue
+			dir2 = dir2.normalized()
+			var edge: float = minf((s.x * 0.5 - 46.0 * _k) / maxf(absf(dir2.x), 0.001), (s.y * 0.5 - 46.0 * _k) / maxf(absf(dir2.y), 0.001))
+			var tip: Vector2 = center + dir2 * edge
+			var side := Vector2(-dir2.y, dir2.x) * 11.0 * _k
+			panel.draw_colored_polygon(PackedVector2Array([tip + dir2 * 14.0 * _k, tip + side, tip - side]), Color("ff4757"))
+
+## O joystick de andar: o anel com quatro setas e o botão (ciano); parado, mais ténue e com "ANDAR".
+func _move_stick(c: Vector2, v: Vector2, active: bool, font: Font) -> void:
+	var r: float = STICK * _k
+	var a: float = 1.0 if active else 0.6
+	panel.draw_circle(c, r, Color(0.05, 0.06, 0.11, 0.3 * a + 0.1))
+	panel.draw_arc(c, r, 0.0, TAU, 48, Color(UiKit.CYAN, 0.7 * a), 3.0 * _k, true)
+	for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		var tip: Vector2 = c + d * (r - 9.0 * _k)
+		var foot: Vector2 = c + d * (r - 25.0 * _k)
+		var side := Vector2(-d.y, d.x) * 9.0 * _k
+		panel.draw_colored_polygon(PackedVector2Array([tip, foot + side, foot - side]), Color(UiKit.CYAN, 0.55 * a))
+	var knob: Vector2 = c + v * r
+	panel.draw_circle(knob, r * 0.42, Color(UiKit.CYAN, 0.9 * a))
+	panel.draw_arc(knob, r * 0.42, 0.0, TAU, 36, Color(1, 1, 1, 0.8 * a), 2.5 * _k, true)
+	panel.draw_circle(knob, r * 0.15, Color(1, 1, 1, 0.4 * a))
+	if not active:
+		_outlined(Vector2(c.x, c.y + r + 18.0 * _k), "ANDAR", int(14 * _k), Color(1, 1, 1, 0.75), font)
 
 ## O joystick da direita: o anel para apontar (com a seta para onde o robô olha) e, ao meio, o botão de
 ## disparo com a mira desenhada (vermelho enquanto dispara; anda com o dedo quando se aponta).
@@ -941,6 +1066,15 @@ func _edges(s: Vector2) -> void:
 	panel.draw_polygon(PackedVector2Array([Vector2(0, s.y), Vector2(w, s.y - w), Vector2(s.x - w, s.y - w), Vector2(s.x, s.y)]), PackedColorArray([red, clear, clear, red]))
 	panel.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, w), Vector2(w, s.y - w), Vector2(0, s.y)]), PackedColorArray([red, clear, clear, red]))
 	panel.draw_polygon(PackedVector2Array([Vector2(s.x, 0), Vector2(s.x, s.y), Vector2(s.x - w, s.y - w), Vector2(s.x - w, w)]), PackedColorArray([red, red, clear, clear]))
+
+## A marca da MARCA DO CAÇADOR: um losango vermelho ao lado da vida.
+func _mark_icon(at: Vector2) -> void:
+	var r: float = 8.0 * _k
+	var pts := PackedVector2Array([at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r), at + Vector2(-r, 0)])
+	panel.draw_colored_polygon(pts, Color("ff4757"))
+	var outline := pts.duplicate()
+	outline.append(pts[0])
+	panel.draw_polyline(outline, Color(1, 1, 1, 0.9), 1.5 * _k, true)
 
 ## A coroa dourada por cima do líder com o prémio na cabeça (e quanto vale).
 func _crown(at: Vector2, font: Font) -> void:
@@ -1018,6 +1152,7 @@ func _right(at: Vector2, text: String, size: int, color: Color, font: Font) -> v
 func _spectate(dt: float) -> void:
 	_line.visible = false
 	_ring.visible = false
+	_hint_ring.visible = false
 	for r in game.robots:
 		if is_instance_valid(r) and not _portraits.has(int(r.skin)):
 			var path := "res://art/robots/portraits/cast_%d.png" % int(r.skin)

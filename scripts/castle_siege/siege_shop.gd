@@ -25,6 +25,7 @@ const SiegeArsenal = preload("res://scripts/castle_siege/siege_arsenal.gd")
 const TABS := [["abilities", "ABILIDADES"], ["weapons", "ARMAS"], ["gear", "EQUIPAMENTO"]]
 
 var player
+var catalog: Array = []          # as abilidades desta loja (o MATA-MATA põe as suas); vazio: as do Castle Siege
 var is_open: bool = false
 var buy_phase: bool = false      # aberta ao nascer: comprar antes de sair da base
 var selected: String = ""
@@ -85,7 +86,7 @@ func close() -> void:
 
 ## A primeira a mostrar: a mais barata que ainda não é tua.
 func _first_pick() -> String:
-	for id in SiegePowers.shop_list():
+	for id in _abilities():
 		if not player.kit.owned.has(id):
 			return id
 	return String(player.kit.slots[0])
@@ -166,7 +167,11 @@ func _tab_ids() -> Array:
 			return SiegeArsenal.WEAPON_ORDER
 		"gear":
 			return SiegeArsenal.GEAR_ORDER
-	return SiegePowers.shop_list()
+	return _abilities()
+
+## As abilidades à venda: as desta loja (o MATA-MATA) ou as do Castle Siege.
+func _abilities() -> Array:
+	return catalog if not catalog.is_empty() else SiegePowers.shop_list()
 
 ## Compra a arma ou o equipamento escolhido (ou pega na arma, ou mais uma carga).
 func _buy_arsenal(id: String) -> bool:
@@ -264,7 +269,7 @@ func _sheet() -> Rect2:
 ## dos avisos) ou a da escolhida, a que for maior.
 func _sheet_height() -> float:
 	var rows: int = 1
-	for ids in [SiegePowers.shop_list(), SiegeArsenal.WEAPON_ORDER, SiegeArsenal.GEAR_ORDER]:
+	for ids in [_abilities(), SiegeArsenal.WEAPON_ORDER, SiegeArsenal.GEAR_ORDER]:
 		rows = maxi(rows, int(ceil((ids as Array).size() / float(_cols))))
 	var later: float = 50.0 if not _later_ids().is_empty() else 0.0
 	return maxf(258.0 + rows * 108.0 + 8.0 + later + 44.0, 556.0)
@@ -276,7 +281,7 @@ func to_screen(p: Vector2) -> Vector2:
 
 ## Onde fica a fila das que chegam com os bots: logo a seguir às cartas.
 func _later_y() -> float:
-	return 258.0 + ceil(SiegePowers.shop_list().size() / float(_cols)) * 108.0 + 8.0
+	return 258.0 + ceil(_abilities().size() / float(_cols)) * 108.0 + 8.0
 
 ## As zonas de toque (o desenho usa as mesmas contas).
 func _layout_hits() -> void:
@@ -309,6 +314,8 @@ func _layout_hits() -> void:
 
 func _later_ids() -> Array:
 	var out: Array = []
+	if not catalog.is_empty():
+		return out
 	for id in SiegePowers.shop_list(true):
 		if not SiegePowers.is_ready(id):
 			out.append(id)

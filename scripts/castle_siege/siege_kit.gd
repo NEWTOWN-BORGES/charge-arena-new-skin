@@ -41,6 +41,7 @@ var gear_charges: int = 2
 var gear_t: float = 0.0
 var cards: Array = []
 var card_offer: Array = []
+var cards_on := true             # o MATA-MATA desliga as cartas de melhoria (por agora não fazem falta lá)
 var card_steps: int = 0
 var gear_effects                # o SiegeGear (atira granadas, põe minas e armadilhas)
 var _pending_cards := 0
@@ -275,7 +276,8 @@ func spread_mult() -> float:
 	return pow(0.6, count("mira"))
 
 func speed_mult() -> float:
-	return (1.0 + 0.12 * count("veloz")) * (1.15 if buff("surge_team_speed") > 0.0 else 1.0) * (1.2 if buff("herald") > 0.0 else 1.0)
+	# (no MATA-MATA, o CHOQUE NO RIO deixa a metade da velocidade quem está na água)
+	return (1.0 + 0.12 * count("veloz")) * (1.15 if buff("surge_team_speed") > 0.0 else 1.0) * (1.2 if buff("herald") > 0.0 else 1.0) * (0.5 if buff("choque") > 0.0 else 1.0)
 
 func max_health() -> float:
 	return Config.MAX_HEALTH + 30.0 * count("vida")
@@ -290,8 +292,9 @@ func ult_mult() -> float:
 	return 1.0 + 0.4 * count("ultimate")
 
 func armor_mult() -> float:
-	# (no MATA-MATA, o DRAGÃO DE FERRO dá uma couraça a quem o derrota)
-	return pow(0.85, count("couraca")) * (0.75 if buff("dragon") > 0.0 else 1.0)
+	# (no MATA-MATA, o DRAGÃO DE FERRO dá uma couraça a quem o derrota; a MARCA DO CAÇADOR faz levar
+	# mais 30% e a PROVOCAÇÃO menos 40%)
+	return pow(0.85, count("couraca")) * (0.75 if buff("dragon") > 0.0 else 1.0) * (1.3 if buff("marca") > 0.0 else 1.0) * (0.6 if buff("provocar") > 0.0 else 1.0)
 
 func gear_max() -> int:
 	return int(SiegeArsenal.gear(gear).get("charges", 2)) + count("granadeiro")
@@ -309,6 +312,8 @@ func card_progress() -> float:
 	return clampf(float(earned - lo) / float(maxi(hi - lo, 1)), 0.0, 1.0)
 
 func _check_cards() -> void:
+	if not cards_on:
+		return
 	var steps: Array = SiegeArsenal.CARD_STEPS
 	while card_steps < steps.size() and earned >= int(steps[card_steps]):
 		card_steps += 1

@@ -1,8 +1,10 @@
 extends SceneTree
 # A jogabilidade do MATA-MATA depois de jogar no telemóvel:
-# - a mira presa, à Wild Rift: segurar o ataque prende o robô inimigo à vista e dispara sem parar;
-#   não troca por outro mais perto; quando o alvo morre prende o seguinte; largar para; sem robôs à
-#   vista prende um bicho; um toque rápido dá um tiro; a abilidade vai para o alvo preso;
+# - a mira semi-automática, com prioridade aos robôs: segurar o ataque prende o robô inimigo à vista
+#   e dispara sem parar; não troca por outro mais perto; quando o alvo morre prende o seguinte; largar
+#   para; sem robôs à vista prende um bicho, que dá lugar a um robô que apareça; o alvo que sai do
+#   ecrã passa logo ao seguinte à vista; arrastar para o vazio não o solta; um toque rápido dá um
+#   tiro; a abilidade vai para o alvo preso;
 # - visão justa: um bot fora do teu ecrã não te vê, no ecrã vê; entre bots, a mais de 18 m não se veem;
 # - os bichos atacam quem entra no covil;
 # - a loja: com o MATA-MATA a correr, um toque numa carta escolhe-a, e a folha cresce num ecrã largo.
@@ -29,6 +31,12 @@ func touch(at: Vector2, pressed: bool):
 	e.index = 0
 	e.position = at
 	e.pressed = pressed
+	return e
+
+func drag(at: Vector2):
+	var e := InputEventScreenDrag.new()
+	e.index = 0
+	e.position = at
 	return e
 
 ## Põe um robô num sítio (parado, longe dos arbustos que o escondam).
@@ -138,6 +146,34 @@ func run() -> void:
 	check(pad.lock != null and pad.lock.get("kit") == null, "sem robôs à vista, a mira presa apanha um bicho")
 	pad._input(touch(stick, false))
 	await frames(2)
+
+	# Prioridade aos robôs: o bicho preso sozinho dá lugar a um robô que apareça.
+	var r1 = game.robots[5]
+	var r2 = game.robots[6]
+	put(r1, me.global_position + Vector3(4, 0, -2))
+	await frames(6)
+	check(pad.lock == r1, "um bicho preso sozinho dá lugar a um robô que aparece")
+	# O alvo que sai do ecrã passa logo ao seguinte à vista (sem esperar).
+	put(r2, me.global_position + Vector3(-4, 0, -3))
+	put(r1, me.global_position + Vector3(0, 0, 45))
+	await frames(4)
+	check(pad.lock == r2, "o alvo que sai do ecrã passa logo ao seguinte à vista")
+	# Arrastar para o vazio (para o lado contrário) não solta o alvo.
+	var away := Vector2.ZERO
+	for i in 16:
+		var cand := Vector2.RIGHT.rotated(i * TAU / 16.0)
+		if pad._target_along(Vector3(cand.x, 0, cand.y)) == null:
+			away = cand
+			break
+	var empty: bool = away != Vector2.ZERO
+	pad._input(touch(stick + away * 30.0, true))
+	pad._input(drag(stick + away * 90.0))
+	await frames(4)
+	pad._input(touch(stick + away * 90.0, false))
+	await frames(4)
+	check(empty and pad.lock == r2, "arrastar para o vazio não solta o alvo")
+	put(r1, far + Vector3(1, 0, 1))
+	put(r2, far + Vector3(-1, 0, 1))
 
 	# Os bichos atacam quem entra no covil.
 	var camp_mob = game.monsters.filter(func(m): return not m.boss and m.kind == "mola" and bool(m.alive))[0]

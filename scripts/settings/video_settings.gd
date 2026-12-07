@@ -16,7 +16,25 @@ const RENDER_SCALES = [1.0, 1.0, 1.0]
 # had to be undone, so a phone that cannot hold it does not see-saw.
 const RECOVER_WINDOWS = 12
 const CONFIG_PATH = "user://video_settings.cfg"
+## A versão feita para o Samsung Galaxy A15 (marca "a15" na exportação): um pouco mais potente que o
+## Redmi 15C, por isso mais bonita e a 60 FPS (sem o perfil de telemóvel fraco, que o modelo "SM-A15…"
+## e a GPU Mali-G57 lhe davam). `features` vazio: as marcas desta versão.
+static func is_a15_build(features: Array = []) -> bool:
+	return features.has("a15") if not features.is_empty() else OS.has_feature("a15")
+
+## O que a versão do A15 escolhe de início: 60 FPS, qualidade Equilibrado e sombras.
+static func a15_profile() -> Dictionary:
+	return {"fps": 60, "quality": 1, "shadows": true}
+
+## Se uma partida 3D (Castle Siege, MATA-MATA) corre como num telemóvel fraco: a GPU fraca ou um
+## telemóvel barato contam, menos na versão do A15.
+static func weak_match_device(a15: bool, gpu_weak: bool, budget: bool) -> bool:
+	return (gpu_weak or budget) and not a15
+
 static func is_budget_phone() -> bool:
+	# A versão do A15 (marca "a15") não é a de um telemóvel barato, mesmo com "a15" no nome do modelo.
+	if is_a15_build():
+		return false
 	# A versão feita para o Redmi 15C (marca "redmi15c" na exportação) é sempre a de um telemóvel barato.
 	if OS.has_feature("redmi15c"):
 		return true
@@ -28,7 +46,7 @@ static func is_budget_phone() -> bool:
 	return low_end() or weak_gpu()
 
 static func default_fps() -> int:
-	if not OS.has_feature("mobile"):
+	if not OS.has_feature("mobile") or is_a15_build():
 		return 60
 	if is_budget_phone():
 		return budget_fps(DisplayServer.screen_get_refresh_rate())
@@ -114,12 +132,12 @@ static func adapt_match(state: Dictionary, measured: float, chosen_fps: int, top
 # at a steady 45 FPS on 90 Hz displays, or 60 (falling back to 30) on 60/120 Hz displays.
 var fps = default_fps()
 # A phone starts on the performance profile; a PC has no reason to.
-var quality = 0 if (low_end() or is_budget_phone()) else ((1 if OS.has_feature("mobile") else 2) if OS.has_feature("open_test") else (0 if OS.has_feature("mobile") else 2))
+var quality = int(a15_profile().quality) if is_a15_build() else 0 if (low_end() or is_budget_phone()) else ((1 if OS.has_feature("mobile") else 2) if OS.has_feature("open_test") else (0 if OS.has_feature("mobile") else 2))
 var vsync = true
 var show_fps = false
 # Real shadows from the sun (robots and the court furniture). They draw the lit scene again,
 # so a phone starts without them and can switch them on in Options; a computer has them.
-var shadows = false
+var shadows = is_a15_build()
 # Battery saver: 30 FPS and the light picture whatever was chosen above, which stays
 # remembered for when it is switched off.
 const SAVER_FPS = 30
@@ -175,7 +193,15 @@ func load_preferences(path: String = CONFIG_PATH) -> void:
 		if int(config.get_value("video", "budget_v1", 0)) < 1:
 			saved_quality = 0
 		saved_fps = budget_migration(saved_fps, int(config.get_value("video", "budget_v1", 0)), int(config.get_value("video", "budget_v2", 0)), DisplayServer.screen_get_refresh_rate())
-	configure(saved_fps, saved_quality, bool(config.get_value("video", "vsync", true)), bool(config.get_value("video", "show_fps", false)), int(bool(config.get_value("video", "shadows", false))))
+	var saved_shadows: bool = bool(config.get_value("video", "shadows", false))
+	# A versão do A15 passa uma vez ao seu perfil (60 FPS, Equilibrado, sombras); depois fica o que se
+	# escolher nas Opções.
+	if is_a15_build() and int(config.get_value("video", "a15_v1", 0)) < 1:
+		var a15: Dictionary = a15_profile()
+		saved_fps = int(a15.fps)
+		saved_quality = int(a15.quality)
+		saved_shadows = bool(a15.shadows)
+	configure(saved_fps, saved_quality, bool(config.get_value("video", "vsync", true)), bool(config.get_value("video", "show_fps", false)), int(saved_shadows))
 	battery_saver = bool(config.get_value("video", "battery_saver", false))
 
 static func antialiasing(profile: int, mobile: bool = OS.has_feature("mobile")) -> int:
@@ -211,6 +237,8 @@ func save_preferences(path: String = CONFIG_PATH) -> Error:
 	config.set_value("video", "low_end_version", 1)
 	config.set_value("video", "budget_v1", 1)
 	config.set_value("video", "budget_v2", 1)
+	if is_a15_build():
+		config.set_value("video", "a15_v1", 1)
 	return config.save(path)
 
 # The frame limit and picture actually used: the battery saver overrides the choices.
