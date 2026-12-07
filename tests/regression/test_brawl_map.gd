@@ -1,9 +1,12 @@
 extends SceneTree
 # O mapa do MATA-MATA: o layout (10 nascimentos dentro do mapa e afastados, 5 covis com a sua
 # patrulha, os 3 fossos dos objetivos, as trilhas e os arbustos) e o GLB com a colisão do chão e
-# das paredes, a guarda dos lagos e a vedação à volta (não se sai do mapa).
+# das paredes, a guarda dos lagos e a vedação à volta (não se sai do mapa). Tudo em natureza, com as
+# peças da Kenney ("o covil parece prédios", "não quero carros e prédios"): sem parede blindada, sem
+# chão de hexágonos e sem candeeiros, caixotes ou torres.
 const BrawlMap = preload("res://scripts/brawl/brawl_map.gd")
 const Config = preload("res://scripts/castle_siege/siege_config.gd")
+const Props = preload("res://scripts/brawl/brawl_props.gd")
 var failures := 0
 
 func check(ok: bool, message: String) -> void:
@@ -52,6 +55,18 @@ func run() -> void:
 	for row in (lay.get("bushes", []) as Array):
 		bushes += String(row).count("B")
 	check(bushes > 200 and BrawlMap.in_bush(Vector3(-100, 0, 0)) == false, "arbustos para esconder (%d ladrilhos)" % bushes)
+	var meshes: Array = world.find_children("*", "MeshInstance3D", true, false)
+	var names: Array = meshes.map(func(m): return String(m.name))
+	var painted: Array = meshes.filter(func(m): return String(m.name).get_slice("_", 1) in ["kenney", "kdeco"])
+	var colored := painted.all(func(m):
+		var mat := (m as MeshInstance3D).material_override as StandardMaterial3D
+		var mesh := (m as MeshInstance3D).mesh
+		return mat != null and mat.vertex_color_use_as_albedo and mesh.get_surface_count() > 0 \
+			and (mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_COLOR) != 0)
+	check(painted.size() >= 9 and colored, "as peças da Kenney (%d malhas) pintadas com a cor dos vértices" % painted.size())
+	check(not names.any(func(n): return n.contains("armour") or n.contains("cushion") or n.contains("hexfloor")), "sem parede blindada nem chão de hexágonos (nada de prédios)")
+	var urban := ["env_lamp", "prop_crates", "prop_barrels", "prop_scrap_a", "prop_scrap_b", "arena_pylon"]
+	check(Props.PROPS.all(func(e): return not urban.has(String(e[0]))), "sem candeeiros, caixotes, barris, sucata nem torres")
 	for i in 3:
 		await physics_frame
 	var space := view.get_world_3d().direct_space_state

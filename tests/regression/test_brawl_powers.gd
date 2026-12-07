@@ -120,7 +120,10 @@ func run() -> void:
 	await wait(0.1)
 	put(viewer, far)
 
-	# ISCO: uma cópia corre e um bot que a vê ataca-a.
+	# ISCO: uma cópia corre e um bot que a vê ataca-a. (Sem os iscos que um bot tenha lançado antes de
+	# os bots pararem: numa máquina lenta, a espera pela navmesh dá-lhes tempo para isso.)
+	for old in P.decoys.duplicate():
+		P._pop_decoy(old)
 	face(base + dir)
 	check(cast("isco") and P.decoys.size() == 1, "ISCO: a cópia holográfica sai a correr")
 	await wait(1.0)

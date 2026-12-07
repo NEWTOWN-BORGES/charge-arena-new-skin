@@ -1,15 +1,11 @@
-"""O mapa do MATA-MATA, feito com as peças dos nossos mapas em versão low-poly.
-
-As peças vêm de:
-- a natureza da FLORESTA (nature_parts.py): árvores, arbustos, pedregulhos e erva;
-- os muros de pedra em ruína das ILHAS (siege_islands.py);
-- a parede blindada e o chão hexagonal do ringue (como no anel da FLORESTA).
-
-Os caixotes, os barris, a sucata, os candeeiros e as torres são as peças do kit do jogo: o Godot
-põe-nas com as cores do jogo (scripts/brawl/brawl_props.gd, escrito aqui).
+"""O mapa do MATA-MATA, todo em natureza, com as peças do Nature Kit da Kenney (CC0; kenney_parts.py):
+pedras e rochedos, árvores, arbustos, flores, cogumelos, troncos e fogueiras, nas cores do jogo.
+Pedido depois de jogar: "o covil dos bichos parece prédios" e "não quero carros e prédios,
+urbanismos": nada de paredes blindadas, candeeiros, caixotes ou sucata.
 
 A planta é a de brawl_layout.py: 60×60 ladrilhos de 2 m (120×120 m).
-- Paredes divisórias (rocha, ruína ou parede blindada).
+- Paredes divisórias: montes de pedras de vários tamanhos (à volta dos covis, a toca de rocha escura
+  dos bichos).
 - Arbustos altos (escondem um robô).
 - Lagos fundos (não se entra; os tiros passam por cima).
 - O rio raso na diagonal (passa-se a vau), com os três fossos dos objetivos.
@@ -34,7 +30,6 @@ import random
 import sys
 from pathlib import Path
 
-DETAIL = 0.5   # nature_parts lê isto (__main__.DETAIL): as peças em meia definição (low-poly)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bpy  # noqa: E402
 import bmesh  # noqa: E402
@@ -42,9 +37,8 @@ import numpy as np  # noqa: E402
 from mathutils import Matrix, Vector, noise  # noqa: E402
 
 import brawl_layout as L  # noqa: E402
-import nature_parts as nat  # noqa: E402
+import kenney_parts as K  # noqa: E402
 import siege_islands as si  # noqa: E402
-from mech_parts import T  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "art" / "worlds" / "brawl_scrapyard.glb"
@@ -80,6 +74,7 @@ for _k, (_a, _b) in enumerate(LEAVES):
 for _k, _c in enumerate(BLOSSOM):
     si.COLORS["blossom_%d" % _k] = _c
 SMOOTH = ("leaf", "leaf2", "grass", "blossom")
+PAINTED = ("kenney", "kdeco")   # as peças da Kenney: a cor vem dos vértices (kdeco: miudezas, sem sombra)
 
 
 def _lin(hexcode):
@@ -121,29 +116,9 @@ class Chunks(si.Collector):
         bpy.data.meshes.remove(tmp)
         bm.free()
 
-
-class Tinted:
-    """Passa as folhas na paleta `k` do jogo (e as flores numa das cores das flores)."""
-
-    def __init__(self, target, k, blossom=None):
-        self.target = target
-        self.k = k
-        self.blossom = blossom
-
-    def add(self, role, bm, matrix):
-        if role in ("leaf", "leaf2"):
-            role = "%s_%d" % (role, self.k)
-        elif role == "hazard":
-            role = "blossom_%d" % (self.blossom if self.blossom is not None else self.k % len(BLOSSOM))
-        self.target.add(role, bm, matrix)
-
-
-def at(c, x, y, z):
-    return si.Bounds(c, Vector((x, y, z)))
-
-
-def box(c, role, center, size, yaw=0.0):
-    c.add(role, si.box_bm(center, size, Matrix.Rotation(yaw, 3, "Y")), Matrix.Identity(4))
+    def paint(self, group, bm, matrix):
+        """Uma peça da Kenney (com a cor nos vértices): junta-se às do mesmo grupo e bocado."""
+        self.add(group, bm, matrix)
 
 
 def solid(c, center, size, yaw=0.0):
@@ -154,86 +129,57 @@ def guard(c, center, size, yaw=0.0):
     c.guard.append(si.box_bm(center, size, Matrix.Rotation(yaw, 3, "Y")))
 
 
-# ---------------------------------------------------------------- as peças em low-poly
-def low_rock(p, seed, size, height=1.0, top="rock2"):
-    """O pedregulho da FLORESTA em low-poly: uma icosfera de 80 faces, partida pelo ruído, com o
-    topo gasto num tom mais claro (facetada: lê-se bem de cima)."""
-    rng = random.Random(seed)
-    off = nat._offset(seed)
-    bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
-    sx, sz = rng.uniform(0.9, 1.15), rng.uniform(0.85, 1.1)
-    for v in bm.verts:
-        n = v.co.normalized()
-        rr = 1.0 + 0.2 * noise.noise(n * 1.4 + off) + 0.08 * (1.0 - abs(noise.noise(n * 2.4 + off)))
-        v.co = Vector((n.x * sx, n.y * height, n.z * sz)) * size * rr
-        if v.co.y < -0.12 * size:
-            v.co.y = -0.12 * size
-    bm.normal_update()
-    cap = bm.copy()
-    keep_top = [f.normal.y > 0.62 for f in bm.faces]
-    bmesh.ops.delete(cap, geom=[f for f, k in zip(cap.faces, keep_top) if not k], context="FACES")
-    bmesh.ops.delete(bm, geom=[f for f, k in zip(bm.faces, keep_top) if k], context="FACES")
-    p.add("rock", bm, T(0, 0.12 * size, 0))
-    p.add(top, cap, T(0, 0.12 * size, 0))
+# ---------------------------------------------------------------- as peças da Kenney (Nature Kit)
+# As listas das peças (nomes dos modelos em tools/blender/assets/kenney/nature).
+TREES = ["tree_default", "tree_oak", "tree_fat", "tree_simple", "tree_plateau", "tree_cone", "tree_tall",
+         "tree_pineRoundA", "tree_pineRoundC", "tree_pineRoundE", "tree_pineTallA_detailed", "tree_pineTallC_detailed"]
+FALL_TREES = ["tree_default_fall", "tree_oak_fall", "tree_fat_fall", "tree_plateau_fall"]
+BUSHES = ["plant_bushLarge", "plant_bushLarge", "plant_bushLarge", "plant_bushDetailed", "plant_bush"]
+FLOWERS = ["flower_redA", "flower_purpleA", "flower_yellowA"]
+MUSHROOMS = ["mushroom_red", "mushroom_tan", "mushroom_red", "mushroom_redGroup"]
+BIG_STONES = ["stone_largeA", "stone_largeB", "stone_largeC", "stone_largeD", "stone_largeE", "stone_largeF"]
+SMALL_STONES = ["stone_smallA", "stone_smallB", "stone_smallC", "stone_smallFlatA", "stone_smallFlatB"]
+# Os muros são montes de pedras de vários tamanhos (pedido: "tira os blocos, deixa só as pedras com
+# vários tamanhos"): pedregulhos largos, rochas altas com musgo no topo e pedras pequenas ao pé.
+BOULDERS = ["stone_largeD", "stone_largeF", "stone_tallE", "stone_tallE", "stone_tallE"]
+SPIRES = ["rock_tallC", "rock_tallD", "rock_tallI", "rock_tallJ", "rock_tallE"]
+PEBBLES = ["stone_smallA", "stone_smallB", "stone_smallC"]
+# As cores da rocha (a parte "dirt" dos rochedos do pack; a "grass" é o musgo por cima):
+GREY = {"dirt": "8d9098", "dirtDark": "767980", "_defaultMat": "8d9098", "stone": "8d9098", "stoneDark": "6d7078"}
+DEN = {"dirt": "6a5646", "dirtDark": "54443a", "grass": "4a6b3a", "_defaultMat": "6a5646",       # a rocha da toca
+       "stone": "6a5646", "stoneDark": "54443a"}
+WARM = {"stone": "958f80", "stoneDark": "736d60", "_defaultMat": "958f80", "dirt": "958f80", "dirtDark": "7d786b"}      # a pedra dos fossos
 
 
-def low_tree(p, seed, size, kind="broadleaf"):
-    """As árvores da FLORESTA em low-poly: tronco de 6 lados e uma copa de poucos tufos."""
-    rng = random.Random(seed)
-    s = size
-    if kind == "broadleaf":
-        top = Vector((rng.uniform(-0.08, 0.08) * s, 1.0 * s, rng.uniform(-0.08, 0.08) * s))
-        nat.limb(p, "trim", [(0, 0, 0), (0.03 * s, 0.45 * s, 0.0), top], 0.12 * s, 0.07 * s, 6, seed, bark=0.12)
-        nat._crown(p, seed + 100, top + Vector((0, 0.6 * s, 0)), (0.95 * s, 0.68 * s, 0.95 * s), 5, 0.55 * s)
+SIMPLE_TREES = ["tree_fat", "tree_simple", "tree_tall", "tree_fat_darkh", "tree_simple_dark", "tree_tall_dark"]
+
+
+def tree(c, x, y, z, rng, scale, fall=0.1, simple=False):
+    """Uma árvore do Nature Kit (carvalhos, pinheiros, bétulas...), de vez em quando de outono.
+    `simple`: só as de poucas faces (a fila de trás da mata)."""
+    if simple:
+        name = rng.choice(["tree_fat_fall", "tree_simple_fall"]) if rng.random() < fall else rng.choice(SIMPLE_TREES)
     else:
-        nat.limb(p, "trim", [(0, 0, 0), (0, 0.35 * s, 0), (0, 0.6 * s, 0)], 0.09 * s, 0.05 * s, 6, seed)
-        for k in range(5):
-            t = (k + 0.5) / 5.0
-            y = 0.45 * s + t * 1.75 * s
-            r = (1.0 - t) ** 0.9 * 0.55 * s + 0.12 * s
-            nat.blob(p, "leaf" if k % 2 == 0 else "leaf2", (rng.uniform(-0.06, 0.06) * s, y, rng.uniform(-0.06, 0.06) * s),
-                     r * 1.15, seed + k * 5, squash=0.72, lobes=0.14, clumps=0.04, detail=2)
+        name = rng.choice(FALL_TREES) if rng.random() < fall else rng.choice(TREES)
+    K.place(c, name, (x, y, z), rng.uniform(0, math.tau), scale * rng.uniform(0.9, 1.1), tint=rng.randrange(5))
 
 
-def low_bush(p, seed, size, flowers=2):
-    """O arbusto da FLORESTA em low-poly: uma massa fofa (que esconde um robô) e umas flores."""
-    rng = random.Random(seed)
-    nat.blob(p, "leaf", (0, 0.82 * size, 0), 1.08 * size, seed, squash=0.82, lobes=0.2, clumps=0.06, detail=2, flat_base=0.7)
-    if rng.random() < 0.6:
-        a = rng.uniform(0, math.tau)
-        nat.blob(p, "leaf2", (math.cos(a) * 0.45 * size, 1.25 * size, math.sin(a) * 0.45 * size), 0.6 * size, seed + 3,
-                 squash=0.85, lobes=0.18, clumps=0.05, detail=2)
-    for k in range(flowers):
-        a = rng.uniform(0, math.tau)
-        rr = rng.uniform(0.35, 0.8) * size
-        bm = bmesh.new()
-        bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.09 * size)
-        p.add("hazard", bm, T(math.cos(a) * rr, rng.uniform(1.25, 1.6) * size, math.sin(a) * rr))
+def bush(c, x, y, z, rng, width, height, k, group="kenney"):
+    """Um arbusto do Nature Kit no verde dos arbustos do jogo (`k`: LEAVES)."""
+    name = rng.choice(BUSHES)
+    s = K.fit(name, width=width)
+    lo, hi = K.extent(name)
+    sy = height / max(hi.y - lo.y, 1e-4)
+    K.place(c, name, (x, y, z), rng.uniform(0, math.tau), (s, sy, s), colors={"grass": LEAVES[k][0]}, group=group)
 
 
-def grass(c, x, z, seed, size=1.0):
-    nat.grass_tuft(at(c, x, 0.0, z), seed, size)
+def flower(c, x, y, z, rng, scale):
+    K.place(c, rng.choice(FLOWERS), (x, y, z), rng.uniform(0, math.tau), scale, tint=rng.randrange(5), group="kdeco")
 
 
-def hex_pad(c, x, z, radius, roles=("hexseam", "hexfloor"), size=0.9, y=0.04):
-    """Um bocado do campo do ringue (hexágonos com as juntas claras), como no anel da FLORESTA."""
-    w = math.sqrt(3) * size
-    reach = int(radius / size) + 2
-    for q in range(-reach, reach + 1):
-        for r in range(-reach, reach + 1):
-            cx = x + w * (q + r * 0.5)
-            cz = z + 1.5 * size * r
-            if math.hypot(cx - x, cz - z) > radius:
-                continue
-            for role, k, dy in ((roles[0], 1.0, 0.0), (roles[1], 0.86, 0.012)):
-                bm = bmesh.new()
-                centre = bm.verts.new((cx, y + dy, cz))
-                ring = [bm.verts.new((cx + math.cos(math.pi / 6 + i * math.pi / 3) * size * k, y + dy,
-                                      cz + math.sin(math.pi / 6 + i * math.pi / 3) * size * k)) for i in range(6)]
-                for i in range(6):
-                    bm.faces.new((centre, ring[(i + 1) % 6], ring[i]))
-                c.add(role, bm, Matrix.Identity(4))
+def blossom(c, x, y, z, rng, radius=0.17):
+    """Uma flor por cima de um arbusto (uma bolinha colorida: vê-se bem de cima e pesa pouco)."""
+    K.dot(c, (x, y, z), radius, rng.choice(BLOSSOM))
 
 
 def ring_ribbon(c, role, x, z, r_in, r_out, y, segments=40):
@@ -293,79 +239,68 @@ def wall_style(run, camps):
     i, j = run[len(run) // 2]
     for _, (ci, cj) in camps:
         if abs(i - ci) <= 6 and abs(j - cj) <= 5:
-            return "arena"
+            return "den"
     for o in L.OBJECTIVES:
         if math.hypot(i - o["c"][0], j - o["c"][1]) <= o["r"] + 5.0:
-            return "ruin"
-    return "rock" if (i * 7 + j * 13) % 10 < 6 else "ruin"
+            return "warm"
+    return "cliff"
 
 
-def rock_run(c, run, seed):
+def rock_pile(c, x, z, rng, colors, den=False, leaves=0):
+    """Um monte de pedras de vários tamanhos num ladrilho de muro (2×2 m): um pedregulho largo que
+    tapa o chão e encosta aos vizinhos; quase sempre uma rocha alta com musgo no topo; às vezes
+    pedras pequenas ao pé; e, fora da toca, um arbusto ou erva ao pé. `den`: a toca dos bichos
+    (rocha mais alta, cogumelos ao pé)."""
+    name = rng.choice(BOULDERS)
+    lo, hi = K.extent(name)
+    s = rng.uniform(2.3, 2.9) / max(hi.x - lo.x, hi.z - lo.z)
+    h = rng.uniform(1.3, 2.2) + (0.3 if den else 0.0)
+    K.place(c, name, (x + rng.uniform(-0.2, 0.2), -0.12, z + rng.uniform(-0.2, 0.2)), rng.uniform(0, math.tau),
+            (s, h / (hi.y - lo.y), s), tint=rng.randrange(5), colors=colors)
+    if den or rng.random() < 0.6:
+        name = rng.choice(SPIRES)
+        lo, hi = K.extent(name)
+        s = rng.uniform(1.2, 1.9) / max(hi.x - lo.x, hi.z - lo.z)
+        tall = rng.uniform(2.2, 3.0) + (0.5 if den else 0.0)
+        a, r = rng.uniform(0, math.tau), rng.uniform(0.0, 0.5)
+        K.place(c, name, (x + math.cos(a) * r, -0.05, z + math.sin(a) * r), rng.uniform(0, math.tau),
+                (s, tall / (hi.y - lo.y), s), tint=rng.randrange(5), colors=colors)
+    for _ in range(rng.choice((0, 1, 1, 2))):
+        a = rng.uniform(0, math.tau)
+        K.place(c, rng.choice(PEBBLES), (x + math.cos(a) * 1.1, -0.03, z + math.sin(a) * 1.1), rng.uniform(0, math.tau),
+                rng.uniform(2.0, 3.4), colors=colors)
+    roll = rng.random()
+    a = rng.uniform(0, math.tau)
+    bx, bz = x + math.cos(a) * 0.95, z + math.sin(a) * 0.95
+    if den:
+        if roll < 0.3:
+            K.place(c, rng.choice(MUSHROOMS), (bx, -0.02, bz), rng.uniform(0, math.tau), rng.uniform(2.6, 3.4), group="kdeco")
+    elif roll < 0.25:
+        bush(c, bx, -0.02, bz, rng, rng.uniform(0.9, 1.2), rng.uniform(0.7, 0.95), leaves)
+        if rng.random() < 0.4:
+            blossom(c, bx, 0.75, bz, rng)
+    elif roll < 0.42:
+        K.place(c, "grass_leafs", (bx, -0.02, bz), rng.uniform(0, math.tau), rng.uniform(4.0, 5.5), tint=rng.randrange(5), group="kdeco")
+
+
+def cliff_run(c, run, seed, style):
+    """Um muro: um monte de pedras de vários tamanhos em cada ladrilho (sem blocos).
+    - "warm": junto aos fossos dos barões, pedra mais quente;
+    - "den": à volta dos covis, a toca dos bichos (rocha castanha-escura, mais alta)."""
     rng = random.Random(seed)
+    den = style == "den"
+    colors = DEN if den else (WARM if style == "warm" else GREY)
     for (i, j) in run:
         x, z = L.world(i, j)
-        for k in range(2):
-            ox, oz = rng.uniform(-0.45, 0.45), rng.uniform(-0.45, 0.45)
-            low_rock(at(c, x + ox, 0.0, z + oz), seed * 31 + i * 7 + j * 3 + k, rng.uniform(1.0, 1.18), height=rng.uniform(1.05, 1.25))
-        if rng.random() < 0.25:
-            low_bush(Tinted(at(c, x + rng.uniform(-0.5, 0.5), 1.3, z + rng.uniform(-0.5, 0.5)), (i + j) % len(LEAVES)), seed + i, 0.55, flowers=1)
-
-
-def ruin_run(c, run, seed):
-    """O muro de pedra das ILHAS, em ruína: blocos de alturas diferentes com o remate escuro,
-    cascalho caído ao pé e, aqui e ali, hera."""
-    rng = random.Random(seed)
-    horizontal = len(run) > 1 and run[0][1] == run[1][1]
-    yaw = 0.0 if horizontal else math.pi * 0.5
-    for (i, j) in run:
-        x, z = L.world(i, j)
-        h = rng.uniform(WALL_H - 0.25, WALL_H + 0.2)
-        box(c, "stone", (x, h * 0.5, z), (2.02, h, 1.5), yaw)
-        if rng.random() < 0.82:
-            box(c, "stone_dark", (x, h + 0.07, z), (2.1, 0.14, 1.62), yaw)
-        else:
-            # Um bocado partido em cima.
-            box(c, "stone", (x + rng.uniform(-0.4, 0.4), h + 0.25, z), (0.8, 0.5, 1.3), yaw + rng.uniform(-0.2, 0.2))
-        for _ in range(rng.randint(1, 3)):
-            side = rng.choice([-1, 1])
-            off = Matrix.Rotation(yaw, 3, "Y") @ Vector((rng.uniform(-0.8, 0.8), 0, side * rng.uniform(0.95, 1.25)))
-            s = rng.uniform(0.25, 0.45)
-            box(c, "stone_dark", (x + off.x, s * 0.45, z + off.z), (s, s * 0.9, s * 1.1), rng.uniform(0, 3))
-        if rng.random() < 0.22:
-            side = rng.choice([-1, 1])
-            off = Matrix.Rotation(yaw, 3, "Y") @ Vector((rng.uniform(-0.5, 0.5), 0, side * 0.8))
-            nat.blob(Tinted(c, (i + j) % len(LEAVES)), "leaf", (x + off.x, h * 0.6, z + off.z), 0.55, seed + i * 3 + j,
-                     squash=1.3, lobes=0.25, clumps=0.08, detail=2)
-
-
-def arena_run(c, run, seed):
-    """A parede blindada do ringue (verde-água, faixas creme, remate laranja), alta: o covil
-    dos monstrinhos foi feito com bocados do ringue."""
-    horizontal = len(run) > 1 and run[0][1] == run[1][1]
-    yaw = 0.0 if horizontal else math.pi * 0.5
-    a = Vector(L.world(*run[0]))
-    b = Vector(L.world(*run[-1]))
-    mid = (a + b) * 0.5
-    length = (b - a).length + 2.0
-    x, z = mid.x, mid.y
-    box(c, "armour", (x, WALL_H * 0.5, z), (length, WALL_H, 1.1), yaw)
-    for y in (0.75, 1.55):
-        for s in (-1, 1):
-            off = Matrix.Rotation(yaw, 3, "Y") @ Vector((0, 0, s * 0.57))
-            box(c, "cushion", (x + off.x, y, z + off.z), (length - 0.3, 0.34, 0.06), yaw)
-    box(c, "armour_trim", (x, WALL_H + 0.08, z), (length + 0.1, 0.16, 1.22), yaw)
-    for k in range(len(run) + 1):
-        t = -length * 0.5 + 0.15 + k * (length - 0.3) / max(len(run), 1)
-        off = Matrix.Rotation(yaw, 3, "Y") @ Vector((t, 0, 0))
-        box(c, "armour_trim", (x + off.x, WALL_H * 0.5, z + off.z), (0.3, WALL_H + 0.06, 1.18), yaw)
+        rock_pile(c, x, z, rng, colors, den, (i + j) % len(LEAVES))
 
 
 def walls(c, p, camps):
-    count = {"rock": 0, "ruin": 0, "arena": 0}
+    count = {"cliff": 0, "warm": 0, "den": 0}
     for n, run in enumerate(runs(p, L.WALL)):
         style = wall_style(run, camps)
         count[style] += len(run)
-        {"rock": rock_run, "ruin": ruin_run, "arena": arena_run}[style](c, run, 100 + n)
+        cliff_run(c, run, 100 + n, style)
         for (i, j) in run:
             x, z = L.world(i, j)
             solid(c, (x, WALL_H * 0.5, z), (2.0, WALL_H + 0.2, 2.0))
@@ -374,6 +309,8 @@ def walls(c, p, camps):
 
 # ---------------------------------------------------------------- arbustos, árvores, decoração
 def bushes(c, p):
+    """Os arbustos que escondem um robô: arbustos grandes do Nature Kit, num verde mais escuro do
+    que a relva (vê-se de cima onde são), com flores por cima."""
     n = 0
     for j in range(L.N):
         for i in range(L.N):
@@ -382,35 +319,36 @@ def bushes(c, p):
             x, z = L.world(i, j)
             rng = random.Random(i * 131 + j)
             k = ((i // 5) + (j // 5)) % len(LEAVES)
-            low_bush(Tinted(at(c, x + rng.uniform(-0.2, 0.2), 0.0, z + rng.uniform(-0.2, 0.2)), k, rng.randrange(len(BLOSSOM))),
-                     i * 1000 + j, rng.uniform(1.12, 1.26), flowers=rng.randint(1, 3))
+            bush(c, x + rng.uniform(-0.2, 0.2), 0.0, z + rng.uniform(-0.2, 0.2), rng, rng.uniform(2.4, 2.8), rng.uniform(1.8, 2.1), k)
+            for _ in range(rng.randint(0, 1)):
+                a = rng.uniform(0, math.tau)
+                rr = rng.uniform(0.3, 0.8)
+                blossom(c, x + math.cos(a) * rr, rng.uniform(1.55, 1.9), z + math.sin(a) * rr, rng)
             n += 1
     return n
 
 
 def border_forest(c):
-    """A mata à volta: uma fila de árvores rente à vedação e, por trás, outra de árvores maiores."""
+    """A mata à volta: duas filas de árvores do Nature Kit (a de trás maior) e pedregulhos rente à
+    vedação, por fora."""
     rng = random.Random(77)
     n = 0
     for side in range(4):
         t = -HALF - 4.0
         while t < HALF + 4.0:
-            for depth, kind_p in ((HALF + 3.2, 0.5), (HALF + 8.5, 0.35)):
+            for depth, scale, simple in ((HALF + 3.2, 4.6, False), (HALF + 8.2, 5.6, True)):
                 d = depth + rng.uniform(-1.0, 1.0)
                 u = t + rng.uniform(-1.2, 1.2)
                 x, z = [(u, -d), (d, u), (u, d), (-d, u)][side]
-                kind = "broadleaf" if rng.random() < kind_p + 0.2 else "conifer"
-                size = rng.uniform(2.4, 3.2) if depth < HALF + 5 else rng.uniform(3.0, 3.8)
-                low_tree(Tinted(at(c, x, float(ground_height(x, z)) - 0.1, z), rng.randrange(len(LEAVES))), 500 + n, size, kind)
+                tree(c, x, float(ground_height(x, z)) - 0.1, z, rng, scale, simple=simple)
                 n += 1
-            t += rng.uniform(5.0, 6.5)
-    # Pedregulhos rente à vedação, por fora (a beira não fica lisa).
+            t += rng.uniform(4.4, 5.6)
     for _ in range(70):
         side = rng.randrange(4)
         u = rng.uniform(-HALF + 3, HALF - 3)
         d = HALF + rng.uniform(0.6, 1.8)
         x, z = [(u, -d), (d, u), (u, d), (-d, u)][side]
-        low_rock(at(c, x, 0.0, z), 900 + n, rng.uniform(0.7, 1.2))
+        K.place(c, rng.choice(BIG_STONES), (x, -0.05, z), rng.uniform(0, math.tau), rng.uniform(1.8, 2.8))
         n += 1
     return n
 
@@ -418,39 +356,67 @@ def border_forest(c):
 def inner_trees(c, p):
     """Árvores em cima das paredes mais grossas (as massas de 2×2 ou mais), como na mata."""
     n = 0
+    rng = random.Random(31)
     for j in range(1, L.N - 1):
         for i in range(1, L.N - 1):
             if all(p.g[j + dj][i + di] == L.WALL for di in (0, 1) for dj in (0, 1)) and (i + j) % 3 == 0:
                 x, z = L.world(i + 0.5, j + 0.5)
-                low_tree(Tinted(at(c, x, WALL_H - 0.4, z), (i + j) % len(LEAVES)), 700 + n, 1.6, "broadleaf" if n % 2 else "conifer")
+                tree(c, x, 0.0, z, rng, 3.6, fall=0.15)
                 n += 1
     return n
 
 
 def scatter(c, p, free_test):
-    """Erva, flores e pedrinhas no chão livre (só se veem)."""
+    """Erva, flores, cogumelos, pedrinhas e cepos no chão livre (só se veem)."""
     rng = random.Random(9)
     n = 0
-    for _ in range(900):
+    for _ in range(420):
         x, z = rng.uniform(-HALF + 2, HALF - 2), rng.uniform(-HALF + 2, HALF - 2)
         if not free_test(x, z):
             continue
         roll = rng.random()
-        if roll < 0.55:
-            grass(c, x, z, 2000 + n, rng.uniform(1.4, 2.2))
-        elif roll < 0.8:
-            low_rock(at(c, x, -0.05, z), 3000 + n, rng.uniform(0.18, 0.35))
+        yaw = rng.uniform(0, math.tau)
+        if roll < 0.42:
+            K.place(c, rng.choice(["grass_leafs", "plant_flatShort", "grass_leafs"]), (x, -0.02, z), yaw, rng.uniform(3.5, 5.0),
+                    tint=rng.randrange(5), group="kdeco")
+        elif roll < 0.62:
+            K.place(c, rng.choice(SMALL_STONES), (x, -0.04, z), yaw, rng.uniform(1.8, 3.0), group="kdeco")
+        elif roll < 0.82:
+            flower(c, x, -0.02, z, rng, rng.uniform(2.8, 3.6))
+            for _f in range(rng.randint(1, 2)):
+                blossom(c, x + rng.uniform(-0.5, 0.5), rng.uniform(0.2, 0.4), z + rng.uniform(-0.5, 0.5), rng, 0.12)
+        elif roll < 0.93:
+            K.place(c, rng.choice(MUSHROOMS), (x, -0.02, z), yaw, rng.uniform(2.6, 3.6), group="kdeco")
         else:
-            k = rng.randrange(len(BLOSSOM))
-            for f in range(3):
-                dx, dz = rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3)
-                h = rng.uniform(0.3, 0.5)
-                box(c, "grass", (x + dx, h * 0.5, z + dz), (0.04, h, 0.04))
-                bm = bmesh.new()
-                bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.08)
-                c.add("blossom_%d" % k, bm, T(x + dx, h, z + dz))
+            K.place(c, rng.choice(["stump_round", "stump_old", "log"]), (x, -0.02, z), yaw, rng.uniform(2.4, 3.0), group="kdeco")
         n += 1
     return n
+
+
+def banks(c, p):
+    """A água: nenúfares nos lagos, juncos nas margens e pedras no leito do rio."""
+    rng = random.Random(13)
+    n = 0
+    for _ in range(1400):
+        x, z = rng.uniform(-HALF + 2, HALF - 2), rng.uniform(-HALF + 2, HALF - 2)
+        r = float(L.river_sdf(np.array(x), np.array(z)))
+        lk = float(lake_at(x, z))
+        yaw = rng.uniform(0, math.tau)
+        if lk < -1.4 and rng.random() < 0.5:
+            K.place(c, rng.choice(["lily_large", "lily_small"]), (x, LAKE_WATER + 0.01, z), yaw, rng.uniform(3.5, 5.0),
+                    tint=rng.randrange(5), group="kdeco")
+        elif 0.5 < min(r, lk) < 1.5 and rng.random() < 0.25:
+            if p.get(int((x + HALF) / L.TILE), int((z + HALF) / L.TILE)) != L.GROUND:
+                continue
+            K.place(c, rng.choice(["plant_flatTall", "grass_leafs", "plant_flatTall"]), (x, float(ground_height(x, z)) - 0.02, z), yaw,
+                    rng.uniform(3.5, 4.8), tint=rng.randrange(5), group="kdeco")
+        elif r < -0.4 and rng.random() < 0.12:
+            K.place(c, rng.choice(BIG_STONES), (x, RIVER_BED + 0.02, z), yaw, rng.uniform(1.0, 1.5), group="kdeco")
+        else:
+            continue
+        n += 1
+    return n
+
 
 
 # ---------------------------------------------------------------- fossos, nascimentos, covis
@@ -459,13 +425,19 @@ OBJ_ROLES = {"tita": ("hexseam_tita", "hex_tita", "core_tita"), "arauto": ("hexs
 
 
 def pits(c, props):
-    """Cada objetivo num ringue pequeno: o chão de hexágonos (com a cor dele), a parede blindada
-    em roda com as entradas, uma torre de luz de cada lado das entradas e o núcleo a brilhar."""
-    for o in L.OBJECTIVES:
+    """Cada objetivo num anel de montes de pedras (as mesmas entradas e a mesma colisão), com pedras
+    lisas no chão de relva, o núcleo e os anéis na cor do barão, e dois menires de cada lado das
+    entradas, com a cor do barão ao pé."""
+    for n, o in enumerate(L.OBJECTIVES):
         cx, cz = L.world(*o["c"])
+        rng = random.Random(600 + n)
         seam, floor, core = OBJ_ROLES[o["id"]]
         floor_r = (o["r"] + 0.25) * L.TILE
-        hex_pad(c, cx, cz, floor_r, (seam, floor), size=0.95, y=0.03)
+        for _ in range(int(floor_r * 3)):
+            a, rr = rng.uniform(0, math.tau), rng.uniform(3.6, floor_r - 0.6)
+            K.place(c, rng.choice(["stone_smallFlatA", "stone_smallFlatB", "stone_smallFlatC"]),
+                    (cx + math.cos(a) * rr, 0.02, cz + math.sin(a) * rr), rng.uniform(0, math.tau), rng.uniform(2.5, 3.5),
+                    colors=WARM, group="kdeco")
         ring_r = (o["r"] + 0.55) * L.TILE
         segments = int(math.tau * ring_r / 2.4)
         for k in range(segments):
@@ -476,42 +448,56 @@ def pits(c, props):
             x, z = cx + math.cos(a) * ring_r, cz + math.sin(a) * ring_r
             yaw = -a + math.pi * 0.5
             seg = math.tau * ring_r / segments + 0.12
-            box(c, "armour", (x, WALL_H * 0.5, z), (seg, WALL_H, 1.0), yaw)
-            for y in (0.75, 1.55):
-                box(c, "cushion", (x - math.cos(a) * 0.52, y, z - math.sin(a) * 0.52), (seg - 0.25, 0.34, 0.06), yaw)
-            box(c, "armour_trim", (x, WALL_H + 0.08, z), (seg + 0.05, 0.16, 1.12), yaw)
+            rock_pile(c, x, z, rng, WARM, False, k % len(LEAVES))
             solid(c, (x, WALL_H * 0.5, z), (seg, WALL_H + 0.2, 1.1), yaw)
         for d in o["doors"]:
             for s in (-1, 1):
                 a = math.radians(d + s * (L.DOOR_HALF + 7.0))
                 x, z = cx + math.cos(a) * (ring_r + 0.2), cz + math.sin(a) * (ring_r + 0.2)
-                props.append(["arena_pylon", x, 0.0, z, math.degrees(-a) - 90.0, 2.2, "pylon_" + o["id"], True])
+                K.place(c, "stone_tallG", (x, 0.0, z), -a, 3.0, colors=WARM)
+                disc(c, core, x, z, 0.85, 0.05, 16)
+                solid(c, (x, 1.15, z), (1.2, 2.3, 1.2), -a)
         disc(c, core, cx, cz, 1.6, 0.09, 28)
         ring_ribbon(c, core, cx, cz, 3.0, 3.25, 0.08, 40)
         ring_ribbon(c, seam, cx, cz, floor_r - 0.25, floor_r + 0.05, 0.07, 56)
 
 
 def spawns(c, spots):
-    for (x, z) in spots:
-        hex_pad(c, x, z, 2.4, ("hexseam", "hexfloor"), size=0.8, y=0.03)
+    """Cada nascimento num círculo de pedras lisas."""
+    for n, (x, z) in enumerate(spots):
+        K.place(c, "path_stoneCircle", (x, 0.02, z), n * 0.7, (5.0, 2.0, 5.0), group="kdeco")
 
 
 def camps(c, props, camp_list):
-    """O covil de cada monstrinho: montes de sucata, barris, um candeeiro e o buraco de onde ele
-    sai (a brilhar)."""
+    """O covil de cada monstrinho, no meio da toca de rocha: o buraco de onde ele sai (a brilhar)
+    num anel de pedras, um tronco caído, um pedregulho e um cepo (estes travam), a fogueira de
+    pedras e cogumelos à volta."""
     for n, cp in enumerate(camp_list):
         x, z = cp["at"]
         rng = random.Random(40 + n)
         disc(c, "core_lair", x, z, 0.9, 0.06, 18)
-        ring_ribbon(c, "stone_dark", x, z, 0.9, 1.25, 0.05, 18)
+        disc(c, "stone_dark", x, z, 1.15, 0.045, 18)
+        for k in range(8):
+            a = k * math.tau / 8 + rng.uniform(-0.15, 0.15)
+            K.place(c, rng.choice(SMALL_STONES), (x + math.cos(a) * 1.3, -0.02, z + math.sin(a) * 1.3), rng.uniform(0, math.tau),
+                    rng.uniform(2.0, 2.6), colors=DEN, group="kdeco")
+        base = rng.uniform(0, math.tau)
+        for k, (name, s) in enumerate((("log_large", 2.2), (rng.choice(BIG_STONES), 2.3), ("stump_oldTall", 3.0))):
+            a = base + k * math.tau / 3 + rng.uniform(-0.3, 0.3)
+            r = rng.uniform(2.6, 3.4)
+            yaw = rng.uniform(0, math.tau)
+            centre, size = K.place(c, name, (x + math.cos(a) * r, -0.02, z + math.sin(a) * r), yaw, s,
+                                   colors=DEN if name.startswith("stone") else None)
+            solid(c, centre, (size.x * 0.9, size.y, size.z * 0.9), yaw)
+        a = base + math.tau / 6
+        fx, fz = x + math.cos(a) * 3.9, z + math.sin(a) * 3.9
+        K.place(c, "campfire_stones", (fx, 0.0, fz), rng.uniform(0, math.tau), 3.0, group="kdeco")
+        K.place(c, "campfire_logs", (fx, 0.12, fz), rng.uniform(0, math.tau), 3.0, group="kdeco")
         for k in range(3):
             a = rng.uniform(0, math.tau)
-            r = rng.uniform(2.6, 3.4)
-            props.append(["prop_scrap_a" if k % 2 else "prop_scrap_b", x + math.cos(a) * r, 0.0, z + math.sin(a) * r,
-                          rng.uniform(0, 360), rng.uniform(1.1, 1.4), "scrap", True])
-        a = rng.uniform(0, math.tau)
-        props.append(["prop_barrels", x + math.cos(a) * 3.8, 0.0, z + math.sin(a) * 3.8, rng.uniform(0, 360), 1.0, "barrels", True])
-        props.append(["env_lamp", x + 2.2, 0.0, z - 2.2, rng.uniform(0, 360), 1.4, "lamp", False])
+            r = rng.uniform(1.8, 4.2)
+            K.place(c, rng.choice(MUSHROOMS), (x + math.cos(a) * r, -0.02, z + math.sin(a) * r), rng.uniform(0, math.tau),
+                    rng.uniform(3.0, 4.0), group="kdeco")
 
 
 # ---------------------------------------------------------------- o terreno e a água
@@ -693,26 +679,39 @@ def material(role):
     return _MATS[role]
 
 
+def vertex_material(name, roughness):
+    """Um material que pinta com a cor dos vértices (camada "Color"): o terreno e as peças da Kenney."""
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nodes = mat.node_tree.nodes
+    bsdf = nodes.get("Principled BSDF")
+    node = nodes.new("ShaderNodeVertexColor")
+    node.layer_name = "Color"
+    mat.node_tree.links.new(node.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = roughness
+    return mat
+
+
 def make_objects(c, terrain_objects):
     col = bpy.data.collections.new("MataMata")
     bpy.context.scene.collection.children.link(col)
+    painted = {}
     for (role, k), bm in c.meshes.items():
         me = bpy.data.meshes.new("%s_c%d" % (role, k))
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
         bm.to_mesh(me)
+        if role in PAINTED:
+            if role not in painted:
+                painted[role] = vertex_material(role, 0.9)
+            me.materials.append(painted[role])
+            col.objects.link(bpy.data.objects.new("brawl_%s_c%d" % (role, k), me))
+            continue
         me.materials.append(material(role))
         smooth = role.startswith(SMOOTH)
         for poly in me.polygons:
             poly.use_smooth = smooth
         col.objects.link(bpy.data.objects.new("brawl_%s_c%d" % (role, k), me))
-    ground_mat = bpy.data.materials.new("terreno")
-    ground_mat.use_nodes = True
-    nodes = ground_mat.node_tree.nodes
-    bsdf = nodes.get("Principled BSDF")
-    node = nodes.new("ShaderNodeVertexColor")
-    node.layer_name = "Color"
-    ground_mat.node_tree.links.new(node.outputs["Color"], bsdf.inputs["Base Color"])
-    bsdf.inputs["Roughness"].default_value = 0.95
+    ground_mat = vertex_material("terreno", 0.95)
     for k, vs, cs, faces in terrain_objects:
         me = bpy.data.meshes.new("terreno_c%d" % k)
         me.from_pydata(vs, [], faces)
@@ -736,17 +735,31 @@ def make_objects(c, terrain_objects):
         col.objects.link(obj)
 
 
-def kit_props(p, lay, props):
-    """Os caixotes, os barris e a sucata da planta, e candeeiros ao longo das trilhas."""
+def kit_props(c, p, lay, props):
+    """A cobertura da planta em natureza (trava como os caixotes, os barris e os pneus de antes):
+    menires e pedregulhos, cepos grandes e troncos caídos; e, ao longo das trilhas, fogueiras de
+    pedras e tufos de flores (no lugar dos candeeiros)."""
     rng = random.Random(5)
-    keys = {L.CRATE: ("prop_crates", "crates"), L.BARREL: ("prop_barrels", "barrels"), L.TYRE: ("prop_scrap_b", "scrap")}
     for j in range(L.N):
         for i in range(L.N):
             ch = p.g[j][i]
-            if ch in keys:
-                x, z = L.world(i, j)
-                key, paint = keys[ch]
-                props.append([key, x, 0.0, z, rng.choice([0, 90, 180, 270]) + rng.uniform(-8, 8), 1.0, paint, True])
+            if ch not in (L.CRATE, L.BARREL, L.TYRE):
+                continue
+            x, z = L.world(i, j)
+            yaw = math.radians(rng.choice([0, 90, 180, 270]) + rng.uniform(-8, 8))
+            if ch == L.CRATE:
+                name = rng.choice(["stone_tallA", "stone_tallB", "stone_tallC"])
+                scale = K.fit(name, width=1.7)
+            elif ch == L.BARREL:
+                name = rng.choice(["stump_roundDetailed", "stump_squareDetailedWide", "log_stack"])
+                s = K.fit(name, width=1.6)
+                scale = (s, s * 1.6 if name.startswith("stump") else s * 1.3, s)
+            else:
+                name = "log_large"
+                scale = K.fit(name, width=1.9)
+            centre, size = K.place(c, name, (x, -0.02, z), yaw, scale, tint=rng.randrange(5))
+            solid(c, centre, (min(size.x, 1.9) * 0.9, max(size.y, 1.0), min(size.z, 1.9) * 0.9), yaw)
+    n = 0
     for line in lay["trails"]:
         for k in range(2, len(line) - 1, 5):
             (ax, az), (bx, bz) = line[k], line[k + 1]
@@ -756,8 +769,17 @@ def kit_props(p, lay, props):
             side = Vector((-d.y, d.x)).normalized() * 1.7
             x, z = ax + side.x, az + side.y
             i, j = int((x + HALF) / L.TILE), int((z + HALF) / L.TILE)
-            if p.get(i, j) == L.GROUND:
-                props.append(["env_lamp", x, 0.0, z, rng.uniform(0, 360), 1.3, "lamp", False])
+            if p.get(i, j) != L.GROUND:
+                continue
+            if n % 3 == 0:
+                K.place(c, "campfire_stones", (x, 0.0, z), rng.uniform(0, math.tau), 2.6, group="kdeco")
+                K.place(c, "campfire_logs", (x, 0.1, z), rng.uniform(0, math.tau), 2.6, group="kdeco")
+            else:
+                flower(c, x, -0.02, z, rng, rng.uniform(2.8, 3.6))
+                for _f in range(3):
+                    blossom(c, x + rng.uniform(-0.6, 0.6), rng.uniform(0.2, 0.4), z + rng.uniform(-0.6, 0.6), rng, 0.12)
+                K.place(c, rng.choice(SMALL_STONES), (x, -0.03, z), rng.uniform(0, math.tau), 2.4, group="kdeco")
+            n += 1
 
 
 def write_props(props):
@@ -803,8 +825,8 @@ def main():
     pits(c, props)
     spawns(c, [tuple(s) for s in lay["spawns"]])
     camps(c, props, lay["camps"])
-    kit_props(p, lay, props)
-    ns = scatter(c, p, free_ground(p))
+    kit_props(c, p, lay, props)
+    ns = scatter(c, p, free_ground(p)) + banks(c, p)
     c.meshes = {k: v for k, v in c.meshes.items() if k[0] != "hazard"}
     make_objects(c, t_objs)
     si.export(OUTPUT)
@@ -813,6 +835,8 @@ def main():
     faces = sum(len(o.data.polygons) for o in bpy.data.objects if o.type == "MESH" and not o.name.endswith("-colonly"))
     print("exportado", OUTPUT.name, "| faces", faces, "| paredes", count, "| arbustos", nb, "| árvores e rochas da beira", nt,
           "| decoração", ns, "| peças do kit", len(props))
+    heavy = sorted(K.STATS.items(), key=lambda kv: -kv[1][1])[:16]
+    print("peças da Kenney: %d faces;" % sum(v[1] for v in K.STATS.values()), "as que mais pesam:", ", ".join("%s ×%d = %d faces" % (k, v[0], v[1]) for k, v in heavy))
 
 
 if __name__ == "__main__":

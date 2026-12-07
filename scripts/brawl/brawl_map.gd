@@ -1,15 +1,16 @@
 extends RefCounted
-## O mapa do MATA-MATA (tools/blender/brawl_scrapyard.py), feito com as peças dos nossos mapas em
-## versão low-poly:
-## - a relva com trilhas, o rio raso e os lagos da FLORESTA;
-## - paredes de rocha, de pedra em ruína (ILHAS) e a parede blindada do ringue;
+## O mapa do MATA-MATA (tools/blender/brawl_scrapyard.py), todo em natureza com as peças do Nature
+## Kit da Kenney (CC0):
+## - a relva com trilhas, o rio raso e os lagos, com nenúfares, juncos e pedras;
+## - paredes feitas de montes de pedras de vários tamanhos, com musgo, arbustos e erva;
+## - os covis dos bichos em tocas de rocha escura (picos e musgo pendurado), com fogueira e cogumelos;
 ## - os arbustos (escondem um robô) e a mata à volta;
-## - os três fossos dos objetivos, como ringues pequenos de chão hexagonal.
+## - os três fossos dos objetivos em anéis de pedras, com menires e a cor de cada barão.
 ## São 120×120 m (60×60 ladrilhos de 2 m): anda-se até encontrar o inimigo.
 ##
-## A arte e a colisão vêm do GLB. Os caixotes, os barris, a sucata, os candeeiros e as torres são
-## as peças do kit do jogo, com as cores do jogo (brawl_props.gd). O resto (os dez nascimentos, as
-## trilhas, os covis, os fossos e os arbustos) vem do JSON escrito com ele.
+## A arte e a colisão vêm do GLB (as peças da Kenney trazem a cor nos vértices: "kenney" e as
+## miudezas "kdeco", sem sombra). brawl_props.gd fica para peças do kit do jogo (hoje nenhuma). O
+## resto (os dez nascimentos, as trilhas, os covis, os fossos e os arbustos) vem do JSON.
 
 const Config = preload("res://scripts/castle_siege/siege_config.gd")
 const SiegeTextures = preload("res://scripts/castle_siege/siege_textures.gd")
@@ -103,10 +104,13 @@ static func build_scene(v) -> Node3D:
 	river.metallic_specular = 0.9
 	var lake := river.duplicate() as StandardMaterial3D
 	lake.albedo_color = Color(0.2, 0.47, 0.78, 0.82)
+	var painted := StandardMaterial3D.new()
+	painted.vertex_color_use_as_albedo = true
+	painted.roughness = 0.9
 	for mi in scene.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		var role: String = String(m.name).get_slice("_", 1)
-		if role in ["terreno", "water", "lake", "grass"] or role.begins_with("hex") or role.begins_with("core"):
+		if role in ["terreno", "water", "lake", "grass", "kdeco", "pitfloor"] or role.begins_with("hex") or role.begins_with("core"):
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # o chão não faz sombra
 		match role:
 			"terreno":
@@ -115,6 +119,8 @@ static func build_scene(v) -> Node3D:
 				m.material_override = river
 			"lake":
 				m.material_override = lake
+			"kenney", "kdeco":
+				m.material_override = painted
 	SiegeTextures.dress(scene, v.get("weak_device") == true)
 	return scene
 
