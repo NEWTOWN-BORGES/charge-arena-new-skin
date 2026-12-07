@@ -61,7 +61,7 @@ func _spot_enemy():
 			continue
 		if view.hidden_from(player, r):
 			continue
-		if r == view.player:
+		if r == view.player and not bool(view.get("spectator")):
 			if view.has_method("on_screen") and not view.on_screen(player.global_position + Vector3(0, 1.0, 0)):
 				continue
 		elif eye.distance_to(r.global_position) > BOT_SIGHT:

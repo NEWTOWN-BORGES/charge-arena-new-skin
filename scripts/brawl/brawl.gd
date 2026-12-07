@@ -49,6 +49,7 @@ func _ready() -> void:
 		add_child(pick)
 		pick.back.connect(leave)
 		pick.confirmed.connect(func(skin: int, picks: Array) -> void:
+			spectator = bool(pick.spectate)
 			pick.queue_free()
 			_start(skin, picks))
 		return
@@ -94,6 +95,14 @@ func _make_lineup(skin: int, picks: Array, _taken: Array = []) -> Array:
 		out.append({"team": t, "skin": bot_skin, "who": "BOT", "local": false, "slot": t,
 			"abilities": wants.slice(0, 2), "wants": wants.slice(2), "route": t % 3,
 			"ultimate": field_ultimate(SiegePowers.ultimate_for_skin(bot_skin))})
+	if spectator:
+		# MODO ESPECTADOR: o teu lugar também é de um bot (com o robô que escolheste); tu só vês.
+		var wants0: Array = (lists[0] as Array).filter(func(id): return BrawlBot.OPEN_FIELD.has(String(id)))
+		if wants0.size() < 2:
+			wants0 = SiegePowers.STARTER.duplicate() + wants0
+		out[0] = {"team": 0, "skin": skin, "who": "BOT", "local": false, "slot": 0,
+			"abilities": wants0.slice(0, 2), "wants": wants0.slice(2), "route": 0,
+			"ultimate": field_ultimate(SiegePowers.ultimate_for_skin(skin))}
 	return out
 
 func _build() -> void:
@@ -133,6 +142,9 @@ func _build() -> void:
 		if bool(e.local):
 			player = r
 		await _step(0.4 + 0.35 * float(robots.size()) / float(lineup.size()))
+	if spectator:
+		# Ninguém joga: o "jogador" dos sistemas é o primeiro bot; a câmara segue quem o espectador escolher.
+		player = robots[0]
 	gfx.set_robots(robots)
 	# A câmara de cima, e os ouvidos no teu robô (os sons ouvem-se de onde ele está).
 	top_cam = BrawlCamera.new()
@@ -142,8 +154,11 @@ func _build() -> void:
 	top_cam.snap()
 	gfx.camera = top_cam
 	var ears := AudioListener3D.new()
-	player.add_child(ears)
-	ears.position = Vector3(0, 1.6, 0)
+	if spectator:
+		top_cam.add_child(ears)      # no MODO ESPECTADOR ouve-se de onde a câmara está
+	else:
+		player.add_child(ears)
+		ears.position = Vector3(0, 1.6, 0)
 	ears.make_current()
 	aim = SiegeAim.new()
 	aim.setup(player, abilities)
@@ -152,6 +167,7 @@ func _build() -> void:
 	shop.setup(player)
 	add_child(shop)
 	pad = BrawlControls.new()
+	pad.spectator = spectator
 	pad.setup(self, player)
 	pad.exit_requested.connect(leave)
 	add_child(pad)
@@ -162,7 +178,7 @@ func _build() -> void:
 	board.leave.connect(leave)
 	add_child(board)
 	abilities.notice.connect(func(caster, text: String) -> void:
-		if caster == player:
+		if caster == player and not spectator:
 			pad.toast(text))
 	nav = SiegeNav.new()
 	add_child(nav)
@@ -179,10 +195,11 @@ func _build() -> void:
 	steps.name = "Passos"
 	add_child(steps)
 	steps.setup(self)
-	var feel := SiegeFeel.new()
-	feel.name = "Sensacao"
-	add_child(feel)
-	feel.setup(self, world_environment)
+	if not spectator:   # no MODO ESPECTADOR não há sensação (tremer, vinheta): ninguém joga
+		var feel := SiegeFeel.new()
+		feel.name = "Sensacao"
+		add_child(feel)
+		feel.setup(self, world_environment)
 	await _step(1.0)
 	if loading != null:
 		while loading.shown() < 2.6:
@@ -310,8 +327,12 @@ func _update_bushes(dt: float) -> void:
 		else:
 			rec[1] = maxf(float(rec[1]) - dt, 0.0)
 		_shots[r] = rec
-		if r != player:
-			r.visible = not hidden_from(player, r)
+		# Os arbustos escondem de quem joga (no MODO ESPECTADOR, do robô seguido).
+		var viewer = pad.watch if spectator and pad != null and pad.watch != null else player
+		if r != viewer:
+			r.visible = not hidden_from(viewer, r)
+		else:
+			r.visible = true
 
 func _process(dt: float) -> void:
 	_adapt_resolution(dt)
@@ -342,7 +363,7 @@ func _finish_brawl() -> void:
 	var order: Array = ranking()
 	winner = int(order[0].team)
 	audio.play("unleash", 0.0)
-	audio.play("k:jingles_STEEL02" if order[0] == player else "k:jingles_STEEL05", -3.0)
+	audio.play("k:jingles_STEEL02" if order[0] == player and not spectator else "k:jingles_STEEL05", -3.0)
 	for b in bots:
 		b.active = false
 	for i in order.size():
@@ -358,4 +379,4 @@ func _finish_brawl() -> void:
 		aim.hide_aim()
 	Engine.time_scale = 0.35
 	get_tree().create_timer(1.1, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)
-	board.show_podium(order, kills, player)
+	board.show_podium(order, kills, null if spectator else player)

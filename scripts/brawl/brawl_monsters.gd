@@ -107,7 +107,7 @@ func _on_died(m, killer) -> void:
 			killer.heal(float(killer.max_health()))
 		"arauto":
 			kit.charge_ultimate(SiegePowers.ULTIMATE_FULL)
-	var who: String = "TU" if killer == game.player else game.pad._name_of(killer)
+	var who: String = game.pad._name_of(killer)
 	_announce("%s DERROTOU O %s!" % [who, m.display_name])
 	if game.audio != null:
 		game.audio.play("k:jingles_HIT12", -4.0)

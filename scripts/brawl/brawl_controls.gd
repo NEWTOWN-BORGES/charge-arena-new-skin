@@ -56,6 +56,17 @@ var lock = null                     # o alvo preso: um robô ou um bicho; só se
 var holding := false                # o ataque está seguro (sem arrastar): dispara ao alvo preso
 var _lock_unseen := 0.0
 var _ring: MeshInstance3D           # o anel vermelho no chão, debaixo do alvo preso
+# O MODO ESPECTADOR: ninguém joga (os 10 são bots). A câmara segue um robô de cada vez; em AUTO muda
+# sozinha para onde há luta e, quando o seguido é destruído, passa para quem o destruiu. Em baixo,
+# os 10 robôs: tocar num segue-o; ◀ e ▶ passam ao anterior e ao seguinte.
+const AUTO_SWITCH := 9.0            # em AUTO, quanto tempo segue um robô antes de procurar outra luta
+var spectator := false
+var watch = null                    # o robô seguido
+var auto := true
+var _watch_t := 0.0
+var _dead_t := 0.0
+var _killers: Dictionary = {}       # vítima -> quem a destruiu (para seguir o assassino)
+var _portraits: Dictionary = {}     # skin -> retrato (carregados fora do desenho)
 
 func setup(p_game, p_player) -> void:
 	game = p_game
@@ -143,6 +154,15 @@ func _input(event: InputEvent) -> void:
 		drag = true
 	else:
 		return
+	if spectator:
+		# No MODO ESPECTADOR só há botões: SAIR, AUTO, ◀, ▶ e os 10 robôs.
+		if pressed:
+			for h in _hits:
+				if (h.rect as Rect2).has_point(pos):
+					_press(String(h.id))
+					get_viewport().set_input_as_handled()
+					return
+		return
 	if drag:
 		if index == _move_id:
 			_move_vec = ((pos - _move_home) / (STICK * _k)).limit_length(1.0)
@@ -202,6 +222,17 @@ func _press(id: String) -> void:
 		"shop":
 			if game.shop != null:
 				game.shop.open(false)
+		"auto":
+			auto = not auto
+			_watch_t = 0.0
+		"prev", "next":
+			_cycle(-1 if id == "prev" else 1)
+		_:
+			if id.begins_with("watch:"):
+				var i: int = int(id.substr(6))
+				if i >= 0 and i < game.robots.size():
+					_follow(game.robots[i])
+					auto = false
 
 ## Um toque rápido no da direita: vira-se para o alvo preso, ou prende o mais perto à vista, e dispara.
 func _auto_aim() -> void:
@@ -283,6 +314,10 @@ func _process(dt: float) -> void:
 	_k = panel.size.y / 720.0
 	_safe = UiKit.safe_margins(panel.size)
 	_load_icons()
+	if spectator:
+		_spectate(dt)
+		panel.queue_redraw()
+		return
 	var intent = player.intent
 	if game.shop != null and game.shop.is_open:
 		# A loja aberta: os joysticks largam-se e o robô para.
@@ -366,6 +401,8 @@ func _load_icons() -> void:
 # ---------------------------------------------------------------- avisos
 
 func kill_feed(killer, victim) -> void:
+	if killer != null and is_instance_valid(killer):
+		_killers[victim] = killer
 	var who: String = _name_of(killer) if killer != null and is_instance_valid(killer) else "O FERRO-VELHO"
 	_feed.push_front(["%s  ✕  %s" % [who, _name_of(victim)], 4.0])
 	_feed = _feed.slice(0, 4)
@@ -375,7 +412,7 @@ func toast(text: String) -> void:
 	_toast_t = 2.6
 
 func _name_of(r) -> String:
-	if r == player:
+	if r == player and not spectator:
 		return "TU"
 	if r != null and r.get("display_name") != null:
 		return String(r.display_name)
@@ -390,6 +427,9 @@ func _draw() -> void:
 	_hits.clear()
 	var font: Font = UiKit.strong_font()
 	var title: Font = UiKit.title_font()
+	if spectator:
+		_draw_spectator(s, font, title)
+		return
 	# Em cima: SAIR, o tempo, os abates e o lugar, a LOJA com as moedas.
 	var exit_r := Rect2(Vector2(16 * _k + _safe.x, 14 * _k + _safe.y), Vector2(96, 44) * _k)
 	UiKit.flat(Color(0.05, 0.06, 0.11, 0.8), Color(1, 1, 1, 0.3), int(14 * _k)).draw(panel.get_canvas_item(), exit_r)
@@ -476,7 +516,7 @@ func _overheads(s: Vector2, font: Font) -> void:
 		var p: Vector2 = cam.unproject_position(head)
 		if p.x < -60.0 or p.y < -40.0 or p.x > s.x + 60.0 or p.y > s.y + 40.0:
 			continue
-		var mine: bool = r == player
+		var mine: bool = (r == watch) if spectator else (r == player)
 		var bw: float = 74.0 * _k
 		var bar := Rect2(p - Vector2(bw * 0.5, 0), Vector2(bw, 10.0 * _k))
 		panel.draw_rect(bar.grow(2.0 * _k), Color(0, 0, 0, 0.6))
@@ -484,7 +524,7 @@ func _overheads(s: Vector2, font: Font) -> void:
 			panel.draw_rect(bar.grow(3.5 * _k), Color("ff3b3b"), false, 2.5 * _k)
 		var hp: float = clampf(float(r.health) / maxf(float(r.max_health()), 1.0), 0.0, 1.0)
 		panel.draw_rect(Rect2(bar.position, Vector2(bw * hp, bar.size.y)), UiKit.CYAN if mine else Color("ff4d5e"))
-		var label: String = "TU" if mine else _name_of(r)
+		var label: String = "TU" if mine and not spectator else _name_of(r)
 		_center(p + Vector2(1.5, -4.5) * _k, label, int(13 * _k), Color(0, 0, 0, 0.75), font)
 		_center(p + Vector2(0, -6.0) * _k, label, int(13 * _k), Color.WHITE, font)
 	# Os monstros: a vida a laranja (os barões com o nome por cima).
@@ -521,3 +561,157 @@ func _center(at: Vector2, text: String, size: int, color: Color, font: Font) -> 
 func _right(at: Vector2, text: String, size: int, color: Color, font: Font) -> void:
 	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	panel.draw_string(font, Vector2(at.x - w, at.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+
+# ---------------------------------------------------------------- MODO ESPECTADOR
+
+func _spectate(dt: float) -> void:
+	_line.visible = false
+	_ring.visible = false
+	for r in game.robots:
+		if is_instance_valid(r) and not _portraits.has(int(r.skin)):
+			var path := "res://art/robots/portraits/cast_%d.png" % int(r.skin)
+			_portraits[int(r.skin)] = load(path) if ResourceLoader.exists(path) else null
+	if watch == null or not is_instance_valid(watch):
+		_follow(_best_to_watch())
+		if watch == null:
+			return
+	_watch_t += dt
+	if not bool(watch.alive):
+		_dead_t += dt
+		if _dead_t > 1.4:
+			# O seguido foi destruído: passa para quem o destruiu (ou, em AUTO, para outra luta).
+			var k = _killers.get(watch)
+			if k != null and is_instance_valid(k) and bool(k.alive) and game.robots.has(k):
+				_follow(k)
+			elif auto:
+				_follow(_best_to_watch())
+	else:
+		_dead_t = 0.0
+		if auto and _watch_t > AUTO_SWITCH:
+			var best = _best_to_watch()
+			if best != null and best != watch:
+				_follow(best)
+			else:
+				_watch_t = 0.0
+	if game.top_cam != null:
+		game.top_cam.target = watch
+		game.top_cam.aim = Vector3.ZERO
+
+func _follow(r) -> void:
+	if r == null:
+		return
+	watch = r
+	_watch_t = 0.0
+	_dead_t = 0.0
+
+## Onde há luta: o robô vivo com mais robôs perto (até 14 m); a seguir, o que tem mais abates.
+func _best_to_watch():
+	var best = null
+	var best_s := -1.0
+	for r in game.robots:
+		if not is_instance_valid(r) or not bool(r.alive):
+			continue
+		var near := 0
+		for o in game.robots:
+			if o != r and is_instance_valid(o) and bool(o.alive) and o.global_position.distance_to(r.global_position) < 14.0:
+				near += 1
+		var score: float = near * 3.0 + float(game.kills.get(r, 0)) + randf() * 0.5
+		if score > best_s:
+			best_s = score
+			best = r
+	return best
+
+## ◀ e ▶: o robô vivo anterior ou seguinte.
+func _cycle(step: int) -> void:
+	var list: Array = game.robots
+	if list.is_empty():
+		return
+	var i: int = maxi(list.find(watch), 0)
+	for n in list.size():
+		i = posmod(i + step, list.size())
+		if is_instance_valid(list[i]) and bool(list[i].alive):
+			_follow(list[i])
+			auto = false
+			return
+
+## A maior letra (até `size`) com que `text` cabe em `width`.
+func _fit(font: Font, text: String, size: int, width: float) -> int:
+	var fs: int = size
+	while fs > 8 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > width:
+		fs -= 1
+	return fs
+
+## O ecrã do espectador: SAIR, o tempo, o top 3, os abates, quem se segue e os 10 robôs em baixo.
+func _draw_spectator(s: Vector2, font: Font, title: Font) -> void:
+	var ci: RID = panel.get_canvas_item()
+	var exit_r := Rect2(Vector2(16 * _k + _safe.x, 14 * _k + _safe.y), Vector2(96, 44) * _k)
+	UiKit.flat(Color(0.05, 0.06, 0.11, 0.8), Color(1, 1, 1, 0.3), int(14 * _k)).draw(ci, exit_r)
+	_center(exit_r.get_center() + Vector2(0, 6 * _k), "SAIR", int(17 * _k), Color.WHITE, title)
+	_hits.append({"rect": exit_r, "id": "exit"})
+	var t: int = int(ceil(float(game.time_left)))
+	UiKit.flat(Color(0.05, 0.06, 0.11, 0.72), Color.TRANSPARENT, int(16 * _k)).draw(ci, Rect2(Vector2(s.x * 0.5 - 130 * _k, 12 * _k + _safe.y), Vector2(260, 76) * _k))
+	_center(Vector2(s.x * 0.5, 50 * _k + _safe.y), "%d:%02d" % [t / 60, t % 60], int(34 * _k), Color.WHITE, title)
+	_center(Vector2(s.x * 0.5, 78 * _k + _safe.y), "MODO ESPECTADOR", int(15 * _k), Color("c084fc"), font)
+	# O top 3, à direita.
+	var order: Array = game.ranking()
+	UiKit.flat(Color(0.05, 0.06, 0.11, 0.72), Color.TRANSPARENT, int(12 * _k)).draw(ci, Rect2(Vector2(s.x - _safe.z - 250 * _k, 14 * _k + _safe.y), Vector2(234, 30 + 24 * mini(3, order.size())) * _k))
+	for i in mini(3, order.size()):
+		var r = order[i]
+		var line := "%dº %s · %d" % [i + 1, _name_of(r), int(game.kills.get(r, 0))]
+		_right(Vector2(s.x - _safe.z - 18 * _k, (36 + i * 24) * _k + _safe.y), line, int(15 * _k), UiKit.CYAN if r == watch else Color(1, 1, 1, 0.85), font)
+	# Os abates, à esquerda (por baixo do SAIR).
+	for i in _feed.size():
+		var a: float = clampf(float(_feed[i][1]), 0.0, 1.0)
+		var w: float = font.get_string_size(String(_feed[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * _k)).x
+		UiKit.flat(Color(0.05, 0.06, 0.11, 0.72 * a), Color.TRANSPARENT, int(8 * _k)).draw(ci, Rect2(Vector2(12 * _k + _safe.x, (74 + i * 24) * _k + _safe.y), Vector2(w + 12 * _k, 22 * _k)))
+		panel.draw_string(font, Vector2(18, 91 + i * 24) * _k + Vector2(_safe.x, _safe.y), String(_feed[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * _k), Color(1, 1, 1, a))
+	if _toast_t > 0.0:
+		_center(Vector2(s.x * 0.5, 150 * _k + _safe.y), _toast, int(20 * _k), Color(1, 1, 1, clampf(_toast_t / 0.4, 0.0, 1.0)), title)
+	_overheads(s, font)
+	# Quem se segue e os botões AUTO, ◀ e ▶ (por cima da fila dos robôs).
+	var ch: float = 104.0 * _k
+	var bar_top: float = s.y - _safe.w - 12.0 * _k - ch
+	if watch != null and is_instance_valid(watch):
+		var info := "A SEGUIR: %s" % _name_of(watch)
+		if not bool(watch.alive):
+			info += " · DESTRUÍDO"
+		UiKit.flat(Color(0.05, 0.06, 0.11, 0.72), Color.TRANSPARENT, int(12 * _k)).draw(ci, Rect2(Vector2(_safe.x + 16 * _k, bar_top - 58 * _k), Vector2(font.get_string_size(info, HORIZONTAL_ALIGNMENT_LEFT, -1, int(19 * _k)).x + 28 * _k, 46 * _k)))
+		panel.draw_string(font, Vector2(_safe.x + 30 * _k, bar_top - 27 * _k), info, HORIZONTAL_ALIGNMENT_LEFT, -1, int(19 * _k), UiKit.CYAN)
+	var bx: float = s.x - _safe.z - 16 * _k
+	for b in [["auto", "AUTO: %s" % ("SIM" if auto else "NÃO"), 176.0], ["next", "▶", 64.0], ["prev", "◀", 64.0]]:
+		var bw: float = float(b[2]) * _k
+		bx -= bw
+		var rr := Rect2(Vector2(bx, bar_top - 58 * _k), Vector2(bw, 46 * _k))
+		var lit: bool = String(b[0]) == "auto" and auto
+		UiKit.flat(Color("c084fc") if lit else Color(0.05, 0.06, 0.11, 0.85), Color(1, 1, 1, 0.35), int(12 * _k)).draw(ci, rr)
+		_center(rr.get_center() + Vector2(0, 7 * _k), String(b[1]), int(18 * _k), Color(0.08, 0.04, 0.12) if lit else Color.WHITE, title)
+		_hits.append({"rect": rr, "id": String(b[0])})
+		bx -= 10 * _k
+	# Os 10 robôs: retrato, nome, abates e vida; tocar num segue-o.
+	var list: Array = game.robots
+	var x0: float = _safe.x + 16 * _k
+	var x1: float = s.x - _safe.z - 16 * _k
+	var gap: float = 8 * _k
+	var cw: float = (x1 - x0 - gap * (list.size() - 1)) / maxf(float(list.size()), 1.0)
+	for i in list.size():
+		var r = list[i]
+		if not is_instance_valid(r):
+			continue
+		var rc := Rect2(Vector2(x0 + i * (cw + gap), bar_top), Vector2(cw, ch))
+		var on: bool = r == watch
+		var alive: bool = bool(r.alive)
+		UiKit.flat(Color(0.05, 0.06, 0.11, 0.85 if alive else 0.6), UiKit.CYAN if on else Color(1, 1, 1, 0.18), int(12 * _k)).draw(ci, rc)
+		if on:
+			panel.draw_rect(rc.grow(2.0 * _k), UiKit.CYAN, false, 3.0 * _k)
+		var ps: float = minf(cw - 16 * _k, 52 * _k)
+		var tex = _portraits.get(int(r.skin))
+		if tex != null:
+			panel.draw_texture_rect(tex, Rect2(Vector2(rc.get_center().x - ps * 0.5, rc.position.y + 6 * _k), Vector2(ps, ps)), false, Color(1, 1, 1, 1.0 if alive else 0.35))
+		var label := _name_of(r)
+		_center(Vector2(rc.get_center().x, rc.position.y + 6 * _k + ps + 17 * _k), label, _fit(font, label, int(14 * _k), cw - 10 * _k), Color.WHITE if alive else Color(1, 1, 1, 0.5), font)
+		_right(Vector2(rc.end.x - 8 * _k, rc.position.y + 20 * _k), str(int(game.kills.get(r, 0))), int(16 * _k), UiKit.SUN, title)
+		var hb := Rect2(Vector2(rc.position.x + 8 * _k, rc.end.y - 13 * _k), Vector2(cw - 16 * _k, 6 * _k))
+		panel.draw_rect(hb, Color(0, 0, 0, 0.6))
+		var hp: float = clampf(float(r.health) / maxf(float(r.max_health()), 1.0), 0.0, 1.0) if alive else 0.0
+		panel.draw_rect(Rect2(hb.position, Vector2(hb.size.x * hp, hb.size.y)), UiKit.CYAN if on else Color("4ade80"))
+		_hits.append({"rect": rc, "id": "watch:%d" % i})

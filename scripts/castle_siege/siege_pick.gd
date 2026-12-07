@@ -522,6 +522,9 @@ func _draw_tall() -> void:
 	if brawl:
 		summary = "%s · %s + %s · FERRO-VELHO" % [String(Skins.CATALOG[skin].name), a0, a1]
 	_text(Vector2(24, h - 160), summary, _map_text_size(_font, summary, 14, 672.0), MUTED)
+	if brawl:
+		# O MODO ESPECTADOR do MATA-MATA: os 10 são bots e tu só vês.
+		_key(Rect2(Vector2(20, h - 244), Vector2(680, 64)), "MODO ESPECTADOR · VER OS 10 BOTS", "spectate", Color("c084fc"), 20)
 	_key(Rect2(Vector2(20, h - 140), Vector2(200, 88)), "VOLTAR", "back", Color(1, 1, 1, 0.85), 24)
 	var play_label := "JOGAR"
 	if _net_live() and net.connected:

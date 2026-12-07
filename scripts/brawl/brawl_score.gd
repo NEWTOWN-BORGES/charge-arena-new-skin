@@ -64,7 +64,12 @@ func _draw() -> void:
 	var font: Font = UiKit.strong_font()
 	var place: int = order.find(player) + 1
 	_center(Vector2(s.x * 0.5, 86 * k), "VENCESTE!" if place == 1 else "ACABOU O TEMPO", int(46 * k), Color(1, 1, 1, a), title)
-	_center(Vector2(s.x * 0.5, 120 * k), "Ficaste em %dº lugar com %d abates" % [place, int(kills.get(player, 0))], int(18 * k), Color(UiKit.SUN, a), font)
+	# No MODO ESPECTADOR não há "tu": diz quem ganhou.
+	var line: String = "Ficaste em %dº lugar com %d abates" % [place, int(kills.get(player, 0))]
+	if player == null and not order.is_empty():
+		var top = order[0]
+		line = "MODO ESPECTADOR · ganhou %s com %d abates" % [String(Skins.CATALOG[int(top.skin)].name), int(kills.get(top, 0))]
+	_center(Vector2(s.x * 0.5, 120 * k), line, int(18 * k), Color(UiKit.SUN, a), font)
 	# O pódio: o 2.º à esquerda, o 1.º ao meio (mais alto), o 3.º à direita.
 	var slots := [[1, -260.0, 150.0], [0, 0.0, 210.0], [2, 260.0, 110.0]]
 	for sl in slots:
