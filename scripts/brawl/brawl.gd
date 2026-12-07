@@ -13,6 +13,7 @@ const BrawlBot = preload("res://scripts/brawl/brawl_bot.gd")
 const BrawlControls = preload("res://scripts/brawl/brawl_controls.gd")
 const BrawlScore = preload("res://scripts/brawl/brawl_score.gd")
 const BrawlCamera = preload("res://scripts/brawl/brawl_camera.gd")
+const BrawlMonsters = preload("res://scripts/brawl/brawl_monsters.gd")
 
 const ROBOTS := 10
 const BRAWL_TIME := 300.0
@@ -28,6 +29,8 @@ var _shots: Dictionary = {}         # robô -> [tiros, segundos à vista]
 var pad                             # os dois joysticks (BrawlControls)
 var board                           # o pódio (BrawlScore)
 var top_cam                         # a câmara de cima (BrawlCamera)
+var mobs                            # os monstros dos covis e os barões (BrawlMonsters)
+var monsters: Array = []            # (o combate junta-os aos alvos: explosões e abilidades)
 
 func _ready() -> void:
 	_quit_on_back = get_tree().quit_on_go_back
@@ -65,11 +68,18 @@ func _start(skin: int, picks: Array) -> void:
 		add_child(loading)
 	_build()
 
+## As ultimates que só servem com castelos (roubar tijolos, florir e blindar o castelo) trocam
+## aqui por outras do jogo que servem em campo aberto.
+const FIELD_ULTIMATES := {"plunder": "thunder", "bloom": "meteors", "plating": "surge"}
+
+static func field_ultimate(id: String) -> String:
+	return String(FIELD_ULTIMATES.get(id, id))
+
 ## Tu e 9 bots, cada um na sua equipa (0 a 9), com 10 personagens diferentes.
 func _make_lineup(skin: int, picks: Array, _taken: Array = []) -> Array:
 	var start: Array = picks if picks.size() == 2 else SiegePowers.STARTER.duplicate()
 	var out: Array = [{"team": 0, "skin": skin, "who": "TU", "local": true, "slot": 0,
-		"abilities": start, "ultimate": SiegePowers.ultimate_for_skin(skin)}]
+		"abilities": start, "ultimate": field_ultimate(SiegePowers.ultimate_for_skin(skin))}]
 	var used: Array = [SiegePowers.character_of(skin)]
 	var pool: Array = range(Skins.CATALOG.size())
 	pool.shuffle()
@@ -83,7 +93,7 @@ func _make_lineup(skin: int, picks: Array, _taken: Array = []) -> Array:
 			wants = SiegePowers.STARTER.duplicate() + wants
 		out.append({"team": t, "skin": bot_skin, "who": "BOT", "local": false, "slot": t,
 			"abilities": wants.slice(0, 2), "wants": wants.slice(2), "route": t % 3,
-			"ultimate": SiegePowers.ultimate_for_skin(bot_skin)})
+			"ultimate": field_ultimate(SiegePowers.ultimate_for_skin(bot_skin))})
 	return out
 
 func _build() -> void:
@@ -160,6 +170,11 @@ func _build() -> void:
 	if not nav.done:
 		await _step(0.85)
 		await nav.baked
+	# Os robôs de lata nos covis e os barões nos fossos (depois da navmesh: andam por ela).
+	mobs = BrawlMonsters.new()
+	add_child(mobs)
+	mobs.setup(self, BrawlMap.layout())
+	monsters = mobs.list
 	var steps := SiegeSteps.new()
 	steps.name = "Passos"
 	add_child(steps)
@@ -194,6 +209,7 @@ func _spawn_robot(e: Dictionary):
 		if not r.kit.owned.has(id):
 			r.kit.owned.append(id)
 	r.kit.slots = Array(e.abilities).duplicate()
+	r.kit.ultimate = String(e.ultimate)
 	r.kit.gear_effects = gear
 	r.weapon = SiegeWeapon.new()
 	r.weapon.setup(r, combat)
@@ -212,7 +228,8 @@ func _spawn_robot(e: Dictionary):
 		fx.hit_sparks(chest + (from - chest).normalized() * 0.35, color))
 	r.died.connect(func(pos: Vector3, _from: Vector3) -> void:
 		var killer = r.killer
-		if killer != null and is_instance_valid(killer) and killer != r and winner < 0:
+		# (quem destrói pode ser um monstro: esse abate não conta para ninguém)
+		if killer != null and is_instance_valid(killer) and killer != r and robots.has(killer) and winner < 0:
 			kills[killer] = int(kills.get(killer, 0)) + 1
 			if killer.alive:
 				killer.emote(8, 1.8)
@@ -291,6 +308,10 @@ func _process(dt: float) -> void:
 	_adapt_resolution(dt)
 	if player != null:
 		_update_bushes(dt)
+		# O DRAGÃO DE FERRO: quem o derrotou regenera.
+		for r in robots:
+			if is_instance_valid(r) and bool(r.alive) and r.kit != null and float(r.kit.buff("dragon")) > 0.0:
+				r.heal(6.0 * dt)
 	if player != null and loading == null and winner < 0:
 		time_left = maxf(time_left - dt, 0.0)
 		if time_left <= 0.0:

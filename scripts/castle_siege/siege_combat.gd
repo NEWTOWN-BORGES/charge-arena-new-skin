@@ -83,6 +83,11 @@ func enemy_robots(team: int) -> Array:
 	for r in robots:
 		if is_instance_valid(r) and int(r.team) != team and bool(r.alive):
 			out.append(r)
+	# O MATA-MATA: os monstros dos covis e os barões também levam (explosões, abilidades).
+	if view != null and view.get("monsters") != null:
+		for m in view.monsters:
+			if is_instance_valid(m) and bool(m.alive) and int(m.team) != team:
+				out.append(m)
 	return out
 
 # ---------------------------------------------------------------- raios

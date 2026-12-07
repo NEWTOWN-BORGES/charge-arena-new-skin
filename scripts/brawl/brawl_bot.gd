@@ -19,10 +19,21 @@ func _decide() -> void:
 	if foe != null:
 		target = foe
 		_lost = 0.0
+	elif target != null and is_instance_valid(target) and target.get("kit") == null:
+		# Um monstro: fica com ele enquanto estiver vivo e por perto.
+		if not bool(target.alive) or target.global_position.distance_to(player.global_position) > 34.0:
+			target = null
+		else:
+			_lost = 0.0
 	elif target != null:
 		_lost += THINK
 		if _lost > 1.4 or not is_instance_valid(target) or not bool(target.alive):
 			target = null
+	# Sem inimigos à vista: farma os covis (com vida) e, forte, disputa os barões.
+	if target == null and view.get("mobs") != null and float(player.health) > float(player.max_health()) * 0.5:
+		var strong: bool = float(player.health) > float(player.max_health()) * 0.75
+		target = view.mobs.nearest(player.global_position, 34.0 if strong else 24.0, strong)
+		_lost = 0.0
 	objective = ADVANCE
 	state = FIGHT if target != null else ADVANCE
 	_fleeing = target != null and float(player.health) < float(player.max_health()) * 0.3 and float(target.health) > float(player.health) * 1.2

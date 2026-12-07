@@ -15,6 +15,8 @@ const BATIDA_KIT = preload("res://art/robots/batida13.glb")
 const ROSCA_KIT = preload("res://art/robots/rosca13.glb")
 # OFICINA brick styles for the player's wall (tools/blender/brick_styles.py).
 const BRICK_STYLES_KIT = preload("res://art/robots/bricks13.glb")
+# The MATA-MATA's scrap monsters and barons (tools/blender/scrap_monsters.py).
+const MONSTER_KIT = preload("res://art/robots/monstros.glb")
 const COSMETICS = preload("res://scripts/progression/cosmetics.gd")
 const ROSTER = preload("res://art/robots/roster.json")
 # Where each leg bends: the knee height in leg space (tools/blender/robot_kit.py writes it).
@@ -206,7 +208,7 @@ static func colors(skin: int, team: Color, tint: bool = false, override: Diction
 static func part(name: String) -> Array:
 	# [mesh, role] pairs of one kit part, read once from the imported scene.
 	if _parts.is_empty():
-		for library in [KIT, HEROIC_KIT, ECLIPSE_KIT, BATIDA_KIT, ROSCA_KIT, BRICK_STYLES_KIT]:
+		for library in [KIT, HEROIC_KIT, ECLIPSE_KIT, BATIDA_KIT, ROSCA_KIT, BRICK_STYLES_KIT, MONSTER_KIT]:
 			var scene: Node = library.instantiate()
 			for root in scene.get_children():
 				var items: Array = []

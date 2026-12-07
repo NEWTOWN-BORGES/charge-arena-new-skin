@@ -1,0 +1,117 @@
+extends Node
+## Os monstros do MATA-MATA (brawl_monster.gd), postos pelo mapa:
+## - os covis da jungle: o chefe do covil (maior, vale mais) e dois monstrinhos do mesmo tipo,
+##   que patrulham o covil;
+## - a ENGRENAGEM sozinha, que rola pelo rio de um fosso ao outro;
+## - os barões, cada um no seu fosso. Aparecem a meio da partida, com aviso; destruídos,
+##   voltam passados 2 minutos e meio.
+##
+## A recompensa vai para quem dá o último golpe:
+## - de qualquer monstro: moedas e carga da ultimate;
+## - TITÃ DE SUCATA: +30% de dano durante 60 s;
+## - DRAGÃO DE FERRO: a vida toda, regeneração e couraça (menos dano) durante 45 s;
+## - ARAUTO DA FORJA: +20% de velocidade durante 45 s e a ultimate cheia.
+
+const Monster = preload("res://scripts/brawl/brawl_monster.gd")
+const SiegePowers = preload("res://scripts/castle_siege/siege_powers.gd")
+
+## Quando cada barão aparece (segundos de partida).
+const BOSS_AT := {"arauto": 45.0, "dragao": 80.0, "tita": 115.0}
+const BUFFS := {"tita": ["titan", 60.0], "dragao": ["dragon", 45.0], "arauto": ["herald", 45.0]}
+const WHERE := {"tita": "NO FOSSO DO NOROESTE", "arauto": "NO CENTRO", "dragao": "NO FOSSO DO SUDESTE"}
+
+var game
+var list: Array = []
+var bosses: Dictionary = {}          # id -> monstro
+var _clock := 0.0
+
+func setup(p_game, layout: Dictionary) -> void:
+	game = p_game
+	name = "Monstros"
+	for camp in layout.get("camps", []):
+		var kind: String = camp.id
+		var at := Vector3(float(camp.at[0]), 0.1, float(camp.at[1]))
+		if kind == "engrenagem":
+			# A do rio: rola pela margem, de um fosso ao outro.
+			var route: Array = []
+			for o in layout.get("objectives", []):
+				if String(o.id) != "dragao":
+					route.append(Vector3(float(o.at[0]) + 7.0, 0.0, float(o.at[1]) + 7.0) if String(o.id) == "tita" else Vector3(float(o.at[0]) - 7.0, 0.0, float(o.at[1]) - 7.0))
+			route.insert(1, at)
+			var roller = _add(kind, at, route, 1.15)
+			roller.leash = 16.0
+			continue
+		var ring: Array = []
+		for p in camp.get("patrol", []):
+			ring.append(Vector3(float(p[0]), 0.0, float(p[1])))
+		_add(kind, at, ring, 1.3)
+		for k in 2:
+			var a: float = TAU * k / 2.0 + 0.7
+			var off := Vector3(cos(a), 0, sin(a)) * 1.8
+			var mine: Array = ring.duplicate()
+			mine.reverse()
+			_add(kind, at + off, mine, 0.9)
+	for o in layout.get("objectives", []):
+		var m = _add(String(o.id), Vector3(float(o.at[0]), 0.1, float(o.at[1])), [], 1.0)
+		m.leash = float(o.radius) + 2.0
+		bosses[String(o.id)] = m
+
+func _add(kind: String, at: Vector3, patrol: Array, size: float):
+	var m = Monster.new()
+	m.setup(game, kind, at, patrol, size)
+	add_child(m)
+	m.died.connect(_on_died)
+	list.append(m)
+	return m
+
+func _process(dt: float) -> void:
+	if game == null or game.winner >= 0:
+		return
+	_clock += dt
+	for id in bosses:
+		var m = bosses[id]
+		if m.state == Monster.WAIT and _clock >= float(BOSS_AT.get(id, 60.0)):
+			m.appear()
+			_announce("%s APARECEU %s!" % [m.display_name, WHERE.get(id, "")])
+
+## Para os bots: o monstro vivo mais perto (os barões só se `bosses_too`).
+func nearest(from: Vector3, reach: float, bosses_too: bool):
+	var best = null
+	var best_d: float = reach
+	for m in list:
+		if not bool(m.alive) or (m.boss and not bosses_too):
+			continue
+		var d: float = from.distance_to(m.global_position)
+		if d < best_d:
+			best_d = d
+			best = m
+	return best
+
+func _on_died(m, killer) -> void:
+	if game.pad != null:
+		game.pad.kill_feed(killer, m)
+	if killer == null or not is_instance_valid(killer) or not game.robots.has(killer) or killer.kit == null:
+		return
+	var kit = killer.kit
+	var coins: int = roundi(float(m.info.coins) * float(m.reward_k) * float(kit.coin_mult()))
+	kit.earn(coins)
+	kit.charge_ultimate(float(m.info.ult) * float(m.reward_k))
+	if game.combat != null:
+		game.combat.show_coins(killer, m.global_position + Vector3(0, 1.5, 0), coins)
+	if not m.boss:
+		return
+	var buff: Array = BUFFS[m.kind]
+	kit.set_buff(String(buff[0]), float(buff[1]))
+	match String(m.kind):
+		"dragao":
+			killer.heal(float(killer.max_health()))
+		"arauto":
+			kit.charge_ultimate(SiegePowers.ULTIMATE_FULL)
+	var who: String = "TU" if killer == game.player else game.pad._name_of(killer)
+	_announce("%s DERROTOU O %s!" % [who, m.display_name])
+	if game.audio != null:
+		game.audio.play("k:jingles_HIT12", -4.0)
+
+func _announce(text: String) -> void:
+	if game.pad != null:
+		game.pad.toast(text)

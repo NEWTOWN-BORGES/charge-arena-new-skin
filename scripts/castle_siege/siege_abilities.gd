@@ -548,7 +548,7 @@ func _wave(c, at: Vector3, k: int) -> void:
 			_later(WAVE_TIME * (1.0 - d / reach), func() -> void:
 				if is_instance_valid(r) and (view.get("overload") == null or at.distance_to(r.global_position) <= reach):
 					_wave_hit(c, r, at))
-	if k == 2 and view.get("overload") == null:
+	if k == 2 and view.get("overload") == null and combat.enemy_castle(int(c.team)) != null:
 		var front: Vector3 = combat.enemy_castle(int(c.team)).front_point()
 		var d_front: float = Vector2(front.x - at.x, front.z - at.z).length()
 		_later(WAVE_TIME * (1.0 - clampf(d_front / WAVE_REACH, 0.0, 1.0)), func() -> void: _facade_burst(c))
@@ -588,7 +588,9 @@ func _sentries(c, t: Dictionary) -> void:
 	if not t.has("sentry_id"):
 		_sentry_serial += 3
 	var zone: Vector3 = t.sentry_zone if t.has("sentry_zone") else sentry_zone(c)
-	var out: Vector3 = combat.enemy_castle(int(c.team)).front
+	var enemy_castle = combat.enemy_castle(int(c.team))
+	# (sem castelos — o MATA-MATA —, a frente é para quem as lança)
+	var out: Vector3 = enemy_castle.front if enemy_castle != null else -Vector3(c.forward().x, 0.0, c.forward().z).normalized()
 	var across := Vector3(-out.z, 0.0, out.x)
 	var spots: Array = [zone + across * 2.6, zone + out * 1.4, zone - across * 2.6]
 	for k in 3:
@@ -603,6 +605,9 @@ func _sentries(c, t: Dictionary) -> void:
 ## vê o castelo. Escolhida ao acaso entre as que servem.
 func sentry_zone(c) -> Vector3:
 	var enemy = combat.enemy_castle(int(c.team))
+	if enemy == null:
+		# Sem castelos (o MATA-MATA): uns passos à frente de quem as lança.
+		return c.global_position + Vector3(c.forward().x, 0.0, c.forward().z).normalized() * 5.0
 	var front: Vector3 = enemy.front_point()
 	var out: Vector3 = enemy.front
 	var spots: Array = []
@@ -637,7 +642,9 @@ func _place_sentry(c, spot: Vector3, id: int = -1) -> void:
 	node.global_position = spot
 	node.scale = Vector3.ONE * 1.2
 	var drum: Node3D = node.get_node("Drum")
-	var to: Vector3 = combat.enemy_castle(int(c.team)).front_point() - spot
+	var enemy_castle = combat.enemy_castle(int(c.team))
+	# (sem castelos — o MATA-MATA —, a torre olha para onde quem a lançou olhava)
+	var to: Vector3 = (enemy_castle.front_point() - spot) if enemy_castle != null else Vector3(c.forward().x, 0.0, c.forward().z)
 	drum.rotation.y = atan2(to.x, to.z)
 	gfx.at_height(spot.y, func() -> void: gfx.spawn_flash(_flat(spot), Config.team_color(int(c.team))))
 	audio.play_at("sentry", spot, -2.0)
@@ -750,6 +757,8 @@ func _sentry_target(s: Dictionary, muzzle: Vector3):
 				return p
 			for tries in 8:
 				var f = combat.enemy_castle(int(s.team))
+				if f == null:
+					break   # (sem castelos — o MATA-MATA — só há robôs para atirar)
 				var j: int = _rng.randi_range(0, f.count() - 1)
 				if f.is_alive(j) and f.positions[j].distance_to(muzzle) < SENTRY_RANGE:
 					var look: Dictionary = combat.trace(s.caster, muzzle, (f.positions[j] - muzzle).normalized(), SENTRY_RANGE)

@@ -265,7 +265,8 @@ func count(id: String) -> int:
 	return cards.count(id)
 
 func damage_mult() -> float:
-	return 1.0 + 0.2 * count("dano")
+	# (no MATA-MATA, o TITÃ DE SUCATA dá +30% de dano a quem o derrota)
+	return (1.0 + 0.2 * count("dano")) * (1.3 if buff("titan") > 0.0 else 1.0)
 
 func rate_mult() -> float:
 	return 1.0 + 0.2 * count("cadencia")
@@ -274,7 +275,7 @@ func spread_mult() -> float:
 	return pow(0.6, count("mira"))
 
 func speed_mult() -> float:
-	return (1.0 + 0.12 * count("veloz")) * (1.15 if buff("surge_team_speed") > 0.0 else 1.0)
+	return (1.0 + 0.12 * count("veloz")) * (1.15 if buff("surge_team_speed") > 0.0 else 1.0) * (1.2 if buff("herald") > 0.0 else 1.0)
 
 func max_health() -> float:
 	return Config.MAX_HEALTH + 30.0 * count("vida")
@@ -289,7 +290,8 @@ func ult_mult() -> float:
 	return 1.0 + 0.4 * count("ultimate")
 
 func armor_mult() -> float:
-	return pow(0.85, count("couraca"))
+	# (no MATA-MATA, o DRAGÃO DE FERRO dá uma couraça a quem o derrota)
+	return pow(0.85, count("couraca")) * (0.75 if buff("dragon") > 0.0 else 1.0)
 
 func gear_max() -> int:
 	return int(SiegeArsenal.gear(gear).get("charges", 2)) + count("granadeiro")

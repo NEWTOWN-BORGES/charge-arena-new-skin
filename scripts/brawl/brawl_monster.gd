@@ -1,0 +1,520 @@
+extends CharacterBody3D
+## Um monstro do MATA-MATA:
+## - os robôs de lata dos covis: LATA, MOLA, PARAFUSO, PISTÃO e ENGRENAGEM;
+## - os barões dos fossos: TITÃ DE SUCATA, DRAGÃO DE FERRO e ARAUTO DA FORJA.
+##
+## São feitos como os robôs: a biblioteca art/robots/monstros.glb, pintada pelo Robots e com o
+## contorno; aqui são animados peça a peça.
+##
+## Como na jungle:
+## - quieto, ou a patrulhar o covil;
+## - quando lhe acertam, persegue quem lhe bateu até ao fim da trela;
+## - se o alvo foge para longe (ou morre, ou se esconde num arbusto), volta ao covil e regenera
+##   (enquanto volta não leva dano);
+## - destruído, renasce mais tarde no covil.
+## Quem dá o último golpe fica com a recompensa (brawl_monsters.gd).
+##
+## Os tiros acertam-lhe como num robô (tem `take_damage`); as explosões e as abilidades também
+## (siege_combat.enemy_robots junta os monstros).
+
+const Robots = preload("res://scripts/presentation/robots.gd")
+const Config = preload("res://scripts/castle_siege/siege_config.gd")
+
+signal died(monster, killer)
+
+const NEUTRAL := 99
+const KINDS := {
+	"lata": {"name": "LATA", "hp": 150.0, "speed": 3.4, "reach": 1.9, "damage": 8.0, "every": 1.1, "coins": 45, "ult": 5.0, "radius": 0.42, "height": 1.2, "respawn": 45.0, "color": "9dff5a"},
+	"mola": {"name": "MOLA", "hp": 130.0, "speed": 4.2, "reach": 2.1, "damage": 7.0, "every": 0.9, "coins": 45, "ult": 5.0, "radius": 0.38, "height": 1.4, "respawn": 45.0, "color": "4fe3ff"},
+	"parafuso": {"name": "PARAFUSO", "hp": 140.0, "speed": 3.8, "reach": 1.9, "damage": 9.0, "every": 1.2, "coins": 45, "ult": 5.0, "radius": 0.42, "height": 1.1, "respawn": 45.0, "color": "ff6b7d"},
+	"pistao": {"name": "PISTÃO", "hp": 190.0, "speed": 3.0, "reach": 2.3, "damage": 11.0, "every": 1.4, "coins": 55, "ult": 6.0, "radius": 0.7, "height": 1.2, "respawn": 45.0, "color": "9dff5a"},
+	"engrenagem": {"name": "ENGRENAGEM", "hp": 240.0, "speed": 4.0, "reach": 2.1, "damage": 6.0, "every": 1.2, "coins": 90, "ult": 12.0, "radius": 0.62, "height": 1.4, "respawn": 60.0, "color": "ffd23f"},
+	"tita": {"name": "TITÃ DE SUCATA", "boss": true, "hp": 1800.0, "speed": 2.4, "reach": 4.6, "damage": 26.0, "every": 3.2, "coins": 400, "ult": 40.0, "radius": 1.3, "height": 4.4, "respawn": 150.0, "color": "ff3b4e"},
+	"dragao": {"name": "DRAGÃO DE FERRO", "boss": true, "hp": 1600.0, "speed": 2.8, "reach": 8.0, "damage": 6.0, "every": 3.8, "coins": 320, "ult": 30.0, "radius": 1.25, "height": 3.0, "respawn": 150.0, "color": "4fe3ff"},
+	"arauto": {"name": "ARAUTO DA FORJA", "boss": true, "hp": 1400.0, "speed": 3.2, "reach": 10.0, "damage": 28.0, "every": 4.6, "coins": 320, "ult": 100.0, "radius": 1.35, "height": 2.8, "respawn": 150.0, "color": "ffb020"},
+}
+## As cores de cada um (papéis do kit dos robôs).
+const PAINT := {
+	"lata": {"shell": "c9ced6", "label": "d8463c", "metal": "9aa3ad", "dark": "36404f", "trim": "e07a3a", "glow": "9dff5a", "rubber": "15171c"},
+	"mola": {"shell": "e8c33a", "trim": "3f88c5", "metal": "b9c2cc", "dark": "36404f", "glow": "4fe3ff", "rubber": "15171c", "label": "3f88c5"},
+	"parafuso": {"shell": "8fa0b0", "trim": "ffb020", "metal": "c9ced6", "dark": "36404f", "glow": "ff6b7d"},
+	"pistao": {"shell": "c0392b", "trim": "f2c230", "metal": "b9c2cc", "dark": "36404f", "glow": "9dff5a", "rubber": "15171c"},
+	"engrenagem": {"shell": "d4a24a", "trim": "7d4a2b", "metal": "b9c2cc", "dark": "36404f", "glow": "ffd23f"},
+	"tita": {"shell": "7d3a2e", "label": "3f88c5", "team": "e8c33a", "trim": "ff7a3c", "metal": "9aa3ad", "dark": "2b2f38", "glow": "ff3b4e", "rubber": "15171c"},
+	"dragao": {"shell": "4c5a6a", "trim": "2fc4a5", "metal": "b9c2cc", "dark": "1f2630", "glow": "4fe3ff"},
+	"arauto": {"shell": "b07a3c", "trim": "6b3f1d", "metal": "c9ced6", "dark": "2b2f38", "glow": "ffb020"},
+}
+## As peças de cada um: [nome no jogo, peça do kit, pivô, escala].
+const RIGS := {
+	"lata": [["body", "mob_lata_body", Vector3.ZERO, Vector3.ONE], ["leg_l", "mob_lata_leg", Vector3(-0.14, 0.38, 0), Vector3.ONE], ["leg_r", "mob_lata_leg", Vector3(0.14, 0.38, 0), Vector3.ONE]],
+	"mola": [["spring", "mob_mola_spring", Vector3.ZERO, Vector3.ONE], ["body", "mob_mola_body", Vector3(0, 0.55, 0), Vector3.ONE]],
+	"parafuso": [["body", "mob_parafuso_body", Vector3.ZERO, Vector3.ONE]],
+	"pistao": [["body", "mob_pistao_body", Vector3.ZERO, Vector3.ONE], ["rod", "mob_pistao_rod", Vector3(0, 0.86, 0), Vector3.ONE]],
+	"engrenagem": [["wheel", "mob_engrenagem_roda", Vector3(0, 0.68, 0), Vector3.ONE], ["body", "mob_engrenagem_body", Vector3(0, 0.68, 0), Vector3.ONE]],
+	"tita": [["body", "boss_tita_torso", Vector3(0, 1.62, 0), Vector3.ONE], ["leg_l", "boss_tita_leg", Vector3(-0.5, 1.62, 0), Vector3.ONE],
+		["leg_r", "boss_tita_leg", Vector3(0.5, 1.62, 0), Vector3.ONE], ["arm_l", "boss_tita_arm", Vector3(-1.3, 3.5, 0), Vector3.ONE],
+		["arm_r", "boss_tita_arm", Vector3(1.3, 3.5, 0), Vector3.ONE]],
+	"dragao": [["body", "boss_dragao_body", Vector3(0, 1.4, 0), Vector3.ONE], ["head", "boss_dragao_head", Vector3(0, 1.7, -1.35), Vector3.ONE],
+		["wing_r", "boss_dragao_wing", Vector3(0.7, 2.0, -0.4), Vector3.ONE], ["wing_l", "boss_dragao_wing", Vector3(-0.7, 2.0, -0.4), Vector3(-1, 1, 1)],
+		["tail", "boss_dragao_tail", Vector3(0, 1.5, 1.5), Vector3.ONE]],
+	"arauto": [["body", "boss_arauto_body", Vector3.ZERO, Vector3.ONE]],
+}
+
+enum {WAIT, IDLE, CHASE, RETURN, DEAD}
+
+var game                            # a partida (brawl.gd)
+var kind := "lata"
+var info: Dictionary = {}
+var boss := false
+var display_name := ""
+var team := NEUTRAL
+var alive := false
+var state := WAIT
+var health := 100.0
+var hp_max := 100.0
+var size_k := 1.0                   # o chefe do covil é maior (e vale mais)
+var reward_k := 1.0
+var home := Vector3.ZERO
+var leash := 9.0
+var patrol: Array = []
+var target = null
+var respawn_left := 0.0
+var skin := -1                      # (não é um robô do elenco)
+# O que o código dos robôs lê de um alvo (um monstro não se agacha nem desliza, não é da rede).
+var crouching := false
+var sliding := false
+var is_local := false
+var remote := false
+var stunned := 0.0
+var bubble_t := 0.0
+var shield := 0.0
+var pieces: Dictionary = {}
+var _patrol_i := 0
+var _clock := 0.0
+var _attack_t := 1.0
+var _windup := 0.0
+var _breath := 0.0
+var _breath_tick := 0.0
+var _charge_left := 0.0
+var _charge_dir := Vector3.FORWARD
+var _charge_hit: Dictionary = {}
+var _stun := 0.0
+var _push := Vector3.ZERO
+var _path := PackedVector3Array()
+var _path_t := 0.0
+var _hidden_t := 0.0
+var _tele: MeshInstance3D           # o aviso no chão (anel, cone ou linha) antes de um golpe grande
+var _shape: CollisionShape3D
+
+func setup(p_game, p_kind: String, at: Vector3, p_patrol: Array = [], p_size: float = 1.0) -> void:
+	game = p_game
+	kind = p_kind
+	info = KINDS[kind]
+	boss = bool(info.get("boss", false))
+	display_name = String(info.name)
+	size_k = p_size
+	reward_k = 1.0 + (p_size - 1.0) * 2.0
+	hp_max = float(info.hp) * (1.0 + (p_size - 1.0) * 2.0)
+	health = hp_max
+	home = at
+	patrol = p_patrol
+	leash = 9.0 if not boss else 13.0
+	name = "Monstro_" + kind
+
+func _ready() -> void:
+	collision_layer = 1
+	collision_mask = 1 | Config.GUARD_BIT
+	_shape = CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = float(info.radius) * size_k
+	cap.height = maxf(float(info.height) * size_k, cap.radius * 2.0 + 0.05)
+	_shape.shape = cap
+	_shape.position = Vector3(0, cap.height * 0.5, 0)
+	add_child(_shape)
+	var model := Node3D.new()
+	model.name = "Modelo"
+	model.scale = Vector3.ONE * size_k
+	add_child(model)
+	var paint := {}
+	for role in PAINT[kind]:
+		paint[role] = Color(String(PAINT[kind][role]))
+	for e in RIGS[kind]:
+		var pivot := Node3D.new()
+		pivot.name = String(e[0])
+		pivot.position = e[2]
+		pivot.scale = e[3]
+		model.add_child(pivot)
+		Robots.prop(game, pivot, "monstro:" + String(e[1]), [String(e[1])], paint.duplicate())
+		pieces[String(e[0])] = pivot
+	_tele = MeshInstance3D.new()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(1.0, 0.2, 0.15, 0.32)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_tele.material_override = mat
+	_tele.visible = false
+	game.add_child(_tele)
+	global_position = home
+	if boss:
+		_hide(true)
+	else:
+		alive = true
+		state = IDLE
+
+func _exit_tree() -> void:
+	if _tele != null and is_instance_valid(_tele):
+		_tele.queue_free()
+
+# ---------------------------------------------------------------- o que o combate lhe pede
+
+func max_health() -> float:
+	return hp_max
+
+func eye() -> Vector3:
+	return global_position + Vector3(0, float(info.height) * size_k * 0.7, 0)
+
+func forward() -> Vector3:
+	return -global_transform.basis.z
+
+func take_damage(amount: float, from: Vector3 = Vector3.INF, attacker = null) -> void:
+	if not alive or state == RETURN or amount <= 0.0:
+		return
+	health = maxf(health - amount, 0.0)
+	if attacker != null and is_instance_valid(attacker) and attacker != self and attacker.get("kit") != null:
+		if target == null or not is_instance_valid(target) or not bool(target.alive):
+			target = attacker
+		state = CHASE
+		_hidden_t = 0.0
+	if health <= 0.0:
+		_die(attacker)
+
+func push(impulse: Vector3) -> void:
+	_push += Vector3(impulse.x, 0.0, impulse.z) * (0.2 if boss else 0.8)
+
+func launch(vel: Vector3, _hold: float = 0.4) -> void:
+	push(vel)
+
+func stun(seconds: float) -> void:
+	_stun = maxf(_stun, seconds * (0.3 if boss else 1.0))
+
+# ---------------------------------------------------------------- nascer e morrer
+
+## O barão aparece (ou o monstrinho renasce) no seu covil.
+func appear() -> void:
+	alive = true
+	state = IDLE
+	health = hp_max
+	target = null
+	global_position = home
+	velocity = Vector3.ZERO
+	_push = Vector3.ZERO
+	_hide(false)
+	if game.fx != null:
+		game.fx.respawn_beam(global_position, Color(String(info.color)))
+
+func _hide(hidden: bool) -> void:
+	visible = not hidden
+	_shape.disabled = hidden
+	if hidden:
+		_tele.visible = false
+
+func _die(killer) -> void:
+	alive = false
+	state = DEAD
+	respawn_left = float(info.respawn)
+	_windup = 0.0
+	_breath = 0.0
+	_charge_left = 0.0
+	var pos: Vector3 = global_position + Vector3(0, float(info.height) * size_k * 0.4, 0)
+	if game.fx != null:
+		game.fx.robot_burst(pos, Color(String(info.color)))
+		game.fx.explosion(pos)
+	if game.audio != null:
+		game.audio.play_at("k:explosionCrunch_%03d" % randi_range(0, 4), pos, 0.0 if boss else -3.0, randf_range(0.85, 1.0) if boss else randf_range(1.1, 1.3))
+	_hide(true)
+	died.emit(self, killer)
+
+# ---------------------------------------------------------------- a cabeça
+
+func _valid(r) -> bool:
+	return r != null and is_instance_valid(r) and bool(r.alive)
+
+func _physics_process(dt: float) -> void:
+	_clock += dt
+	if not alive:
+		if state == DEAD:
+			respawn_left -= dt
+			if respawn_left <= 0.0:
+				appear()
+		return
+	_stun = maxf(_stun - dt, 0.0)
+	_attack_t = maxf(_attack_t - dt, 0.0)
+	var goal: Vector3 = global_position
+	var speed: float = float(info.speed)
+	match state:
+		IDLE:
+			if not patrol.is_empty():
+				goal = patrol[_patrol_i]
+				if Vector2(goal.x - global_position.x, goal.z - global_position.z).length() < 0.9:
+					_patrol_i = (_patrol_i + 1) % patrol.size()
+				speed *= 0.35
+			else:
+				goal = home
+				speed *= 0.5
+		CHASE:
+			if _valid(target) and game.hidden_from(self, target):
+				_hidden_t += dt
+			else:
+				_hidden_t = 0.0
+			if not _valid(target) or home.distance_to(target.global_position) > leash or _hidden_t > 1.2:
+				target = null
+				state = RETURN
+			else:
+				goal = target.global_position
+				_attack(dt)
+		RETURN:
+			goal = home
+			speed *= 1.6
+			health = minf(hp_max, health + hp_max * 0.3 * dt)
+			if Vector2(home.x - global_position.x, home.z - global_position.z).length() < 1.0:
+				state = IDLE
+				health = hp_max
+	_update_strikes(dt)
+	if _stun > 0.0 or _windup > 0.0 or _breath > 0.0:
+		speed = 0.0
+	if _charge_left > 0.0:
+		_charge(dt)
+	else:
+		_move(goal, speed, dt)
+	_animate(dt)
+
+func _move(goal: Vector3, speed: float, dt: float) -> void:
+	var to: Vector3 = goal - global_position
+	to.y = 0.0
+	var stop: float = (float(info.reach) * 0.7) if state == CHASE else 0.3
+	var dir := Vector3.ZERO
+	if speed > 0.0 and to.length() > stop:
+		var next: Vector3 = goal
+		_path_t -= dt
+		if to.length() > 2.5 and game.nav != null:
+			if _path_t <= 0.0 or _path.is_empty():
+				_path = game.nav.path(global_position, goal)
+				_path_t = 0.6
+			while _path.size() > 1 and Vector2(_path[0].x - global_position.x, _path[0].z - global_position.z).length() < 0.7:
+				_path.remove_at(0)
+			if not _path.is_empty():
+				next = _path[0]
+		dir = next - global_position
+		dir.y = 0.0
+		dir = dir.normalized()
+	var face: Vector3 = dir
+	if state == CHASE and _valid(target):
+		face = target.global_position - global_position
+		face.y = 0.0
+	if face.length() > 0.05:
+		rotation.y = lerp_angle(rotation.y, atan2(-face.x, -face.z), minf(dt * 6.0, 1.0))
+	velocity.x = dir.x * speed + _push.x
+	velocity.z = dir.z * speed + _push.z
+	velocity.y = velocity.y - 18.0 * dt if not is_on_floor() else -0.5
+	_push = _push.lerp(Vector3.ZERO, minf(dt * 5.0, 1.0))
+	move_and_slide()
+
+# ---------------------------------------------------------------- os golpes
+
+func _attack(_dt: float) -> void:
+	if _attack_t > 0.0 or _windup > 0.0 or _breath > 0.0 or _charge_left > 0.0 or _stun > 0.0:
+		return
+	var to: Vector3 = target.global_position - global_position
+	to.y = 0.0
+	if to.length() > float(info.reach):
+		return
+	match kind:
+		"tita":
+			_windup = 0.8
+			_show_ring(float(info.reach))
+		"dragao":
+			_windup = 0.55
+			_show_cone(float(info.reach))
+		"arauto":
+			_windup = 0.7
+			_charge_dir = to.normalized()
+			_show_line(_charge_dir, float(info.reach))
+		_:
+			_bite()
+
+func _bite() -> void:
+	_attack_t = float(info.every)
+	var amount: float = float(info.damage) * (1.0 + (size_k - 1.0))
+	target.take_damage(amount, global_position + Vector3(0, 0.8, 0), self)
+	if game.fx != null:
+		game.fx.hit_sparks(target.global_position + Vector3(0, 1.0, 0), Color(String(info.color)))
+	if pieces.has("body"):
+		var body: Node3D = pieces.body
+		body.scale = Vector3.ONE * 1.12
+
+func _update_strikes(dt: float) -> void:
+	if _windup > 0.0:
+		_windup -= dt
+		if _windup <= 0.0:
+			_tele.visible = false
+			match kind:
+				"tita":
+					_slam()
+				"dragao":
+					_breath = 1.3
+					_breath_tick = 0.0
+				"arauto":
+					_charge_left = 0.65
+					_charge_hit.clear()
+	if _breath > 0.0:
+		_breath -= dt
+		_breath_tick -= dt
+		if _breath_tick <= 0.0:
+			_breath_tick = 0.18
+			_breathe()
+		if _breath <= 0.0:
+			_attack_t = float(info.every)
+
+func _robots_near(center: Vector3, radius: float) -> Array:
+	var out: Array = []
+	for r in game.robots:
+		if _valid(r):
+			var rel: Vector3 = r.global_position - center
+			if Vector2(rel.x, rel.z).length() <= radius:
+				out.append(r)
+	return out
+
+## O TITÃ: os punhos no chão — tudo o que está à volta leva e é atirado para longe.
+func _slam() -> void:
+	_attack_t = float(info.every)
+	var at: Vector3 = global_position
+	for r in _robots_near(at, float(info.reach)):
+		var away: Vector3 = r.global_position - at
+		away.y = 0.0
+		r.take_damage(float(info.damage), at + Vector3(0, 0.5, 0), self)
+		if r.has_method("push"):
+			r.push(away.normalized() * 9.0 + Vector3.UP * 4.0)
+	if game.fx != null:
+		game.fx.explosion(at + Vector3(0, 0.3, 0))
+		game.fx.land(at, 1.0)
+	if game.gfx != null:
+		game.gfx.shake_event(0.6, 0.45, 18.0)
+	if game.audio != null:
+		game.audio.play_at("k:explosionCrunch_00%d" % randi_range(0, 4), at, 2.0, 0.7)
+
+## O DRAGÃO: um sopro de fogo num cone à frente (vários golpes pequenos).
+func _breathe() -> void:
+	var at: Vector3 = global_position + Vector3(0, 1.4, 0)
+	var fwd: Vector3 = forward()
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	for r in _robots_near(global_position, float(info.reach)):
+		var to: Vector3 = r.global_position - global_position
+		to.y = 0.0
+		if to.length() < 0.5 or fwd.angle_to(to.normalized()) < deg_to_rad(32.0):
+			r.take_damage(float(info.damage), at, self)
+	if game.fx != null:
+		for k in 3:
+			var d: float = randf_range(2.0, float(info.reach))
+			var side: Vector3 = fwd.cross(Vector3.UP) * randf_range(-0.45, 0.45) * d
+			game.fx.hit_sparks(global_position + fwd * d + side + Vector3(0, 0.6, 0), Color("ff8a2a"))
+
+## O ARAUTO: a investida em linha reta (quem estiver no caminho leva uma vez e é atirado).
+func _charge(dt: float) -> void:
+	_charge_left -= dt
+	velocity = _charge_dir * 16.0
+	velocity.y = -0.5
+	rotation.y = atan2(-_charge_dir.x, -_charge_dir.z)
+	move_and_slide()
+	for r in _robots_near(global_position, float(info.radius) + 1.0):
+		if _charge_hit.has(r):
+			continue
+		_charge_hit[r] = true
+		r.take_damage(float(info.damage), global_position, self)
+		if r.has_method("push"):
+			r.push(_charge_dir * 10.0 + Vector3.UP * 3.0)
+	if _charge_left <= 0.0:
+		_attack_t = float(info.every)
+		if game.gfx != null:
+			game.gfx.shake_event(0.35, 0.3, 16.0)
+
+# ---------------------------------------------------------------- os avisos no chão
+
+func _show_ring(radius: float) -> void:
+	var m := CylinderMesh.new()
+	m.top_radius = radius
+	m.bottom_radius = radius
+	m.height = 0.04
+	m.radial_segments = 32
+	_tele.mesh = m
+	_tele.global_transform = Transform3D(Basis.IDENTITY, global_position + Vector3(0, 0.06, 0))
+	_tele.visible = true
+
+func _show_cone(length: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half := deg_to_rad(32.0)
+	var steps := 10
+	for k in steps:
+		var a0: float = -half + 2.0 * half * k / steps
+		var a1: float = -half + 2.0 * half * (k + 1) / steps
+		st.add_vertex(Vector3.ZERO)
+		st.add_vertex(Vector3(sin(a0), 0, -cos(a0)) * length)
+		st.add_vertex(Vector3(sin(a1), 0, -cos(a1)) * length)
+	_tele.mesh = st.commit()
+	_tele.global_transform = Transform3D(Basis(Vector3.UP, rotation.y), global_position + Vector3(0, 0.06, 0))
+	_tele.visible = true
+
+func _show_line(dir: Vector3, length: float) -> void:
+	var m := BoxMesh.new()
+	m.size = Vector3(float(info.radius) * 2.0, 0.04, length)
+	_tele.mesh = m
+	_tele.global_transform = Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.z)), global_position + dir * length * 0.5 + Vector3(0, 0.06, 0))
+	_tele.visible = true
+
+# ---------------------------------------------------------------- a animação, peça a peça
+
+func _animate(dt: float) -> void:
+	var t: float = _clock
+	var moving: bool = Vector2(velocity.x, velocity.z).length() > 0.3
+	var gait: float = sin(t * 10.0) if moving else 0.0
+	if pieces.has("body"):
+		var body: Node3D = pieces.body
+		body.scale = body.scale.lerp(Vector3.ONE, minf(dt * 8.0, 1.0))
+	match kind:
+		"lata":
+			pieces.body.position.y = absf(gait) * 0.06
+			pieces.leg_l.rotation.x = gait * 0.6
+			pieces.leg_r.rotation.x = -gait * 0.6
+			pieces.body.rotation.z = gait * 0.06
+		"mola":
+			var hop: float = absf(sin(t * 7.0)) * (0.35 if moving else 0.06)
+			pieces.body.position.y = 0.55 + hop
+			pieces.spring.scale = Vector3(1, 1.0 + hop * 0.9, 1)
+		"parafuso":
+			pieces.body.rotation.y += dt * (10.0 if moving else 1.5)
+			pieces.body.position.y = absf(sin(t * 6.0)) * 0.05
+		"pistao":
+			pieces.rod.position.y = 0.86 + sin(t * 14.0) * 0.08
+			pieces.body.rotation.z = gait * 0.04
+		"engrenagem":
+			pieces.wheel.rotation.x -= Vector2(velocity.x, velocity.z).length() * dt / 0.68
+		"tita":
+			var lift: float = 0.0
+			if _windup > 0.0:
+				lift = -2.4 * (1.0 - _windup / 0.8)
+			pieces.arm_l.rotation.x = lift + gait * 0.35
+			pieces.arm_r.rotation.x = lift - gait * 0.35
+			pieces.leg_l.rotation.x = gait * 0.4
+			pieces.leg_r.rotation.x = -gait * 0.4
+			pieces.body.position.y = 1.62 + absf(gait) * 0.06
+		"dragao":
+			var flap: float = 0.25 + 0.3 * sin(t * (6.0 if moving else 2.5))
+			pieces.wing_r.rotation.z = flap
+			pieces.wing_l.rotation.z = -flap
+			pieces.head.rotation.x = (-0.35 if _breath > 0.0 else 0.0) + sin(t * 2.0) * 0.08
+			pieces.tail.rotation.y = sin(t * 2.3) * 0.35
+		"arauto":
+			pieces.body.position.y = absf(sin(t * 8.0)) * 0.05 if moving else 0.0
+			pieces.body.rotation.x = -0.12 if _windup > 0.0 or _charge_left > 0.0 else 0.0

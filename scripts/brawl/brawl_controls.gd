@@ -175,6 +175,15 @@ func _auto_aim() -> void:
 		if d < best_d:
 			best_d = d
 			best = r
+	if best == null:
+		# Sem inimigos perto: o monstro mais perto.
+		for m in game.monsters:
+			if not is_instance_valid(m) or not bool(m.alive):
+				continue
+			var dm: float = m.global_position.distance_to(player.global_position)
+			if dm < best_d:
+				best_d = dm
+				best = m
 	if best != null:
 		var to: Vector3 = best.global_position - player.global_position
 		to.y = 0.0
@@ -264,6 +273,8 @@ func toast(text: String) -> void:
 func _name_of(r) -> String:
 	if r == player:
 		return "TU"
+	if r != null and r.get("display_name") != null:
+		return String(r.display_name)
 	return String(Skins.CATALOG[int(r.skin)].name) if int(r.skin) >= 0 and int(r.skin) < Skins.CATALOG.size() else "?"
 
 # ---------------------------------------------------------------- desenho
@@ -286,6 +297,15 @@ func _draw() -> void:
 	var order: Array = game.ranking()
 	var place: int = order.find(player) + 1
 	_center(Vector2(s.x * 0.5, 78 * _k), "%d ABATES · %dº LUGAR" % [int(game.kills.get(player, 0)), place], int(15 * _k), UiKit.SUN, font)
+	# Os prémios dos barões que tens agora, com o tempo que falta.
+	if player.kit != null:
+		var parts: Array = []
+		for id in [["titan", "TITÃ +DANO"], ["dragon", "DRAGÃO COURAÇA"], ["herald", "ARAUTO +VELOCIDADE"]]:
+			var left: float = float(player.kit.buff(String(id[0])))
+			if left > 0.0:
+				parts.append("%s %ds" % [id[1], int(ceil(left))])
+		if not parts.is_empty():
+			_center(Vector2(s.x * 0.5, 108 * _k), " · ".join(parts), int(14 * _k), Color("ffd27a"), font)
 	var shop_r := Rect2(Vector2(s.x - 210 * _k, 14 * _k), Vector2(194, 44) * _k)
 	UiKit.flat(Color(0.08, 0.07, 0.03, 0.85), UiKit.SUN, int(14 * _k)).draw(panel.get_canvas_item(), shop_r)
 	_center(shop_r.get_center() + Vector2(0, 6 * _k), "LOJA · %d" % int(player.kit.coins if player.kit != null else 0), int(17 * _k), UiKit.SUN, title)
@@ -360,6 +380,24 @@ func _overheads(s: Vector2, font: Font) -> void:
 		var label: String = "TU" if mine else _name_of(r)
 		_center(p + Vector2(1.5, -4.5) * _k, label, int(13 * _k), Color(0, 0, 0, 0.75), font)
 		_center(p + Vector2(0, -6.0) * _k, label, int(13 * _k), Color.WHITE, font)
+	# Os monstros: a vida a laranja (os barões com o nome por cima).
+	for m in game.monsters:
+		if not is_instance_valid(m) or not bool(m.alive) or not m.visible:
+			continue
+		var top: Vector3 = m.global_position + Vector3(0, float(m.info.height) * float(m.size_k) + 0.5, 0)
+		if cam.is_position_behind(top):
+			continue
+		var q: Vector2 = cam.unproject_position(top)
+		if q.x < -80.0 or q.y < -40.0 or q.x > s.x + 80.0 or q.y > s.y + 40.0:
+			continue
+		var w: float = (150.0 if m.boss else 56.0) * _k
+		var rect := Rect2(q - Vector2(w * 0.5, 0), Vector2(w, (11.0 if m.boss else 8.0) * _k))
+		panel.draw_rect(rect.grow(2.0 * _k), Color(0, 0, 0, 0.6))
+		var frac: float = clampf(float(m.health) / maxf(float(m.hp_max), 1.0), 0.0, 1.0)
+		panel.draw_rect(Rect2(rect.position, Vector2(w * frac, rect.size.y)), Color("ffb020"))
+		if m.boss:
+			_center(q + Vector2(1.5, -5.5) * _k, m.display_name, int(14 * _k), Color(0, 0, 0, 0.75), font)
+			_center(q + Vector2(0, -7.0) * _k, m.display_name, int(14 * _k), Color("ffd27a"), font)
 
 func _stick(c: Vector2, v: Vector2, color: Color) -> void:
 	var r: float = STICK * _k
