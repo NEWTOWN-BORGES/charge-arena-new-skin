@@ -660,13 +660,15 @@ func build_skin_viewer() -> void:
 	environment.environment.ambient_light_color = Color("b0c6c5")
 	preload("res://scripts/presentation/arena_finish.gd").environment(environment.environment, 2)
 	viewer_stage.add_child(environment)
-	# Same key and fill as the arena, plus a cool rim so the back of the model reads.
-	for rig in [[Vector3(-52, -35, 0), Color("ffe9cc"), 1.12], [Vector3(-35, 145, 0), Color("8bc6cf"), 0.42], [Vector3(-18, 180, 0), Color("c9d8ff"), 0.45]]:
+	# The studio of the Blender renders (tools/blender/design_sheet.py, studio()): three big white
+	# lights as strong as they are there - the key from the front, a fill from the other side and a
+	# rim from behind - so the pilots look here as they do in the mockups.
+	for rig in STUDIO_RIG:
 		var light = DirectionalLight3D.new()
-		light.rotation_degrees = rig[0]
-		light.light_color = rig[1]
-		light.light_energy = rig[2]
-		light.set_meta("energy", rig[2])
+		light.transform = Transform3D(Basis(), rig[0]).looking_at(Vector3(0, 1, 0), Vector3.UP)
+		light.light_color = Color.WHITE
+		light.light_energy = rig[1]
+		light.set_meta("energy", rig[1])
 		viewer_stage.add_child(light)
 		viewer_lights.append(light)
 	viewer_environment = environment.environment
@@ -685,6 +687,11 @@ func build_skin_viewer() -> void:
 
 var viewer_lights: Array = []
 var viewer_environment: Environment
+## The Blender studio's area lights (design_sheet.studio: 900, 420 and 700 W, aimed at the chest),
+## as directional lights of the same strength (P / (π² r²): what each one gives a white surface
+## facing it), turned by -145.5° so the render's 3/4 camera lands on the hangar camera. Measured
+## against the renders, the pilots come out as bright as there (SALVO, BIT, SALVO BLINDADO).
+const STUDIO_RIG = [[Vector3(5.433, 5.5, 1.726), 1.73], [Vector3(-2.575, 3.0, 4.197), 1.51], [Vector3(-3.244, 3.5, -3.837), 2.25]]
 
 func frame_viewer(tall: float) -> void:
 	# Pull the camera back until the whole pilot fits, however tall this one is. A crown, a

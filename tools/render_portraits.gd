@@ -21,23 +21,11 @@ func run() -> void:
 	var world = WorldEnvironment.new()
 	world.environment = Environment.new()
 	world.environment.background_mode = Environment.BG_CLEAR_COLOR
-	world.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	# The studio light of the game: neutral fill, AgX like the Blender renders.
-	world.environment.ambient_light_color = Color("c3c9cf")
-	world.environment.ambient_light_energy = 0.9
+	# The studio light of the Blender renders, AgX like them.
 	world.environment.tonemap_mode = Environment.TONE_MAPPER_AGX
 	root.add_child(world)
 	RenderingServer.set_default_clear_color(Color(0, 0, 0, 0))
-	var key = DirectionalLight3D.new()
-	key.rotation_degrees = Vector3(-38, -32, 0)
-	key.light_color = Color("fff3e6")
-	key.light_energy = 1.15
-	root.add_child(key)
-	var fill = DirectionalLight3D.new()
-	fill.rotation_degrees = Vector3(-10, 150, 0)
-	fill.light_energy = 0.35
-	fill.light_color = Color("e4ecf6")
-	root.add_child(fill)
+	blender_studio(root, Vector3(-0.95, 0.42, -3.75), world.environment)
 	var camera = Camera3D.new()
 	camera.fov = 26
 	root.add_child(camera)
@@ -98,3 +86,19 @@ func run() -> void:
 			print("PORTRAIT ", file, " ", image.save_png(file))
 		pilot.free()
 	quit()
+
+## The Blender studio (tools/blender/design_sheet.py, studio()): the key, fill and rim area lights
+## (900, 420 and 700 W, aimed at the chest) as directional lights of the same strength
+## (P / (π² r²)), turned so the renders' 3/4 camera lands on this camera, and its grey world as the
+## ambient light - the pilots come out as in the mockups and in the hangar (game_hud STUDIO_RIG).
+static func blender_studio(parent: Node, camera_dir: Vector3, env: Environment) -> void:
+	var turn := Basis(Vector3.UP, atan2(camera_dir.x, camera_dir.z) - atan2(0.55, -0.8))
+	for spec in [[Vector3(-3.5, 5.5, -4.5), 900.0], [Vector3(4.5, 3.0, -2.0), 420.0], [Vector3(0.5, 3.5, 5.0), 700.0]]:
+		var spot: Vector3 = spec[0]
+		var light := DirectionalLight3D.new()
+		light.transform = Transform3D(Basis(), turn * spot).looking_at(Vector3(0, 1, 0), Vector3.UP)
+		light.light_energy = float(spec[1]) / (PI * PI * (spot - Vector3(0, 1, 0)).length_squared())
+		parent.add_child(light)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.341, 0.3685, 0.396).linear_to_srgb()
+	env.ambient_light_energy = 1.0

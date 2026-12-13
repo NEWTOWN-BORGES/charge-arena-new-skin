@@ -16,10 +16,11 @@ static var studio_sky: Sky
 # normal and roughness maps and the anisotropic filter, which were most of the fill cost.
 static var lean := false
 
-# Heroic grade: saturated team colours and deeper cool shadows.
+# The Blender grade: the colours of the design renders (AgX with "Medium High Contrast"), no extra
+# saturation; a touch of contrast stands in for the "Medium High Contrast" look Godot's AgX lacks.
 const EXPOSURE = 1.12
-const VIVID_SATURATION = 1.26
-const VIVID_CONTRAST = 1.14
+const VIVID_SATURATION = 1.0
+const VIVID_CONTRAST = 1.08
 static var blender_lut: ImageTexture3D
 
 static func blender_colors() -> ImageTexture3D:
@@ -62,7 +63,8 @@ static func environment(env: Environment, quality: int) -> void:
 	env.tonemap_exposure = EXPOSURE
 	# Glow is several full-screen passes: kept on a computer, left off on a phone, where the
 	# particles' own additive glow already carries the light.
-	env.glow_enabled = quality == 2 and not OS.has_feature("mobile")
+	# (On the S23 build, a flagship, the neon glows too: it is the one closest to the Blender renders.)
+	env.glow_enabled = quality == 2 and (not OS.has_feature("mobile") or OS.has_feature("s23"))
 	env.glow_intensity = 0.45
 	env.glow_bloom = 0.02
 	env.glow_hdr_threshold = 1.2

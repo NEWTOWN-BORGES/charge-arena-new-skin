@@ -6,7 +6,7 @@ extends SceneTree
 # Writes art/ui/cards/robots/cast_<skin>.png and its dark twin cast_<skin>_dark.png (the locked
 # card: the black silhouette, only a hard skin's neon lit; DARK_ONLY=1 renders just those):
 # 600x800, transparent, the robot standing in a
-# three-quarter view under the studio light of the portraits (tools/render_portraits.gd), framed
+# three-quarter view under the studio light of the Blender renders (as the portraits), framed
 # from the feet to the top of the head with the same margins for all, so the cards line up.
 const View = preload("res://scripts/presentation/arena_view.gd")
 const Robots = preload("res://scripts/presentation/robots.gd")
@@ -24,28 +24,12 @@ func run() -> void:
 	var world = WorldEnvironment.new()
 	world.environment = Environment.new()
 	world.environment.background_mode = Environment.BG_CLEAR_COLOR
-	world.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	world.environment.ambient_light_color = Color("c3c9cf")
-	world.environment.ambient_light_energy = 0.9
 	world.environment.tonemap_mode = Environment.TONE_MAPPER_AGX
 	root.add_child(world)
 	RenderingServer.set_default_clear_color(Color(0, 0, 0, 0))
-	var key = DirectionalLight3D.new()
-	key.rotation_degrees = Vector3(-38, -32, 0)
-	key.light_color = Color("fff3e6")
-	key.light_energy = 1.15
-	root.add_child(key)
-	var fill = DirectionalLight3D.new()
-	fill.rotation_degrees = Vector3(-10, 150, 0)
-	fill.light_energy = 0.35
-	fill.light_color = Color("e4ecf6")
-	root.add_child(fill)
-	# A rim from behind, so the dark robots keep their outline on the dark cards.
-	var rim = DirectionalLight3D.new()
-	rim.rotation_degrees = Vector3(-20, 20, 0)
-	rim.light_energy = 0.55
-	rim.light_color = Color("bfe9ff")
-	root.add_child(rim)
+	# The studio of the Blender renders (its rim from behind keeps the dark robots' outline on the
+	# dark cards), turned to this card camera.
+	blender_studio(root, Vector3(-0.55, 0.16, -1.0), world.environment)
 	var camera = Camera3D.new()
 	camera.fov = 24
 	root.add_child(camera)
@@ -130,3 +114,19 @@ func run() -> void:
 		print("CARD ", file, " ", image.save_png(file))
 		pilot.free()
 	quit()
+
+## The Blender studio (tools/blender/design_sheet.py, studio()): the key, fill and rim area lights
+## (900, 420 and 700 W, aimed at the chest) as directional lights of the same strength
+## (P / (π² r²)), turned so the renders' 3/4 camera lands on this camera, and its grey world as the
+## ambient light - the pilots come out as in the mockups and in the hangar (game_hud STUDIO_RIG).
+static func blender_studio(parent: Node, camera_dir: Vector3, env: Environment) -> void:
+	var turn := Basis(Vector3.UP, atan2(camera_dir.x, camera_dir.z) - atan2(0.55, -0.8))
+	for spec in [[Vector3(-3.5, 5.5, -4.5), 900.0], [Vector3(4.5, 3.0, -2.0), 420.0], [Vector3(0.5, 3.5, 5.0), 700.0]]:
+		var spot: Vector3 = spec[0]
+		var light := DirectionalLight3D.new()
+		light.transform = Transform3D(Basis(), turn * spot).looking_at(Vector3(0, 1, 0), Vector3.UP)
+		light.light_energy = float(spec[1]) / (PI * PI * (spot - Vector3(0, 1, 0)).length_squared())
+		parent.add_child(light)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.341, 0.3685, 0.396).linear_to_srgb()
+	env.ambient_light_energy = 1.0

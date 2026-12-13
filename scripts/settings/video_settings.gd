@@ -26,14 +26,29 @@ static func is_a15_build(features: Array = []) -> bool:
 static func a15_profile() -> Dictionary:
 	return {"fps": 60, "quality": 1, "shadows": true}
 
+## A versão feita para o Samsung Galaxy S23 (marca "s23" na exportação): um telemóvel de topo, por
+## isso a mais fiel aos renders do Blender (a qualidade máxima do computador, com o néon a brilhar e
+## antialiasing 4x). O A15 fica no meio e o Redmi 15C no leve. `features` vazio: as marcas desta versão.
+static func is_s23_build(features: Array = []) -> bool:
+	return features.has("s23") if not features.is_empty() else OS.has_feature("s23")
+
+## O que a versão do S23 escolhe de início: 60 FPS, qualidade Bonito (a máxima) e sombras.
+static func s23_profile() -> Dictionary:
+	return {"fps": 60, "quality": 2, "shadows": true}
+
+## Uma versão feita para um telemóvel mais potente (A15 ou S23): nunca é a de um telemóvel fraco.
+static func is_strong_build(features: Array = []) -> bool:
+	return is_a15_build(features) or is_s23_build(features)
+
 ## Se uma partida 3D (Castle Siege, MATA-MATA) corre como num telemóvel fraco: a GPU fraca ou um
 ## telemóvel barato contam, menos na versão do A15.
 static func weak_match_device(a15: bool, gpu_weak: bool, budget: bool) -> bool:
 	return (gpu_weak or budget) and not a15
 
 static func is_budget_phone() -> bool:
-	# A versão do A15 (marca "a15") não é a de um telemóvel barato, mesmo com "a15" no nome do modelo.
-	if is_a15_build():
+	# A versão do A15 (marca "a15") não é a de um telemóvel barato, mesmo com "a15" no nome do modelo;
+	# a do S23 também não.
+	if is_strong_build():
 		return false
 	# A versão feita para o Redmi 15C (marca "redmi15c" na exportação) é sempre a de um telemóvel barato.
 	if OS.has_feature("redmi15c"):
@@ -46,7 +61,7 @@ static func is_budget_phone() -> bool:
 	return low_end() or weak_gpu()
 
 static func default_fps() -> int:
-	if not OS.has_feature("mobile") or is_a15_build():
+	if not OS.has_feature("mobile") or is_strong_build():
 		return 60
 	if is_budget_phone():
 		return budget_fps(DisplayServer.screen_get_refresh_rate())
@@ -132,12 +147,12 @@ static func adapt_match(state: Dictionary, measured: float, chosen_fps: int, top
 # at a steady 45 FPS on 90 Hz displays, or 60 (falling back to 30) on 60/120 Hz displays.
 var fps = default_fps()
 # A phone starts on the performance profile; a PC has no reason to.
-var quality = int(a15_profile().quality) if is_a15_build() else 0 if (low_end() or is_budget_phone()) else ((1 if OS.has_feature("mobile") else 2) if OS.has_feature("open_test") else (0 if OS.has_feature("mobile") else 2))
+var quality = int(s23_profile().quality) if is_s23_build() else int(a15_profile().quality) if is_a15_build() else 0 if (low_end() or is_budget_phone()) else ((1 if OS.has_feature("mobile") else 2) if OS.has_feature("open_test") else (0 if OS.has_feature("mobile") else 2))
 var vsync = true
 var show_fps = false
 # Real shadows from the sun (robots and the court furniture). They draw the lit scene again,
 # so a phone starts without them and can switch them on in Options; a computer has them.
-var shadows = is_a15_build()
+var shadows = is_strong_build()
 # Battery saver: 30 FPS and the light picture whatever was chosen above, which stays
 # remembered for when it is switched off.
 const SAVER_FPS = 30
@@ -201,13 +216,20 @@ func load_preferences(path: String = CONFIG_PATH) -> void:
 		saved_fps = int(a15.fps)
 		saved_quality = int(a15.quality)
 		saved_shadows = bool(a15.shadows)
+	# A versão do S23 passa uma vez ao seu perfil (60 FPS, Bonito, sombras), como a do A15.
+	if is_s23_build() and int(config.get_value("video", "s23_v1", 0)) < 1:
+		var s23: Dictionary = s23_profile()
+		saved_fps = int(s23.fps)
+		saved_quality = int(s23.quality)
+		saved_shadows = bool(s23.shadows)
 	configure(saved_fps, saved_quality, bool(config.get_value("video", "vsync", true)), bool(config.get_value("video", "show_fps", false)), int(saved_shadows))
 	battery_saver = bool(config.get_value("video", "battery_saver", false))
 
 static func antialiasing(profile: int, mobile: bool = OS.has_feature("mobile")) -> int:
 	# All viewports share the same policy. A menu must not silently override the choice.
 	var requested: int = AA_LEVELS[clampi(profile, 0, AA_LEVELS.size() - 1)]
-	return mini(requested, Viewport.MSAA_2X) if mobile else requested
+	# A phone stops at 2x, except the S23 build (a flagship: 4x on the top quality).
+	return mini(requested, Viewport.MSAA_2X) if mobile and not is_s23_build() else requested
 
 func configure(new_fps: int, new_quality: int, sync: bool, counter: bool, real_shadows: int = -1) -> void:
 	if real_shadows >= 0:
@@ -239,6 +261,8 @@ func save_preferences(path: String = CONFIG_PATH) -> Error:
 	config.set_value("video", "budget_v2", 1)
 	if is_a15_build():
 		config.set_value("video", "a15_v1", 1)
+	if is_s23_build():
+		config.set_value("video", "s23_v1", 1)
 	return config.save(path)
 
 # The frame limit and picture actually used: the battery saver overrides the choices.

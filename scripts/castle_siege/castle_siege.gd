@@ -828,9 +828,12 @@ func _prepare_device() -> void:
 	_scale_before = get_viewport().scaling_3d_scale
 	if OS.has_feature("mobile"):
 		# (a versão do Samsung A15 é mais bonita: não conta como fraco, mesmo com a Mali-G57)
-		weak_device = VideoSettings.weak_match_device(VideoSettings.is_a15_build(), is_weak_gpu(RenderingServer.get_video_adapter_name()), VideoSettings.is_budget_phone())
+		weak_device = VideoSettings.weak_match_device(VideoSettings.is_strong_build(), is_weak_gpu(RenderingServer.get_video_adapter_name()), VideoSettings.is_budget_phone())
 		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 		get_viewport().scaling_3d_scale = 0.75 if weak_device else 0.9
+	# O S23 (o mais fiel ao Blender): os robôs com o grão da pintura, como no hangar.
+	if VideoSettings.is_s23_build():
+		quality_level = 2
 
 ## Este modo joga-se com o telemóvel de lado (horizontal): roda quando o carregamento começa.
 ## É também aí que a partida passa ao seu ritmo (_match_rate).
@@ -872,7 +875,7 @@ func _setup_environment() -> void:
 	# como no jogo: num computador sempre, num telemóvel só no visual que o pede (o neon); nunca
 	# nos telemóveis fracos (são várias passagens pelo ecrã todo).
 	var grade: Dictionary = ArtStyle.look().get("env", {})
-	if not weak_device and (bool(grade.get("glow", false)) or not OS.has_feature("mobile")):
+	if not weak_device and (bool(grade.get("glow", false)) or not OS.has_feature("mobile") or VideoSettings.is_s23_build()):
 		env.glow_enabled = true
 		env.glow_intensity = float(grade.get("glow_intensity", 0.45)) if bool(grade.get("glow", false)) else 0.45
 		env.glow_bloom = 0.0

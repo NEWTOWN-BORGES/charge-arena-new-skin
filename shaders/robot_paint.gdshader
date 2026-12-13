@@ -15,10 +15,23 @@ uniform vec3 haze = vec3(0.55, 0.68, 0.82);
 // Towards the sun (world space) and the strength of the painted scenery.
 uniform vec3 sun_dir = vec3(-0.45, 0.75, 0.48);
 uniform float paint_gain = 1.25;
+// The contact shadows baked in Blender (UV2 = occlusion, 1 on the robots; 0 elsewhere): how much
+// they darken, and a curve that keeps the open plates bright and the crevices deep.
+uniform float ao_strength : hint_range(0.0, 1.0) = 0.72;
+uniform float ao_curve = 0.65;
 varying vec3 model_position;
-// Preserve the roster's saturated paint instead of mixing it into milky grey.
+// The roster's paint as it is, like the Blender renders (no extra boost).
 vec3 studio(vec3 paint, float finish) {
- return paint * (finish > 0.9 ? 1.0 : 1.12);
+ return paint;
+}
+
+// The Compatibility renderer (the phones') reads ALBEDO and EMISSION as sRGB and turns them into
+// linear light itself (SHADER_IS_SRGB in its scene shader). The paint is worked out here in linear
+// light (the vertex colours are linear), so it is handed over in sRGB: before, every colour was
+// converted twice and came out far darker and more saturated than in the Blender renders.
+vec3 to_srgb(vec3 c) {
+	c = max(c, vec3(0.0));
+	return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, lessThan(c, vec3(0.0031308)));
 }
 
 varying vec3 model_normal;
@@ -128,6 +141,7 @@ void fragment() {
 		bool metal = finish > 0.65 && finish < 0.9;
 		bool rubber = finish > 0.4 && finish < 0.48;
 		bool dark = finish >= 0.48 && finish < 0.65;
+		bool rust = finish > 0.29 && finish < 0.3;
 		// A breath of dust towards the feet grounds the figure without dirtying it.
 		float grime = smoothstep(0.5, 0.0, model_position.y) * 0.06 * (0.5 + wear);
 		// One filtered lookup, shared by the roster: lacquer grain and brushed alloy.
@@ -139,15 +153,21 @@ void fragment() {
 			vec2 repeat_scale = metal ? vec2(4.0, 0.7) : vec2(2.0);
 			texture_amount = texture(surface_grain, surface_uv * repeat_scale).r;
 		}
-		ALBEDO = paint * (1.0 - grime) * (0.96 + 0.06 * texture_amount);
-		METALLIC = metal ? 0.9 : (dark ? 0.35 : 0.0);
-		ROUGHNESS = (metal ? 0.24 : (rubber ? 0.64 : (dark ? 0.42 : 0.28))) + (texture_amount - 0.5) * (metal ? 0.16 : 0.10);
-		SPECULAR = rubber ? 0.35 : 0.62;
-		// A clear-coat sheen on the silhouettes: the lacquer catching the sky.
-		float fresnel = 1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-		vec3 rim_color = mix(vec3(0.22, 0.55, 0.85), paint, 0.45);
-		CLEARCOAT = rubber || glow ? 0.0 : 0.35;
-		CLEARCOAT_ROUGHNESS = 0.25;
-		EMISSION = glow ? paint * 2.1 : rim_color * (pow(fresnel, 3.0) * 0.42 + pow(fresnel, 7.0) * 0.28);
+		// The contact shadows baked in Blender: every gap, rivet and joint darkens as in the renders.
+		float occlusion = mix(1.0, UV2.x, UV2.y);
+		float shade = glow ? 1.0 : mix(1.0, pow(occlusion, ao_curve), ao_strength);
+		ALBEDO = paint * (1.0 - grime) * (0.96 + 0.06 * texture_amount) * shade;
+		// The finish of the Blender renders (design_sheet.materials): satin paint, polished metal,
+		// a graphite chassis, matte rubber and dry rust; no lacquer coat, no tinted rim.
+		METALLIC = metal ? 0.85 : (dark ? 0.35 : 0.0);
+		ROUGHNESS = (metal ? 0.32 : (rubber ? 0.85 : (rust ? 0.9 : (dark ? 0.55 : 0.42)))) + (texture_amount - 0.5) * (metal ? 0.12 : 0.08);
+		SPECULAR = rubber || rust ? 0.3 : 0.5;
+		AO = shade;
+		AO_LIGHT_AFFECT = 0.25;
+		EMISSION = glow ? paint * 2.1 : vec3(0.0);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		ALBEDO = to_srgb(ALBEDO);
+		EMISSION = to_srgb(EMISSION);
+#endif
 	}
 }

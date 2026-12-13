@@ -19,6 +19,7 @@ import json
 import re
 import math
 import sys
+import time
 from pathlib import Path
 
 import bpy
@@ -1442,6 +1443,69 @@ def split_legs(objects):
                 obj.parent = root
 
 
+AO_DISTANCE = 0.15
+AO_SAMPLES = 64
+NO_AO = {"glow", "screen"}
+
+
+def bake_ao(objects):
+    """As sombras de contacto do Blender, cozidas nos vértices: o Cycles calcula a oclusão
+    ambiente de cada peça (todos os papéis da peça fazem sombra uns aos outros; as outras peças
+    escondem-se) e ela vai no mapa UV de cada malha como (oclusão, 0): no glTF é o TEXCOORD_0,
+    que no jogo chega como (oclusão, 1). O jogo multiplica a tinta por ela (robots.gd), sem custo
+    por imagem. O néon e o ecrã não escurecem (o ecrã guarda o seu UV da cara)."""
+    import numpy as np
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = AO_SAMPLES
+    if scene.world is None:
+        scene.world = bpy.data.worlds.new("World")
+    scene.world.light_settings.distance = AO_DISTANCE
+    meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+    for o in meshes:
+        o.hide_render = True
+        o.select_set(False)
+    layer = bpy.context.view_layer
+    started = time.time()
+    baked = 0
+    for name, root in objects.items():
+        kids = [c for c in root.children if c.type == "MESH" and len(c.data.vertices)]
+        if not kids:
+            continue
+        targets = []
+        for o in kids:
+            role = o.data.materials[0].name.split(".")[0] if o.data.materials else ""
+            o.hide_render = False
+            if role in NO_AO:
+                continue
+            me = o.data
+            attr = me.color_attributes.get("ao") or me.color_attributes.new("ao", "FLOAT_COLOR", "POINT")
+            me.color_attributes.active_color = attr
+            targets.append(o)
+        if targets:
+            for o in targets:
+                o.select_set(True)
+            layer.objects.active = targets[0]
+            bpy.ops.object.bake(type="AO", target="VERTEX_COLORS")
+            for o in targets:
+                o.select_set(False)
+                me = o.data
+                ao = np.empty(len(me.vertices) * 4, dtype=np.float32)
+                me.color_attributes["ao"].data.foreach_get("color", ao)
+                per_loop = np.empty(len(me.loops), dtype=np.int32)
+                me.loops.foreach_get("vertex_index", per_loop)
+                uv = np.zeros(len(me.loops) * 2, dtype=np.float32)
+                uv[0::2] = ao[0::4][per_loop]
+                layer_uv = me.uv_layers.get("ao") or me.uv_layers.new(name="ao")
+                layer_uv.data.foreach_set("uv", uv)
+                me.color_attributes.remove(me.color_attributes["ao"])
+                baked += 1
+        for o in kids:
+            o.hide_render = True
+    print("AO", baked, "malhas cozidas em", round(time.time() - started, 1), "s")
+
+
 def export():
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=str(OUTPUT), export_yup=True, export_texcoords=True,
@@ -1589,7 +1653,10 @@ def sheet(path):
 
 
 if __name__ == "__main__":
-    build_kit()
+    kit_objects = build_kit()
+    # As sombras de contacto cozidas (uns minutos): "--no-ao" salta-as, para provas rápidas.
+    if "--no-ao" not in sys.argv:
+        bake_ao(kit_objects)
     export()
     if "--sheet" in sys.argv:
         sheet(sys.argv[sys.argv.index("--sheet") + 1])

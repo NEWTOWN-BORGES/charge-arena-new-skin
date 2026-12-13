@@ -35,6 +35,7 @@ common/physics_ticks_per_second=60
 common/physics_jitter_fix=0.0
 3d/physics_engine.redmi15c="Jolt Physics"
 3d/physics_engine.a15="Jolt Physics"
+3d/physics_engine.s23="Jolt Physics"
 
 [internationalization]
 

@@ -52,7 +52,7 @@ const HEAD_CENTER = 1.44
 const DISC_SPINS = {"spin_rays": Vector3(0, 1.44, 0.42), "spin_halo": Vector3(0, 1.5, 0.45)}
 const CENTRED_SPINS = ["spin_rays", "spin_halo", "spin_orbit"]
 # Vertex alpha tells the paint shader what a surface is made of.
-const FINISH = {"glow": 1.0, "metal": 0.75, "dark": 0.5, "rubber": 0.45, "rust": 0.12, "leaf": 0.35, "leaf2": 0.35, "cloud": 0.15, "rock": 0.05, "rock2": 0.05, "grass": 0.22, "turf": 0.27}
+const FINISH = {"glow": 1.0, "metal": 0.75, "dark": 0.5, "rubber": 0.45, "rust": 0.295, "leaf": 0.35, "leaf2": 0.35, "cloud": 0.15, "rock": 0.05, "rock2": 0.05, "grass": 0.22, "turf": 0.27}
 # Foliage takes its own colour when the paint names one, else the part's two main colours.
 const LEAF_FALLBACK = {"leaf": "shell", "leaf2": "label", "cloud": "shell", "rock": "shell", "rock2": "trim", "grass": "shell", "turf": "shell"}
 # The studio look has no ink line: soft light and the dark seams between panels carry the
@@ -231,6 +231,9 @@ static func merged(key: String, placed: Array, paint: Dictionary, outline: bool 
 	var verts = PackedVector3Array()
 	var normals = PackedVector3Array()
 	var tints = PackedColorArray()
+	# The contact shadows baked in Blender (robot_kit.bake_ao): (occlusion, 1) per vertex, in UV2;
+	# (1, 0) where nothing was baked (the lights, other kits). The paint shaders darken by it.
+	var shades = PackedVector2Array()
 	var index = PackedInt32Array()
 	var screen: Array = []
 	var hull_verts = PackedVector3Array()
@@ -254,6 +257,16 @@ static func merged(key: String, placed: Array, paint: Dictionary, outline: bool 
 			verts.append_array(points)
 			normals.append_array(arrays[Mesh.ARRAY_NORMAL])
 			tints.append_array(fill)
+			# The kit carries the occlusion as its UV, marked (occlusion, 1); anything else (a
+			# light, or a part without the bake) gets (1, 0): no shadow.
+			var baked = arrays[Mesh.ARRAY_TEX_UV]
+			if role != "glow" and baked != null and (baked as PackedVector2Array).size() == points.size() and is_equal_approx((baked as PackedVector2Array)[0].y, 1.0):
+				shades.append_array(baked)
+			else:
+				var bare = PackedVector2Array()
+				bare.resize(points.size())
+				bare.fill(Vector2(1.0, 0.0))
+				shades.append_array(bare)
 			var start = index.size()
 			index.append_array(faces)
 			for i in range(start, index.size()):
@@ -271,6 +284,7 @@ static func merged(key: String, placed: Array, paint: Dictionary, outline: bool 
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = tints
+	arrays[Mesh.ARRAY_TEX_UV2] = shades
 	arrays[Mesh.ARRAY_INDEX] = index
 	var mesh = ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
