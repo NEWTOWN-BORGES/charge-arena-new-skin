@@ -902,7 +902,7 @@ def glove_hand(p, m, side=1, s=1.15):
             if j == 0:
                 rivet(p, at(cur, 0, 0.002 * s, 0.011 * s), at(cur, 0, 0, 1) - at(cur), 0.004 * s)
             cur = sub(cur, 0, L * s, 0)
-    thumb = sub(palm, side * 0.05 * s, -0.02 * s, -0.012 * s, rot=(0, -side * 48, -side * 38))
+    thumb = sub(palm, side * 0.05 * s, -0.02 * s, -0.012 * s, rot=(0, side * 48, -side * 38))
     mk.capsule(p, "dark", sub(thumb, 0, 0.02 * s, 0), 0.014 * s, 0.05 * s, 10)
     cur = sub(thumb, 0, 0.04 * s, 0)
     for L, bend in ((0.032, 14), (0.026, 22)):

@@ -3230,9 +3230,11 @@ func rocket_paint(team: int) -> Dictionary:
 	return paint
 
 func missile_launch(team: int, at: Vector2, seconds: float) -> void:
-	# Out of Salvo's shoulder pod, up in an arc and down on the wall.
+	# Out of Salvo's shoulder pod, up in an arc and down on the wall. The pod opens for the volley
+	# (lid up, rack raised) and shuts a moment after the last missile has left.
 	var body: Node3D = units[casters[team]].get_node("Body")
-	var from: Vector3 = body.global_transform * Vector3(0.5, 1.55, -0.3)
+	Robots.open_pod(body)
+	var from: Vector3 = body.global_transform * (body.get_meta("pod_mouth", Vector3(0.5, 1.55, -0.3)) as Vector3)
 	var to = Vector3(at.x, 0.3, at.y)
 	var apex = from.lerp(to, 0.45) + Vector3.UP * 4.5
 	var missile = Node3D.new()

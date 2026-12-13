@@ -94,7 +94,7 @@ def rack(p, m, length, teeth, height, width, role="metal"):
 # Mãos de cinco dedos
 # ======================================================================================
 FINGERS = ((0.044, 0.030, 0.024), (0.050, 0.034, 0.026), (0.047, 0.032, 0.025), (0.038, 0.026, 0.021))
-POSES = {"open": ((6, 8, 6), (8, 10)), "relaxed": ((16, 26, 16), (14, 20)), "fist": ((84, 100, 72), (38, 56))}
+POSES = {"open": ((6, 8, 6), (8, 10)), "relaxed": ((16, 26, 16), (14, 20)), "fist": ((84, 100, 72), (40, 50))}
 
 
 def finger_chain(p, m, lengths, bends, width, height, tip="rubber"):
@@ -113,6 +113,14 @@ def finger_chain(p, m, lengths, bends, width, height, tip="rubber"):
         if i == len(lengths) - 1:
             mbox(p, tip, sub(seg, 0, length * 0.1, -height * 0.4), (width * 0.84, length * 0.62, height * 0.3), 0.0035, 1)
         cur = sub(cur, 0, length, 0)
+
+
+def thumb_frame(palm, side, base, axis, curl):
+    """Referencial do polegar dado no espaço da palma (o X vem espelhado por `side`): origem em
+    `base`, +Y ao longo de `axis` e a dobrar (o -Z local de finger_chain) para `curl`."""
+    def d(v):
+        return at(palm, side * v[0], v[1], v[2]) - at(palm)
+    return frame(at(palm, side * base[0], base[1], base[2]), d(axis), front=-d(curl))
 
 
 def real_hand(p, m, side, pose="relaxed", s=HAND_SCALE):
@@ -143,10 +151,13 @@ def real_hand(p, m, side, pose="relaxed", s=HAND_SCALE):
         mtube(p, "metal", sub(base, rot=(0, 0, 90)), thick * 0.28, fw * 1.1, 10)
         extra = (i * 3, i * 4, i * 2) if pose == "relaxed" else (0, 0, 0)
         finger_chain(p, base, [x * s for x in lengths], [b + e for b, e in zip(bends, extra)], fw, thick * 0.6)
-    # Polegar: base que roda (cilindro), metacarpo e duas falanges, a opor-se aos dedos.
-    spread = 38 if pose != "fist" else 64
-    roll = 52 if pose != "fist" else 78
-    tb = sub(palm, side * width * 0.46, -length * 0.16, -thick * 0.18, rot=(0, -side * roll, -side * spread))
+    # Polegar: base que roda (cilindro), metacarpo e duas falanges, a opor-se aos dedos (a ponta
+    # curva para a palma e para o indicador). No punho deita-se por baixo, atravessado sobre as
+    # falanges do meio do indicador e do médio, sem sair do contorno da mão.
+    if pose == "fist":
+        tb = thumb_frame(palm, side, (0.034 * s, -0.005 * s, -0.03 * s), (0, 0.7, -0.71), (-1, 0, 0.35))
+    else:
+        tb = sub(palm, side * width * 0.46, -length * 0.16, -thick * 0.18, rot=(0, side * 52, -side * 38))
     mtube(p, "dark", tb, thick * 0.42, thick * 0.6, 12)
     meta = sub(tb, 0, 0.004 * s, 0)
     mbox(p, "dark", sub(meta, 0, 0.018 * s, 0), (fw * 1.15, 0.036 * s, thick * 0.66), 0.005 * s, 1)
@@ -324,7 +335,7 @@ def _right_hand(p, pose):
     mring(p, "metal", sub(wrist, 0, 0.02, 0), 0.032, 0.008, 14, 4)
     mtube(p, "metal", sub(wrist, 0, 0.024, 0, rot=(0, 0, 90)), 0.009, 0.07, 8)
     mbox(p, "dark", sub(wrist, 0, -0.02, -0.02), (0.05, 0.04, 0.03), 0.006, 1)
-    real_hand(p, sub(wrist, 0, 0.028, 0, rot=(0, 90, 0)), side=1, pose=pose)
+    real_hand(p, sub(wrist, 0, 0.028, 0, rot=(0, 90, 0)), side=-1, pose=pose)
 
 
 # Os três troços do cano: saem um a um e rodam para trancar (baioneta).

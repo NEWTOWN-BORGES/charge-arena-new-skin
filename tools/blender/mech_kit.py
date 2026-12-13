@@ -1072,3 +1072,7 @@ def define_parts():
     # transformam no canhão de bordo e na âncora); substitui as peças do v2 com os mesmos nomes.
     import gancho_pirate
     gancho_pirate.define(part)
+    # SALVO v3: o veterano da grande guerra robótica (ancas, pernas e pés novos, o braço direito que
+    # se transforma no cano duplo, o casulo que abre e os acessórios); substitui as peças do v2.
+    import salvo_veteran
+    salvo_veteran.define(part)

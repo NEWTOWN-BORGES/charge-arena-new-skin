@@ -52,7 +52,7 @@ const HEAD_CENTER = 1.44
 const DISC_SPINS = {"spin_rays": Vector3(0, 1.44, 0.42), "spin_halo": Vector3(0, 1.5, 0.45)}
 const CENTRED_SPINS = ["spin_rays", "spin_halo", "spin_orbit"]
 # Vertex alpha tells the paint shader what a surface is made of.
-const FINISH = {"glow": 1.0, "metal": 0.75, "dark": 0.5, "rubber": 0.45, "leaf": 0.35, "leaf2": 0.35, "cloud": 0.15, "rock": 0.05, "rock2": 0.05, "grass": 0.22, "turf": 0.27}
+const FINISH = {"glow": 1.0, "metal": 0.75, "dark": 0.5, "rubber": 0.45, "rust": 0.12, "leaf": 0.35, "leaf2": 0.35, "cloud": 0.15, "rock": 0.05, "rock2": 0.05, "grass": 0.22, "turf": 0.27}
 # Foliage takes its own colour when the paint names one, else the part's two main colours.
 const LEAF_FALLBACK = {"leaf": "shell", "leaf2": "label", "cloud": "shell", "rock": "shell", "rock2": "trim", "grass": "shell", "turf": "shell"}
 # The studio look has no ink line: soft light and the dark seams between panels carry the
@@ -170,6 +170,8 @@ static func colors(skin: int, team: Color, tint: bool = false, override: Diction
 	# Warning yellow and the paper of inspection labels: the same on every machine.
 	out["hazard"] = Color(String(palette.get("hazard", "f2c230")))
 	out["label"] = Color(String(palette.get("label", "f4f1e8")))
+	# Rust streaks and patches (SALVO, the old veteran): a dull orange-brown unless the recipe says.
+	out["rust"] = Color(String(palette.get("rust", "8a4a2a")))
 	if String(palette.get("glow", "")) == "":
 		out.glow = team.lightened(0.3)
 	if String(palette.get("eyes", "")) == "":
@@ -183,7 +185,7 @@ static func colors(skin: int, team: Color, tint: bool = false, override: Diction
 		var hard: bool = entry.has("base")
 		var neon: Color = Color(out.glow) if hard else SHADOW_BLACK
 		var accent: Color = Color(out.trim).darkened(0.7) if hard else SHADOW_BLACK
-		for role in ["shell", "dark", "metal", "rubber", "hazard", "label", "team"]:
+		for role in ["shell", "dark", "metal", "rubber", "hazard", "label", "team", "rust"]:
 			out[role] = SHADOW_BLACK
 		out.trim = accent
 		out.glow = neon
@@ -488,7 +490,7 @@ static func prop(view, node: Node3D, key: String, parts: Array, paint: Dictionar
 
 static func _mount(view, parent: Node3D, key: String, placed: Array, paint: Dictionary, outline: bool = true) -> Array:
 	var signature = ""
-	for role in ["shell", "trim", "dark", "metal", "glow", "team", "rubber", "hazard", "label", "leaf", "leaf2", "cloud", "rock", "rock2", "grass", "turf"]:
+	for role in ["shell", "trim", "dark", "metal", "glow", "team", "rubber", "hazard", "label", "rust", "leaf", "leaf2", "cloud", "rock", "rock2", "grass", "turf"]:
 		signature += Color(paint.get(role, Color.WHITE)).to_html(false)
 	var meshes = merged(key + ":" + signature, placed, paint, outline and INK)
 	# Real shadows only from what stands by the court (robots, bricks, goal furniture).
@@ -553,17 +555,24 @@ static func _joint(view, body: Node3D, joint_name: String, key: String, placed: 
 	return joint
 
 ## A transforming arm (rigs.json): one node per moving piece, on its pivot, under its parent (the
-## Arm joint, another piece or the Gun); the barrel (Gun) rides on its piece through carry_gun.
-## Posed at the rig's rest (the cannon out) until someone calls pose_rig.
+## Arm joint, another piece, the Gun or the Body itself: SALVO's missile pod sits on the shoulder,
+## not on the arm); the barrel (Gun) rides on its piece through carry_gun. Posed at the rig's rest
+## (the cannon out) until someone calls pose_rig.
 static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, paint: Dictionary, gun: Node3D, placed_gun: Array, shoulder: Vector3) -> void:
 	var arms: Node3D = body.get_node("Arm")
-	var holders := {"Arm": arms, "Gun": gun}
-	var pivots := {"Arm": arms.position, "Gun": Vector3.ZERO}
+	var holders := {"Arm": arms, "Gun": gun, "Body": body}
+	var pivots := {"Arm": arms.position, "Gun": Vector3.ZERO, "Body": Vector3.ZERO}
 	var order: Array = []
-	# Each piece follows a track: "deploy" (BIT: hand to cannon, rests as the cannon) or "anchor"
-	# (GANCHO: cannon to anchor, rests as the cannon); the body keeps each track's value.
+	# Each piece follows a track: "deploy" (BIT and SALVO: hand to cannon, rests as the cannon),
+	# "anchor" (GANCHO: cannon to anchor, rests as the cannon) or "volley" (SALVO's missile pod:
+	# opens for the volley, rests shut); the body keeps each track's value.
 	var rest_track := String(rig.get("track", "deploy"))
-	body.set_meta("rig_tracks", [rest_track])
+	var tracks: Array = [rest_track]
+	for entry in rig.nodes:
+		var track := String((entry as Dictionary).get("track", rest_track))
+		if not tracks.has(track):
+			tracks.append(track)
+	body.set_meta("rig_tracks", tracks)
 	for entry in rig.nodes:
 		var e: Dictionary = entry
 		var pivot: Vector3 = _vector(e.pivot, Vector3.ZERO)
@@ -572,6 +581,14 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 			gun.set_meta("rig_track", String(e.get("track", "deploy")))
 			for node in placed_gun:
 				node.position += shoulder - pivot
+			# A metralhadora rotativa (SALVO BLINDADO): os canos vão num Rotor no eixo do cano, que
+			# carry_gun faz rodar a cada tiro; o próprio cano não roda (recua ao longo de si).
+			if bool(plan.parts.get("gun_spin", false)):
+				var rotor := Node3D.new()
+				rotor.name = "Rotor"
+				gun.add_child(rotor)
+				for node in placed_gun:
+					(node as Node).reparent(rotor, false)
 			var flash: Node3D = gun.get_node_or_null("Flash")
 			if flash != null:
 				flash.position = plan.muzzle - pivot
@@ -603,6 +620,10 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 		order.append(node)
 	body.set_meta("rig", order)
 	body.set_meta(rest_track, float(rig.get("rest", 1.0)))
+	if tracks.has("volley"):
+		body.set_meta("volley", 0.0)
+		# Where the volley's missiles leave the pod (its rack raised), in the body's space.
+		body.set_meta("pod_mouth", _vector(rig.get("pod_mouth", []), Vector3(0.5, 1.55, -0.3)))
 	body.set_meta("screen_face", bool(rig.get("screen_face", false)))
 	# The anchor arm (GANCHO): where the chain leaves the forearm (the hawse) and where it holds
 	# the anchor (its ring), as markers on those pieces; the barrel's axis and its reach.
@@ -621,6 +642,23 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 		body.set_meta("rig_axis_local", _vector(rig.get("barrel_dir", []), Vector3(0, 0, -1)))
 		body.set_meta("rig_crown", float(rig.get("crown", 0.35)))
 	pose_rig(body, float(rig.get("rest", 1.0)))
+
+## SALVO's missile pod (the rig's "volley" track): the lid swings open and the rack rises for a
+## volley, and they close again `hold` seconds after the last missile. Every missile calls this,
+## so the pod stays open while they keep leaving. Robots without a pod are left alone.
+static func open_pod(body: Node3D, hold: float = 0.9) -> void:
+	if body == null or not body.is_inside_tree() or not (body.get_meta("rig_tracks", []) as Array).has("volley"):
+		return
+	if body.has_meta("pod_tween"):
+		var old = body.get_meta("pod_tween")
+		if old is Tween and (old as Tween).is_valid():
+			(old as Tween).kill()
+	var now: float = float(body.get_meta("volley", 0.0))
+	var tween := body.create_tween()
+	tween.tween_method(func(v: float) -> void: body.set_meta("volley", v), now, 1.0, 0.3 * (1.0 - now))
+	tween.tween_interval(hold)
+	tween.tween_method(func(v: float) -> void: body.set_meta("volley", v), 1.0, 0.0, 0.45)
+	body.set_meta("pod_tween", tween)
 
 ## Poses a transforming arm at `t` (0 = hand, 1 = cannon): every piece to its keyed offset and
 ## turn. The barrel follows in carry_gun (call this first). Also works on a copy of the pieces
@@ -700,6 +738,7 @@ static func carry_gun(body: Node3D) -> void:
 	var gun: Node3D = body.get_node_or_null("Gun")
 	if gun == null:
 		return
+	_spin_rotor(gun)
 	var slide := Transform3D(Basis.IDENTITY, Vector3(0, 0, float(gun.get_meta("kick", 0.0))))
 	var arms: Node3D = body.get_node_or_null("Arm")
 	if gun.has_meta("rig_keys") and arms != null:
@@ -716,6 +755,26 @@ static func carry_gun(body: Node3D) -> void:
 		gun.transform = arms.transform * (gun.get_meta("arm_rest") as Transform3D) * slide
 	else:
 		gun.transform = Transform3D(Basis.IDENTITY, gun.get_meta("rest", gun.position)) * slide
+
+## The rotary gun's barrels (SALVO BLINDADO's "Rotor"): they spin up on every shot (the "kick"
+## meta) and run down about a second after the last one, around the barrel's axis. The time step
+## comes from a clock kept on the gun, so every caller of carry_gun turns them without passing dt.
+const ROTOR_SPEED := 22.0
+
+static func _spin_rotor(gun: Node3D) -> void:
+	var rotor: Node3D = gun.get_node_or_null("Rotor")
+	if rotor == null:
+		return
+	var now: int = Time.get_ticks_usec()
+	var dt: float = clampf(float(now - int(gun.get_meta("rotor_clock", now))) / 1000000.0, 0.0, 0.1)
+	gun.set_meta("rotor_clock", now)
+	var speed: float = float(gun.get_meta("rotor_speed", 0.0))
+	speed = 1.0 if float(gun.get_meta("kick", 0.0)) > 0.002 else maxf(0.0, speed - dt * 1.1)
+	gun.set_meta("rotor_speed", speed)
+	var angle: float = fmod(float(gun.get_meta("rotor_angle", 0.0)) + speed * ROTOR_SPEED * dt, TAU)
+	gun.set_meta("rotor_angle", angle)
+	var axis: Vector3 = (gun.get_meta("rig_axis", Vector3(0, 0, -1)) as Vector3).normalized()
+	rotor.transform = Transform3D(Basis(axis, angle), Vector3.ZERO)
 
 static func _face(body: Node3D) -> ShaderMaterial:
 	var screen: MeshInstance3D = body.get_node_or_null("Head/Robot_screen")

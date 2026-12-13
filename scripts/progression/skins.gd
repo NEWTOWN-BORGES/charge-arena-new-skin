@@ -12,8 +12,8 @@ const SHOT_SOUND = "res://audio/sfx/premium/shot_%d_0.wav"
 const CATALOG = [
 	{"name": "BIT", "ultimate": "", "weapon": "Canhão de Braço", "bricks": "Monitores retro", "about": "O robô de série do circuito: cabeça-ecrã com sorriso, antena de sinal e um canhão de braço fiável.", "level": 0,
 		"body": "", "light": "", "shot": ""},
-	{"name": "SALVO", "ultimate": "volley", "weapon": "Lança-Mísseis Duplo", "bricks": "Caixas de munição", "about": "Artilheiro de oficina: cabeça larga com pega, lança-mísseis no ombro, braço pesado e cano duplo.", "level": 2,
-		"body": "2e4270", "light": "ffb35c", "shot": "ffb35c"},
+	{"name": "SALVO", "ultimate": "volley", "weapon": "Metralhadora Pesada", "bricks": "Caixas de munição", "about": "Veterano da grande guerra robótica: velho, amolgado e remendado, mas ainda dá cartas; o casulo de mísseis abre no ombro e a metralhadora pesada sai da mão.", "level": 2,
+		"body": "76824a", "light": "ffb35c", "shot": "ffb35c"},
 	{"name": "ÓRBITA", "ultimate": "meteors", "weapon": "Luneta de Plasma", "bricks": "Observatórios", "about": "Cartógrafa do céu: parabólica de lado, anel planetário a girar, asas nos ombros e um propulsor em vez de pernas.", "level": 9,
 		"body": "5b50c4", "light": "c6a8ff", "shot": "c6a8ff"},
 	{"name": "BROTO", "ultimate": "bloom", "weapon": "Semeador", "bricks": "Jarros mecânicos", "about": "Jardineiro de estufa: folhas como orelhas, vaso às costas, rodas nos pés e semeador de sementes de luz.", "level": 6,
@@ -36,8 +36,8 @@ const CATALOG = [
 		"body": "27387c", "light": "ffd477", "shot": "ffd477"},
 	# Modo difícil da história: o mesmo chefe, outra cor e alguns adereços. "hard_of" é o
 	# chefe; vencê-lo no difícil desbloqueia esta skin.
-	{"name": "SALVO BLINDADO", "ult_color": "c6ff3a", "ultimate": "volley", "weapon": "Lança-Mísseis Duplo", "bricks": "Caixas de munição", "hard_of": 1, "level": -1, "about": "Artilheiro de guerra: verde-militar e latão, um segundo casulo de mísseis e cartucheira às costas.",
-		"body": "5b6b3a", "light": "ff6a2a", "shot": "ff6a2a"},
+	{"name": "SALVO BLINDADO", "ult_color": "5cff7a", "ultimate": "volley", "weapon": "Metralhadora Rotativa", "bricks": "Caixas de munição", "hard_of": 1, "level": -1, "about": "Veterano do deserto: grade e blindagem reativa, lenço e óculos de visão noturna, néon verde e uma metralhadora rotativa de seis canos.",
+		"body": "c4a66e", "light": "4dff6a", "shot": "4dff6a"},
 	{"name": "ÓRBITA DOURADA", "ult_color": "ffd76a", "ultimate": "meteors", "weapon": "Luneta de Plasma", "bricks": "Observatórios", "hard_of": 2, "level": -1, "about": "Navegadora do espaço fundo: azul-noite e ouro, anel orbital às costas com três satélites.",
 		"body": "1f2a5c", "light": "ffd76a", "shot": "ffd76a"},
 	{"name": "BROTO SELVAGEM", "ult_color": "3dffa8", "ultimate": "bloom", "weapon": "Semeador", "bricks": "Jarros mecânicos", "hard_of": 3, "level": -1, "about": "A estufa virou selva: verde-escuro e musgo, folhas grandes na cabeça, uma flor e um arbusto com trepadeiras.",

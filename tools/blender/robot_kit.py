@@ -41,6 +41,7 @@ ROLES = {
     "rubber": (0.05, 0.05, 0.06),
     "hazard": (0.95, 0.75, 0.16),
     "label": (0.96, 0.95, 0.91),
+    "rust": (0.54, 0.29, 0.16),     # a ferrugem (SALVO v3): a paleta pode trocá-la ("rust")
     "leaf": (0.25, 0.55, 0.22),
     "leaf2": (0.45, 0.72, 0.3),
     "cloud": (0.97, 0.98, 1.0),
@@ -1458,8 +1459,10 @@ def export():
     # eclipse_mech.py…) também vivem nestes ficheiros.
     import bit_arms
     import gancho_pirate
+    import salvo_veteran
     rigs = dict(bit_arms.RIG)
     rigs.update(gancho_pirate.RIG)
+    rigs.update(salvo_veteran.RIG)
     for file_name, table in (("knees.json", KNEES), ("ankles.json", ANKLES), ("toes.json", TOES), ("rigs.json", rigs)):
         path = OUTPUT.parent / file_name
         merged = json.loads(path.read_text()) if path.exists() else {}

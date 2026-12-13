@@ -19,13 +19,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bpy  # noqa: E402
-from mathutils import Matrix, Vector  # noqa: E402
+from mathutils import Matrix, Quaternion, Vector  # noqa: E402
 
 import robot_kit as rk  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "art" / "story" / "faces"
 ROSTER = json.loads((ROOT / "art" / "robots" / "roster.json").read_text())
+# As peças do braço que se transforma (BIT, GANCHO, SALVO), postas na pose de repouso do jogo.
+RIGS = json.loads((ROOT / "art" / "robots" / "rigs.json").read_text())
 W, H = 1024, 1280
 STATION = 100
 TEAM = "72ddc6"
@@ -119,7 +121,7 @@ def materials(palette, mood, dark):
     for role in rk.ROLES:
         mat = bpy.data.materials[role].copy()
         bsdf = mat.node_tree.nodes["Principled BSDF"]
-        value = palette.get(role) or ("f2c230" if role == "hazard" else "f4f1e8" if role == "label" else TEAM)
+        value = palette.get(role) or ("f2c230" if role == "hazard" else "f4f1e8" if role == "label" else "8a4a2a" if role == "rust" else TEAM)
         color = rk.hex_rgb(value)
         if dark and role != "glow":
             color = (0.004, 0.004, 0.006)
@@ -142,6 +144,46 @@ def materials(palette, mood, dark):
             bsdf.inputs["Emission Strength"].default_value = 3.0
         mats[role] = mat
     return mats
+
+
+def _sample(keys, t):
+    """Deslocamento e rotação de uma peça do rig no instante `t` (como Robots.sample_rig)."""
+    def quat(k):
+        return Quaternion((k[2][3], k[2][0], k[2][1], k[2][2]))
+    if t <= keys[0][0]:
+        return Vector(keys[0][1]), quat(keys[0])
+    for a, b in zip(keys, keys[1:]):
+        if t <= b[0]:
+            x = max(0.0, min(1.0, (t - a[0]) / max(b[0] - a[0], 1e-4)))
+            x = x * x * (3 - 2 * x)
+            return Vector(a[1]).lerp(Vector(b[1]), x), quat(a).slerp(quat(b), x)
+    return Vector(keys[-1][1]), quat(keys[-1])
+
+
+def rig_pieces(parts):
+    """As peças do rig na pose de repouso (a pista principal no "rest" do rig; as outras, como o
+    casulo do SALVO, fechadas), com as trocas "rig_parts" da skin: [(peça, matriz no Blender)].
+    O cano ("Gun") fica de fora: o slot "gun" já o põe no sítio."""
+    rig = RIGS.get(str(parts.get("arm", "")).removesuffix("_arm"))
+    if not rig:
+        return []
+    conv, inv = rk.CONVERT, rk.CONVERT.inverted()
+    main = rig.get("track", "deploy")
+    done = {"Arm": Matrix.Identity(4), "Body": Matrix.Identity(4)}
+    swap = parts.get("rig_parts", {})
+    out = []
+    for node in rig["nodes"]:
+        t = float(rig.get("rest", 1.0)) if node.get("track", main) == main else 0.0
+        if "show" in node and not (node["show"][0] <= t < node["show"][1]):
+            done[node["name"]] = done.get(node["parent"], Matrix.Identity(4))
+            continue
+        off, q = _sample(node["keys"], t)
+        piv = Vector(node["pivot"])
+        m = done.get(node["parent"], Matrix.Identity(4)) @ Matrix.Translation(piv + off) @ q.to_matrix().to_4x4() @ Matrix.Translation(-piv)
+        done[node["name"]] = m
+        if node["name"] != "Gun":
+            out.append((swap.get(node["part"], node["part"]), conv @ m @ inv))
+    return out
 
 
 def assemble(objects, entry, mats):
@@ -170,6 +212,8 @@ def assemble(objects, entry, mats):
 
     for slot in ("head", "torso", "shoulders", "back", "extra", "hat", "arm", "gun"):
         place(parts.get(slot), Matrix.Identity(4))
+    for name, matrix in rig_pieces(parts):
+        place(name, matrix)
     place(parts.get("top"), lift)
     crest = parts.get("spin") or ""
     if crest:

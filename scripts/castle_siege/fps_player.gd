@@ -1156,6 +1156,11 @@ func _animate_viewmodel(dt: float, phase: float, run_k: float, busy: float) -> v
 			var go: Array = Robots.sample_rig(gun.get_meta("rig_keys"), Robots.track_t(robot, gun))
 			var back := Transform3D(Basis.IDENTITY, -(gun.get_meta("rig_axis") as Vector3) * float(gait.kick))
 			_vm_gun.transform = _vm_fore.transform * Transform3D(Basis(go[1]), (gun.get_meta("rig_rest") as Vector3) + go[0]) * back
+			# A metralhadora rotativa: os canos da cópia rodam com os do robô.
+			var rotor: Node3D = gun.get_node_or_null("Rotor")
+			var vm_rotor: Node3D = _vm_gun.get_node_or_null("Rotor")
+			if rotor != null and vm_rotor != null:
+				vm_rotor.transform = rotor.transform
 
 ## A arma do robô em 1ª pessoa: o canhão inteiro — a caixa do antebraço (recortada da peça dos
 ## braços) e o cano —, à escala pequena e encostado à câmara, a entrar pelo canto do ecrã.

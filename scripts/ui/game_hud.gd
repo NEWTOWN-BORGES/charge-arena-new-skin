@@ -895,8 +895,9 @@ func animate_viewer(dt: float) -> void:
 			spark.node.queue_free()
 			viewer_sparks.erase(spark)
 
-## The transforming arm shows its mechanism: rests as the cannon, turns into the hand (BIT) or the
-## anchor (GANCHO) piece by piece, holds it, and turns back. Returns how far from the cannon it is
+## The transforming arm shows its mechanism: rests as the cannon, turns into the hand (BIT, SALVO)
+## or the anchor (GANCHO) piece by piece, holds it, and turns back. SALVO also opens his missile
+## pod (lid up, rack raised) while he rests as the cannon. Returns how far from the cannon it is
 ## (0 = the cannon, ready to fire; 1 = all the way).
 func animate_viewer_rig(body: Node3D, dt: float) -> float:
 	if not body.has_meta("rig") or viewer_locked:
@@ -911,6 +912,8 @@ func animate_viewer_rig(body: Node3D, dt: float) -> float:
 	elif phase >= 5.6 and phase < 7.2:
 		k = 1.0 - smoothstep(5.6, 7.2, phase)
 	var tracks: Array = body.get_meta("rig_tracks", [])
+	if tracks.has("volley"):
+		body.set_meta("volley", smoothstep(0.3, 0.9, phase) - smoothstep(1.6, 2.2, phase))
 	if tracks.has("deploy"):
 		body.set_meta("deploy", 1.0 - k)
 		Robots.pose_rig(body, 1.0 - k)
