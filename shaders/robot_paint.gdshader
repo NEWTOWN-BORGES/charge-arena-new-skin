@@ -34,6 +34,32 @@ vec3 to_srgb(vec3 c) {
 	return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, lessThan(c, vec3(0.0031308)));
 }
 
+// The Blender studio (design_sheet.studio) seen from its 3/4 camera, in view space (x right, y up,
+// z towards the camera): where its key (900 W), fill (420 W) and rim (700 W) area lights are.
+const vec3 STUDIO_KEY = vec3(0.748, 0.514, 0.420);
+const vec3 STUDIO_FILL = vec3(-0.485, 0.110, 0.868);
+const vec3 STUDIO_RIM = vec3(-0.577, 0.637, -0.511);
+// The Blender studio as the metal sees it (design_sheet.studio), in view space, measured on a chrome
+// sphere rendered there (tools/blender/studio_probe.py; roughness 0.32, the robots' metal): the lit
+// studio floor below the horizon, the grey world (with the lamps' soft glow) above, and the key, fill
+// and rim lamps as soft lobes (their peak and spread). Mirrored in the brass, the bright floor and
+// those broad lobes are what make it read as gold in the renders; lower at night (robots.gd), where
+// there is no bright studio.
+const vec3 STUDIO_UP = vec3(0.0, 0.950, 0.313);
+const vec3 STUDIO_SKY = vec3(0.577, 0.605, 0.633);
+const vec3 STUDIO_FLOOR = vec3(1.785, 1.947, 2.105);
+const vec3 STUDIO_PEAK = vec3(15.66, 10.69, 19.09);
+const vec3 STUDIO_SPREAD = vec3(0.32, 0.368, 0.329);
+uniform float studio_reflection = 1.0;
+
+vec3 studio_env(vec3 r) {
+	vec3 env = mix(STUDIO_FLOOR, STUDIO_SKY, smoothstep(-0.4, 0.0, dot(r, STUDIO_UP)));
+	// 2 (1 - cos) is the angle squared, near enough for these lobes.
+	vec3 angle2 = 2.0 * (1.0 - vec3(dot(r, STUDIO_KEY), dot(r, STUDIO_FILL), dot(r, STUDIO_RIM)));
+	vec3 lobes = STUDIO_PEAK * exp(-angle2 / (STUDIO_SPREAD * STUDIO_SPREAD));
+	return (env + vec3(lobes.x + lobes.y + lobes.z)) * studio_reflection;
+}
+
 varying vec3 model_normal;
 varying vec3 world_position;
 varying vec3 world_normal;
@@ -162,6 +188,11 @@ void fragment() {
 		METALLIC = metal ? 0.85 : (dark ? 0.35 : 0.0);
 		ROUGHNESS = (metal ? 0.32 : (rubber ? 0.85 : (rust ? 0.9 : (dark ? 0.55 : 0.42)))) + (texture_amount - 0.5) * (metal ? 0.12 : 0.08);
 		SPECULAR = rubber || rust ? 0.3 : 0.5;
+		// The brass and the steel mirror the Blender studio (studio_env) instead of the arenas' blue dome
+		// or the cards' empty sky; Godot tints the reflection with the metal's own colour.
+		if (metal) {
+			RADIANCE = vec4(studio_env(reflect(-VIEW, normalize(NORMAL))) * shade, 1.0);
+		}
 		AO = shade;
 		AO_LIGHT_AFFECT = 0.25;
 		EMISSION = glow ? paint * 2.1 : vec3(0.0);

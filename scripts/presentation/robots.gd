@@ -822,6 +822,10 @@ static func paint_material(view, wear: float = 0.4) -> ShaderMaterial:
 		# Far scenery fades into the world's own air.
 		var air: Color = Color(view.theme.sky_mid).lerp(view.theme.sky_low, 0.55).srgb_to_linear()
 		mat.set_shader_parameter("haze", Vector3(air.r, air.g, air.b))
+	if "theme" in view and view.theme.has("ambient"):
+		# A night world (dawn, dusk, midnight; arena_view turns its reflections off) has no bright
+		# studio for the metal to mirror: it keeps a little of it.
+		mat.set_shader_parameter("studio_reflection", 0.3)
 	if "key_light" in view and is_instance_valid(view.key_light):
 		# The painted scenery takes its light and shade from the world's sun.
 		mat.set_shader_parameter("sun_dir", view.key_light.transform.basis.z.normalized())

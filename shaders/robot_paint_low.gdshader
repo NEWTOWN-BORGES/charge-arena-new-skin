@@ -18,6 +18,27 @@ const vec3 STUDIO_RIM = vec3(-0.577, 0.637, -0.511);
 uniform float studio_gain = 1.35;
 uniform float dome_gain = 1.0;
 uniform float sheen_gain = 1.0;
+// The Blender studio as the metal sees it (design_sheet.studio), in view space, measured on a chrome
+// sphere rendered there (tools/blender/studio_probe.py; roughness 0.32, the robots' metal): the lit
+// studio floor below the horizon, the grey world (with the lamps' soft glow) above, and the key, fill
+// and rim lamps as soft lobes (their peak and spread). Mirrored in the brass, the bright floor and
+// those broad lobes are what make it read as gold in the renders; lower at night (robots.gd), where
+// there is no bright studio.
+const vec3 STUDIO_UP = vec3(0.0, 0.950, 0.313);
+const vec3 STUDIO_SKY = vec3(0.577, 0.605, 0.633);
+const vec3 STUDIO_FLOOR = vec3(1.785, 1.947, 2.105);
+const vec3 STUDIO_PEAK = vec3(15.66, 10.69, 19.09);
+const vec3 STUDIO_SPREAD = vec3(0.32, 0.368, 0.329);
+uniform float studio_reflection = 1.0;
+
+vec3 studio_env(vec3 r) {
+	vec3 env = mix(STUDIO_FLOOR, STUDIO_SKY, smoothstep(-0.4, 0.0, dot(r, STUDIO_UP)));
+	// 2 (1 - cos) is the angle squared, near enough for these lobes.
+	vec3 angle2 = 2.0 * (1.0 - vec3(dot(r, STUDIO_KEY), dot(r, STUDIO_FILL), dot(r, STUDIO_RIM)));
+	vec3 lobes = STUDIO_PEAK * exp(-angle2 / (STUDIO_SPREAD * STUDIO_SPREAD));
+	return (env + vec3(lobes.x + lobes.y + lobes.z)) * studio_reflection;
+}
+
 varying vec3 world_normal;
 // The roster's paint as it is, like the Blender renders (no extra boost).
 vec3 studio(vec3 paint, float finish) {
@@ -30,6 +51,16 @@ vec3 studio(vec3 paint, float finish) {
 vec3 to_srgb(vec3 c) {
 	c = max(c, vec3(0.0));
 	return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, lessThan(c, vec3(0.0031308)));
+}
+
+// Godot's own environment formula (its scene shader, Lazarov 2013): how much of the mirrored studio
+// a surface of this roughness gives back, so the metal here matches robot_paint.gdshader.
+vec2 env_brdf(float roughness, float ndotv) {
+	const vec4 c0 = vec4(-1.0, -0.0275, -0.572, 0.022);
+	const vec4 c1 = vec4(1.0, 0.0425, 1.04, -0.04);
+	vec4 r = roughness * c0 + c1;
+	float a004 = min(r.x * r.x, exp2(-9.28 * ndotv)) * r.x + r.y;
+	return vec2(-1.04, 1.04) * a004 + r.zw;
 }
 
 void vertex() {
@@ -60,6 +91,15 @@ void fragment() {
 	float studio_shine = pow(clamp(dot(nv, normalize(STUDIO_KEY + vec3(0.0, 0.0, 1.0))), 0.0, 1.0), metal ? 30.0 : 16.0);
 	float sheen = (0.03 + 0.35 * pow(1.0 - clamp(nv.z, 0.0, 1.0), 3.0)) * sheen_gain;
 	vec3 lit = studio(COLOR.rgb, finish) * (dome * dome_gain + vec3(lamps * studio_gain)) * shade + vec3((studio_shine * gloss * 1.6 + sheen) * shade);
+	if (metal) {
+		// The metal as in robot_paint.gdshader (85% metal, roughness 0.32): a little of the studio's
+		// light and the studio mirrored (studio_env), tinted by the metal's colour.
+		vec3 view = normalize(VIEW);
+		vec3 f0 = mix(vec3(0.04), COLOR.rgb, 0.85);
+		vec2 brdf = env_brdf(0.32, clamp(dot(nv, view), 0.0, 1.0));
+		vec3 mirror = studio_env(reflect(-view, nv)) * (brdf.x * f0 + brdf.y * clamp(50.0 * f0.g, 0.85, 1.0));
+		lit = COLOR.rgb * (dome * dome_gain + vec3(lamps * studio_gain)) * 0.15 * shade + mirror * shade;
+	}
 	ALBEDO = finish > 0.9 ? COLOR.rgb * 1.9 : lit;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	// (the grass keeps its old tuning: only the robots' paint and lights go over to sRGB)
