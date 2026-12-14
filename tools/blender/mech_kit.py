@@ -1076,3 +1076,8 @@ def define_parts():
     # se transforma no cano duplo, o casulo que abre e os acessórios); substitui as peças do v2.
     import salvo_veteran
     salvo_veteran.define(part)
+    # HÉLIO v4: o cavaleiro do sol, alto (elmo, couraça em V, asas, disco de sol, escudo e a mão
+    # direita que se transforma na Espada Solar) e o HÉLIO POENTE (o sol poente, a couraça
+    # rachada, a auréola partida e a lança); peças helio7_* e helio7x_* e os rigs helio7/helio7x.
+    import helio_knight
+    helio_knight.define(part)
