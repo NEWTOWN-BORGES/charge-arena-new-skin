@@ -661,6 +661,10 @@ func build_skin_viewer() -> void:
 	environment.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.environment.ambient_light_color = Color("b0c6c5")
 	preload("res://scripts/presentation/arena_finish.gd").environment(environment.environment, 2)
+	# In the light studio the pilots came out washed out, their whites burning: the hangar takes a
+	# little less exposure and a little more colour than the arenas.
+	environment.environment.tonemap_exposure = HANGAR_EXPOSURE
+	environment.environment.adjustment_saturation = HANGAR_SATURATION
 	viewer_stage.add_child(environment)
 	# The studio of the Blender renders (tools/blender/design_sheet.py, studio()): three big white
 	# lights as strong as they are there - the key from the front, a fill from the other side and a
@@ -699,10 +703,14 @@ const STUDIO_RIG = [[Vector3(5.433, 5.5, 1.726), 1.73], [Vector3(-2.575, 3.0, 4.
 ## curved backdrop: the pilot stands out against it as in the mockups.
 const STUDIO_BACKDROP_TOP = Color8(150, 154, 159)
 const STUDIO_BACKDROP_BOTTOM = Color8(170, 174, 178)
-## The pedestal in that studio: a pale grey base and an almost white top (the gold rings and studs,
-## the soft shadow and the exhibition bricks stay as they are).
+## The pedestal in that studio: a pale grey base and a light grey top, not white, so it does not
+## glare (the gold rings and studs, the soft shadow and the exhibition bricks stay as they are).
 const PEDESTAL_BASE = Color("c4c9cf")
-const PEDESTAL_TOP = Color("e6e9ed")
+const PEDESTAL_TOP = Color("cfd4d9")
+## The hangar's light: a little less exposure than the arenas (1.1) so the whites keep their shading,
+## and a little more colour, so the pilots do not look washed out against the light grey.
+const HANGAR_EXPOSURE = 0.85
+const HANGAR_SATURATION = 1.2
 
 func frame_viewer(tall: float) -> void:
 	# Pull the camera back until the whole pilot fits, however tall this one is. A crown, a
@@ -1027,11 +1035,12 @@ func tint_backdrop() -> void:
 		var dark = viewer_locked
 		var backdrop: ShaderMaterial = viewer_backdrop.material
 		backdrop.set_shader_parameter("accent", Color("15161c") if dark else body)
-		# Unlocked, the pilot stands in the light studio of the Blender renders: a softer halo,
-		# seams a hair darker than the grey and a light vignette.
+		# Unlocked, the pilot stands in the light studio of the Blender renders: no halo (on the
+		# light grey it glowed around the pilot and washed it out), seams a hair darker than the
+		# grey and a light vignette.
 		backdrop.set_shader_parameter("top", Color("0b0c10") if dark else STUDIO_BACKDROP_TOP)
 		backdrop.set_shader_parameter("bottom", Color("040405") if dark else STUDIO_BACKDROP_BOTTOM)
-		backdrop.set_shader_parameter("halo_strength", 0.42 if dark else 0.12)
+		backdrop.set_shader_parameter("halo_strength", 0.42 if dark else 0.0)
 		backdrop.set_shader_parameter("seam_shade", 0.03 if dark else -0.025)
 		backdrop.set_shader_parameter("vignette", 0.4 if dark else 0.15)
 		# The pedestal follows: light in the studio, its old dark colours for a locked pilot.

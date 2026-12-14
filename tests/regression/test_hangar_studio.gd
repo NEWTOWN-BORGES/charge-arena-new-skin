@@ -25,7 +25,11 @@ func run() -> void:
 	var blender := Color8(159, 163, 167)
 	check(near(HUD.STUDIO_BACKDROP_TOP, blender, 15) and near(HUD.STUDIO_BACKDROP_BOTTOM, blender, 15), "o estúdio perto do fundo do Blender (159/163/167)")
 	check(HUD.STUDIO_BACKDROP_BOTTOM.get_luminance() >= HUD.STUDIO_BACKDROP_TOP.get_luminance(), "o chão do estúdio um pouco mais claro do que o alto")
-	check(HUD.PEDESTAL_BASE.get_luminance() > 0.6 and HUD.PEDESTAL_TOP.get_luminance() > 0.8, "o pedestal é claro")
+	check(HUD.PEDESTAL_BASE.get_luminance() > 0.6 and HUD.PEDESTAL_TOP.get_luminance() > 0.75, "o pedestal é claro")
+	check(HUD.PEDESTAL_TOP.get_luminance() < 0.88, "o tampo do pedestal não é branco (não encandeia)")
+	# No estúdio claro os pilotos não ficam lavados: menos exposição do que as arenas (1,1) e mais cor.
+	check(HUD.HANGAR_EXPOSURE < 1.0 and HUD.HANGAR_EXPOSURE > 0.7, "o hangar com menos exposição (%.2f)" % HUD.HANGAR_EXPOSURE)
+	check(HUD.HANGAR_SATURATION > 1.0 and HUD.HANGAR_SATURATION < 1.4, "o hangar com mais saturação (%.2f)" % HUD.HANGAR_SATURATION)
 	# O tint_backdrop num HUD mínimo: o fundo e nada mais.
 	var hud: Control = HUD.new()
 	var rect := ColorRect.new()
@@ -47,7 +51,7 @@ func run() -> void:
 	var top_color: Color = hud.viewer_pedestal[1].material_override.albedo_color
 	check(near(base_color, HUD.PEDESTAL_BASE, 1) and near(top_color, HUD.PEDESTAL_TOP, 1), "desbloqueado: o pedestal claro")
 	check(near(mat.get_shader_parameter("top"), HUD.STUDIO_BACKDROP_TOP, 1) and near(mat.get_shader_parameter("bottom"), HUD.STUDIO_BACKDROP_BOTTOM, 1), "desbloqueado: o estúdio claro do Blender")
-	check(is_equal_approx(float(mat.get_shader_parameter("halo_strength")), 0.12) and float(mat.get_shader_parameter("seam_shade")) < 0.0, "desbloqueado: halo suave e juntas um pouco mais escuras")
+	check(is_zero_approx(float(mat.get_shader_parameter("halo_strength"))) and float(mat.get_shader_parameter("seam_shade")) < 0.0, "desbloqueado: sem halo a brilhar atrás do piloto e juntas um pouco mais escuras")
 	hud.viewer_locked = true
 	hud.tint_backdrop()
 	check(near(mat.get_shader_parameter("top"), Color("0b0c10"), 1) and near(mat.get_shader_parameter("bottom"), Color("040405"), 1), "bloqueado: o escuro de sempre")
