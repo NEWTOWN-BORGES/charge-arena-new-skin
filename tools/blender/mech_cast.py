@@ -4017,10 +4017,12 @@ def batida7_leg(p, out):
 # varrido para trás, e o desenho de cada asa é feito em 2D nesse plano (u para fora, v para
 # cima), por isso fica fina de lado e inteira de frente.
 # --------------------------------------------------------------------------------------
-def wing_plane(side, root, sweep=28):
+def wing_plane(side, root, sweep=28, tilt=0.0):
+    """O plano de uma asa: u para fora (varrido `sweep` graus para trás), v para cima (deitado
+    `tilt` graus para trás) e n, a normal, com o sentido trocado de um lado para o outro."""
     s = math.radians(sweep)
     u = Vector((side * math.cos(s), 0.0, math.sin(s)))
-    v = Vector((0.0, 1.0, 0.0))
+    v = Vector((0.0, math.cos(math.radians(tilt)), math.sin(math.radians(tilt))))
     n = u.cross(v).normalized()
     def to3(pt, lift=0.0):
         return root + u * pt[0] + v * pt[1] + n * lift
@@ -5290,47 +5292,121 @@ def gancho_x_extra(p):
         mring(p, "glow", T(0.18, y, 0.46), 0.03, 0.008, 12, 4)
 
 
+def raio_solar(p, m, r=0.16, core=False, badge=False):
+    """O sol da equipa Raio Solar do HÉLIO: doze raios de ouro em bico (compridos e curtos,
+    alternados) contornados a escuro, um disco escuro com um furo no meio para o núcleo do robô e
+    um aro de néon à volta do núcleo. `m` fica no centro, com a frente para -Z local; `r` é o raio
+    dos raios compridos (tudo escala com ele). Sem um núcleo por trás, `core` acende o meio; num
+    fundo de ouro, `badge` põe o sol inteiro num disco escuro."""
+    k = r / 0.16
+    face = m @ Matrix.Rotation(math.radians(-90), 4, "X")      # Y local para a frente
+    hole = 0.062 * k
+    disc = r * 1.08 if badge else 0.1 * k
+    lathe(p, "dark", face, [(hole, 0.0), (disc, 0.0), (disc, 0.012 * k), (hole, 0.012 * k), (hole, 0.0)], 40)
+    if core:
+        mtube(p, "glow", sub(face, 0, 0.007 * k, 0), hole + 0.002, 0.014 * k, 20)
+    mring(p, "glow", sub(face, 0, 0.016 * k, 0), 0.074 * k, 0.008 * k, 32, 4)
+    r0 = 0.088 * k
+    for i in range(12):
+        a = math.radians(90 + i * 30)
+        c, s = math.cos(a), math.sin(a)
+        tip, half = (r, 0.026 * k) if i % 2 == 0 else (0.13 * k, 0.022 * k)
+        for role, depth, grow, cut in (("dark", 0.004, 1.0, 0.0), ("metal", 0.012, 0.7, 0.014 * k)):
+            h, t = half * grow, tip - cut
+            pts = [(r0 * c - h * s, r0 * s + h * c), (t * c, t * s), (r0 * c + h * s, r0 * s - h * c)]
+            extruded(p, role, sub(m, 0, 0, -depth * k), pts, 0.008 * k)
+
+
+def light_blade(p, basis, base, angle, length, width, lift=0.0, thickness=0.014, lead=False, role="metal"):
+    """Lâmina das asas de luz, num plano: nasce em `base`, aponta para `angle` graus e acaba num
+    bico cortado. Uma lâmina de ouro leva um tubo de néon no bordo do lado +X (e no outro também,
+    com `lead`); uma lâmina de luz (role "glow") é toda acesa."""
+    w = width / 2
+    m = basis @ Matrix.Translation((base[0], base[1], lift)) @ Matrix.Rotation(math.radians(angle - 90), 4, "Z")
+    extruded(p, role, m, [(w, 0.0), (w, length * 0.7), (-0.2 * w, length), (-w, length * 0.86), (-w, 0.0)], thickness)
+    if role == "glow":
+        return
+    edges = [[(w + 0.007, length * 0.1), (w + 0.007, length * 0.7), (-0.2 * w + 0.005, length + 0.007)]]
+    if lead:
+        edges.append([(-w - 0.007, length * 0.1), (-w - 0.007, length * 0.86), (-0.2 * w - 0.002, length + 0.007)])
+    for edge in edges:
+        for a, b in zip(edge, edge[1:]):
+            rod(p, "glow", at(m, *a), at(m, *b), 0.012, 6)
+
+
+# Asa de luz do BIT DE ELITE, no plano da asa (u para fora, v para cima): o osso de ouro sobe
+# da raiz ao cotovelo e à mão; cinco lâminas pendem dele em leque, da ponta para o corpo.
+ELITE_ELBOW, ELITE_HAND = (0.2, 0.22), (0.48, 0.34)
+ELITE_BLADES = (  # (onde nasce no osso, ângulo, comprimento, largura)
+    (("hand", 1.0), -8, 0.27, 0.075),
+    (("arm", 0.6), -28, 0.35, 0.08),
+    (("arm", 0.2), -48, 0.37, 0.085),
+    (("root", 0.6), -66, 0.32, 0.085),
+    (("root", 0.2), -82, 0.24, 0.08),
+)
+
+
 def bit_x_extra(p):
-    # BIT de elite: bateria às costas com três células acesas, escapes e luzes nos ombros.
-    pack = T(0.0, 1.12, 0.52)
-    mbox(p, "dark", pack, (0.36, 0.42, 0.16), 0.03)
-    mbox(p, "trim", sub(pack, 0, 0.225, 0), (0.38, 0.03, 0.18), 0.01, 1)
-    for dx in (-0.1, 0.0, 0.1):
-        cell = axis_frame((dx, 1.12, 0.605), "y")
-        mtube(p, "glow", cell, 0.03, 0.3, 12)
-        mring(p, "metal", sub(cell, 0, 0.15, 0), 0.034, 0.008, 12, 4)
-        mring(p, "metal", sub(cell, 0, -0.15, 0), 0.034, 0.008, 12, 4)
+    # BIT DE ELITE, o aprendiz do HÉLIO na equipa Raio Solar: asas de luz (lâminas de ouro em
+    # leque com néon nos bordos) num propulsor às costas, ombreiras de ouro com néon e o sol da
+    # equipa no peito, à volta do núcleo, e nas duas ombreiras.
+    raio_solar(p, T(0.0, 1.21, -0.258))
+    # Propulsor por cima da mochila: caixa escura, tampa de ouro e um bocal virado para trás, com o
+    # anel e o fundo acesos atrás de seis palhetas.
+    unit = T(0.0, 1.33, 0.45)
+    mbox(p, "dark", unit, (0.34, 0.26, 0.08), 0.03)
+    mbox(p, "trim", sub(unit, 0, 0.0, 0.045), (0.26, 0.2, 0.02), 0.01, 1)
+    nozzle = axis_frame((0.0, 1.31, 0.5), "z")
+    mtube(p, "metal", nozzle, 0.07, 0.05, 22, radius2=0.085)
+    mtube(p, "glow", sub(nozzle, 0, 0.027, 0), 0.062, 0.006, 20)
+    mring(p, "glow", sub(nozzle, 0, 0.026, 0), 0.08, 0.009, 26, 4)
+    mtube(p, "dark", sub(nozzle, 0, 0.031, 0), 0.026, 0.006, 12)
+    for i in range(6):
+        mbox(p, "dark", sub(nozzle, 0, 0.031, 0, rot=(0, i * 60, 0)) @ Matrix.Translation((0.044, 0, 0)), (0.04, 0.006, 0.008), 0.002, 1)
+    sy = mk.BIT["shoulder_y"]
     for side in (-1, 1):
-        pipe = axis_frame((side * 0.22, 1.22, 0.5), "y")
-        mtube(p, "metal", pipe, 0.035, 0.34, 12)
-        mtube(p, "glow", sub(pipe, 0, 0.18, 0), 0.026, 0.02, 12)
-        dome(p, "glow", T(side * 0.56, 1.46, 0.0), 0.05, 0.05, 12, 4)
-        mring(p, "dark", T(side * 0.56, 1.46, 0.0), 0.054, 0.01, 14, 4)
-    rod(p, "glow", (-0.15, 0.95, 0.605), (0.15, 0.95, 0.605), 0.01, 6)
+        root = Vector((side * 0.17, 1.46, 0.42))
+        to3, basis = wing_plane(side, root, sweep=10, tilt=15)
+        n = basis.to_3x3() @ Vector((0, 0, 1))
+        # Charneira de ouro com um sol pequeno aceso em cada face; o osso com néon por cima.
+        hub = frame(root, n)
+        mtube(p, "trim", hub, 0.048, 0.06, 18, bevel=0.008)
+        for dy in (-1, 1):
+            mring(p, "glow", sub(hub, 0, dy * 0.032, 0), 0.03, 0.007, 16, 4)
+        rod(p, "trim", to3((0, 0)), to3(ELITE_ELBOW), 0.022, 10)
+        rod(p, "trim", to3(ELITE_ELBOW), to3(ELITE_HAND), 0.019, 10)
+        for q in (ELITE_ELBOW, ELITE_HAND):
+            ball(p, "metal", to3(q), 0.03)
+        rod(p, "glow", to3((0.02, 0.05)), to3((ELITE_ELBOW[0] - 0.01, ELITE_ELBOW[1] + 0.03)), 0.01, 6)
+        rod(p, "glow", to3((ELITE_ELBOW[0] + 0.01, ELITE_ELBOW[1] + 0.03)), to3((ELITE_HAND[0], ELITE_HAND[1] + 0.028)), 0.01, 6)
+        bones = {"root": ((0.0, 0.0), ELITE_ELBOW), "arm": (ELITE_ELBOW, ELITE_HAND), "hand": (ELITE_HAND, ELITE_HAND)}
+        for i, ((bone, t), angle, length, width) in enumerate(ELITE_BLADES):
+            base = lerp2(*bones[bone], t)
+            light_blade(p, basis, base, angle, length, width, (0.01 if i % 2 == 0 else -0.01) * side, lead=i == 0,
+                        role="metal" if i % 2 == 0 else "glow")
+        # Ombreira de ouro por fora da aba do ombro, em bico para trás, com néon por baixo e à
+        # frente. (u, v) = (para a frente, para cima) na face de fora da aba.
+        flap = sub(T(side * 0.625, sy + 0.035, 0.01), rot=(0, 0, -side * 16))
+        guard = sub(flap, side * 0.042, 0, 0) @ Matrix.Rotation(math.radians(90), 4, "Y")
+        extruded(p, "metal", guard, [(0.15, 0.09), (0.15, -0.04), (0.1, -0.1), (-0.12, -0.1), (-0.25, -0.02), (-0.16, 0.09)], 0.016)
+        for a, b in (((0.158, 0.08), (0.158, -0.04)), ((0.158, -0.04), (0.105, -0.108)), ((0.105, -0.108), (-0.12, -0.108)),
+                     ((-0.12, -0.108), (-0.258, -0.024))):
+            rod(p, "glow", at(guard, *a), at(guard, *b), 0.008, 6)
+        # O sol da equipa em cada ombreira, virado para fora: num disco escuro, com o meio aceso.
+        out = (flap.to_3x3() @ Vector((side, 0, 0))).normalized()
+        up = (flap.to_3x3() @ Vector((0, 1, 0))).normalized()
+        raio_solar(p, frame(flap.translation + out * 0.051 - up * 0.005, up, front=-out), 0.075, core=True, badge=True)
 
 
 def bit_x_hat(p):
-    # Aletas acesas dos dois lados do ecrã e uma antena alta com um farol.
-    for side in (-1, 1):
-        extruded(p, "glow", T(side * 0.3, 1.86, 0.0) @ Matrix.Rotation(math.radians(90), 4, "Y"),
-                 [(-0.12, -0.04), (0.1, -0.02), (0.14, 0.1), (-0.06, 0.05)], 0.02)
-    rod(p, "metal", (-0.12, 2.05, 0.05), (-0.16, 2.4, 0.08), 0.01, 6)
-    ball(p, "glow", (-0.16, 2.42, 0.08), 0.03, 10)
-    # Coroa solar, herança do HÉLIO e do MAGNUS IMPERADOR: aro de ouro com gemas acesas e
-    # raios de sol alternados, um aro de luz na base.
-    crown = T(0.0, 1.95, 0.02)
-    mring(p, "trim", crown, 0.2, 0.022, 36, 6)
-    mring(p, "glow", sub(crown, 0, -0.02, 0), 0.205, 0.008, 36, 4)
-    for i in range(10):
-        a = math.radians(-90 + i * 36)
-        base = Vector((math.cos(a) * 0.2, 1.96, math.sin(a) * 0.2 + 0.02))
-        tall = 0.17 if i % 2 == 0 else 0.1
-        lathe(p, "metal" if i % 2 else "trim", frame(base, (0, 1, 0)), [(0.034, 0.0), (0.018, tall * 0.55), (0.0, tall)], 8)
-        if i % 2 == 0:
-            ball(p, "glow", base + Vector((0, tall + 0.015, 0)), 0.018, 8)
-        mring(p, "glow", frame(base + Vector((0, 0.012, 0)), (0, 1, 0)), 0.036, 0.006, 10, 4)
-    # Néon solar: um segundo aro aceso no topo da banda.
-    mring(p, "glow", sub(crown, 0, 0.024, 0), 0.2, 0.007, 36, 4)
+    # Crista: uma lâmina de ouro varrida para trás, ao meio do tampo (a faixa de equipa continua à
+    # vista dos dois lados), contornada a néon e com um risco de luz no meio; nasce de um encaixe
+    # de ouro na pala, com uma gema de sol acesa à frente. (u, v) = (para a frente, para cima).
+    crest = T(0.0, 1.99, -0.19) @ Matrix.Rotation(math.radians(90), 4, "Y")
+    light_blade(p, crest, (0.0, 0.0), 132, 0.37, 0.11, thickness=0.022, lead=True)
+    light_blade(p, crest, (-0.01, 0.02), 132, 0.25, 0.034, thickness=0.03, role="glow")
+    mbox(p, "trim", T(0.0, 1.995, -0.2), (0.05, 0.05, 0.12), 0.014)
+    ball(p, "glow", (0.0, 1.995, -0.262), 0.022, 12)
 
 
 def magnus_x_extra(p):
