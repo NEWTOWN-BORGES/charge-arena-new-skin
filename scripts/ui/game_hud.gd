@@ -342,6 +342,8 @@ var viewer_paint: Dictionary = {}
 var viewer_camera: Camera3D
 var viewer_viewport: SubViewport
 var viewer_shadow: MeshInstance3D
+# The pedestal's base and top: light in the studio, dark again for a locked pilot (tint_backdrop).
+var viewer_pedestal: Array = []
 # The pilot faces the camera (it looks down -Z, the camera sits on +Z), turned a little so
 # its shape reads; a drag turns it, and it comes back to face you when let go.
 const VIEWER_FRONT = PI - 0.45
@@ -692,6 +694,15 @@ var viewer_environment: Environment
 ## facing it), turned by -145.5° so the render's 3/4 camera lands on the hangar camera. Measured
 ## against the renders, the pilots come out as bright as there (SALVO, BIT, SALVO BLINDADO).
 const STUDIO_RIG = [[Vector3(5.433, 5.5, 1.726), 1.73], [Vector3(-2.575, 3.0, 4.197), 1.51], [Vector3(-3.244, 3.5, -3.837), 2.25]]
+## The light grey behind the pilots in the Blender renders (the design sheets' background, about
+## 159/163/167 on screen), a hair darker at the top and lighter on the floor, like a photo studio's
+## curved backdrop: the pilot stands out against it as in the mockups.
+const STUDIO_BACKDROP_TOP = Color8(150, 154, 159)
+const STUDIO_BACKDROP_BOTTOM = Color8(170, 174, 178)
+## The pedestal in that studio: a pale grey base and an almost white top (the gold rings and studs,
+## the soft shadow and the exhibition bricks stay as they are).
+const PEDESTAL_BASE = Color("c4c9cf")
+const PEDESTAL_TOP = Color("e6e9ed")
 
 func frame_viewer(tall: float) -> void:
 	# Pull the camera back until the whole pilot fits, however tall this one is. A crown, a
@@ -735,9 +746,12 @@ func build_viewer_pilot() -> void:
 	viewer_brick_style = brick_style
 	viewer_brick_mode = showcase
 	if viewer_turntable.get_child_count() == 0:
-		# Pedestal with brass studs, so the turn is visible even on a symmetric pose.
-		arena_view.cylinder(viewer_turntable, Vector3(0, -0.1, 0), 1.08, 0.2, arena_view.DARK)
-		arena_view.cylinder(viewer_turntable, Vector3(0, 0.005, 0), 0.99, 0.03, UiKit.CARD_HI)
+		# Pedestal with brass studs, so the turn is visible even on a symmetric pose; light, like
+		# the studio behind it (STUDIO_BACKDROP_*).
+		viewer_pedestal = [
+			arena_view.cylinder(viewer_turntable, Vector3(0, -0.1, 0), 1.08, 0.2, PEDESTAL_BASE),
+			arena_view.cylinder(viewer_turntable, Vector3(0, 0.005, 0), 0.99, 0.03, PEDESTAL_TOP),
+		]
 		arena_view.torus(viewer_turntable, Vector3(0, 0.02, 0), 0.99, 0.014, arena_view.CREAM, false)
 		arena_view.torus(viewer_turntable, Vector3(0, 0.0, 0), 1.08, 0.02, arena_view.GOLD, false)
 		for i in range(6):
@@ -1011,9 +1025,19 @@ func tint_backdrop() -> void:
 		# A locked pilot stands in the dark: the backdrop goes almost black, so the black
 		# body melts into it and only its neon traces the shape.
 		var dark = viewer_locked
-		viewer_backdrop.material.set_shader_parameter("accent", Color("15161c") if dark else body)
-		viewer_backdrop.material.set_shader_parameter("top", Color("0b0c10") if dark else Color(0.2, 0.25, 0.34))
-		viewer_backdrop.material.set_shader_parameter("bottom", Color("040405") if dark else Color(0.06, 0.08, 0.12))
+		var backdrop: ShaderMaterial = viewer_backdrop.material
+		backdrop.set_shader_parameter("accent", Color("15161c") if dark else body)
+		# Unlocked, the pilot stands in the light studio of the Blender renders: a softer halo,
+		# seams a hair darker than the grey and a light vignette.
+		backdrop.set_shader_parameter("top", Color("0b0c10") if dark else STUDIO_BACKDROP_TOP)
+		backdrop.set_shader_parameter("bottom", Color("040405") if dark else STUDIO_BACKDROP_BOTTOM)
+		backdrop.set_shader_parameter("halo_strength", 0.42 if dark else 0.12)
+		backdrop.set_shader_parameter("seam_shade", 0.03 if dark else -0.025)
+		backdrop.set_shader_parameter("vignette", 0.4 if dark else 0.15)
+		# The pedestal follows: light in the studio, its old dark colours for a locked pilot.
+		if viewer_pedestal.size() == 2 and arena_view != null:
+			viewer_pedestal[0].material_override = arena_view.material(arena_view.DARK if dark else PEDESTAL_BASE)
+			viewer_pedestal[1].material_override = arena_view.material(UiKit.CARD_HI if dark else PEDESTAL_TOP)
 		# The lights of the stage go down too: the pedestal and its props fade into the dark.
 		for light in viewer_lights:
 			light.light_energy = float(light.get_meta("energy")) * (0.12 if dark else 1.0)
