@@ -6,6 +6,8 @@ extends RefCounted
 # Shot colours tint the rounds, their trail and the muzzle flash, for every robot.
 
 const PAINTS = [
+	{"id":"platina", "name":"PLATINA", "kind":"normal", "price":0, "earn":"collection",
+		"palette":{"shell":"e6ecfa","trim":"9adcff","dark":"35455f","metal":"cad7ef","glow":"c3fff9","eyes":"8cf0ff"}},
 	{"id": "carbono", "name": "Carbono", "price": 250, "kind": "normal",
 		"palette": {"shell": "2b2f36", "trim": "5a6170", "dark": "15171c", "metal": "8a9099", "glow": "46d7ff", "eyes": "7fe8ff"}},
 	{"id": "artico", "name": "Ártico", "price": 250, "kind": "normal",

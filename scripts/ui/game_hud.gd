@@ -1165,7 +1165,7 @@ func workshop_status(id: String) -> String:
 		return tr("TEU")
 	var entry = Cosmetics.entry_of(id)
 	if entry.has("earn"):
-		return tr("MARATONA 15")
+		return "PLATINA" if id == "platina" else tr("MARATONA 15")
 	return tr("%d tijolos") % int(entry.price)
 
 func refresh_workshop() -> void:
@@ -1221,7 +1221,7 @@ func refresh_workshop() -> void:
 	elif not cosmetics_state.can_buy(id):
 		workshop_action.text = tr("BLOQUEADA")
 		workshop_action.disabled = true
-		workshop_note.text = tr("Ganha-se com 15 vitórias seguidas na MARATONA.")
+		workshop_note.text = tr("PLATINA · Reúne os 72 robôs.") if id == "platina" else tr("Ganha-se com 15 vitórias seguidas na MARATONA.")
 	else:
 		var cost = cosmetics_state.price(id)
 		var money = int(power_shop.bricks) if power_shop != null else 0
@@ -4476,6 +4476,8 @@ func draw_result_shade() -> void:
 	draw_rect(Rect2(0, result_bar_top, size.x, size.y - result_bar_top), Color(night, 0.88))
 
 func show_menu(message: String = "") -> void:
+	if platinum_pending:
+		show_relics.call_deferred()
 	show_pause(false)
 	menu.show()
 	lobby.show()
@@ -5647,6 +5649,18 @@ var bosses_panel: PanelContainer
 var bosses_grid: GridContainer
 var bosses_scroll: ScrollContainer
 var bosses_tabs: Array = []
+const RelicBook = preload("res://scripts/ui/relic_book.gd")
+var platinum_pending := false
+
+func show_relics(prizes: Array = []) -> void:
+	var layer = CanvasLayer.new()
+	layer.layer = 48 if prizes.is_empty() else 49
+	add_child(layer)
+	var book = RelicBook.new()
+	layer.add_child(book)
+	book.open(self, prizes, platinum_pending)
+	platinum_pending = false
+
 var bosses_hard = false
 var bosses_entries: Dictionary = {}
 var bosses_note: Label
@@ -5702,6 +5716,10 @@ func build_bosses_menu() -> void:
 	var buttons = HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 10)
 	stack.add_child(buttons)
+	var book = make_button("CADERNETA", false)
+	book.add_theme_font_size_override("font_size", 17)
+	book.pressed.connect(show_relics)
+	buttons.add_child(book)
 	var shop = make_button("LOJA DE PODERES", false)
 	shop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shop.add_theme_font_size_override("font_size", 20)
@@ -5733,7 +5751,7 @@ func show_bosses_tab(hard: bool) -> void:
 	for i in range(bosses_tabs.size()):
 		UiKit.paint_key(bosses_tabs[i], "primary" if (i == 1) == hard else "secondary")
 	var list: Array = bosses_entries.get("hard" if hard else "normal", [])
-	var official = list.filter(func(e): return not e.get("filler", false))
+	var official = list.filter(func(e): return not e.get("filler", false) and not e.get("city", false))
 	var won = official.filter(func(e): return e.beaten).size()
 	bosses_note.text = (tr("DIFÍCIL · %d/%d · os chefes lutam com as skins difíceis; vence um para ganhar a sua.") if hard else tr("NORMAL · %d/%d · enfrenta os chefes por ordem. Vence um chefe para ganhar a sua skin.")) % [won, official.size()]
 	if hard and not bool(bosses_entries.get("hard_open", true)):
@@ -5783,7 +5801,7 @@ func draw_boss_card(card: Button, step: int, entry: Dictionary) -> void:
 		var shown: Vector2 = tex.get_size() * k
 		card.draw_texture_rect(tex, Rect2(Vector2(room.get_center().x - shown.x * 0.5, room.end.y - shown.y), shown), false)
 	UiKit.flat(Color(UiKit.NIGHT, 0.9), Color.TRANSPARENT, 20).draw(card.get_canvas_item(), Rect2(Vector2(0, face.end.y - 58), Vector2(face.size.x, 58)))
-	var name := "%s · %s" % [tr("FILLER") if entry.get("filler", false) else str(step + 1), tr(String(entry.name))]
+	var name := "%s · %s" % [tr("FILLER") if entry.get("filler", false) else tr("MISSÃO") if entry.get("city", false) else str(step + 1), tr(String(entry.name))]
 	card.draw_string(font_title, Vector2(12, face.end.y - 32), name, HORIZONTAL_ALIGNMENT_LEFT, face.size.x - 24.0, fit_font_size(name, face.size.x - 24.0, 20, 13), WHITE if open else MUTED)
 	var status: String = tr("VENCIDO ✓") if beaten else ((tr("REVANCHE") if entry.get("passed", false) else tr("JOGAR  ▶")) if open else tr("BLOQUEADO"))
 	card.draw_string(font_bold, Vector2(13, face.end.y - 12), status, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UiKit.MINT if beaten else (UiKit.SUN_INK if open else Color(CORAL, 0.85)))

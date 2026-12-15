@@ -759,7 +759,7 @@ func story_entries(hard: bool) -> Array:
 	if not hard:
 		for e in side_episodes():
 			var done = skins.story_won.has("f" + String(e.id))
-			list.append({"filler":true, "name":e.title, "skin":e.members.back(), "beaten":done,
+			list.append({"filler":not e.has("rule"), "city":e.has("rule"), "name":e.title, "skin":e.members.back(), "beaten":done,
 				"passed":done, "open":side_open(e), "band":e.band, "after":e.after})
 	return list
 
@@ -826,7 +826,7 @@ func open_bosses() -> void:
 	hud.open_bosses({"normal": story_entries(false), "hard": story_entries(true), "hard_open": story_hard_open()})
 
 func side_episodes() -> Array:
-	return StoryScript.FILLERS
+	return StoryScript.FILLERS + StoryScript.city_episodes()
 
 func side_open(e: Dictionary) -> bool:
 	if skins.unlock_all:
@@ -852,7 +852,7 @@ func start_filler(step: int, talk: bool = true) -> void:
 		return
 	var lines = StoryScript.episode_lines(e, "intro")
 	var vs = StoryScript.versus(StoryScript.BIT, e.members[0], -1, 0, tr(e.title))
-	vs[2].round = tr("FILLER")
+	vs[2].round = tr("MISSÃO") if e.has("rule") else tr("FILLER")
 	hud.play_story_talk(lines + [vs], begin_filler.bind(step, e))
 
 func begin_filler(step: int, e: Dictionary) -> void:
@@ -865,8 +865,8 @@ func begin_filler(step: int, e: Dictionary) -> void:
 	network_status = ""
 	level_index = story_level_of(e.after, false)
 	var layout = story_map(e.after, false)
-	if e.band == "eclipse":
-		layout.id = "story_ferro_velho"
+	if e.band in ["eclipse", "salvo"]:
+		layout.id = "story_ferro_velho_" + str(e.after)
 	use_map(layout)
 	story_run = {"step":step, "boss":StoryScript.BIT, "hard":false, "episode":e, "relay":false}
 	arena.angry = [false, false]
@@ -874,12 +874,17 @@ func begin_filler(step: int, e: Dictionary) -> void:
 	use_loadouts(Campaign.boss_kit(story_kit_level(e.after)), e.members[0])
 	rules.reset_match()
 	dress_pilots(0)
+	if e.has("rule"):
+		apply_mission(e)
 	arena.set_skin(1, e.members[0], false)
 	hud.team_hues = arena.unit_hues
 	var names: Array = e.members.map(func(i): return Skins.CATALOG[i].name)
 	hud.level_info = {"number":step + 1 - story_bosses().size(), "name":tr("FILLER") + " · " + tr(e.title),
 		"challenge":tr("Vence para ganhar a skin %s.") % " + ".join(names),
 		"boss_name":names[0], "has_next":false, "story":true}
+	if e.has("rule"):
+		hud.level_info.name = tr("MISSÃO") + " · " + e.title
+		hud.level_info.challenge = e.objective
 	hud.level_result = ""
 	hud.level_skin = ""
 	arena.warm_shaders.call_deferred()
@@ -887,8 +892,38 @@ func begin_filler(step: int, e: Dictionary) -> void:
 	sync_assist()
 	music.play_skin(Skins.base_of(e.members[0]))
 
+func apply_mission(e: Dictionary) -> void:
+	match int(e.rule):
+		1, 4:
+			var team = 1 if e.rule == 1 else 0
+			var count: int = e.value
+			for brick in rules.bricks:
+				if brick.team == team and count > 0:
+					if team == 1:
+						brick.hp += 1
+					else:
+						brick.hp = 0
+						brick.alive = false
+					count -= 1
+		3:
+			rules.powers[1].charge[2] = e.value
+		5:
+			rules.loadouts[0] = ["", "", ""]
+		6:
+			rules.powers[1].mirror_time = float(e.value)
+
 func step_filler() -> void:
 	var e: Dictionary = story_run.episode
+	if e.has("rule"):
+		if rules.phase == "countdown" and story_run.get("round", 0) != rules.scores[0] + rules.scores[1]:
+			story_run.round = rules.scores[0] + rules.scores[1]
+			apply_mission(e)
+		if e.rule == 0:
+			hud.level_info.challenge = tr("Vence em %d s.") % maxi(0, ceili(e.value - rules.match_clock))
+		if (e.rule == 0 and rules.match_clock > e.value) or (e.rule == 2 and rules.scores[1] > 0):
+			rules.winner = 1
+			rules.phase = "finished"
+			rules.timer = 2.2
 	if e.members.size() > 1 and not story_run.relay and rules.scores[0] == 1:
 		story_run.relay = true
 		var second: int = e.members[1]
@@ -918,9 +953,12 @@ func finish_filler() -> void:
 	var episodes = side_episodes()
 	hud.level_info.has_next = won and next < episodes.size() and episodes[next].band == e.band
 	var run = story_run
+	var prizes = e.members.duplicate() if not unlocked.is_empty() else []
 	get_tree().create_timer(1.6).timeout.connect(func():
 		if mode == "pve" and is_same(story_run, run):
-			hud.play_story_talk(StoryScript.episode_lines(e, "won" if won else "lost")))
+			hud.play_story_talk(StoryScript.episode_lines(e, "won" if won else "lost"), func():
+				if not prizes.is_empty():
+					hud.show_relics(prizes)))
 
 func start_story(step: int, hard: bool, talk: bool = true) -> void:
 	var order = story_bosses(hard)
@@ -1576,6 +1614,9 @@ func equip_power(slot: int, id: String) -> void:
 	hud.sync_powers(power_shop)
 
 func save_skins() -> void:
+	if skins.platinum() and cosmetics.award("platina"):
+		save_cosmetics()
+		hud.platinum_pending = true
 	if skins.save_preferences() != OK:
 		push_warning("Could not save skin progress to " + skins.config_path)
 

@@ -296,7 +296,11 @@ func draw_profile() -> void:
 	var state = hud.campaign_state
 	var done: int = state.completed.size() if state != null else 0
 	var total: int = Campaign.menu_levels().size()
-	profile.draw_string(UiKit.strong_font(), Vector2(84, 53), tr("CAMPANHA %d/%d") % [mini(done, total), total], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UiKit.SUN)
+	var title: String = skins.profile_title() if skins != null else ""
+	var subtitle = tr("CAMPANHA %d/%d") % [mini(done, total), total]
+	if title != "":
+		subtitle = title if title == "PLATINA" else tr(preload("res://scripts/ui/relic_book.gd").band_name(title))
+	profile.draw_string(UiKit.strong_font(), Vector2(84, 53), subtitle, HORIZONTAL_ALIGNMENT_LEFT, profile.size.x - 88, 11, UiKit.SUN)
 	var bar = Rect2(84, 59, profile.size.x - 102, 7)
 	UiKit.box(profile, bar, UiKit.FIELD, Color.TRANSPARENT, true)
 	UiKit.box(profile, Rect2(bar.position, Vector2(bar.size.x * clampf(float(done) / maxi(total, 1), 0, 1), bar.size.y)), UiKit.SUN, Color.TRANSPARENT, true)

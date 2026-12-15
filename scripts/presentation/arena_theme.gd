@@ -157,6 +157,8 @@ const ROAD_CYCLE = ["terra", "cidade", "oceano", "orbita"]
 
 static func id_for(map: Dictionary) -> String:
 	var id = String(map.get("id", "aurora"))
+	if id.begins_with("story_ferro_velho_"):
+		return "ferro_velho"
 	if BY_MAP.has(id):
 		return BY_MAP[id]
 	if id.begins_with("torre_") and DARK_THEMES.has(id.substr(6)):

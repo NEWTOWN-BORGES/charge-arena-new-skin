@@ -63,5 +63,26 @@ func run():
 	saved.load_preferences()
 	check(saved.story_won.has("fe1") and saved.is_unlocked(24), "save")
 	game.return_to_menu()
+	skins.story_won.clear()
+	for boss in game.story_bosses():
+		skins.story_won.append("n%d" % boss)
+	var missions = game.side_episodes()
+	check(missions.size() == 45, "6 fillers + 39 missions")
+	for i in range(6, missions.size()):
+		var mission = missions[i]
+		check(game.side_open(mission), mission.title)
+		skins.story_won.append("f" + mission.id)
+	game.start_story(17, false, false)
+	game.rules.match_clock = 111.0
+	game.step_filler()
+	check(game.rules.winner == 1 and game.rules.phase == "finished", "timeout")
+	game.return_to_menu()
+	game.hud.show_relics([])
+	game.hud.show_relics([24])
+	await process_frame
+	skins.defeated = range(1,72)
+	check(skins.platinum() and skins.profile_title() == "PLATINA", "platinum")
+	skins.defeated.erase(71)
+	check(not skins.platinum(), "incomplete")
 	print("RELICS failures=", failures)
 	quit(failures)

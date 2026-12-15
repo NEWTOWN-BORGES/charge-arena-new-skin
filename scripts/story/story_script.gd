@@ -668,4 +668,45 @@ static func episode_lines(episode: Dictionary, moment: String) -> Array:
 	var dock: bool = episode.band == "gancho"
 	var card = [SCENE, episode.title, {"chapter":"FILLER", "place":"Porto de Voltara" if dock else "Oficinas do Circuito",
 		"bg":"arena_9" if dock else "ferro_velho", "quiet":moment != "intro"}]
+	if episode.has("rule"):
+		card[2].chapter = DISTRICTS[episode.band][2]
+		card[2].place = DISTRICTS[episode.band][1]
+		if episode.band != "salvo":
+			card[2].bg = "arena_%d" % episode.after
 	return [card] + episode[moment]
+
+# City contracts never go into the tournament or the season recap.
+const DISTRICTS = {
+	"batida":[ROSCA,"Mercado","OS DESAFINADOS","As bancas estão vazias. Quem pôs a música tão alta?"],
+	"orbita":[SALVO,"Observatório","OS SATÉLITES PERDIDOS","Aquela estrela caiu duas vezes. Vamos ver a carga?"],
+	"faisca":[BIGORNA,"Central Elétrica","OS LADRÕES DE CORRENTE","Há um bairro sem luz. Segue os cabos amarelos."],
+	"magnus":[MAGNUS,"Bairro Alto","OS COBRADORES","As lojas pagam para abrir a porta. Quem recebe?"],
+	"salvo":[BROTO,"Ferro-Velho","OS DESERTORES","Ouves os sinais por trás da sucata?"],
+	"rosca":[GANCHO,"Docas","O DESMANCHE","A buzina do carro roubado ainda toca no cais."],
+	"helio":[HELIO,"Praça do Sol","OS ALVORADAS","Os espelhos apontam todos ao mesmo sítio."],
+	"broto":[BATIDA,"Estufa","OS ENXERTOS","A flor desaparecida deixou um rasto de pólen."],
+	"bigorna":[BIGORNA,"Forja","OS MALHADORES","Ouvem-se marteladas na Forja a esta hora… vais espreitar?"],
+	"bit":[ROSCA,"Avenida de Voltara","OS PROTÓTIPOS","Outra corrida ilegal na avenida da multa?"],
+}
+const CONDITIONS = ["Vence em %d s.", "Rival com %d tijolos blindados.", "Vence sem sofrer golos.", "O rival começa com %d de carga.", "Vence com menos %d tijolos.", "Vence sem usar poderes.", "O rival começa com %d s de espelho."]
+
+static func city_episodes() -> Array:
+	var result := []
+	var counts := {}
+	var skins = preload("res://scripts/progression/skins.gd").CATALOG
+	for i in range(33, skins.size()):
+		var band: String = skins[i].band
+		var area: Array = DISTRICTS[band]
+		var n: int = counts.get(band, 0)
+		counts[band] = n + 1
+		var rule = (DISTRICTS.keys().find(band) + n) % CONDITIONS.size()
+		var value: int = [110 - n * 5, 6 + n, 0, 7 + n, 3 + n, 0, 8 + n][rule]
+		var objective = String(TranslationServer.translate(CONDITIONS[rule]))
+		if value > 0:
+			objective = objective % value
+		result.append({"id":"city%d" % i, "after":area[0], "title":skins[i].name, "members":[i],
+			"band":band, "rule":rule, "value":value, "objective":objective,
+			"intro":[[AGENTE,area[3]], [NARRADOR,skins[i].about], [BIT,objective]],
+			"won":[[AGENTE,"Missão cumprida. O bairro está seguro."]],
+			"lost":[[i,"Hoje não me apanhas."]]})
+	return result
