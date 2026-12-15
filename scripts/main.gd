@@ -15,6 +15,7 @@ const Campaign = preload("res://scripts/progression/campaign.gd")
 const GameFeel = preload("res://scripts/settings/game_feel.gd")
 const Online = preload("res://scripts/network/online.gd")
 const Marathon = preload("res://scripts/progression/marathon.gd")
+const Ranked = preload("res://scripts/progression/ranked.gd")
 const Cosmetics = preload("res://scripts/progression/cosmetics.gd")
 const Analytics = preload("res://systems/analytics/AnalyticsManager.gd")
 const Localization = preload("res://systems/localization/Localization.gd")
@@ -53,6 +54,10 @@ var online_state = ""
 var online_room = ""
 var online_wait = 0.0
 var marathon = Marathon.new()
+# O RANQUEADO: o escalão (gravado), o gerador do rival e o rival já sorteado para o ecrã VS.
+var ranked = Ranked.new()
+var ranked_rng := RandomNumberGenerator.new()
+var ranked_rival := -1
 var marathon_current_player_skin: int = -1
 var marathon_next_skin := -1            # o robô da próxima ronda, já sorteado para o ecrã VS
 var cosmetics = Cosmetics.new()
@@ -239,6 +244,12 @@ func _ready() -> void:
 	hud.level_selected.connect(func(index): with_intro(func(): return level_intro(index), func(): start_level(index)))
 	marathon.load_record()
 	hud.marathon_record = marathon.record
+	ranked.load_progress()
+	ranked_rng.randomize()
+	hud.ranked = ranked
+	hud.ranked_play_requested.connect(func(): with_intro(ranked_intro, start_ranked))
+	hud.ranked_sound.connect(func(name: String):
+		play_tone(String({"shatter": "blast", "assemble": "notify", "promoted": "goal", "demoted": "notify"}.get(name, "notify"))))
 	hud.cosmetics_state = cosmetics
 	hud.cosmetic_bought.connect(buy_cosmetic)
 	hud.cosmetic_equipped.connect(equip_cosmetic)
@@ -246,7 +257,9 @@ func _ready() -> void:
 		marathon.start()
 		with_intro(marathon_intro, begin_marathon_round))
 	hud.next_level_requested.connect(func():
-		if marathon_live():
+		if ranked_live():
+			with_intro(ranked_intro, start_ranked)
+		elif marathon_live():
 			marathon.advance()
 			with_intro(marathon_intro, begin_marathon_round)
 		elif not story_run.is_empty():
@@ -494,6 +507,58 @@ func begin_marathon_round() -> void:
 	hud.show_game(mode, local_team)
 	sync_assist()
 	music.play_skin(Skins.base_of(boss))
+
+## RANQUEADA: 1v1 no jogo original contra um bot do teu escalão (mais difícil a cada divisão), com
+## o teu robô e os teus poderes; o rival, a arena dele e os seus dois poderes saem ao acaso.
+func ranked_live() -> bool:
+	return bool(hud.level_info.get("ranked", false))
+
+func ranked_intro() -> Dictionary:
+	ranked_rival = ranked.rival(worn_skin(), ranked_rng)
+	var level: Dictionary = Campaign.LEVELS[Marathon.level_of(ranked_rival)]
+	return {"you": worn_skin(), "rival": ranked_rival, "world": ArenaTheme.id_for(level.map), "title": tr("RANQUEADA"), "line": ranked.title()}
+
+func start_ranked() -> void:
+	var boss: int = ranked_rival if ranked_rival >= 0 else ranked.rival(worn_skin(), ranked_rng)
+	ranked_rival = -1
+	var level: Dictionary = Campaign.LEVELS[Marathon.level_of(boss)]
+	story_run = {}
+	arena.angry = [false, false]
+	close_menu_overlays()
+	pve_paused = false
+	close_network()
+	mode = "pve"
+	local_team = 0
+	arena.set_view_team(local_team)
+	network_status = ""
+	level_index = -1
+	use_map(level.map)
+	rules.ai_profile = ranked.ai_profile()
+	use_loadouts(marathon.kit(ranked_rng), boss)
+	rules.reset_match()
+	hud.level_info = {"number": ranked.wins + ranked.losses + 1, "name": tr(String(level.name)), "challenge": "",
+		"boss_name": String(Skins.CATALOG[boss].name), "has_next": true, "ranked": true, "rank_title": ranked.title(),
+		"bot": int(round(ranked.difficulty() * 100.0))}
+	dress_pilots(local_team)
+	arena.set_skin(1, boss, false)
+	hud.team_hues = arena.unit_hues
+	hud.level_result = ""
+	hud.level_skin = ""
+	hud.level_opened = false
+	last_phase = ""
+	arena.warm_shaders.call_deferred()
+	hud.show_game(mode, local_team)
+	sync_assist()
+	music.play_skin(Skins.base_of(boss))
+
+func finish_ranked() -> void:
+	var won: bool = rules.winner == local_team
+	var change: Dictionary = ranked.record(won)
+	ranked.save_progress()
+	hud.level_result = "won" if won else "lost"
+	hud.level_info["rank_title"] = ranked.title()
+	hud.level_info["rank_event"] = hud.rank_event_text(change)
+	hud.show_rank_change(change)
 
 func finish_marathon() -> void:
 	var won = rules.winner == local_team
@@ -999,6 +1064,11 @@ func close_network() -> void:
 		hud.offer_ai = false
 
 func return_to_menu(message: String = "") -> void:
+	# Sair a meio de uma ranqueada conta como derrota, como no Wild Rift.
+	if mode == "pve" and ranked_live() and rules.phase != "finished" and hud.level_result == "":
+		ranked.record(false)
+		ranked.save_progress()
+		hud.level_info["ranked"] = false
 	if hud.skins_overlay.visible:
 		hud.close_skins()
 	pve_paused = false
@@ -1238,6 +1308,9 @@ func peer_disconnected(_id: int) -> void:
 func replay() -> void:
 	if mode == "pve" and marathon_live():
 		start_marathon()
+		return
+	if mode == "pve" and ranked_live():
+		with_intro(ranked_intro, start_ranked)
 		return
 	if mode == "client" and online_state == "ended":
 		# Another online match: a quick match queues again; a room game goes back to the
@@ -2346,6 +2419,8 @@ func _process(dt: float) -> void:
 			finish_level()
 		elif rules.phase == "finished" and mode == "pve" and marathon_live():
 			finish_marathon()
+		elif rules.phase == "finished" and mode == "pve" and ranked_live():
+			finish_ranked()
 		if rules.phase == "goal" or rules.phase == "finished":
 			# The goal: a hit of the blast under the chime, and the strongest pulse of the match.
 			play_tone("blast", -3.0)

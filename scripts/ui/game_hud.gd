@@ -56,6 +56,8 @@ signal feel_tuning_requested
 # JOGAR in the story mode: straight to the next round's versus card.
 signal bosses_requested
 signal marathon_requested
+signal ranked_play_requested
+signal ranked_sound(name: String)
 signal tutorial_finished(kind: String, skipped: bool)
 signal tutorials_reset
 # The player's privacy choice: gameplay statistics and error reports, each on its own.
@@ -229,6 +231,10 @@ var campaign_state = null
 var level_info: Dictionary = {}
 # The best MARATONA run, shown on the lobby card.
 var marathon_record = 0
+# O RANQUEADO: o progresso (scripts/progression/ranked.gd, posto pelo main) e o ecrã dele, feito
+# quando se abre pela primeira vez.
+var ranked = null
+var ranked_screen = null
 var level_result = ""
 var level_opened = false
 # Name of the skin this win unlocked, for the result card.
@@ -1925,6 +1931,8 @@ func play_chosen_mode() -> void:
 			bosses_requested.emit()
 		"marathon":
 			marathon_requested.emit()
+		"ranked":
+			open_ranked()
 		"pvp":
 			open_pvp()
 		"test":
@@ -2302,6 +2310,38 @@ func pvp_step(number: String, text: String) -> Control:
 	text_label.custom_minimum_size.x = 340
 	row.add_child(text_label)
 	return row
+
+const RankedScreen = preload("res://scripts/ui/ranked_screen.gd")
+
+## O ecrã do RANQUEADO (feito na primeira vez): o emblema, o escalão e os botões.
+func ensure_ranked_screen() -> void:
+	if ranked_screen == null and ranked != null:
+		ranked_screen = RankedScreen.new()
+		add_child(ranked_screen)
+		ranked_screen.setup(self, ranked)
+		ranked_screen.play_offline.connect(func(): ranked_play_requested.emit())
+		ranked_screen.sound.connect(func(name: String): ranked_sound.emit(name))
+
+func open_ranked() -> void:
+	ensure_ranked_screen()
+	if ranked_screen != null:
+		ranked_screen.open()
+
+## O que uma ranqueada mudou, numa linha (para o ecrã dos resultados).
+func rank_event_text(change: Dictionary) -> String:
+	ensure_ranked_screen()
+	return ranked_screen.event_text(change) if ranked_screen != null else ""
+
+## Depois de uma ranqueada: uma subida ou descida de escalão abre o ecrã com a animação do emblema.
+func show_rank_change(change: Dictionary) -> void:
+	if ranked == null:
+		return
+	if String(change.get("event", "")) in ["promoted", "demoted"]:
+		ensure_ranked_screen()
+		# Primeiro a VITÓRIA (ou a DERROTA) no meio do ecrã; depois o emblema a transformar-se.
+		await get_tree().create_timer(2.4).timeout
+		if ranked_screen != null:
+			ranked_screen.celebrate(change)
 
 func open_pvp() -> void:
 	reset_touch()
@@ -4468,6 +4508,8 @@ func show_game(new_mode: String, local_team: int) -> void:
 	team = local_team
 	menu.hide()
 	lobby.hide()
+	if ranked_screen != null:
+		ranked_screen.close(true)
 	lobby.close_sheet()
 	back.show()
 	video_button.show()
@@ -4705,11 +4747,15 @@ func update_match(rules, status: String) -> void:
 	if marathon:
 		replay.text = "NOVA MARATONA"
 	# In the story a lost match can still move on (HÉLIO's lesson): has_next says so.
-	next_button.visible = finished and in_campaign and (level_result == "won" or level_info.get("story", false)) and level_info.get("has_next", false)
+	next_button.visible = finished and in_campaign and (level_result == "won" or level_info.get("story", false) or level_info.get("ranked", false)) and level_info.get("has_next", false)
 	# Only one bright button at a time: replay steps back when a next level is offered.
 	paint_button(replay, not next_button.visible)
 	next_button.text = tr("PRÓXIMO RIVAL  →") if marathon else tr("PRÓXIMO NÍVEL  →")
-	levels_button.visible = finished and in_campaign and not marathon
+	var ranked_match: bool = level_info.get("ranked", false)
+	if ranked_match:
+		next_button.text = tr("PRÓXIMA RANQUEADA  →")
+		replay.visible = false
+	levels_button.visible = finished and in_campaign and not marathon and not ranked_match
 	# In the story the second button is the shop: lost to a boss, buy the powers to beat it.
 	levels_button.text = tr("LOJA DE PODERES") if level_info.get("story", false) else tr("NÍVEIS")
 	place_result_buttons()
@@ -5012,6 +5058,9 @@ func draw_moment() -> void:
 			if level_info.get("marathon", false):
 				sub = tr("MARATONA · RIVAL %d") % level_info.number
 				detail = tr("%s · recorde: %d vitórias") % [level_info.boss_name, int(level_info.get("record", 0))]
+			elif level_info.get("ranked", false):
+				sub = tr("RANQUEADA · %s") % String(level_info.get("rank_title", ""))
+				detail = tr("%s · bot a %d%%") % [level_info.boss_name, int(level_info.get("bot", 0))]
 	elif match_data.phase == "goal":
 		message = "GOLO!" if match_data.winner == team else "GOLO DO RIVAL"
 		sub = "NOVA RONDA A SEGUIR"
@@ -5022,7 +5071,12 @@ func draw_moment() -> void:
 		sub = tr("PRIMEIRO A %d GOLOS") % Rules.WIN_SCORE
 		if spectating:
 			message = "OS AZUIS VENCEM!" if match_data.winner == 0 else "OS VERMELHOS VENCEM!"
-		if level_info.get("marathon", false) and level_result != "":
+		if level_info.get("ranked", false) and level_result != "":
+			# RANQUEADA: o escalão depois da partida e o que ela mudou (marcas, série, pontos).
+			message = "VITÓRIA!" if level_result == "won" else "DERROTA"
+			sub = String(level_info.get("rank_title", ""))
+			detail = String(level_info.get("rank_event", ""))
+		elif level_info.get("marathon", false) and level_result != "":
 			# MARATONA: a win moves on to the next rival; the first defeat ends the run.
 			var wins = int(level_info.get("wins", 0))
 			if level_result == "won":

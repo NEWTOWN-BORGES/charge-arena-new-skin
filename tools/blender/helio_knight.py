@@ -399,6 +399,72 @@ def knight_shield(p):
         mbox(p, "dark", sub(m, 0, v, -0.045), (0.07, 0.03, 0.07), 0.01)
 
 
+SHIELD_R = 0.2                     # o raio da rodela do POENTE (sem os espigões)
+
+
+def shield_face(r):
+    """A altura da face abaulada da rodela, a `r` do centro."""
+    return 0.04 - 0.012 * (r / SHIELD_R) ** 2
+
+
+def poente_shield(p):
+    """A rodela do POENTE, no antebraço esquerdo, no lugar do escudo do HÉLIO: redonda e abaulada,
+    com o aro de ouro e doze espigões à volta (raios, compridos e curtos), o sol meio afundado no
+    horizonte (a metade de cima acesa, a de baixo riscada a escuro), a barra de ouro do horizonte,
+    os raios do sol-posto por cima e as rachas acesas por baixo."""
+    e, wr = ELBOW_L, WRIST_L
+    out = Vector((-math.cos(math.radians(35)), 0.0, -math.sin(math.radians(35))))
+    up = (e - wr).normalized()
+    centre = e.lerp(wr, 0.45) + out * 0.1
+    # A face: X para o lado, Y para cima (para o cotovelo), Z para fora; a cúpula à volta do mesmo Z
+    # (o "fora" endireitado ao longo do antebraço), senão a face e as peças nela não batem certo.
+    g = frame(centre, up, front=out)
+    normal = (g.to_3x3() @ Vector((0, 0, 1))).normalized()
+    axis = frame(centre, normal, front=up)          # o Y local sai da face; o Z local sobe
+    R = SHIELD_R
+    lathe(p, "shell", axis, [(0.0, -0.014), (R - 0.01, -0.014), (R + 0.014, -0.006), (R + 0.014, 0.012)] +
+          [(R * i / 5.0, shield_face(R * i / 5.0)) for i in range(5, -1, -1)], 40)
+    mring(p, "trim", sub(axis, 0, 0.012, 0), R + 0.012, 0.014, 44, 6)
+    lift = shield_face(0.0)
+
+    def on_face(x, y, dz=0.0):
+        return Vector(at(g, x, y, shield_face(math.hypot(x, y)) + dz))
+    # O sol meio afundado: só a metade de cima, acesa e saliente, com o aro de ouro.
+    sun_r = 0.1
+    half = [(sun_r * math.cos(math.radians(a)), sun_r * math.sin(math.radians(a))) for a in range(0, 181, 10)]
+    extruded(p, "glow", sub(g, 0, 0, lift + 0.006), half, 0.012)
+    edge(p, "trim", [on_face(x * 1.08, y * 1.08, 0.012) for x, y in half], 0.009)
+    # O horizonte: riscas escuras de lado a lado na metade de baixo, cada vez mais grossas (o sol
+    # afunda-se nelas), a seguir o abaulado da face.
+    for h, t in ((0.03, 0.012), (0.068, 0.016), (0.106, 0.02), (0.146, 0.024)):
+        w = math.sqrt(max((R - 0.012) ** 2 - (h + t / 2) ** 2, 0.0))
+        xs = [-w + 2 * w * i / 6.0 for i in range(7)]
+        for x0, x1 in zip(xs, xs[1:]):
+            slab(p, "dark", [on_face(x0, -h + t / 2, 0.004), on_face(x1, -h + t / 2, 0.004), on_face(x1, -h - t / 2, 0.004),
+                             on_face(x0, -h - t / 2, 0.004)], 0.008)
+    # A barra de ouro do horizonte, de um lado ao outro da face, por baixo do sol.
+    xs = [-R * 0.94 + R * 1.88 * i / 10.0 for i in range(11)]
+    edge(p, "trim", [on_face(x, -0.004, 0.012) for x in xs], 0.011)
+    # Os raios do sol-posto: nove cunhas de ouro na metade de cima, compridas e curtas alternadas.
+    for k, a in enumerate(range(10, 171, 20)):
+        ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
+        r0, r1, hw = sun_r + 0.02, (0.178 if k % 2 == 0 else 0.152), 0.016
+        z = shield_face((r0 + r1) / 2) + 0.007
+        extruded(p, "trim", sub(g, 0, 0, z), [(r0 * ca - hw * sa, r0 * sa + hw * ca), (r1 * ca, r1 * sa), (r0 * ca + hw * sa, r0 * sa - hw * ca)], 0.008)
+    # Os doze espigões de ouro à volta do aro, como raios: compridos e curtos alternados.
+    for k in range(12):
+        a = math.radians(k * 30 + 15)
+        d = Vector(at(g, math.cos(a), math.sin(a), 0.0)) - Vector(at(g, 0, 0, 0))
+        base = Vector(at(g, math.cos(a) * (R + 0.006), math.sin(a) * (R + 0.006), 0.004))
+        ln = 0.075 if k % 2 == 0 else 0.045
+        lathe(p, "trim", frame(base, d), [(0.0, -0.01), (0.02, -0.01), (0.016, 0.012), (0.0, ln)], 8)
+        if k % 2 == 0:
+            mring(p, "glow", frame(base + d.normalized() * 0.012, d), 0.017, 0.005, 10, 4)
+    # As braçadeiras por trás, ao antebraço.
+    for v in (0.08, -0.05):
+        mbox(p, "dark", sub(g, 0, v, -0.03), (0.07, 0.03, 0.06), 0.01)
+
+
 E_R = ELBOW_R
 AXIS = (MUZZLE - E_R).normalized()
 REACH = (MUZZLE - E_R).length
@@ -447,14 +513,18 @@ def right_forearm(p):
     mring(p, "glow", sub(m, 0, 0.432, 0), 0.084, 0.008, 26, 4)
 
 
-def helio_arms(p):
-    """A peça fixa dos braços (a mesma no HÉLIO e no POENTE): os dois braços de cima, o antebraço
-    esquerdo com a manopla e o escudo. O antebraço direito é do rig: desce quando ele está calmo."""
+def helio_arms(p, poente=False):
+    """A peça fixa dos braços: os dois braços de cima, o antebraço esquerdo com a manopla e o
+    escudo (o do HÉLIO, em bico com o sol; o do POENTE, a rodela do poente). O antebraço direito é
+    do rig: desce quando ele está calmo."""
     for side in (-1, 1):
         pin = Vector((side * PIN_X, SHOULDER_Y - 0.12, 0.01))
         knight_upper_arm(p, side, pin, ELBOW_L if side < 0 else ELBOW_R)
     left_forearm(p)
-    knight_shield(p)
+    if poente:
+        poente_shield(p)
+    else:
+        knight_shield(p)
 
 
 # ======================================================================================
@@ -753,11 +823,75 @@ def poente_extra(p):
     pauldron_spikes(p)
 
 
+def helm_point(lon, lat, lift=0.0):
+    """Um ponto do elmo (lon 0 = +X, -90 = frente; lat 0 = o equador), `lift` para fora."""
+    c = HEAD_C
+    rx, ry, rz = (r + lift for r in HR)
+    lo, la = math.radians(lon), math.radians(lat)
+    return Vector((c.x + rx * math.cos(la) * math.cos(lo), c.y + ry * math.sin(la), c.z + rz * math.cos(la) * math.sin(lo)))
+
+
+def helm_normal(lon, lat):
+    q = helm_point(lon, lat) - HEAD_C
+    rx, ry, rz = HR
+    return Vector((q.x / rx ** 2, q.y / ry ** 2, q.z / rz ** 2)).normalized()
+
+
+# Uma língua de fogo: a gota torta dos raios da coroa (a ponta ligeiramente para o lado).
+TONGUE = [(0.0, 0.0), (0.045, 0.0), (0.052, 0.06), (0.044, 0.13), (0.03, 0.2), (0.014, 0.29), (0.0, 0.42),
+          (-0.008, 0.33), (-0.022, 0.25), (-0.03, 0.17), (-0.04, 0.1), (-0.046, 0.04), (-0.04, 0.0)]
+
+
+def flame_plate(p, m, sx, sy, thick, role="trim", glow=True, outline=None):
+    """Uma chama plana (o contorno FLAME, ou `outline`, `sx` vezes a largura e `sy` vezes a altura)
+    no plano XY local de `m`, a subir pelo Y local, com os gumes acesos."""
+    shape = outline if outline is not None else FLAME
+    pts = [(x * sx, y * sy) for x, y in shape]
+    extruded(p, role, m, pts, thick)
+    if glow:
+        n = len(pts)
+        for a, b in zip(pts[1:n - 1], pts[2:n]):
+            rod(p, "glow", at(m, a[0] * 1.1, a[1], 0), at(m, b[0] * 1.1, b[1], 0), 0.0045, 6)
+
+
 def poente_hat(p):
     """O chapéu do POENTE, no lugar, na junta da cabeça: a auréola partida por cima do elmo (um
-    aro de luz com um bocado solto, caído e torto) e as asas do elmo, três lâminas de ouro de cada
-    lado com néon, deitadas para trás."""
+    aro de luz com um bocado solto, caído e torto); a coroa de cinco raios em chama a subir da
+    testa, presos a um diadema de ouro (o do meio, o mais alto, à frente da crista); as asas do
+    elmo, quatro penas de ouro de cada lado com néon, deitadas para trás; o penacho de chama da
+    crista para trás; e dois espigões de ouro em cada face, para trás e para baixo. A fenda dos
+    olhos (o ecrã das emoções) fica livre."""
     c = HEAD_C
+    # A coroa de raios em chama, no diadema (mais alto ao meio).
+    def crown_lat(lon):
+        return 30.0 + 8.0 * max(0.0, 1.0 - abs(lon + 90.0) / 60.0)
+    edge(p, "trim", [helm_point(lon, crown_lat(lon), 0.006) for lon in range(-156, -23, 6)], 0.01)
+    edge(p, "glow", [helm_point(lon, crown_lat(lon) - 3.0, 0.012) for lon in range(-150, -29, 6)], 0.004)
+    for lon, sx, sy in ((-90, 0.62, 0.46), (-64, 0.54, 0.36), (-116, 0.54, 0.36), (-40, 0.48, 0.28), (-140, 0.48, 0.28)):
+        lat = crown_lat(lon)
+        n = helm_normal(lon, lat)
+        d = (Vector((0.0, 1.0, 0.0)) + n * 0.5).normalized()
+        m = frame(helm_point(lon, lat, -0.002), d, front=n)
+        # As línguas de cada lado tortas para fora (o contorno ao espelho, não a matriz).
+        shape = [(-x, y) for x, y in TONGUE] if lon > -90 else TONGUE
+        flame_plate(p, m, sx, sy, 0.014, outline=shape)
+    # O penacho de chama, da crista para trás: três labaredas no plano do meio, a luz por fora e o
+    # ouro por dentro.
+    for theta, tilt, sx, sy in ((118, 42, 0.62, 0.5), (138, 64, 0.56, 0.46), (158, 86, 0.48, 0.4)):
+        t = math.radians(theta)
+        base = Vector((c.x, c.y + (HR[1] + 0.012) * math.sin(t), c.z - (HR[2] + 0.012) * math.cos(t)))
+        a = math.radians(tilt)
+        m = frame(base, (0.0, math.cos(a), math.sin(a)), front=(1, 0, 0))
+        flame_plate(p, m, sx, sy, 0.01, role="glow", glow=False)
+        flame_plate(p, m, sx * 0.62, sy * 0.72, 0.018, role="trim", glow=False)
+    # Dois espigões de ouro em cada face, para trás e para baixo, com o anel aceso na base.
+    for side in (-1, 1):
+        for lon0, lat, ln in ((-158, -10, 0.12), (-160, -30, 0.095)):
+            lon = lon0 if side < 0 else -180.0 - lon0
+            base = helm_point(lon, lat, 0.02)
+            d = Vector((side * 0.55, -0.4, 1.0)).normalized()
+            lathe(p, "trim", frame(base, d), [(0.0, -0.01), (0.022, -0.01), (0.018, 0.012), (0.0, ln)], 8)
+            mring(p, "glow", frame(base + d * 0.012, d), 0.019, 0.005, 10, 4)
     R = 0.19
     halo = T(0.0, c.y + 0.33, 0.03) @ Matrix.Rotation(math.radians(-12), 4, "X")
 
@@ -773,7 +907,8 @@ def poente_hat(p):
             lathe(p, "glow", frame(q1, q1 - q0), [(0.0, -0.004), (0.017, -0.004), (0.0, 0.034)], 8)
     for side in (-1, 1):
         m = T(side * 0.152, c.y + 0.035, c.z + 0.03) @ Matrix.Rotation(math.radians(90), 4, "Y")
-        for (bx, by), ang, ln, w in (((0.0, 0.0), 165, 0.16, 0.05), ((-0.01, 0.015), 140, 0.2, 0.05), ((-0.02, 0.03), 115, 0.17, 0.045)):
+        for (bx, by), ang, ln, w in (((0.0, 0.0), 172, 0.2, 0.055), ((-0.01, 0.014), 150, 0.27, 0.058), ((-0.02, 0.028), 128, 0.25, 0.055),
+                                     ((-0.028, 0.04), 106, 0.19, 0.05)):
             feather(p, "trim", m, (bx, by), ang, ln, w, thickness=0.014)
             a = math.radians(ang)
             rod(p, "glow", at(m, bx + math.cos(a) * 0.03, by + math.sin(a) * 0.03, side * 0.009),
@@ -860,8 +995,9 @@ def write_rigs():
 
 def define(part):
     """Regista as peças do HÉLIO v4 (helio7_*) e do HÉLIO POENTE (helio7x_*) e escreve os rigs
-    (RIG["helio7"], a espada; RIG["helio7x"], a lança). O braço fixo é o mesmo nos dois, com dois
-    nomes, porque o jogo escolhe o rig pelo nome do braço."""
+    (RIG["helio7"], a espada; RIG["helio7x"], a lança). O braço fixo do POENTE é o do HÉLIO com a
+    rodela do poente no lugar do escudo, com o nome dele, porque o jogo escolhe o rig pelo nome do
+    braço."""
     part("helio7_head")(helio_helm)
     part("helio7_torso")(helio_torso)
     part("helio7_shoulders")(helio_shoulders)
@@ -872,7 +1008,7 @@ def define(part):
     part("helio7x_torso")(lambda p: helio_torso(p, poente=True))
     part("helio7x_extra")(poente_extra)
     part("helio7x_hat")(poente_hat)
-    part("helio7x_arm")(helio_arms)
+    part("helio7x_arm")(lambda p: helio_arms(p, poente=True))
     for pc in PIECES:
         part(pc["fn"].__name__)(pc["fn"])
     write_rigs()

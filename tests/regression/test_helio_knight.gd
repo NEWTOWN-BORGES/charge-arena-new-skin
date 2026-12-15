@@ -65,6 +65,7 @@ func run() -> void:
 	check(bounds("helio7x_torso").end.z < 0.4, "o tronco do POENTE não tem o disco de marfim")
 	check(bounds("helio7x_extra").end.z > 0.55, "o sol poente fica atrás das asas (z = %.2f)" % bounds("helio7x_extra").end.z)
 	check(bounds("helio7x_hat", "glow").end.y > 2.1, "a auréola partida acende-se por cima do elmo")
+	check(not bounds("helio7x_arm").is_equal_approx(bounds("helio7_arm")), "o POENTE tem a rodela do poente, não o escudo do HÉLIO")
 	# As pernas: joelho, tornozelo e dedos.
 	for leg in ["helio7_leg_l", "helio7_leg_r"]:
 		check(Robots.KNEES.data.has(leg) and Robots.ANKLES.data.has(leg) and Robots.TOES.data.has(leg), "a perna %s tem joelho, tornozelo e dedos" % leg)

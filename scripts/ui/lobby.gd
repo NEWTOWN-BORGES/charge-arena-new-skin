@@ -15,6 +15,7 @@ const Powers = preload("res://scripts/gameplay/powers.gd")
 const MODES = [
 	# The story mode (the Taça Aurora) is out of the lobby until its new form is decided; its
 	# code stays behind the "story" id.
+	{"id": "ranked", "name": "RANQUEADA", "about": "1 contra 1 contra bots: sobe de Ferro a Soberano (online em breve)"},
 	{"id": "castle_siege", "name": "CASTLE SIEGE 3v3", "about": "Shooter na 1ª pessoa: leva a Carga ao núcleo inimigo — três sobrecargas ganham"},
 	{"id": "matamata", "name": "MATA-MATA", "about": "10 robôs, todos contra todos, vistos de cima: ganha quem tiver mais abates"},
 	{"id": "quick", "name": "JOGO RÁPIDO", "about": "Uma partida contra a IA, já"},
@@ -30,6 +31,7 @@ const NAV_HEIGHT = 96.0
 # The picture behind each mode's card, as the training room shows its rooms: the two rooms' own
 # pictures, then the arenas'. `focus` is the height of the picture the card shows (0 to 1).
 const MODE_PICTURES = {
+	"ranked": ["res://art/ui/treino/sala_arena.jpg", 0.42],
 	"castle_siege": ["res://art/ui/treino/sala_siege.jpg", 0.62],
 	"matamata": ["res://art/ui/treino/sala_matamata.jpg", 0.5],
 	"quick": ["res://art/ui/treino/sala_arena.jpg", 0.42],
@@ -179,6 +181,7 @@ func build_sheet() -> void:
 
 func open_sheet() -> void:
 	hud.reset_touch()
+	load_mode_pictures()
 	arrange()
 	sheet.show()
 	UiMotion.enter(sheet_panel)
@@ -201,6 +204,8 @@ func mode_entry() -> Dictionary:
 	return MODES[0]
 
 func arrange() -> void:
+	# O emblema da RANQUEADA segue o teu escalão (muda depois das partidas).
+	load_mode_pictures()
 	var top: float = hud.safe_top + 14.0
 	profile.position = Vector2(16, top)
 	profile.size = Vector2(minf(380.0, size.x * 0.52), 76)
@@ -373,6 +378,10 @@ func mode_glyph(c: CanvasItem, at: Vector2, id: String, color: Color) -> void:
 			UiKit.box(c, Rect2(at + Vector2(-8, -11), Vector2(16, 12)), color, Color.TRANSPARENT, true)
 			UiKit.fill(c, Rect2(at + Vector2(-1.5, 1), Vector2(3, 6)), color)
 			UiKit.box(c, Rect2(at + Vector2(-7, 7), Vector2(14, 4)), color, Color.TRANSPARENT, true)
+		"ranked":
+			# Um brasão com uma divisa: o escalão.
+			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-10, -11), at + Vector2(10, -11), at + Vector2(10, 2), at + Vector2(0, 12), at + Vector2(-10, 2)]), color)
+			c.draw_polyline(PackedVector2Array([at + Vector2(-6, -1), at + Vector2(0, -6), at + Vector2(6, -1)]), UiKit.FIELD, 3.0, true)
 		"marathon":
 			# Three chevrons climbing: one rival after another.
 			for step in range(3):
@@ -392,6 +401,11 @@ func load_mode_pictures() -> void:
 		var path: String = String(MODE_PICTURES[id][0])
 		if not mode_textures.has(id) and ResourceLoader.exists(path):
 			mode_textures[id] = load(path)
+	# O cartão da RANQUEADA mostra o emblema do teu escalão.
+	if hud != null and hud.ranked != null:
+		var emblem := "res://art/ui/ranked/emblem_%s.png" % String(hud.ranked.tier_info().id)
+		if ResourceLoader.exists(emblem):
+			mode_textures["ranked_emblem"] = load(emblem)
 
 ## The picture of a mode filling a card's face, and the shade from the left that the words sit on
 ## (the training room's rooms, with the cards' round corners).
@@ -400,6 +414,9 @@ func mode_picture(c: CanvasItem, face: Rect2, id: String, light: float) -> void:
 	if tex != null:
 		UiKit.cover_round(c, tex, face, CARD_RADIUS, float(MODE_PICTURES[id][1]), Color(light, light, minf(light * 1.05, 1.0)))
 	UiKit.shade_round(c, face, CARD_RADIUS, Color(0.02, 0.03, 0.07, 0.93), 0.82)
+	if id == "ranked" and mode_textures.has("ranked_emblem"):
+		var side := minf(face.size.y * 0.92, face.size.x * 0.42)
+		c.draw_texture_rect(mode_textures["ranked_emblem"], Rect2(Vector2(face.end.x - side - 6, face.get_center().y - side * 0.5), Vector2(side, side)), false)
 
 func draw_mode_card() -> void:
 	var entry = mode_entry()

@@ -1525,10 +1525,12 @@ def export():
     import gancho_pirate
     import salvo_veteran
     import helio_knight
+    import eclipse_knight
     rigs = dict(bit_arms.RIG)
     rigs.update(gancho_pirate.RIG)
     rigs.update(salvo_veteran.RIG)
     rigs.update(helio_knight.RIG)
+    rigs.update(eclipse_knight.RIG)
     for file_name, table in (("knees.json", KNEES), ("ankles.json", ANKLES), ("toes.json", TOES), ("rigs.json", rigs)):
         path = OUTPUT.parent / file_name
         merged = json.loads(path.read_text()) if path.exists() else {}

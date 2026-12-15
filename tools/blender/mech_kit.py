@@ -1081,3 +1081,9 @@ def define_parts():
     # rachada, a auréola partida e a lança); peças helio7_* e helio7x_* e os rigs helio7/helio7x.
     import helio_knight
     helio_knight.define(part)
+    # ECLIPSE v4: o cavaleiro negro (o peito de sempre; o elmo com a coroa do eclipse e as lâminas
+    # das faces, a capa, o tabardo, as correntes, as esporas e a mão que se transforma na espada
+    # grande) e o ECLIPSE RUBRO (coroa de espigões, sol negro, veias e a Foice do Eclipse); peças
+    # eclipse7_* e eclipse7x_* e os rigs eclipse7/eclipse7x.
+    import eclipse_knight
+    eclipse_knight.define(part)
