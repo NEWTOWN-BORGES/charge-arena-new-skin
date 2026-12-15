@@ -1,9 +1,12 @@
 extends RefCounted
-## The story of the Modo história (NORMAL): BIT, a university robot who spent his tuition on
-## a speeding fine, enters the Taça Charge Arena to win the prize money. Each boss has lines
-## before the match and after it (won or lost); the speaker is a skin index, AGENTE (the
-## traffic officer), LOCUTOR (VOLTZ, the tournament's announcer), NARRADOR (a caption with
-## no portrait) or SCENE (a chapter card that changes the backdrop).
+## The story of the Modo história. NORMAL is the first Taça: BIT, an engineering student who
+## spent his tuition on a speeding fine, enters the Taça Charge Arena to win the prize, and
+## finds out that ECLIPSE is sabotaging the tournament. DIFÍCIL is the second season.
+##
+## Each boss has lines before the match and after it (won or lost); the speaker is a skin
+## index, AGENTE (the traffic officer), LOCUTOR (VOLTZ, the tournament's announcer), NARRADOR
+## (a caption with no portrait) or SCENE (a chapter card that changes the backdrop). Some
+## "won" lines end in an interlude: a scene away from the arena that moves the plot on.
 
 const NARRADOR = -1
 const AGENTE = -2
@@ -30,66 +33,90 @@ const FINAL = ECLIPSE
 
 # Scene cards: [SCENE, title, {"bg": backdrop, "chapter": small label, "place": where and when}].
 # A line may carry options as a third element: {"mood": "hit"} (dazed face), {"phone": true}
-# (heard over the phone), {"fx": "siren" / "shake"}.
+# (heard over the phone), {"fx": "siren" / "shake"}, {"shadow": true} (a figure still in the
+# dark: a black silhouette named "???").
 const SCENE = -3
 # The fight card shown right before a match: [VERSUS, "", {"left", "right", "round", "place", ...}].
 const VERSUS = -5
 const LOCUTOR = -4
+const SHADOW = {"shadow": true}
 
-# Chapters 1 to 3: the fine, the phone call and the way to the training arena. The training
-# match with BATIDA (the game's tutorial) comes right after them.
+# The prologue and chapters 1 to 3: the deal in the dark, the fine, the phone call and the way
+# to the training arena. The training match with BATIDA (the game's tutorial) comes right after.
 const INTRO = [
+	[SCENE, "NAS SOMBRAS", {"bg": "arena_5", "chapter": "PRÓLOGO", "place": "Posto Eclipse · uma semana antes da Taça"}],
+	[NARRADOR, "Uma semana antes da Taça. Num posto abandonado nos arredores de Voltara, há uma única luz acesa."],
+	[ECLIPSE, "As inscrições fecham na sexta-feira. Quero a lista de todos os pilotos antes disso.", SHADOW],
+	[MAGNUS, "O dirigente aceitou os créditos. A lista chega amanhã.", SHADOW],
+	[ECLIPSE, "Quem entra, quem treina, onde guarda as peças. Quero saber tudo.", SHADOW],
+	[MAGNUS, "E os pilotos que não aceitarem perder?", SHADOW],
+	[ECLIPSE, "Todos perdem. Uns na arena… outros antes de lá chegarem.", SHADOW],
+	[NARRADOR, "Do outro lado da cidade, alguém não fazia ideia do que estava para vir. E ia chegar atrasado."],
 	[SCENE, "A MULTA", {"bg": "rua", "chapter": "CAPÍTULO 1", "place": "Avenida de Voltara · 19:42"}],
 	[NARRADOR, "Voltara, a cidade dos robôs. Fim de tarde, hora de ponta."],
-	[NARRADOR, "O BIT, estudante de engenharia na Universidade de Voltara, vem das aulas… e vai atrasado."],
-	[BIT, "Vou chegar tarde outra vez! Só um bocadinho mais depressa…"],
+	[NARRADOR, "O BIT estuda engenharia na Universidade de Voltara. Tem um projeto para entregar às oito. São sete e quarenta."],
+	[BIT, "Doze minutos de avenida. Oito, se apanhar os verdes. Só um bocadinho mais depressa…"],
 	[NARRADOR, "UIII-UUU! UIII-UUU!", {"fx": "siren"}],
-	[AGENTE, "Alto! Encoste à direita, robô modelo BIT.", {"fx": "siren"}],
-	[BIT, "Senhor agente… eu ia só um bocadinho depressa."],
-	[AGENTE, "92 km/h numa zona de 50. A multa é de 800 créditos, a pagar já."],
-	[BIT, "800?! Mas… esse é o dinheiro das propinas da universidade!", {"mood": "hit", "fx": "shake"}],
-	[AGENTE, "Regras são regras. Conduza com cuidado."],
-	[NARRADOR, "O BIT pagou a multa. E ficou sem nada para pagar a universidade."],
+	[AGENTE, "Robô modelo BIT, encoste à direita e desligue os propulsores.", {"fx": "siren"}],
+	[BIT, "Senhor agente, eu sei que ia rápido. Tenho uma entrega às oito e…"],
+	[AGENTE, "Noventa e dois quilómetros por hora numa zona de cinquenta. São oitocentos créditos, a pagar já."],
+	[BIT, "Oitocentos? Isso… é exatamente o que tenho para as propinas.", {"mood": "hit", "fx": "shake"}],
+	[AGENTE, "Lamento, rapaz. A lei não sabe de propinas. Conduza com cuidado."],
+	[NARRADOR, "O BIT pagou. Chegou à universidade às oito e cinco: sem projeto entregue e sem dinheiro para o semestre."],
 	[SCENE, "UMA CHAMADA", {"bg": "quarto", "chapter": "CAPÍTULO 2", "place": "Casa do BIT · 21:15"}],
-	[BIT, "As propinas acabam no fim do mês… Se não pagar, perco o curso."],
-	[BIT, "Tenho de ligar à BATIDA. Ela sabe sempre o que fazer."],
-	[BATIDA, "BIT? A esta hora? Que se passa?", {"phone": true}],
-	[BIT, "Fui multado. Paguei com o dinheiro das propinas… Fiquei sem nada."],
-	[BATIDA, "Ai, ai, BIT… Espera! Viste as notícias? Vai começar a TAÇA CHARGE ARENA!", {"phone": true}],
-	[BATIDA, "O prémio paga a universidade e ainda sobra. Eu sou pilota, posso inscrever-te!", {"phone": true}],
-	[BIT, "Eu? Numa arena? Sou um robô comum, não sou de combate. Não tenho habilidades especiais, nem ultimate…"],
-	[BATIDA, "Tens um canhão e tens cabeça. Os tijolos que partes na arena viram créditos na LOJA DE PODERES, e aprendes habilidades novas pelo caminho.", {"phone": true}],
-	[BIT, "Não sei, BATIDA… E se eu faço figura de parvo à frente do estádio inteiro?"],
-	[BATIDA, "Faz assim: amanhã de manhã vens treinar comigo ao Circuito Aurora. Se não gostares, esquecemos. Combinado?", {"phone": true}],
-	[BIT, "…Combinado."],
+	[BIT, "Prazo das propinas: dia trinta. Saldo: zero. Plano: nenhum."],
+	[BIT, "Se não pagar, perco o curso. Três anos de engenharia… para nada."],
+	[BIT, "Há uma pessoa que resolve sempre tudo. Vou ligar à BATIDA."],
+	[BATIDA, "BIT? São nove da noite. Partiste alguma coisa?", {"phone": true}],
+	[BIT, "Só a carteira. Fui multado e paguei com o dinheiro das propinas."],
+	[BATIDA, "Ai, BIT… Espera. Tens o noticiário ligado?", {"phone": true}],
+	[BATIDA, "Abriram as inscrições da TAÇA CHARGE ARENA. O prémio deste ano paga o curso inteiro. E sobra.", {"phone": true}],
+	[BIT, "A Taça? Eu sou um robô de série, BATIDA. Não tenho blindagem nem ultimate. Tenho um canhão de fábrica e um portátil."],
+	[BATIDA, "Tens cabeça. Trabalho na enfermaria do circuito: já vi campeões a perder por pura teimosia.", {"phone": true}],
+	[BATIDA, "E cada tijolo que partes na arena vale créditos. Trocas-os por habilidades na LOJA DE PODERES e vais crescendo.", {"phone": true}],
+	[BIT, "E se eu fizer figura de parvo à frente do estádio inteiro?"],
+	[BATIDA, "Então fazes figura de parvo com as propinas pagas. Amanhã, às nove, no Circuito Aurora. Eu treino contigo.", {"phone": true}],
+	[BIT, "…Está bem. Às nove."],
 	[SCENE, "O TREINO", {"bg": "treino", "chapter": "CAPÍTULO 3", "place": "Circuito Aurora · 09:00 do dia seguinte"}],
-	[BATIDA, "Bom dia, campeão! Bem-vindo ao Circuito Aurora, a arena de treino."],
-	[BATIDA, "Vou-te mostrar como se joga. Parte a minha muralha e mete a bola na minha baliza. Quem marcar 2 golos ganha!"],
-	[BIT, "Está bem… Vamos a isso."],
+	[BATIDA, "Chegaste a horas. Isso já é uma vitória, BIT."],
+	[BIT, "Não comeces."],
+	[BATIDA, "Este é o Circuito Aurora, onde os pilotos treinam. As regras são simples: parte a minha muralha e mete a bola na minha baliza."],
+	[BATIDA, "Quem marcar dois golos ganha. Hoje vou com calma: é só para aprenderes."],
+	[BIT, "Muralha, bola, baliza, dois golos. Certo. Vamos a isso."],
 ]
 
 # After the training match, whatever the result.
 const TRAINING_WON = [
-	[BATIDA, "Uau! Ganhaste-me à primeira! Tens jeito, BIT. Muito mais jeito do que eu pensava.", {"mood": "hit"}],
+	[BATIDA, "Ganhaste-me à primeira. Sabes há quanto tempo eu jogo nesta arena?", {"mood": "hit"}],
+	[BIT, "Calculei os ressaltos. É só geometria."],
+	[BATIDA, "É só geometria, diz ele. Tens jeito, BIT. Muito jeito."],
 ]
 const TRAINING_LOST = [
-	[BATIDA, "Nada mal para a primeira vez! A sério, BIT: tens jeito para isto."],
+	[BATIDA, "Nada mal para a primeira vez. Leste os ressaltos melhor do que muitos profissionais."],
+	[BIT, "Perdi."],
+	[BATIDA, "Perdeste contra mim, e isso não conta. Tens jeito, BIT."],
 ]
 const TRAINING_AFTER = [
-	[BATIDA, "Está decidido: vou inscrever-te na TAÇA. A cerimónia de abertura é amanhã!"],
-	[BIT, "Amanhã?! …Está bem. Pelas propinas!"],
+	[BATIDA, "Está decidido: inscrevo-te hoje. A cerimónia de abertura é amanhã à noite."],
+	[BIT, "Amanhã? …Está bem. Pelas propinas."],
+	[BATIDA, "Pelas propinas. E porque mereces uma oportunidade."],
 ]
 
 # Chapter 4: the opening ceremony. VOLTZ, the tournament's announcer, calls BIT's first fight.
 const OPENING = [
 	[SCENE, "A TAÇA", {"bg": "estadio", "chapter": "CAPÍTULO 4", "place": "Estádio de Voltara · Cerimónia de abertura"}],
+	[NARRADOR, "Na noite seguinte, o Estádio de Voltara enche. Cem mil lugares, e nem um vazio."],
 	[LOCUTOR, "SENHORAS E SENHORES, ROBÔS DE TODAS AS IDADES… BEM-VINDOS À TAÇA CHARGE ARENA!", {"fx": "shake"}],
-	[LOCUTOR, "Eu sou o VOLTZ, a vossa voz na arena! E este ano há novidades: arenas novas, poderes novos… e o maior prémio de sempre!"],
-	[LOCUTOR, "As regras são simples: parte a muralha do adversário e mete a bola na baliza dele. Quem marcar 2 golos passa à ronda seguinte."],
-	[LOCUTOR, "Os tijolos que partires são teus: entre combates, troca-os por habilidades na LOJA DE PODERES."],
-	[LOCUTOR, "Hoje há combates em todas as arenas da cidade! Mas há um estreante de quem toda a gente fala…"],
+	[LOCUTOR, "Eu sou o VOLTZ, a vossa voz na arena. Este ano há arenas novas, poderes novos e o maior prémio de sempre."],
+	[LOCUTOR, "As regras não mudam: parte a muralha do adversário e mete-lhe a bola na baliza. Dois golos e passas à ronda seguinte."],
+	[LOCUTOR, "Os tijolos que partires são teus. Entre combates, troca-os por habilidades na LOJA DE PODERES."],
+	[LOCUTOR, "E na tribuna de honra, o campeão em título. O cavaleiro do sol… o HÉLIO!"],
+	[HELIO, "Boa sorte a todos. Que vença quem lutar com honra."],
+	[NARRADOR, "Na outra ponta da tribuna, um vulto escuro não aplaude."],
+	[ECLIPSE, "Honra. Uma palavra bonita para quem nunca teve de lutar por nada.", SHADOW],
+	[LOCUTOR, "Hoje há combates em todas as arenas da cidade. E há um estreante de quem toda a gente já fala…"],
 	[BIT, "Um estreante de quem toda a gente fala? …Ai. Sou eu."],
-	[LOCUTOR, "Na Oficina do Relógio: o mecânico mais rápido do circuito, ROSCA… contra o estudante estreante, BIT! QUE COMECE O COMBATE!", {"fx": "shake"}],
+	[LOCUTOR, "Na Oficina do Relógio: o mecânico mais rápido do circuito, ROSCA… contra o estudante de engenharia, BIT! QUE COMECE O COMBATE!", {"fx": "shake"}],
 ]
 
 # The old one-scene prologue, kept for the recap's first lines of older saves.
@@ -98,28 +125,31 @@ const PROLOGUE = INTRO
 const LINES = {
 	ROSCA: {
 		"before": [
-			[ROSCA, "Então tu é que és o novato? Um BIT de série na Taça? Vou-te desmontar peça a peça!"],
-			[BIT, "Só preciso de passar esta ronda. Tenho propinas para pagar."],
-			[ROSCA, "As minhas sentinelas não aceitam desculpas. Vruum!"],
+			[ROSCA, "Então tu é que és o estudante? Um BIT de série na Taça. Isto vai ser rápido."],
+			[BIT, "E tu és o ROSCA. A volta mais rápida do circuito no ano passado. Li sobre ti."],
+			[ROSCA, "Leste? Então sabes que as minhas sentinelas disparam sozinhas. Vruum!"],
 		],
 		"won": [
-			[ROSCA, "Uau… partiste-me a muralha com um canhão de série? Tens jeito, miúdo."],
-			[ROSCA, "Dica de mecânico: o próximo é o SALVO. Dispara quatro mísseis que caem ao acaso. Não fiques parado no mesmo sítio!"],
-			[BATIDA, "Boa, BIT! Já tens tijolos: passa pela LOJA DE PODERES e aprende uma habilidade antes da próxima ronda."],
+			[ROSCA, "Partiste-me a muralha com um canhão de série… Estudaste mesmo, hein?"],
+			[BIT, "As tuas sentinelas viram-se para o último tiro. É só nunca lhes dar esse lado."],
+			[ROSCA, "Três temporadas e ninguém tinha reparado nisso. Tens futuro, miúdo."],
+			[ROSCA, "Dica de mecânico: o próximo é o SALVO. Quatro mísseis que caem ao acaso. Nunca fiques parado no mesmo sítio."],
+			[BATIDA, "Primeira vitória! Já tens tijolos, BIT. Passa pela LOJA DE PODERES antes da próxima ronda."],
 		],
 		"lost": [
-			[ROSCA, "Ha! Volta quando tiveres mais do que um canhão de série."],
-			[BATIDA, "Não desistas. Gasta os tijolos na LOJA DE PODERES: uma boa habilidade muda tudo."],
+			[ROSCA, "Vruum. Volta quando tiveres mais do que um canhão de série."],
+			[BATIDA, "Respira. Gasta os tijolos na LOJA DE PODERES: uma boa habilidade muda tudo."],
 		],
 	},
 	SALVO: {
 		"before": [
-			[SALVO, "Artilheiro SALVO, ao serviço. Quatro mísseis prontos, recruta."],
-			[BIT, "O ROSCA disse para não ficar parado. Anotado."],
-			[SALVO, "O ROSCA fala demais. Em posição!"],
+			[SALVO, "Artilheiro SALVO, terceira divisão de assalto. Quatro mísseis prontos, recruta."],
+			[BIT, "O ROSCA disse para nunca ficar parado. Anotado."],
+			[SALVO, "O ROSCA fala demais. Mas desta vez tem razão. Em posição."],
 		],
 		"won": [
-			[SALVO, "Manobras limpas. Tens o meu respeito, recruta."],
+			[SALVO, "Manobras limpas. Não desperdiçaste um único tiro."],
+			[SALVO, "Servi vinte anos. Sei reconhecer um soldado quando o vejo, mesmo com mochila de estudante."],
 			[SALVO, "Próximo alvo: a BIGORNA. Muralha de aço e uma ultimate que a blinda. Guarda os golpes fortes para quando a blindagem cair."],
 		],
 		"lost": [
@@ -128,13 +158,24 @@ const LINES = {
 	},
 	BIGORNA: {
 		"before": [
-			[BIGORNA, "Na minha forja as muralhas são de aço. E tu és de lata."],
-			[BIT, "Lata ou não, não saio daqui sem passar."],
+			[BIGORNA, "Na minha forja, as muralhas são de aço. E tu és de lata."],
+			[BIT, "Lata leve. Corre mais depressa."],
+			[BIGORNA, "Hmpf. Vamos ver se também se dobra mais depressa."],
 		],
 		"won": [
-			[BIGORNA, "Hmpf. Martelaste bem. Levas o meu respeito… e uma notícia."],
-			[BIGORNA, "A próxima é a BATIDA. Sim, a tua amiga. Na arena, ela não tem amigos."],
-			[BIT, "A BATIDA?! Ela também está no torneio?"],
+			[BIGORNA, "Martelaste bem, lata. Levas o meu respeito."],
+			[BIGORNA, "E uma notícia de que não vais gostar. Já vi a lista da próxima ronda."],
+			[BIT, "Quem é?"],
+			[BIGORNA, "Vais saber esta noite. Dorme, se conseguires."],
+			# Interlude: the workshop at night.
+			[SCENE, "A OFICINA", {"bg": "quarto", "chapter": "INTERLÚDIO", "place": "Casa do BIT · 23:40"}],
+			[NARRADOR, "Nessa noite, o BIT não dorme. O braço do canhão está aberto em cima da bancada."],
+			[BIT, "Três vitórias, três reparações. A este ritmo, gasto o prémio em parafusos antes de o ganhar."],
+			[BIT, "Talvez eu seja só um estudante a brincar aos pilotos. Um robô de série no sítio errado."],
+			[BIT, "Vou ligar à BATIDA. Ela sabe sempre o que dizer."],
+			[NARRADOR, "« O número para que ligou não está disponível. »"],
+			[NARRADOR, "Na rádio, o boletim da noite: « Ronda quatro: o estudante BIT contra a enfermeira do circuito… a BATIDA! »"],
+			[BIT, "A BATIDA? Ela inscreveu-se… e não me disse nada.", {"mood": "hit", "fx": "shake"}],
 		],
 		"lost": [
 			[BIGORNA, "Volta quando a tua muralha for de aço. Ou aprende uma habilidade que a repare sozinha."],
@@ -142,13 +183,17 @@ const LINES = {
 	},
 	BATIDA: {
 		"before": [
-			[BATIDA, "Surpresa! Também me inscrevi. Se é para ganhar o prémio, que seja um de nós."],
-			[BIT, "Não quero lutar contigo…"],
-			[BATIDA, "Luta a sério. Se me venceres, sei que chegas à final. No fim, eu trato-te das mazelas!"],
+			[BATIDA, "Desculpa não te ter atendido. Não sabia como te dizer."],
+			[BIT, "Que também te inscreveste? Podias ter dito, BATIDA."],
+			[BATIDA, "A enfermaria do circuito fecha no fim do ano. Sem o prémio, ninguém trata dos pilotos. Também tenho as minhas propinas."],
+			[BIT, "Então não te vou facilitar."],
+			[BATIDA, "Era o que eu queria ouvir. Luta a sério. No fim, eu trato-te das mazelas."],
 		],
 		"won": [
-			[BATIDA, "É assim mesmo! Fico feliz por perder para ti."],
-			[BATIDA, "Ouve, uma coisa estranha: dizem que o ECLIPSE anda a sabotar pilotos nos bastidores. Tem cuidado."],
+			[BATIDA, "É assim mesmo. Se tinha de perder, ainda bem que foi contigo."],
+			[BIT, "E a enfermaria?"],
+			[BATIDA, "Ganha a Taça e logo se vê. Ouve, BIT, agora a sério: chegam-me pilotos com avarias que não são de combate."],
+			[BATIDA, "Fios cortados, chips que ninguém pôs lá. E todos tinham de enfrentar a equipa do ECLIPSE. Tem cuidado."],
 			[BATIDA, "O próximo é o BROTO, o jardineiro. Parece fofinho, mas a ultimate dele faz crescer tijolos novos."],
 		],
 		"lost": [
@@ -157,27 +202,35 @@ const LINES = {
 	},
 	BROTO: {
 		"before": [
-			[BROTO, "Olá! Também cuidas das tuas plantas? Eu cuido das minhas muralhas."],
-			[BIT, "És mesmo simpático… para um adversário."],
-			[BROTO, "Simpático até à floração. Depois já não!"],
+			[BROTO, "Olá, BIT. Trouxe-te um rebento de girassol. Dá sorte… ao adversário."],
+			[BIT, "Obrigado… acho eu."],
+			[BROTO, "Cuido das minhas muralhas como das plantas: com paciência. E elas crescem sempre."],
 		],
 		"won": [
-			[BROTO, "Ah, cortaste-me as flores todas… Mas mereceste."],
-			[BROTO, "O GANCHO é o próximo. Um pirata com um gancho que puxa tudo. Não te deixes arrastar!"],
+			[BROTO, "Cortaste-me as flores todas. Mas com cuidado. Gosto disso."],
+			[BROTO, "O GANCHO é o próximo. Um pirata com um gancho que puxa tudo. Não te deixes arrastar."],
+			# Interlude: ECLIPSE and MAGNUS, out of the shadows.
+			[SCENE, "ENTRETANTO", {"bg": "arena_5", "chapter": "INTERLÚDIO", "place": "Posto Eclipse · a mesma noite"}],
+			[MAGNUS, "O estudante passou o BROTO, mestre. Cinco vitórias seguidas."],
+			[ECLIPSE, "Um robô de série. Sem ultimate, sem patrocinador. E a multidão adora-o."],
+			[MAGNUS, "Quer que trate dele na arena?"],
+			[ECLIPSE, "Na arena, não. Na oficina. Põe um dos nossos chips no canhão dele. Que avarie à frente de toda a gente."],
+			[MAGNUS, "Às suas ordens, mestre."],
 		],
 		"lost": [
-			[BROTO, "As minhas flores voltam sempre a crescer. Tens de as partir mais depressa!"],
+			[BROTO, "As minhas flores voltam sempre a crescer. Tens de as partir mais depressa."],
 		],
 	},
 	GANCHO: {
 		"before": [
-			[GANCHO, "Arr! Um BIT perdido no meu recife. Que tesouro me trazes?"],
+			[GANCHO, "Arr! Um BIT perdido no meu recife. Que tesouro me trazes, marinheiro?"],
 			[BIT, "Só dívidas, capitão."],
-			[GANCHO, "Então lutas pelo ouro, como eu. Gosto disso!"],
+			[GANCHO, "Então lutas pelo ouro, como eu. Gosto de um adversário honesto."],
 		],
 		"won": [
 			[GANCHO, "Levaste o saque, marinheiro. Justo."],
-			[GANCHO, "Aviso de pirata: a ÓRBITA vê tudo lá de cima. Faz chover meteoros sobre metade do campo. Ataca pelos lados."],
+			[GANCHO, "Um conselho de pirata: há ratos no porão desta Taça. Vi gente do ECLIPSE a rondar as oficinas de noite."],
+			[GANCHO, "E a próxima é a ÓRBITA. Vê tudo lá de cima e faz chover meteoros sobre metade do campo. Ataca pelos lados."],
 		],
 		"lost": [
 			[GANCHO, "Ao mar contigo! Volta com melhores canhões."],
@@ -185,12 +238,26 @@ const LINES = {
 	},
 	ORBITA: {
 		"before": [
-			[ORBITA, "Calculei a tua trajetória, BIT. Probabilidade de vitória: 3%."],
-			[BIT, "Tenho uma amiga que diz que os números mentem."],
+			[ORBITA, "Calculei a tua trajetória, BIT. Probabilidade de vitória: três por cento."],
+			[BIT, "Eu também faço contas. Esqueceste-te de uma variável."],
+			[ORBITA, "Impossível. Qual?"],
+			[BIT, "Eu."],
 		],
 		"won": [
 			[ORBITA, "Erro de cálculo. Fascinante."],
-			[ORBITA, "Dados sobre o próximo: FAÍSCA, caçador de tempestades. Os raios caem onde menos esperas. Protege a muralha."],
+			[ORBITA, "Os meus dados registam outra anomalia: os pilotos avariados perderam energia no mesmo segundo do combate. Não é acaso."],
+			[ORBITA, "Próxima: a FAÍSCA, caçadora de tempestades. Os raios caem onde menos esperas. Protege a muralha."],
+			# Interlude: the proof.
+			[SCENE, "A PROVA", {"bg": "treino", "chapter": "INTERLÚDIO", "place": "Circuito Aurora · manhã seguinte"}],
+			[NARRADOR, "Na manhã seguinte, no treino, o canhão do BIT engasga-se. Uma vez. Duas. À terceira, apaga-se."],
+			[BIT, "Ontem estava perfeito. Calibrei-o eu."],
+			[BATIDA, "Deixa-me ver. Abre o braço."],
+			[BATIDA, "BIT… isto não é teu. Um chip colado ao cabo de energia. Desliga o canhão a meio do combate."],
+			[BIT, "Tem uma marca gravada. Um círculo negro com um aro de luz."],
+			[BATIDA, "Um eclipse. É igual aos chips que tirei a três pilotos na enfermaria."],
+			[BIT, "Então é verdade. O ECLIPSE anda a sabotar a Taça. E agora quer sabotar-me a mim."],
+			[BATIDA, "Se o acusares sem mais provas, ele diz que o chip é teu. E o expulso és tu."],
+			[BIT, "Então guardo o chip e continuo a ganhar. Quanto mais longe eu for, mais perto ele vai ter de chegar."],
 		],
 		"lost": [
 			[ORBITA, "Como previsto. Recalcula e volta."],
@@ -198,12 +265,14 @@ const LINES = {
 	},
 	FAISCA: {
 		"before": [
-			[FAISCA, "Sentes a eletricidade no ar? É a tempestade a chegar!"],
-			[BIT, "Sinto… os meus circuitos todos a tremer."],
+			[FAISCA, "Sentes a eletricidade no ar, BIT? É a tempestade a chegar."],
+			[BIT, "Sinto os meus circuitos todos a tremer."],
+			[FAISCA, "Isso é bom sinal. Quer dizer que estás vivo!"],
 		],
 		"won": [
-			[FAISCA, "Uau! Tens mais voltagem do que parece."],
-			[FAISCA, "Cuidado: o próximo é o MAGNUS. É o capanga do ECLIPSE, e tem ordens para te tirar do torneio."],
+			[FAISCA, "Uau. Tens mais voltagem do que parece."],
+			[FAISCA, "Ouve: o próximo é o MAGNUS, o braço armado do ECLIPSE. Anda a dizer a toda a gente que tem ordens para te tirar da Taça."],
+			[BIT, "Que tente. Desta vez estou à espera dele."],
 		],
 		"lost": [
 			[FAISCA, "Curto-circuito! Carrega as baterias e tenta outra vez."],
@@ -211,13 +280,14 @@ const LINES = {
 	},
 	MAGNUS: {
 		"before": [
-			[MAGNUS, "O mestre ECLIPSE mandou-me acabar com a tua pequena aventura, BIT."],
-			[BIT, "Então é verdade: é o ECLIPSE que anda a sabotar o torneio."],
-			[MAGNUS, "O mestre fica com a taça. Tu ficas com a sucata. Bazuca pronta!"],
+			[MAGNUS, "O mestre ECLIPSE mandou-me acabar com a tua pequena aventura, estudante."],
+			[BIT, "Como acabaste com os pilotos que foram parar à enfermaria?"],
+			[MAGNUS, "…Não sei do que falas. Bazuca pronta."],
 		],
 		"won": [
 			[MAGNUS, "Impossível… um robô comum…"],
-			[MAGNUS, "O mestre não vai gostar. E o HÉLIO… o HÉLIO vai esmagar-te."],
+			[BIT, "Comum, mas com isto no bolso: um chip com o símbolo do teu mestre. Estava no meu canhão."],
+			[MAGNUS, "Isso não prova nada. E o HÉLIO vai esmagar-te antes de chegares a quem quer que seja."],
 			[BATIDA, "BIT, o HÉLIO é o campeão. A COROA SOLAR dele atravessa a arena inteira. Prepara-te."],
 		],
 		"lost": [
@@ -236,30 +306,45 @@ const LINES = {
 			[HELIO, "Mas vi como lutaste com tão pouco. Tens mais coração do que muitos campeões."],
 		],
 		"won": [
-			[HELIO, "Venceste-me sem ultimate… Incrível. Mas contra o ECLIPSE não vai chegar."],
+			[HELIO, "Venceste-me sem ultimate… Notável. Mas contra o ECLIPSE não vai chegar."],
 		],
 		"teach": [
-			[HELIO, "O ECLIPSE anda a destruir este torneio. Não posso deixar que ganhe."],
-			[HELIO, "Vou ensinar-te o meu raio solar. Mais pequeno e mais fino do que o meu… mas é teu: o RAIO DE ELITE."],
+			[BIT, "HÉLIO, antes de mais nada, olha para isto. Estava no meu canhão."],
+			[HELIO, "Um chip do eclipse. Vi este desenho nos destroços de três pilotos. Nunca tive como o provar."],
+			[HELIO, "Agora temos uma prova. Mas o ECLIPSE só cai se o venceres à frente de toda a cidade, na final."],
+			[HELIO, "Por isso, vou ensinar-te o meu raio solar. Mais pequeno e mais fino do que o meu… mas é teu."],
+			[HELIO, "O RAIO DE ELITE. Usa-o quando a escuridão dele abrir. É aí que a luz entra."],
 			[NARRADOR, "O BIT ganhou a skin BIT DE ELITE, com a ultimate RAIO DE ELITE."],
-			[BATIDA, "BIT! Estás… brilhante! Agora vai à final e acaba com o ECLIPSE."],
-			[BIT_ELITE, "Por todos os que ele sabotou. E pelas propinas!"],
+			[BATIDA, "BIT… estás a brilhar. Literalmente."],
+			[BIT_ELITE, "Pela enfermaria, pelos pilotos que ele sabotou. E pelas propinas."],
 		],
 	},
 	ECLIPSE: {
 		"before": [
+			[LOCUTOR, "A GRANDE FINAL! De um lado, o estudante que ninguém esperava. Do outro, o invicto ECLIPSE!", {"fx": "shake"}],
 			[ECLIPSE, "Então o robô de série chegou à final. Com um brilho emprestado."],
-			[BIT_ELITE, "Sabotaste pilotos e pagaste a capangas. Hoje acaba, ECLIPSE."],
-			[ECLIPSE, "A minha singularidade engole tudo. Até a tua luz."],
+			[BIT_ELITE, "E com o teu chip. Sabotaste pilotos e compraste dirigentes. Hoje acaba, ECLIPSE."],
+			[ECLIPSE, "Provas não ganham finais, estudante. A minha singularidade engole tudo. Até a tua luz."],
 		],
 		"won": [
 			[ECLIPSE, "Não… a minha singularidade… vencida por um estudante?"],
+			[NARRADOR, "A singularidade do ECLIPSE estremece. Sem dono, começa a crescer e a puxar o estádio para dentro.", {"fx": "shake"}],
+			[LOCUTOR, "Atenção, público! Afastem-se da arena! A singularidade está descontrolada!", {"fx": "siren"}],
+			[HELIO, "Para trás, todos! Eu seguro-a!"],
+			[NARRADOR, "O HÉLIO abre a coroa solar e engole a escuridão de uma vez. Por um instante, o sol dele fica negro. Depois, volta a brilhar."],
+			[HELIO, "Está contida. Ninguém se magoou."],
 			[SCENE, "O CAMPEÃO", {"bg": "estadio", "chapter": "EPÍLOGO", "place": "Estádio de Voltara · Entrega da Taça"}],
-			[NARRADOR, "O BIT DE ELITE vence a TAÇA CHARGE ARENA!"],
+			[LOCUTOR, "O BIT DE ELITE VENCE A TAÇA CHARGE ARENA!", {"fx": "shake"}],
+			[NARRADOR, "Com o chip e com os dados da ÓRBITA, o Conselho das Arenas expulsa o ECLIPSE e o MAGNUS da Liga."],
+			[BATIDA, "CAMPEÃO! O prémio paga a universidade… e chega para a enfermaria não fechar?"],
+			[BIT_ELITE, "Chega para as duas coisas. Fica com a tua parte, BATIDA."],
 			[HELIO, "Bem feito, BIT. A arena está limpa outra vez."],
-			[BATIDA, "CAMPEÃO! O prémio chega para a universidade e ainda sobra para uma festa!"],
 			[BIT_ELITE, "E desta vez… vou conduzir devagar."],
-			[NARRADOR, "FIM. Obrigado por jogares! No DIFÍCIL, os chefes voltam com as suas skins difíceis."],
+			[SCENE, "MAIS TARDE", {"bg": "arena_10", "chapter": "EPÍLOGO", "place": "Torre do Sol · nessa noite"}],
+			[NARRADOR, "Nessa noite, no alto da Torre do Sol, o HÉLIO está sozinho."],
+			[HELIO, "Está contida. Eu consigo contê-la. Ninguém precisa de saber."],
+			[NARRADOR, "No peito do campeão, por um instante, a luz pisca… negra.", {"fx": "shake"}],
+			[NARRADOR, "FIM DA PRIMEIRA TEMPORADA. Obrigado por jogares! No DIFÍCIL, a história continua."],
 		],
 		"lost": [
 			[ECLIPSE, "Luz emprestada apaga-se depressa. Volta quando quiseres perder outra vez."],
@@ -274,11 +359,11 @@ const LINES = {
 # becomes his ally. The other pilots have vanished and come back to the tournament as dark
 # silhouettes; BIT beats them one by one, BATIDA the last surprise before ECLIPSE. ECLIPSE
 # was not behind it this time: the corruption came from HÉLIO, who swallowed the singularity
-# at the end of the first Taça. Beating HÉLIO in the final gives everyone their memory back.
-# In DIFÍCIL the rivals fight in their hard skins: a line with {"face": "dark"} is a corrupted
-# friend, shown in that hard skin (its portrait, name and colour) with a deeper voice. The
-# twist: MAGNUS wrecks the city in his usual skin; only once BIT beats him does the armour
-# fall and MAGNUS IMPERADOR, his true form, step out.
+# at the end of the first Taça to save the stadium. Beating HÉLIO in the final gives everyone
+# their memory back. In DIFÍCIL the rivals fight in their hard skins: a line with
+# {"face": "dark"} is a corrupted friend, shown in that hard skin (its portrait, name and
+# colour) with a deeper voice. The twist: MAGNUS wrecks the city in his usual skin; only once
+# BIT beats him does the armour fall and MAGNUS IMPERADOR, his true form, step out.
 const MAGNUS_IMP = 23
 const HELIO_POENTE = 21
 const BATIDA_NEON = 19
@@ -292,57 +377,62 @@ const DARK = {"face": "dark"}
 
 const S2_INTRO = [
 	[SCENE, "O REGRESSO", {"bg": "cidade", "chapter": "TEMPORADA 2 · CAPÍTULO 1", "place": "Centro de Voltara · meses depois"}],
-	[NARRADOR, "Meses depois da Taça. O BIT pagou a universidade, voltou às aulas… e Voltara parecia em paz."],
+	[NARRADOR, "Meses depois da Taça. O BIT pagou a universidade, a enfermaria do circuito reabriu… e Voltara parecia em paz."],
+	[NARRADOR, "Parecia."],
 	[NARRADOR, "BUUUM!", {"fx": "shake"}],
-	[BIT_ELITE, "O que foi isto?! Vem do centro da cidade!"],
-	[NARRADOR, "Hologramas a cair, carros virados, alarmes por todo o lado. E no meio do caos, uma figura enorme e escura.", {"fx": "siren"}],
+	[BIT_ELITE, "O que foi isto? Vem do centro da cidade."],
+	[NARRADOR, "Hologramas a cair, carros virados, alarmes por todo o lado. E no meio do fumo, uma figura enorme, de olhos acesos.", {"fx": "siren"}],
 	[MAGNUS, "SUCATA… TUDO SUCATA… A CIDADE TEM DE FICAR EM SILÊNCIO.", {"face": "dark", "fx": "shake"}],
-	[BIT_ELITE, "O MAGNUS?! Está diferente… a armadura, os olhos… está todo escuro."],
-	[AGENTE, "Civis, afastem-se! Já chamámos os pilotos de arena, estão a caminho!", {"fx": "siren"}],
-	[BIT_ELITE, "Não há tempo para esperar pelos mais experientes. Sou o único piloto de arena aqui."],
-	[BIT_ELITE, "MAGNUS! Aqui! Se queres uma luta, é comigo!"],
-	[MAGNUS, "O ESTUDANTE… DISSERAM-ME QUE VIRIAS.", {"face": "dark"}],
+	[BIT_ELITE, "O MAGNUS? Foi expulso da Liga… mas está diferente. A armadura, os olhos… está todo escuro."],
+	[AGENTE, "Civis, afastem-se! Já chamámos os pilotos de arena!", {"fx": "siren"}],
+	[AGENTE, "…Pelo menos tentámos. Nenhum atende o comunicador."],
+	[BIT_ELITE, "Não há tempo para esperar. Sou o único piloto de arena aqui."],
+	[BIT_ELITE, "MAGNUS! Aqui! Se queres uma luta, é comigo."],
+	[MAGNUS, "O ESTUDANTE… A LUZ DISSE-ME QUE VIRIAS.", {"face": "dark"}],
 ]
 
 const S2_AFTER_MAGNUS = [
 	[MAGNUS, "Argh… a minha cabeça… que luz é esta…?", {"face": "dark", "mood": "hit"}],
 	[NARRADOR, "A armadura do MAGNUS estala e cai aos pedaços. Por baixo, marfim e ouro: MAGNUS IMPERADOR, a sua forma verdadeira.", {"fx": "shake"}],
-	[BIT_ELITE, "Espera… o MAGNUS que todos conhecíamos era só uma armadura?!"],
-	[MAGNUS_IMP, "Onde… onde estou? Tu és… o BIT? O campeão da Taça?"],
-	[BIT_ELITE, "MAGNUS? Estavas a destruir a cidade! O que te aconteceu?"],
-	[MAGNUS_IMP, "Aquela carapaça nunca fui eu. Antes do ECLIPSE, eu era o braço direito do HÉLIO. Treinávamos ao nascer do sol; estas cores douradas são as do sol dele."],
-	[MAGNUS_IMP, "Mas não me lembro de nada… Um dia estava ao lado do HÉLIO; no dia seguinte, estava contra ele e contra todos."],
+	[BIT_ELITE, "Espera… o MAGNUS que todos conhecíamos era só uma carapaça?"],
+	[MAGNUS_IMP, "Onde… onde estou? Tu és o BIT? O campeão da Taça?"],
+	[BIT_ELITE, "Estavas a destruir a cidade. O que te aconteceu?"],
+	[MAGNUS_IMP, "Aquela carapaça nunca fui eu. Antes do ECLIPSE, eu era o braço direito do HÉLIO. Treinávamos ao nascer do sol."],
+	[MAGNUS_IMP, "Um dia, o ECLIPSE prendeu-me naquela armadura e fez de mim o seu cão de guarda. Desde então, vivo aos pedaços."],
+	[MAGNUS_IMP, "E desta noite não me lembro de nada. Só de uma luz. Quente demais."],
 	[BIT_ELITE, "Senhor agente! Onde estão os outros pilotos de arena?"],
-	[AGENTE, "Ninguém sabe. Desapareceram todos. A segunda temporada da Taça vai começar e não há sinal de nenhum piloto de arena."],
+	[AGENTE, "Ninguém sabe. Desapareceram todos na mesma semana. E a segunda temporada da Taça começa dentro de dias."],
 	[SCENE, "SEM SINAL", {"bg": "quarto", "chapter": "TEMPORADA 2 · CAPÍTULO 2", "place": "Casa do BIT · nessa noite"}],
 	[BIT_ELITE, "Vou ligar à BATIDA. Ela sabe sempre o que fazer…"],
 	[NARRADOR, "« O número para que ligou não está disponível. »  Sem sinal."],
-	[BIT_ELITE, "E o HÉLIO…? Nada. Também sem sinal."],
-	[MAGNUS_IMP, "Eu fico contigo, BIT. Devo-te isso. Vamos descobrir o que se passa."],
+	[BIT_ELITE, "E o HÉLIO? …Nada. Também sem sinal."],
+	[MAGNUS_IMP, "O HÉLIO não desaparece assim. Algo está muito errado."],
+	[MAGNUS_IMP, "Eu fico contigo, BIT. Devo-te a liberdade. Vamos descobrir o que se passa."],
 	[SCENE, "A SEGUNDA TEMPORADA", {"bg": "estadio", "chapter": "TEMPORADA 2 · CAPÍTULO 3", "place": "Estádio de Voltara · dias depois"}],
 	[LOCUTOR, "BEM-VINDOS À SEGUNDA TEMPORADA DA TAÇA CHARGE ARENA!", {"fx": "shake"}],
-	[LOCUTOR, "Este ano temos… participantes misteriosos. Ninguém sabe os seus nomes."],
+	[LOCUTOR, "Este ano temos… participantes misteriosos. Inscreveram-se sem nome nem equipa."],
 	[NARRADOR, "Um a um, os participantes entram na arena: silhuetas escuras, com luzes a arder onde deviam estar os olhos.", {"fx": "lineup"}],
 	[MAGNUS_IMP, "BIT… aquelas formas, eu conheço-as. São os teus amigos. Estão como eu estava: corrompidos."],
-	[BIT_ELITE, "Então vou vencê-los um a um. Para os trazer de volta."],
+	[BIT_ELITE, "Então vou vencê-los um a um. E trazê-los de volta."],
 ]
 
 const S2_LINES = {
 	MAGNUS: {
 		"lost": [
 			[MAGNUS, "SUCATA. COMO TODOS OS OUTROS.", {"face": "dark"}],
-			[AGENTE, "Recua, miúdo! Reagrupa e tenta outra vez: ele ainda está aqui."],
+			[AGENTE, "Recua, rapaz! Reagrupa e tenta outra vez. Ele ainda está aqui."],
 		],
 	},
 	ROSCA: {
 		"before": [
 			[LOCUTOR, "Primeiro combate: o campeão da temporada passada, o BIT DE ELITE… contra a sombra do ROSCA!"],
 			[ROSCA, "Vruum… a tua sucata vai ser minha, estudante.", DARK],
-			[BIT_ELITE, "ROSCA, sou eu, o BIT! Não te lembras?"],
+			[BIT_ELITE, "ROSCA, sou eu, o BIT. Disseste que eu tinha futuro, lembras-te?"],
+			[ROSCA, "Futuro… não há futuro. Só a luz.", DARK],
 		],
 		"won": [
 			[ROSCA, "…BIT? Não… não me lembro de ti. Só de uma luz… quente demais.", {"face": "dark", "mood": "hit"}],
-			[MAGNUS_IMP, "Também eu me lembro de uma luz. Vamos continuar."],
+			[MAGNUS_IMP, "A mesma luz de que eu me lembro. Vamos continuar."],
 		],
 		"lost": [[ROSCA, "Vruum. Próximo.", DARK]],
 	},
@@ -350,19 +440,30 @@ const S2_LINES = {
 		"before": [
 			[SALVO, "Alvo identificado. Ordens: eliminar.", DARK],
 			[BIT_ELITE, "Ordens de quem, SALVO?"],
+			[SALVO, "Da luz. A luz dá as ordens.", DARK],
 		],
 		"won": [
-			[SALVO, "Ordens… de quem? Não sei de quem são as minhas ordens.", {"face": "dark", "mood": "hit"}],
+			[SALVO, "Ordens… de quem? Vinte anos de serviço e não sei de quem são as minhas ordens.", {"face": "dark", "mood": "hit"}],
 		],
 		"lost": [[SALVO, "Alvo neutralizado.", DARK]],
 	},
 	BIGORNA: {
 		"before": [
 			[BIGORNA, "A forja arde. E tu vais para o fogo.", DARK],
+			[BIT_ELITE, "Chamaste-me lata. Continuo a ser. E continuo a dobrar sem partir."],
 		],
 		"won": [
 			[BIGORNA, "A minha cabeça é um martelo a bater… deixa-me.", {"face": "dark", "mood": "hit"}],
 			[MAGNUS_IMP, "Todos falam de fogo e de luz. Isto não é obra do ECLIPSE sozinho."],
+			# Interlude: a memory of the first final.
+			[SCENE, "MEMÓRIAS", {"bg": "quarto", "chapter": "TEMPORADA 2 · INTERLÚDIO", "place": "Casa do BIT · madrugada"}],
+			[NARRADOR, "De madrugada, o MAGNUS IMPERADOR acorda num sobressalto."],
+			[MAGNUS_IMP, "Lembrei-me de uma coisa. Da noite da final da primeira Taça."],
+			[MAGNUS_IMP, "Eu ainda estava preso na carapaça, nas bancadas. Vi o HÉLIO engolir a singularidade para salvar o estádio."],
+			[BIT_ELITE, "Eu também vi. Foi o que nos salvou a todos."],
+			[MAGNUS_IMP, "Sim. Mas vi mais uma coisa. Quando a engoliu, os olhos dele ficaram negros. Só um segundo. E sorriu."],
+			[BIT_ELITE, "O HÉLIO? Não pode ser. Deve ter sido o fumo, a confusão…"],
+			[MAGNUS_IMP, "Talvez. Espero bem que sim."],
 		],
 		"lost": [[BIGORNA, "Derretido. Como tudo o resto.", DARK]],
 	},
@@ -372,7 +473,7 @@ const S2_LINES = {
 			[BIT_ELITE, "BROTO… até tu."],
 		],
 		"won": [
-			[BROTO, "Porque é que me sinto tão triste…?", {"face": "dark", "mood": "hit"}],
+			[BROTO, "Porque é que me sinto tão triste…? Acho que tinha um girassol para ti.", {"face": "dark", "mood": "hit"}],
 		],
 		"lost": [[BROTO, "Murcha, pequena flor.", DARK]],
 	},
@@ -383,26 +484,40 @@ const S2_LINES = {
 		],
 		"won": [
 			[GANCHO, "Perdi o rumo, marinheiro… não sei quem me deu este mapa.", {"face": "dark", "mood": "hit"}],
+			[GANCHO, "Só me lembro de uma torre. Alta, dourada… e fria por dentro.", DARK],
 		],
 		"lost": [[GANCHO, "Ao fundo do mar contigo.", DARK]],
 	},
 	ORBITA: {
 		"before": [
 			[ORBITA, "Probabilidade de resistires à escuridão: zero.", DARK],
+			[BIT_ELITE, "Já me deste três por cento uma vez. E falhaste."],
 		],
 		"won": [
 			[ORBITA, "Erro… os meus dados foram… reescritos.", {"face": "dark", "mood": "hit"}],
 			[BIT_ELITE, "Reescritos por quem, ÓRBITA?"],
-			[ORBITA, "Por uma luz… no céu. Uma luz que queima.", DARK],
+			[ORBITA, "Por uma luz… no céu. A coordenada é a Torre do Sol.", DARK],
+			# Interlude: the Sun Tower.
+			[SCENE, "A TORRE DO SOL", {"bg": "arena_s2_10", "chapter": "TEMPORADA 2 · INTERLÚDIO", "place": "Torre do Sol · meia-noite"}],
+			[NARRADOR, "A Torre do Sol, a casa do campeão. As portas estão abertas. As luzes, apagadas."],
+			[MAGNUS_IMP, "Treinei aqui anos a fio. Nunca a vi às escuras."],
+			[BIT_ELITE, "Está um registo aberto no terminal. É do HÉLIO."],
+			[NARRADOR, "« Dia 1. A singularidade está contida. Eu consigo contê-la. Ninguém precisa de saber. »"],
+			[NARRADOR, "« Dia 40. Ela fala comigo. Diz que a luz e a escuridão são a mesma coisa, vista de lados diferentes. »"],
+			[NARRADOR, "« Dia 90. Já não preciso de a conter. Preciso de a partilhar. Começo pelos meus amigos. »"],
+			[BIT_ELITE, "Não… foi ele. Foi o HÉLIO que corrompeu toda a gente."],
+			[MAGNUS_IMP, "Não o HÉLIO que eu conheço. A coisa que ele engoliu para nos salvar."],
+			[BIT_ELITE, "Então temos de chegar à final. E salvá-lo também a ele."],
 		],
 		"lost": [[ORBITA, "Como calculado.", DARK]],
 	},
 	FAISCA: {
 		"before": [
 			[FAISCA, "A tempestade agora é negra!", DARK],
+			[BIT_ELITE, "Disseste-me que sentir os circuitos a tremer era sinal de estar vivo. Lembras-te?"],
 		],
 		"won": [
-			[FAISCA, "Curto-circuito… na memória…", {"face": "dark", "mood": "hit"}],
+			[FAISCA, "Curto-circuito… na memória… mas acho que me lembro de ti.", {"face": "dark", "mood": "hit"}],
 			[LOCUTOR, "E agora, senhoras e senhores… uma participante que ninguém esperava!"],
 		],
 		"lost": [[FAISCA, "Trovão. Fim.", DARK]],
@@ -410,7 +525,7 @@ const S2_LINES = {
 	BATIDA: {
 		"before": [
 			[BATIDA, "…", DARK],
-			[BIT_ELITE, "BATIDA?! Não… tu não!", {"mood": "hit", "fx": "shake"}],
+			[BIT_ELITE, "BATIDA? Não… tu não.", {"mood": "hit", "fx": "shake"}],
 			[BATIDA, "Não conheço nenhum BIT. Fica quieto… isto não vai doer nada.", DARK],
 			[MAGNUS_IMP, "Ela não te reconhece, BIT. Vence-a: é a única maneira de a ajudar."],
 		],
@@ -422,14 +537,15 @@ const S2_LINES = {
 	},
 	ECLIPSE: {
 		"before": [
-			[LOCUTOR, "SEMIFINAL! O vilão da temporada passada está de volta: o ECLIPSE!"],
-			[BIT_ELITE, "Foste tu outra vez, ECLIPSE! Corrompeste toda a gente!"],
-			[ECLIPSE, "Eu? Desta vez não, estudante… mas vou gostar de te apagar na mesma.", DARK],
+			[LOCUTOR, "MEIA-FINAL! O vilão da temporada passada está de volta: o ECLIPSE!"],
+			[BIT_ELITE, "ECLIPSE. Estás corrompido como os outros… ou foste tu outra vez?"],
+			[ECLIPSE, "Eu? Desta vez não, estudante. Mas vou gostar de te apagar na mesma.", DARK],
 		],
 		"won": [
-			[ECLIPSE, "Tolos… acham que acabou? A luz que os corrompeu não é minha. Olhem para o sol.", {"face": "dark", "mood": "hit"}],
-			[NARRADOR, "O BIT venceu o ECLIPSE. Mas os amigos continuam sem memória. Nada voltou ao normal."],
-			[MAGNUS_IMP, "O sol… Não pode ser. O HÉLIO."],
+			[ECLIPSE, "Tolos… a luz que os corrompeu não é minha. Nunca foi. Olhem para o sol.", {"face": "dark", "mood": "hit"}],
+			[ECLIPSE, "Quando ele engoliu a minha singularidade, não a destruiu. Deu-lhe uma casa.", DARK],
+			[NARRADOR, "O BIT venceu o ECLIPSE. Mas os amigos continuam sem memória. Só falta um combate."],
+			[MAGNUS_IMP, "Chegou a hora, BIT. O HÉLIO."],
 		],
 		"lost": [[ECLIPSE, "A escuridão tem paciência.", DARK]],
 	},
@@ -438,15 +554,17 @@ const S2_LINES = {
 			[SCENE, "A FINAL", {"bg": "estadio", "chapter": "TEMPORADA 2 · FINAL", "place": "Estádio de Voltara · a grande final"}],
 			[LOCUTOR, "A GRANDE FINAL! Do outro lado da arena… o finalista mistério!", {"fx": "shake"}],
 			[HELIO, "Pequeno BIT. Ensinei-te o meu raio… agora vou apagá-lo.", DARK],
-			[MAGNUS_IMP, "HÉLIO! Sou eu, o teu braço direito! Quando venceste o ECLIPSE, a singularidade dele ficou dentro de ti!"],
-			[HELIO, "Então sabes o que vem aí. O sol negro vai engolir a Taça… e a memória de todos.", DARK],
-			[BIT_ELITE, "Vou devolver a luz a todos. Até a ti, HÉLIO."],
+			[MAGNUS_IMP, "HÉLIO! Sou eu, o teu braço direito. Li o teu registo. Sei que tentaste contê-la."],
+			[HELIO, "Contê-la? Ela mostrou-me a verdade. O sol negro vai engolir a Taça… e a memória de todos.", DARK],
+			[BIT_ELITE, "Naquela noite, salvaste o estádio inteiro. Agora é a minha vez de te salvar a ti."],
 		],
 		"won": [
 			[HELIO, "Esta luz… é a minha. A que te ensinei…", {"face": "dark", "mood": "hit"}],
-			[NARRADOR, "O sol negro desfaz-se. Por todo o estádio, as silhuetas voltam a ganhar cor."],
+			[NARRADOR, "O RAIO DE ELITE atravessa o sol negro. A singularidade desfaz-se em mil faíscas, e desta vez não sobra nada."],
+			[NARRADOR, "Por todo o estádio, as silhuetas voltam a ganhar cor."],
 			[SCENE, "A LUZ DE VOLTA", {"bg": "estadio", "chapter": "EPÍLOGO", "place": "Estádio de Voltara"}],
-			[HELIO_POENTE, "BIT… o que é que eu fiz? Obrigado por me trazeres de volta."],
+			[HELIO_POENTE, "BIT… o que é que eu fiz? Pensei que a conseguia controlar. Obrigado por me trazeres de volta."],
+			[BIT_ELITE, "Seguraste-a para nos salvar. Só não tinhas de a segurar sozinho."],
 			[MAGNUS_IMP, "Bem-vindo de volta, mestre."],
 			[BATIDA_NEON, "BIT! Lembro-me de tudo! Da multa, do treino… de ti!", {"fx": "shake"}],
 			[BIT_ELITE, "Bem-vinda de volta, BATIDA."],
@@ -485,10 +603,16 @@ static func voice_key(who: int) -> String:
 static func lines(boss: int, moment: String) -> Array:
 	var out: Array = []
 	for line in LINES.get(boss, {}).get(moment, []):
-		out.append(Array(line).duplicate())
+		var copy = Array(line).duplicate()
+		if copy.size() > 2 and copy[2] is Dictionary:
+			copy[2] = copy[2].duplicate()
+		out.append(copy)
 	# Beaten, the rival says its first words dazed.
 	if moment == "won" and not out.is_empty() and int(out[0][0]) == boss:
-		out[0].append({"mood": "hit"})
+		if out[0].size() > 2 and out[0][2] is Dictionary:
+			out[0][2]["mood"] = "hit"
+		else:
+			out[0].append({"mood": "hit"})
 	return out
 
 static func round_card(step: int, boss: int, arena_name: String, bg: String = "") -> Array:

@@ -13,10 +13,15 @@ const Story = preload("res://scripts/story/story_script.gd")
 const FACES = "res://art/story/faces/%s.png"
 const SCENES = "res://art/story/scenes/%s.png"
 const VOICES = "res://audio/voices/%s_%d.wav"
-const TYPE_SPEED = 40.0
-const TITLE_SECONDS = 2.2
-const FADE_SECONDS = 0.35
-const VERSUS_SECONDS = 2.8
+# The pace of a line: letters per second, a breath at each comma and a longer one at each full
+# stop, and a short settle once the line is whole, so a quick double tap never skips the next.
+const TYPE_SPEED = 24.0
+const PAUSE_SHORT = 0.15
+const PAUSE_LONG = 0.35
+const SETTLE_SECONDS = 0.4
+const TITLE_SECONDS = 3.4
+const FADE_SECONDS = 0.5
+const VERSUS_SECONDS = 3.4
 const INK = Color("0b0a12")
 
 signal finished(skipped: bool)
@@ -41,6 +46,12 @@ var right_phone = false
 var slide_left = 1.0
 var slide_right = 1.0
 var voiced_upto = 0
+# The breath left at a punctuation mark, and when the line was whole (-1 while it types).
+var hold = 0.0
+var done_at = -1.0
+# A figure still in the shadows: a black silhouette under the name "???".
+var left_shadow = false
+var right_shadow = false
 
 var backdrop: TextureRect
 # Drawing layers: under the cast (shade, glow, siren, the phone's body) and over it (the
@@ -246,6 +257,8 @@ func show_entry() -> void:
 	typed = 0.0
 	voiced_upto = 0
 	state_time = 0.0
+	hold = 0.0
+	done_at = -1.0
 	if speaker == Story.VERSUS:
 		# The fight card: it plays by itself and hands over to the match.
 		state = "versus"
@@ -283,7 +296,8 @@ func show_entry() -> void:
 		var shown = corrupted(speaker) if dark else speaker
 		if dark:
 			accent = accent_of(shown)
-		tag_label.text = Story.speaker_name(shown)
+		var shadow = bool(opts.get("shadow", false))
+		tag_label.text = "???" if shadow else Story.speaker_name(shown)
 		tag_label.add_theme_color_override("font_color", INK if accent.get_luminance() > 0.5 else Color.WHITE)
 		var tag_style = StyleBoxFlat.new()
 		tag_style.bg_color = accent
@@ -301,6 +315,7 @@ func show_entry() -> void:
 			if left_who != speaker:
 				slide_left = 0.0
 			left_who = speaker
+			left_shadow = shadow
 			left_face.texture = face(shown, mood)
 		else:
 			var phone = bool(opts.get("phone", false))
@@ -308,6 +323,7 @@ func show_entry() -> void:
 				slide_right = 0.0
 			right_who = speaker
 			right_phone = phone
+			right_shadow = shadow
 			right_face.texture = face(shown, mood)
 	arrange()
 	call_deferred("arrange")
@@ -355,7 +371,7 @@ func arrange() -> void:
 	caption.visible = line_up and narrator
 	box.visible = line_up and not narrator
 	tag.visible = box.visible
-	hint.visible = line_up and typed >= (caption if narrator else text).get_total_character_count()
+	hint.visible = line_up and typed >= (caption if narrator else text).get_total_character_count() and done_at >= 0.0 and state_time - done_at >= SETTLE_SECONDS
 	left_face.visible = line_up and left_who != -99 and not narrator
 	right_holder.visible = line_up and right_who != -99 and not narrator
 	if not line_up:
@@ -389,7 +405,7 @@ func arrange() -> void:
 	var k_left = 1.0 if speaking_left else back
 	left_face.size = Vector2(wide, tall) * k_left
 	left_face.position = Vector2(-wide * (0.08 if speaking_left else 0.24) - (1.0 - ease_l) * 90.0, floor_y - tall * k_left)
-	left_face.modulate = lit(speaking_left) * Color(1, 1, 1, ease_l)
+	left_face.modulate = (Color(0.03, 0.03, 0.05) if left_shadow else lit(speaking_left)) * Color(1, 1, 1, ease_l)
 	if right_phone:
 		# Over the phone: a handset floating top right, the caller on its screen.
 		var phone = Vector2(wide * 0.62, wide * 1.1)
@@ -403,7 +419,7 @@ func arrange() -> void:
 		right_holder.position = Vector2(size.x - wide * k_right * (0.92 if not speaking_left else 0.76) + (1.0 - ease_r) * 90.0, floor_y - tall * k_right)
 		right_face.size = Vector2(wide, tall) * k_right
 		right_face.position = Vector2.ZERO
-	right_holder.modulate = lit(not speaking_left) * Color(1, 1, 1, ease_r)
+	right_holder.modulate = (Color(0.03, 0.03, 0.05) if right_shadow else lit(not speaking_left)) * Color(1, 1, 1, ease_r)
 
 func lit(speaking: bool) -> Color:
 	return Color.WHITE if speaking else Color(0.42, 0.44, 0.52)
@@ -447,11 +463,25 @@ func type_line(delta: float) -> void:
 	var target = caption if who() == Story.NARRADOR else text
 	var total = target.get_total_character_count()
 	if typed < total:
+		if hold > 0.0:
+			hold -= delta
+			return
+		var before = int(typed)
 		typed = minf(total, typed + delta * TYPE_SPEED)
+		# A breath at the punctuation, as a voice would take it: a comma briefly, a full stop longer.
+		for i in range(before, int(typed)):
+			var mark = target.text.substr(i, 1)
+			var pause = PAUSE_LONG if ".!?…".contains(mark) else (PAUSE_SHORT if ",;:—".contains(mark) else 0.0)
+			if pause > 0.0 and i + 1 < total and target.text.substr(i + 1, 1) == " ":
+				typed = float(i + 1)
+				hold = pause
+				break
 		target.visible_characters = int(typed)
 		speak(target.text, int(typed))
 	else:
 		target.visible_characters = -1
+		if done_at < 0.0:
+			done_at = state_time
 
 func speak(line: String, upto: int) -> void:
 	# A syllable every few letters (a tick every three for the narrator), never on spaces.
@@ -485,19 +515,24 @@ func advance() -> void:
 	if lines.is_empty() or state == "fade":
 		return
 	if state == "versus":
-		if state_time > 0.6:
+		if state_time > 0.9:
 			next_entry()
 		return
 	if state == "title":
 		# A tap cuts the chapter card short.
-		if state_time > 0.5:
+		if state_time > 0.8:
 			next_entry()
 		return
 	var target = caption if who() == Story.NARRADOR else text
 	var total = target.get_total_character_count()
 	if typed < total:
+		# The first tap shows the whole line; the next one, once it has settled, moves on.
 		typed = total
+		hold = 0.0
 		target.visible_characters = -1
+		done_at = state_time
+		return
+	if done_at < 0.0 or state_time - done_at < SETTLE_SECONDS:
 		return
 	next_entry()
 
