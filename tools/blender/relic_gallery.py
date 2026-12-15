@@ -5,7 +5,7 @@ redesenhos as substituírem com o mesmo nome): o GANCHO v2 e o escafandro do mec
 e o BIT antigos, e todas as gerações do mech_cast (v2 a v11). A geração 1 (as peças genéricas
 do robot_kit) é reconstruída pelo tema de cada robô.
 
-    python3 gallery.py OUT_DIR [--samples N] [--only PREFIXO]
+    python3 tools/blender/relic_gallery.py OUT_DIR [--catalog docs/descartados/catalogo.json] [--samples N] [--only PREFIXO]
 """
 import json
 import sys
@@ -14,37 +14,20 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bpy  # noqa: E402
 from mathutils import Vector  # noqa: E402
+import relic_cast
 import robot_kit as rk  # noqa: E402
 import mech_kit  # noqa: E402
 import mech_cast  # noqa: E402
 import mech_parts  # noqa: E402
 import design_sheet as ds  # noqa: E402
 
-args = sys.argv[1:]
+args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
 OUT = Path(args[0])
 SAMPLES = int(args[args.index("--samples") + 1]) if "--samples" in args else 24
 ONLY = args[args.index("--only") + 1] if "--only" in args else ""
 OUT.mkdir(parents=True, exist_ok=True)
 
-# O registo da primeira vez de cada nome (as versões antigas, antes das substituições).
-ORIG = {}
-
-
-def first(name):
-    def reg(fn):
-        ORIG.setdefault(name, fn)
-        return fn
-    return reg
-
-
-for name, fn in rk.PARTS.items():
-    pass
-saved = mech_kit.part
-mech_kit.part = first
-mech_kit.define_parts()
-mech_kit.part = saved
-for name, fn in rk.PARTS.items():
-    ORIG.setdefault(name, fn)
+ORIG = rk.FIRST_PARTS
 
 ROSTER = json.loads((ds.ROOT / "art" / "robots" / "roster.json").read_text())
 CAST = {e["name"]: e for e in ROSTER["cast"]}
@@ -78,6 +61,14 @@ def overridden(name):
     return name in rk.PARTS and ORIG.get(name) is not rk.PARTS[name]
 
 
+CATALOG = args[args.index("--catalog") + 1] if "--catalog" in args else ""
+selected = json.loads(Path(CATALOG).read_text())["relics"] if CATALOG else []
+# Há modelos antigos que ainda partilham o tronco com o atual.
+requested = {r["id"] for r in selected}
+if len(requested) != len(selected):
+    raise ValueError("Identificador de relíquia repetido no catálogo")
+# Troncos reutilizados nos redesenhos, já presentes na folha original de 48 versões.
+SHARED = {"eclipse5", "orbita9", "faisca9"}
 VERSIONS = []
 for prefix in NAMES:
     for v in range(2, 17):
@@ -93,7 +84,7 @@ for prefix in NAMES:
         parts = {"head": head, "torso": torso, "shoulders": own("shoulders") or gen2("shoulders"),
                  "arm": own("arm") or gen2("arm"), "gun": own("gun") or gen2("gun"), "legs": legs}
         discarded = torso not in CURRENT or overridden(torso) or (head and overridden(head))
-        if not discarded:
+        if not discarded and f"{prefix}{v}" not in requested and f"{prefix}{v}" not in SHARED:
             continue
         label = f"{NAMES[prefix]} v{v}" + (" (casco)" if torso.endswith("_hull") else "")
         VERSIONS.append({"id": f"{prefix}{v}", "label": label, "base": NAMES[prefix], "parts": parts,
@@ -114,25 +105,25 @@ GEN1 = {
     "HÉLIO": dict(head="head_visor", top="top_crest", torso="torso_core", shoulders="shoulders_wing", spin="spin_rays", back="back_cape", arm="arm_std", legs="leg_std", gun="gun_scepter"),
     "MAGNUS": dict(head="head_visor", top="top_crest", torso="torso_heavy", shoulders="shoulders_spike", spin="spin_laurel", back="back_cape", arm="arm_heavy", legs="leg_heavy", gun="gun_gauntlet"),
 }
+prefix_by_base = {base: prefix for prefix, base in NAMES.items()}
 for base, parts in GEN1.items():
     if all(p in ORIG for p in parts.values()):
-        VERSIONS.insert(0, {"id": "v1_" + base.lower(), "label": f"{base} v1", "base": base, "parts": parts,
+        VERSIONS.insert(0, {"id": "v1_" + prefix_by_base[base], "label": f"{base} v1", "base": base, "parts": parts,
                             "hip": list(rk.LEG_PIVOT)})
 
-CATALOG = args[args.index("--catalog") + 1] if "--catalog" in args else ""
 if CATALOG:
-    import unicodedata
-    plain = lambda t: unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode()
-    by_id = {plain(v["id"]): v for v in VERSIONS}
+    by_id = {v["id"]: v for v in VERSIONS}
     chosen = []
-    for r in json.loads(Path(CATALOG).read_text())["relics"]:
-        v = dict(by_id[plain(r["id"])])
+    for r in selected:
+        v = dict(by_id[r["id"]])
         v["palette"] = r["palette"]
         v["label"] = r["name"]
         chosen.append(v)
     VERSIONS = chosen
 if ONLY:
     VERSIONS = [v for v in VERSIONS if v["id"].startswith(ONLY)]
+if not VERSIONS:
+    raise ValueError("Nenhuma versão selecionada")
 print("VERSOES", len(VERSIONS), [v["label"] for v in VERSIONS])
 
 
@@ -141,18 +132,13 @@ def build(names):
     for name in names:
         fn = ORIG.get(name)
         if fn is None:
-            print("SEM PECA", name)
-            continue
+            raise KeyError(name)
         rk.DETAIL = 1.0
         p = rk.Part(name)
         mech_parts.LAST_KNEE = None
         mech_parts.LAST_ANKLE = None
         mech_parts.LAST_TOE = None
-        try:
-            fn(p)
-        except Exception as error:  # noqa: BLE001
-            print("FALHOU", name, error)
-            continue
+        fn(p)
         root = bpy.data.objects.new(name, None)
         bpy.context.collection.objects.link(root)
         objects[name] = root
@@ -187,8 +173,7 @@ for v in VERSIONS:
     palette = v.get("palette") or entry.get("palette", {})
     parts = {k: n for k, n in v["parts"].items() if n and (n in objects or k == "legs")}
     if "legs" not in parts or not any((parts["legs"] + s) in objects or parts["legs"] in objects for s in ("_l", "")):
-        print("SEM PERNAS", v["id"])
-        continue
+        raise ValueError(f"Sem pernas: {v}")
     created = ds.assemble(objects, {"parts": parts, "palette": palette, "hip": v["hip"]})
     top = max((o.matrix_world @ Vector(c)).z for o in created for c in o.bound_box)
     height = max(1.0, top)
@@ -196,5 +181,10 @@ for v in VERSIONS:
     for o in created:
         bpy.data.objects.remove(o, do_unlink=True)
     print("FOTO", v["id"], v["label"])
-(OUT / "versions.json").write_text(json.dumps([{k: v[k] for k in ("id", "label", "base", "parts", "hip")} for v in VERSIONS], ensure_ascii=False, indent=1))
+recipes = []
+for v in VERSIONS:
+    recipe = {k: v[k] for k in ("id", "label", "base", "parts", "hip")}
+    recipe["kit_parts"] = relic_cast.kit_parts(v["parts"], rk.RELIC_NAMES)
+    recipes.append(recipe)
+(OUT / "versions.json").write_text(json.dumps(recipes, ensure_ascii=False, indent=1))
 print("FIM")

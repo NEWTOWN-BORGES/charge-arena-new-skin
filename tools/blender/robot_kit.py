@@ -211,11 +211,13 @@ class Part:
 
 
 PARTS = {}
+FIRST_PARTS = {}
 HEADS = {}
 
 
 def part(name):
     def register(fn):
+        FIRST_PARTS.setdefault(name, fn)
         PARTS[name] = fn
         return fn
     return register
@@ -1305,6 +1307,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mech_kit  # noqa: E402
 
 mech_kit.setup(Part, part, HEADS)
+
+# Os modelos substituídos são usados pela galeria e pelas receitas das relíquias.
+import relic_cast  # noqa: E402
+RELIC_NAMES = relic_cast.register(part, FIRST_PARTS.copy(), PARTS, HEADS)
 
 
 # ======================================================================================

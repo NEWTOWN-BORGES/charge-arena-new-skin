@@ -126,7 +126,17 @@ const DARK_THEMES = {
 		"neon": Color("ff2a6a"), "neon_alt": Color("a24bff"),
 		"key": Color("ffd0a0"), "key_energy": 0.4, "fill": Color("a24bff"), "fill_energy": 0.65, "ambient": Color("3a2a5a"), "ambient_energy": 0.5},
 }
+# Exclusivo dos episódios opcionais. Não entra no sorteio de arenas de outros modos.
+const FERRO_VELHO = {
+	"name": "Ferro-Velho", "grass": Color("966546"), "grass_high": Color("ad794d"),
+	"cliff": Color("934627"), "dirt": Color("c48c5e"), "pad": Color("ca6838"), "pad_panel": Color("7a3929"),
+	"armour": Color("627687"), "armour_trim": Color("f5aa35"), "cushion": Color("ffe6bc"),
+	"floor": Color("d5cbc2"), "floor_alt": Color("c9bfb7"), "seam": Color("8c776f"),
+	"sky_top": Color("253451"), "sky_mid": Color("876579"), "sky_low": Color("ffa664"),
+	"block_alt": Color("ce5d2f"), "stand": Color("6a5149"), "accent": Color("ffaf32"),
+}
 const BY_MAP = {
+	"story_ferro_velho": "ferro_velho",
 	"aurora": "aurora", "torre": "aurora", "treino": "aurora",
 	"mina": "terra", "estufa": "terra", "colosseum": "terra",
 	"farol": "oceano", "laboratorio": "oceano", "recife": "oceano",
@@ -168,6 +178,8 @@ static func theme(key: String) -> Dictionary:
 
 static func _theme(key: String) -> Dictionary:
 	# A season-two world is its base world with the dark colours laid over it.
+	if key == "ferro_velho":
+		return THEMES.terra.merged(FERRO_VELHO, true)
 	if DARK_THEMES.has(key):
 		var dark: Dictionary = THEMES[String(DARK_THEMES[key].base)].duplicate()
 		dark.merge(DARK_THEMES[key], true)

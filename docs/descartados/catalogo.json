@@ -88,7 +88,8 @@
     "glow": "7f6bff",
     "eyes": "ff3b5c",
     "rubber": "0b0b0f"
-   }
+   },
+   "about": "Aprendeu a andar sem acender os olhos. Foi o primeiro a entrar na oficina na noite da sabotagem."
   },
   {
    "n": 37,
@@ -104,7 +105,8 @@
     "glow": "c04dff",
     "eyes": "ff3b5c",
     "rubber": "0b0b0f"
-   }
+   },
+   "about": "Apaga as câmaras com um pulso violeta. Guarda o único segundo de vídeo que escapou ao corte."
   },
   {
    "n": 38,
@@ -120,7 +122,8 @@
     "glow": "ff2d6a",
     "eyes": "ff2d6a",
     "rubber": "0b0b0f"
-   }
+   },
+   "about": "O fio rosa que deixa nos painéis marca as máquinas onde já escondeu um chip."
   },
   {
    "n": 39,
@@ -136,7 +139,8 @@
     "glow": "ffb84a",
     "eyes": "ffcf6a",
     "rubber": "0b0b0f"
-   }
+   },
+   "about": "Desviava a carga dos bancos de ensaio. Uma noite, o relógio de toda a oficina parou à mesma hora."
   },
   {
    "n": 40,
@@ -152,7 +156,8 @@
     "glow": "6c7bff",
     "eyes": "ff3b5c",
     "rubber": "0b0b0f"
-   }
+   },
+   "about": "Fechava os cúmplices numa cúpula azul para soldarem em segredo. Alguém ficou preso lá dentro."
   },
   {
    "n": 41,
@@ -169,7 +174,8 @@
     "glow": "b24dff",
     "eyes": "ff3b5c",
     "rubber": "0b0b0f"
-   }
+   },
+   "about": "Chefiava o turno da noite. Reconhece os chips pelo corte a laser que só ele sabe fazer."
   },
   {
    "n": 3,
@@ -185,7 +191,8 @@
     "glow": "5fe3d0",
     "eyes": "ffd36a",
     "rubber": "10161c"
-   }
+   },
+   "about": "Chegou ao navio escondido num saco de velas. Hoje varre o convés com rajadas de ar."
   },
   {
    "n": 25,
@@ -201,7 +208,8 @@
     "glow": "5fe3d0",
     "eyes": "ffd36a",
     "rubber": "10161c"
-   }
+   },
+   "about": "Do alto do mastro, lê os números dos contentores no nevoeiro. Há um que nunca anota no diário."
   },
   {
    "n": 26,
@@ -218,7 +226,8 @@
     "glow": "3fe0c5",
     "eyes": "ffd36a",
     "rubber": "10161c"
-   }
+   },
+   "about": "Mergulhador do GANCHO. O íman do fato azul trouxe do fundo do porto um cofre ainda a bater."
   },
   {
    "n": 4,
@@ -234,7 +243,8 @@
     "glow": "ffe14a",
     "eyes": "ffe14a",
     "rubber": "0f0e12"
-   }
+   },
+   "about": "Marcava o ritmo na estação. Agora dá à quadrilha dez batidas para esvaziar uma banca."
   },
   {
    "n": 16,
@@ -243,14 +253,15 @@
    "name": "REFRÃO",
    "boost": "ricochet",
    "palette": {
-    "shell": "2b2733",
-    "trim": "ff3fa4",
+    "shell": "83265b",
+    "trim": "ffb7a2",
     "dark": "151318",
     "metal": "8d8696",
-    "glow": "ffe14a",
-    "eyes": "ffe14a",
+    "glow": "5ffff2",
+    "eyes": "5ffff2",
     "rubber": "0f0e12"
-   }
+   },
+   "about": "Gravava pregões para a rádio do Mercado. À noite, fá-los ecoar nas ruas erradas para despistar o guarda."
   },
   {
    "n": 17,
@@ -259,14 +270,15 @@
    "name": "GRAVE",
    "boost": "blast",
    "palette": {
-    "shell": "2b2733",
-    "trim": "ff3fa4",
+    "shell": "352058",
+    "trim": "35c1bd",
     "dark": "151318",
     "metal": "8d8696",
-    "glow": "ffe14a",
-    "eyes": "ffe14a",
+    "glow": "ff9665",
+    "eyes": "ff9665",
     "rubber": "0f0e12"
-   }
+   },
+   "about": "Afinava as colunas da praça. Descobriu a nota exata que faz saltar os fechos das caixas."
   },
   {
    "n": 18,
@@ -275,14 +287,15 @@
    "name": "AGUDO",
    "boost": "stun",
    "palette": {
-    "shell": "2b2733",
-    "trim": "ff3fa4",
+    "shell": "e96843",
+    "trim": "332255",
     "dark": "151318",
     "metal": "8d8696",
-    "glow": "ffe14a",
-    "eyes": "ffe14a",
+    "glow": "ffea54",
+    "eyes": "ffea54",
     "rubber": "0f0e12"
-   }
+   },
+   "about": "Um assobio seu paralisa a ronda. A pequena luz amarela avisa os vendedores um instante antes."
   },
   {
    "n": 19,
@@ -291,14 +304,15 @@
    "name": "BATUQUE",
    "boost": "mortar",
    "palette": {
-    "shell": "2b2733",
-    "trim": "ff3fa4",
+    "shell": "12596a",
+    "trim": "f29d19",
     "dark": "151318",
     "metal": "8d8696",
-    "glow": "ffe14a",
-    "eyes": "ffe14a",
+    "glow": "9bfdfc",
+    "eyes": "9bfdfc",
     "rubber": "0f0e12"
-   }
+   },
+   "about": "Foi percussionista no carnaval. Atira os sacos por cima das bancas ao ritmo dos tambores."
   },
   {
    "n": 20,
@@ -307,14 +321,15 @@
    "name": "ESTRONDO",
    "boost": "cluster",
    "palette": {
-    "shell": "2b2733",
-    "trim": "ff3fa4",
+    "shell": "8d2341",
+    "trim": "98d137",
     "dark": "151318",
     "metal": "8d8696",
-    "glow": "ffe14a",
-    "eyes": "ffe14a",
+    "glow": "ffc46a",
+    "eyes": "ffc46a",
     "rubber": "0f0e12"
-   }
+   },
+   "about": "Espalha moedas pelo chão para dividir a multidão. Nunca larga a primeira que ganhou a tocar."
   },
   {
    "n": 21,
@@ -324,14 +339,15 @@
    "boost": "mirror",
    "leader": true,
    "palette": {
-    "shell": "2b2733",
-    "trim": "ff3fa4",
+    "shell": "3d428e",
+    "trim": "ff7068",
     "dark": "151318",
     "metal": "8d8696",
-    "glow": "ffe14a",
-    "eyes": "ffe14a",
+    "glow": "8cfeff",
+    "eyes": "8cfeff",
     "rubber": "0f0e12"
-   }
+   },
+   "about": "Comanda o assalto da mesa de mistura. Copia a sirene da polícia para dispersar a feira."
   },
   {
    "n": 10,
@@ -347,7 +363,8 @@
     "glow": "6ff7ff",
     "eyes": "aaf8ff",
     "rubber": "121618"
-   }
+   },
+   "about": "A primeira peça que vendeu caiu-lhe no colo durante uma chuva de estrelas. Agora vai buscá-las ao céu."
   },
   {
    "n": 31,
@@ -356,14 +373,15 @@
    "name": "APOGEU",
    "boost": "sniper",
    "palette": {
-    "shell": "c06a3a",
-    "trim": "1e4a52",
+    "shell": "135164",
+    "trim": "c89860",
     "dark": "1b2326",
     "metal": "8f9aa0",
-    "glow": "6ff7ff",
-    "eyes": "aaf8ff",
+    "glow": "ffc779",
+    "eyes": "ffc779",
     "rubber": "121618"
-   }
+   },
+   "about": "Foi vigia no Observatório. Do ponto mais alto da cúpula, distingue cobre de ferrugem numa órbita distante."
   },
   {
    "n": 32,
@@ -372,14 +390,15 @@
    "name": "PERIGEU",
    "boost": "slow",
    "palette": {
-    "shell": "c06a3a",
-    "trim": "1e4a52",
+    "shell": "7e4642",
+    "trim": "9aefef",
     "dark": "1b2326",
     "metal": "8f9aa0",
-    "glow": "6ff7ff",
-    "eyes": "aaf8ff",
+    "glow": "54ffc7",
+    "eyes": "54ffc7",
     "rubber": "121618"
-   }
+   },
+   "about": "Trava a queda de cápsulas roubadas a um palmo do chão. Diz que nunca partiu sequer um parafuso."
   },
   {
    "n": 33,
@@ -388,14 +407,15 @@
    "name": "NEBULOSA",
    "boost": "ghost",
    "palette": {
-    "shell": "c06a3a",
-    "trim": "1e4a52",
+    "shell": "553675",
+    "trim": "d875a3",
     "dark": "1b2326",
     "metal": "8f9aa0",
-    "glow": "6ff7ff",
-    "eyes": "aaf8ff",
+    "glow": "bcfbff",
+    "eyes": "bcfbff",
     "rubber": "121618"
-   }
+   },
+   "about": "Cruza os sensores da alfândega como um fantasma. Só o brilho azul denuncia a carga escondida."
   },
   {
    "n": 34,
@@ -404,14 +424,15 @@
    "name": "ASTEROIDE",
    "boost": "mortar",
    "palette": {
-    "shell": "c06a3a",
-    "trim": "1e4a52",
+    "shell": "af4825",
+    "trim": "f1cf9d",
     "dark": "1b2326",
     "metal": "8f9aa0",
-    "glow": "6ff7ff",
-    "eyes": "aaf8ff",
+    "glow": "7bf1ff",
+    "eyes": "7bf1ff",
     "rubber": "121618"
-   }
+   },
+   "about": "Disfarça as entregas de sucata de quedas de meteoritos. Já há uma cratera com o seu nome."
   },
   {
    "n": 35,
@@ -420,14 +441,15 @@
    "name": "ECLÍPTICA",
    "boost": "magnet",
    "palette": {
-    "shell": "c06a3a",
-    "trim": "1e4a52",
+    "shell": "326767",
+    "trim": "ef9161",
     "dark": "1b2326",
     "metal": "8f9aa0",
-    "glow": "6ff7ff",
-    "eyes": "aaf8ff",
+    "glow": "ffc03f",
+    "eyes": "ffc03f",
     "rubber": "121618"
-   }
+   },
+   "about": "Traçava rotas para os rebocadores. Hoje desvia fragmentos de satélite com um campo magnético."
   },
   {
    "n": 36,
@@ -437,14 +459,15 @@
    "boost": "laser",
    "leader": true,
    "palette": {
-    "shell": "c06a3a",
-    "trim": "1e4a52",
+    "shell": "b8c2c1",
+    "trim": "065f71",
     "dark": "1b2326",
     "metal": "8f9aa0",
-    "glow": "6ff7ff",
-    "eyes": "aaf8ff",
+    "glow": "ff693d",
+    "eyes": "ff693d",
     "rubber": "121618"
-   }
+   },
+   "about": "O último sinal da estação perdida vem do seu peito. Usa-o para orientar os contrabandistas."
   },
   {
    "n": 5,
@@ -460,7 +483,8 @@
     "glow": "fff35a",
     "eyes": "fff35a",
     "rubber": "0f0f11"
-   }
+   },
+   "about": "Reparava os candeeiros da avenida. Agora dá um choque no primeiro e o bairro apaga-se em cadeia."
   },
   {
    "n": 27,
@@ -469,14 +493,15 @@
    "name": "RELÂMPAGO",
    "boost": "rapid",
    "palette": {
-    "shell": "2a2a2e",
-    "trim": "ffd21f",
+    "shell": "f5ad25",
+    "trim": "242838",
     "dark": "141416",
     "metal": "9a9aa2",
-    "glow": "fff35a",
-    "eyes": "fff35a",
+    "glow": "76ffff",
+    "eyes": "76ffff",
     "rubber": "0f0f11"
-   }
+   },
+   "about": "Liga e desliga os postes tão depressa que os contadores ficam para trás. Vende cada segundo roubado."
   },
   {
    "n": 28,
@@ -485,14 +510,15 @@
    "name": "CHISPA",
    "boost": "emp",
    "palette": {
-    "shell": "2a2a2e",
-    "trim": "ffd21f",
+    "shell": "50335e",
+    "trim": "e3cf38",
     "dark": "141416",
     "metal": "9a9aa2",
-    "glow": "fff35a",
-    "eyes": "fff35a",
+    "glow": "fafa69",
+    "eyes": "fafa69",
     "rubber": "0f0f11"
-   }
+   },
+   "about": "O pulso que desligou a Central também apagou a sua memória. Segue as marcas amarelas que deixou."
   },
   {
    "n": 29,
@@ -501,14 +527,15 @@
    "name": "TROVÃO",
    "boost": "blast",
    "palette": {
-    "shell": "2a2a2e",
-    "trim": "ffd21f",
+    "shell": "303f56",
+    "trim": "f98d17",
     "dark": "141416",
     "metal": "9a9aa2",
-    "glow": "fff35a",
-    "eyes": "fff35a",
+    "glow": "94ffee",
+    "eyes": "94ffee",
     "rubber": "0f0f11"
-   }
+   },
+   "about": "Foi expulso da equipa de manutenção por rebentar fusíveis. O bando paga-lhe precisamente para isso."
   },
   {
    "n": 30,
@@ -518,20 +545,21 @@
    "boost": "drain",
    "leader": true,
    "palette": {
-    "shell": "2a2a2e",
-    "trim": "ffd21f",
+    "shell": "961f51",
+    "trim": "f9d32f",
     "dark": "141416",
     "metal": "9a9aa2",
-    "glow": "fff35a",
-    "eyes": "fff35a",
+    "glow": "e5ff75",
+    "eyes": "e5ff75",
     "rubber": "0f0f11"
-   }
+   },
+   "about": "Coleciona a última luz de cada bairro em baterias numeradas. Só lhe falta a da própria Central."
   },
   {
    "n": 1,
    "id": "v1_magnus",
    "band": "magnus",
-   "name": "MAGNO",
+   "name": "DÍZIMO",
    "boost": "blast",
    "palette": {
     "shell": "5a1f2a",
@@ -541,23 +569,25 @@
     "glow": "ff6a3a",
     "eyes": "ffcf6a",
     "rubber": "140a0c"
-   }
+   },
+   "about": "Começou a cobrar portagens numa rua sem saída. A primeira loja a recusar ainda tem a montra estalada."
   },
   {
    "n": 44,
    "id": "magnus2",
    "band": "magnus",
-   "name": "MÁXIMO",
+   "name": "MURALHA",
    "boost": "walls",
    "palette": {
-    "shell": "5a1f2a",
-    "trim": "d9b24a",
+    "shell": "8a3c35",
+    "trim": "e2bb87",
     "dark": "1d0e12",
     "metal": "a88c5a",
-    "glow": "ff6a3a",
-    "eyes": "ffcf6a",
+    "glow": "ffe281",
+    "eyes": "ffe281",
     "rubber": "140a0c"
-   }
+   },
+   "about": "Ergue uma parede à porta de quem não paga. Chama-lhe proteção contra o vento."
   },
   {
    "n": 45,
@@ -566,14 +596,15 @@
    "name": "TITÃ",
    "boost": "immune",
    "palette": {
-    "shell": "5a1f2a",
-    "trim": "d9b24a",
+    "shell": "322337",
+    "trim": "da7546",
     "dark": "1d0e12",
     "metal": "a88c5a",
-    "glow": "ff6a3a",
-    "eyes": "ffcf6a",
+    "glow": "ff8b52",
+    "eyes": "ff8b52",
     "rubber": "140a0c"
-   }
+   },
+   "about": "Era porteiro de discoteca. Nem o frio nem os choques o fazem sair da frente de uma loja em dívida."
   },
   {
    "n": 46,
@@ -582,31 +613,33 @@
    "name": "COLOSSO",
    "boost": "thorns",
    "palette": {
-    "shell": "5a1f2a",
-    "trim": "d9b24a",
+    "shell": "70492f",
+    "trim": "f1a937",
     "dark": "1d0e12",
     "metal": "a88c5a",
-    "glow": "ff6a3a",
-    "eyes": "ffcf6a",
+    "glow": "ff594e",
+    "eyes": "ff594e",
     "rubber": "140a0c"
-   }
+   },
+   "about": "O antigo guarda do cofre reveste de espinhos as portas que devia proteger. Guarda os recibos lá dentro."
   },
   {
    "n": 47,
    "id": "magnus5",
    "band": "magnus",
-   "name": "IMPÉRIO",
+   "name": "SINETE",
    "boost": "pierce",
    "leader": true,
    "palette": {
-    "shell": "5a1f2a",
-    "trim": "d9b24a",
+    "shell": "621b45",
+    "trim": "bda779",
     "dark": "1d0e12",
     "metal": "a88c5a",
-    "glow": "ff6a3a",
-    "eyes": "ffcf6a",
+    "glow": "ffcd55",
+    "eyes": "ffcd55",
     "rubber": "140a0c"
-   }
+   },
+   "about": "Veste as cores de um reino que nunca existiu. Fura cada recibo pago com o selo dos Cobradores."
   },
   {
    "n": 11,
@@ -623,7 +656,8 @@
     "eyes": "ffb35c",
     "rubber": "1c1812",
     "rust": "8a4a2a"
-   }
+   },
+   "about": "Passou a viver entre as pilhas de sucata depois da deserção. Atira recados por cima dos muros."
   },
   {
    "n": 13,
@@ -632,15 +666,16 @@
    "name": "MORTEIRO",
    "boost": "cluster",
    "palette": {
-    "shell": "b39a6a",
-    "trim": "6b5a3a",
+    "shell": "8e482e",
+    "trim": "c8b088",
     "dark": "3a3224",
     "metal": "8f8670",
-    "glow": "ff9a3a",
-    "eyes": "ffb35c",
+    "glow": "ffea70",
+    "eyes": "ffea70",
     "rubber": "1c1812",
     "rust": "8a4a2a"
-   }
+   },
+   "about": "Abandonou o quartel com uma mala de peças soltas. Espalha-as à primeira sirene para cobrir a fuga."
   },
   {
    "n": 14,
@@ -650,15 +685,16 @@
    "boost": "rapid",
    "leader": true,
    "palette": {
-    "shell": "b39a6a",
-    "trim": "6b5a3a",
+    "shell": "574337",
+    "trim": "e67b41",
     "dark": "3a3224",
     "metal": "8f8670",
-    "glow": "ff9a3a",
-    "eyes": "ffb35c",
+    "glow": "52edee",
+    "eyes": "52edee",
     "rubber": "1c1812",
     "rust": "8a4a2a"
-   }
+   },
+   "about": "Fugiu no último comboio de carga. Reconhece os antigos companheiros pelo ritmo de dez pancadas no metal."
   },
   {
    "n": 6,
@@ -674,7 +710,8 @@
     "glow": "ffb25a",
     "eyes": "ffd08a",
     "rubber": "121416"
-   }
+   },
+   "about": "Soldava cascos nas Docas. Agora apaga com solda os números de série dos carros roubados."
   },
   {
    "n": 22,
@@ -683,14 +720,15 @@
    "name": "ANILHA",
    "boost": "rebuild",
    "palette": {
-    "shell": "4a4f55",
-    "trim": "ff7a1a",
+    "shell": "a44520",
+    "trim": "bdd5dc",
     "dark": "1e2124",
     "metal": "a0a7ad",
-    "glow": "ffb25a",
-    "eyes": "ffd08a",
+    "glow": "8affed",
+    "eyes": "8affed",
     "rubber": "121416"
-   }
+   },
+   "about": "Desmonta um carro e monta dois com o que sobra. O dono original costuma reconhecer a buzina."
   },
   {
    "n": 23,
@@ -700,14 +738,15 @@
    "boost": "magnet",
    "leader": true,
    "palette": {
-    "shell": "4a4f55",
-    "trim": "ff7a1a",
+    "shell": "1e595e",
+    "trim": "eb942e",
     "dark": "1e2124",
     "metal": "a0a7ad",
-    "glow": "ffb25a",
-    "eyes": "ffd08a",
+    "glow": "ffb333",
+    "eyes": "ffb333",
     "rubber": "121416"
-   }
+   },
+   "about": "O íman da oficina puxou um carro inteiro do cais. Desde então, só trabalha com a maré baixa."
   },
   {
    "n": 2,
@@ -723,7 +762,8 @@
     "glow": "ff7a4a",
     "eyes": "ffcfb0",
     "rubber": "1d1512"
-   }
+   },
+   "about": "Acende o primeiro espelho da praça ao nascer do sol. Acredita que um dia HÉLIO vai responder ao sinal."
   },
   {
    "n": 42,
@@ -732,14 +772,15 @@
    "name": "ZÉNITE",
    "boost": "sniper",
    "palette": {
-    "shell": "f2e9e0",
-    "trim": "c2412e",
+    "shell": "bc5430",
+    "trim": "f5d293",
     "dark": "3a2a24",
     "metal": "d9a45a",
-    "glow": "ff7a4a",
-    "eyes": "ffcfb0",
+    "glow": "fff6b5",
+    "eyes": "fff6b5",
     "rubber": "1d1512"
-   }
+   },
+   "about": "Mede as sombras ao meio-dia. Se uma delas falha por um milímetro, corrige a cerimónia com um disparo de luz."
   },
   {
    "n": 43,
@@ -749,14 +790,15 @@
    "boost": "immune",
    "leader": true,
    "palette": {
-    "shell": "f2e9e0",
-    "trim": "c2412e",
+    "shell": "773447",
+    "trim": "f8bd74",
     "dark": "3a2a24",
     "metal": "d9a45a",
-    "glow": "ff7a4a",
-    "eyes": "ffcfb0",
+    "glow": "ff9b5b",
+    "eyes": "ff9b5b",
     "rubber": "1d1512"
-   }
+   },
+   "about": "Passou uma noite gelada a guardar a chama do culto. Desde então, o gelo não se agarra à carapaça branca."
   },
   {
    "n": 9,
@@ -772,7 +814,8 @@
     "glow": "d6ff6a",
     "eyes": "e9ffb0",
     "rubber": "150f1a"
-   }
+   },
+   "about": "Recuperou uma flor extinta numa lata velha. Agora esconde mudas raras nos tijolos ocos da Estufa."
   },
   {
    "n": 24,
@@ -782,14 +825,15 @@
    "boost": "thorns",
    "leader": true,
    "palette": {
-    "shell": "5a3a7a",
-    "trim": "b6f04a",
+    "shell": "824067",
+    "trim": "67cc87",
     "dark": "24192e",
     "metal": "a08ab8",
-    "glow": "d6ff6a",
-    "eyes": "e9ffb0",
+    "glow": "f5db4e",
+    "eyes": "f5db4e",
     "rubber": "150f1a"
-   }
+   },
+   "about": "Cresceu entre roseiras de contrabando. Enrola os espinhos à volta dos vasos mais valiosos."
   },
   {
    "n": 8,
@@ -805,7 +849,8 @@
     "glow": "ff8a3a",
     "eyes": "ffb060",
     "rubber": "100e0d"
-   }
+   },
+   "about": "Ergue divisórias com o metal acabado de fundir. Quando arrefecem, já falta metade do stock."
   },
   {
    "n": 15,
@@ -815,20 +860,21 @@
    "boost": "freeze",
    "leader": true,
    "palette": {
-    "shell": "3a3634",
-    "trim": "ff5a1f",
+    "shell": "34505b",
+    "trim": "e08457",
     "dark": "1a1716",
     "metal": "8a8480",
-    "glow": "ff8a3a",
-    "eyes": "ffb060",
+    "glow": "7cfbff",
+    "eyes": "7cfbff",
     "rubber": "100e0d"
-   }
+   },
+   "about": "Arrefece lingotes num instante para os levar sem luvas. O gelo no chão da Forja denuncia o caminho."
   },
   {
    "n": 12,
    "id": "v1_bit",
    "band": "bit",
-   "name": "BYTE",
+   "name": "RASTO",
    "boost": "rapid",
    "palette": {
     "shell": "f4f4f2",
@@ -838,24 +884,26 @@
     "glow": "4ab8ff",
     "eyes": "8fd8ff",
     "rubber": "14181f"
-   }
+   },
+   "about": "A carapaça branca era de um protótipo de entregas. Aprende cada curva da avenida em dez impulsos."
   },
   {
    "n": 48,
    "id": "bit3",
    "band": "bit",
-   "name": "PIXEL",
+   "name": "ATALHO",
    "boost": "ricochet",
    "leader": true,
    "palette": {
-    "shell": "f4f4f2",
-    "trim": "e0283a",
+    "shell": "bf2443",
+    "trim": "f2e1cd",
     "dark": "1e2430",
     "metal": "a9b3c0",
-    "glow": "4ab8ff",
-    "eyes": "8fd8ff",
+    "glow": "56ffeb",
+    "eyes": "56ffeb",
     "rubber": "14181f"
-   }
+   },
+   "about": "Perdeu a primeira corrida por um centímetro. Agora faz ricochete nas esquinas para cortar caminho."
   }
  ]
 }

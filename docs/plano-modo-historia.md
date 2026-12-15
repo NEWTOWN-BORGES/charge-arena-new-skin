@@ -2,10 +2,17 @@
 
 ## Estado e próximos passos (continua)
 - **Fase 1: feita.** Commit 1d1c535 no `main`, com a bateria a 112/113 (o `test_power_kit` já falhava antes). Os três APKs estão gerados em `$S/apk/charge-arena-{15c,a15,s23}-1d1c535.apk`.
-  - **Falta:** publicá-los nas vagas 54 a 56 (`$S/sim/publish_story.sh 1d1c535`), verificar o md5 (`bash $S/sim/verify_apk.sh 1d1c535`) e mandar-te as ligações.
-- **Galeria com as cores novas:** o render (`$S/relics/gallery2.py --catalog $S/relics/catalog_draft.json`) parou num erro de nome. A geração 1 usa ids com acento (`v1_órbita`, `v1_faísca`, `v1_hélio`) e o catálogo usa-os sem acento.
-  - **A fazer:** acertar os ids, renderizar, montar a folha por bandos (nome, bando e abilidade aprimorada) e enviar-ta para aprovares nomes e cores.
-- **Depois:** a Fase 2 em três partes (2A, 2B e 2C, abaixo), cada uma com o seu APK. A seguir, a Fase 3.
+  - Publicação confirmada na [release apk](https://github.com/NEWTOWN-BORGES/charge-arena-new-skin/releases/tag/apk). Os três ficheiros foram descarregados e verificados por MD5 e SHA-256.
+
+| Perfil | APK da fase 1 | MD5 |
+|---|---|---|
+| Redmi 15C | [15C](https://github.com/NEWTOWN-BORGES/charge-arena-new-skin/releases/download/apk/charge-arena-15c-1d1c535.apk) | `46c2b437a387fe9779e88223bf750d43` |
+| Galaxy A15 | [A15](https://github.com/NEWTOWN-BORGES/charge-arena-new-skin/releases/download/apk/charge-arena-a15-1d1c535.apk) | `e7234c1d9c26f91031c5120519bcf36f` |
+| Galaxy S23 | [S23](https://github.com/NEWTOWN-BORGES/charge-arena-new-skin/releases/download/apk/charge-arena-s23-1d1c535.apk) | `79c684d814b85567e35e5428e3a11de9` |
+
+- **Galeria para aprovação.** [Folha por bandos](descartados/voltara.jpg) e [catálogo](descartados/catalogo.json) com 48 nomes, paletas, histórias propostas e habilidades. A [folha original](descartados/galeria.jpg) continua disponível. O catálogo contém cinco versões do MAGNUS, o que perfaz 39 robôs nas missões e nove nos fillers.
+- **2A em preparação.** O gerador do kit recupera as peças substituídas e a galeria exporta as receitas em `versions.json` com os nomes do kit em `kit_parts`. O cenário e o tema do Ferro-Velho estão preparados. O jogo ainda não inclui os episódios nem o desbloqueio das relíquias.
+- **A seguir** ficam a integração da 2A após a revisão, a coleção (2B), Voltara (2C) e as vinhetas da fase 3. Os APKs acima contêm apenas a fase 1.
 
 ## Contexto
 O modo história continua com o mesmo enredo, mas mais bem contado:

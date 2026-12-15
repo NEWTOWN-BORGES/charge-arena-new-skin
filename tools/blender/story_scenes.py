@@ -8,6 +8,7 @@ Escreve art/story/scenes/<nome>.png:
   rua     - uma rua de Voltara ao anoitecer, com o carro da polícia e as luzes a piscar
   quarto  - o quarto do BIT à noite: secretária, monitor aceso, janela para a cidade
   estadio - o estádio da TAÇA CHARGE ARENA cheio, com o ecrã gigante e os holofotes
+  ferro_velho - o pátio da sucata na zona industrial de Voltara
 São fundos sem personagens: os retratos dos cartões vão por cima.
 """
 import math
@@ -528,7 +529,80 @@ def scene_cidade(samples):
     render("cidade", samples)
 
 
-SCENES = {"rua": scene_rua, "quarto": scene_quarto, "estadio": scene_estadio, "cidade": scene_cidade}
+def scene_ferro_velho(samples):
+    """O pátio da sucata ao fechar o turno. Deixar o centro livre para os retratos."""
+    reset()
+    rng = random.Random(26)
+    world_color("394968", 0.55)
+    steel = mat("ferro", "3e5061", metal=0.65)
+    rust = mat("óxido", "b55229", metal=0.38)
+    zinc = mat("zinco", "93abb4", metal=0.72)
+    gold = mat("guindaste", "ed9b29", metal=0.38)
+    tire = mat("pneu", "1a2433")
+    neon = mat("luz", "ffe5ab", emit="ff9140", strength=6)
+    sky = mat("lua", "f7d8af", emit="ffd2b4", strength=2)
+    box((0, 4, -0.15), (50, 50, 0.3), mat("asfalto", "3a3944", rough=0.38))
+    sphere((-4, 28, 23), 2.45, sky)
+    for _ in range(65):
+        x, z = rng.uniform(-12, 12), rng.uniform(12, 36)
+        if (x + 4) ** 2 + (z - 23) ** 2 > 8:
+            sphere((x, 29, z), rng.uniform(0.012, 0.045), sky)
+    for i in range(-5, 6):
+        x = i * 2.7
+        h = rng.uniform(4.5, 10.5)
+        box((x, 21, h / 2), (2.55, 3, h), steel)
+        for floor in range(2, int(h)):
+            if rng.random() < 0.6:
+                box((x, 19.46, floor), (1.85, 0.08, 0.22), neon)
+    # Pórtico e eletroíman suspenso por dois cabos.
+    for x in (-4.2, 4.2):
+        box((x, 9, 4.4), (0.55, 0.8, 8.8), rust, 0.06)
+        for h in range(1, 9):
+            box((x, 9, h), (0.62, 0.86, 0.14), gold, 0.03)
+    box((0, 9, 8.65), (10.6, 0.88, 0.52), gold, 0.07)
+    box((0, 9, 8.24), (10.5, 0.74, 0.27), steel, 0.05)
+    box((1.3, 9, 8.2), (1.45, 1.15, 0.89), rust, 0.09)
+    for x in (1, 1.6):
+        cylinder((x, 9, 6.8), 0.04, 2.4, tire)
+    for z, radius, depth, material in [(5.66, 0.56, 0.34, steel), (5.4, 0.95, 0.3, gold),
+                                       (5.24, 0.97, 0.08, neon), (5.11, 0.94, 0.18, steel)]:
+        cylinder((1.3, 9, z), radius, depth, material)
+    for i in range(-9, 10):
+        stripe = box((i * 0.52, 8.53, 8.65), (0.18, 0.03, 0.48), tire)
+        bpy.ops.object.origin_set(type="ORIGIN_GEOMETRY", center="BOUNDS")
+        stripe.rotation_euler.y = 0.38
+    for x in (-2.4, 3.5):
+        box((x, 8.45, 8.6), (0.85, 0.21, 0.24), neon, 0.04)
+        light("AREA", (x, 8, 8.4), 840, "ffb25f", 2, (x, 4, 0))
+    # Chapas, rodas e carcaças. O corredor aberto conduz à oficina iluminada.
+    for side in (-1, 1):
+        for i in range(5):
+            y = i * 2.4
+            x = side * (2.6 + y * 0.19)
+            for level in range(rng.randint(3, 6)):
+                z = level * 0.72 + 0.36
+                box((x, y, z), (2.6, 1.95, 0.68), rng.choice([rust, steel, zinc]), 0.12,
+                    rng.uniform(-0.15, 0.15))
+                for dx in (-0.75, 0.75):
+                    cylinder((x + dx, y - 1, z), 0.34, 0.24, tire, (math.pi / 2, 0, 0))
+                    cylinder((x + dx, y - 1.14, z), 0.16, 0.06, zinc, (math.pi / 2, 0, 0))
+            for level in range(3):
+                for dx in (-0.55, 0, 0.55):
+                    box((x + dx, y - 0.99, 0.46 + level * 0.72), (0.33, 0.03, 0.07), tire)
+            box((side * 1.12, y, 0.005), (0.085, 1.35, 0.01), gold)
+    box((0, 14, 2.2), (10, 3, 4.4), rust, 0.05)
+    box((0, 12.4, 1.65), (5, 0.1, 3.3), steel)
+    for i in range(12):
+        box((0, 12.3, i * 0.27), (5, 0.1, 0.04), zinc)
+    box((0, 12.4, 3.9), (4.4, 0.1, 0.1), neon)
+    light("AREA", (-4, -3, 10), 1900, "90bcff", 6, (0, 4, 1))
+    light("AREA", (0, 12, 4), 950, "ff722f", 4, (0, 4, 0))
+    light("AREA", (4, -4, 4), 480, "ffc478", 3, (0, 3, 2))
+    camera((0, -6.5, 1.4), (0, 7, 4.8), 29)
+    render("ferro_velho", samples)
+
+
+SCENES = {"ferro_velho": scene_ferro_velho, "rua": scene_rua, "quarto": scene_quarto, "estadio": scene_estadio, "cidade": scene_cidade}
 
 
 def main():
