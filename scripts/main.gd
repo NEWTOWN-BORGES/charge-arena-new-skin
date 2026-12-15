@@ -756,6 +756,11 @@ func story_entries(hard: bool) -> Array:
 			"passed": story_passed(boss, hard),
 			# The LAB build opens every fight, so any of them can be jumped to for testing.
 			"open": reachable and (skins.unlock_all or step == 0 or story_passed(order[step - 1], hard) or story_passed(boss, hard))})
+	if not hard:
+		for e in side_episodes():
+			var done = skins.story_won.has("f" + String(e.id))
+			list.append({"filler":true, "name":e.title, "skin":e.members.back(), "beaten":done,
+				"passed":done, "open":side_open(e), "band":e.band, "after":e.after})
 	return list
 
 func story_arena_name(boss: int) -> String:
@@ -820,8 +825,108 @@ func story_recap_hard() -> Array:
 func open_bosses() -> void:
 	hud.open_bosses({"normal": story_entries(false), "hard": story_entries(true), "hard_open": story_hard_open()})
 
+func side_episodes() -> Array:
+	return StoryScript.FILLERS
+
+func side_open(e: Dictionary) -> bool:
+	if skins.unlock_all:
+		return true
+	if not story_passed(e.after, false):
+		return false
+	var previous := ""
+	for item in side_episodes():
+		if item.id == e.id:
+			return previous.is_empty() or skins.story_won.has(previous)
+		if item.band == e.band:
+			previous = "f" + String(item.id)
+	return false
+
+func start_filler(step: int, talk: bool = true) -> void:
+	var index = step - story_bosses().size()
+	var episodes = side_episodes()
+	if index < 0 or index >= episodes.size() or not side_open(episodes[index]):
+		return
+	var e: Dictionary = episodes[index]
+	if not talk:
+		begin_filler(step, e)
+		return
+	var lines = StoryScript.episode_lines(e, "intro")
+	var vs = StoryScript.versus(StoryScript.BIT, e.members[0], -1, 0, tr(e.title))
+	vs[2].round = tr("FILLER")
+	hud.play_story_talk(lines + [vs], begin_filler.bind(step, e))
+
+func begin_filler(step: int, e: Dictionary) -> void:
+	close_menu_overlays()
+	pve_paused = false
+	close_network()
+	mode = "pve"
+	local_team = 0
+	arena.set_view_team(local_team)
+	network_status = ""
+	level_index = story_level_of(e.after, false)
+	var layout = story_map(e.after, false)
+	if e.band == "eclipse":
+		layout.id = "story_ferro_velho"
+	use_map(layout)
+	story_run = {"step":step, "boss":StoryScript.BIT, "hard":false, "episode":e, "relay":false}
+	arena.angry = [false, false]
+	rules.ai_profile = Campaign.ai_profile(level_index, 1)
+	use_loadouts(Campaign.boss_kit(story_kit_level(e.after)), e.members[0])
+	rules.reset_match()
+	dress_pilots(0)
+	arena.set_skin(1, e.members[0], false)
+	hud.team_hues = arena.unit_hues
+	var names: Array = e.members.map(func(i): return Skins.CATALOG[i].name)
+	hud.level_info = {"number":step + 1 - story_bosses().size(), "name":tr("FILLER") + " · " + tr(e.title),
+		"challenge":tr("Vence para ganhar a skin %s.") % " + ".join(names),
+		"boss_name":names[0], "has_next":false, "story":true}
+	hud.level_result = ""
+	hud.level_skin = ""
+	arena.warm_shaders.call_deferred()
+	hud.show_game(mode, local_team)
+	sync_assist()
+	music.play_skin(Skins.base_of(e.members[0]))
+
+func step_filler() -> void:
+	var e: Dictionary = story_run.episode
+	if e.members.size() > 1 and not story_run.relay and rules.scores[0] == 1:
+		story_run.relay = true
+		var second: int = e.members[1]
+		rules.loadouts[1][2] = Skins.CATALOG[second].ultimate
+		arena.set_skin(1, second, false)
+		hud.level_info.boss_name = Skins.CATALOG[second].name
+
+func finish_filler() -> void:
+	var e: Dictionary = story_run.episode
+	var won: bool = rules.winner == local_team
+	var key = "f" + String(e.id)
+	var unlocked: Array = []
+	if won:
+		if not skins.story_won.has(key):
+			skins.story_won.append(key)
+		for skin in e.members:
+			if skins.defeat(skin):
+				unlocked.append(Skins.CATALOG[skin].name)
+		save_skins()
+		hud.sync_skins(skins)
+	hud.level_skin = " + ".join(unlocked)
+	if not unlocked.is_empty():
+		hud.announce_unlock(unlocked)
+	hud.level_result = "won" if won else "lost"
+	hud.level_opened = false
+	var next = int(story_run.step) + 1 - story_bosses().size()
+	var episodes = side_episodes()
+	hud.level_info.has_next = won and next < episodes.size() and episodes[next].band == e.band
+	var run = story_run
+	get_tree().create_timer(1.6).timeout.connect(func():
+		if mode == "pve" and is_same(story_run, run):
+			hud.play_story_talk(StoryScript.episode_lines(e, "won" if won else "lost")))
+
 func start_story(step: int, hard: bool, talk: bool = true) -> void:
 	var order = story_bosses(hard)
+	if not hard and step >= order.size():
+		start_filler(step, talk)
+		return
 	if step < 0 or step >= order.size():
 		return_to_menu()
 		return
@@ -956,6 +1061,9 @@ func charge_rival_ultimate() -> void:
 		rules.powers[team].charge[2] = cost
 
 func finish_story() -> void:
+	if story_run.has("episode"):
+		finish_filler()
+		return
 	if bool(story_run.get("training", false)):
 		finish_training()
 		return
@@ -2116,6 +2224,8 @@ func _physics_process(dt: float) -> void:
 		other = {"move": Vector2.ZERO if stale else remote_command.move, "fire": (false if stale else remote_command.fire) or remote_tap, "manual": remote_tap, "power": remote_slot}
 	arena.capture_motion(rules)
 	rules.step(dt, [command, other])
+	if story_run.has("episode"):
+		step_filler()
 	bank_bricks()
 	play_events()
 	if mode == "host":

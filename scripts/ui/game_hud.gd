@@ -612,7 +612,7 @@ func build_skins_menu() -> void:
 	skin_ultimate_demo.clip_contents = true
 	skin_ultimate_demo.custom_minimum_size = Vector2(320, 160)
 	skin_ultimate_demo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	skin_ultimate_demo.draw.connect(func(): draw_demo(skin_ultimate_demo, String(Skins.CATALOG[preview_index].ultimate)))
+	skin_ultimate_demo.draw.connect(func(): draw_demo(skin_ultimate_demo, Powers.base_id(String(Skins.CATALOG[preview_index].ultimate))))
 	details.add_child(skin_ultimate_demo)
 	skin_music_note = label("PRÉ-ESCUTA · tema próprio do piloto", 15, BRASS)
 	list.add_child(skin_music_note)
@@ -1293,7 +1293,9 @@ func refresh_skins() -> void:
 	skin_progress.visible = level > 0
 	skin_progress.max_value = bosses
 	skin_progress.value = skins_progress.unlocked_count() - 1
-	if entry.has("hard_of"):
+	if entry.has("relic_of"):
+		skin_state.text = tr("RELÍQUIA DESBLOQUEADA") if open else tr("RELÍQUIA · MODO HISTÓRIA")
+	elif entry.has("hard_of"):
 		var base_name = String(Skins.CATALOG[int(entry.hard_of)].name)
 		skin_state.text = (tr("DESBLOQUEADA  ·  SKIN DIFÍCIL DE ") + base_name) if open else (tr("BLOQUEADA  ·  VENCE ") + base_name + tr(" NO MODO HISTÓRIA DIFÍCIL"))
 	elif level == 0:
@@ -1307,6 +1309,9 @@ func refresh_skins() -> void:
 	skin_ultimate_name.text = (tr("ULTIMATE  ·  ") + tr(String(ultimate.name))) if not ultimate.is_empty() else tr("ULTIMATE  ·  EM BREVE")
 	skin_ultimate_about.text = tr(String(ultimate.about)) if not ultimate.is_empty() else tr("Esta skin ainda não tem ultimate; o terceiro slot fica por preencher.")
 	skin_ultimate_name.add_theme_color_override("font_color", BRASS if not ultimate.is_empty() else MUTED)
+	if entry.has("boost"):
+		skin_ultimate_name.text = tr("HABILIDADE APRIMORADA") + " · " + tr(String(ultimate.name)) + " ×2"
+		skin_ultimate_about.text = tr("O dobro da força ou da duração da habilidade normal.")
 	skin_ultimate_demo.queue_redraw()
 	if skins_progress.selected == preview_index:
 		skin_action.text = "EQUIPADA"
@@ -5222,7 +5227,7 @@ func draw_powers() -> void:
 		var frozen: float = state.freeze_time if state.has("freeze_time") else 0.0
 		var ready: bool = cost > 0 and charge >= cost and cool <= 0 and frozen <= 0
 		var color: Color = Rules.power_color(id)
-		var running: bool = (id == "rapid" and state.rapid_time > 0) or (id == "laser" and state.laser_time > 0)
+		var running: bool = (Powers.base_id(id) == "rapid" and state.rapid_time > 0) or (Powers.base_id(id) == "laser" and state.laser_time > 0)
 		var charging: bool = Powers.is_ultimate(id) and state.get("ultimate_windup", 0.0) > 0
 		var ultimate: bool = index == Rules.POWER_SLOTS - 1
 		var pressed: bool = power_flash[index] > 0
@@ -5273,7 +5278,7 @@ func draw_powers() -> void:
 					draw_line(center + direction * (span - 1), center + direction * (span - 6), inlay_color, 2.5, smooth))
 		# Dark ink on bright colours, light ink on darker ones, without changing power hues.
 		var face_ink = INK if (ready or pressed) and face_color.get_luminance() > 0.55 else WHITE
-		icon_marks.append([id, center + Vector2(0, -span * 0.26 + sink), face_ink if ready or pressed or charging else Color(WHITE, 0.8), span / POWER_RADIUS])
+		icon_marks.append([Powers.base_id(id), center + Vector2(0, -span * 0.26 + sink), face_ink if ready or pressed or charging else Color(WHITE, 0.8), span / POWER_RADIUS])
 		if ready and power_shop != null and not power_shop.tutorial_done:
 			coach_at = center
 		var caption = "PRONTO" if ready else "%d/%d" % [charge, cost]
@@ -5728,8 +5733,9 @@ func show_bosses_tab(hard: bool) -> void:
 	for i in range(bosses_tabs.size()):
 		UiKit.paint_key(bosses_tabs[i], "primary" if (i == 1) == hard else "secondary")
 	var list: Array = bosses_entries.get("hard" if hard else "normal", [])
-	var won = list.filter(func(e): return e.beaten).size()
-	bosses_note.text = (tr("DIFÍCIL · %d/%d · os chefes lutam com as skins difíceis; vence um para ganhar a sua.") if hard else tr("NORMAL · %d/%d · enfrenta os chefes por ordem. Vence um chefe para ganhar a sua skin.")) % [won, list.size()]
+	var official = list.filter(func(e): return not e.get("filler", false))
+	var won = official.filter(func(e): return e.beaten).size()
+	bosses_note.text = (tr("DIFÍCIL · %d/%d · os chefes lutam com as skins difíceis; vence um para ganhar a sua.") if hard else tr("NORMAL · %d/%d · enfrenta os chefes por ordem. Vence um chefe para ganhar a sua skin.")) % [won, official.size()]
 	if hard and not bool(bosses_entries.get("hard_open", true)):
 		bosses_note.text = tr("DIFÍCIL · BLOQUEADO · acaba primeiro a história no NORMAL (os %d adversários) para abrir o DIFÍCIL.") % list.size()
 	for child in bosses_grid.get_children():
@@ -5761,7 +5767,7 @@ func draw_boss_card(card: Button, step: int, entry: Dictionary) -> void:
 	var skin: int = int(entry.skin)
 	var sink: float = 3.0 if card.button_pressed else 0.0
 	var face := Rect2(Vector2(0, sink), Vector2(card.size.x, card.size.y - 6.0))
-	var tone: Color = UiKit.GOLD if beaten else (SUN if open else CORAL)
+	var tone: Color = UiKit.GOLD if beaten else (CYAN if entry.get("filler", false) else (SUN if open else CORAL))
 	UiKit.flat(UiKit.LIP, Color.TRANSPARENT, 20).draw(card.get_canvas_item(), Rect2(Vector2(0, 6), face.size))
 	UiKit.flat(UiKit.CARD, Color(tone, 0.8 if open else 0.35), 20).draw(card.get_canvas_item(), face)
 	var feet := Vector2(face.get_center().x, face.position.y + face.size.y * 0.78)
@@ -5777,7 +5783,7 @@ func draw_boss_card(card: Button, step: int, entry: Dictionary) -> void:
 		var shown: Vector2 = tex.get_size() * k
 		card.draw_texture_rect(tex, Rect2(Vector2(room.get_center().x - shown.x * 0.5, room.end.y - shown.y), shown), false)
 	UiKit.flat(Color(UiKit.NIGHT, 0.9), Color.TRANSPARENT, 20).draw(card.get_canvas_item(), Rect2(Vector2(0, face.end.y - 58), Vector2(face.size.x, 58)))
-	var name := "%d · %s" % [step + 1, tr(String(entry.name))]
+	var name := "%s · %s" % [tr("FILLER") if entry.get("filler", false) else str(step + 1), tr(String(entry.name))]
 	card.draw_string(font_title, Vector2(12, face.end.y - 32), name, HORIZONTAL_ALIGNMENT_LEFT, face.size.x - 24.0, fit_font_size(name, face.size.x - 24.0, 20, 13), WHITE if open else MUTED)
 	var status: String = tr("VENCIDO ✓") if beaten else ((tr("REVANCHE") if entry.get("passed", false) else tr("JOGAR  ▶")) if open else tr("BLOQUEADO"))
 	card.draw_string(font_bold, Vector2(13, face.end.y - 12), status, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UiKit.MINT if beaten else (UiKit.SUN_INK if open else Color(CORAL, 0.85)))

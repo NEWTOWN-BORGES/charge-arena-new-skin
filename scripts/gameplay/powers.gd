@@ -156,7 +156,29 @@ static func wait_of(id: String) -> float:
 	var found: Dictionary = entry(id)
 	return float(found.get("wait", 0)) if not found.is_empty() else 0.0
 
+# Relics occupy the third slot, but activate a normal power immediately.
+static func relic(id: String) -> Dictionary:
+	if id.begins_with("relic_") and id.substr(6).is_valid_int():
+		var i = int(id.substr(6))
+		var skins = preload("res://scripts/progression/skins.gd").CATALOG
+		if i >= 24 and i < skins.size() and skins[i].get("ultimate", "") == id:
+			return skins[i]
+	return {}
+
+static func base_id(id: String) -> String:
+	return String(relic(id).get("boost", id)) if id.begins_with("relic_") else id
+
 static func entry(id: String) -> Dictionary:
+	if id.begins_with("relic_"):
+		var skin = relic(id)
+		var base = index_of(String(skin.get("boost", "")))
+		if base < 0:
+			return {}
+		var upgraded: Dictionary = CATALOG[base].duplicate()
+		upgraded.id = id
+		upgraded.short += " ×2"
+		upgraded.color = skin.light
+		return upgraded
 	# Bought powers first, then the skin ultimates, which share the same shape.
 	var index = index_of(id)
 	if index >= 0:

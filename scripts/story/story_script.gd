@@ -595,7 +595,7 @@ static func versus(left: int, right: int, step: int, total: int, place: String, 
 static func voice_key(who: int) -> String:
 	# Hard skins speak with their boss's voice (BIT DE ELITE has its own).
 	if who >= 0 and who != BIT_ELITE:
-		var base = int(preload("res://scripts/progression/skins.gd").CATALOG[who].get("hard_of", -1))
+		var base = preload("res://scripts/progression/skins.gd").base_of(who)
 		if base >= 0:
 			return str(base)
 	return face_key(who)
@@ -632,3 +632,40 @@ static func speaker_name(who: int) -> String:
 		AGENTE: return "AGENTE"
 		LOCUTOR: return "VOLTZ"
 	return String(preload("res://scripts/progression/skins.gd").CATALOG[who].name)
+
+# Os identificadores e a ordem são persistentes. Nos pares muda o rival ao primeiro golo do BIT.
+const FILLERS = [
+	{"id":"e1", "band":"eclipse", "after":BROTO, "members":[24,25], "title":"Um segundo em falta",
+	"intro":[[BIT,"O relógio da oficina saltou um segundo. E a porta abriu sozinha."],
+		[24,"Entrei de olhos apagados. Como me viste?"], [25,"Eu apaguei as câmaras. Esqueci-me do reflexo no vidro."]],
+	"won":[[25,"Toma o segundo que faltava. Vês o fio cor-de-rosa?"], [BIT,"Vai até ao banco de ensaio."]],
+	"lost":[[24,"Agora fecha os olhos. Vamos desaparecer outra vez."]]},
+	{"id":"e2", "band":"eclipse", "after":BROTO, "members":[26,27], "title":"O fio cor-de-rosa",
+	"intro":[[26,"Cada nó marca uma máquina. Não desates esse."], [BIT,"É o número da minha bancada."],
+		[27,"Se eu cortar a luz, nem o teu número vais ver."]],
+	"won":[[27,"A corrente voltou. Há alguém preso debaixo da cúpula."], [BIT,"Então ajudem-me a levantá-la."]],
+	"lost":[[26,"No escuro, o fio volta a ser meu."]]},
+	{"id":"e3", "band":"eclipse", "after":BROTO, "members":[28,29], "title":"O último turno",
+	"intro":[[28,"Era para esconder a solda. O chefe trancou-me cá dentro."], [29,"E tu trouxeste uma testemunha."],
+		[BIT,"Trouxe uma chave. Afasta-te da porta."]],
+	"won":[[29,"Fui eu que cortei as peças. Não te vou dizer para quem."], [28,"Pela primeira vez, vou sair daqui antes de nascer o sol."]],
+	"lost":[[29,"O turno só acaba quando eu mandar."]]},
+	{"id":"g1", "band":"gancho", "after":GANCHO, "members":[30], "title":"Carga sem dono",
+	"intro":[[BIT,"Há um cofre a bater debaixo do cais."], [30,"Eu só varro o convés. E os curiosos que sobem a bordo."]],
+	"won":[[30,"Pergunta ao VIGIA. Ele riscou o número do cofre."], [BIT,"E deixou a tinta fresca no diário."]],
+	"lost":[[30,"Homem ao mar! Outra vez."]]},
+	{"id":"g2", "band":"gancho", "after":GANCHO, "members":[31], "title":"A linha rasurada",
+	"intro":[[31,"Vejo tudo deste mastro. Até o medo nas tuas mãos."], [BIT,"Então também viste quem atirou o cofre ao mar."]],
+	"won":[[31,"Era uma armadilha. O mergulhador ainda está lá em baixo."], [BIT,"Dá-me a corda. Agora."]],
+	"lost":[[31,"Da próxima vez, sobe com a maré."]]},
+	{"id":"g3", "band":"gancho", "after":GANCHO, "members":[32], "title":"O coração do porto",
+	"intro":[[32,"O meu íman ficou preso ao cofre. Cada pancada puxa-me mais fundo."], [BIT,"Deixa-me inverter o campo. Confia em mim."]],
+	"won":[[32,"Era o sino do velho farol. Ainda bate certo."], [BIT,"Devolve-o ao porto. Hoje já nos guiou a casa."]],
+	"lost":[[32,"A corda está a ceder. Tenta outra vez."]]},
+]
+
+static func episode_lines(episode: Dictionary, moment: String) -> Array:
+	var dock: bool = episode.band == "gancho"
+	var card = [SCENE, episode.title, {"chapter":"FILLER", "place":"Porto de Voltara" if dock else "Oficinas do Circuito",
+		"bg":"arena_9" if dock else "ferro_velho", "quiet":moment != "intro"}]
+	return [card] + episode[moment]

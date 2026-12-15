@@ -226,6 +226,9 @@ static func part(name: String) -> Array:
 					if child is MeshInstance3D:
 						items.append([child.mesh, child.mesh.surface_get_material(0).resource_name])
 				_parts[String(root.name)] = items
+				# Godot strips the _wheel import suffix from the old roller legs.
+				if library == KIT and root.name == "leg":
+					_parts["leg_wheel"] = items
 			scene.free()
 	return _parts.get(name, [])
 

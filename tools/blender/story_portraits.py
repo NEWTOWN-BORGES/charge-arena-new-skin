@@ -32,7 +32,7 @@ W, H = 1024, 1280
 STATION = 100
 TEAM = "72ddc6"
 # Who speaks in the story: skin indices, and the two station robots with a role.
-JOBS = [(str(i), i, TEAM) for i in range(24)] + [("agente", STATION + 9, "3b6fe0"), ("locutor", STATION + 6, "a45cff")]
+JOBS = [(str(i), i, TEAM) for i in range(len(ROSTER["cast"]))] + [("agente", STATION + 9, "3b6fe0"), ("locutor", STATION + 6, "a45cff")]
 CENTRED_SPINS = ("spin_rays", "spin_halo", "spin_orbit")
 # Quem fala corrompido na temporada 2: o MAGNUS (na skin normal) e as skins difíceis, menos o
 # BIT DE ELITE (22) e o MAGNUS IMPERADOR (23), que nunca estão corrompidos.

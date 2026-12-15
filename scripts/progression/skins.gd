@@ -60,6 +60,15 @@ const CATALOG = [
 		"body": "fff1d0", "light": "ffcf4a", "shot": "ffcf4a"},
 	{"name": "MAGNUS IMPERADOR", "ult_color": "ffcf4a", "ultimate": "b_forge", "weapon": "Manopla Imperial", "bricks": "Bastiões imperiais", "hard_of": 11, "level": -1, "about": "O campeão coroado: marfim e ouro, coroa com gemas acesas, dois estandartes e a estrela do Penta acesa às costas.",
 		"body": "ece6d8", "light": "ffcf4a", "shot": "ffcf4a"},
+	{"name": "NOVILÚNIO", "relic_of": 5, "band": "eclipse", "boost": "ghost", "ultimate": "relic_24", "ult_color": "7f6bff", "weapon": "Espada do Eclipse", "bricks": "Monólitos do eclipse", "level": -1, "about": "Aprendeu a andar sem acender os olhos. Foi o primeiro a entrar na oficina na noite da sabotagem.", "body": "1d1b26", "light": "7f6bff", "shot": "7f6bff"},
+	{"name": "PENUMBRA", "relic_of": 5, "band": "eclipse", "boost": "emp", "ultimate": "relic_25", "ult_color": "c04dff", "weapon": "Espada do Eclipse", "bricks": "Monólitos do eclipse", "level": -1, "about": "Apaga as câmaras com um pulso violeta. Guarda o único segundo de vídeo que escapou ao corte.", "body": "1d1b26", "light": "c04dff", "shot": "c04dff"},
+	{"name": "UMBRA", "relic_of": 5, "band": "eclipse", "boost": "pierce", "ultimate": "relic_26", "ult_color": "ff2d6a", "weapon": "Espada do Eclipse", "bricks": "Monólitos do eclipse", "level": -1, "about": "O fio rosa que deixa nos painéis marca as máquinas onde já escondeu um chip.", "body": "1d1b26", "light": "ff2d6a", "shot": "ff2d6a"},
+	{"name": "CORONA NEGRA", "relic_of": 5, "band": "eclipse", "boost": "drain", "ultimate": "relic_27", "ult_color": "ffb84a", "weapon": "Espada do Eclipse", "bricks": "Monólitos do eclipse", "level": -1, "about": "Desviava a carga dos bancos de ensaio. Uma noite, o relógio de toda a oficina parou à mesma hora.", "body": "1d1b26", "light": "ffb84a", "shot": "ffb84a"},
+	{"name": "NADIR", "relic_of": 5, "band": "eclipse", "boost": "dome", "ultimate": "relic_28", "ult_color": "6c7bff", "weapon": "Espada do Eclipse", "bricks": "Monólitos do eclipse", "level": -1, "about": "Fechava os cúmplices numa cúpula azul para soldarem em segredo. Alguém ficou preso lá dentro.", "body": "2a2d38", "light": "6c7bff", "shot": "6c7bff"},
+	{"name": "OCASO", "relic_of": 5, "band": "eclipse", "boost": "laser", "ultimate": "relic_29", "ult_color": "b24dff", "weapon": "Espada do Eclipse", "bricks": "Monólitos do eclipse", "level": -1, "about": "Chefiava o turno da noite. Reconhece os chips pelo corte a laser que só ele sabe fazer.", "body": "1d1b26", "light": "b24dff", "shot": "b24dff"},
+	{"name": "GRUMETE", "relic_of": 9, "band": "gancho", "boost": "air", "ultimate": "relic_30", "ult_color": "5fe3d0", "weapon": "Bacamarte de Gancho", "bricks": "Baús de pirata", "level": -1, "about": "Chegou ao navio escondido num saco de velas. Hoje varre o convés com rajadas de ar.", "body": "e9e2cf", "light": "5fe3d0", "shot": "5fe3d0"},
+	{"name": "VIGIA", "relic_of": 9, "band": "gancho", "boost": "sniper", "ultimate": "relic_31", "ult_color": "5fe3d0", "weapon": "Bacamarte de Gancho", "bricks": "Baús de pirata", "level": -1, "about": "Do alto do mastro, lê os números dos contentores no nevoeiro. Há um que nunca anota no diário.", "body": "1f4e6b", "light": "5fe3d0", "shot": "5fe3d0"},
+	{"name": "ESCAFANDRO", "relic_of": 9, "band": "gancho", "boost": "magnet", "ultimate": "relic_32", "ult_color": "3fe0c5", "weapon": "Bacamarte de Gancho", "bricks": "Baús de pirata", "level": -1, "about": "Mergulhador do GANCHO. O íman do fato azul trouxe do fundo do porto um cofre ainda a bater.", "body": "18405a", "light": "3fe0c5", "shot": "3fe0c5"},
 ]
 # Testing build: every skin can be worn without beating its boss first. Set to false to
 # earn them again; the bosses you have beaten are saved either way.
@@ -97,7 +106,7 @@ static func ultimate_color(index: int) -> String:
 static func base_of(index: int) -> int:
 	# A hard-mode skin sounds and plays like its boss.
 	if index >= 0 and index < CATALOG.size():
-		return int(CATALOG[index].get("hard_of", index))
+		return int(CATALOG[index].get("relic_of", CATALOG[index].get("hard_of", index)))
 	return index
 
 static func hard_of_boss(boss: int) -> int:
