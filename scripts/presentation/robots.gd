@@ -65,7 +65,15 @@ const PAINTED = 0.25
 const OUTLINE_GROUP = "robot_outline"
 
 static var _parts: Dictionary = {}
+# The merged meshes (merged()) by key, held weakly: a robot on screen keeps its meshes alive and a
+# robot gone frees them. The most recently built stay held in _spare (up to SPARE_VERTS vertices),
+# so going back and forth in the hangar or the next match with the same robots does not merge them
+# again. Held strongly, this cache kept the meshes of every robot, colour and paint ever built,
+# match after match, until a phone with little memory (Redmi 15C) stalled.
 static var _merged: Dictionary = {}
+static var _spare: Dictionary = {}
+static var _spare_verts := 0
+const SPARE_VERTS = 400000
 
 static func cast() -> Array:
 	return ROSTER.data.cast
@@ -227,7 +235,11 @@ static func merged(key: String, placed: Array, paint: Dictionary, outline: bool 
 	# colours; "screen" when there is a face; and "outline": the group with smooth normals,
 	# so the inflated ink hull has no cracks along hard edges.
 	if _merged.has(key):
-		return _merged[key]
+		var alive: Dictionary = _alive(_merged[key])
+		if not alive.is_empty():
+			_keep(key, alive)
+			return alive
+		_merged.erase(key)
 	var verts = PackedVector3Array()
 	var normals = PackedVector3Array()
 	var tints = PackedColorArray()
@@ -307,8 +319,47 @@ static func merged(key: String, placed: Array, paint: Dictionary, outline: bool 
 		hull.index()
 		hull.generate_normals()
 		out["outline"] = hull.commit()
-	_merged[key] = out
+	var refs: Dictionary = {}
+	for role in out:
+		refs[role] = weakref(out[role])
+	_merged[key] = refs
+	_keep(key, out)
+	if _merged.size() > 256:
+		for old in _merged.keys():
+			if _alive(_merged[old]).is_empty():
+				_merged.erase(old)
 	return out
+
+## The meshes of a cached entry, or {} when any of them was freed.
+static func _alive(refs: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for role in refs:
+		var mesh = refs[role].get_ref()
+		if mesh == null:
+			return {}
+		out[role] = mesh
+	return out
+
+## Holds the meshes of `key` as the newest spare ones; the oldest go once the spares pass
+## SPARE_VERTS (meshes still on a robot stay alive through it).
+static func _keep(key: String, meshes: Dictionary) -> void:
+	if _spare.has(key):
+		_spare.erase(key)
+	else:
+		_spare_verts += _vertex_count(meshes)
+	_spare[key] = meshes
+	while _spare_verts > SPARE_VERTS and _spare.size() > 1:
+		var oldest: String = _spare.keys()[0]
+		_spare_verts -= _vertex_count(_spare[oldest])
+		_spare.erase(oldest)
+
+static func _vertex_count(meshes: Dictionary) -> int:
+	var total := 0
+	for role in meshes:
+		var mesh = meshes[role]
+		if mesh is ArrayMesh and mesh.get_surface_count() > 0:
+			total += mesh.surface_get_array_len(0)
+	return total
 
 static func build(view, body: Node3D, skin: int, team: Color, tint: bool = false, override: Dictionary = {}) -> void:
 	var plan = recipe(skin)
