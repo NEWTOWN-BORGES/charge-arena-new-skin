@@ -1,0 +1,861 @@
+{
+ "bands": {
+  "eclipse": {
+   "name": "O BANDO DO ECLIPSE",
+   "kind": "filler",
+   "where": "Oficinas do Circuito (noite)",
+   "after": "interlúdio ENTRETANTO"
+  },
+  "gancho": {
+   "name": "A TRIPULAÇÃO DO GANCHO",
+   "kind": "filler",
+   "where": "Porto de Voltara",
+   "after": "vencer o GANCHO"
+  },
+  "batida": {
+   "name": "OS DESAFINADOS",
+   "kind": "colecao",
+   "where": "Mercado",
+   "mission": "Assalto ao Mercado: roubam as bancas à noite, com a música alta a tapar o barulho"
+  },
+  "orbita": {
+   "name": "OS SATÉLITES PERDIDOS",
+   "kind": "colecao",
+   "where": "Observatório",
+   "mission": "Contrabando de sucata espacial"
+  },
+  "faisca": {
+   "name": "OS LADRÕES DE CORRENTE",
+   "kind": "colecao",
+   "where": "Central Elétrica",
+   "mission": "Roubam energia aos postes e deixam bairros às escuras"
+  },
+  "magnus": {
+   "name": "OS COBRADORES",
+   "kind": "colecao",
+   "where": "Bairro Alto",
+   "mission": "Cobram 'proteção' às lojas"
+  },
+  "salvo": {
+   "name": "OS DESERTORES",
+   "kind": "colecao",
+   "where": "Ferro-Velho",
+   "mission": "Artilheiros fugidos escondidos na sucata"
+  },
+  "rosca": {
+   "name": "O DESMANCHE",
+   "kind": "colecao",
+   "where": "Docas",
+   "mission": "Desmancham carros roubados"
+  },
+  "helio": {
+   "name": "OS ALVORADAS",
+   "kind": "colecao",
+   "where": "Praça do Sol",
+   "mission": "Um culto que venera o HÉLIO"
+  },
+  "broto": {
+   "name": "OS ENXERTOS",
+   "kind": "colecao",
+   "where": "Estufa",
+   "mission": "Contrabando de plantas raras"
+  },
+  "bigorna": {
+   "name": "OS MALHADORES",
+   "kind": "colecao",
+   "where": "Forja",
+   "mission": "Roubam metal da forja"
+  },
+  "bit": {
+   "name": "OS PROTÓTIPOS",
+   "kind": "colecao",
+   "where": "Avenida de Voltara",
+   "mission": "Corridas ilegais à noite (a avenida da multa)"
+  }
+ },
+ "relics": [
+  {
+   "n": 7,
+   "id": "v1_eclipse",
+   "band": "eclipse",
+   "name": "NOVILÚNIO",
+   "boost": "ghost",
+   "palette": {
+    "shell": "1d1b26",
+    "trim": "6a4c9c",
+    "dark": "0d0c12",
+    "metal": "3b3748",
+    "glow": "7f6bff",
+    "eyes": "ff3b5c",
+    "rubber": "0b0b0f"
+   }
+  },
+  {
+   "n": 37,
+   "id": "eclipse2",
+   "band": "eclipse",
+   "name": "PENUMBRA",
+   "boost": "emp",
+   "palette": {
+    "shell": "1d1b26",
+    "trim": "6a4c9c",
+    "dark": "0d0c12",
+    "metal": "3b3748",
+    "glow": "c04dff",
+    "eyes": "ff3b5c",
+    "rubber": "0b0b0f"
+   }
+  },
+  {
+   "n": 38,
+   "id": "eclipse3",
+   "band": "eclipse",
+   "name": "UMBRA",
+   "boost": "pierce",
+   "palette": {
+    "shell": "1d1b26",
+    "trim": "6a4c9c",
+    "dark": "0d0c12",
+    "metal": "3b3748",
+    "glow": "ff2d6a",
+    "eyes": "ff2d6a",
+    "rubber": "0b0b0f"
+   }
+  },
+  {
+   "n": 39,
+   "id": "eclipse4",
+   "band": "eclipse",
+   "name": "CORONA NEGRA",
+   "boost": "drain",
+   "palette": {
+    "shell": "1d1b26",
+    "trim": "b8923e",
+    "dark": "0d0c12",
+    "metal": "3b3748",
+    "glow": "ffb84a",
+    "eyes": "ffcf6a",
+    "rubber": "0b0b0f"
+   }
+  },
+  {
+   "n": 40,
+   "id": "eclipse5",
+   "band": "eclipse",
+   "name": "NADIR",
+   "boost": "dome",
+   "palette": {
+    "shell": "2a2d38",
+    "trim": "6a4c9c",
+    "dark": "0d0c12",
+    "metal": "3b3748",
+    "glow": "6c7bff",
+    "eyes": "ff3b5c",
+    "rubber": "0b0b0f"
+   }
+  },
+  {
+   "n": 41,
+   "id": "eclipse8",
+   "band": "eclipse",
+   "name": "OCASO",
+   "boost": "laser",
+   "leader": true,
+   "palette": {
+    "shell": "1d1b26",
+    "trim": "8a3cff",
+    "dark": "0d0c12",
+    "metal": "3b3748",
+    "glow": "b24dff",
+    "eyes": "ff3b5c",
+    "rubber": "0b0b0f"
+   }
+  },
+  {
+   "n": 3,
+   "id": "v1_gancho",
+   "band": "gancho",
+   "name": "GRUMETE",
+   "boost": "air",
+   "palette": {
+    "shell": "e9e2cf",
+    "trim": "2a6f8f",
+    "dark": "152430",
+    "metal": "c79b52",
+    "glow": "5fe3d0",
+    "eyes": "ffd36a",
+    "rubber": "10161c"
+   }
+  },
+  {
+   "n": 25,
+   "id": "gancho2",
+   "band": "gancho",
+   "name": "VIGIA",
+   "boost": "sniper",
+   "palette": {
+    "shell": "1f4e6b",
+    "trim": "c9a25a",
+    "dark": "152430",
+    "metal": "c79b52",
+    "glow": "5fe3d0",
+    "eyes": "ffd36a",
+    "rubber": "10161c"
+   }
+  },
+  {
+   "n": 26,
+   "id": "gancho3",
+   "band": "gancho",
+   "name": "ESCAFANDRO",
+   "boost": "magnet",
+   "leader": true,
+   "palette": {
+    "shell": "18405a",
+    "trim": "c9a25a",
+    "dark": "152430",
+    "metal": "c79b52",
+    "glow": "3fe0c5",
+    "eyes": "ffd36a",
+    "rubber": "10161c"
+   }
+  },
+  {
+   "n": 4,
+   "id": "v1_batida",
+   "band": "batida",
+   "name": "COMPASSO",
+   "boost": "rapid",
+   "palette": {
+    "shell": "2b2733",
+    "trim": "ff3fa4",
+    "dark": "151318",
+    "metal": "8d8696",
+    "glow": "ffe14a",
+    "eyes": "ffe14a",
+    "rubber": "0f0e12"
+   }
+  },
+  {
+   "n": 16,
+   "id": "batida2",
+   "band": "batida",
+   "name": "REFRÃO",
+   "boost": "ricochet",
+   "palette": {
+    "shell": "2b2733",
+    "trim": "ff3fa4",
+    "dark": "151318",
+    "metal": "8d8696",
+    "glow": "ffe14a",
+    "eyes": "ffe14a",
+    "rubber": "0f0e12"
+   }
+  },
+  {
+   "n": 17,
+   "id": "batida3",
+   "band": "batida",
+   "name": "GRAVE",
+   "boost": "blast",
+   "palette": {
+    "shell": "2b2733",
+    "trim": "ff3fa4",
+    "dark": "151318",
+    "metal": "8d8696",
+    "glow": "ffe14a",
+    "eyes": "ffe14a",
+    "rubber": "0f0e12"
+   }
+  },
+  {
+   "n": 18,
+   "id": "batida4",
+   "band": "batida",
+   "name": "AGUDO",
+   "boost": "stun",
+   "palette": {
+    "shell": "2b2733",
+    "trim": "ff3fa4",
+    "dark": "151318",
+    "metal": "8d8696",
+    "glow": "ffe14a",
+    "eyes": "ffe14a",
+    "rubber": "0f0e12"
+   }
+  },
+  {
+   "n": 19,
+   "id": "batida5",
+   "band": "batida",
+   "name": "BATUQUE",
+   "boost": "mortar",
+   "palette": {
+    "shell": "2b2733",
+    "trim": "ff3fa4",
+    "dark": "151318",
+    "metal": "8d8696",
+    "glow": "ffe14a",
+    "eyes": "ffe14a",
+    "rubber": "0f0e12"
+   }
+  },
+  {
+   "n": 20,
+   "id": "batida7",
+   "band": "batida",
+   "name": "ESTRONDO",
+   "boost": "cluster",
+   "palette": {
+    "shell": "2b2733",
+    "trim": "ff3fa4",
+    "dark": "151318",
+    "metal": "8d8696",
+    "glow": "ffe14a",
+    "eyes": "ffe14a",
+    "rubber": "0f0e12"
+   }
+  },
+  {
+   "n": 21,
+   "id": "batida11",
+   "band": "batida",
+   "name": "REMIX",
+   "boost": "mirror",
+   "leader": true,
+   "palette": {
+    "shell": "2b2733",
+    "trim": "ff3fa4",
+    "dark": "151318",
+    "metal": "8d8696",
+    "glow": "ffe14a",
+    "eyes": "ffe14a",
+    "rubber": "0f0e12"
+   }
+  },
+  {
+   "n": 10,
+   "id": "v1_orbita",
+   "band": "orbita",
+   "name": "COMETA",
+   "boost": "air",
+   "palette": {
+    "shell": "c06a3a",
+    "trim": "1e4a52",
+    "dark": "1b2326",
+    "metal": "8f9aa0",
+    "glow": "6ff7ff",
+    "eyes": "aaf8ff",
+    "rubber": "121618"
+   }
+  },
+  {
+   "n": 31,
+   "id": "orbita2",
+   "band": "orbita",
+   "name": "APOGEU",
+   "boost": "sniper",
+   "palette": {
+    "shell": "c06a3a",
+    "trim": "1e4a52",
+    "dark": "1b2326",
+    "metal": "8f9aa0",
+    "glow": "6ff7ff",
+    "eyes": "aaf8ff",
+    "rubber": "121618"
+   }
+  },
+  {
+   "n": 32,
+   "id": "orbita3",
+   "band": "orbita",
+   "name": "PERIGEU",
+   "boost": "slow",
+   "palette": {
+    "shell": "c06a3a",
+    "trim": "1e4a52",
+    "dark": "1b2326",
+    "metal": "8f9aa0",
+    "glow": "6ff7ff",
+    "eyes": "aaf8ff",
+    "rubber": "121618"
+   }
+  },
+  {
+   "n": 33,
+   "id": "orbita4",
+   "band": "orbita",
+   "name": "NEBULOSA",
+   "boost": "ghost",
+   "palette": {
+    "shell": "c06a3a",
+    "trim": "1e4a52",
+    "dark": "1b2326",
+    "metal": "8f9aa0",
+    "glow": "6ff7ff",
+    "eyes": "aaf8ff",
+    "rubber": "121618"
+   }
+  },
+  {
+   "n": 34,
+   "id": "orbita5",
+   "band": "orbita",
+   "name": "ASTEROIDE",
+   "boost": "mortar",
+   "palette": {
+    "shell": "c06a3a",
+    "trim": "1e4a52",
+    "dark": "1b2326",
+    "metal": "8f9aa0",
+    "glow": "6ff7ff",
+    "eyes": "aaf8ff",
+    "rubber": "121618"
+   }
+  },
+  {
+   "n": 35,
+   "id": "orbita6",
+   "band": "orbita",
+   "name": "ECLÍPTICA",
+   "boost": "magnet",
+   "palette": {
+    "shell": "c06a3a",
+    "trim": "1e4a52",
+    "dark": "1b2326",
+    "metal": "8f9aa0",
+    "glow": "6ff7ff",
+    "eyes": "aaf8ff",
+    "rubber": "121618"
+   }
+  },
+  {
+   "n": 36,
+   "id": "orbita9",
+   "band": "orbita",
+   "name": "SATÉLITE",
+   "boost": "laser",
+   "leader": true,
+   "palette": {
+    "shell": "c06a3a",
+    "trim": "1e4a52",
+    "dark": "1b2326",
+    "metal": "8f9aa0",
+    "glow": "6ff7ff",
+    "eyes": "aaf8ff",
+    "rubber": "121618"
+   }
+  },
+  {
+   "n": 5,
+   "id": "v1_faisca",
+   "band": "faisca",
+   "name": "CENTELHA",
+   "boost": "stun",
+   "palette": {
+    "shell": "2a2a2e",
+    "trim": "ffd21f",
+    "dark": "141416",
+    "metal": "9a9aa2",
+    "glow": "fff35a",
+    "eyes": "fff35a",
+    "rubber": "0f0f11"
+   }
+  },
+  {
+   "n": 27,
+   "id": "faisca2",
+   "band": "faisca",
+   "name": "RELÂMPAGO",
+   "boost": "rapid",
+   "palette": {
+    "shell": "2a2a2e",
+    "trim": "ffd21f",
+    "dark": "141416",
+    "metal": "9a9aa2",
+    "glow": "fff35a",
+    "eyes": "fff35a",
+    "rubber": "0f0f11"
+   }
+  },
+  {
+   "n": 28,
+   "id": "faisca3",
+   "band": "faisca",
+   "name": "CHISPA",
+   "boost": "emp",
+   "palette": {
+    "shell": "2a2a2e",
+    "trim": "ffd21f",
+    "dark": "141416",
+    "metal": "9a9aa2",
+    "glow": "fff35a",
+    "eyes": "fff35a",
+    "rubber": "0f0f11"
+   }
+  },
+  {
+   "n": 29,
+   "id": "faisca4",
+   "band": "faisca",
+   "name": "TROVÃO",
+   "boost": "blast",
+   "palette": {
+    "shell": "2a2a2e",
+    "trim": "ffd21f",
+    "dark": "141416",
+    "metal": "9a9aa2",
+    "glow": "fff35a",
+    "eyes": "fff35a",
+    "rubber": "0f0f11"
+   }
+  },
+  {
+   "n": 30,
+   "id": "faisca9",
+   "band": "faisca",
+   "name": "CURTO-CIRCUITO",
+   "boost": "drain",
+   "leader": true,
+   "palette": {
+    "shell": "2a2a2e",
+    "trim": "ffd21f",
+    "dark": "141416",
+    "metal": "9a9aa2",
+    "glow": "fff35a",
+    "eyes": "fff35a",
+    "rubber": "0f0f11"
+   }
+  },
+  {
+   "n": 1,
+   "id": "v1_magnus",
+   "band": "magnus",
+   "name": "MAGNO",
+   "boost": "blast",
+   "palette": {
+    "shell": "5a1f2a",
+    "trim": "d9b24a",
+    "dark": "1d0e12",
+    "metal": "a88c5a",
+    "glow": "ff6a3a",
+    "eyes": "ffcf6a",
+    "rubber": "140a0c"
+   }
+  },
+  {
+   "n": 44,
+   "id": "magnus2",
+   "band": "magnus",
+   "name": "MÁXIMO",
+   "boost": "walls",
+   "palette": {
+    "shell": "5a1f2a",
+    "trim": "d9b24a",
+    "dark": "1d0e12",
+    "metal": "a88c5a",
+    "glow": "ff6a3a",
+    "eyes": "ffcf6a",
+    "rubber": "140a0c"
+   }
+  },
+  {
+   "n": 45,
+   "id": "magnus3",
+   "band": "magnus",
+   "name": "TITÃ",
+   "boost": "immune",
+   "palette": {
+    "shell": "5a1f2a",
+    "trim": "d9b24a",
+    "dark": "1d0e12",
+    "metal": "a88c5a",
+    "glow": "ff6a3a",
+    "eyes": "ffcf6a",
+    "rubber": "140a0c"
+   }
+  },
+  {
+   "n": 46,
+   "id": "magnus4",
+   "band": "magnus",
+   "name": "COLOSSO",
+   "boost": "thorns",
+   "palette": {
+    "shell": "5a1f2a",
+    "trim": "d9b24a",
+    "dark": "1d0e12",
+    "metal": "a88c5a",
+    "glow": "ff6a3a",
+    "eyes": "ffcf6a",
+    "rubber": "140a0c"
+   }
+  },
+  {
+   "n": 47,
+   "id": "magnus5",
+   "band": "magnus",
+   "name": "IMPÉRIO",
+   "boost": "pierce",
+   "leader": true,
+   "palette": {
+    "shell": "5a1f2a",
+    "trim": "d9b24a",
+    "dark": "1d0e12",
+    "metal": "a88c5a",
+    "glow": "ff6a3a",
+    "eyes": "ffcf6a",
+    "rubber": "140a0c"
+   }
+  },
+  {
+   "n": 11,
+   "id": "v1_salvo",
+   "band": "salvo",
+   "name": "OBUS",
+   "boost": "mortar",
+   "palette": {
+    "shell": "b39a6a",
+    "trim": "6b5a3a",
+    "dark": "3a3224",
+    "metal": "8f8670",
+    "glow": "ff9a3a",
+    "eyes": "ffb35c",
+    "rubber": "1c1812",
+    "rust": "8a4a2a"
+   }
+  },
+  {
+   "n": 13,
+   "id": "salvo2",
+   "band": "salvo",
+   "name": "MORTEIRO",
+   "boost": "cluster",
+   "palette": {
+    "shell": "b39a6a",
+    "trim": "6b5a3a",
+    "dark": "3a3224",
+    "metal": "8f8670",
+    "glow": "ff9a3a",
+    "eyes": "ffb35c",
+    "rubber": "1c1812",
+    "rust": "8a4a2a"
+   }
+  },
+  {
+   "n": 14,
+   "id": "salvo3",
+   "band": "salvo",
+   "name": "RAJADA",
+   "boost": "rapid",
+   "leader": true,
+   "palette": {
+    "shell": "b39a6a",
+    "trim": "6b5a3a",
+    "dark": "3a3224",
+    "metal": "8f8670",
+    "glow": "ff9a3a",
+    "eyes": "ffb35c",
+    "rubber": "1c1812",
+    "rust": "8a4a2a"
+   }
+  },
+  {
+   "n": 6,
+   "id": "v1_rosca",
+   "band": "rosca",
+   "name": "PORCA",
+   "boost": "weld",
+   "palette": {
+    "shell": "4a4f55",
+    "trim": "ff7a1a",
+    "dark": "1e2124",
+    "metal": "a0a7ad",
+    "glow": "ffb25a",
+    "eyes": "ffd08a",
+    "rubber": "121416"
+   }
+  },
+  {
+   "n": 22,
+   "id": "rosca2",
+   "band": "rosca",
+   "name": "ANILHA",
+   "boost": "rebuild",
+   "palette": {
+    "shell": "4a4f55",
+    "trim": "ff7a1a",
+    "dark": "1e2124",
+    "metal": "a0a7ad",
+    "glow": "ffb25a",
+    "eyes": "ffd08a",
+    "rubber": "121416"
+   }
+  },
+  {
+   "n": 23,
+   "id": "rosca3",
+   "band": "rosca",
+   "name": "PARAFUSO",
+   "boost": "magnet",
+   "leader": true,
+   "palette": {
+    "shell": "4a4f55",
+    "trim": "ff7a1a",
+    "dark": "1e2124",
+    "metal": "a0a7ad",
+    "glow": "ffb25a",
+    "eyes": "ffd08a",
+    "rubber": "121416"
+   }
+  },
+  {
+   "n": 2,
+   "id": "v1_helio",
+   "band": "helio",
+   "name": "ALVORADA",
+   "boost": "laser",
+   "palette": {
+    "shell": "f2e9e0",
+    "trim": "c2412e",
+    "dark": "3a2a24",
+    "metal": "d9a45a",
+    "glow": "ff7a4a",
+    "eyes": "ffcfb0",
+    "rubber": "1d1512"
+   }
+  },
+  {
+   "n": 42,
+   "id": "helio2",
+   "band": "helio",
+   "name": "ZÉNITE",
+   "boost": "sniper",
+   "palette": {
+    "shell": "f2e9e0",
+    "trim": "c2412e",
+    "dark": "3a2a24",
+    "metal": "d9a45a",
+    "glow": "ff7a4a",
+    "eyes": "ffcfb0",
+    "rubber": "1d1512"
+   }
+  },
+  {
+   "n": 43,
+   "id": "helio3",
+   "band": "helio",
+   "name": "AURÉOLA",
+   "boost": "immune",
+   "leader": true,
+   "palette": {
+    "shell": "f2e9e0",
+    "trim": "c2412e",
+    "dark": "3a2a24",
+    "metal": "d9a45a",
+    "glow": "ff7a4a",
+    "eyes": "ffcfb0",
+    "rubber": "1d1512"
+   }
+  },
+  {
+   "n": 9,
+   "id": "v1_broto",
+   "band": "broto",
+   "name": "SEMENTE",
+   "boost": "rebuild",
+   "palette": {
+    "shell": "5a3a7a",
+    "trim": "b6f04a",
+    "dark": "24192e",
+    "metal": "a08ab8",
+    "glow": "d6ff6a",
+    "eyes": "e9ffb0",
+    "rubber": "150f1a"
+   }
+  },
+  {
+   "n": 24,
+   "id": "broto3",
+   "band": "broto",
+   "name": "RAIZ",
+   "boost": "thorns",
+   "leader": true,
+   "palette": {
+    "shell": "5a3a7a",
+    "trim": "b6f04a",
+    "dark": "24192e",
+    "metal": "a08ab8",
+    "glow": "d6ff6a",
+    "eyes": "e9ffb0",
+    "rubber": "150f1a"
+   }
+  },
+  {
+   "n": 8,
+   "id": "v1_bigorna",
+   "band": "bigorna",
+   "name": "MALHO",
+   "boost": "walls",
+   "palette": {
+    "shell": "3a3634",
+    "trim": "ff5a1f",
+    "dark": "1a1716",
+    "metal": "8a8480",
+    "glow": "ff8a3a",
+    "eyes": "ffb060",
+    "rubber": "100e0d"
+   }
+  },
+  {
+   "n": 15,
+   "id": "bigorna2",
+   "band": "bigorna",
+   "name": "TENAZ",
+   "boost": "freeze",
+   "leader": true,
+   "palette": {
+    "shell": "3a3634",
+    "trim": "ff5a1f",
+    "dark": "1a1716",
+    "metal": "8a8480",
+    "glow": "ff8a3a",
+    "eyes": "ffb060",
+    "rubber": "100e0d"
+   }
+  },
+  {
+   "n": 12,
+   "id": "v1_bit",
+   "band": "bit",
+   "name": "BYTE",
+   "boost": "rapid",
+   "palette": {
+    "shell": "f4f4f2",
+    "trim": "e0283a",
+    "dark": "1e2430",
+    "metal": "a9b3c0",
+    "glow": "4ab8ff",
+    "eyes": "8fd8ff",
+    "rubber": "14181f"
+   }
+  },
+  {
+   "n": 48,
+   "id": "bit3",
+   "band": "bit",
+   "name": "PIXEL",
+   "boost": "ricochet",
+   "leader": true,
+   "palette": {
+    "shell": "f4f4f2",
+    "trim": "e0283a",
+    "dark": "1e2430",
+    "metal": "a9b3c0",
+    "glow": "4ab8ff",
+    "eyes": "8fd8ff",
+    "rubber": "14181f"
+   }
+  }
+ ]
+}
