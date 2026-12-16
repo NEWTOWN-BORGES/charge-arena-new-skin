@@ -1,4 +1,4 @@
-"""Vinhetas sem texto. Executar com o Python do Blender, como story_portraits.py."""
+"""Estudos de pose, fora das vinhetas publicadas. Executar com o Python do Blender, como story_portraits.py."""
 import math
 import sys
 from pathlib import Path
@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import story_portraits as sp
 from story_portraits import bpy, Matrix
 
-OUT = sp.ROOT / "art/story/panels"
+OUT = sp.ROOT / ".godot/story_pose_studies"
 # Fundo, protagonista, interlocutor, corrupção.
 PAGES = {
     "n0": ("rua", 0, 109, False),
@@ -67,7 +67,7 @@ def main():
     for i, (page, (place, left, right, corrupt)) in enumerate(PAGES.items()):
         if "--" in sys.argv and page not in sys.argv[sys.argv.index("--") + 1:]:
             continue
-        bg.image = bpy.data.images.load(str(OUT.parent / "scenes" / (place + ".png")), check_existing=True)
+        bg.image = bpy.data.images.load(str(sp.ROOT / "art/story/scenes" / (place + ".png")), check_existing=True)
         cast = []
         for skin in (left, right):
             entry = sp.recipe(skin, "3b6fe0" if skin == 109 else sp.TEAM)

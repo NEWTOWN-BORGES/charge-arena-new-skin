@@ -24,7 +24,7 @@ O modo história continua com o mesmo enredo, mas mais bem contado:
 - **Fillers:** episódios à parte com modelos antigos descartados, com nome e história novos.
 
 As tuas escolhas:
-- **Formato:** as conversas (romance visual) mais vinhetas de BD renderizadas no Blender nos momentos fortes.
+- **Formato:** as conversas (romance visual) com vinhetas de manga a cores nos momentos fortes.
 - **Fillers:** episódios opcionais no mapa da história, marcados FILLER. Ao vencer um, o robô antigo fica no hangar com o nome novo.
 - **Robôs:** o GANCHO escafandro, mais os outros modelos antigos que encontrar ("tem mais antigos, veja bem").
 - **Ritmo:** mais lento, e só avança quando tocas.
@@ -169,10 +169,9 @@ Os pormenores de cada parte estão nas secções abaixo.
 **Entrega:** APK da fase 2.
 
 ## Fase 3: vinhetas de BD
-- **Renders (`tools/blender/story_panels.py`, novo):** reutiliza a montagem de `story_portraits.py` e os cenários de `story_scenes.py`.
-  - Cada página tem 2 ou 3 vinhetas: robôs posados, câmara de banda desenhada, Cycles com pouco ruído.
-  - Saem para `art/story/panels/<página>_<n>.jpg`, sem texto, para os textos poderem ser traduzidos.
-- **Quantas:** cerca de 7 páginas por temporada (abertura, viragens, final e epílogo) e 1 por filler.
+- As 20 páginas têm duas vinhetas cada. São sete páginas por temporada e uma por episódio opcional.
+- As ilustrações de manga a cores em `art/story/panels/<página>_<n>.jpg` foram geradas de raiz com os modelos dos robôs como referência. Os balões mostram emoções através de símbolos. O Godot apresenta as legendas traduzidas numa faixa própria e mantém as proporções de cada imagem.
+- O antigo gerador `tools/blender/story_panels.py` guarda estudos em `.godot/story_pose_studies/` para preservar as ilustrações do jogo.
 - **No jogo:**
   - **Formato:** a entrada nova `PAGE` em `story_script.gd`: `[PAGE, "", {"panels": [...], "captions": [...]}]`.
   - **Ecrã (`story_talk.gd`):** a página aparece com moldura e calhas. Cada toque traz a vinheta seguinte, com um deslize, e as legendas vêm traduzidas.

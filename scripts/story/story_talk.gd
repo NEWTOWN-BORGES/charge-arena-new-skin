@@ -708,18 +708,29 @@ func draw_page(c: Control) -> void:
 	var top = skip_button.position.y + skip_button.size.y + 16
 	var available = size.y - top - safe_bottom - 45
 	var across = size.x > size.y
-	var gap = 16.0
+	var gap = 22.0 if across else 34.0
 	var w = (size.x - 44 - (count - 1) * gap) / count if across else size.x - 44
 	var h = available if across else (available - (count - 1) * gap) / count
 	var font = UiKit.strong_font()
-	var px = clampi(int(w / 23), 15, 25)
+	var px = clampi(int(w / 23), 15, 44)
 	var band = font.get_height(px) * 2 + 12
-	var scale = minf(w / 768, maxf(1, h - band) / 460)
-	var frame = Vector2(768 * scale, 460 * scale + band)
-	var step = Vector2(frame.x + gap, 0) if across else Vector2(0, frame.y + gap)
-	var origin = Vector2(size.x/2, top + available/2) - (frame + step * (count - 1)) / 2
+	var axis = Vector2.RIGHT if across else Vector2.DOWN
+	# Keep the two frames together even when the screen is much taller than the page.
+	var frames: Array[Vector2] = []
+	var extent = gap * (count - 1)
+	for panel in panels:
+		var natural = panel.get_size()
+		var ratio = minf(w / natural.x, maxf(1, h - band) / natural.y)
+		var frame = natural * ratio + Vector2(0, band)
+		frames.append(frame)
+		extent += frame.dot(axis)
+	var center = Vector2(size.x / 2, top + available / 2)
+	var offset = -extent / 2
 	for i in count:
-		var at = origin + step * i
+		var frame = frames[i]
+		var span = frame.dot(axis)
+		var at = center + axis * (offset + span / 2) - frame / 2
+		offset += span + gap
 		if i >= revealed:
 			c.draw_rect(Rect2(at, frame), Color("182134"))
 			c.draw_rect(Rect2(at, frame), Color("354561"), false, 2)
@@ -727,11 +738,20 @@ func draw_page(c: Control) -> void:
 		if i == revealed - 1:
 			at.x += pow(1.0 - clampf(state_time / 0.32, 0.0, 1.0), 3) * size.x
 		var art = Rect2(at, frame - Vector2(0, band))
-		c.draw_rect(Rect2(at, frame).grow(4), Color("fff3db"))
+		var paper = Rect2(at, frame).grow(5)
+		c.draw_rect(paper, Color("fff6df"))
 		c.draw_texture_rect(panels[i], art, false)
+		c.draw_line(Vector2(at.x, art.end.y), art.end, INK, 4)
+		# Ink and gold corner marks stay in the caption margin, clear of the drawing.
+		for side in [0, 1]:
+			var edge = Vector2(at.x + side * frame.x, art.end.y + 3)
+			var dx = Vector2.RIGHT * (1 - 2 * side)
+			var dy = Vector2.DOWN * (band - 3)
+			c.draw_colored_polygon(PackedVector2Array([edge, edge + dx * 26, edge + dy]), UiKit.SUN)
+			c.draw_colored_polygon(PackedVector2Array([edge, edge + dx * 14, edge + dy * 0.6]), INK)
 		var words = tr(options().captions[i])
-		var text_height = font.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_CENTER, frame.x - 18, px).y
-		var baseline = Vector2(at.x + 9, art.end.y + (band - text_height) / 2 + font.get_ascent(px))
-		c.draw_multiline_string(font, baseline, words, HORIZONTAL_ALIGNMENT_CENTER, frame.x - 18, px, 2, INK)
+		var text_height = font.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_CENTER, frame.x - 62, px).y
+		var baseline = Vector2(at.x + 31, art.end.y + (band - text_height) / 2 + font.get_ascent(px))
+		c.draw_multiline_string(font, baseline, words, HORIZONTAL_ALIGNMENT_CENTER, frame.x - 62, px, 2, INK)
 	var counter = "%d / %d    ▶" % [revealed, count]
 	c.draw_string(font, Vector2(0, size.y - safe_bottom - 15), counter, HORIZONTAL_ALIGNMENT_CENTER, size.x, 18, UiKit.SUN)
