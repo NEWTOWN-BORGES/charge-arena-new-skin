@@ -39,6 +39,18 @@ func run():
 	skins.story_won.append("n3")
 	entries = game.story_entries(false)
 	check(entries[11].open and not entries[12].open and not entries[14].open, "branches")
+	game.open_bosses()
+	var city = game.hud.city_map
+	check(city.active.has("eclipse") and not city.active.has("gancho"), "Voltara districts")
+	city.choose(city.point(city.BRANCHES.eclipse))
+	check(is_instance_valid(city.menu), "district list")
+	city.close_list()
+	var old_zoom = city.zoom
+	city.magnify(city.size / 2, 1.15)
+	check(city.zoom > old_zoom, "map zoom")
+	game.hud.show_bosses_tab(true)
+	check(city.active.is_empty() and city.pins.is_empty(), "no missions on hard")
+	game.hud.close_bosses()
 	game.start_story(11, false)
 	check(game.hud.story_talk_running(), "intro")
 	game.hud.story_talk.close(true)

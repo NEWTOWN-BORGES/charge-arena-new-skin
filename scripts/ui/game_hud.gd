@@ -5646,8 +5646,7 @@ func power_icon(id: String, center: Vector2, color: Color, canvas: CanvasItem = 
 # DIFÍCIL ganha a sua skin difícil. main.gd diz o estado de cada um (open_bosses).
 var bosses_overlay: ColorRect
 var bosses_panel: PanelContainer
-var bosses_grid: GridContainer
-var bosses_scroll: ScrollContainer
+var city_map: Control
 var bosses_tabs: Array = []
 const RelicBook = preload("res://scripts/ui/relic_book.gd")
 var platinum_pending := false
@@ -5677,7 +5676,7 @@ func build_bosses_menu() -> void:
 	var stack = VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 12)
 	bosses_panel.add_child(stack)
-	stack.add_child(label("MODO HISTÓRIA", 34, WHITE, true))
+	stack.add_child(label("VOLTARA · CIDADE DO PARAFUSO", 25, WHITE, true))
 	bosses_note = label("", 16, MUTED)
 	bosses_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stack.add_child(bosses_note)
@@ -5695,16 +5694,9 @@ func build_bosses_menu() -> void:
 		tab.pressed.connect(func(): show_bosses_tab(hard))
 		tabs.add_child(tab)
 		bosses_tabs.append(tab)
-	bosses_scroll = ScrollContainer.new()
-	bosses_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	bosses_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	stack.add_child(bosses_scroll)
-	bosses_grid = GridContainer.new()
-	bosses_grid.columns = 2
-	bosses_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bosses_grid.add_theme_constant_override("h_separation", 10)
-	bosses_grid.add_theme_constant_override("v_separation", 10)
-	bosses_scroll.add_child(bosses_grid)
+	city_map = preload("res://scripts/ui/voltara.gd").new()
+	city_map.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stack.add_child(city_map)
 	# Stuck on a boss? The shop is one tap away: the powers bought there are what turn a
 	# lost fight into a won one.
 	# The whole story as conversations only, no matches: as far as you have played it (all of
@@ -5756,72 +5748,16 @@ func show_bosses_tab(hard: bool) -> void:
 	bosses_note.text = (tr("DIFÍCIL · %d/%d · os chefes lutam com as skins difíceis; vence um para ganhar a sua.") if hard else tr("NORMAL · %d/%d · enfrenta os chefes por ordem. Vence um chefe para ganhar a sua skin.")) % [won, official.size()]
 	if hard and not bool(bosses_entries.get("hard_open", true)):
 		bosses_note.text = tr("DIFÍCIL · BLOQUEADO · acaba primeiro a história no NORMAL (os %d adversários) para abrir o DIFÍCIL.") % list.size()
-	for child in bosses_grid.get_children():
-		child.queue_free()
-	for step in range(list.size()):
-		bosses_grid.add_child(boss_card(step, list[step], hard))
-	bosses_scroll.scroll_vertical = 0
-
-func boss_card(step: int, entry: Dictionary, hard: bool) -> Button:
-	# A rival as in the hangar's collection: the robot whole in high resolution, a silhouette
-	# while locked (a hard rival's neon alight), its number, name and where you stand with it.
-	var card = Button.new()
-	card.focus_mode = Control.FOCUS_NONE
-	for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
-		card.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	card.disabled = not bool(entry.open)
-	card.custom_minimum_size = Vector2(boss_card_width, floorf(boss_card_width * 1.25))
-	card.pressed.connect(func():
-		close_bosses()
-		story_boss_chosen.emit(step, hard))
-	card.draw.connect(func(): draw_boss_card(card, step, entry))
-	return card
-
-var boss_card_width := 300.0
-
-func draw_boss_card(card: Button, step: int, entry: Dictionary) -> void:
-	var open: bool = entry.open
-	var beaten: bool = entry.beaten
-	var skin: int = int(entry.skin)
-	var sink: float = 3.0 if card.button_pressed else 0.0
-	var face := Rect2(Vector2(0, sink), Vector2(card.size.x, card.size.y - 6.0))
-	var tone: Color = UiKit.GOLD if beaten else (CYAN if entry.get("filler", false) else (SUN if open else CORAL))
-	UiKit.flat(UiKit.LIP, Color.TRANSPARENT, 20).draw(card.get_canvas_item(), Rect2(Vector2(0, 6), face.size))
-	UiKit.flat(UiKit.CARD, Color(tone, 0.8 if open else 0.35), 20).draw(card.get_canvas_item(), face)
-	var feet := Vector2(face.get_center().x, face.position.y + face.size.y * 0.78)
-	UiKit.glow(card, Vector2(feet.x, face.position.y + face.size.y * 0.4), face.size.x * 0.5, tone, 0.04 if open else 0.025)
-	card.draw_set_transform(feet, 0.0, Vector2(1.0, 0.24))
-	card.draw_circle(Vector2.ZERO, face.size.x * 0.34, Color(tone, 0.16))
-	card.draw_set_transform(Vector2.ZERO)
-	var dark: Texture2D = robot_dark_art.get(skin) if not open else null
-	var tex: Texture2D = dark if dark != null else robot_art.get(skin)
-	if tex != null:
-		var room := Rect2(face.position + Vector2(face.size.x * 0.05, 10.0), Vector2(face.size.x * 0.9, face.size.y * 0.74))
-		var k: float = minf(room.size.x / tex.get_width(), room.size.y / tex.get_height())
-		var shown: Vector2 = tex.get_size() * k
-		card.draw_texture_rect(tex, Rect2(Vector2(room.get_center().x - shown.x * 0.5, room.end.y - shown.y), shown), false)
-	UiKit.flat(Color(UiKit.NIGHT, 0.9), Color.TRANSPARENT, 20).draw(card.get_canvas_item(), Rect2(Vector2(0, face.end.y - 58), Vector2(face.size.x, 58)))
-	var name := "%s · %s" % [tr("FILLER") if entry.get("filler", false) else tr("MISSÃO") if entry.get("city", false) else str(step + 1), tr(String(entry.name))]
-	card.draw_string(font_title, Vector2(12, face.end.y - 32), name, HORIZONTAL_ALIGNMENT_LEFT, face.size.x - 24.0, fit_font_size(name, face.size.x - 24.0, 20, 13), WHITE if open else MUTED)
-	var status: String = tr("VENCIDO ✓") if beaten else ((tr("REVANCHE") if entry.get("passed", false) else tr("JOGAR  ▶")) if open else tr("BLOQUEADO"))
-	card.draw_string(font_bold, Vector2(13, face.end.y - 12), status, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UiKit.MINT if beaten else (UiKit.SUN_INK if open else Color(CORAL, 0.85)))
-	if not open:
-		var c := Vector2(face.end.x - 26, face.position.y + 26)
-		card.draw_circle(c, 17, Color(UiKit.NIGHT, 0.85))
-		card.draw_arc(c + Vector2(0, -3), 6.0, PI, TAU, 16, MUTED, 2.5, true)
-		UiKit.flat(MUTED, Color.TRANSPARENT, 3).draw(card.get_canvas_item(), Rect2(c + Vector2(-8, -2), Vector2(16, 12)))
+	city_map.setup(self, list, hard)
 
 func layout_bosses() -> void:
 	if bosses_overlay == null or not bosses_overlay.visible:
 		return
-	var width = minf(size.x - 24.0, 720.0)
-	bosses_grid.columns = 2
-	boss_card_width = floorf((width - 48.0 - 10.0) / 2.0)
-	for card in bosses_grid.get_children():
-		card.custom_minimum_size = Vector2(boss_card_width, floorf(boss_card_width * 1.25))
-	bosses_scroll.custom_minimum_size = Vector2(width - 48.0, maxf(260.0, size.y - safe_top - safe_bottom - 420.0))
-	bosses_panel.size = Vector2(width, bosses_panel.get_combined_minimum_size().y)
-	bosses_panel.position = Vector2((size.x - width) * 0.5, maxf(safe_top + 10.0, (size.y - bosses_panel.size.y) * 0.5))
+	var room := size - Vector2(16.0, safe_top + safe_bottom + 16.0)
+	city_map.custom_minimum_size = Vector2(0, minf(160.0, room.y * 0.35))
+	bosses_panel.size = room
+	bosses_panel.position = Vector2(8, safe_top + 8)
+	city_map.sync()
 
 
 # --------------------------------------------------------------------------------------
