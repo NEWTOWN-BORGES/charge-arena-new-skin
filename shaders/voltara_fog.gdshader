@@ -1,9 +1,9 @@
 shader_type canvas_item;
-uniform vec2 clearings[24];
+uniform vec2 clearings[36];
 uniform int count;
 void fragment() {
 	float nearest = 1.0;
-	for (int i=0; i<24; i++) {
+	for (int i=0; i<36; i++) {
 		if (i>=count) break;
 		vec2 delta = UV-clearings[i];
 		nearest = min(nearest, dot(delta,delta));

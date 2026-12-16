@@ -1,4 +1,4 @@
-"""Draw the Voltara street atlas on the same 2400-unit grid as the game.
+"""Reproduce the original Voltara street atlas on the same 2400-unit grid as the game.
 
 Requires Pillow and Shapely 2. Roads and lots are constructed before rasterising.
 The game draws all labels, route numbers and mission markers at screen resolution.
@@ -270,4 +270,4 @@ for x,y,angle in [(2305,1650,20),(1800,1890,-10),(1180,1025,75),(1154,1897,38),
     fill(rotate(box(x-4,y-5,x+4,y+7),angle),"#d87958")
 
 sheet.resize((2048,2048),Image.Resampling.LANCZOS).save(
-    ROOT / "art/story/voltara.jpg",quality=95,subsampling=0)
+    ROOT / "voltara-2d.jpg",quality=95,subsampling=0)

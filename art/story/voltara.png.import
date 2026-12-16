@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://be7opkq0haqql"
-path="res://.godot/imported/voltara.jpg-2e505feb530d540968d12e4e590ae3a6.ctex"
+uid="uid://dbajpp8x6rfgx"
+path="res://.godot/imported/voltara.png-22c23f5fc2acb89ff394d4cec6ee320a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/story/voltara.jpg"
-dest_files=["res://.godot/imported/voltara.jpg-2e505feb530d540968d12e4e590ae3a6.ctex"]
+source_file="res://art/story/voltara.png"
+dest_files=["res://.godot/imported/voltara.png-22c23f5fc2acb89ff394d4cec6ee320a.ctex"]
 
 [params]
 

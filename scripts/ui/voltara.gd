@@ -4,33 +4,37 @@ const Story = preload("res://scripts/story/story_script.gd")
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
 const Book = preload("res://scripts/ui/relic_book.gd")
 const EXTENT = 2400.0
-const ROAD = [Vector2(890,1900),Vector2(1320,2020),Vector2(1500,1650),Vector2(1060,1560),
-	Vector2(650,1400),Vector2(940,1130),Vector2(1390,1230),Vector2(1680,970),
-	Vector2(1260,790),Vector2(930,560),Vector2(1340,330)]
+# Locations in the illustrated city, from the tramway to the clock tower.
+const ROAD = [Vector2(930,2020),Vector2(1480,1830),Vector2(960,1570),Vector2(1310,1390),
+	Vector2(1640,1150),Vector2(1120,1130),Vector2(715,1200),Vector2(540,916),
+	Vector2(880,778),Vector2(1480,660),Vector2(1120,345)]
 const BRANCHES = {
-	"bit":Vector2(550,2100),"batida":Vector2(630,1770),"orbita":Vector2(1660,2170),
-	"bigorna":Vector2(1810,1810),"faisca":Vector2(2080,1570),"broto":Vector2(900,1310),
-	"eclipse":Vector2(340,1610),"salvo":Vector2(230,1330),"rosca":Vector2(660,970),
-	"gancho":Vector2(1000,880),"magnus":Vector2(1700,620),"helio":Vector2(610,420)}
+	"bit":Vector2(685,2190),"batida":Vector2(1160,1860),"orbita":Vector2(1660,2070),
+	"bigorna":Vector2(430,1810),"faisca":Vector2(710,1410),"broto":Vector2(1490,1520),
+	"eclipse":Vector2(390,1230),"salvo":Vector2(172,1540),"rosca":Vector2(490,1510),
+	"gancho":Vector2(652,1650),"magnus":Vector2(884,460),"helio":Vector2(1340,871)}
+# Site, translated name, thumbnail, chapter and label offset.
 const LANDMARKS = [
-	[Vector2(420,370),"Castle Siege · Ilhas","jardim",8],
-	[Vector2(500,770),"Castle Siege · Floresta","terra",6],
-	[Vector2(1540,275),"Estação Orbital","orbita",9],
-	[Vector2(2030,2080),"Ilha Jardim","jardim",1],
-	[Vector2(2110,1320),"Base Submarina","oceano",5],
-	[Vector2(290,901),"Floresta","terra",4],
-	[Vector2(355,1830),"Ferro-Velho","terra",4],
-	[Vector2(1160,1040),"Cidade Alta","cidade",5],
-	[Vector2(1080,2170),"Circuito Aurora","aurora",0],
-	[Vector2(1510,1440),"Posto Terrestre","terra",2],
-	[Vector2(750,2055),"Arena Aurora","aurora",0]]
+	[Vector2(318,141),"Castle Siege · Ilhas","jardim",8,178],
+	[Vector2(200,545),"Castle Siege · Floresta","terra",6,142],
+	[Vector2(2110,180),"Estação Orbital","orbita",9,130],
+	[Vector2(2070,1540),"Ilha Jardim","jardim",1,150],
+	[Vector2(2170,1000),"Base Submarina","oceano",5,160],
+	[Vector2(280,860),"Floresta","terra",4,40],
+	[Vector2(220,1770),"Ferro-Velho","terra",4,154],
+	[Vector2(1175,664),"Cidade Alta","cidade",5,25],
+	[Vector2(978,2195),"Circuito Aurora","aurora",0,16],
+	[Vector2(1990,2130),"Posto Terrestre","terra",2,60],
+	[Vector2(605,1980),"Arena Aurora","aurora",0,30],
+	[Vector2(1970,830),"Praia de Voltara","oceano",5,0]]
+const MAX_CLEARINGS = 36
 var hud
 var entries: Array
 var hard := false
 var land: TextureRect
 var ink: Control
 var centre := ROAD[0] as Vector2
-var zoom := 0.81
+var zoom := 0.65
 var fingers := {}
 var down := Vector2.ZERO
 var moved := false
@@ -45,7 +49,7 @@ func _ready():
 	clip_contents = true
 	mouse_filter = MOUSE_FILTER_STOP
 	land = TextureRect.new()
-	land.texture = load("res://art/story/voltara.jpg")
+	land.texture = load("res://art/story/voltara.png")
 	land.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	land.mouse_filter = MOUSE_FILTER_IGNORE
 	land.material = ShaderMaterial.new()
@@ -82,8 +86,11 @@ func setup(owner_hud, items: Array, season: bool):
 			if entry.open and not active.has(entry.band):
 				active[entry.band] = Story.ORDER.find(entry.after)
 				clearings.append(BRANCHES[entry.band] / EXTENT)
+	for site in LANDMARKS:
+		if entries[site[3]].open:
+			clearings.append(site[0] / EXTENT)
 	land.material.set_shader_parameter("count",clearings.size())
-	clearings.resize(24)
+	clearings.resize(MAX_CLEARINGS)
 	land.material.set_shader_parameter("clearings",clearings)
 	centre = ROAD[current]
 	sync()
@@ -102,7 +109,7 @@ func sync():
 
 func magnify(at: Vector2, factor: float):
 	var before := zoom
-	zoom = clampf(zoom * factor, maxf(0.35, maxf(size.x,size.y)/EXTENT), 1.55)
+	zoom = clampf(zoom * factor, maxf(0.28, minf(size.x,size.y)/EXTENT), 1.1)
 	centre += (at - size/2)*(1.0/before - 1.0/zoom)
 	sync()
 
@@ -154,6 +161,11 @@ func choose(pos: Vector2):
 	if is_instance_valid(menu):
 		close_list()
 		return
+	if zoom < 0.54:
+		centre += (pos - size/2) / zoom
+		zoom = 0.74
+		sync()
+		return
 	for band in active:
 		if point(BRANCHES[band]).distance_to(pos) < 62:
 			list_band(band)
@@ -161,7 +173,7 @@ func choose(pos: Vector2):
 	for i in range(ROAD.size()):
 		var offset = pos - point(ROAD[i])
 		var badge = Rect2(Vector2(clampf(zoom * 48, 23, 45)-9,-45), Vector2(72,52))
-		if entries[i].open and (offset.length() < 58 or (zoom > 0.68 and badge.has_point(offset))):
+		if entries[i].open and (offset.length() < 58 or (zoom > 0.60 and badge.has_point(offset))):
 			play(i)
 			return
 
@@ -206,41 +218,53 @@ func photo(key: String) -> Texture2D:
 
 func plaque(at: Vector2, text: String, color: Color):
 	var font = UiKit.strong_font()
-	var px = 15 if zoom >= 0.66 else 11
+	var px = 15 if zoom >= 0.62 else 12
 	var w = font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x + 18
-	UiKit.flat(Color("101d32"),color,9).draw(ink.get_canvas_item(),Rect2(at-Vector2(w/2,12),Vector2(w,24)))
+	UiKit.flat(Color("122538f7"),Color("c69d60"),7).draw(ink.get_canvas_item(),Rect2(at-Vector2(w/2,12),Vector2(w,24)))
 	ink.draw_string(font,at+Vector2(9-w/2,5),text,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
 
 func paint():
 	if entries.is_empty(): return
+	if zoom < 0.54:
+		# Overview keeps the geography visible without overlapping labels.
+		for i in range(ROAD.size()):
+			if entries[i].open:
+				ink.draw_circle(point(ROAD[i]),12,UiKit.NIGHT)
+				ink.draw_circle(point(ROAD[i]),8,UiKit.SUN)
+		for band in active:
+			ink.draw_circle(point(BRANCHES[band]),8,UiKit.NIGHT)
+			ink.draw_circle(point(BRANCHES[band]),5,UiKit.CYAN)
+		return
 	for i in range(1,ROAD.size()):
 		if not entries[i-1].open: break
 		var a = point(ROAD[i-1])
 		var b = point(ROAD[i])
-		ink.draw_line(a,b,UiKit.NIGHT,13,true)
-		ink.draw_dashed_line(a,b,UiKit.GOLD if entries[i].open else UiKit.MUTED,5,12)
+		ink.draw_line(a,b,Color("152432cc"),8,true)
+		ink.draw_dashed_line(a,b,UiKit.GOLD if entries[i].open else UiKit.MUTED,3,10)
 	for band in active:
 		var start = point(ROAD[active[band]])
 		var end = point(BRANCHES[band])
-		ink.draw_line(start, end, Color("235371"), 7, true)
-		ink.draw_dashed_line(start, end, UiKit.CYAN, 4, 10)
+		ink.draw_line(start, end, Color("163d4bb0"), 5, true)
+		ink.draw_dashed_line(start, end, Color("9bf0e3"), 2, 8)
 	for site in LANDMARKS:
-		if not entries[site[3]].open or zoom < 0.75: continue
-		var at = point(site[0])
-		ink.draw_texture_rect(photo(site[2]),Rect2(at-Vector2(32,23),Vector2(64,46)),false)
-		plaque(at + Vector2(0,27),tr(site[1]),UiKit.WHITE)
+		if not entries[site[3]].open or zoom < 0.54: continue
+		var at = point(site[0] + Vector2(0,site[4]))
+		if zoom > 0.98:
+			ink.draw_texture_rect(photo(site[2]),Rect2(at+Vector2(-32,14),Vector2(64,46)),false)
+		plaque(at,tr(site[1]),UiKit.WHITE)
 	for i in range(ROAD.size()):
 		if not entries[i].open and (i == 0 or not entries[i-1].open): continue
 		var at = point(ROAD[i])
 		var tone = UiKit.MINT if entries[i].beaten else UiKit.SUN if entries[i].open else UiKit.MUTED
 		var r = clampf(zoom * 48, 23, 45)
-		ink.draw_circle(at,r+5,tone)
+		ink.draw_circle(at,r+5,Color("4c3826"))
+		ink.draw_circle(at,r+3,tone)
 		ink.draw_circle(at,r,UiKit.NIGHT)
 		var tex = hud.robot_art.get(entries[i].skin) if entries[i].open else hud.robot_dark_art.get(entries[i].skin)
 		if tex:
 			ink.draw_texture_rect(tex,Rect2(at-Vector2(0.75,1)*r,Vector2(1.5,2)*r),false)
 		plaque(at+Vector2(0,r+8),str(i+1)+" · "+tr(entries[i].name),tone)
-		if zoom > 0.68 and entries[i].open:
+		if zoom > 0.60 and entries[i].open:
 			if not venues.has(i):
 				var boss = Story.ORDER_HARD[i] if hard else Story.ORDER[i]
 				venues[i] = load("res://art/story/venues/arena_%s%d.jpg" % ["s2_" if hard else "",boss])
@@ -253,7 +277,8 @@ func paint():
 		var district = Story.DISTRICTS.get(band,[])
 		var title = tr(district[1]) if district else tr("FILLER") + (" · GANCHO" if band=="gancho" else " · ECLIPSE")
 		var n = pins[band].filter(func(i): return entries[i].beaten).size()
-		ink.draw_circle(at,25,UiKit.CYAN)
+		ink.draw_circle(at,26,Color("51331e"))
+		ink.draw_circle(at,24,Color("85e8d5"))
 		ink.draw_circle(at,21,UiKit.NIGHT)
 		ink.draw_string(UiKit.title_font(),at+Vector2(-20,6),"%d/%d" % [n,pins[band].size()],HORIZONTAL_ALIGNMENT_CENTER,40,16,UiKit.WHITE)
 		plaque(at+Vector2(0,33),title,UiKit.CYAN)
