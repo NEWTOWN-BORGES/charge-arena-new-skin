@@ -4,29 +4,29 @@ const Story = preload("res://scripts/story/story_script.gd")
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
 const Book = preload("res://scripts/ui/relic_book.gd")
 const EXTENT = 2400.0
-# Locations in the illustrated city, from the tramway to the clock tower.
-const ROAD = [Vector2(930,2020),Vector2(1480,1830),Vector2(960,1570),Vector2(1310,1390),
+# Locations in the illustrated city, from the repair district to the power station.
+const ROAD = [Vector2(902,1778),Vector2(1500,1720),Vector2(960,1570),Vector2(1310,1390),
 	Vector2(1640,1150),Vector2(1120,1130),Vector2(715,1200),Vector2(540,916),
-	Vector2(880,778),Vector2(1480,660),Vector2(1120,345)]
+	Vector2(880,778),Vector2(1480,660),Vector2(980,251)]
 const BRANCHES = {
 	"bit":Vector2(685,2190),"batida":Vector2(1160,1860),"orbita":Vector2(1660,2070),
 	"bigorna":Vector2(430,1810),"faisca":Vector2(710,1410),"broto":Vector2(1490,1520),
 	"eclipse":Vector2(390,1230),"salvo":Vector2(172,1540),"rosca":Vector2(490,1510),
-	"gancho":Vector2(652,1650),"magnus":Vector2(884,460),"helio":Vector2(1340,871)}
+	"gancho":Vector2(652,1650),"magnus":Vector2(778,478),"helio":Vector2(1340,871)}
 # Site, translated name, thumbnail, chapter and label offset.
 const LANDMARKS = [
 	[Vector2(318,141),"Castle Siege · Ilhas","jardim",8,178],
 	[Vector2(200,545),"Castle Siege · Floresta","terra",6,142],
 	[Vector2(2110,180),"Estação Orbital","orbita",9,130],
 	[Vector2(2070,1540),"Ilha Jardim","jardim",1,150],
-	[Vector2(2170,1000),"Base Submarina","oceano",5,160],
+	[Vector2(2160,1065),"Base Submarina","oceano",5,160],
 	[Vector2(280,860),"Floresta","terra",4,40],
 	[Vector2(220,1770),"Ferro-Velho","terra",4,154],
-	[Vector2(1175,664),"Cidade Alta","cidade",5,25],
-	[Vector2(978,2195),"Circuito Aurora","aurora",0,16],
+	[Vector2(1190,636),"Cidade Alta","cidade",5,25],
+	[Vector2(1005,2252),"Circuito Aurora","aurora",0,16],
 	[Vector2(1990,2130),"Posto Terrestre","terra",2,60],
-	[Vector2(605,1980),"Arena Aurora","aurora",0,30],
-	[Vector2(1970,830),"Praia de Voltara","oceano",5,0]]
+	[Vector2(586,1970),"Arena Aurora","aurora",0,30],
+	[Vector2(1940,870),"Praia de Voltara","oceano",5,0]]
 const MAX_CLEARINGS = 36
 var hud
 var entries: Array

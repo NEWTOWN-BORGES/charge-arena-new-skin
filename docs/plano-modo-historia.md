@@ -14,7 +14,7 @@
 - **2A · f3e491f.** Seis episódios opcionais com nove relíquias, desbloqueios e habilidades.
 - **2B · a3e307e.** As restantes 39 relíquias têm missões em dez bairros. A caderneta reúne as 48.
 - **2C · eb6d932.** Voltara com caminhos, nevoeiro e acesso aos episódios. Os nove APKs destas três etapas estão na [release apk](https://github.com/NEWTOWN-BORGES/charge-arena-new-skin/releases/tag/apk), verificados por SHA-256.
-- **Fase 3.** Sete páginas por temporada e uma por episódio opcional, num total de 40 vinhetas. Por pedido posterior, a cidade passou a ter uma ilustração steampunk contínua em `art/story/voltara.png`, com a Cidade Alta no centro, a serra, as ilhas flutuantes, a praia, a base submarina e o porto espacial. A planta anterior continua disponível em `tools/voltara.py`. Os marcadores e a progressão continuam no Godot.
+- **Fase 3.** Sete páginas por temporada e uma por episódio opcional, num total de 40 vinhetas. Em `art/story/voltara.png`, os robôs reconstruíram Voltara depois do apocalipse. A central da Cidade Alta abastece os bairros de chapa, as oficinas e o mercado de baterias. A serra, as ilhas flutuantes, a praia, a base submarina e o porto espacial fazem parte da mesma paisagem. A planta anterior continua disponível em `tools/voltara.py`. Os marcadores e a progressão continuam no Godot.
 - Os APKs de teste de Voltara têm identificadores separados da fase 1 e começam com a progressão normal.
 
 ## Contexto
