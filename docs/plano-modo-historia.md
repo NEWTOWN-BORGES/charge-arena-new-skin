@@ -214,3 +214,11 @@ Os pormenores de cada parte estão nas secções abaixo.
 - **Capturas no S23, A15 e 15C:** uma conversa a escrever devagar, um cartão de capítulo, uma página de vinhetas, o mapa com os fillers, um combate filler e as relíquias no hangar.
 - **15C:** um teste de resistência curto (`$S/sim/soak.gd`) que abre páginas de vinhetas e conversas, para confirmar que a memória não cresce.
 - **Cada fase acaba assim:** commit no `main` só com os ficheiros listados (nunca `docs/mockups/dobraveis/prompt-e-fontes.md`), três APKs nas vagas seguintes, verificação do md5 e envio das ligações.
+
+## Voltara LAB
+
+O APK de leitura usa o pacote separado `org.chargearena.voltarahistorialab`. No mapa, escolhe a temporada e toca num ponto ou em **Capítulos**. Cada sessão de leitura mostra apenas um capítulo, interlúdio, epílogo ou episódio secundário. Os diálogos seguem o resumo do jogo e incluem o desfecho dos encontros. Ao terminar ou tocar em **Voltar ao mapa**, escolhes o destino seguinte. Os vistos da lista duram até fechares a aplicação e não contam como vitórias.
+
+```sh
+tools/export_apk.sh voltara-lab.apk org.chargearena.voltarahistorialab "Voltara LAB" "$(git rev-parse --short HEAD)" open_test,story_lab,redmi15c
+```

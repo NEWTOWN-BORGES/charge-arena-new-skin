@@ -6,6 +6,7 @@
 #   nome       por omissão "Charge Arena Teste"
 #   versão     por omissão o hash curto do commit
 #   features   por omissão nenhuma; "open_test" faz a versão LAB (tudo desbloqueado)
+#              "open_test,story_lab,redmi15c" abre a leitura por capítulos sem combates.
 #   ícone      por omissão "bit"; usa art/icon/<ícone>_icon.png, _foreground e _background
 #   arq        por omissão "arm64" (arm64-v8a); "arm32" faz o APK para telemóveis com Android
 #              de 32 bits (armeabi-v7a), como os Android Go (ex.: Redmi A3); "all" leva os dois

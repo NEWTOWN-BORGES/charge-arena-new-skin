@@ -632,7 +632,7 @@ static func lines(boss: int, moment: String) -> Array:
 
 static func round_card(step: int, boss: int, arena_name: String, bg: String = "") -> Array:
 	# The card that opens each round: the rival's name over its own arena.
-	return [SCENE, speaker_name(boss), {"bg": bg if bg != "" else "arena_%d" % boss, "chapter": TranslationServer.translate("RONDA %d DE %d") % [step + 1, ORDER.size()], "place": arena_name}]
+	return [SCENE, speaker_name(boss), {"round_index": step, "bg": bg if bg != "" else "arena_%d" % boss, "chapter": TranslationServer.translate("RONDA %d DE %d") % [step + 1, ORDER.size()], "place": arena_name}]
 
 static func face_key(who: int) -> String:
 	match who:

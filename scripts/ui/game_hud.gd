@@ -5660,6 +5660,7 @@ func show_relics(prizes: Array = []) -> void:
 	book.open(self, prizes, platinum_pending)
 	platinum_pending = false
 
+var story_lab := OS.has_feature("open_test") and OS.has_feature("story_lab")
 var bosses_hard = false
 var bosses_entries: Dictionary = {}
 var bosses_note: Label
@@ -5687,6 +5688,8 @@ func build_bosses_menu() -> void:
 	for hard in [false, true]:
 		var tab = Button.new()
 		tab.text = tr("DIFÍCIL") if hard else "NORMAL"
+		if story_lab:
+			tab.text = tr("TEMPORADA %d") % (2 if hard else 1)
 		tab.custom_minimum_size = Vector2(0, 64)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tab.add_theme_font_override("font", font_title)
@@ -5701,9 +5704,12 @@ func build_bosses_menu() -> void:
 	# lost fight into a won one.
 	# The whole story as conversations only, no matches: as far as you have played it (all of
 	# it in the LAB build).
-	var recap = make_button("VER HISTÓRIA  ▶", false)
+	var recap = make_button("CAPÍTULOS" if story_lab else "VER HISTÓRIA  ▶", story_lab)
 	recap.add_theme_font_size_override("font_size", 20)
-	recap.pressed.connect(func(): story_recap_requested.emit(bosses_hard))
+	if story_lab:
+		recap.pressed.connect(city_map.list_chapters)
+	else:
+		recap.pressed.connect(func(): story_recap_requested.emit(bosses_hard))
 	stack.add_child(recap)
 	var buttons = HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 10)
@@ -5748,6 +5754,8 @@ func show_bosses_tab(hard: bool) -> void:
 	bosses_note.text = (tr("DIFÍCIL · %d/%d · os chefes lutam com as skins difíceis; vence um para ganhar a sua.") if hard else tr("NORMAL · %d/%d · enfrenta os chefes por ordem. Vence um chefe para ganhar a sua skin.")) % [won, official.size()]
 	if hard and not bool(bosses_entries.get("hard_open", true)):
 		bosses_note.text = tr("DIFÍCIL · BLOQUEADO · acaba primeiro a história no NORMAL (os %d adversários) para abrir o DIFÍCIL.") % list.size()
+	if story_lab:
+		bosses_note.text = tr("LAB · Sem combates. Escolhe um ponto no mapa ou abre os capítulos.")
 	city_map.setup(self, list, hard)
 
 func layout_bosses() -> void:
@@ -5789,6 +5797,8 @@ func play_story_talk(lines: Array, done: Callable = Callable()) -> void:
 		add_child(layer)
 		story_talk = preload("res://scripts/story/story_talk.gd").new()
 		layer.add_child(story_talk)
+		if story_lab:
+			story_talk.skip_button.text = "VOLTAR AO MAPA"
 		story_talk.finished.connect(func(_skipped):
 			var next = story_talk_done
 			story_talk_done = Callable()

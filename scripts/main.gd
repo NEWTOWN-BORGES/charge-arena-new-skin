@@ -822,8 +822,27 @@ func story_recap_hard() -> Array:
 			break
 	return lines
 
+# The reader uses the existing recap so story outcomes match the regular game.
+# Each map pin can own several chapters, e.g. the prologue and the first round.
+func reading_chapters(hard: bool) -> Array:
+	var chapters: Array = []
+	var step = 0
+	for line in story_recap(hard):
+		if line[0] == StoryScript.SCENE:
+			step = line[2].get("round_index", step)
+			# A scripted title immediately after a round card supersedes it.
+			if not chapters.is_empty() and chapters.back().lines.size() == 1:
+				chapters.pop_back()
+			chapters.append({"step": step, "lines": []})
+		chapters.back().lines.append(line)
+	return chapters
+
 func open_bosses() -> void:
-	hud.open_bosses({"normal": story_entries(false), "hard": story_entries(true), "hard_open": story_hard_open()})
+	var entries = {"normal": story_entries(false), "hard": story_entries(true), "hard_open": story_hard_open()}
+	if hud.story_lab:
+		entries.chapters = [reading_chapters(false), reading_chapters(true)]
+		entries.episodes = side_episodes()
+	hud.open_bosses(entries)
 
 func side_episodes() -> Array:
 	return StoryScript.FILLERS + StoryScript.city_episodes()
