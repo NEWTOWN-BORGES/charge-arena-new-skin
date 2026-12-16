@@ -116,5 +116,5 @@ scene.render.resolution_x=scene.render.resolution_y=1600
 scene.render.image_settings.file_format='JPEG'
 scene.render.image_settings.quality=91
 scene.view_settings.look="AgX - Medium High Contrast"
-scene.render.filepath=str(root/'art/story/voltara.jpg')
+scene.render.filepath=str(root/'voltara-2c.jpg')
 bpy.ops.render.render(write_still=True)

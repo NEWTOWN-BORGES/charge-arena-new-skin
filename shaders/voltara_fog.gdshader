@@ -8,7 +8,7 @@ void fragment() {
 		vec2 delta = UV-clearings[i];
 		nearest = min(nearest, dot(delta,delta));
 	}
-	float fog = smoothstep(0.008,0.041,nearest);
+	float fog = smoothstep(0.016,0.071,nearest);
 	vec3 town = texture(TEXTURE,UV).rgb;
-	COLOR = vec4(mix(town, vec3(0.025,0.054,0.105) + town*0.095, fog),1.0);
+	COLOR = vec4(mix(town, vec3(0.025,0.061,0.115) + town*vec3(0.17,0.23,0.29), fog),1.0);
 }

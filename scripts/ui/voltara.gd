@@ -15,22 +15,22 @@ const BRANCHES = {
 const LANDMARKS = [
 	[Vector2(420,370),"Castle Siege · Ilhas","jardim",8],
 	[Vector2(500,770),"Castle Siege · Floresta","terra",6],
-	[Vector2(1580,290),"Estação Orbital","orbita",9],
-	[Vector2(1950,2020),"Ilha Jardim","jardim",1],
+	[Vector2(1540,275),"Estação Orbital","orbita",9],
+	[Vector2(2030,2080),"Ilha Jardim","jardim",1],
 	[Vector2(2110,1320),"Base Submarina","oceano",5],
-	[Vector2(490,1040),"Floresta","terra",4],
-	[Vector2(300,1900),"Ferro-Velho","terra",4],
+	[Vector2(290,901),"Floresta","terra",4],
+	[Vector2(355,1830),"Ferro-Velho","terra",4],
 	[Vector2(1160,1040),"Cidade Alta","cidade",5],
-	[Vector2(1090,2190),"Circuito Aurora","aurora",0],
+	[Vector2(1080,2170),"Circuito Aurora","aurora",0],
 	[Vector2(1510,1440),"Posto Terrestre","terra",2],
-	[Vector2(770,1980),"Arena Aurora","aurora",0]]
+	[Vector2(750,2055),"Arena Aurora","aurora",0]]
 var hud
 var entries: Array
 var hard := false
 var land: TextureRect
 var ink: Control
 var centre := ROAD[0] as Vector2
-var zoom := 0.9
+var zoom := 0.81
 var fingers := {}
 var down := Vector2.ZERO
 var moved := false
@@ -220,7 +220,10 @@ func paint():
 		ink.draw_line(a,b,UiKit.NIGHT,13,true)
 		ink.draw_dashed_line(a,b,UiKit.GOLD if entries[i].open else UiKit.MUTED,5,12)
 	for band in active:
-		ink.draw_dashed_line(point(ROAD[active[band]]),point(BRANCHES[band]),UiKit.CYAN,5,10)
+		var start = point(ROAD[active[band]])
+		var end = point(BRANCHES[band])
+		ink.draw_line(start, end, Color("235371"), 7, true)
+		ink.draw_dashed_line(start, end, UiKit.CYAN, 4, 10)
 	for site in LANDMARKS:
 		if not entries[site[3]].open or zoom < 0.75: continue
 		var at = point(site[0])
