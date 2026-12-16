@@ -73,8 +73,11 @@ func run() -> void:
 	# ---------------------------------------------------------------- the catalogue
 	check(Powers.ULTIMATES.size() == 11 and Powers.ULTIMATES.all(func(u): return u.charge == Powers.ULTIMATE_CHARGE and u.price == 0), "Eleven ultimates, none of them for sale and all charging the same")
 	check(Powers.ULTIMATES.all(func(u): return Powers.is_ultimate(u.id) and not Powers.entry(u.id).is_empty()), "Each one is found by id, like any other power")
-	var carriers = Skins.CATALOG.filter(func(s): return s.ultimate != "")
-	check(carriers.size() == Skins.CATALOG.size() - 1 and carriers.all(func(s): return Powers.is_ultimate(s.ultimate)), "Every skin but BIT carries an ultimate of its own")
+	var official = Skins.CATALOG.filter(func(s): return not s.has("relic_of"))
+	var carriers = official.filter(func(s): return s.ultimate != "")
+	check(carriers.size() == official.size() - 1 and carriers.all(func(s): return Powers.is_ultimate(s.ultimate)), "Every official skin but BIT carries an ultimate of its own")
+	for relic in Skins.CATALOG.filter(func(s): return s.has("relic_of")):
+		check(not Powers.is_ultimate(relic.ultimate) and Powers.base_id(relic.ultimate) == relic.boost, relic.name + " uses its enhanced power")
 	check(String(Skins.CATALOG[Skins.hard_of_boss(0)].ultimate) == "sun_beam", "BIT DE ELITE carries the RAIO DE ELITE that HÉLIO teaches him")
 	check(String(Skins.CATALOG[0].ultimate) == "", "The standard pilot is the one without: it is the training opponent, not a boss")
 	# Hard-mode skins share their boss's ultimate; the uniqueness is counted over the bosses.

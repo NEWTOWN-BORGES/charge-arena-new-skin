@@ -135,7 +135,11 @@ func run() -> void:
 	# Weapon sounds follow the pilot's skin.
 	var streams: Array = []
 	for skin in range(game.Skins.CATALOG.size()):
-		# A hard-mode skin fires with its boss's sound, on purpose.
+		# Each variant uses the voice and sound bank of its original pilot.
+		if game.Skins.CATALOG[skin].has("relic_of"):
+			var base = game.Skins.base_of(skin)
+			check(base == game.Skins.CATALOG[skin].relic_of and game.tones.has("shot_%d_0" % base), "Relic %d has a pilot sound bank" % skin)
+			continue
 		if game.Skins.CATALOG[skin].has("hard_of"):
 			continue
 		var stream: AudioStream = game.tones.get("shot_%d" % skin)

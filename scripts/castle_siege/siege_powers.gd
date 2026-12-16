@@ -248,7 +248,7 @@ static func info(id: String, overload: bool = false) -> Dictionary:
 static func character_of(skin: int) -> int:
 	if skin < 0 or skin >= Skins.CATALOG.size():
 		return skin
-	return int(Skins.CATALOG[skin].get("hard_of", skin))
+	return Skins.base_of(skin)
 
 static func ultimate_for_skin(skin: int) -> String:
 	if skin < 0 or skin >= Skins.CATALOG.size():

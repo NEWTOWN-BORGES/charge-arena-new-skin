@@ -65,6 +65,16 @@ func run() -> void:
 			check(names.count(wanted[t][0]) == wanted[t][1], label + ": tab %d shows its %d %s keys" % [t, wanted[t][1], wanted[t][0]])
 			check(names.count("tab") == 3 and names.has("back") and names.has("play") and names.has("net") and names.has("options"), label + ": tab %d keeps the tabs, VOLTAR, JOGAR, the room and the options" % t)
 			check(laid_out(hits, screen, false), label + ": tab %d: every key on screen, none over another" % t)
+		pick.tab = 0
+		for expected in [24,48,0]:
+			pick._act({"id":"robot_next"})
+			pick.panel.queue_redraw()
+			await frames(2)
+			var page = pick._hits.filter(func(h):return h.id == "robot")
+			check(page.size() == 24 and page[0].arg == expected and page[-1].arg == expected + 23 and laid_out(screen_hits(pick),screen,false), "Pilot page starting at %d" % expected)
+		pick.tab = 2
+		pick.panel.queue_redraw()
+		await frames(2)
 		var hits := screen_hits(pick)
 		var play: Rect2 = hits.filter(func(h): return h.id == "play")[0].rect
 		var back: Rect2 = hits.filter(func(h): return h.id == "back")[0].rect

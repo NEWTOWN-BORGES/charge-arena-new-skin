@@ -26,6 +26,8 @@ const RED_TAKEN := Color("ff5a6e")       # na rede: o robô que o outro jogador 
 
 var skins: Skins
 var skin: int = 0
+const PAGE_SIZE = 24
+var robot_page := 0
 var picks: Array = SiegePowers.STARTER.duplicate()
 var slot: int = 0                 # o lugar que a próxima abilidade escolhida ocupa
 var focus: String = "gancho"      # a abilidade de que se lê a descrição
@@ -87,6 +89,7 @@ func _ready() -> void:
 	if not MAPS.any(func(m): return m[0] == map_id):
 		map_id = "arena"
 	skin = int(skins.selected)
+	robot_page = skin / PAGE_SIZE
 	if brawl:
 		# O MATA-MATA tem as suas abilidades (SiegePowers.BRAWL): começa com as duas iniciais de lá.
 		picks = SiegePowers.BRAWL_STARTER.duplicate()
@@ -164,6 +167,11 @@ func tap(p: Vector2) -> void:
 			return
 
 func _act(h: Dictionary) -> void:
+	if h.id in ["robot_prev", "robot_next"]:
+		var pages = ceili(float(Skins.CATALOG.size()) / PAGE_SIZE)
+		robot_page = posmod(robot_page + (1 if h.id == "robot_next" else -1), pages)
+		_ui_sound("click_001")
+		return
 	if String(h.id).begins_with("net"):
 		_net_act(h)
 		return
@@ -346,13 +354,23 @@ func _draw() -> void:
 	panel.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 ## Deitada (tablets e janelas largas): a folha de 1280×720 de sempre.
+func _robot_page_buttons(at: Vector2, width: float, height: float) -> void:
+	var total = ceili(float(Skins.CATALOG.size()) / PAGE_SIZE)
+	_button(Rect2(at, Vector2(width,height)), "◀", "robot_prev", ACCENT)
+	_center(at + Vector2(width+44,height/2+6), "%d / %d" % [robot_page+1,total], 18, Color.WHITE)
+	_button(Rect2(at + Vector2(width+88,0), Vector2(width,height)), "▶", "robot_next", ACCENT)
+
 func _draw_wide() -> void:
 	_text(Vector2(36, 54), "MATA-MATA" if brawl else "CASTLE SIEGE", 34, Color.WHITE, _title)
 	_text(Vector2(300, 52), _mode_line(), 13, MUTED)
 	# Os robôs (6 colunas).
 	_text(Vector2(36, 98), "ROBÔ", 16, ACCENT)
-	for i in Skins.CATALOG.size():
-		var r := Rect2(Vector2(36 + (i % 6) * 74, 110 + (i / 6) * 74), Vector2(68, 68))
+	_robot_page_buttons(Vector2(442,510) if _tall else Vector2(253,68), 82 if _tall else 64, 46 if _tall else 36)
+	for cell in PAGE_SIZE:
+		var i = robot_page * PAGE_SIZE + cell
+		if i >= Skins.CATALOG.size():
+			break
+		var r := Rect2(Vector2(36 + (cell % 6) * 74, 110 + (cell / 6) * 74), Vector2(68, 68))
 		var open: bool = skins.is_unlocked(i)
 		panel.draw_rect(r, CARD)
 		var tex: Texture2D = _portrait(i)
@@ -575,8 +593,12 @@ func _tab_robot(overload: bool) -> void:
 	_text(Vector2(24, 550), "ESCOLHE O ROBÔ", 15, ACCENT)
 	var tile := 106.0
 	var gap: float = (680.0 - tile * 6.0) / 5.0
-	for i in Skins.CATALOG.size():
-		var r := Rect2(Vector2(20 + (i % 6) * (tile + gap), 562 + (i / 6) * (tile + gap)), Vector2(tile, tile))
+	_robot_page_buttons(Vector2(442,510) if _tall else Vector2(253,68), 82 if _tall else 64, 46 if _tall else 36)
+	for cell in PAGE_SIZE:
+		var i = robot_page * PAGE_SIZE + cell
+		if i >= Skins.CATALOG.size():
+			break
+		var r := Rect2(Vector2(20 + (cell % 6) * (tile + gap), 562 + (cell / 6) * (tile + gap)), Vector2(tile, tile))
 		var open: bool = skins.is_unlocked(i)
 		_box(r, Color(0.17, 0.21, 0.34) if i == skin else CARD, ACCENT if i == skin else Color(1, 1, 1, 0.1), 14, 3 if i == skin else 1)
 		var pic: Texture2D = _portrait(i)
