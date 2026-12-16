@@ -38,6 +38,7 @@ const FINAL = ECLIPSE
 const SCENE = -3
 # The fight card shown right before a match: [VERSUS, "", {"left", "right", "round", "place", ...}].
 const VERSUS = -5
+const PAGE = -6
 const LOCUTOR = -4
 const SHADOW = {"shadow": true}
 
@@ -55,6 +56,7 @@ const INTRO = [
 	[SCENE, "A MULTA", {"bg": "rua", "chapter": "CAPÍTULO 1", "place": "Avenida de Voltara · 19:42"}],
 	[NARRADOR, "Voltara, a cidade dos robôs. Fim de tarde, hora de ponta."],
 	[NARRADOR, "O BIT estuda engenharia na Universidade de Voltara. Tem um projeto para entregar às oito. São sete e quarenta."],
+	[PAGE, "", {"panels": ["n0_1", "n0_2"], "captions": ["Faltam vinte minutos.", "E um sinal vermelho."]}],
 	[BIT, "Doze minutos de avenida. Oito, se apanhar os verdes. Só um bocadinho mais depressa…"],
 	[NARRADOR, "UIII-UUU! UIII-UUU!", {"fx": "siren"}],
 	[AGENTE, "Robô modelo BIT, encoste à direita e desligue os propulsores.", {"fx": "siren"}],
@@ -125,6 +127,7 @@ const PROLOGUE = INTRO
 const LINES = {
 	ROSCA: {
 		"before": [
+			[PAGE, "", {"panels": ["n6_1", "n6_2"], "captions": ["Um estreante na grelha.", "O motor já ruge."]}],
 			[ROSCA, "Então tu é que és o estudante? Um BIT de série na Taça. Isto vai ser rápido."],
 			[BIT, "E tu és o ROSCA. A volta mais rápida do circuito no ano passado. Li sobre ti."],
 			[ROSCA, "Leste? Então sabes que as minhas sentinelas disparam sozinhas. Vruum!"],
@@ -183,6 +186,7 @@ const LINES = {
 	},
 	BATIDA: {
 		"before": [
+			[PAGE, "", {"panels": ["n8_1", "n8_2"], "captions": ["O silêncio da BATIDA.", "Dois amigos, uma Taça."]}],
 			[BATIDA, "Desculpa não te ter atendido. Não sabia como te dizer."],
 			[BIT, "Que também te inscreveste? Podias ter dito, BATIDA."],
 			[BATIDA, "A enfermaria do circuito fecha no fim do ano. Sem o prémio, ninguém trata dos pilotos. Também tenho as minhas propinas."],
@@ -223,6 +227,7 @@ const LINES = {
 	},
 	GANCHO: {
 		"before": [
+			[PAGE, "", {"panels": ["n9_1", "n9_2"], "captions": ["Cheira a sal.", "O capitão espera."]}],
 			[GANCHO, "Arr! Um BIT perdido no meu recife. Que tesouro me trazes, marinheiro?"],
 			[BIT, "Só dívidas, capitão."],
 			[GANCHO, "Então lutas pelo ouro, como eu. Gosto de um adversário honesto."],
@@ -296,6 +301,7 @@ const LINES = {
 	},
 	HELIO: {
 		"before": [
+			[PAGE, "", {"panels": ["n10_1", "n10_2"], "captions": ["O sol desce à arena.", "BIT ergue os olhos."]}],
 			[HELIO, "Então és tu o BIT de quem todos falam. Mostra-me o que vales, pequeno."],
 			[BIT, "Estou pronto, campeão."],
 			[HELIO, "Ninguém está pronto para o sol."],
@@ -322,6 +328,7 @@ const LINES = {
 	ECLIPSE: {
 		"before": [
 			[LOCUTOR, "A GRANDE FINAL! De um lado, o estudante que ninguém esperava. Do outro, o invicto ECLIPSE!", {"fx": "shake"}],
+			[PAGE, "", {"panels": ["n5_1", "n5_2"], "captions": ["A última ronda.", "A sombra tem rosto."]}],
 			[ECLIPSE, "Então o robô de série chegou à final. Com um brilho emprestado."],
 			[BIT_ELITE, "E com o teu chip. Sabotaste pilotos e compraste dirigentes. Hoje acaba, ECLIPSE."],
 			[ECLIPSE, "Provas não ganham finais, estudante. A minha singularidade engole tudo. Até a tua luz."],
@@ -337,6 +344,7 @@ const LINES = {
 			[LOCUTOR, "O BIT DE ELITE VENCE A TAÇA CHARGE ARENA!", {"fx": "shake"}],
 			[NARRADOR, "Com o chip e com os dados da ÓRBITA, o Conselho das Arenas expulsa o ECLIPSE e o MAGNUS da Liga."],
 			[BATIDA, "CAMPEÃO! O prémio paga a universidade… e chega para a enfermaria não fechar?"],
+			[PAGE, "", {"panels": ["n12_1", "n12_2"], "captions": ["A bancada vem abaixo.", "A enfermaria fica aberta."]}],
 			[BIT_ELITE, "Chega para as duas coisas. Fica com a tua parte, BATIDA."],
 			[HELIO, "Bem feito, BIT. A arena está limpa outra vez."],
 			[BIT_ELITE, "E desta vez… vou conduzir devagar."],
@@ -383,6 +391,7 @@ const S2_INTRO = [
 	[BIT_ELITE, "O que foi isto? Vem do centro da cidade."],
 	[NARRADOR, "Hologramas a cair, carros virados, alarmes por todo o lado. E no meio do fumo, uma figura enorme, de olhos acesos.", {"fx": "siren"}],
 	[MAGNUS, "SUCATA… TUDO SUCATA… A CIDADE TEM DE FICAR EM SILÊNCIO.", {"face": "dark", "fx": "shake"}],
+	[PAGE, "", {"panels": ["h0_1", "h0_2"], "captions": ["O chão treme.", "Do fumo surge MAGNUS."]}],
 	[BIT_ELITE, "O MAGNUS? Foi expulso da Liga… mas está diferente. A armadura, os olhos… está todo escuro."],
 	[AGENTE, "Civis, afastem-se! Já chamámos os pilotos de arena!", {"fx": "siren"}],
 	[AGENTE, "…Pelo menos tentámos. Nenhum atende o comunicador."],
@@ -426,6 +435,7 @@ const S2_LINES = {
 	ROSCA: {
 		"before": [
 			[LOCUTOR, "Primeiro combate: o campeão da temporada passada, o BIT DE ELITE… contra a sombra do ROSCA!"],
+			[PAGE, "", {"panels": ["h6_1", "h6_2"], "captions": ["O mesmo motor.", "Outro olhar."]}],
 			[ROSCA, "Vruum… a tua sucata vai ser minha, estudante.", DARK],
 			[BIT_ELITE, "ROSCA, sou eu, o BIT. Disseste que eu tinha futuro, lembras-te?"],
 			[ROSCA, "Futuro… não há futuro. Só a luz.", DARK],
@@ -480,6 +490,7 @@ const S2_LINES = {
 	GANCHO: {
 		"before": [
 			[GANCHO, "Arr… o tesouro agora é do sol negro. E tu és a próxima presa.", DARK],
+			[PAGE, "", {"panels": ["h9_1", "h9_2"], "captions": ["A maré virou.", "Um sol negro no horizonte."]}],
 			[MAGNUS_IMP, "Sol negro… ouviste isto, BIT?"],
 		],
 		"won": [
@@ -526,6 +537,7 @@ const S2_LINES = {
 		"before": [
 			[BATIDA, "…", DARK],
 			[BIT_ELITE, "BATIDA? Não… tu não.", {"mood": "hit", "fx": "shake"}],
+			[PAGE, "", {"panels": ["h8_1", "h8_2"], "captions": ["BIT reconhece o ritmo.", "Ela já não o reconhece."]}],
 			[BATIDA, "Não conheço nenhum BIT. Fica quieto… isto não vai doer nada.", DARK],
 			[MAGNUS_IMP, "Ela não te reconhece, BIT. Vence-a: é a única maneira de a ajudar."],
 		],
@@ -538,6 +550,7 @@ const S2_LINES = {
 	ECLIPSE: {
 		"before": [
 			[LOCUTOR, "MEIA-FINAL! O vilão da temporada passada está de volta: o ECLIPSE!"],
+			[PAGE, "", {"panels": ["h5_1", "h5_2"], "captions": ["A sombra regressou.", "Quem a comanda agora?"]}],
 			[BIT_ELITE, "ECLIPSE. Estás corrompido como os outros… ou foste tu outra vez?"],
 			[ECLIPSE, "Eu? Desta vez não, estudante. Mas vou gostar de te apagar na mesma.", DARK],
 		],
@@ -554,6 +567,7 @@ const S2_LINES = {
 			[SCENE, "A FINAL", {"bg": "estadio", "chapter": "TEMPORADA 2 · FINAL", "place": "Estádio de Voltara · a grande final"}],
 			[LOCUTOR, "A GRANDE FINAL! Do outro lado da arena… o finalista mistério!", {"fx": "shake"}],
 			[HELIO, "Pequeno BIT. Ensinei-te o meu raio… agora vou apagá-lo.", DARK],
+			[PAGE, "", {"panels": ["h10_1", "h10_2"], "captions": ["A voz do mestre.", "O brilho da singularidade."]}],
 			[MAGNUS_IMP, "HÉLIO! Sou eu, o teu braço direito. Li o teu registo. Sei que tentaste contê-la."],
 			[HELIO, "Contê-la? Ela mostrou-me a verdade. O sol negro vai engolir a Taça… e a memória de todos.", DARK],
 			[BIT_ELITE, "Naquela noite, salvaste o estádio inteiro. Agora é a minha vez de te salvar a ti."],
@@ -565,6 +579,7 @@ const S2_LINES = {
 			[SCENE, "A LUZ DE VOLTA", {"bg": "estadio", "chapter": "EPÍLOGO", "place": "Estádio de Voltara"}],
 			[HELIO_POENTE, "BIT… o que é que eu fiz? Pensei que a conseguia controlar. Obrigado por me trazeres de volta."],
 			[BIT_ELITE, "Seguraste-a para nos salvar. Só não tinhas de a segurar sozinho."],
+			[PAGE, "", {"panels": ["h12_1", "h12_2"], "captions": ["A cor regressa.", "O mestre volta a sorrir."]}],
 			[MAGNUS_IMP, "Bem-vindo de volta, mestre."],
 			[BATIDA_NEON, "BIT! Lembro-me de tudo! Da multa, do treino… de ti!", {"fx": "shake"}],
 			[BIT_ELITE, "Bem-vinda de volta, BATIDA."],
@@ -636,30 +651,36 @@ static func speaker_name(who: int) -> String:
 # Os identificadores e a ordem são persistentes. Nos pares muda o rival ao primeiro golo do BIT.
 const FILLERS = [
 	{"id":"e1", "band":"eclipse", "after":BROTO, "members":[24,25], "title":"Um segundo em falta",
-	"intro":[[BIT,"O relógio da oficina saltou um segundo. E a porta abriu sozinha."],
+	"intro":[[PAGE, "", {"panels": ["e1_1", "e1_2"], "captions": ["Um segundo roubado.", "Dois reflexos."]}],
+		[BIT,"O relógio da oficina saltou um segundo. E a porta abriu sozinha."],
 		[24,"Entrei de olhos apagados. Como me viste?"], [25,"Eu apaguei as câmaras. Esqueci-me do reflexo no vidro."]],
 	"won":[[25,"Toma o segundo que faltava. Vês o fio cor-de-rosa?"], [BIT,"Vai até ao banco de ensaio."]],
 	"lost":[[24,"Agora fecha os olhos. Vamos desaparecer outra vez."]]},
 	{"id":"e2", "band":"eclipse", "after":BROTO, "members":[26,27], "title":"O fio cor-de-rosa",
-	"intro":[[26,"Cada nó marca uma máquina. Não desates esse."], [BIT,"É o número da minha bancada."],
+	"intro":[[PAGE, "", {"panels": ["e2_1", "e2_2"], "captions": ["O fio entra na oficina.", "Alguém apaga a luz."]}],
+		[26,"Cada nó marca uma máquina. Não desates esse."], [BIT,"É o número da minha bancada."],
 		[27,"Se eu cortar a luz, nem o teu número vais ver."]],
 	"won":[[27,"A corrente voltou. Há alguém preso debaixo da cúpula."], [BIT,"Então ajudem-me a levantá-la."]],
 	"lost":[[26,"No escuro, o fio volta a ser meu."]]},
 	{"id":"e3", "band":"eclipse", "after":BROTO, "members":[28,29], "title":"O último turno",
-	"intro":[[28,"Era para esconder a solda. O chefe trancou-me cá dentro."], [29,"E tu trouxeste uma testemunha."],
+	"intro":[[PAGE, "", {"panels": ["e3_1", "e3_2"], "captions": ["A solda ainda está quente.", "A chave roda na porta."]}],
+		[28,"Era para esconder a solda. O chefe trancou-me cá dentro."], [29,"E tu trouxeste uma testemunha."],
 		[BIT,"Trouxe uma chave. Afasta-te da porta."]],
 	"won":[[29,"Fui eu que cortei as peças. Não te vou dizer para quem."], [28,"Pela primeira vez, vou sair daqui antes de nascer o sol."]],
 	"lost":[[29,"O turno só acaba quando eu mandar."]]},
 	{"id":"g1", "band":"gancho", "after":GANCHO, "members":[30], "title":"Carga sem dono",
-	"intro":[[BIT,"Há um cofre a bater debaixo do cais."], [30,"Eu só varro o convés. E os curiosos que sobem a bordo."]],
+	"intro":[[PAGE, "", {"panels": ["g1_1", "g1_2"], "captions": ["Três pancadas no cais.", "Uma pausa. Mais três."]}],
+		[BIT,"Há um cofre a bater debaixo do cais."], [30,"Eu só varro o convés. E os curiosos que sobem a bordo."]],
 	"won":[[30,"Pergunta ao VIGIA. Ele riscou o número do cofre."], [BIT,"E deixou a tinta fresca no diário."]],
 	"lost":[[30,"Homem ao mar! Outra vez."]]},
 	{"id":"g2", "band":"gancho", "after":GANCHO, "members":[31], "title":"A linha rasurada",
-	"intro":[[31,"Vejo tudo deste mastro. Até o medo nas tuas mãos."], [BIT,"Então também viste quem atirou o cofre ao mar."]],
+	"intro":[[PAGE, "", {"panels": ["g2_1", "g2_2"], "captions": ["Do alto do mastro…", "…alguém viu tudo."]}],
+		[31,"Vejo tudo deste mastro. Até o medo nas tuas mãos."], [BIT,"Então também viste quem atirou o cofre ao mar."]],
 	"won":[[31,"Era uma armadilha. O mergulhador ainda está lá em baixo."], [BIT,"Dá-me a corda. Agora."]],
 	"lost":[[31,"Da próxima vez, sobe com a maré."]]},
 	{"id":"g3", "band":"gancho", "after":GANCHO, "members":[32], "title":"O coração do porto",
-	"intro":[[32,"O meu íman ficou preso ao cofre. Cada pancada puxa-me mais fundo."], [BIT,"Deixa-me inverter o campo. Confia em mim."]],
+	"intro":[[PAGE, "", {"panels": ["g3_1", "g3_2"], "captions": ["A corda estica.", "Lá em baixo, um sinal."]}],
+		[32,"O meu íman ficou preso ao cofre. Cada pancada puxa-me mais fundo."], [BIT,"Deixa-me inverter o campo. Confia em mim."]],
 	"won":[[32,"Era o sino do velho farol. Ainda bate certo."], [BIT,"Devolve-o ao porto. Hoje já nos guiou a casa."]],
 	"lost":[[32,"A corda está a ceder. Tenta outra vez."]]},
 ]
@@ -706,7 +727,7 @@ static func city_episodes() -> Array:
 			objective = objective % value
 		result.append({"id":"city%d" % i, "after":area[0], "title":skins[i].name, "members":[i],
 			"band":band, "rule":rule, "value":value, "objective":objective,
-			"intro":[[AGENTE,area[3]], [NARRADOR,skins[i].about], [BIT,objective]],
+			"intro":[[AGENTE,area[3]], [NARRADOR,skins[i].about], [BIT,CONDITIONS[rule],{"amount":value}]],
 			"won":[[AGENTE,"Missão cumprida. O bairro está seguro."]],
 			"lost":[[i,"Hoje não me apanhas."]]})
 	return result

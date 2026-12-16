@@ -1,6 +1,6 @@
 # Modo história: enredo profissional, falas mais lentas, vinhetas de BD e fillers com robôs descartados
 
-## Estado e próximos passos (continua)
+## Estado das fases
 - **Fase 1: feita.** Commit 1d1c535 no `main`, com a bateria a 112/113 (o `test_power_kit` já falhava antes). Os três APKs estão gerados em `$S/apk/charge-arena-{15c,a15,s23}-1d1c535.apk`.
   - Publicação confirmada na [release apk](https://github.com/NEWTOWN-BORGES/charge-arena-new-skin/releases/tag/apk). Os três ficheiros foram descarregados e verificados por MD5 e SHA-256.
 
@@ -10,9 +10,12 @@
 | Galaxy A15 | [A15](https://github.com/NEWTOWN-BORGES/charge-arena-new-skin/releases/download/apk/charge-arena-a15-1d1c535.apk) | `e7234c1d9c26f91031c5120519bcf36f` |
 | Galaxy S23 | [S23](https://github.com/NEWTOWN-BORGES/charge-arena-new-skin/releases/download/apk/charge-arena-s23-1d1c535.apk) | `79c684d814b85567e35e5428e3a11de9` |
 
-- **Galeria para aprovação.** [Folha por bandos](descartados/voltara.jpg) e [catálogo](descartados/catalogo.json) com 48 nomes, paletas, histórias propostas e habilidades. A [folha original](descartados/galeria.jpg) continua disponível. O catálogo contém cinco versões do MAGNUS, o que perfaz 39 robôs nas missões e nove nos fillers.
-- **2A em preparação.** O gerador do kit recupera as peças substituídas e a galeria exporta as receitas em `versions.json` com os nomes do kit em `kit_parts`. O cenário e o tema do Ferro-Velho estão preparados. O jogo ainda não inclui os episódios nem o desbloqueio das relíquias.
-- **A seguir** ficam a integração da 2A após a revisão, a coleção (2B), Voltara (2C) e as vinhetas da fase 3. Os APKs acima contêm apenas a fase 1.
+- **Galeria aprovada.** [Folha por bandos](descartados/voltara.jpg) e [catálogo](descartados/catalogo.json) com 48 nomes, paletas, histórias propostas e habilidades. A [folha original](descartados/galeria.jpg) continua disponível. O catálogo contém cinco versões do MAGNUS, o que perfaz 39 robôs nas missões e nove nos fillers.
+- **2A · f3e491f.** Seis episódios opcionais com nove relíquias, desbloqueios e habilidades.
+- **2B · a3e307e.** As restantes 39 relíquias têm missões em dez bairros. A caderneta reúne as 48.
+- **2C · eb6d932.** Voltara com caminhos, nevoeiro e acesso aos episódios. Os nove APKs destas três etapas estão na [release apk](https://github.com/NEWTOWN-BORGES/charge-arena-new-skin/releases/tag/apk), verificados por SHA-256.
+- **Fase 3.** Sete páginas por temporada e uma por episódio opcional, num total de 40 vinhetas. Por pedido posterior, a cidade passou a ser uma planta desenhada com ruas, prédios, rios e pontes. Para a gerar, executar `python tools/voltara.py` com Pillow e Shapely 2. Os marcadores e a progressão continuam no Godot.
+- Os APKs de teste de Voltara têm identificadores separados da fase 1 e começam com a progressão normal.
 
 ## Contexto
 O modo história continua com o mesmo enredo, mas mais bem contado:

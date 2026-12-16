@@ -58,6 +58,8 @@ var backdrop: TextureRect
 # dialogue box's accent, cinema bars, the chapter card's dimming, fades).
 var under: Control
 var over: Control
+var panels: Array[Texture2D] = []
+var revealed := 0
 var left_face: TextureRect
 var right_holder: Control
 var right_face: TextureRect
@@ -259,6 +261,16 @@ func show_entry() -> void:
 	state_time = 0.0
 	hold = 0.0
 	done_at = -1.0
+	panels.clear()
+	if speaker == Story.PAGE:
+		for key in opts.panels:
+			panels.append(load("res://art/story/panels/%s.jpg" % key))
+		revealed = 1
+		state = "page"
+		fade = 0.0
+		voice.stop()
+		arrange()
+		return
 	if speaker == Story.VERSUS:
 		# The fight card: it plays by itself and hands over to the match.
 		state = "versus"
@@ -285,6 +297,8 @@ func show_entry() -> void:
 	var narrator = speaker == Story.NARRADOR
 	# The script is written in Portuguese; each line is translated as it is shown.
 	var line = tr(String(lines[index][1]))
+	if opts.get("amount", 0) > 0:
+		line = line % opts.amount
 	if narrator:
 		caption.text = line
 		caption.visible_characters = 0
@@ -514,6 +528,13 @@ func _gui_input(event: InputEvent) -> void:
 func advance() -> void:
 	if lines.is_empty() or state == "fade":
 		return
+	if state == "page":
+		if revealed < panels.size():
+			revealed += 1
+			state_time = 0.0
+		else:
+			next_entry()
+		return
 	if state == "versus":
 		if state_time > 0.9:
 			next_entry()
@@ -544,6 +565,8 @@ func next_entry() -> void:
 	show_entry()
 
 func close(skipped: bool) -> void:
+	panels.clear()
+	over.queue_redraw()
 	hide()
 	lines = []
 	voice.stop()
@@ -648,6 +671,9 @@ func draw_over() -> void:
 	if lines.is_empty():
 		return
 	var c = over
+	if state == "page":
+		draw_page(c)
+		return
 	if state == "versus":
 		draw_versus(c)
 		return
@@ -672,3 +698,40 @@ func draw_over() -> void:
 		c.draw_rect(Rect2(size.x * 0.5 - half, size.y * 0.42 + 30.0, half * 2.0, 2), UiKit.SUN)
 	elif fade > 0.0:
 		c.draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, fade))
+
+# Only the active page owns these images. Leave the portrait cache alone.
+func draw_page(c: Control) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, size), INK)
+	var count = panels.size()
+	if count == 0:
+		return
+	var top = skip_button.position.y + skip_button.size.y + 16
+	var available = size.y - top - safe_bottom - 45
+	var across = size.x > size.y
+	var gap = 16.0
+	var w = (size.x - 44 - (count - 1) * gap) / count if across else size.x - 44
+	var h = available if across else (available - (count - 1) * gap) / count
+	var font = UiKit.strong_font()
+	var px = clampi(int(w / 23), 15, 25)
+	var band = font.get_height(px) * 2 + 12
+	var scale = minf(w / 768, maxf(1, h - band) / 460)
+	var frame = Vector2(768 * scale, 460 * scale + band)
+	var step = Vector2(frame.x + gap, 0) if across else Vector2(0, frame.y + gap)
+	var origin = Vector2(size.x/2, top + available/2) - (frame + step * (count - 1)) / 2
+	for i in count:
+		var at = origin + step * i
+		if i >= revealed:
+			c.draw_rect(Rect2(at, frame), Color("182134"))
+			c.draw_rect(Rect2(at, frame), Color("354561"), false, 2)
+			continue
+		if i == revealed - 1:
+			at.x += pow(1.0 - clampf(state_time / 0.32, 0.0, 1.0), 3) * size.x
+		var art = Rect2(at, frame - Vector2(0, band))
+		c.draw_rect(Rect2(at, frame).grow(4), Color("fff3db"))
+		c.draw_texture_rect(panels[i], art, false)
+		var words = tr(options().captions[i])
+		var text_height = font.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_CENTER, frame.x - 18, px).y
+		var baseline = Vector2(at.x + 9, art.end.y + (band - text_height) / 2 + font.get_ascent(px))
+		c.draw_multiline_string(font, baseline, words, HORIZONTAL_ALIGNMENT_CENTER, frame.x - 18, px, 2, INK)
+	var counter = "%d / %d    ▶" % [revealed, count]
+	c.draw_string(font, Vector2(0, size.y - safe_bottom - 15), counter, HORIZONTAL_ALIGNMENT_CENTER, size.x, 18, UiKit.SUN)

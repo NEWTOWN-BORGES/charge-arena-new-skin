@@ -91,6 +91,7 @@ if [[ ",$features," == *",redmi15c,"* ]]; then
 	find "$work"/art/ui/cards/robots -maxdepth 1 -name '*.png.import' -exec sed -i 's|^process/size_limit=0$|process/size_limit=512|' {} +
 	find "$work"/art/robots/portraits -maxdepth 1 -name '*.png.import' -exec sed -i 's|^process/size_limit=0$|process/size_limit=256|' {} +
 	find "$work"/art/story/faces -maxdepth 1 -name '*.png.import' -exec sed -i 's|^process/size_limit=[0-9]*$|process/size_limit=768|' {} +
+	find "$work"/art/story/panels -maxdepth 1 -name '*.png.import' -exec sed -i 's|^process/size_limit=[0-9]*$|process/size_limit=512|' {} +
 fi
 # The first import of a fresh copy now and then crashes on the way out; a second pass
 # picks up where it stopped.

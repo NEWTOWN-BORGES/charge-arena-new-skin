@@ -30,6 +30,9 @@ func every_line() -> Array:
 		for boss in table:
 			for moment in table[boss]:
 				out += table[boss][moment]
+	for episode in Story.FILLERS + Story.city_episodes():
+		for moment in ["intro", "won", "lost"]:
+			out += Story.episode_lines(episode, moment)
 	return out
 
 func translations() -> Dictionary:
@@ -49,12 +52,15 @@ func translations() -> Dictionary:
 func run() -> void:
 	var lines := every_line()
 	check(lines.size() > 300, "o guião tem as duas temporadas inteiras (%d falas)" % lines.size())
-	var speakers := [Story.NARRADOR, Story.AGENTE, Story.LOCUTOR, Story.SCENE, Story.VERSUS]
+	var speakers := [Story.NARRADOR, Story.AGENTE, Story.LOCUTOR, Story.SCENE, Story.VERSUS, Story.PAGE]
 	var bad_speaker := []
 	var too_long := []
 	var untranslated := []
 	var no_scene := []
 	var known := translations()
+	var pages = []
+	var panels := {}
+	var page_issues := []
 	for line in lines:
 		var who := int(line[0])
 		if not (who in speakers or (who >= 0 and who < Skins.CATALOG.size())):
@@ -69,10 +75,22 @@ func run() -> void:
 			var value := String(options.get(key, ""))
 			if value != "" and not bool(known.get(value, false)):
 				untranslated.append(value)
+		if who == Story.PAGE:
+			pages.append(line)
+			if options.panels.size() != options.captions.size() or options.panels.size() not in [2, 3]:
+				page_issues.append(line)
+			for key in options.panels:
+				if panels.has(key) or not ResourceLoader.exists("res://art/story/panels/%s.jpg" % key):
+					page_issues.append(key)
+				panels[key] = true
+			for words in options.captions:
+				if not known.get(words, false):
+					untranslated.append(words)
 		if who == Story.SCENE:
 			var bg := String(options.get("bg", "estadio"))
 			if not ResourceLoader.exists("res://art/story/scenes/%s.png" % bg):
 				no_scene.append(bg)
+	check(pages.size() == 20 and page_issues.is_empty(), "20 páginas com vinhetas únicas e legendas %s" % [page_issues])
 	check(bad_speaker.is_empty(), "todas as falas têm um falante que existe %s" % [bad_speaker])
 	check(too_long.is_empty(), "nenhuma fala passa de %d letras %s" % [MAX_CHARS, too_long])
 	check(untranslated.is_empty(), "tudo traduzido nas cinco línguas %s" % [untranslated])
@@ -109,6 +127,18 @@ func run() -> void:
 	var talk = Talk.new()
 	root.add_child(talk)
 	await process_frame
+	var page_ok = true
+	for page in pages:
+		talk.start([page])
+		page_ok = page_ok and talk.state == "page" and talk.revealed == 1
+		for i in page[2].panels.size():
+			page_ok = page_ok and talk.revealed == i + 1
+			talk.advance()
+		page_ok = page_ok and talk.panels.is_empty() and not talk.visible
+	check(page_ok, "cada toque revela uma vinheta e a saída liberta as imagens")
+	talk.start([pages[0]])
+	talk.close(true)
+	check(talk.panels.is_empty(), "saltar a página liberta as imagens")
 	# No synth voices in the test: a syllable still playing at exit would hold its stream.
 	for key in ["0", "8"]:
 		for n in 6:
