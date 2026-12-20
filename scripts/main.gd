@@ -3,6 +3,7 @@ const StoryScript = preload("res://scripts/story/story_script.gd")
 const ArenaTheme = preload("res://scripts/presentation/arena_theme.gd")
 const Rules = preload("res://scripts/gameplay/arena_rules.gd")
 const ArenaView = preload("res://scripts/presentation/arena_view.gd")
+const ComicLook = preload("res://scripts/presentation/comic_look.gd")
 const HUD = preload("res://scripts/ui/game_hud.gd")
 const TrainingMenu = preload("res://scripts/ui/training_menu.gd")
 const MatchIntro = preload("res://scripts/ui/match_intro.gd")
@@ -130,6 +131,9 @@ func configure_test_access(enabled: bool) -> void:
 	cosmetics.unlock_all = true
 
 func _ready() -> void:
+	# The look is chosen before anything is built (the comic look on trial, from Options).
+	VideoSettings.early_look()
+	ComicLook.refresh(get_tree())
 	if OS.has_feature("treino"):
 		# O APK de treino abre no menu da sala de treino: o Castle Siege ou o jogo original, com o
 		# teu robô e o do bot à escolha (BIT, GANCHO ou GANCHO NEGRO) e a ultimate sempre pronta.
@@ -183,6 +187,7 @@ func _ready() -> void:
 	hud.online_requested.connect(join_online)
 	hud.video_changed.connect(change_video)
 	hud.battery_saver_changed.connect(change_battery_saver)
+	hud.comic_style_changed.connect(change_comic_style)
 	hud.video_opened.connect(func(): mouse_firing = false)
 	hud.audio_changed.connect(change_audio)
 	video.load_preferences()
@@ -1889,6 +1894,17 @@ func change_audio(on: bool, volume: float) -> void:
 	hud.sync_audio(music)
 	if error != OK:
 		hud.video_note.text = "Aplicado nesta sessão. Não foi possível guardar as opções."
+
+func change_comic_style(on: bool) -> void:
+	if video.comic == on:
+		return
+	video.comic = on
+	video.apply_look()
+	video.save_preferences()
+	if not on:
+		ComicLook.uninstall(get_tree())
+	# Materials, ink hulls and the grade are all chosen as the world is built: start again.
+	get_tree().reload_current_scene()
 
 func change_battery_saver(on: bool) -> void:
 	video.battery_saver = on

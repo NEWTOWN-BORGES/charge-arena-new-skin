@@ -36,6 +36,7 @@ signal quit_requested
 signal replay_requested
 signal video_changed(fps: int, quality: int, sync: bool, counter: bool, shadows: bool)
 signal battery_saver_changed(on: bool)
+signal comic_style_changed(on: bool)
 signal video_opened
 signal audio_changed(enabled: bool, volume: float)
 signal layout_changed
@@ -142,6 +143,7 @@ var errors_choice: CheckButton
 var privacy_id_label: Label
 var language_choice: OptionButton
 var battery_choice: CheckButton
+var comic_choice: CheckButton
 # Set by main: this match is online, and the queue has waited long enough to offer the AI.
 var online = false
 var offer_ai = false
@@ -3845,6 +3847,13 @@ func build_video_menu() -> void:
 	# Real shadows are gone from the game: the toggle stays built but hidden.
 	shadow_choice.visible = false
 	counter_choice = big_toggle(picture, "Mostrar FPS")
+	# The comic look (ArtStyle "bd"), on trial: chosen as the world is built, so the game
+	# starts again to apply it.
+	comic_choice = big_toggle(picture, "Estilo BD (teste)")
+	comic_choice.toggled.connect(func(on): comic_style_changed.emit(on))
+	var comic_note = label("Traço de tinta e cor chapada, como numa banda desenhada. O jogo recomeça para aplicar.", 15, MUTED)
+	comic_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	picture.add_child(comic_note)
 	sound = option_section(option_pages[2], "SOM")
 	sfx_slider = volume_slider(sound, "Efeitos sonoros")
 	music_choice = big_toggle(sound, "Música")
@@ -4128,6 +4137,7 @@ func sync_video(settings) -> void:
 	counter_choice.set_pressed_no_signal(settings.show_fps)
 	shadow_choice.set_pressed_no_signal(settings.shadows)
 	battery_choice.set_pressed_no_signal(settings.battery_saver)
+	comic_choice.set_pressed_no_signal(settings.comic)
 	fps_label.visible = settings.show_fps
 	video_note.text = "Se o jogo travar, escolhe Leve ou baixa o limite de FPS."
 	refresh_option_chips()

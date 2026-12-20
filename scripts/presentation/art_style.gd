@@ -23,6 +23,7 @@ const SHADERS = {
 	"neon": preload("res://shaders/robot_paint_neon.gdshader"),
 	"premium": preload("res://shaders/robot_paint_premium.gdshader"),
 	"adulto": preload("res://shaders/robot_paint_adulto.gdshader"),
+	"bd": preload("res://shaders/robot_paint_bd.gdshader"),
 }
 
 const LOOKS = {
@@ -65,6 +66,14 @@ const LOOKS = {
 		# the arena furniture onto the court.
 		"shadows": true, "key": {"energy_scale": 0.33},
 	},
+	"bd": {
+		# Banda desenhada (manga a cores), the test look from the story panels: flat paint in
+		# tones under a light drawn from the upper left of the camera, a cold violet shade,
+		# screentone in the deep shade and an ink line around every robot. The world keeps the
+		# shipped painted nature and sky, its baked light flattened into tones.
+		"shadows": false, "day_sky": true, "key": {}, "ink": true,
+		"baked": {"toon": 1.0},
+	},
 	"adulto": {
 		"eyes": "slant", "shadows": true,
 		"env": {"tonemap": Environment.TONE_MAPPER_AGX, "exposure": 1.1, "ambient": 0.55, "ambient_color": Color("9fb3d9"), "contrast": 1.14, "saturation": 1.0},
@@ -92,6 +101,10 @@ static func lit_shots() -> bool:
 
 static func paint_shader() -> Shader:
 	return SHADERS.get(family(), null)
+
+static func ink() -> bool:
+	# An ink line around every robot (the hull in robots.gd), whatever the quality profile.
+	return bool(look().get("ink", false))
 
 static func eyes() -> String:
 	return String(look().get("eyes", ""))
@@ -320,7 +333,7 @@ static func world(theme: Dictionary) -> Dictionary:
 			out.merge({"floor": Color("c9c2b4"), "floor_alt": Color("bfb8aa"), "seam": Color("7d766a"), "line": Color("ff7a2e"),
 				"sky_top": Color("2f5d93"), "sky_mid": Color("9cb3cf"), "sky_low": Color("ffc98f"),
 				"key": Color("ffc98f"), "key_energy": 1.6, "fill": Color("8fb0ff"), "fill_energy": 0.45}, true)
-		"melhorado":
+		"melhorado", "bd":
 			out = theme.duplicate()
 			out.merge({"floor": Color("182c48"), "floor_alt": Color("203c60"), "seam": Color("4b7094"), "line": Color("f4f6fa")}, true)
 		_:

@@ -61,6 +61,10 @@ const INK = false
 # Small hardware (bolts, axles, seals, cables) gets no ink hull: outlined, every bolt read as
 # a dot and the hull doubled their triangles.
 const NO_INK = ["glow", "metal", "rubber"]
+
+static func ink() -> bool:
+	# The studio look has none; a stylised look (ArtStyle "bd") draws the hull on every robot.
+	return INK or ArtStyle.ink()
 const PAINTED = 0.25
 const OUTLINE_GROUP = "robot_outline"
 
@@ -560,7 +564,8 @@ static func _mount(view, parent: Node3D, key: String, placed: Array, paint: Dict
 	var signature = ""
 	for role in ["shell", "trim", "dark", "metal", "glow", "team", "rubber", "hazard", "label", "rust", "leaf", "leaf2", "cloud", "rock", "rock2", "grass", "turf"]:
 		signature += Color(paint.get(role, Color.WHITE)).to_html(false)
-	var meshes = merged(key + ":" + signature, placed, paint, outline and INK)
+	var inked = outline and ink()
+	var meshes = merged(key + ":" + signature + (":ink" if inked else ""), placed, paint, inked)
 	# Real shadows only from what stands by the court (robots, bricks, goal furniture).
 	var casts = ArtStyle.shadows() and (not parent.is_inside_tree() or Vector2(parent.global_position.x, parent.global_position.z).length() < 18.0)
 	var nodes: Array = []
@@ -572,7 +577,7 @@ static func _mount(view, parent: Node3D, key: String, placed: Array, paint: Dict
 		if role == "outline":
 			node.material_override = _outline(view)
 			node.add_to_group(OUTLINE_GROUP)
-			node.visible = view.quality_level > 0
+			node.visible = view.quality_level > 0 or ArtStyle.ink()
 		elif shadow_build:
 			# Unlit: no highlight, no reflection gives the body away; only the vertex colours
 			# (black and neon) are drawn.
@@ -895,6 +900,10 @@ static func _outline(view) -> ShaderMaterial:
 	if not view.materials.has("robot:outline"):
 		var mat = ShaderMaterial.new()
 		mat.shader = OUTLINE
+		if ArtStyle.ink():
+			# The comic line: a touch thicker and nearly black.
+			mat.set_shader_parameter("width", 0.02)
+			mat.set_shader_parameter("ink", Color(0.035, 0.03, 0.05))
 		view.materials["robot:outline"] = mat
 	return view.materials["robot:outline"]
 
@@ -906,4 +915,4 @@ static func set_quality(view, level: int) -> void:
 			mat.set_shader_parameter("surface_detail", 1.0 if level == 2 else 0.0)
 	if view.is_inside_tree():
 		for node in view.get_tree().get_nodes_in_group(OUTLINE_GROUP):
-			node.visible = level > 0
+			node.visible = level > 0 or ArtStyle.ink()

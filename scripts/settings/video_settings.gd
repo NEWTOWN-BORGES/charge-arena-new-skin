@@ -16,6 +16,7 @@ const RENDER_SCALES = [1.0, 1.0, 1.0]
 # had to be undone, so a phone that cannot hold it does not see-saw.
 const RECOVER_WINDOWS = 12
 const CONFIG_PATH = "user://video_settings.cfg"
+const ArtStyle = preload("res://scripts/presentation/art_style.gd")
 ## A versão feita para o Samsung Galaxy A15 (marca "a15" na exportação): um pouco mais potente que o
 ## Redmi 15C, por isso mais bonita e a 60 FPS (sem o perfil de telemóvel fraco, que o modelo "SM-A15…"
 ## e a GPU Mali-G57 lhe davam). `features` vazio: as marcas desta versão.
@@ -157,6 +158,8 @@ var shadows = is_strong_build()
 # remembered for when it is switched off.
 const SAVER_FPS = 30
 var battery_saver = false
+# The comic look on trial (ArtStyle "bd"): ink lines and flat paint.
+var comic = false
 var runtime_scale = 1.0
 var runtime_fps = 60
 var smooth_hud = true
@@ -224,6 +227,28 @@ func load_preferences(path: String = CONFIG_PATH) -> void:
 		saved_shadows = bool(s23.shadows)
 	configure(saved_fps, saved_quality, bool(config.get_value("video", "vsync", true)), bool(config.get_value("video", "show_fps", false)), int(saved_shadows))
 	battery_saver = bool(config.get_value("video", "battery_saver", false))
+	comic = bool(config.get_value("video", "comic", false))
+	apply_look()
+
+# Whether the comic look in use was put there by this option (and so is ours to take back).
+static var _comic_applied := false
+
+static func early_look(path: String = CONFIG_PATH) -> void:
+	# Read before the world is built (main._ready): only the look, the rest loads later.
+	var config = ConfigFile.new()
+	if config.load(path) == OK and bool(config.get_value("video", "comic", false)):
+		ArtStyle.current = "bd"
+		_comic_applied = true
+
+func apply_look() -> void:
+	# The comic look replaces the shipped one; a look picked another way (the captures choose
+	# their own) is left alone.
+	if comic:
+		ArtStyle.current = "bd"
+		_comic_applied = true
+	elif _comic_applied:
+		ArtStyle.current = "melhorado"
+		_comic_applied = false
 
 static func antialiasing(profile: int, mobile: bool = OS.has_feature("mobile")) -> int:
 	# All viewports share the same policy. A menu must not silently override the choice.
@@ -254,6 +279,7 @@ func save_preferences(path: String = CONFIG_PATH) -> Error:
 	config.set_value("video", "show_fps", show_fps)
 	config.set_value("video", "shadows", shadows)
 	config.set_value("video", "battery_saver", battery_saver)
+	config.set_value("video", "comic", comic)
 	config.set_value("video", "performance_version", 2)
 	config.set_value("video", "presentation_version", 3)
 	config.set_value("video", "low_end_version", 1)
