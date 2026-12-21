@@ -80,6 +80,14 @@ ANKLE = Vector((0.198, 0.14, 0.056))
 TOE_OUT = 14.0      # graus: as pontas dos pés viradas para fora
 PRONATION = 45.0    # graus: as mãos rodadas, com a palma meio virada para trás
 HAND_SCALE = 1.15
+GROUND_V = -0.14    # o chão no referencial do pé: o tornozelo fica a 0,14 m do chão
+# O papel das lentes e dos miolos de vidro escuro. No jogo, "screen" é só o ecrã da cara (o
+# shader desenha-lhe os olhos), por isso a versão do jogo troca-o (bit_novo_jogo.py).
+GLASS = "screen"
+# As juntas de cada membro: as da ficha; a versão do jogo passa as suas (pernas direitas no
+# espaço da perna, braço do canhão com o antebraço em frente).
+SHEET_ARM = {"shoulder": SHOULDER, "elbow": ELBOW, "wrist": WRIST}
+SHEET_LEG = {"hip": HIP, "knee": KNEE, "ankle": ANKLE, "toe_out": TOE_OUT}
 HEAD_CX = -0.01     # a cabeça está 1 cm para o lado esquerdo (vê-se na frente e nas costas)
 
 S = Matrix.Diagonal((-1.0, 1.0, 1.0, 1.0))   # espelho: lado direito -> lado esquerdo
@@ -299,7 +307,9 @@ SCREEN = (0.395, 0.163)
 SCREEN_C = Vector((-0.003, 1.871, HEAD_Z[0] - 0.003))
 
 
-def head(p):
+def head(p, game=False):
+    """A cabeça. `game`: o ecrã sai como o do jogo (papel "screen", com as UV do kit, onde o
+    shader do jogo desenha os olhos e as emoções)."""
     cx, w = HEAD_CX, HEAD_W
     y0, y1 = HEAD_Y
     z0, z1 = HEAD_Z
@@ -319,7 +329,10 @@ def head(p):
     # Atrás, em baixo, uma faixa menta (vê-se de costas).
     mbox(p, "trim", T(cx, bot + 0.012, z1 + 0.0005), (w - 0.08, 0.022, 0.004), 0.001, 1)
     # Ecrã: vidro escuro de cantos redondos, com um aro preto à volta.
-    screen_plate(p, SCREEN_C, SCREEN, 0.018)
+    if game:
+        p.screen((SCREEN_C.x, SCREEN_C.y, SCREEN_C.z), SCREEN, bulge=0.003)
+    else:
+        screen_plate(p, SCREEN_C, SCREEN, 0.018)
     rim = T(SCREEN_C.x, SCREEN_C.y, z0 - 0.0012)
     chbox(p, "dark", rim, (SCREEN[0] + 0.012, SCREEN[1] + 0.004, 0.0024), (0.006, 0.006, 0.002, 0.002, 0.0, 0.0))
     # Câmara do lado direito: corpo escuro ao longo da cabeça, aro de aço e lente a olhar em frente.
@@ -328,9 +341,9 @@ def head(p):
     dome(p, "dark", frame((ex, ey, 0.133), (0, 0, 1)), 0.05, 0.026)
     mtube(p, "metal", frame((ex, ey, -0.1625), (0, 0, 1)), 0.055, 0.015, 24, bevel=0.003)
     mring(p, "metal", frame((ex, ey, -0.170), (0, 0, 1)), 0.048, 0.006, 24, 6)
-    mtube(p, "screen", frame((ex, ey, -0.171), (0, 0, 1)), 0.040, 0.004, 24)
+    mtube(p, GLASS, frame((ex, ey, -0.171), (0, 0, 1)), 0.040, 0.004, 24)
     mring(p, "metal", frame((ex, ey, -0.1735), (0, 0, 1)), 0.022, 0.0028, 18, 4)
-    dome(p, "screen", frame((ex, ey, -0.173), (0, 0, -1)), 0.017, 0.006, 16)
+    dome(p, GLASS, frame((ex, ey, -0.173), (0, 0, -1)), 0.017, 0.006, 16)
     # Lado esquerdo: as três fendas e a junta vertical a meio.
     xs = cx - w / 2
     for yv in (1.910, 1.885, 1.860):
@@ -485,7 +498,7 @@ def chest(p):
     mtube(p, "metal", sub(m, 0, 0.006, 0), 0.054, 0.012, 32, bevel=0.003)
     mtube(p, "dark", sub(m, 0, 0.0125, 0), 0.041, 0.003, 32)
     mtube(p, "glow", sub(m, 0, 0.0145, 0), 0.037, 0.003, 32)
-    mtube(p, "screen", sub(m, 0, 0.016, 0), 0.026, 0.003, 28)
+    mtube(p, GLASS, sub(m, 0, 0.016, 0), 0.026, 0.003, 28)
     # Em cima: a gola escura à volta do pescoço e as duas tampas creme junto aos ombros.
     chbox(p, "dark", T(0, 1.694, 0.01), (0.16, 0.02, 0.15), 0.006)
     mtube(p, "metal", T(0, 1.703, 0.01), 0.062, 0.006, 24)
@@ -550,9 +563,10 @@ def pelvis(p):
 # ======================================================================================
 # Braços e mãos
 # ======================================================================================
-def upper_arm(p, side):
-    F = limb(SHOULDER, ELBOW, side)
-    ln = (SHOULDER - ELBOW).length
+def upper_arm(p, side, arm=None):
+    j = arm or SHEET_ARM
+    F = limb(j["shoulder"], j["elbow"], side)
+    ln = (j["shoulder"] - j["elbow"]).length
     mbox(p, "dark", sub(F, 0.0, -0.035, 0.0), (0.05, 0.05, 0.075), 0.01)
     mtube(p, "metal", sub(F, 0.012, -ln / 2, 0.0), 0.019, ln - 0.09, 14, bevel=0.003)
     for w in (-0.032, 0.032):
@@ -575,12 +589,13 @@ def elbow(p, F):
 FOREARM = (-0.035, -0.285)
 
 
-def forearm(p, side):
+def forearm(p, side, arm=None):
     """Antebraço: concha creme por fora e à frente e atrás só na metade de fora; a de dentro
     fica aberta e mostra os pistões, com duas pontes junto ao cotovelo e ao pulso. As faixas
     menta curtas junto ao cotovelo e o punho menta no pulso (a tampa que fecha a janela quando
     o braço direito vira canhão é outra peça: window_cover)."""
-    F = limb(ELBOW, WRIST, side)
+    j = arm or SHEET_ARM
+    F = limb(j["elbow"], j["wrist"], side)
     elbow(p, F)
     v0, v1 = FOREARM
     ln, vc = v0 - v1, (v0 + v1) / 2
@@ -623,12 +638,18 @@ def finger(p, m, lengths, bends, width, height, plates=2):
         cur = sub(cur, 0, -length, 0)
 
 
-def hand(p, side, pose="solta", F=None):
+def hand_frame(side, arm=None):
+    """O referencial da mão: no pulso, a continuar o antebraço, rodada (palma meio para trás)."""
+    j = arm or SHEET_ARM
+    return (limb(j["wrist"], j["wrist"] - (j["elbow"] - j["wrist"]), side)
+            @ Matrix.Rotation(math.radians(PRONATION), 4, "Y") @ Matrix.Scale(HAND_SCALE, 4))
+
+
+def hand(p, side, pose="solta", F=None, arm=None):
     """Mão de cinco dedos pendurada do pulso: a palma para dentro (-X local), as costas creme
     aparafusadas para fora, o polegar à frente (-Z local)."""
     if F is None:
-        F = (limb(WRIST, WRIST - (ELBOW - WRIST), side) @ Matrix.Rotation(math.radians(PRONATION), 4, "Y")
-             @ Matrix.Scale(HAND_SCALE, 4))
+        F = hand_frame(side, arm)
     bends, thumb = HAND_POSES[pose]
     mtube(p, "dark", sub(F, 0, -0.004, 0), 0.028, 0.03, 14, bevel=0.003)
     mtube(p, "metal", sub(F, 0, -0.004, 0), 0.031, 0.008, 14)
@@ -653,9 +674,10 @@ def hand(p, side, pose="solta", F=None):
 # ======================================================================================
 # Pernas e pés
 # ======================================================================================
-def thigh(p, side):
-    F = limb(HIP, KNEE, side)
-    ln = (HIP - KNEE).length
+def thigh(p, side, leg=None):
+    j = leg or SHEET_LEG
+    F = limb(j["hip"], j["knee"], side)
+    ln = (j["hip"] - j["knee"]).length
     mbox(p, "dark", sub(F, 0, -0.04, -0.005), (0.07, 0.08, 0.09), 0.012)
     # Coxa creme, por baixo da articulação, a afinar para o joelho; do lado de dentro, a fenda
     # escura com o varão.
@@ -688,8 +710,10 @@ def knee(p, F):
     chbox(p, "trim", sub(F, 0.0, -0.098, -0.062), (0.068, 0.045, 0.012), 0.004)
 
 
-def shin(p, side):
-    F = limb(KNEE, ANKLE, side)
+def shin(p, side, leg=None):
+    """Canela com o joelho (o eixo, a joelheira e a patilha) e o mecanismo do tornozelo."""
+    j = leg or SHEET_LEG
+    F = limb(j["knee"], j["ankle"], side)
     knee(p, F)
     loft(p, "dark", F, [(-0.06, -0.05, 0.05, -0.045, 0.07), (-0.41, -0.045, 0.035, -0.04, 0.03)], 0.01)
     loft(p, "shell", F, [(-0.067, -0.06, 0.07, -0.056, 0.088), (-0.20, -0.056, 0.064, -0.054, 0.08),
@@ -704,7 +728,7 @@ def shin(p, side):
     rod(p, "dark", a, a.lerp(b, 0.55), 0.0095, 10)
     rod(p, "metal", a.lerp(b, 0.55), b, 0.0055, 8)
     # Tornozelo: cilindro de aço ao meio com anéis, dois pistões dos lados e o de trás.
-    ln = (KNEE - ANKLE).length
+    ln = (j["knee"] - j["ankle"]).length
     mtube(p, "metal", sub(F, 0, -0.46, 0.008), 0.028, 0.125, 16, bevel=0.003)
     for v in (-0.425, -0.49):
         mtube(p, "dark", sub(F, 0, v, 0.008), 0.032, 0.012, 16, bevel=0.002)
@@ -716,22 +740,23 @@ def shin(p, side):
     return ln
 
 
-def foot_frame(side):
-    a = math.radians(TOE_OUT)
+def foot_frame(side, leg=None):
+    j = leg or SHEET_LEG
+    a = math.radians(j["toe_out"])
     back = Vector((-math.sin(a) * side, 0.0, math.cos(a)))
-    m = frame(mirror(ANKLE, side), (0, 1, 0), back)
+    m = frame(mirror(j["ankle"], side), (0, 1, 0), back)
     return m @ S if side < 0 else m
 
 
 TOE_HINGE = (-0.10, -0.133)    # (v, w) da charneira dos dedos, no referencial do pé
 
 
-def foot(p, side):
+def foot(p, side, leg=None):
     """Bota: sola preta grossa (mais alta no calcanhar), o peito do pé estreito com a tampa
     inclinada por cima, o calcanhar creme de costas em rampa e, entre os dois, o tornozelo com
     os discos de aço dos lados. Os dedos (a cunha larga da frente) são outra peça."""
-    F = foot_frame(side)
-    g = -ANKLE.y
+    F = foot_frame(side, leg)
+    g = GROUND_V
     hv, hw = TOE_HINGE
     chbox(p, "rubber", sub(F, 0, g + 0.02, (hw + 0.002 - 0.029) / 2), (0.205, 0.04, -0.029 - hw - 0.002),
           (0.006, 0.006, 0.004, 0.004, 0.0, 0.0))
@@ -758,9 +783,9 @@ def foot(p, side):
     return F
 
 
-def toe(p, side):
-    F = foot_frame(side)
-    g = -ANKLE.y
+def toe(p, side, leg=None):
+    F = foot_frame(side, leg)
+    g = GROUND_V
     hv, hw = TOE_HINGE
     chbox(p, "rubber", sub(F, 0, g + 0.02, (hw - 0.002 - 0.268) / 2), (0.205, 0.04, 0.268 + hw - 0.002 + 0.0),
           (0.006, 0.006, 0.004, 0.004, 0.018, 0.0))
@@ -774,30 +799,42 @@ def toe(p, side):
 # ======================================================================================
 # Braço direito em canhão
 # ======================================================================================
-def cannon(p, side=1):
+CANNON_LENGTH = 0.2765     # do fim do punho à boca do cano
+FIN_AT = 0.236             # onde estão as aletas, a partir do fim do punho
+
+
+def cannon_axis(side=1, arm=None):
+    """O eixo do cano (Y local, a sair do punho) e a distância do cotovelo ao fim do punho."""
+    j = arm or SHEET_ARM
+    return sub(limb(j["elbow"], j["wrist"], side), 0.0035, 0, 0), FOREARM[1] - 0.014
+
+
+def cannon(p, side=1, arm=None, which="tudo"):
     """O canhão que sai do punho do antebraço direito: cano preto com três aros creme, colar
-    escuro, anel de aço, faixa menta na boca e as cinco aletas de aço em estrela."""
-    F = limb(ELBOW, WRIST, side)
-    ax = sub(F, 0.0035, 0, 0)
-    v0 = FOREARM[1] - 0.014
-    mtube(p, "dark", sub(ax, 0, v0 - 0.006, 0), 0.037, 0.02, 24, bevel=0.003)
-    mtube(p, "rubber", sub(ax, 0, v0 - 0.12, 0), 0.033, 0.26, 28, bevel=0.002)
-    for dv in (0.04, 0.10, 0.16):
-        mtube(p, "shell", sub(ax, 0, v0 - dv, 0), 0.0375, 0.028, 28, bevel=0.003)
-    mtube(p, "dark", sub(ax, 0, v0 - 0.222, 0), 0.04, 0.03, 28, bevel=0.003)
-    mtube(p, "metal", sub(ax, 0, v0 - 0.247, 0), 0.046, 0.022, 28, bevel=0.003)
-    mtube(p, "trim", sub(ax, 0, v0 - 0.266, 0), 0.047, 0.016, 28, bevel=0.002)
-    mtube(p, "screen", sub(ax, 0, v0 - 0.2745, 0), 0.027, 0.002, 24)
-    mring(p, "metal", sub(ax, 0, v0 - 0.2745, 0), 0.031, 0.003, 24, 6)
-    for k in range(5):
-        fin = sub(ax, 0, v0 - 0.236, 0, rot=(0, 90 + 72 * k, 0))
-        mbox(p, "metal", sub(fin, 0.083, 0, 0, rot=(0, 0, 12)), (0.075, 0.036, 0.008), 0.006, 2)
-        mbox(p, "dark", sub(fin, 0.046, 0, 0), (0.016, 0.03, 0.012), 0.003, 1)
+    escuro, anel de aço, faixa menta na boca e as cinco aletas de aço em estrela. `which`:
+    "tudo", "cano" (sem as aletas) ou "aletas" (no jogo são peças à parte)."""
+    ax, v0 = cannon_axis(side, arm)
+    if which in ("tudo", "cano"):
+        mtube(p, "dark", sub(ax, 0, v0 - 0.006, 0), 0.037, 0.02, 24, bevel=0.003)
+        mtube(p, "rubber", sub(ax, 0, v0 - 0.12, 0), 0.033, 0.26, 28, bevel=0.002)
+        for dv in (0.04, 0.10, 0.16):
+            mtube(p, "shell", sub(ax, 0, v0 - dv, 0), 0.0375, 0.028, 28, bevel=0.003)
+        mtube(p, "dark", sub(ax, 0, v0 - 0.222, 0), 0.04, 0.03, 28, bevel=0.003)
+        mtube(p, "metal", sub(ax, 0, v0 - 0.247, 0), 0.046, 0.022, 28, bevel=0.003)
+        mtube(p, "trim", sub(ax, 0, v0 - 0.266, 0), 0.047, 0.016, 28, bevel=0.002)
+        mtube(p, GLASS, sub(ax, 0, v0 - CANNON_LENGTH + 0.002, 0), 0.027, 0.002, 24)
+        mring(p, "metal", sub(ax, 0, v0 - CANNON_LENGTH + 0.002, 0), 0.031, 0.003, 24, 6)
+    if which in ("tudo", "aletas"):
+        for k in range(5):
+            fin = sub(ax, 0, v0 - FIN_AT, 0, rot=(0, 90 + 72 * k, 0))
+            mbox(p, "metal", sub(fin, 0.083, 0, 0, rot=(0, 0, 12)), (0.075, 0.036, 0.008), 0.006, 2)
+            mbox(p, "dark", sub(fin, 0.046, 0, 0), (0.016, 0.03, 0.012), 0.003, 1)
 
 
-def window_cover(p, side=1):
+def window_cover(p, side=1, arm=None):
     """A tampa que fecha a janela do antebraço quando ele vira canhão."""
-    F = limb(ELBOW, WRIST, side)
+    j = arm or SHEET_ARM
+    F = limb(j["elbow"], j["wrist"], side)
     chbox(p, "shell", sub(F, -0.041, -0.17, 0), (0.014, 0.156, 0.074), 0.004)
 
 

@@ -17,6 +17,10 @@ func _initialize() -> void:
 	call_deferred("run")
 
 func run() -> void:
+	# BIT_NOVO=1: o BIT vestido com o BIT novo (os cartões da versão com a marca "bit_novo", que
+	# tools/export_apk.sh vai buscar a art/bit_novo/cards/).
+	if OS.get_environment("BIT_NOVO") == "1":
+		Robots.force_new_bit = true
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	root.size = SIZE
 	root.transparent_bg = true

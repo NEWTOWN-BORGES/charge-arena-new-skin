@@ -98,6 +98,10 @@ static func recipe(skin: int) -> Dictionary:
 			"scale": [1.0, 1.0, 1.0], "wear": station.get("wear", 0.4), "mouth": false, "hip": LEG_PIVOT, "muzzle": MUZZLE}
 	var index = clampi(skin, 0, data.cast.size() - 1)
 	var entry: Dictionary = data.cast[index]
+	var key := "cast%d" % index
+	if index == 0 and use_new_bit() and data.has("alt") and (data.alt as Dictionary).has("bit_novo"):
+		entry = data.alt.bit_novo
+		key = "cast0n"
 	var hard: bool = bool(entry.get("hard", false))
 	if entry.has("base"):
 		# A hard-mode skin: its boss, repainted, with a few pieces added ("parts_add").
@@ -108,7 +112,7 @@ static func recipe(skin: int) -> Dictionary:
 		merged_entry.palette = entry.palette
 		entry = merged_entry
 	# Robots built with the mechanical kit (v2) say where their hips and muzzle are.
-	return {"parts": entry.parts, "palette": entry.palette, "eye_style": entry.eye_style, "key": "cast%d" % index,
+	return {"parts": entry.parts, "palette": entry.palette, "eye_style": entry.eye_style, "key": key,
 		"scale": entry.get("scale", [1.0, 1.0, 1.0]), "wear": entry.get("wear", 0.4), "mouth": entry.get("mouth", false),
 		"hip": _vector(entry.get("hip", []), LEG_PIVOT), "muzzle": _vector(entry.get("muzzle", []), MUZZLE), "hard": hard}
 
@@ -223,18 +227,35 @@ static func part(name: String) -> Array:
 	# [mesh, role] pairs of one kit part, read once from the imported scene.
 	if _parts.is_empty():
 		for library in [KIT, HEROIC_KIT, ECLIPSE_KIT, BATIDA_KIT, ROSCA_KIT, BRICK_STYLES_KIT, MONSTER_KIT]:
-			var scene: Node = library.instantiate()
-			for root in scene.get_children():
-				var items: Array = []
-				for child in root.get_children():
-					if child is MeshInstance3D:
-						items.append([child.mesh, child.mesh.surface_get_material(0).resource_name])
-				_parts[String(root.name)] = items
-				# Godot strips the _wheel import suffix from the old roller legs.
-				if library == KIT and root.name == "leg":
-					_parts["leg_wheel"] = items
-			scene.free()
+			_read_kit(library)
+	# O kit do BIT novo só se carrega nas versões que o vestem: as outras não gastam memória com ele.
+	if not _new_bit_read and use_new_bit():
+		_new_bit_read = true
+		_read_kit(load(NEW_BIT_KIT))
 	return _parts.get(name, [])
+
+static func _read_kit(library: PackedScene) -> void:
+	var scene: Node = library.instantiate()
+	for root in scene.get_children():
+		var items: Array = []
+		for child in root.get_children():
+			if child is MeshInstance3D:
+				items.append([child.mesh, child.mesh.surface_get_material(0).resource_name])
+		_parts[String(root.name)] = items
+		# Godot strips the _wheel import suffix from the old roller legs.
+		if library == KIT and root.name == "leg":
+			_parts["leg_wheel"] = items
+	scene.free()
+
+## O BIT novo (tools/blender/bit_novo_jogo.py, a entrada "alt"."bit_novo" do roster) veste o BIT
+## só nas versões exportadas com a marca "bit_novo"; as ferramentas de render e os testes podem
+## pedi-lo com force_new_bit. O BIT DE ELITE (e o resto) não muda.
+const NEW_BIT_KIT := "res://art/robots/bitnovo.glb"
+static var force_new_bit := false
+static var _new_bit_read := false
+
+static func use_new_bit() -> bool:
+	return force_new_bit or OS.has_feature("bit_novo")
 
 static func merged(key: String, placed: Array, paint: Dictionary, outline: bool = true) -> Dictionary:
 	# `placed`: [part name, Transform3D] pairs (identity, translation or uniform scale).

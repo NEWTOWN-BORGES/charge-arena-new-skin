@@ -1395,6 +1395,7 @@ def split_legs(objects):
     used = {c["parts"]["legs"] for c in roster["cast"] if "parts" in c}
     used |= {c["parts_add"]["legs"] for c in roster["cast"] if "legs" in c.get("parts_add", {})}   # (a perna de pau do GANCHO NEGRO)
     used |= {f["legs"] for f in roster["station"]["families"]}
+    used |= {a["parts"]["legs"] for a in roster.get("alt", {}).values() if "parts" in a}   # (o BIT novo, com a marca bit_novo)
     for name in list(objects):
         if not LEG_NAME.search(name):
             continue
