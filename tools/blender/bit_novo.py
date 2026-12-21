@@ -5,6 +5,8 @@
     python3 tools/blender/bit_novo.py blend <saída.blend>   # o modelo com esqueleto, poses e a mota
     python3 tools/blender/bit_novo.py folha <pasta>         # as imagens da folha, no estilo da ficha
     python3 tools/blender/bit_novo.py estudio <pasta>       # renders de estúdio (Cycles)
+    python3 tools/blender/bit_novo.py perto <pasta> [nomes] # grandes planos dos fios, ligações e
+                                                             # anilhas (PERTO_PX: lado da imagem)
 
 Escala: o topo da cabeça a 2,0 m, como o BIT do jogo. A ficha mede 885 px do chão ao topo da
 cabeça na vista de frente, ou seja, 1 px = 2,26 mm; as funções fy/fx/sz/bx passam os píxeis da
@@ -20,6 +22,7 @@ pulso): o esqueleto do .blend dobra o robô sem desfazer nada. Os membros são d
 direito e espelhados para o esquerdo.
 """
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -29,7 +32,7 @@ import bmesh  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 import robot_kit as rk  # noqa: E402
-from mech_kit import frame, lathe, mbox, mring, mtube, rod, sub  # noqa: E402
+from mech_kit import at, frame, lathe, mbox, mring, mtube, rod, sub  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -259,9 +262,17 @@ def patch(p, role, points, n, thick=0.0015, lift=0.0):
     hull(p, role, Matrix.Identity(4), base + [q + n * thick for q in base])
 
 
-def bolt(p, pos, n, radius=0.0065):
-    m = frame(Vector(pos) + Vector(n).normalized() * 0.002, n)
-    mtube(p, "metal", m, radius, 0.005, 8)
+def bolt(p, pos, n, radius=0.0065, washer=True):
+    """Parafuso sextavado sobre uma anilha. Nas versões leves do jogo vai sem a anilha, e os
+    parafusinhos (menos de 4,5 mm) nem vão: no telemóvel não se veem."""
+    if rk.DETAIL < 1 and radius < 0.0045:
+        return
+    n = Vector(n).normalized()
+    base = Vector(pos)
+    if washer and rk.DETAIL >= 1:
+        mtube(p, "metal", frame(base + n * 0.0004, n), radius * 1.3, 0.0016, 8)
+        base = base + n * 0.0012
+    mtube(p, "metal", frame(base + n * 0.00175, n), radius * 0.9, 0.0035, 6)
 
 
 def ball(p, role, centre, radius, detail=12):
@@ -274,6 +285,94 @@ def dome(p, role, m, radius, height, detail=20):
     prof = [(radius, 0.0)] + [(radius * math.cos(math.radians(a)), height * math.sin(math.radians(a)))
                               for a in (22.5, 45, 67.5)] + [(0.0, height)]
     lathe(p, role, m, prof, detail, cap_bottom=True)
+
+
+# ======================================================================================
+# Pormenores: fios, fichas, braçadeiras, anilhas e porcas
+# ======================================================================================
+# Regra dos fios: cada fio fica todo numa só peça (que no .blend e no jogo se mexe inteira) e
+# nunca atravessa uma junta; entra e sai das peças por fichas ou por anilhas de passagem.
+def _lod(n, least):
+    """Segmentos a meio nas versões leves do jogo: o kit do jogo corre com rk.DETAIL = 0,5."""
+    return max(least, int(round(n * rk.DETAIL)))
+
+
+def _catmull(p0, p1, p2, p3, t):
+    return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t +
+                  (3 * p1 - p0 - 3 * p2 + p3) * t * t * t)
+
+
+def hose(p, points, radius=0.004, role="rubber", sides=10, step=0.02):
+    """Fio liso pelos pontos (curva Catmull-Rom), com o círculo levado ao longo dela sem torção.
+    Com 10 lados as arestas ficam a 36°, abaixo do ângulo das arestas vivas (40°): lê-se redondo."""
+    pts = [Vector(q) for q in points]
+    sides = _lod(sides, 6)
+    ext = [2 * pts[0] - pts[1]] + pts + [2 * pts[-1] - pts[-2]]
+    path = []
+    for i in range(1, len(ext) - 2):
+        n = _lod(int(math.ceil((ext[i + 1] - ext[i]).length / step)), 2)
+        path += [_catmull(ext[i - 1], ext[i], ext[i + 1], ext[i + 2], k / n) for k in range(n)]
+    path.append(pts[-1])
+    tangents = []
+    for i in range(len(path)):
+        a, b = path[max(0, i - 1)], path[min(len(path) - 1, i + 1)]
+        tangents.append((b - a).normalized())
+    normal = tangents[0].orthogonal().normalized()
+    bm = bmesh.new()
+    rings = []
+    for i, (c, t) in enumerate(zip(path, tangents)):
+        if i:
+            normal = tangents[i - 1].rotation_difference(t) @ normal
+            normal = (normal - t * normal.dot(t)).normalized()
+        side = t.cross(normal)
+        rings.append([bm.verts.new(c + (normal * math.cos(a) + side * math.sin(a)) * radius)
+                      for a in (k / sides * math.tau for k in range(sides))])
+    for r0, r1 in zip(rings, rings[1:]):
+        for k in range(sides):
+            bm.faces.new((r0[k], r0[(k + 1) % sides], r1[(k + 1) % sides], r1[k]))
+    bm.faces.new(rings[0])
+    bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    p.add(role, bm, Matrix.Identity(4))
+
+
+def plug(p, pos, d, radius=0.004):
+    """Ficha na ponta de um fio, a sair da peça em `pos` na direção `d`: anel menta, ponteira de
+    aço e manga escura. Devolve o ponto onde o fio começa."""
+    d = Vector(d).normalized()
+    m = frame(pos, d)
+    mtube(p, "trim", sub(m, 0, 0.003, 0), radius * 1.9, 0.006, 10)
+    mtube(p, "metal", sub(m, 0, 0.0095, 0), radius * 1.45, 0.007, 10)
+    mtube(p, "dark", sub(m, 0, 0.018, 0), radius * 1.3, 0.01, 10, radius2=radius * 1.08)
+    return Vector(pos) + d * 0.022
+
+
+def grommet(p, pos, n, radius=0.004):
+    """Anilha de passagem: o aro de aço por onde o fio entra numa peça (`n`: a normal da face)."""
+    n = Vector(n).normalized()
+    mtube(p, "metal", frame(Vector(pos) + n * 0.0008, n), radius * 1.6, 0.0024, 10)
+
+
+def clamp(p, centre, along, n, radius=0.004):
+    """Braçadeira de aço com um parafuso, a prender o fio (em `centre`, na direção `along`) à face
+    de normal `n` por baixo dele. Nas versões leves do jogo não há."""
+    if rk.DETAIL < 1:
+        return
+    m = frame(centre, along, front=n)
+    mtube(p, "metal", m, radius * 1.4, 0.006, 10)
+    mbox(p, "metal", sub(m, radius * 1.6, 0, -radius + 0.0008), (radius * 2.2, 0.006, 0.0016), 0.0, 1)
+    mtube(p, "metal", sub(m, radius * 2.1, 0, -radius + 0.0022, rot=(90, 0, 0)), 0.0022, 0.0016, 6)
+
+
+def axle_end(p, m, radius, washer=None, tip=True):
+    """Ponta de um eixo: anilha, porca sextavada e a ponta do pino (`m`: Y local a sair da face).
+    Nas versões leves do jogo fica só a porca."""
+    fine = rk.DETAIL >= 1
+    if fine:
+        mtube(p, "metal", sub(m, 0, 0.0004, 0), washer or radius * 1.45, 0.0016, 10)
+    mtube(p, "metal", sub(m, 0, 0.0037 if fine else 0.0025, 0), radius, 0.005, 6)
+    if fine and tip:
+        mtube(p, "dark", sub(m, 0, 0.0074, 0), radius * 0.5, 0.0028, 6)
 
 
 def screen_plate(p, centre, size, radius, role="face"):
@@ -354,6 +453,20 @@ def head(p, game=False):
     mtube(p, "dark", T(ax, y1 + 0.03, az), 0.014, 0.06, 12, bevel=0.003)
     rod(p, "dark", (ax, y1 + 0.055, az), (ax, 2.168, az), 0.0055, 8)
     ball(p, "glow", (ax, 2.19, az), 0.0226, 14)
+    # Pormenores: anilha e porca na antena, parafusos nos cantos dos lados e de trás e o fio da
+    # câmara, que sai por baixo dela e entra na face direita da cabeça por uma ficha.
+    mtube(p, "metal", T(ax, y1 + 0.0004, az), 0.021, 0.0016, 12)
+    mtube(p, "metal", T(ax, y1 + 0.0625, az), 0.0105, 0.005, 6)
+    for yv in (1.80, 1.94):
+        for zv in (-0.09, 0.12):
+            bolt(p, (xs, yv, zv), (-1, 0, 0), 0.004, washer=False)
+    for xv in (cx - w / 2 + 0.05, cx + w / 2 - 0.05):
+        for yv in (1.825, 1.938):
+            bolt(p, (xv, yv, z1), (0, 0, 1), 0.004, washer=False)
+    start = plug(p, (cx + w / 2 + 0.0005, 1.80, 0.085), (1, 0, 0), 0.0038)
+    hose(p, [start, (0.268, 1.806, 0.08), (0.271, 1.822, 0.071), (0.265, 1.836, 0.064),
+             (0.262, 1.848, 0.062)], 0.0038)
+    grommet(p, (0.2625, 1.8375, 0.0625), (0, -1, 0), 0.0038)
 
 
 def neck(p):
@@ -367,6 +480,14 @@ def neck(p):
         prof.append((0.043 + 0.005 * math.cos(t * n * math.tau), y0 + (y1 - y0) * t))
     lathe(p, "dark", T(0, 0, zc), prof, 20, cap_bottom=True, cap_top=True)
     mtube(p, "metal", T(0, 1.761, zc), 0.05, 0.009, 20, bevel=0.002)
+    # Dois fios atrás, de flange a flange (as duas são do pescoço), a abrir um pouco a meio.
+    for sgn in (-1, 1):
+        a = math.radians(40 * sgn)
+        ring = lambda y, r: (math.sin(a) * r, y, zc + math.cos(a) * r)
+        hose(p, [ring(1.709, 0.05), ring(1.716, 0.0525), ring(1.735, 0.057), ring(1.752, 0.0505),
+                 ring(1.7595, 0.046)], 0.0034, step=0.01)
+        for y, r in ((1.7128, 0.0505), (1.7558, 0.0455)):
+            mtube(p, "metal", T(*ring(y, r)), 0.0052, 0.0026, 10)
 
 
 # ======================================================================================
@@ -536,6 +657,14 @@ def bellows(p):
         t = i / (n * 8)
         prof.append((0.087 + 0.008 * math.cos(t * n * math.tau), y0 + (y1 - y0) * t))
     lathe(p, "rubber", T(0, 0, -0.012), prof, 28, cap_bottom=True, cap_top=True)
+    # Dois fios de cada lado do fole, um pouco atrás, do fundo do peito às asas da bacia, com
+    # fichas nas duas pontas. Estão perto do eixo em que a cintura dobra, por isso quase não se
+    # soltam quando o .blend a dobra (vão com o fole, que é a peça que dobra).
+    for sgn in (-1, 1):
+        top = plug(p, (sgn * 0.1, 1.3745, 0.035), (0, -1, 0), 0.0048)
+        bottom = plug(p, (sgn * 0.1, 1.2285, 0.035), (0, 1, 0), 0.0048)
+        hose(p, [top, (sgn * 0.105, 1.332, 0.039), (sgn * 0.108, 1.303, 0.042),
+                 (sgn * 0.105, 1.274, 0.039), bottom], 0.0048)
 
 
 def pelvis(p):
@@ -547,6 +676,11 @@ def pelvis(p):
         mtube(p, "metal", sub(drum, 0, side * 0.036, 0), 0.03, 0.006, 20)
         mtube(p, "dark", frame((side * 0.183, 1.112, HIP.z), (1, 0, 0)), 0.04, 0.03, 20, bevel=0.006)
         mtube(p, "metal", frame((side * 0.200, 1.112, HIP.z), (1, 0, 0)), 0.022, 0.006, 16)
+        # A tampa da anca aparafusada: seis parafusos à volta e a porca do eixo com anilha.
+        axle_end(p, frame((side * 0.203, 1.112, HIP.z), (side, 0, 0)), 0.0115, 0.017)
+        for k in range(6):
+            a = math.radians(30 + 60 * k)
+            bolt(p, (side * 0.198, 1.112 + 0.029 * math.cos(a), HIP.z + 0.029 * math.sin(a)), (side, 0, 0), 0.003)
     # Peça da frente, em bico (larga em cima, a estreitar para baixo), a recuar em baixo.
     m = T(0, 1.229, -0.106) @ Matrix.Rotation(math.radians(-8.6), 4, "X") @ T(0, -1.229, 0)
     chprism(p, "shell", m, [(-0.085, 1.229), (0.085, 1.229), (0.05, 1.037), (-0.05, 1.037)], 0.07, 0.01)
@@ -576,6 +710,12 @@ def upper_arm(p, side, arm=None):
     for v in (-0.062, -ln + 0.06):
         mtube(p, "dark", sub(F, 0.012, v, 0.0), 0.026, 0.016, 14, bevel=0.002)
     mbox(p, "dark", sub(F, 0.0, -ln + 0.035, 0.0), (0.06, 0.04, 0.075), 0.01)
+    # Fio pelas costas do braço, da caixa do ombro à do cotovelo, com uma ficha em cada ponta.
+    R = F.to_3x3()
+    top = plug(p, at(F, 0.004, -0.042, 0.0375), R @ Vector((0, -1, 1)), 0.004)
+    bottom = plug(p, at(F, 0.004, -ln + 0.042, 0.0375), R @ Vector((0, 1, 1)), 0.004)
+    hose(p, [top, at(F, 0.004, -0.078, 0.0495), at(F, 0.004, -ln / 2 - 0.02, 0.0475),
+             at(F, 0.004, -ln + 0.078, 0.0495), bottom], 0.004)
 
 
 def elbow(p, F):
@@ -584,6 +724,8 @@ def elbow(p, F):
         mtube(p, "dark", sub(F, u, 0, 0, rot=(0, 0, 90)), 0.034, 0.03, 18, bevel=0.004)
         mtube(p, "metal", sub(F, u * 1.66, 0, 0, rot=(0, 0, 90)), 0.018, 0.006, 12)
     mtube(p, "metal", sub(F, 0, 0, 0, rot=(0, 0, 90)), 0.01, 0.09, 8)
+    for s in (-1, 1):
+        axle_end(p, sub(F, s * 0.0428, 0, 0, rot=(0, 0, -90 * s)), 0.0105, 0.015)
 
 
 FOREARM = (-0.035, -0.285)
@@ -611,6 +753,11 @@ def forearm(p, side, arm=None):
     for w in (-0.02, 0.02):
         mtube(p, "dark", sub(F, -0.022, -0.105, w), 0.013, 0.08, 10, bevel=0.002)
         mtube(p, "metal", sub(F, -0.022, -0.19, w), 0.0085, 0.13, 10)
+        # Ligações dos pistões: os casquilhos de aço onde entram nas pontes e o vedante da haste.
+        mtube(p, "metal", sub(F, -0.022, -0.094, w), 0.0145, 0.004, 10)
+        if rk.DETAIL >= 1:
+            mtube(p, "metal", sub(F, -0.022, -0.1435, w), 0.0136, 0.003, 10)
+        mtube(p, "metal", sub(F, -0.022, -0.246, w), 0.0112, 0.004, 10)
     mtube(p, "dark", sub(F, 0.006, -0.16, 0), 0.016, 0.24, 12)
     return F
 
@@ -688,6 +835,16 @@ def thigh(p, side, leg=None):
     mbox(p, "dark", sub(F, -0.01, -0.355, -0.012), (0.075, 0.06, 0.07), 0.01)
     for u in (-0.068, 0.068):
         mbox(p, "dark", sub(F, u, -ln + 0.045, 0.005), (0.012, 0.11, 0.075), 0.004)
+    # Fio na fenda de dentro, atrás do varão: sai e entra por anilhas de passagem nas pontas da
+    # fenda e vai preso por duas braçadeiras.
+    R = F.to_3x3()
+    inward, down = R @ Vector((-1, 0, 0)), R @ Vector((0, -1, 0))
+    u, w, r = -0.0889, -0.012, 0.0042
+    hose(p, [at(F, -0.075, -0.05, w), at(F, u, -0.072, w), at(F, -0.0888, -0.18, w),
+             at(F, u, -0.288, w), at(F, -0.075, -0.31, w)], r)
+    for v in (-0.0635, -0.2965):
+        grommet(p, at(F, -0.0845, v, w), inward, r)
+    clamp(p, at(F, u, -0.18, w), down, inward, r)
 
 
 def knee(p, F):
@@ -698,7 +855,13 @@ def knee(p, F):
     for u in (-0.073, 0.073):
         mtube(p, "trim", sub(ax, 0, u, 0), 0.0435, 0.009, 24)
         mtube(p, "metal", sub(ax, 0, u * 1.06, 0), 0.031, 0.008, 20, bevel=0.002)
-        mtube(p, "dark", sub(ax, 0, u * 1.11, 0), 0.01, 0.006, 10)
+    # O eixo apertado dos dois lados (anilha e porca) e a tampa de fora com quatro parafusos.
+    for s in (-1, 1):
+        axle_end(p, sub(F, s * 0.0814, 0, 0, rot=(0, 0, -90 * s)), 0.0115, 0.016)
+    out = F.to_3x3() @ Vector((1, 0, 0))
+    for k in range(4):
+        a = math.radians(45 + 90 * k)
+        bolt(p, at(F, 0.0814, 0.022 * math.cos(a), 0.022 * math.sin(a)), out, 0.0032, washer=False)
     back = [(-0.062, -0.062), (0.062, -0.062), (0.062, 0.069), (-0.062, 0.069)]
     face = [(-0.048, -0.034), (-0.034, -0.048), (0.034, -0.048), (0.048, -0.034),
             (0.048, 0.041), (0.034, 0.055), (-0.034, 0.055), (-0.048, 0.041)]
@@ -737,6 +900,29 @@ def shin(p, side, leg=None):
         mtube(p, "metal", sub(F, u, -0.505, 0.0), 0.0075, 0.08, 8)
     mtube(p, "dark", sub(F, 0, -0.37, 0.05), 0.011, 0.09, 10, bevel=0.002)
     mtube(p, "metal", sub(F, 0, -0.47, 0.052), 0.0065, 0.12, 8)
+    # Ligações: os vedantes das hastes dos pistões dos lados do tornozelo e os casquilhos do
+    # pistão de dentro, onde ele entra e sai da canela.
+    for u in (-0.045, 0.045):
+        mtube(p, "metal", sub(F, u, -0.4665, 0.0), 0.0138, 0.003, 10)
+    pa = (F @ Vector((-0.062, -0.10, -0.035, 1))).to_3d()
+    pb = (F @ Vector((-0.058, -0.385, -0.035, 1))).to_3d()
+    for t0, rr in ((0.0, 0.0125), (1.0, 0.0082)):
+        mtube(p, "metal", frame(pa.lerp(pb, t0), pb - pa), rr, 0.004, 10)
+    # Fio pelas costas da canela, de lado para não bater no pistão de trás: sai por baixo do
+    # joelho e volta a entrar por cima do tornozelo, preso por duas braçadeiras.
+    R = F.to_3x3()
+    back = R @ Vector((0, 0, 1))
+    u, r = 0.026, 0.0042
+    face = lambda v: 0.088 - 0.008 * (-0.067 - v) / 0.133 if v > -0.2 else 0.08 - 0.042 * (-0.2 - v) / 0.2
+    pts = [at(F, u, -0.085, face(-0.085) - 0.01)]
+    pts += [at(F, u, v, face(v) + r) for v in (-0.1, -0.16, -0.22, -0.28, -0.33)]
+    pts += [at(F, u, -0.355, face(-0.355) - 0.008)]
+    hose(p, pts, r)
+    for v in (-0.0915, -0.343):
+        grommet(p, at(F, u, v, face(v)), back, r)
+    for v in (-0.21,):
+        along = at(F, u, v - 0.01, face(v - 0.01)) - at(F, u, v + 0.01, face(v + 0.01))
+        clamp(p, at(F, u, v, face(v) + r), along, back, r)
     return ln
 
 
@@ -775,7 +961,8 @@ def foot(p, side, leg=None):
     for u in (-0.07, 0.07):
         mtube(p, "dark", sub(ax, 0, u, 0), 0.031, 0.012, 18, bevel=0.002)
         mtube(p, "metal", sub(ax, 0, u * 1.12, 0), 0.026, 0.006, 18, bevel=0.002)
-        mtube(p, "dark", sub(ax, 0, u * 1.18, 0), 0.008, 0.004, 8)
+    for s in (-1, 1):
+        axle_end(p, sub(F, s * 0.0814, 0, 0, rot=(0, 0, -90 * s)), 0.0095, 0.0135, tip=False)
     # Calcanhar: as costas descem em rampa para fora.
     hull(p, "shell", F, [(u, -0.09, w) for u in (-0.065, 0.065) for w in (0.019, 0.118)] +
          [(u, 0.024, w) for u in (-0.058, 0.058) for w in (0.03, 0.083)] +
@@ -1192,7 +1379,7 @@ def make_objects(model, mats, arm=None, collection=None):
     coll = collection or bpy.context.collection
     for name, bone, p in model.pieces:
         for role, me in p.meshes.items():
-            me.set_sharp_from_angle(angle=math.radians(35))
+            me.set_sharp_from_angle(angle=math.radians(40))   # o mesmo ângulo do kit do jogo
             me.materials.append(mats[role])
             ob = bpy.data.objects.new(f"{name}__{role}", me)
             coll.objects.link(ob)
@@ -1570,6 +1757,40 @@ def estudio(outdir):
     shot(out / "estudio-montado.png")
 
 
+# Grandes planos dos pormenores: (nome, alvo, direção de onde se olha, distância, canhão à vista).
+CLOSE_UPS = (
+    ("cabeca", (0.24, 1.84, 0.05), (0.85, 0.05, 0.52), 0.85, False),
+    ("pescoco", (0.0, 1.735, 0.03), (0.5, 0.1, 0.86), 0.85, False),
+    ("cintura", (0.0, 1.30, 0.0), (0.62, 0.12, 0.78), 1.25, False),
+    ("anca", (0.19, 1.11, -0.02), (0.72, 0.15, -0.68), 0.85, False),
+    ("ombro", (0.28, 1.47, 0.02), (0.78, 0.18, -0.6), 1.15, False),
+    ("antebraco", (-0.31, 1.19, 0.015), (0.5, 0.12, -0.86), 0.95, False),
+    ("canhao", (0.31, 1.19, -0.01), (-0.45, 0.15, -0.88), 1.05, True),
+    ("anca_joelho", (0.15, 0.9, 0.0), (-0.3, 0.1, -0.95), 1.55, False),
+    ("joelho_costas", (0.17, 0.52, 0.05), (0.42, 0.15, 0.9), 1.45, False),
+    ("tornozelo", (0.2, 0.17, 0.0), (0.62, 0.25, -0.74), 0.95, False),
+)
+
+
+def perto(outdir, names=(), size=900, samples=64):
+    """Grandes planos (Cycles) dos fios, das ligações e das anilhas."""
+    out = Path(outdir)
+    out.mkdir(parents=True, exist_ok=True)
+    objs, bike_objs, arm, mats = build_scene("estudio")
+    scene = bpy.context.scene
+    cycles(size, size, samples, transparent=False)
+    scene.cycles.use_denoising = True
+    scene.view_settings.look = "AgX - Medium High Contrast"
+    studio_world(0.55, (0.86, 0.87, 0.88))
+    cam = camera(lens=70)
+    for name, target, direction, dist, gun in CLOSE_UPS:
+        if names and name not in names:
+            continue
+        reset_visibility(objs, bike_objs, gun=gun)
+        aim(cam, target, direction, dist=dist)
+        shot(out / f"perto-{name}.png")
+
+
 def save_blend(path):
     """O modelo para abrir no Blender: o BIT com o esqueleto na pose da ficha (as outras mãos e
     o canhão escondidos, prontos a mostrar) e a mota ao lado."""
@@ -1597,6 +1818,8 @@ def main():
         estudio(args[1])
     elif cmd == "blend":
         save_blend(args[1])
+    elif cmd == "perto":
+        perto(args[1], args[2:], int(os.environ.get("PERTO_PX", "900")))
     else:
         raise SystemExit(__doc__)
 
