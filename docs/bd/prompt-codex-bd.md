@@ -70,6 +70,7 @@ Copia o texto abaixo para o Codex. Esta versão substitui a anterior: as fichas 
 2. **Os cenários seguem o mapa.** A geografia, o que fica ao lado de quê, as formas e as cores de cada lugar são os do mapa:
    - o mar a sul e a serra com neve a norte;
    - o rio a oeste da Baixa;
+   - para lá da cidade: mais serras a norte, e mar com ilhas pequenas a sul;
    - a Avenida vai da praia ao estádio.
 
    Quando um quadro mostra o fundo, tem de bater com a planta. Por exemplo, da Avenida vê-se o estádio a norte e o mar a sul.
@@ -147,11 +148,12 @@ Copia o texto abaixo para o Codex. Esta versão substitui a anterior: as fichas 
    Mostra as páginas, com os quadros numerados, e espera aprovação do traço, da leitura e do ritmo.
 3. **O resto, capítulo a capítulo, pela ordem acima.** Mostra as páginas de cada capítulo antes de integrar.
 4. **Integração no jogo (só depois de aprovado):**
-   - **A História passa a só leitura.** Reaproveita o leitor e o mapa existentes: `scripts/story/story_talk.gd`, `scripts/ui/voltara.gd` e `reading_chapters` em `scripts/main.gd`. O leitor:
+   - **A História passa a só leitura.** Reaproveita o leitor e o mapa existentes: `scripts/story/story_talk.gd`, `scripts/ui/voltara_3d.gd` (o mapa 3D; a parte comum está em `voltara_menu.gd` e o 2D de reserva em `voltara.gd`) e `reading_chapters` em `scripts/main.gd`. O leitor:
      - mostra as páginas na vertical;
      - desenha os balões por cima do desenho limpo, a partir do JSON e traduzidos com `tr()`;
      - avança com um toque;
      - tem o botão «Voltar ao mapa».
+   - **O mapa 3D é a entrada do jogo (já feito, no `main`):** JOGAR abre-o e cada sítio começa o seu modo. Não mudes o mapa, a barra nem os sítios dos outros modos; a BD entra só nos passos da História e no botão CAPÍTULOS. Antes desta fase, junta o `main` ao teu ramo.
    - **Derrotas e missões:** as derrotas ficam como extras no mapa. As missões passam a BD, e ler o episódio desbloqueia a relíquia (a caderneta e a Platina contam a leitura).
    - **Sem nada 3D nos ecrãs da História:** nem retratos (`art/story/faces`), nem cenários renderizados (`art/story/scenes`), nem cartões VS.
    - **No 15C:** reduz as imagens da BD em `tools/export_apk.sh`.
