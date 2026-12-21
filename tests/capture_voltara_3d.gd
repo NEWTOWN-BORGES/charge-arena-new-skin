@@ -50,6 +50,11 @@ func run() -> void:
 	map.focus = Vector2(-90, -300)
 	map.sync()
 	await grab(prefix + "-nuvens.png")
+	# A meia distância: as nuvens a passar ainda cheias por cima da cidade e as árvores leves.
+	map.zoom = 0.3
+	map.focus = Vector2(40, -120)
+	map.sync()
+	await grab(prefix + "-nuvens-meio.png")
 	# Progresso a meio: três passos abertos, o resto fechado (nuvens nos sítios fechados).
 	var mid: Array = []
 	for i in map.entries.size():

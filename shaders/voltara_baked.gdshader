@@ -16,8 +16,11 @@ uniform float contrast = 1.2;
 uniform float soften = 1.0;
 uniform float night = 0.0;
 uniform vec3 night_tint = vec3(0.30, 0.36, 0.58);
-// Sombra das nuvens a passar (só no S23 e no PC).
+// As sombras das nuvens a passar: cada uma no chão, para o lado contrário ao sol (x, z do
+// centro e o raio; o voltara_3d.gd mexe-as com as nuvens).
 uniform float cloud_shadow = 0.0;
+uniform vec4 cloud_spots[16];
+uniform int cloud_count = 0;
 // Silhueta escura (o próximo passo ainda fechado).
 uniform float silhouette = 0.0;
 
@@ -97,9 +100,18 @@ void fragment() {
 			}
 		}
 	}
-	if (cloud_shadow > 0.0) {
-		float n = noise2(world_pos.xz * 0.0045 + vec2(TIME * 0.004, TIME * 0.0015));
-		col *= 1.0 - cloud_shadow * smoothstep(0.58, 0.78, n);
+	if (cloud_shadow > 0.0 && cloud_count > 0) {
+		float wob = noise2(world_pos.xz * 0.025);
+		float shade = 0.0;
+		for (int i = 0; i < 16; i++) {
+			if (i >= cloud_count) {
+				break;
+			}
+			vec4 c = cloud_spots[i];
+			float d = length(world_pos.xz - c.xy) / max(c.z, 1.0);
+			shade = max(shade, 1.0 - smoothstep(0.35 + 0.25 * wob, 1.0, d));
+		}
+		col *= 1.0 - cloud_shadow * (1.0 - 0.7 * night) * shade;
 	}
 	// A noite: luar azul, mais claro nos telhados e no chão (lê-se bem o mapa).
 	vec3 moon = night_tint * (1.0 + 0.35 * smoothstep(0.5, 0.95, abs(face.y)));

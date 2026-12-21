@@ -15,6 +15,15 @@ const FRIEND := Color("37d0ff")
 const BEATEN := Color("7ff0c4")
 const DAY_BG := Color("16223a")
 const NIGHT_BG := Color("070b16")
+# As árvores de perto (as formas <nome>_perto, com a copa mais redonda) a partir deste zoom, numa
+# grelha de CELLS x CELLS para o Godot só desenhar as células que se veem; de longe, as leves.
+const NEAR_ZOOM := 0.45
+const CELLS := 6
+# O sol do Blender (voltara_mapa.setup_light: 42° de altura, a sudoeste): as sombras caem para
+# nordeste, 1,11 m de lado por cada metro de altura.
+const SHADOW_DIR := Vector3(0.5, 0.0, -0.866)
+const SHADOW_RUN := 1.11
+const SHADOW_KINDS := ["arvore", "pinheiro", "arbusto", "palmeira"]
 
 var data := {}
 var BRANCHES := {}
@@ -43,6 +52,10 @@ var batch := {}
 var robot_meshes := {}
 var arena_nodes := {}
 var cloud_meshes: Array = []
+var far_trees: Array = []
+var blob_mat: ShaderMaterial
+var near_trees: Array = []
+var near_shown := false
 var drifting: Array = []
 var rival_at := {}
 var fingers := {}
@@ -132,6 +145,8 @@ func build_world() -> void:
 	water = ShaderMaterial.new()
 	water.shader = preload("res://shaders/voltara_water.gdshader")
 	drift_mat = cloud_material(0.92)
+	blob_mat = ShaderMaterial.new()
+	blob_mat.shader = preload("res://shaders/voltara_blob.gdshader")
 	fog_mat = cloud_material(0.96)
 	pedestal_mat = StandardMaterial3D.new()
 	pedestal_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -180,9 +195,13 @@ func build_instances() -> void:
 		protos[String(node.name)] = (node as MeshInstance3D).mesh
 	tmp.free()
 	var groups := {}
+	var near := {}
+	var blobs: Array = []
+	var half: float = float(data.get("meia", 600.0))
+	var cell_size := 2.0 * half / CELLS
 	var inst: Dictionary = data.get("instancias", {})
 	for kind in inst:
-		var names: Array = protos.keys().filter(func(k): return String(k).begins_with(kind + "_"))
+		var names: Array = protos.keys().filter(func(k): return String(k).begins_with(kind + "_") and not String(k).ends_with("_perto"))
 		names.sort()
 		if names.is_empty():
 			continue
@@ -199,40 +218,70 @@ func build_instances() -> void:
 			if not groups.has(proto):
 				groups[proto] = []
 			groups[proto].append(t)
+			if kind in SHADOW_KINDS:
+				blobs.append(tree_shadow(protos[proto], t))
+			if protos.has(proto + "_perto"):
+				var cx := clampi(int((t.origin.x + half) / cell_size), 0, CELLS - 1)
+				var cz := clampi(int((t.origin.z + half) / cell_size), 0, CELLS - 1)
+				var key := "%s_perto@%d" % [proto, cz * CELLS + cx]
+				if not near.has(key):
+					near[key] = []
+				near[key].append(t)
 	for proto in groups:
-		var list: Array = groups[proto]
-		var mm = MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = protos[proto]
-		mm.instance_count = list.size()
-		for i in list.size():
-			mm.set_instance_transform(i, list[i])
-		var node = MultiMeshInstance3D.new()
-		node.multimesh = mm
-		node.material_override = baked
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		world.add_child(node)
+		var node := instance_group(protos[proto], groups[proto])
+		if protos.has(proto + "_perto"):
+			far_trees.append(node)
+	for key in near:
+		var node := instance_group(protos[String(key).get_slice("@", 0)], near[key])
+		node.visible = false
+		near_trees.append(node)
+	near_shown = false
+	if not blobs.is_empty():
+		var quad := PlaneMesh.new()
+		quad.size = Vector2(2.0, 2.0)
+		var shadows := instance_group(quad, blobs)
+		shadows.material_override = blob_mat
 
-## As nuvens vêm do Blender com as faces lisas (cada uma com a sua normal), o que mostra as
-## facetas na luz e na borda macia: junta as normais dos cantos que estão no mesmo sítio.
-static func smooth_normals(mesh: Mesh) -> Mesh:
-	if mesh == null or mesh.get_surface_count() == 0:
-		return mesh
-	var out := ArrayMesh.new()
-	for surface in mesh.get_surface_count():
-		var arrays := mesh.surface_get_arrays(surface)
-		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-		if normals.size() == verts.size():
-			var sum := {}
-			for i in verts.size():
-				var key := verts[i].snappedf(0.001)
-				sum[key] = sum.get(key, Vector3.ZERO) + normals[i]
-			for i in verts.size():
-				normals[i] = (sum[verts[i].snappedf(0.001)] as Vector3).normalized()
-			arrays[Mesh.ARRAY_NORMAL] = normals
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return out
+## A sombra de uma árvore no chão, como no render: uma mancha macia debaixo da copa, puxada
+## para o lado contrário ao sol (a altura da copa diz quanto).
+func tree_shadow(mesh: Mesh, t: Transform3D) -> Transform3D:
+	var box := mesh.get_aabb()
+	var s := t.basis.get_scale().x
+	var crown := (box.position.y + box.size.y * 0.62) * s
+	var radius := maxf(box.size.x, box.size.z) * 0.5 * s
+	var along := radius * 1.15 + crown * 0.3
+	var across := radius * 1.0
+	# As árvores do mato estão 0,2 m enterradas (voltara_mapa.scatter_all): a mancha fica um
+	# pouco acima do chão, também onde o terreno sobe para o lado da sombra.
+	var at := t.origin + SHADOW_DIR * crown * SHADOW_RUN * 0.7
+	at.y = maxf(t.origin.y, ground_y(at.x, at.z)) + 0.45
+	var side := Vector3(-SHADOW_DIR.z, 0.0, SHADOW_DIR.x)
+	return Transform3D(Basis(SHADOW_DIR * along, Vector3.UP, side * across), at)
+
+func instance_group(mesh: Mesh, list: Array) -> MultiMeshInstance3D:
+	var mm = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = list.size()
+	for i in list.size():
+		mm.set_instance_transform(i, list[i])
+	var node = MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.material_override = baked
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(node)
+	return node
+
+## As árvores de perto ou de longe, conforme o zoom (com folga, para não trocarem a piscar).
+func update_trees() -> void:
+	var want: bool = (zoom >= NEAR_ZOOM - 0.03) if near_shown else (zoom >= NEAR_ZOOM + 0.03)
+	if want == near_shown or near_trees.is_empty():
+		return
+	near_shown = want
+	for node in near_trees:
+		node.visible = want
+	for node in far_trees:
+		node.visible = not want
 
 func build_clouds() -> void:
 	var scene = load(DIR + "nuvens.glb") as PackedScene
@@ -240,7 +289,7 @@ func build_clouds() -> void:
 		return
 	var tmp: Node = scene.instantiate()
 	for node in tmp.find_children("*", "MeshInstance3D", true, false):
-		cloud_meshes.append(smooth_normals((node as MeshInstance3D).mesh))
+		cloud_meshes.append((node as MeshInstance3D).mesh)
 	tmp.free()
 	if cloud_meshes.is_empty():
 		return
@@ -256,7 +305,9 @@ func build_clouds() -> void:
 		var t := Transform3D(Basis(Vector3.UP, rng.randf_range(0, TAU)).scaled(size), at)
 		if not groups.has(which):
 			groups[which] = []
-		groups[which].append([t, rng.randf_range(2.5, 5.0)])
+		var box: AABB = cloud_meshes[which].get_aabb()
+		var radius := (box.size.x * size.x + box.size.z * size.z) * 0.25 * 0.85
+		groups[which].append([t, rng.randf_range(2.5, 5.0), radius])
 	for which in groups:
 		var items: Array = groups[which]
 		var mm = MultiMesh.new()
@@ -404,7 +455,7 @@ func add_fog(at: Vector3) -> void:
 
 func apply_season() -> void:
 	var n := 1.0 if hard else 0.0
-	for m in [baked, dark, water, drift_mat, fog_mat]:
+	for m in [baked, dark, water, drift_mat, fog_mat, blob_mat]:
 		if m != null:
 			m.set_shader_parameter("night", n)
 	env.background_color = NIGHT_BG if hard else DAY_BG
@@ -454,6 +505,7 @@ func update_camera() -> void:
 		cam.position = eye
 	# As nuvens a passar ficam em silhueta quando se aproxima (nunca desaparecem de todo);
 	# as que tapam os sítios fechados ficam mais cheias.
+	update_trees()
 	if drift_mat != null:
 		drift_mat.set_shader_parameter("alpha", lerpf(0.92, 0.2, smoothstep(0.25, 0.85, zoom)))
 		fog_mat.set_shader_parameter("alpha", lerpf(0.97, 0.62, smoothstep(0.3, 0.9, zoom)))
@@ -498,6 +550,7 @@ func focus_step(step: int) -> void:
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
+	var spots: Array = []
 	for group in drifting:
 		var mm: MultiMesh = group[0]
 		var items: Array = group[1]
@@ -508,6 +561,12 @@ func _process(delta: float) -> void:
 				t.origin.x = -700.0
 			items[i][0] = t
 			mm.set_instance_transform(i, t)
+			# A sombra desta nuvem no chão, para o lado contrário ao sol.
+			var ground := t.origin + SHADOW_DIR * t.origin.y * SHADOW_RUN
+			spots.append(Vector4(ground.x, ground.z, float(items[i][2]), 0.0))
+	if baked != null and not spots.is_empty():
+		baked.set_shader_parameter("cloud_spots", spots)
+		baked.set_shader_parameter("cloud_count", spots.size())
 	if fingers.is_empty() and velocity.length() > 4.0:
 		focus += velocity * delta
 		velocity *= exp(-5.0 * delta)

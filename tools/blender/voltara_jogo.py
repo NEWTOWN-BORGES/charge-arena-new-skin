@@ -1,6 +1,9 @@
 """Voltara no jogo (fase 2): o mapa 3D exportado para o Godot, com a luz cozida nas cores.
 
-    python3 tools/blender/voltara_mapa.py -- jogo [amostras]
+    python3 tools/blender/voltara_mapa.py -- jogo [amostras] [instancias]
+
+Com "instancias" no fim só refaz as árvores, os carros, os candeeiros e as nuvens
+(instancias.glb e nuvens.glb), sem cozer o mapa outra vez.
 
 Segue o caminho dos mundos do jogo (tools/blender/bake_world.py): a luz do Cycles (sol, céu,
 oclusão) fica nas cores dos vértices e o jogo desenha tudo sem luz
@@ -13,7 +16,9 @@ oclusão) fica nas cores dos vértices e o jogo desenha tudo sem luz
 Escreve em art/voltara/:
     mapa.glb        a cidade em 16 blocos (grelha 4x4), as arenas (e as da noite) e a água
     robos.glb       os rivais em miniatura, um nó por pele (robo_<pele>), com os pés na origem
-    instancias.glb  árvores, carros, candeeiros e nuvens (protótipos, na origem)
+    instancias.glb  árvores (cada uma em dois níveis: <nome> de longe e <nome>_perto), carros e
+                    candeeiros (protótipos, na origem)
+    nuvens.glb      as nuvens: uma só casca lisa cada, sem luz cozida (o jogo dá-lhes o shader)
     mapa.json       os sítios (em coordenadas do Godot: x, y para cima, z = -norte)
 """
 import json
@@ -24,7 +29,8 @@ from pathlib import Path
 import numpy as np
 import bpy
 import bmesh
-from mathutils import Matrix
+from mathutils import Matrix, Vector
+from mathutils.kdtree import KDTree
 
 import bake_world as bw
 import voltara_layout as L
@@ -37,6 +43,23 @@ ARENA_TRIS = 9000
 ROBOT_TRIS = 1600
 TERRAIN_RATIO = 0.22
 SPACING = 9.0
+# As árvores em dois níveis (triângulos de longe, de perto) e as nuvens.
+TREE_LOD = {"arvore": (90, 520), "pinheiro": (70, 340), "arbusto": (50, 240), "palmeira": (200, 320)}
+CROWN_ROLES = {"leaf", "leaf2", "shell", "label"}
+# Fino o bastante para guardar os sulcos entre os tufos (a copa lê-se como um cacho de bolas,
+# como no render) e grosso o bastante para fundir as faces de dentro.
+CROWN_VOXEL = 0.022
+CLOUD_VOXEL = 0.03
+CLOUD_TRIS = 1200
+# O chão: sem sombras cozidas nenhumas (flatten_floors). Nas outras peças, só o que é piso
+# (faces viradas para cima) perde as sombras.
+GROUND = ("terreno", "estradas", "cidade_chao")
+FLOOR_UP = 0.8
+# Para onde está o sol (voltara_mapa.setup_light, 42° de altura) e a luz sem sombras.
+SUN_TO = (-0.372, -0.644, 0.669)
+AMBIENT = 0.42
+DIRECT = 0.58
+WALL_MIN = 0.8
 
 
 def gd(x, y, z):
@@ -80,15 +103,19 @@ def join(objs, name):
 
 
 def decimate(ob, target):
+    # Em várias passagens: o Decimate não desce abaixo de 2% de uma vez (uma casca fina do
+    # Remesh tem dezenas de milhares de faces).
     n = tris(ob)
-    if n <= target:
-        return n
-    mod = ob.modifiers.new("Decimate", "DECIMATE")
-    mod.ratio = max(0.02, target / n)
-    bpy.context.view_layer.objects.active = ob
-    bpy.ops.object.modifier_apply(modifier=mod.name)
-    clean(ob.data)
-    return tris(ob)
+    for _ in range(4):
+        if n <= target * 1.05:
+            break
+        mod = ob.modifiers.new("Decimate", "DECIMATE")
+        mod.ratio = max(0.02, target / n)
+        bpy.context.view_layer.objects.active = ob
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+        clean(ob.data)
+        n = tris(ob)
+    return n
 
 
 def clean(me):
@@ -211,6 +238,81 @@ def prepare_bake(objs):
         me.color_attributes.render_color_index = me.color_attributes.active_color_index
 
 
+def bake_albedo(objs, samples=4):
+    """A cor dos materiais sem luz nenhuma (o Cycles coze só a cor do difuso) para "albedo"."""
+    for ob in objs:
+        me = ob.data
+        if me.color_attributes.get("albedo") is None:
+            me.color_attributes.new("albedo", "FLOAT_COLOR", "CORNER")
+        me.color_attributes.active_color_name = "albedo"
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = samples
+    scene.render.bake.target = "VERTEX_COLORS"
+    bpy.ops.object.select_all(action="DESELECT")
+    for ob in objs:
+        ob.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.bake(type="DIFFUSE", pass_filter={"COLOR"}, target="VERTEX_COLORS")
+    for ob in objs:
+        ob.data.color_attributes.active_color_name = "bake"
+
+
+def flatten_floors(objs):
+    """O chão e tudo o que é piso sem sombras cozidas. Em vértices, a sombra de um lancil, de um
+    prédio ou de uma árvore espalhava-se pelos triângulos todos à volta: no jogo eram manchas
+    pretas em triângulo e em retângulo no chão. Os pisos ficam com a cor do material e uma luz
+    de sol sem sombras (o céu mais o sol pela inclinação da face, à altura das partes ao sol
+    da cozedura). As paredes guardam a luz cozida, mas nunca abaixo de WALL_MIN dessa luz sem
+    sombras (o pé das paredes ia até ao preto). O terreno inteiro é piso, com as normais lisas:
+    as encostas continuam a ler-se pela luz do sol."""
+    sun = np.array(SUN_TO, np.float32)
+    weights = np.array([0.2126, 0.7152, 0.0722], np.float32)
+    for ob in objs:
+        me = ob.data
+        lit = corner_values(me, "bake")
+        alb = corner_values(me, "albedo")
+        if lit is None or alb is None or not len(me.polygons):
+            continue
+        n = len(me.loops)
+        vi = np.zeros(n, np.int32)
+        me.loops.foreach_get("vertex_index", vi)
+        total = np.zeros(len(me.polygons), np.int32)
+        me.polygons.foreach_get("loop_total", total)
+        fn = np.zeros(len(me.polygons) * 3, np.float32)
+        me.polygons.foreach_get("normal", fn)
+        rot = np.array(ob.matrix_world.to_3x3().normalized(), np.float32)
+        face = np.repeat(fn.reshape(-1, 3), total, axis=0) @ rot.T
+        ground = ob.name in GROUND
+        if ob.name == "terreno":
+            vn = np.zeros(len(me.vertices) * 3, np.float32)
+            me.vertices.foreach_get("normal", vn)
+            normal = vn.reshape(-1, 3)[vi] @ rot.T
+        else:
+            normal = face
+        normal /= np.maximum(np.linalg.norm(normal, axis=1), 1e-6)[:, None]
+        floor = np.ones(n, bool) if ground else face[:, 2] > FLOOR_UP * np.linalg.norm(face, axis=1)
+        light = AMBIENT + DIRECT * np.clip(normal @ sun, 0.0, None)
+        target = alb[:, :3] * light[:, None]
+        tl = target @ weights
+        ll = lit[:, :3] @ weights
+        pick = floor & (tl > 1e-4)
+        if not pick.any():
+            pick = tl > 1e-4
+        if not pick.any():
+            continue
+        # A altura certa: a das partes ao sol na cozedura (as sombras ficam abaixo deste ponto).
+        k = float(np.percentile(ll[pick] / tl[pick], 80))
+        if k < 0.5:
+            # Uma peça fechada, sem sol (a mina, debaixo da terra): fica com a cozedura.
+            continue
+        lit[floor, :3] = target[floor] * k
+        wall = ~floor
+        lit[wall, :3] = np.maximum(lit[wall, :3], target[wall] * k * WALL_MIN)
+        me.color_attributes["bake"].data.foreach_set("color", lit.astype(np.float32).reshape(-1))
+        print("[pisos] %s: %d de %d cantos sem sombra (luz x%.2f)" % (ob.name, int(floor.sum()), n, k))
+
+
 def finish_colors(objs):
     """A luz em 8 bits (metade e sRGB, como bake_world.encode) e o tipo no alfa."""
     bw.encode(objs)
@@ -306,6 +408,8 @@ def build_map(V, samples):
         bw.bake(night, samples)
     for o in day + water:
         o.hide_render = False
+    bake_albedo(bakeable)
+    flatten_floors(bakeable)
     finish_colors(bakeable)
     terrain = bpy.data.objects["terreno"]
     V.log("terreno", tris(terrain), "->", decimate(terrain, int(tris(terrain) * TERRAIN_RATIO)))
@@ -420,6 +524,85 @@ def build_robots(V, samples):
     return skins
 
 
+def mesh_object(name, me):
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def remesh(ob, voxel):
+    """Uma só casca lisa (Remesh em voxels): os tufos e os rolos sobrepostos fundem-se e as faces
+    de dentro desaparecem."""
+    mod = ob.modifiers.new("Remesh", "REMESH")
+    mod.mode = "VOXEL"
+    mod.voxel_size = voxel
+    mod.adaptivity = 0.0
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+
+
+def part_faces(me, keep):
+    """Uma malha nova só com as faces cujo índice de material passa em keep (os mesmos materiais)."""
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    kill = [f for f in bm.faces if not keep(f.material_index)]
+    bmesh.ops.delete(bm, geom=kill, context="FACES")
+    out = bpy.data.meshes.new(me.name + "_parte")
+    bm.to_mesh(out)
+    bm.free()
+    for m in me.materials:
+        out.materials.append(m)
+    return out
+
+
+def role_of(mat):
+    # Os materiais das peças chamam-se p_<papel>_<cor> (voltara_mapa._role_mat).
+    parts = mat.name.split("_") if mat is not None else []
+    return parts[1] if len(parts) >= 3 else ""
+
+
+def round_tree(name, me, target):
+    """A árvore como no render: a copa numa só casca redonda (sem os picos que o Decimate tirava
+    dos tufos), simplificada para caber em `target` triângulos com o tronco. Os dois tons das
+    folhas voltam à casca pelo tufo original mais perto."""
+    crown_slots = {i for i, m in enumerate(me.materials) if role_of(m) in CROWN_ROLES}
+    if not crown_slots:
+        ob = mesh_object(name, me)
+        decimate(ob, target)
+        return ob
+    crown_me = part_faces(me, lambda i: i in crown_slots)
+    rest_me = part_faces(me, lambda i: i not in crown_slots)
+    kd = KDTree(len(crown_me.polygons))
+    tones = []
+    for k, poly in enumerate(crown_me.polygons):
+        kd.insert(poly.center, k)
+        tones.append(poly.material_index)
+    kd.balance()
+    crown = mesh_object(name + "_copa", crown_me)
+    rest = mesh_object(name + "_tronco", rest_me)
+    remesh(crown, max(crown.dimensions) * CROWN_VOXEL)
+    if len(rest_me.polygons):
+        decimate(rest, max(12, int(target * 0.18)))
+    decimate(crown, max(24, target - tris(rest)))
+    for poly in crown.data.polygons:
+        poly.material_index = tones[kd.find(poly.center)[1]]
+    crown.data.polygons.foreach_set("use_smooth", np.ones(len(crown.data.polygons), bool))
+    out = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    bm.from_mesh(crown.data)
+    bm.from_mesh(rest.data)
+    bm.to_mesh(out)
+    bm.free()
+    for m in me.materials:
+        out.materials.append(m)
+    for o in (crown, rest):
+        data = o.data
+        bpy.data.objects.remove(o)
+        bpy.data.meshes.remove(data)
+    bpy.data.meshes.remove(me)
+    return mesh_object(name, out)
+
+
 def build_instances(V, samples):
     import nature_parts as nat
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -433,16 +616,24 @@ def build_instances(V, samples):
         bpy.context.scene.collection.objects.link(ob)
         decimate(ob, target)
         objs.append(ob)
+
+    def add_tree(name, make, kind):
+        # Dois níveis: de longe (leve) e _perto (a copa com mais forma).
+        lo, hi = TREE_LOD[kind]
+        for suffix, target in (("", lo), ("_perto", hi)):
+            objs.append(round_tree(name + suffix, make(), target))
     for i in range(4):
-        add("arvore_%d" % i, V.part_object("arvore_%d" % i, lambda p, s=i: nat.broadleaf(p, 51 + s * 13, 1.1 + s * 0.2), V.TREE_PAL, 3.0), 90)
-        add("pinheiro_%d" % i, V.part_object("pinheiro_%d" % i, lambda p, s=i: nat.conifer(p, 3 + s, 1.2 + s * 0.25), V.PINE_PAL, 3.2), 70)
+        add_tree("arvore_%d" % i, lambda s=i: V.part_object("arvore_%d" % s, lambda p: nat.broadleaf(p, 51 + s * 13, 1.1 + s * 0.2), V.TREE_PAL, 3.0), "arvore")
+        add_tree("pinheiro_%d" % i, lambda s=i: V.part_object("pinheiro_%d" % s, lambda p: nat.conifer(p, 3 + s, 1.2 + s * 0.25), V.PINE_PAL, 3.2), "pinheiro")
     for i in range(2):
-        add("arbusto_%d" % i, V.part_object("arbusto_%d" % i, lambda p, s=i: nat.shrub(p, 71 + s * 5, 1.0 + s * 0.3), V.TREE_PAL, 2.2), 50)
-    add("palmeira_0", V.palm_proto(), 200)
+        add_tree("arbusto_%d" % i, lambda s=i: V.part_object("arbusto_%d" % s, lambda p: nat.shrub(p, 71 + s * 5, 1.0 + s * 0.3), V.TREE_PAL, 2.2), "arbusto")
+    add("palmeira_0", V.palm_proto(), TREE_LOD["palmeira"][0])
+    add("palmeira_0_perto", V.palm_proto(), TREE_LOD["palmeira"][1])
     for k, c in enumerate(V.CAR_COLORS):
         add("carro_%d" % k, V.car_proto(c), 200)
     add("carro_%d" % len(V.CAR_COLORS), V.car_proto("f2c14e", "autocarro"), 200)
     add("candeeiro_0", V.lamp_proto(), 100)
+    summary = " ".join("%s=%d" % (o.name, tris(o)) for o in objs if not o.name.startswith(("carro", "candeeiro")))
     studio_bake(V, objs, samples, OUT / "instancias.glb")
     # As nuvens vão sem luz cozida: o jogo desenha-as com o seu shader (opacidade com o zoom).
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -451,14 +642,18 @@ def build_instances(V, samples):
     clouds = []
     for i in range(4):
         me = V.part_object("nuvem_%d" % i, lambda p, s=i: nat.cumulus(p, 61 + s * 7, 1.0 + s * 0.3), {"cloud": "f4f6f9"}, 1.0)
-        ob = bpy.data.objects.new("nuvem_%d" % i, me)
-        bpy.context.scene.collection.objects.link(ob)
-        decimate(ob, 420)
+        ob = mesh_object("nuvem_%d" % i, me)
+        # Uma só casca (os rolos sobrepostos fundidos: com transparência, as faces de dentro
+        # viam-se) e lisa, com as normais suaves no ficheiro (a borda macia do shader).
+        remesh(ob, max(ob.dimensions) * CLOUD_VOXEL)
+        decimate(ob, CLOUD_TRIS)
+        ob.data.polygons.foreach_set("use_smooth", np.ones(len(ob.data.polygons), bool))
         clouds.append(ob)
     select_only(clouds)
     bpy.ops.export_scene.gltf(filepath=str(OUT / "nuvens.glb"), export_yup=True, export_materials="NONE",
                               export_apply=True, export_vertex_color="NONE", export_texcoords=False, use_selection=True)
-    V.log("INSTÂNCIAS", len(objs), "nuvens", len(clouds))
+    V.log("INSTÂNCIAS", len(objs), summary)
+    V.log("NUVENS", len(clouds), [tris(o) for o in clouds])
 
 
 # --------------------------------------------------------------------------------------
@@ -537,8 +732,12 @@ def write_json(V, T, scatter):
     V.log("JSON", len(arenas), "arenas", len(rivals), "rivais", sum(len(v) for v in inst.values()), "instâncias")
 
 
-def run(V, samples=32):
+def run(V, samples=32, only=None):
     random.seed(1)
+    if only == "instancias":
+        # Só as árvores, os carros, os candeeiros e as nuvens (o mapa.json não muda).
+        build_instances(V, samples)
+        return
     T = build_map(V, samples)
     scatter = {k: list(v) for k, v in V.SCATTER.items()}
     write_json(V, T, scatter)
