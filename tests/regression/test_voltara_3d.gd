@@ -1,6 +1,6 @@
 extends SceneTree
 ## O mapa 3D de Voltara (scripts/ui/voltara_3d.gd, peças em art/voltara/): no PC e no S23 é o
-## 3D, no A15 e no 15C fica o 2D; cada passo e cada episódio tem o seu sítio; os toques levam
+## 3D em todos os aparelhos (leve no A15 e no 15C); cada passo e cada episódio tem o seu sítio; os toques levam
 ## aos capítulos e às listas dos bandos; a Temporada 2 é a noite com as arenas corrompidas; os
 ## sítios fechados ficam tapados por nuvens; o zoom e o arrasto param nos limites.
 
@@ -18,10 +18,9 @@ func check(ok: bool, what: String) -> void:
 		print("FAIL: ", what)
 
 func run():
-	check(Map3D.wanted(["mobile", "s23"]), "S23 tem o mapa 3D")
-	check(not Map3D.wanted(["mobile", "a15"]), "A15 fica com o 2D")
-	check(not Map3D.wanted(["mobile", "redmi15c"]), "15C fica com o 2D")
-	check(Map3D.wanted(["windows"]) and Map3D.wanted(), "PC tem o mapa 3D")
+	check(Map3D.wanted(["mobile", "s23"]) and Map3D.wanted(["mobile", "a15"]) and Map3D.wanted(["mobile", "redmi15c"]) and Map3D.wanted(), "Todos os aparelhos têm o mapa 3D (é a entrada do jogo)")
+	check(Map3D.detail(["mobile", "s23"]) == 2 and Map3D.detail(["windows"]) == 2, "S23 e PC com o pormenor todo")
+	check(Map3D.detail(["mobile", "a15"]) == 1 and Map3D.detail(["mobile", "redmi15c"]) == 0, "A15 e 15C com o mapa leve")
 	var game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	await process_frame

@@ -112,6 +112,7 @@ signal map_chosen(world: String)
 signal map_picker_closed
 signal map_orbited(dx: float, dy: float)
 signal map_zoomed(factor: float)
+const MapGuard = preload("res://scripts/ui/map_guard.gd")
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
 # Every menu comes in like the training room's: rising out of the dark (scripts/ui/ui_motion.gd).
 const UiMotion = preload("res://scripts/ui/ui_motion.gd")
@@ -243,6 +244,8 @@ var level_opened = false
 var level_skin = ""
 var campaign_button: Button
 var quick_button: Button
+var hangar_key: Button
+var options_key: Button
 var next_button: Button
 var levels_button: Button
 var pvp_overlay: ColorRect
@@ -1028,7 +1031,8 @@ func show_level_strip() -> void:
 	# again, or the row lands on top of the mode card and the PLAY key.
 	if not is_instance_valid(level_strip):
 		return
-	var wanted: bool = lobby.mode_id == "campaign"
+	# O menu inicial já não escolhe níveis nem modos: o mapa de Voltara é a entrada do jogo.
+	var wanted := false
 	if level_strip.visible != wanted:
 		level_strip.visible = wanted
 		call_deferred("layout")
@@ -1869,6 +1873,8 @@ func build_menu() -> void:
 			level_strip.add_child(level_label)
 	var level_row = HBoxContainer.new()
 	level_row.add_theme_constant_override("separation", 6)
+	# A dificuldade da IA está nas OPÇÕES (JOGO · Idioma e IA); a fila fica escondida.
+	level_row.visible = false
 	list.add_child(level_row)
 	var level_caption = label("IA", 15, UiKit.SUN, true)
 	level_caption.custom_minimum_size.x = 30
@@ -1895,16 +1901,32 @@ func build_menu() -> void:
 	var play_row = HBoxContainer.new()
 	play_row.add_theme_constant_override("separation", 12)
 	list.add_child(play_row)
+	# O menu inicial: JOGAR (o mapa de Voltara, onde cada sítio tem o seu modo), HANGAR e
+	# OPÇÕES. O cartão do modo fica escondido (os modos estão no mapa).
 	play_row.add_child(lobby.build_mode_card())
+	lobby.mode_card.visible = false
 	campaign_button = make_button("JOGAR", true)
-	campaign_button.custom_minimum_size = Vector2(220, 96)
-	campaign_button.add_theme_font_size_override("font_size", 38)
+	campaign_button.custom_minimum_size = Vector2(220, 104)
+	campaign_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	campaign_button.add_theme_font_size_override("font_size", 40)
 	# The training room's key: the sun face on its lip, breathing while the lobby waits.
 	campaign_button.draw.connect(func():
 		if mode == "menu":
 			UiKit.halo(campaign_button, Rect2(Vector2.ZERO, campaign_button.size), Time.get_ticks_msec() / 1000.0))
 	play_row.add_child(campaign_button)
-	campaign_button.pressed.connect(play_chosen_mode)
+	campaign_button.pressed.connect(open_world)
+	var side_row = HBoxContainer.new()
+	side_row.add_theme_constant_override("separation", 12)
+	list.add_child(side_row)
+	hangar_key = make_button("HANGAR", false)
+	options_key = make_button("OPÇÕES", false)
+	for key in [hangar_key, options_key]:
+		key.custom_minimum_size = Vector2(0, 72)
+		key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		key.add_theme_font_size_override("font_size", 24)
+		side_row.add_child(key)
+	hangar_key.pressed.connect(open_skins)
+	options_key.pressed.connect(open_video)
 	add_child(lobby)
 	skins_button = lobby.rail_keys.hangar
 	powers_button = lobby.rail_keys.powers
@@ -1925,6 +1947,10 @@ func draw_level_strip() -> void:
 	c.draw_string(font_title, Vector2(14, 42), tr(name), HORIZONTAL_ALIGNMENT_LEFT, c.size.x - 28, 18, WHITE if open else MUTED)
 	if done:
 		c.draw_string(font_bold, Vector2(c.size.x - 70, 21), tr("✓ VENCIDO"), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, SUN)
+
+## JOGAR: o mapa de Voltara em ecrã inteiro (main.gd junta a História e abre-o).
+func open_world() -> void:
+	bosses_requested.emit()
 
 func play_chosen_mode() -> void:
 	match lobby.mode_id:
@@ -4408,7 +4434,8 @@ func layout_vertical(menu_height: float) -> void:
 	fps_label.position = Vector2(mid - 120, bottom - 46) if mode == "menu" else Vector2(30, bottom - 26)
 	menu.size = Vector2(minf(size.x - 32, 600), menu_height)
 	# In the lobby the dock stands on the bar of shortcut keys; in a match it has the bottom.
-	var under = lobby.NAV_HEIGHT + 26.0 if mode == "menu" else 44.0
+	# A dock fica em baixo (a barra de atalhos saiu: o menu é JOGAR, HANGAR e OPÇÕES).
+	var under = 30.0 if mode == "menu" else 44.0
 	menu.position = Vector2((size.x - menu.size.x) * 0.5, maxf(safe_top + 150, bottom - menu.size.y - under))
 	if mode == "menu":
 		# Under the top bar the pilot has the whole width, down to its name over the dock.
@@ -5655,8 +5682,11 @@ func power_icon(id: String, center: Vector2, color: Color, canvas: CanvasItem = 
 # Modo história: os onze adversários do BIT em fila, cada um com a ultimate da sua skin. NORMAL ganha a skin do chefe,
 # DIFÍCIL ganha a sua skin difícil. main.gd diz o estado de cada um (open_bosses).
 var bosses_overlay: ColorRect
-var bosses_panel: PanelContainer
+var bosses_panel: Control
 var city_map: Control
+var hub_bar: HBoxContainer
+var hub_wallet: Control
+var hub_seasons: HBoxContainer
 var bosses_tabs: Array = []
 const RelicBook = preload("res://scripts/ui/relic_book.gd")
 var platinum_pending := false
@@ -5676,70 +5706,189 @@ var bosses_entries: Dictionary = {}
 var bosses_note: Label
 
 func build_bosses_menu() -> void:
+	# O mapa de Voltara é a entrada do jogo: ocupa o ecrã todo e cada sítio tem o seu modo. Por
+	# cima, só uma barra fina no topo (voltar, tijolos, loja, caderneta, capítulos) e a temporada.
 	bosses_overlay = ColorRect.new()
-	bosses_overlay.color = Color(UiKit.NIGHT, 0.94)
+	bosses_overlay.color = UiKit.NIGHT
 	bosses_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bosses_overlay)
-	bosses_panel = PanelContainer.new()
-	sheet_backdrop(bosses_overlay)
-	sheet_style(bosses_panel, CORAL)
+	bosses_panel = Control.new()
+	bosses_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bosses_panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	bosses_overlay.add_child(bosses_panel)
-	var stack = VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 12)
-	bosses_panel.add_child(stack)
-	stack.add_child(label("VOLTARA · CIDADE DO PARAFUSO", 25, WHITE, true))
-	bosses_note = label("", 16, MUTED)
-	bosses_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	stack.add_child(bosses_note)
-	var tabs = HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 8)
-	stack.add_child(tabs)
-	bosses_tabs.clear()
-	for hard in [false, true]:
-		var tab = Button.new()
-		tab.text = tr("DIFÍCIL") if hard else "NORMAL"
-		if story_lab:
-			tab.text = tr("TEMPORADA %d") % (2 if hard else 1)
-		tab.custom_minimum_size = Vector2(0, 64)
-		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab.add_theme_font_override("font", font_title)
-		tab.add_theme_font_size_override("font_size", 20)
-		tab.pressed.connect(func(): show_bosses_tab(hard))
-		tabs.add_child(tab)
-		bosses_tabs.append(tab)
-	# Voltara em 3D no S23 e no PC; os outros telemóveis ficam com o mapa 2D (mesma interface).
-	var map_3d = preload("res://scripts/ui/voltara_3d.gd")
-	city_map = (map_3d if map_3d.wanted() else preload("res://scripts/ui/voltara.gd")).new()
-	city_map.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	stack.add_child(city_map)
-	# Stuck on a boss? The shop is one tap away: the powers bought there are what turn a
-	# lost fight into a won one.
-	# The whole story as conversations only, no matches: as far as you have played it (all of
-	# it in the LAB build).
-	var recap = make_button("CAPÍTULOS" if story_lab else "VER HISTÓRIA  ▶", story_lab)
-	recap.add_theme_font_size_override("font_size", 20)
+	# Voltara em 3D (o 2D fica de reserva, se o 3D não puder abrir ou se da outra vez prendeu o
+	# telemóvel). Carrega-se só aqui: nada do mapa mexe no arranque do jogo.
+	var map_3d = null if map_flat else load("res://scripts/ui/voltara_3d.gd")
+	city_map = (map_3d if map_3d != null and map_3d.wanted() else load("res://scripts/ui/voltara.gd")).new()
+	city_map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bosses_panel.add_child(city_map)
+	hub_bar = HBoxContainer.new()
+	hub_bar.add_theme_constant_override("separation", 8)
+	bosses_panel.add_child(hub_bar)
+	var back_key = hub_key("‹", 30)
+	back_key.custom_minimum_size.x = 56
+	back_key.tooltip_text = "Voltar ao menu"
+	back_key.pressed.connect(close_bosses)
+	hub_bar.add_child(back_key)
+	hub_wallet = Control.new()
+	hub_wallet.custom_minimum_size = Vector2(104, 52)
+	hub_wallet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hub_wallet.draw.connect(draw_hub_wallet)
+	hub_bar.add_child(hub_wallet)
+	var spacer = Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hub_bar.add_child(spacer)
+	var shop = hub_key("LOJA", 15)
+	shop.pressed.connect(open_powers)
+	hub_bar.add_child(shop)
+	var book = hub_key("CADERNETA", 15)
+	book.pressed.connect(show_relics)
+	hub_bar.add_child(book)
+	# Toda a história em conversas, sem combates (no LAB, por capítulos).
+	var recap = hub_key("CAPÍTULOS", 15)
 	if story_lab:
 		recap.pressed.connect(city_map.list_chapters)
 	else:
 		recap.pressed.connect(func(): story_recap_requested.emit(bosses_hard))
-	stack.add_child(recap)
-	var buttons = HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 10)
-	stack.add_child(buttons)
-	var book = make_button("CADERNETA", false)
-	book.add_theme_font_size_override("font_size", 17)
-	book.pressed.connect(show_relics)
-	buttons.add_child(book)
-	var shop = make_button("LOJA DE PODERES", false)
-	shop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	shop.add_theme_font_size_override("font_size", 20)
-	shop.pressed.connect(open_powers)
-	buttons.add_child(shop)
-	var done = make_button("FECHAR", true)
-	done.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	done.pressed.connect(close_bosses)
-	buttons.add_child(done)
+	hub_bar.add_child(recap)
+	# A temporada: NORMAL é de dia, DIFÍCIL (a Temporada 2) é à noite.
+	hub_seasons = HBoxContainer.new()
+	hub_seasons.add_theme_constant_override("separation", 6)
+	bosses_panel.add_child(hub_seasons)
+	bosses_tabs.clear()
+	for hard in [false, true]:
+		var tab = hub_key(tr("DIFÍCIL") if hard else "NORMAL", 14)
+		if story_lab:
+			tab.text = tr("TEMPORADA %d") % (2 if hard else 1)
+		tab.pressed.connect(func(): show_bosses_tab(hard))
+		hub_seasons.add_child(tab)
+		bosses_tabs.append(tab)
+	bosses_note = label("", 13, WHITE)
+	bosses_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bosses_note.add_theme_color_override("font_outline_color", Color(UiKit.NIGHT, 0.85))
+	bosses_note.add_theme_constant_override("outline_size", 6)
+	bosses_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bosses_panel.add_child(bosses_note)
 	bosses_overlay.hide()
+
+## Uma tecla pequena da barra do mapa, escura e meio transparente por cima do mapa.
+func hub_key(text: String, font_size: int) -> Button:
+	var key = make_button(text, false)
+	key.custom_minimum_size = Vector2(0, 52)
+	key.focus_mode = Control.FOCUS_NONE
+	key.add_theme_font_size_override("font_size", font_size)
+	for state in ["normal", "hover", "pressed"]:
+		var style: StyleBoxFlat = UiKit.panel_style(Color(UiKit.PANEL, 0.82 if state == "normal" else 0.95), Color(UiKit.CYAN, 0.3 if state == "normal" else 0.6), 14)
+		style.content_margin_left = 12
+		style.content_margin_right = 12
+		key.add_theme_stylebox_override(state, style)
+	return key
+
+func draw_hub_wallet() -> void:
+	var c: Control = hub_wallet
+	UiKit.box(c, Rect2(Vector2.ZERO, c.size), Color(UiKit.PANEL, 0.82), Color(UiKit.SUN, 0.35))
+	var bricks: int = int(power_shop.bricks) if power_shop != null else 0
+	if lobby != null:
+		lobby.brick_glyph(c, Vector2(22, c.size.y * 0.5), 1.0)
+	c.draw_string(font_bold, Vector2(40, c.size.y * 0.5 + 7), str(bricks), HORIZONTAL_ALIGNMENT_LEFT, c.size.x - 46, 19, SUN)
+
+## Um sítio do mapa joga o seu modo. Fica guardado de onde se partiu: no fim da partida
+## (e ao voltar do Castle Siege ou do MATA-MATA) o jogo regressa ao mapa, não ao menu.
+func play_place(spot: Dictionary) -> void:
+	var id := String(spot.get("modo", ""))
+	var arg := String(spot.get("noite", spot.get("arg", ""))) if bosses_hard else String(spot.get("arg", ""))
+	remember_world()
+	match id:
+		"castle_siege":
+			preload("res://scripts/castle_siege/siege_controls.gd").save_option("map", arg)
+			jump_to_scene("res://scenes/castle_siege/castle_siege.tscn")
+		"matamata":
+			jump_to_scene("res://scenes/brawl/brawl.tscn")
+		"quick":
+			close_bosses()
+			map_chosen.emit(arg)
+		"ranked":
+			close_bosses()
+			open_ranked()
+		"pvp":
+			close_bosses()
+			open_pvp()
+		"marathon":
+			close_bosses()
+			marathon_requested.emit()
+		"test":
+			close_bosses()
+			test_arena_requested.emit()
+
+## A arena de um chefe já vencido em jogo livre (o modo ARENAS), a partir do mapa.
+func play_free_level(index: int) -> void:
+	remember_world()
+	close_bosses()
+	level_selected.emit(index)
+
+## Muda para o modo que é outra cena (o Castle Siege, o MATA-MATA). Os testes guardam o
+## caminho na meta "scene_jump" em vez de mudar de cena.
+func jump_to_scene(path: String) -> void:
+	if has_meta("scene_jump"):
+		set_meta("scene_jump", path)
+		return
+	get_tree().change_scene_to_file(path)
+
+## Guarda a câmara e a temporada do mapa para o regresso (main.gd volta a abri-lo).
+func remember_world() -> void:
+	var at := {"hard": bosses_hard}
+	if city_map != null and "focus" in city_map:
+		at.zoom = city_map.zoom
+		at.focus = city_map.focus
+	Engine.set_meta("voltara_volta", at)
+
+## Nos telemóveis, as peças do mapa carregam numa thread, uma de cada vez, com um véu por cima
+## (os testes pedem-no com a meta "voltara_guard").
+const MAP_PIECES := ["mapa.glb", "mundo.glb", "instancias.glb", "nuvens.glb", "robos.glb"]
+var map_flat := false
+var map_loading := false
+
+func map_needs_loading() -> bool:
+	return bosses_overlay == null and MapGuard.active()
+
+func load_map() -> void:
+	map_loading = true
+	map_flat = MapGuard.tripped()
+	var veil := ColorRect.new()
+	veil.color = UiKit.NIGHT
+	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(veil)
+	var text = label("", 22, UiKit.SUN, true)
+	text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	veil.add_child(text)
+	var held: Array = []
+	if not map_flat:
+		MapGuard.arm()
+		for k in MAP_PIECES.size():
+			text.text = "%s %d/%d" % [tr("A ABRIR O MAPA…"), k + 1, MAP_PIECES.size()]
+			var path: String = "res://art/voltara/" + MAP_PIECES[k]
+			if ResourceLoader.load_threaded_request(path) != OK:
+				continue
+			while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				await get_tree().process_frame
+			held.append(ResourceLoader.load_threaded_get(path))
+	text.text = tr("A ABRIR O MAPA…")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	build_bosses_menu()
+	veil.queue_free()
+	map_loading = false
+	watch_map()
+
+## O mapa já se desenhou umas quantas vezes: tira-se o sinal da rede de segurança. Quem abriu o
+## 2D tenta outra vez o 3D quando reabrir o jogo.
+func watch_map() -> void:
+	for k in 20:
+		await get_tree().process_frame
+	MapGuard.clear()
 
 func open_bosses(entries: Dictionary) -> void:
 	# entries: {"normal": [...], "hard": [...]}, each {"name", "skin", "beaten", "open", "prize"}.
@@ -5748,9 +5897,20 @@ func open_bosses(entries: Dictionary) -> void:
 	reset_touch()
 	bosses_entries = entries
 	bosses_overlay.show()
-	UiMotion.enter(bosses_panel)
 	layout_bosses()
+	# De volta de uma partida: a temporada e a câmara de onde se partiu.
+	var back: Dictionary = Engine.get_meta("voltara_volta", {}) if Engine.has_meta("voltara_volta") else {}
+	if Engine.has_meta("voltara_volta"):
+		Engine.remove_meta("voltara_volta")
+	if back.has("hard"):
+		bosses_hard = bool(back.hard)
 	show_bosses_tab(bosses_hard)
+	if back.has("zoom") and "focus" in city_map:
+		city_map.zoom = float(back.zoom)
+		city_map.focus = back.focus
+		city_map.sync()
+	if hub_wallet != null:
+		hub_wallet.queue_redraw()
 
 func close_bosses() -> void:
 	if bosses_overlay != null:
@@ -5763,20 +5923,37 @@ func show_bosses_tab(hard: bool) -> void:
 	var list: Array = bosses_entries.get("hard" if hard else "normal", [])
 	var official = list.filter(func(e): return not e.get("filler", false) and not e.get("city", false))
 	var won = official.filter(func(e): return e.beaten).size()
-	bosses_note.text = (tr("DIFÍCIL · %d/%d · os chefes lutam com as skins difíceis; vence um para ganhar a sua.") if hard else tr("NORMAL · %d/%d · enfrenta os chefes por ordem. Vence um chefe para ganhar a sua skin.")) % [won, official.size()]
+	# Por cima do mapa, só a conta da História (o mapa é a entrada de todos os modos).
+	bosses_note.text = tr("HISTÓRIA · %d/%d") % [won, official.size()]
 	if hard and not bool(bosses_entries.get("hard_open", true)):
-		bosses_note.text = tr("DIFÍCIL · BLOQUEADO · acaba primeiro a história no NORMAL (os %d adversários) para abrir o DIFÍCIL.") % list.size()
+		bosses_note.text = tr("DIFÍCIL · BLOQUEADO · acaba primeiro a história no NORMAL")
 	if story_lab:
-		bosses_note.text = tr("LAB · Sem combates. Escolhe um ponto no mapa ou abre os capítulos.")
+		bosses_note.text = tr("LAB · sem combates")
 	city_map.setup(self, list, hard)
 
 func layout_bosses() -> void:
 	if bosses_overlay == null or not bosses_overlay.visible:
 		return
-	var room := size - Vector2(16.0, safe_top + safe_bottom + 16.0)
-	city_map.custom_minimum_size = Vector2(0, minf(160.0, room.y * 0.35))
-	bosses_panel.size = room
-	bosses_panel.position = Vector2(8, safe_top + 8)
+	# O mapa no ecrã todo; a barra e a temporada dentro da zona segura (o entalhe, a barra de
+	# navegação do Android).
+	hub_bar.position = Vector2(10, safe_top + 8)
+	hub_bar.size = Vector2(size.x - 20, maxf(52.0, hub_bar.get_combined_minimum_size().y))
+	# A temporada e a nota por baixo da barra, pela altura real dos botões (mais o relevo deles).
+	var under: float = hub_bar.position.y + hub_bar.size.y + 14.0
+	hub_seasons.size = hub_seasons.get_combined_minimum_size()
+	# Presa à direita, cresce para a esquerda (a tecla escolhida é mais larga).
+	hub_seasons.anchor_left = 1.0
+	hub_seasons.anchor_right = 1.0
+	hub_seasons.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	hub_seasons.offset_right = -16.0
+	hub_seasons.offset_left = -16.0 - hub_seasons.size.x
+	hub_seasons.offset_top = under
+	hub_seasons.offset_bottom = under + hub_seasons.size.y
+	bosses_note.position = Vector2(14, under)
+	bosses_note.size = Vector2(maxf(120.0, size.x - hub_seasons.size.x - 40), 0)
+	if "safe_top" in city_map:
+		city_map.safe_top = under + hub_seasons.size.y + 8.0
+		city_map.safe_bottom = safe_bottom
 	city_map.sync()
 
 
@@ -5866,25 +6043,15 @@ func shop_steps() -> Array:
 	]
 
 func lobby_steps() -> Array:
-	var level_row = func():
-		var box = Rect2()
-		for b in difficulty_buttons:
-			if is_instance_valid(b) and b.is_visible_in_tree():
-				box = b.get_global_rect() if not box.has_area() else box.merge(b.get_global_rect())
-		return box
+	# A visita do menu inicial: JOGAR (o mapa de Voltara, onde cada sítio tem o seu modo),
+	# HANGAR e OPÇÕES; os modos, a loja, a caderneta e a História estão no mapa.
 	return [
 		{"title": "Bem-vindo ao Charge Arena", "text": "Este é o teu piloto. Vamos ver, em poucos passos, onde fica cada coisa. Se já sabes, carrega em SALTAR."},
-		{"title": "Jogar", "text": "Carrega em JOGAR para começar uma partida no modo que está escolhido.", "target": control_rect(campaign_button)},
-		{"title": "Escolher o modo", "text": "Toca aqui para mudar de modo: Jogo rápido, Modo história, Arenas, PvP.", "target": control_rect(lobby.mode_card)},
-		{"title": "Dificuldade", "text": "Escolhe a força da IA: Fácil, Normal ou Difícil.", "target": level_row},
-		{"title": "Hangar", "text": "No HANGAR vês todas as skins: as que já tens e as que ganhas ao vencer os chefes. Toca numa skin para a vestir.", "target": control_rect(lobby.rail_keys.hangar)},
-		{"title": "Poderes", "text": "Em PODERES gastas os tijolos que partes nas partidas: compras habilidades novas e escolhes as duas que levas para o combate.", "target": control_rect(lobby.rail_keys.powers)},
-		{"title": "Comprar na loja", "text": "Na loja de PODERES toca numa habilidade para ver o que faz e carrega em COMPRAR · (preço) TIJOLOS. Os tijolos juntas partindo muralhas em qualquer modo. Depois escolhe as duas que levas para o combate.", "target": control_rect(lobby.rail_keys.powers)},
-		{"title": "Modo história", "text": "Em HISTÓRIA vives a aventura do BIT: sem dinheiro para a universidade, entra na TAÇA CHARGE ARENA e enfrenta 11 adversários, com conversas antes e depois de cada partida. Aqui jogas com o BIT (e, perto do fim, com o BIT DE ELITE); as outras skins usas nos outros modos.", "target": control_rect(lobby.rail_keys.story)},
-		{"title": "Ganhar skins", "text": "As skins não se compram: ganham-se. No Modo história, em NORMAL, vence um chefe e a skin dele fica tua no HANGAR, com a sua ultimate. Veste-a no HANGAR e leva-a para o Jogo rápido, as Arenas e o PvP.", "target": control_rect(lobby.rail_keys.hangar)},
-		{"title": "Skins difíceis", "text": "Acaba a história no NORMAL e abre-se o DIFÍCIL. Aí os chefes vestem as skins difíceis, com néon e adereços novos: vence um e a sua skin difícil é tua. No HANGAR, as que ainda não tens aparecem no escuro, só com o néon aceso.", "target": control_rect(lobby.rail_keys.story)},
-		{"title": "PvP", "text": "Em PvP jogas contra outra pessoa na mesma rede Wi-Fi.", "target": control_rect(lobby.rail_keys.pvp)},
-		{"title": "Opções", "text": "Aqui ajustas os controlos, a imagem e o som. Em Opções › Jogo podes rever estes tutoriais quando quiseres.", "target": control_rect(lobby.gear)},
+		{"title": "Jogar", "text": "JOGAR abre o mapa de Voltara. Cada sítio do mapa tem o seu modo: o Ferro-Velho é o MATA-MATA, as arenas do Castle Siege levam-te ao Castle Siege, a Arena Aurora é o Jogo rápido, o Estádio é a Ranqueada e a Praça do Sol é o PvP. Toca num sítio e carrega em JOGAR.", "target": control_rect(campaign_button)},
+		{"title": "Modo história", "text": "No mapa estão também os passos da HISTÓRIA: a aventura do BIT, sem dinheiro para a universidade, na TAÇA CHARGE ARENA contra 11 adversários, com conversas antes e depois de cada partida. NORMAL é de dia; DIFÍCIL, à noite.", "target": control_rect(campaign_button)},
+		{"title": "Loja e caderneta", "text": "Por cima do mapa estão a LOJA de poderes (gastas os tijolos que partes nas partidas em habilidades novas), a CADERNETA e os CAPÍTULOS da história.", "target": control_rect(campaign_button)},
+		{"title": "Hangar", "text": "No HANGAR vês todas as skins: as que já tens e as que ganhas ao vencer os chefes. As skins não se compram: ganham-se. Toca numa skin para a vestir.", "target": control_rect(hangar_key)},
+		{"title": "Opções", "text": "Aqui ajustas os controlos, a dificuldade da IA, a imagem e o som. Em Opções › Jogo podes rever estes tutoriais quando quiseres.", "target": control_rect(options_key)},
 	]
 
 func fire_step() -> Dictionary:

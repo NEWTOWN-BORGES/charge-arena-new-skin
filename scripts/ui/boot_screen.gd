@@ -30,6 +30,7 @@ var _leaving := -1.0               # a apagar-se (s), depois do toque
 var _tex: Array = []
 var _pending: Array = []           # as imagens que ainda estão a carregar (numa thread)
 var _tip := 0
+var _step := "1/3"                 # o passo do arranque (pequeno, em baixo: se prender, vê-se onde)
 var _title: Font
 var _strong: Font
 
@@ -84,7 +85,11 @@ func _process(dt: float) -> void:
 			_progress = 0.9
 			if _bar >= 0.86:
 				# A barra chegou lá: monta-se o jogo (o lobby) por baixo deste ecrã.
-				_open_game(ResourceLoader.load_threaded_get(MAIN))
+				# O passo escreve-se um fotograma antes, para se ver se prender aqui.
+				if _step != "2/3":
+					_step = "2/3"
+				else:
+					_open_game(ResourceLoader.load_threaded_get(MAIN))
 		else:
 			_open_game(load(MAIN))
 	elif _ready_at < 0.0 and _bar >= 0.999:
@@ -105,6 +110,7 @@ func _open_game(scene: PackedScene) -> void:
 	get_tree().root.add_child(game)
 	get_tree().current_scene = game
 	_progress = 1.0
+	_step = "3/3"
 
 func _on_input(event: InputEvent) -> void:
 	var touched: bool = (event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.pressed) or (event is InputEventKey and event.pressed)
@@ -162,7 +168,7 @@ func _draw() -> void:
 	panel.draw_multiline_string(_strong, Vector2(s.x * 0.5 - w * 0.5, bar.position.y + 58.0 * k), tr(TIPS[_tip]), HORIZONTAL_ALIGNMENT_CENTER, w, int(15 * k), 2, Color(UiKit.MUTED, 0.85 * arrive))
 	var version: String = String(ProjectSettings.get_setting("application/config/version", ""))
 	if version != "":
-		_center(Vector2(s.x * 0.5, s.y - 22.0 * k), "v%s" % version, int(12 * k), Color(UiKit.MUTED, 0.45), _strong)
+		_center(Vector2(s.x * 0.5, s.y - 22.0 * k), "v%s" % version + ("" if _ready_at >= 0.0 else " · " + _step), int(12 * k), Color(UiKit.MUTED, 0.45), _strong)
 
 ## As imagens do jogo: cada uma aproxima-se devagar; a seguinte aparece por cima a acender.
 func _slides(s: Vector2) -> void:

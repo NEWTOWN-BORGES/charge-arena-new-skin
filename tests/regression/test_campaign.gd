@@ -192,19 +192,19 @@ func run() -> void:
 	hud.sync_menu_level(0)
 	game.show_menu_preview()
 
-	var menu_buttons = hud.menu.find_children("*", "Button", true, false).filter(func(b): return b.visible)
-	var lowest = menu_buttons.all(func(b): return b.get_global_rect().end.y <= hud.campaign_button.get_global_rect().end.y + 0.5)
-	check(lowest and hud.campaign_button.size.y >= 60, "JOGAR is the largest button and sits on the lowest row")
-	# The shortcut bar takes the very bottom; JOGAR stands right on top of it.
+	# O menu inicial: só JOGAR (o mapa de Voltara), HANGAR e OPÇÕES.
+	var menu_buttons = hud.menu.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree())
+	check(menu_buttons.size() == 3 and menu_buttons.has(hud.campaign_button) and menu_buttons.has(hud.hangar_key) and menu_buttons.has(hud.options_key), "The start menu holds only JOGAR, HANGAR and OPÇÕES")
+	var biggest = menu_buttons.all(func(b): return b.size.y <= hud.campaign_button.size.y + 0.5)
+	check(biggest and hud.campaign_button.size.y >= 60 and hud.hangar_key.get_global_rect().position.y > hud.campaign_button.get_global_rect().position.y, "JOGAR is the largest key, with HANGAR and OPÇÕES under it")
 	var play_end = hud.campaign_button.get_global_rect().end.y
-	check(play_end > hud.size.y * 0.78 and play_end <= hud.lobby.navbar.get_global_rect().position.y, "In portrait the main action sits in the bottom thumb zone, over the shortcut bar")
-	check(hud.lobby.mode_id == "quick" and hud.campaign_button.text == "JOGAR" and hud.lobby.sheet_cards.has("quick") and hud.lobby.sheet_cards.has("campaign") and not hud.lobby.sheet_cards.has("story"), "The lobby starts on quick play, the arenas one tap away, the story mode out for now")
+	check(play_end > hud.size.y * 0.7 and not hud.lobby.navbar.visible and not hud.lobby.mode_card.visible, "In portrait the main action sits in the bottom thumb zone; the mode card and the shortcut bar are gone")
 	# The arenas already won are played from ARENAS, level by level.
 	hud.lobby.choose_mode("campaign")
 
 	# The level strip in the dock steps through the levels; the arena follows once settled.
 	var arrows: Array = hud.level_strip.get_children().filter(func(child): return child is Button)
-	check(hud.level_strip.visible and arrows.size() == 2, "The dock carries the level strip with its two arrows")
+	check(not hud.level_strip.visible and arrows.size() == 2, "The level strip left the start menu (the levels are played from the map)")
 	arrows[1].pressed.emit()
 	check(game.menu_level == 1 and hud.menu_level == 1 and game.arena.map.id == "treino", "The next arrow selects the next level at once, before rebuilding")
 	game._process(0.1)
@@ -283,21 +283,22 @@ func run() -> void:
 	await process_frame
 	check(game.mode == "menu" and hud.levels_overlay.visible and game.level_index == -1 and game.menu_level == 1 and game.arena.map.id == "farol", "NÍVEIS returns to the menu previewing the level just played")
 	hud.close_levels()
+	# JOGAR abre o mapa de Voltara; o jogo rápido é a Arena Aurora no mapa.
 	hud.campaign_button.pressed.emit()
-	check(game.mode == "pve" and game.level_index == 1, "JOGAR NÍVEL starts the previewed level")
+	await process_frame
+	check(game.mode == "menu" and hud.bosses_overlay.visible, "JOGAR opens the map of Voltara")
+	var aurora: Dictionary = {}
+	for spot in hud.city_map.spots:
+		if spot.modo == "quick" and spot.arg == "aurora":
+			aurora = spot
+	check(not aurora.is_empty(), "The Arena Aurora on the map plays a quick match")
+	hud.play_place(aurora)
+	check(game.mode == "pve" and game.level_index == -1 and game.rules.ai_profile.is_empty() and game.arena.map.id == "torre" and hud.level_info.is_empty() and not hud.bosses_overlay.visible, "Quick play from the map opens the tall arena with the chosen AI level")
 	game.return_to_menu()
-	hud.open_levels()
-	hud.close_levels()
-	hud.quick_button.pressed.emit()
-	check(game.mode == "menu" and hud.lobby.mode_id == "quick", "Choosing a mode only changes the lobby's mode")
-	hud.campaign_button.pressed.emit()
-	check(game.mode == "menu" and hud.map_overlay.visible and game.arena.tour_view, "Quick play first opens the map picker, touring the world behind it")
-	hud.pick_world("cidade")
-	check(game.arena.map.id == "torre_cidade" and game.arena.tour_view, "Tapping a map shows that world behind the picker")
-	hud.pick_world("aurora")
-	hud.map_chosen.emit(hud.chosen_world)
-	check(game.mode == "pve" and game.level_index == -1 and game.rules.ai_profile.is_empty() and game.arena.map.id == "torre" and hud.level_info.is_empty() and not hud.map_overlay.visible, "Quick play opens the tall arena with the chosen AI level")
-	game.return_to_menu()
+	await process_frame
+	await process_frame
+	check(hud.bosses_overlay.visible, "After the match the game goes back to the map")
+	hud.close_bosses()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
 	print("CAMPAIGN_RESULT failures=", failures)
 	quit(failures)

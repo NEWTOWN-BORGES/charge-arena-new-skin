@@ -34,6 +34,7 @@ from mathutils.kdtree import KDTree
 
 import bake_world as bw
 import voltara_layout as L
+import voltara_mundo
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "art" / "voltara"
@@ -268,6 +269,7 @@ def flatten_floors(objs):
     as encostas continuam a ler-se pela luz do sol."""
     sun = np.array(SUN_TO, np.float32)
     weights = np.array([0.2126, 0.7152, 0.0722], np.float32)
+    ks = {}
     for ob in objs:
         me = ob.data
         lit = corner_values(me, "bake")
@@ -303,6 +305,7 @@ def flatten_floors(objs):
             continue
         # A altura certa: a das partes ao sol na cozedura (as sombras ficam abaixo deste ponto).
         k = float(np.percentile(ll[pick] / tl[pick], 80))
+        ks[ob.name] = k
         if k < 0.5:
             # Uma peça fechada, sem sol (a mina, debaixo da terra): fica com a cozedura.
             continue
@@ -311,6 +314,7 @@ def flatten_floors(objs):
         lit[wall, :3] = np.maximum(lit[wall, :3], target[wall] * k * WALL_MIN)
         me.color_attributes["bake"].data.foreach_set("color", lit.astype(np.float32).reshape(-1))
         print("[pisos] %s: %d de %d cantos sem sombra (luz x%.2f)" % (ob.name, int(floor.sum()), n, k))
+    return ks
 
 
 def finish_colors(objs):
@@ -409,7 +413,8 @@ def build_map(V, samples):
     for o in day + water:
         o.hide_render = False
     bake_albedo(bakeable)
-    flatten_floors(bakeable)
+    # O fator de luz do terreno vai também para o mundo à volta (voltara_mundo.py).
+    V.LUZ_TERRENO = flatten_floors(bakeable).get("terreno")
     finish_colors(bakeable)
     terrain = bpy.data.objects["terreno"]
     V.log("terreno", tris(terrain), "->", decimate(terrain, int(tris(terrain) * TERRAIN_RATIO)))
@@ -738,8 +743,13 @@ def run(V, samples=32, only=None):
         # Só as árvores, os carros, os candeeiros e as nuvens (o mapa.json não muda).
         build_instances(V, samples)
         return
+    if only == "mundo":
+        # Só o mundo à volta da ilha (a borda vem do mapa.glb que já está feito).
+        voltara_mundo.build(V, None, V.log)
+        return
     T = build_map(V, samples)
     scatter = {k: list(v) for k, v in V.SCATTER.items()}
     write_json(V, T, scatter)
     build_robots(V, samples)
     build_instances(V, samples)
+    voltara_mundo.build(V, getattr(V, "LUZ_TERRENO", None), V.log)

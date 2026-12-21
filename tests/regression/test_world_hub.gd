@@ -1,0 +1,150 @@
+extends SceneTree
+## O mapa de Voltara é a entrada do jogo: o menu inicial tem só JOGAR, HANGAR e OPÇÕES; JOGAR
+## abre o mapa em ecrã inteiro e cada sítio do mapa joga o seu modo (e no fim volta ao mapa).
+
+const SiegeControls = preload("res://scripts/castle_siege/siege_controls.gd")
+const Lobby = preload("res://scripts/ui/lobby.gd")
+const Map3D = preload("res://scripts/ui/voltara_3d.gd")
+var failures := 0
+
+## Nos telemóveis: o mapa carrega por partes com um véu e a rede de segurança. Se da outra vez
+## prendeu (o sinal ficou no disco), abre o 2D.
+func check_guard(game) -> void:
+	var guard = game.hud.MapGuard
+	Engine.set_meta("voltara_guard", true)
+	for stuck in [false, true]:
+		guard.clear()
+		if stuck:
+			guard.arm()
+		if game.hud.bosses_overlay != null:
+			game.hud.bosses_overlay.free()
+			game.hud.bosses_overlay = null
+			game.hud.bosses_tabs.clear()
+		game.open_bosses()
+		check(game.hud.map_loading, "O mapa carrega por partes")
+		for k in 3000:
+			await process_frame
+			if not game.hud.map_loading:
+				break
+		check(game.hud.bosses_overlay != null and game.hud.bosses_overlay.visible, "O mapa abre depois de carregar")
+		check(("spots" in game.hud.city_map) != stuck, "Preso da outra vez: 2D; senão 3D")
+		for k in 30:
+			await process_frame
+		check(not guard.tripped(), "O mapa desenhou-se: o sinal sai")
+	Engine.remove_meta("voltara_guard")
+
+func check(ok: bool, what: String) -> void:
+	if ok:
+		print("PASS: ", what)
+	else:
+		failures += 1
+		push_error("FAIL: " + what)
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func spot_for(map, mode: String, arg: String = "") -> Dictionary:
+	for spot in map.spots:
+		if spot.modo == mode and (arg == "" or String(spot.get("arg", "")) == arg):
+			return spot
+	return {}
+
+func run() -> void:
+	root.size = Vector2i(720, 1560)
+	var game = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	await process_frame
+	var hud = game.hud
+	if hud.privacy_prompt_open():
+		hud.answer_privacy(false)
+	game.game_settings.tutorial_lobby = true
+	if hud.tutorial_running():
+		hud.tutorial.close(true)
+	game.configure_test_access(true)
+	await process_frame
+	# O menu inicial.
+	var keys = hud.menu.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree())
+	check(keys.size() == 3 and keys.has(hud.campaign_button) and keys.has(hud.hangar_key) and keys.has(hud.options_key), "O menu inicial tem só JOGAR, HANGAR e OPÇÕES")
+	hud.options_key.pressed.emit()
+	check(hud.video_overlay.visible, "OPÇÕES abre as opções")
+	hud.close_video()
+	hud.hangar_key.pressed.emit()
+	check(hud.skins_overlay.visible, "HANGAR abre o hangar")
+	hud.close_skins()
+	# JOGAR: o mapa em ecrã inteiro.
+	hud.campaign_button.pressed.emit()
+	await process_frame
+	await process_frame
+	var map = hud.city_map
+	check(hud.bosses_overlay.visible and map.get_global_rect().size.is_equal_approx(hud.size), "JOGAR abre o mapa no ecrã todo")
+	check(hud.hub_bar.is_visible_in_tree() and hud.bosses_tabs.size() == 2, "Por cima do mapa: a barra (voltar, tijolos, loja, caderneta, capítulos) e a temporada")
+	# Os botões por cima do mapa não se tapam nem saem do ecrã.
+	hud.layout_bosses()
+	await process_frame
+	await process_frame
+	hud.layout_bosses()
+	var screen: Rect2 = hud.bosses_overlay.get_global_rect().grow(1.0)
+	check(not hud.hub_bar.get_global_rect().intersects(hud.hub_seasons.get_global_rect()), "NORMAL e DIFÍCIL não tapam a barra do mapa")
+	check(screen.encloses(hud.hub_bar.get_global_rect()) and screen.encloses(hud.hub_seasons.get_global_rect()), "A barra e a temporada cabem no ecrã")
+	# As montanhas de fora não são maiores do que as do mapa.
+	var ring = map.world.find_child("mundo", false, false)
+	check(ring != null, "O mundo à volta da ilha está no mapa")
+	if ring != null:
+		var tallest := 0.0
+		for node in ring.find_children("*", "MeshInstance3D", true, false):
+			tallest = maxf(tallest, node.mesh.get_aabb().end.y)
+		check(tallest > 100.0 and tallest <= Array(map.heights).max() + 15.0, "Os picos de fora têm a altura dos do mapa (%.0f m)" % tallest)
+	# Um sítio para cada modo.
+	var modes := {}
+	for spot in map.spots:
+		modes[spot.modo] = true
+	for id in ["castle_siege", "matamata", "quick", "ranked", "pvp", "marathon", "test"]:
+		check(modes.has(id), "O modo %s tem um sítio no mapa" % id)
+	check(map.ROAD.size() == 11, "A HISTÓRIA tem os seus passos no mapa")
+	var sieges: Array = map.spots.filter(func(s): return s.modo == "castle_siege").map(func(s): return String(s.arg))
+	check(sieges.size() == 8 and sieges.all(func(id): return id in ["floresta", "ilhas", "submarina", "espaco", "nexus", "treino", "tatico", "arena"]), "As oito arenas do Castle Siege estão no mapa com o seu mapa")
+	# Tocar num sítio abre o cartão com JOGAR.
+	var ferro := spot_for(map, "matamata")
+	map.open_spot(ferro)
+	check(map.spot_card.visible and map.spot_mode.text == tr("MATA-MATA"), "Tocar no Ferro-Velho abre o cartão do MATA-MATA")
+	map.close_spot()
+	# Os modos que são outra cena: o Castle Siege leva o mapa tocado nas opções.
+	hud.set_meta("scene_jump", "")
+	hud.play_place(spot_for(map, "castle_siege", "ilhas"))
+	check(String(hud.get_meta("scene_jump")) == "res://scenes/castle_siege/castle_siege.tscn" and String(SiegeControls.load_options().map) == "ilhas", "As Ilhas abrem o Castle Siege nas Ilhas")
+	check(Engine.has_meta("voltara_volta"), "Fica guardado o regresso ao mapa")
+	hud.play_place(ferro)
+	check(String(hud.get_meta("scene_jump")) == "res://scenes/brawl/brawl.tscn", "O Ferro-Velho abre o MATA-MATA")
+	hud.remove_meta("scene_jump")
+	# Ranqueada e PvP: os seus ecrãs.
+	hud.open_bosses(hud.bosses_entries)
+	hud.play_place(spot_for(map, "pvp"))
+	check(hud.pvp_overlay.visible and not hud.bosses_overlay.visible, "A Praça do Sol abre o PvP")
+	hud.close_pvp()
+	# Jogo rápido, maratona e teste: partidas, e no fim de volta ao mapa.
+	for mode in ["quick", "marathon", "test"]:
+		game.open_bosses()
+		await process_frame
+		hud.play_place(spot_for(map, mode))
+		await process_frame
+		check(game.mode == "pve" and not hud.bosses_overlay.visible, "O sítio de %s começa a partida" % mode)
+		game.return_to_menu()
+		await process_frame
+		await process_frame
+		check(hud.bosses_overlay.visible and not Engine.has_meta("voltara_volta"), "No fim de %s o jogo volta ao mapa" % mode)
+	# À noite, o jogo rápido usa o mundo escuro.
+	hud.show_bosses_tab(true)
+	hud.play_place(spot_for(map, "quick", "aurora"))
+	await process_frame
+	check(game.mode == "pve" and String(game.arena.map.id).contains("aurora_sombria"), "Na Temporada 2 a Arena Aurora é a Aurora Sombria")
+	game.return_to_menu()
+	await process_frame
+	await process_frame
+	hud.show_bosses_tab(false)
+	hud.close_bosses()
+	# Todos os aparelhos têm o mapa 3D (o A15 e o 15C numa versão leve).
+	check(Map3D.wanted(["mobile"]) and Map3D.wanted(["mobile", "s23"]), "O mapa 3D vai para todos os telemóveis")
+	await check_guard(game)
+	print("WORLD_HUB failures=", failures)
+	quit(failures)

@@ -317,6 +317,10 @@ func _ready() -> void:
 			capture_preview(arg.trim_prefix("--capture="))
 	if training_arena >= 0:
 		_start_training_arena.call_deferred()
+	# De volta do Castle Siege ou do MATA-MATA (outra cena): reabre o mapa de Voltara, onde se
+	# escolheu o modo.
+	elif Engine.has_meta("voltara_volta"):
+		open_bosses.call_deferred()
 
 func use_loadouts(boss_kit: Array, boss_skin: int = 0, rival_ultimate: String = "") -> void:
 	# Two bought powers plus the ultimate that comes with each pilot's skin. The local
@@ -843,6 +847,10 @@ func reading_chapters(hard: bool) -> Array:
 	return chapters
 
 func open_bosses() -> void:
+	if hud.map_loading:
+		return
+	if hud.map_needs_loading():
+		await hud.load_map()
 	var entries = {"normal": story_entries(false), "hard": story_entries(true), "hard_open": story_hard_open()}
 	if hud.story_lab:
 		entries.chapters = [reading_chapters(false), reading_chapters(true)]
@@ -1260,6 +1268,9 @@ func return_to_menu(message: String = "") -> void:
 	hud.sync_skins(skins)
 	hud.show_menu(message)
 	music.play("menu")
+	# Uma partida que partiu do mapa de Voltara volta ao mapa (a entrada do jogo).
+	if Engine.has_meta("voltara_volta"):
+		call_deferred("open_bosses")
 	arena.show()
 
 func request_menu() -> void:
@@ -1288,6 +1299,7 @@ func resume_pve() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED:
+		hud.MapGuard.clear()
 		go_background(true)
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
 		go_background(false)

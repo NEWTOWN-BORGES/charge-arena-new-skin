@@ -23,6 +23,11 @@ uniform vec4 cloud_spots[16];
 uniform int cloud_count = 0;
 // Silhueta escura (o próximo passo ainda fechado).
 uniform float silhouette = 0.0;
+// A neblina ao longe (o mundo à volta da ilha perde-se nela): a cor do céu no horizonte, já em
+// cores do ecrã, entre haze_near e haze_far metros da câmara (o voltara_3d.gd segue o zoom).
+uniform vec3 haze_color = vec3(0.71, 0.79, 0.86);
+uniform float haze_near = 1400.0;
+uniform float haze_far = 5200.0;
 
 varying vec3 world_pos;
 
@@ -125,9 +130,14 @@ void fragment() {
 	// O Compatibility (o renderizador dos telemóveis) lê o ALBEDO como sRGB e passa-o ele próprio
 	// a luz linear (como na tinta dos robôs, robot_paint.gdshader): entrega-se a cor do ecrã. Em
 	// luz linear, cada cor era convertida duas vezes: relva saturada e sombras esmagadas.
+	vec3 shown = agx(col + emit);
+	float haze = smoothstep(haze_near, haze_far, length(world_pos - CAMERA_POSITION_WORLD));
+	// Mais neblina nos vales do que nos cumes: as cristas das serras saem dela.
+	haze *= mix(1.0, 0.45, smoothstep(40.0, 330.0, world_pos.y));
+	shown = mix(shown, haze_color, haze * (1.0 - silhouette));
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	ALBEDO = agx(col + emit);
+	ALBEDO = shown;
 #else
-	ALBEDO = pow(agx(col + emit), vec3(2.2));
+	ALBEDO = pow(shown, vec3(2.2));
 #endif
 }

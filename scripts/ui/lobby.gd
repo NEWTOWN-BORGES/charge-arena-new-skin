@@ -47,7 +47,7 @@ const CARD_RADIUS = 18.0
 const SHEET_CARD = Vector2(82, 128)
 
 var hud
-var mode_id = "quick"
+var mode_id = "mapa"
 # What the story says right now, filled in by main.sync_story().
 var profile: Button
 var gear: Button
@@ -220,8 +220,11 @@ func arrange() -> void:
 			key.get_parent().remove_child(key)
 			bar.add_child(key)
 		key.custom_minimum_size = Vector2(0, NAV_HEIGHT) if hud.vertical else RAIL_KEY
-	navbar.visible = hud.vertical
-	rail.visible = not hud.vertical
+	# Os atalhos saíram do menu inicial (JOGAR, HANGAR e OPÇÕES; o resto está no mapa) e a
+	# roda das opções também (há o botão OPÇÕES na dock).
+	navbar.visible = false
+	rail.visible = false
+	gear.visible = false
 	navbar.position = Vector2(16, size.y - hud.safe_bottom - NAV_HEIGHT - 12)
 	navbar.size = Vector2(size.x - 32, NAV_HEIGHT)
 	rail.position = Vector2(16, top + 92.0)

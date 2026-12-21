@@ -42,6 +42,9 @@ func play(index: int):
 			var episode = hud.bosses_entries.episodes[index - Story.ORDER.size()]
 			hud.play_story_talk(Story.episode_lines(episode, "intro") + Story.episode_lines(episode, "won"))
 		return
+	# No fim da partida o jogo volta ao mapa, ao sítio de onde se partiu.
+	if hud.has_method("remember_world"):
+		hud.remember_world()
 	hud.close_bosses()
 	hud.story_boss_chosen.emit(index,hard)
 

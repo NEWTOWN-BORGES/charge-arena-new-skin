@@ -4,6 +4,8 @@ extends "res://scripts/ui/voltara_menu.gd"
 ## interface do mapa 2D (scripts/ui/voltara.gd): setup, play, choose, point, magnify, zoom e as
 ## listas da base comum. Vai no S23 e no PC; os outros telemóveis ficam com o mapa 2D.
 const VideoSettings = preload("res://scripts/settings/video_settings.gd")
+const Lobby = preload("res://scripts/ui/lobby.gd")
+const Campaign = preload("res://scripts/progression/campaign.gd")
 const DIR := "res://art/voltara/"
 const ROBOT_SCALE := 5.0
 const NEAR := 85.0
@@ -15,6 +17,10 @@ const FRIEND := Color("37d0ff")
 const BEATEN := Color("7ff0c4")
 const DAY_BG := Color("16223a")
 const NIGHT_BG := Color("070b16")
+# Com o mundo à volta da ilha (mundo.glb: serras, mar, ilhas), o fundo é o céu no horizonte e a
+# neblina ao longe tem a mesma cor: as serras e o mar perdem-se nele, sem vazio escuro.
+const DAY_SKY := Color("a3bcd8")
+const NIGHT_SKY := Color("0b1324")
 # As árvores de perto (as formas <nome>_perto, com a copa mais redonda) a partir deste zoom, numa
 # grelha de CELLS x CELLS para o Godot só desenhar as células que se veem; de longe, as leves.
 const NEAR_ZOOM := 0.45
@@ -24,6 +30,31 @@ const CELLS := 6
 const SHADOW_DIR := Vector3(0.5, 0.0, -0.866)
 const SHADOW_RUN := 1.11
 const SHADOW_KINDS := ["arvore", "pinheiro", "arbusto", "palmeira"]
+# O mapa é a entrada do jogo: cada sítio tem o seu modo (o id da arena no mapa.json, ou o nome
+# do lugar) e o que esse modo recebe (o mapa do Castle Siege, o mundo do jogo rápido, e o
+# mundo escuro da Temporada 2).
+const MODE_SPOTS := [
+	{"arena": "ferro_velho", "modo": "matamata"},
+	{"arena": "siege_floresta", "modo": "castle_siege", "arg": "floresta"},
+	{"arena": "siege_ilhas", "modo": "castle_siege", "arg": "ilhas"},
+	{"arena": "siege_submarina", "modo": "castle_siege", "arg": "submarina"},
+	{"arena": "siege_espaco", "modo": "castle_siege", "arg": "espaco"},
+	{"arena": "nexus", "modo": "castle_siege", "arg": "nexus"},
+	{"arena": "siege_treino", "modo": "castle_siege", "arg": "treino"},
+	{"arena": "tatico", "modo": "castle_siege", "arg": "tatico"},
+	{"arena": "siege_arena", "modo": "castle_siege", "arg": "arena"},
+	{"arena": "aurora", "modo": "quick", "arg": "aurora", "noite": "aurora_sombria"},
+	{"arena": "cidade", "modo": "quick", "arg": "cidade", "noite": "cidade_negra"},
+	{"arena": "terra", "modo": "quick", "arg": "terra", "noite": "vale_corrompido"},
+	{"arena": "orbita", "modo": "quick", "arg": "orbita", "noite": "eclipse_orbital"},
+	{"lugar": "Porto", "modo": "quick", "arg": "oceano", "noite": "abismo_neon"},
+	{"lugar": "Estádio de Voltara", "modo": "ranked"},
+	{"lugar": "Praça do Sol", "modo": "pvp"},
+	{"lugar": "Circuito Aurora", "modo": "marathon"},
+	{"lugar": "Universidade de Voltara", "modo": "test"},
+]
+const MODE_COLORS := {"castle_siege": Color("37d0ff"), "matamata": Color("ff8a3d"), "quick": Color("ffcf4a"),
+	"ranked": Color("c79bff"), "pvp": Color("ff5d7a"), "marathon": Color("7ff0c4"), "test": Color("b6c2d9")}
 
 var data := {}
 var BRANCHES := {}
@@ -56,6 +87,21 @@ var far_trees: Array = []
 var blob_mat: ShaderMaterial
 var near_trees: Array = []
 var near_shown := false
+var spots: Array = []
+var spot_names := {}
+var spot_card: PanelContainer
+var spot_open := {}
+var spot_title: Label
+var spot_mode: Label
+var spot_about: Label
+var spot_picture: TextureRect
+var spot_free: Button
+# A zona segura (a barra do mapa em cima, a navegação do Android em baixo), dita pelo HUD.
+var safe_top := 0.0
+var safe_bottom := 0.0
+var level := 2
+var saved_fps := -1
+var outer_world := false
 var drifting: Array = []
 var rival_at := {}
 var fingers := {}
@@ -66,12 +112,27 @@ var heights := PackedFloat32Array()
 var height_n := 0
 var height_step := 20.0
 
-## Em que aparelhos vai o mapa 3D: o S23 e o PC (onde correm os testes). Os outros telemóveis
-## (o A15, o 15C) ficam com o mapa 2D de hoje.
-static func wanted(features: Array = []) -> bool:
+## O mapa 3D vai para todos os aparelhos: é a entrada do jogo. O 2D fica de reserva, se o
+## mapa 3D não estiver no pacote.
+static func wanted(_features: Array = []) -> bool:
+	return ResourceLoader.exists(DIR + "mapa.glb")
+
+## O pormenor do mapa: 2 no S23 e no PC; 1 no A15; 0 no 15C e nos telemóveis fracos (só as
+## árvores de longe, sem as sombras das nuvens nem das árvores, sem antialiasing, menos nuvens,
+## o ecrã do mapa a 75% ou 60% e 30 FPS enquanto está aberto).
+static func detail(features: Array = []) -> int:
+	# As capturas dos perfis do A15 e do 15C no PC (tests/capture_voltara_3d.gd) forçam o nível.
+	if features.is_empty() and Engine.has_meta("voltara_detail"):
+		return int(Engine.get_meta("voltara_detail"))
 	if features.is_empty():
-		return VideoSettings.is_s23_build() or not OS.has_feature("mobile")
-	return features.has("s23") or not features.has("mobile")
+		if VideoSettings.is_s23_build() or not OS.has_feature("mobile"):
+			return 2
+		if VideoSettings.is_a15_build():
+			return 1
+		return 0 if VideoSettings.is_budget_phone() else 1
+	if features.has("s23") or not features.has("mobile"):
+		return 2
+	return 1 if features.has("a15") else 0
 
 func _ready():
 	clip_contents = true
@@ -81,9 +142,14 @@ func _ready():
 	holder.mouse_filter = MOUSE_FILTER_IGNORE
 	holder.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(holder)
+	level = detail()
 	view = SubViewport.new()
 	view.own_world_3d = true
-	view.msaa_3d = VideoSettings.antialiasing(2)
+	view.msaa_3d = VideoSettings.antialiasing(2) if level >= 2 else Viewport.MSAA_DISABLED
+	if level < 2:
+		# O ecrã do mapa com menos píxeis no A15 (75%) e no 15C (60%).
+		view.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+		view.scaling_3d_scale = 0.75 if level == 1 else 0.6
 	view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	holder.add_child(view)
 	world = Node3D.new()
@@ -111,10 +177,24 @@ func _ready():
 	load_data()
 	build_world()
 	resized.connect(sync)
+	visibility_changed.connect(cap_fps)
 
 # ------------------------------------------------------------------------------------
 # Os dados e o mundo
 # ------------------------------------------------------------------------------------
+## 30 FPS no A15 e no 15C enquanto o mapa está aberto (é um ecrã de menu); ao fechar, volta o
+## ritmo das opções.
+func cap_fps() -> void:
+	if level >= 2:
+		return
+	if is_visible_in_tree():
+		if saved_fps < 0:
+			saved_fps = Engine.max_fps
+		Engine.max_fps = 30
+	elif saved_fps >= 0:
+		Engine.max_fps = saved_fps
+		saved_fps = -1
+
 func load_data() -> void:
 	var res = load(DIR + "mapa.json")
 	if res is JSON and res.data is Dictionary:
@@ -126,6 +206,166 @@ func load_data() -> void:
 	var bands: Dictionary = data.get("bandos", {})
 	for band in bands:
 		BRANCHES[band] = vec(bands[band])
+	build_spots()
+
+## Os sítios dos modos, com a posição e o nome que vêm do mapa.json.
+func build_spots() -> void:
+	spots.clear()
+	spot_names.clear()
+	var arenas: Dictionary = data.get("arenas", {})
+	var places := {}
+	for place in data.get("lugares", []):
+		places[String(place.nome)] = place
+	for entry in MODE_SPOTS:
+		# A arena de teste é só da versão LAB (como no lobby).
+		if entry.modo == "test" and not (OS.has_feature("open_test") or OS.has_feature("editor")):
+			continue
+		var spot: Dictionary = entry.duplicate()
+		if entry.has("arena"):
+			if not arenas.has(entry.arena):
+				continue
+			spot.pos = vec(arenas[entry.arena].pos)
+			spot.nome = String(arenas[entry.arena].nome)
+		else:
+			if not places.has(entry.lugar):
+				continue
+			spot.pos = vec(places[entry.lugar].pos)
+			spot.nome = String(entry.lugar)
+		spot_names[spot.nome] = true
+		spots.append(spot)
+
+func spot_mode_entry(id: String) -> Dictionary:
+	for entry in Lobby.MODES:
+		if entry.id == id:
+			return entry
+	return {"id": id, "name": id.to_upper(), "about": ""}
+
+func spot_at(pos: Vector2, reach: float) -> Dictionary:
+	var best := {}
+	var best_d := reach
+	for spot in spots:
+		var p: Vector3 = spot.pos + Vector3(0, 10, 0)
+		if not visible_at(p):
+			continue
+		var d := point(p).distance_to(pos)
+		if d < best_d:
+			best_d = d
+			best = spot
+	return best
+
+## O cartão do sítio: o nome, o modo, a frase e a imagem do modo, e JOGAR.
+func open_spot(spot: Dictionary) -> void:
+	if spot_card == null:
+		build_spot_card()
+	spot_open = spot
+	var story_step: bool = spot.modo == "story_step"
+	var mode := spot_mode_entry("bosses" if story_step else String(spot.modo))
+	var colour: Color = MODE_COLORS.get(spot.modo, UiKit.SUN)
+	spot_title.text = tr(String(spot.nome))
+	spot_mode.text = tr(String(mode.name))
+	spot_mode.add_theme_color_override("font_color", colour)
+	spot_about.text = tr(String(mode.get("about", "")))
+	if story_step:
+		var step: int = int(spot.step)
+		spot_mode.text = tr("MODO HISTÓRIA") + " · " + tr("PASSO %d") % (step + 1) + " · ✓"
+		spot_about.text = tr(String(entries[step].get("arena", ""))) + " — " + tr("Joga a história outra vez, ou a arena em jogo livre.")
+	var free := free_level(int(entries[int(spot.step)].skin)) if story_step else -1
+	spot_free.visible = free >= 0
+	spot_free.set_meta("level", free)
+	var textures: Dictionary = hud.lobby.mode_textures if hud != null and hud.lobby != null else {}
+	if hud != null and hud.lobby != null:
+		hud.lobby.load_mode_pictures()
+	spot_picture.texture = textures.get("bosses" if story_step else String(spot.modo))
+	spot_picture.visible = spot_picture.texture != null
+	spot_card.show()
+	arrange_spot_card()
+	# A câmara aproxima-se do sítio (que fica por cima do cartão).
+	focus = Vector2(spot.pos.x, spot.pos.z + 40.0)
+	zoom = maxf(zoom, 0.52)
+	sync()
+
+## O nível de jogo livre (o modo ARENAS) do chefe desta pele, se já estiver aberto.
+func free_level(skin: int) -> int:
+	if hud == null or hud.campaign_state == null:
+		return -1
+	for k in Campaign.LEVELS.size():
+		if int(Campaign.LEVELS[k].get("boss", -1)) == skin and hud.campaign_state.is_unlocked(k):
+			return k
+	return -1
+
+func close_spot() -> void:
+	spot_open = {}
+	if spot_card != null:
+		spot_card.hide()
+
+func build_spot_card() -> void:
+	spot_card = PanelContainer.new()
+	spot_card.add_theme_stylebox_override("panel", UiKit.panel_style(Color(UiKit.PANEL, 0.97), Color(UiKit.SUN, 0.4), 22))
+	add_child(spot_card)
+	var column = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	spot_card.add_child(column)
+	spot_picture = TextureRect.new()
+	spot_picture.custom_minimum_size = Vector2(0, 120)
+	spot_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	spot_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	spot_picture.clip_contents = true
+	column.add_child(spot_picture)
+	spot_mode = hud.label("", 15, UiKit.SUN, true)
+	column.add_child(spot_mode)
+	spot_title = hud.label("", 26, UiKit.WHITE, true)
+	spot_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(spot_title)
+	spot_about = hud.label("", 15, UiKit.MUTED)
+	spot_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(spot_about)
+	var row = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	column.add_child(row)
+	var back = hud.make_button("VOLTAR", false)
+	back.custom_minimum_size = Vector2(0, 72)
+	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	back.pressed.connect(close_spot)
+	row.add_child(back)
+	var go = hud.make_button("JOGAR", true)
+	go.custom_minimum_size = Vector2(0, 72)
+	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	go.size_flags_stretch_ratio = 1.6
+	go.add_theme_font_size_override("font_size", 30)
+	spot_free = hud.make_button("ARENA LIVRE", false)
+	spot_free.custom_minimum_size = Vector2(0, 72)
+	spot_free.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spot_free.pressed.connect(func():
+		var level := int(spot_free.get_meta("level", -1))
+		close_spot()
+		if level >= 0 and hud != null and hud.has_method("play_free_level"):
+			hud.play_free_level(level))
+	row.add_child(spot_free)
+	go.pressed.connect(func():
+		var spot := spot_open
+		close_spot()
+		if spot.get("modo", "") == "story_step":
+			play(int(spot.step))
+		elif hud != null and hud.has_method("play_place"):
+			hud.play_place(spot))
+	row.add_child(go)
+	spot_card.hide()
+
+func arrange_spot_card() -> void:
+	if spot_card == null or not spot_card.visible:
+		return
+	# Preso ao fundo e a crescer para cima: o Godot dá a largura às linhas com quebra e a altura
+	# do cartão segue o texto (medida à mão, as linhas sem largura davam um cartão do ecrã todo).
+	var side := maxf(12.0, (size.x - 640.0) * 0.5)
+	spot_card.anchor_left = 0.0
+	spot_card.anchor_right = 1.0
+	spot_card.anchor_top = 1.0
+	spot_card.anchor_bottom = 1.0
+	spot_card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	spot_card.offset_left = side
+	spot_card.offset_right = -side
+	spot_card.offset_bottom = -(safe_bottom + 14.0)
+	spot_card.offset_top = spot_card.offset_bottom
 
 static func vec(a) -> Vector3:
 	return Vector3(float(a[0]), float(a[1]), float(a[2])) if a is Array and a.size() >= 3 else Vector3.ZERO
@@ -139,11 +379,13 @@ func cloud_material(alpha: float) -> ShaderMaterial:
 func build_world() -> void:
 	baked = ShaderMaterial.new()
 	baked.shader = preload("res://shaders/voltara_baked.gdshader")
-	baked.set_shader_parameter("cloud_shadow", 0.2)
+	baked.set_shader_parameter("cloud_shadow", 0.2 if level >= 2 else 0.0)
 	dark = baked.duplicate()
 	dark.set_shader_parameter("silhouette", 1.0)
 	water = ShaderMaterial.new()
 	water.shader = preload("res://shaders/voltara_water.gdshader")
+	# A água antes das nuvens (as duas são transparentes; as nuvens ficam sempre por cima).
+	water.render_priority = -1
 	drift_mat = cloud_material(0.92)
 	blob_mat = ShaderMaterial.new()
 	blob_mat.shader = preload("res://shaders/voltara_blob.gdshader")
@@ -176,6 +418,7 @@ func build_world() -> void:
 			mi.material_override = water if name in ["mar", "rio"] else baked
 			if name.begins_with("arena_"):
 				arena_nodes[name] = mi
+	build_outer_world()
 	var robots = load(DIR + "robos.glb") as PackedScene
 	if robots != null:
 		var tmp: Node = robots.instantiate()
@@ -184,6 +427,23 @@ func build_world() -> void:
 		tmp.free()
 	build_instances()
 	build_clouds()
+
+## O mundo à volta da ilha (tools/blender/voltara_mundo.py): o anel de serras, terra e mar até
+## 5 km, com ilhas, barcos, farol e aldeias, e o mar de fora. O bloco de água do mapa deixa de
+## mostrar as paredes do corte (o mar continua para lá da borda).
+func build_outer_world() -> void:
+	var scene = load(DIR + "mundo.glb") as PackedScene
+	if scene == null:
+		return
+	var ring: Node3D = scene.instantiate()
+	ring.name = "mundo"
+	world.add_child(ring)
+	for node in ring.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.material_override = water if String(mi.name).begins_with("mar") else baked
+	water.set_shader_parameter("walls", 0.0)
+	outer_world = true
 
 func build_instances() -> void:
 	var scene = load(DIR + "instancias.glb") as PackedScene
@@ -231,16 +491,39 @@ func build_instances() -> void:
 		var node := instance_group(protos[proto], groups[proto])
 		if protos.has(proto + "_perto"):
 			far_trees.append(node)
-	for key in near:
-		var node := instance_group(protos[String(key).get_slice("@", 0)], near[key])
-		node.visible = false
-		near_trees.append(node)
+	# No A15 e no 15C ficam só as árvores de longe.
+	if level >= 2:
+		for key in near:
+			var node := instance_group(protos[String(key).get_slice("@", 0)], near[key])
+			node.visible = false
+			near_trees.append(node)
+	build_outer_trees(protos)
 	near_shown = false
-	if not blobs.is_empty():
+	if not blobs.is_empty() and level >= 1:
 		var quad := PlaneMesh.new()
 		quad.size = Vector2(2.0, 2.0)
 		var shadows := instance_group(quad, blobs)
 		shadows.material_override = blob_mat
+
+## A floresta continua para lá da borda do mapa (sempre as árvores de longe; metade no A15 e no
+## 15C), num grupo por lado, para só se desenhar o lado que se vê.
+func build_outer_trees(protos: Dictionary) -> void:
+	var lists: Dictionary = data.get("instancias_fora", {}) if outer_world else {}
+	var half: float = float(data.get("meia", 600.0))
+	for kind in lists:
+		var mesh: Mesh = protos.get(String(kind) + "_0")
+		if mesh == null:
+			continue
+		var sides := {}
+		for k in range(0, lists[kind].size(), 1 if level >= 2 else 2):
+			var item: Array = lists[kind][k]
+			var at := Vector3(float(item[0]), float(item[1]), float(item[2]))
+			var side := "norte" if at.z < -half else ("leste" if at.x > 0.0 else "oeste")
+			if not sides.has(side):
+				sides[side] = []
+			sides[side].append(Transform3D(Basis(Vector3.UP, float(item[3])).scaled(Vector3.ONE * float(item[4])), at))
+		for side in sides:
+			instance_group(mesh, sides[side])
 
 ## A sombra de uma árvore no chão, como no render: uma mancha macia debaixo da copa, puxada
 ## para o lado contrário ao sol (a altura da copa diz quanto).
@@ -297,7 +580,7 @@ func build_clouds() -> void:
 	rng.seed = 7
 	# Uma MultiMesh por forma de nuvem (4 chamadas de desenho para as 16 nuvens a passar).
 	var groups := {}
-	for k in 16:
+	for k in (16 if level >= 1 else 8):
 		var which := k % cloud_meshes.size()
 		var s := rng.randf_range(9.0, 16.0)
 		var size := Vector3(s, s * rng.randf_range(0.7, 0.9), s)
@@ -458,7 +741,11 @@ func apply_season() -> void:
 	for m in [baked, dark, water, drift_mat, fog_mat, blob_mat]:
 		if m != null:
 			m.set_shader_parameter("night", n)
-	env.background_color = NIGHT_BG if hard else DAY_BG
+	var sky := (NIGHT_SKY if hard else DAY_SKY) if outer_world else (NIGHT_BG if hard else DAY_BG)
+	env.background_color = sky
+	for m in [baked, dark, water]:
+		if m != null:
+			m.set_shader_parameter("haze_color", Vector3(sky.r, sky.g, sky.b))
 	for name in arena_nodes:
 		if String(name).ends_with("_noite"):
 			arena_nodes[name].visible = hard
@@ -506,6 +793,12 @@ func update_camera() -> void:
 	# As nuvens a passar ficam em silhueta quando se aproxima (nunca desaparecem de todo);
 	# as que tapam os sítios fechados ficam mais cheias.
 	update_trees()
+	# A neblina começa depois do sítio para onde se olha e cobre tudo a 4,8 km dele (as serras
+	# de fora ficam azuladas; a borda do mundo, a 5 km, nunca se vê).
+	for m in [baked, dark, water]:
+		if m != null:
+			m.set_shader_parameter("haze_near", d + 500.0)
+			m.set_shader_parameter("haze_far", d + 4800.0)
 	if drift_mat != null:
 		drift_mat.set_shader_parameter("alpha", lerpf(0.92, 0.2, smoothstep(0.25, 0.85, zoom)))
 		fog_mat.set_shader_parameter("alpha", lerpf(0.97, 0.62, smoothstep(0.3, 0.9, zoom)))
@@ -528,6 +821,7 @@ func point(p) -> Vector2:
 
 func sync():
 	update_camera()
+	arrange_spot_card()
 	if ink != null:
 		ink.queue_redraw()
 
@@ -564,7 +858,7 @@ func _process(delta: float) -> void:
 			# A sombra desta nuvem no chão, para o lado contrário ao sol.
 			var ground := t.origin + SHADOW_DIR * t.origin.y * SHADOW_RUN
 			spots.append(Vector4(ground.x, ground.z, float(items[i][2]), 0.0))
-	if baked != null and not spots.is_empty():
+	if baked != null and not spots.is_empty() and level >= 2:
 		baked.set_shader_parameter("cloud_spots", spots)
 		baked.set_shader_parameter("cloud_count", spots.size())
 	if fingers.is_empty() and velocity.length() > 4.0:
@@ -619,8 +913,15 @@ func choose(pos: Vector2):
 	if is_instance_valid(menu):
 		close_list()
 		return
+	if not spot_open.is_empty():
+		close_spot()
+		return
 	if zoom < OVERVIEW:
-		# De longe, tocar aproxima (como no mapa 2D).
+		# De longe: um sítio de jogo abre o seu cartão; o resto aproxima (como no mapa 2D).
+		var far_spot := spot_at(pos, 30.0)
+		if not far_spot.is_empty():
+			open_spot(far_spot)
+			return
 		var g := ground_point(pos)
 		focus = Vector2(g.x, g.z)
 		zoom = 0.5
@@ -632,12 +933,19 @@ func choose(pos: Vector2):
 			return
 	for i in ROAD.size():
 		if entries[i].open and (point(ROAD[i]).distance_to(pos) < 58 or point(head(ROAD[i])).distance_to(pos) < 58):
-			play(i)
+			if entries[i].beaten and not hud.story_lab:
+				# Já vencido: a História outra vez, ou a arena em jogo livre (o modo ARENAS).
+				open_spot({"modo": "story_step", "step": i, "pos": ROAD[i], "nome": String(entries[i].name)})
+			else:
+				play(i)
 			return
 	for i in rival_at:
 		if entries[i].open and (point(rival_at[i]).distance_to(pos) < 44 or point(head(rival_at[i])).distance_to(pos) < 44):
 			play(i)
 			return
+	var spot := spot_at(pos, 44.0)
+	if not spot.is_empty():
+		open_spot(spot)
 
 func head(at: Vector3) -> Vector3:
 	return at + Vector3(0, 1.8 + ROBOT_SCALE * 2.2, 0)
@@ -670,17 +978,18 @@ func paint():
 			var at := vec(region.pos)
 			if visible_at(at):
 				plaque(point(at), tr(region.nome), UiKit.CYAN, 13)
+		paint_spots(true)
 		return
 	if zoom > 0.42:
 		for place in data.get("lugares", []):
 			var at := vec(place.pos)
-			if visible_at(at):
+			if visible_at(at) and not spot_names.has(String(place.nome)):
 				plaque(point(at) + Vector2(0, 18), tr(place.nome), UiKit.WHITE, 12)
 		var arenas: Dictionary = data.get("arenas", {})
 		for id in arenas:
 			var a: Dictionary = arenas[id]
 			var at := vec(a.pos)
-			if not a.get("jogavel", false) and visible_at(at):
+			if not a.get("jogavel", false) and visible_at(at) and not spot_names.has(String(a.nome)):
 				plaque(point(at) + Vector2(0, 18), tr(a.nome), UiKit.GOLD, 12)
 	for i in ROAD.size():
 		if not entries[i].open and (i == 0 or not entries[i - 1].open):
@@ -704,3 +1013,25 @@ func paint():
 		ink.draw_circle(at, 21, UiKit.NIGHT)
 		ink.draw_string(UiKit.title_font(), at + Vector2(-20, 6), "%d/%d" % [n, pins[band].size()], HORIZONTAL_ALIGNMENT_CENTER, 40, 16, UiKit.WHITE)
 		plaque(at + Vector2(0, 33), title, UiKit.CYAN)
+	paint_spots(false)
+
+## As insígnias dos sítios de jogo: de longe um ponto com a cor do modo; de perto o ícone do
+## modo (o do lobby), o nome do modo e, mais perto, o do sítio.
+func paint_spots(far: bool) -> void:
+	for spot in spots:
+		var p: Vector3 = spot.pos + Vector3(0, 10, 0)
+		if not visible_at(p):
+			continue
+		var at := point(p)
+		var colour: Color = MODE_COLORS.get(spot.modo, UiKit.SUN)
+		if far:
+			ink.draw_circle(at, 11, UiKit.NIGHT)
+			ink.draw_circle(at, 8, colour)
+			continue
+		if hud != null and hud.lobby != null:
+			hud.lobby.mode_glyph(ink, at, String(spot.modo), colour)
+		else:
+			ink.draw_circle(at, 24, colour)
+		plaque(at + Vector2(0, 38), tr(String(spot_mode_entry(String(spot.modo)).name)), colour, 12)
+		if zoom > 0.42:
+			plaque(at + Vector2(0, 62), tr(String(spot.nome)), UiKit.WHITE, 11)
