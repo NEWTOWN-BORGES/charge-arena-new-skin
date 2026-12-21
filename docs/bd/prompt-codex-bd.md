@@ -1,8 +1,8 @@
 # Prompt para o Codex: a BD manga do modo História, de raiz
 
-Copia o texto abaixo para o Codex.
+Copia o texto abaixo para o Codex. Esta versão substitui a anterior: as fichas dos robôs já estão feitas.
 
-**Projeto:** Charge Arena, um jogo Godot 4.7 no GitHub: `NEWTOWN-BORGES/charge-arena-new-skin`, ramo `main`. Clona o repositório, lê `docs/bd/plano-bd.md` e `scripts/story/story_script.gd`, e trabalha num ramo novo, por exemplo `codex/bd-manga`.
+**Projeto:** Charge Arena, um jogo Godot 4.7 no GitHub: `NEWTOWN-BORGES/charge-arena-new-skin`. Continua no ramo `codex/bd-manga`, onde estão as fichas (não abras um ramo novo). Lê `docs/bd/plano-bd.md`, `scripts/story/story_script.gd`, o índice das fichas (`docs/bd/fichas/README.md`) e o registo `docs/bd/faltas.md`.
 
 **Objetivo:** transformar todo o modo História numa banda desenhada digital em estilo manga, 100% ilustrada em 2D e desenhada de raiz. O jogador lê e acompanha a história; não há combates jogáveis na História.
 - Os outros modos do jogo não mudam (o jogo original, o Castle Siege, o MATA-MATA, o ranqueado e o estilo BD das opções).
@@ -23,24 +23,39 @@ Copia o texto abaixo para o Codex.
    - A ordem é sempre: onde todos estão (plano geral) → o movimento → o impacto → a consequência.
    - Respeita as regras do jogo: a muralha de tijolos, a bola, a baliza, os golos e as habilidades de cada robô.
    - A vitória segue a história oficial. A derrota (as falas "lost") é um final alternativo ilustrado, em páginas extra no mapa de Voltara, que acaba em «Voltar ao mapa».
-4. **Capítulo 1:** o BIT vai numa mota voadora (o guião diz «desligue os propulsores»). Desenha a mota na ficha do BIT.
+4. **Capítulo 1:** o BIT vai numa mota voadora (o guião diz «desligue os propulsores»). A mota já está na ficha do BIT.
 5. **Armas:** fora das cenas de ação ficam recolhidas. O braço do BIT é mão e só vira canhão nas lutas.
 
-**Consistência dos robôs, peça a peça (o mais importante):**
-1. **Antes de qualquer quadro, faz uma ficha de personagem para cada robô.** Começa pelos do piloto: o BIT, o AGENTE e a BATIDA. Cada ficha leva:
-   - vistas de frente, de lado, de costas e a três quartos;
-   - 6 expressões nos olhos do ecrã: calmo, contente, zangado, assustado, triste e determinado;
-   - as mãos e a arma, nos estados recolhido e em ação;
-   - a paleta com os códigos de cor, as marcas e os números (o «01» do BIT, por exemplo), as luzes e a escala ao lado do BIT.
-2. **Os dados de cada robô vêm do jogo.**
-   - Cores por papel em `art/robots/roster.json` (palette); nomes em `scripts/progression/skins.gd` (`CATALOG`).
-   - Usa os cartões do hangar (`art/ui/cards/robots/cast_N.png`) só como referência para tirar a silhueta, as proporções, as armas e as marcas.
-   - Nunca uses essas imagens nos quadros, nem desenhes por cima delas, nem partas de 3D.
-3. **As fichas aprovadas são a referência fixa de todos os quadros:**
+**As fichas dos robôs, já feitas (o mais importante):**
+1. **As 74 fichas a cores de Voltara são a referência fixa de todos os quadros:** 62 robôs e 12 variantes, em `docs/bd/fichas/`:
+   - `bit.png`, `agente.png` e `batida.png`;
+   - `elenco/04-voltz.webp` a `elenco/74-atalho.webp`;
+   - o índice (`docs/bd/fichas/README.md#elenco-completo`) liga cada ficha ao ID do guião.
+2. **Não redesenhes nenhum robô nem refaças fichas.** Desenha cada quadro a partir da ficha do robô:
    - a mesma silhueta, as mesmas proporções e o mesmo número de peças;
-   - as mesmas cores, marcas, armas e luzes, quadro após quadro;
+   - as mesmas cores, marcas, números, armas e luzes, quadro após quadro;
    - antes de dar um quadro por bom, compara-o com a ficha e corrige o que mudou.
-4. **Nunca uses o robô errado nem tapes uma lacuna com outro.** Se faltar a ficha de um robô, faz a ficha e espera aprovação.
+3. **As fichas cobrem o guião todo** (está verificado):
+   - o BIT (0), os IDs 1 a 71 do catálogo, o AGENTE (-2) e o VOLTZ (-4, o `LOCUTOR`);
+   - o NARRADOR (-1) só tem caixas de texto; `SCENE` (-3), `VERSUS` (-5) e `PAGE` (-6) não são personagens.
+4. **A ficha ganha a qualquer outra imagem do repositório:** os cartões do hangar, os renders 3D e `docs/modelos/`.
+   - O BIT da BD é o da ficha 01 (o esguio).
+   - O GANCHO da BD é o da ficha 09, o de sempre. O GANCHO novo de `docs/modelos/gancho_novo` não entra na BD.
+   - Nunca uses essas imagens nos quadros, nem desenhes por cima delas, nem partas de 3D.
+5. **Os pontos em aberto** da lista de revisão do índice (`docs/bd/fichas/README.md#pontos-para-revisão`) resolvem-se comigo quando a cena chegar, sem mudares as fichas. Por exemplo:
+   - a arma do MAGNUS na ronda 9 («Bazuca pronta.»);
+   - a corrupção e a recuperação da cor;
+   - os dedos da ÓRBITA DOURADA e do RAJADA.
+6. **Uma só ficha nova, a 75: o BIT velho.**
+   - É o BIT do jogo: `cast[0]` em `art/robots/roster.json`, com as peças `bit2_*`. O cartão `art/ui/cards/robots/cast_0.png` serve só de referência.
+   - Fá-la no formato das outras fichas:
+     - vistas de frente, de lado, de costas e a três quartos;
+     - 6 expressões: calmo, contente, zangado, assustado, triste e determinado;
+     - as mãos e a arma, recolhidas e em ação;
+     - a paleta, as marcas (o «01») e a escala ao lado da ficha 01.
+   - Guarda-a em `docs/bd/fichas/elenco/75-bit-velho.webp` e junta-a ao índice e ao registo. Mostra-ma e espera aprovação.
+   - Só entra nos quadros quando eu pedir. O BIT da BD continua a ser o da ficha 01.
+7. **Nunca uses o robô errado nem tapes uma lacuna com outro.** Se aparecer uma personagem sem ficha, para e pergunta-me.
 
 **Estilo manga:**
 - **Traço e cor:** traço de tinta a pena, de espessura variável (contorno mais grosso, detalhe fino), e manga a cores. Cor chapada com sombras em 2 ou 3 tons, retícula nas sombras fundas e brilhos no metal.
@@ -73,11 +88,14 @@ Copia o texto abaixo para o Codex.
   - o ficheiro do desenho;
   - os balões: quem fala, o texto curto, a fala original, a posição e o ponto da cauda.
 - **Traduções:** os textos vão para `localization/translations.csv`, com as colunas pt, en, fr, es e it e as linhas com CRLF.
-- **Cenas em falta:** assinala-as numa lista (`docs/bd/faltas.md`), sem 3D e sem o robô errado.
+- **Cenas em falta:** assinala-as no registo `docs/bd/faltas.md`, sem 3D e sem o robô errado.
 
 **Fases (com aprovação entre elas):**
-1. **Fichas:** do BIT (com a mota voadora), do AGENTE e da BATIDA. Mostra-mas e espera aprovação.
-2. **Piloto:**
+1. **Fichas:**
+   - estão feitas as 74 de `docs/bd/fichas/`; não voltes a esta fase;
+   - falta só a ficha 75, do BIT velho: mostra-ma e espera aprovação;
+   - o piloto não depende dela e pode avançar ao mesmo tempo.
+2. **Piloto (começa aqui):**
    - o Cap. 1, «A MULTA», completo;
    - a luta de treino com a BATIDA do Cap. 3: as regras, a sequência da luta, `TRAINING_WON` e `TRAINING_AFTER`;
    - o final alternativo `TRAINING_LOST`.
