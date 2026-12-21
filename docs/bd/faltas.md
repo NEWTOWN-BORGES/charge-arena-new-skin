@@ -1,8 +1,8 @@
 # História em BD · Fichas e cenas em falta
 
-**Fase 1 · 3 fichas em revisão, 71 por desenhar e nenhuma aprovada.** O plano inclui 74 fichas para 62 personagens e 12 variantes. Cada robô dos fillers e dos bairros terá uma ficha 2D própria. Cada estado corrompido também precisa de aprovação na ficha correspondente.
+**Fase 1 · 74 fichas em revisão e nenhuma aprovada.** O [índice ilustrado](fichas/README.md#elenco-completo) reúne 62 personagens e 12 variantes. Os nove robôs dos fillers e os 39 dos bairros têm ficha própria. Cada estado corrompido também precisa de aprovação na ficha correspondente.
 
-Os números de 0 a 71 identificam a mesma entrada no [catálogo](../../scripts/progression/skins.gd) e no [elenco](../../art/robots/roster.json). Usar a paleta dessa entrada e o cartão do hangar apenas como referência. Se faltar uma ficha aprovada, a cena fica pendente. Todos os desenhos serão feitos de raiz em 2D.
+Os números de 0 a 71 identificam a mesma entrada no [catálogo](../../scripts/progression/skins.gd) e no [elenco](../../art/robots/roster.json). Usar a paleta dessa entrada e o cartão do hangar apenas como referência. Se faltar uma ficha aprovada, a cena fica pendente. Os pontos de continuidade que faltam confirmar estão na [lista de revisão](fichas/README.md#pontos-para-revisão).
 
 ## Piloto e locutor
 
@@ -11,63 +11,63 @@ Os números de 0 a 71 identificam a mesma entrada no [catálogo](../../scripts/p
 | BIT | 0 | T1 até à lição do HÉLIO, fillers e bairros. Inclui a mota voadora de «A MULTA». | [Em revisão](fichas/bit.png) |
 | AGENTE | -2 | «A MULTA», confronto com MAGNUS em T2 e missões dos bairros | [Em revisão](fichas/agente.png) |
 | BATIDA | 8 | Telefonema, treino e restantes cenas da T1, incluindo a ronda 4 | [Em revisão](fichas/batida.png) |
-| VOLTZ | -4 (`LOCUTOR`) | Cerimónias e relatos nas duas temporadas | Por desenhar e aprovar |
+| VOLTZ | -4 (`LOCUTOR`) | Cerimónias e relatos nas duas temporadas | [Em revisão](fichas/elenco/04-voltz.webp) |
 
 O AGENTE e o VOLTZ têm [identificadores de estrada](../../tools/blender/story_portraits.py#L35) fora do catálogo. A [receita de cada modelo](../../scripts/presentation/robots.gd#L85) dá ao AGENTE 109 a pala inclinada e o pirilampo, e ao VOLTZ 106 a cabeça redonda, a parabólica e os olhos em anel. O narrador só tem caixas de texto.
 
-## Temporadas · Fichas por desenhar e aprovar
+## Temporadas · Fichas em revisão
 
 As rondas seguem `ORDER` e `ORDER_HARD`. O número da ronda indica a posição na temporada. O número junto ao nome é o ID do modelo.
 
 | Ronda | Temporada 1 | Temporada 2 · Estado corrompido |
 | --- | --- | --- |
-| 1 | 6 ROSCA | 11 MAGNUS |
-| 2 | 1 SALVO | 17 ROSCA TURBO |
-| 3 | 4 BIGORNA | 12 SALVO BLINDADO |
-| 4 | 8 BATIDA (em revisão) | 15 BIGORNA DE FORJA |
-| 5 | 3 BROTO | 14 BROTO SELVAGEM |
-| 6 | 9 GANCHO | 20 GANCHO NEGRO |
-| 7 | 2 ÓRBITA | 13 ÓRBITA DOURADA |
-| 8 | 7 FAÍSCA | 18 FAÍSCA TEMPESTADE |
-| 9 | 11 MAGNUS | 19 BATIDA NEON |
-| 10 | 10 HÉLIO | 16 ECLIPSE RUBRO |
-| 11 | 5 ECLIPSE | 21 HÉLIO POENTE |
+| 1 | [6 ROSCA](fichas/elenco/05-rosca.webp) | [11 MAGNUS](fichas/elenco/12-magnus.webp) |
+| 2 | [1 SALVO](fichas/elenco/06-salvo.webp) | [17 ROSCA TURBO](fichas/elenco/17-rosca-turbo.webp) |
+| 3 | [4 BIGORNA](fichas/elenco/07-bigorna.webp) | [12 SALVO BLINDADO](fichas/elenco/18-salvo-blindado.webp) |
+| 4 | [8 BATIDA](fichas/batida.png) | [15 BIGORNA DE FORJA](fichas/elenco/19-bigorna-de-forja.webp) |
+| 5 | [3 BROTO](fichas/elenco/08-broto.webp) | [14 BROTO SELVAGEM](fichas/elenco/20-broto-selvagem.webp) |
+| 6 | [9 GANCHO](fichas/elenco/09-gancho.webp) | [20 GANCHO NEGRO](fichas/elenco/21-gancho-negro.webp) |
+| 7 | [2 ÓRBITA](fichas/elenco/10-orbita.webp) | [13 ÓRBITA DOURADA](fichas/elenco/22-orbita-dourada.webp) |
+| 8 | [7 FAÍSCA](fichas/elenco/11-faisca.webp) | [18 FAÍSCA TEMPESTADE](fichas/elenco/23-faisca-tempestade.webp) |
+| 9 | [11 MAGNUS](fichas/elenco/12-magnus.webp) | [19 BATIDA NEON](fichas/elenco/24-batida-neon.webp) |
+| 10 | [10 HÉLIO](fichas/elenco/13-helio.webp) | [16 ECLIPSE RUBRO](fichas/elenco/25-eclipse-rubro.webp) |
+| 11 | [5 ECLIPSE](fichas/elenco/14-eclipse.webp) | [21 HÉLIO POENTE](fichas/elenco/26-helio-poente.webp) |
 
 - No prólogo, as sombras pertencem ao ECLIPSE 5 e ao MAGNUS 11. Na abertura da Taça, o ECLIPSE continua na sombra.
-- **22 BIT DE ELITE** está por desenhar e aprovar. Surge durante a lição do HÉLIO, enfrenta o ECLIPSE na final da T1 e mantém esta forma durante a T2.
-- **23 MAGNUS IMPERADOR** está por desenhar e aprovar. Só aparece quando a carapaça do MAGNUS 11 cai em `S2_AFTER_MAGNUS`. Nas recordações da primeira final ainda usa a carapaça.
+- **[22 BIT DE ELITE](fichas/elenco/15-bit-de-elite.webp)** está em revisão. Surge durante a lição do HÉLIO, enfrenta o ECLIPSE na final da T1 e mantém esta forma durante a T2.
+- **[23 MAGNUS IMPERADOR](fichas/elenco/16-magnus-imperador.webp)** está em revisão. Só aparece quando a carapaça do MAGNUS 11 cai em `S2_AFTER_MAGNUS`. Nas recordações da primeira final ainda usa a carapaça.
 - [A seleção dos rivais](../../scripts/main.gd#L732) e [o leitor](../../scripts/story/story_talk.gd#L235) mantêm o MAGNUS corrompido no modelo 11. Os outros dez rivais corrompidos usam os modelos 12 a 21. Prever também a recuperação da cor no estádio. Em «A LUZ DE VOLTA», o guião identifica a BATIDA NEON 19 e o HÉLIO POENTE 21.
 - Falta confirmar a arma do MAGNUS 11 na ronda 9. A fala diz «Bazuca pronta.» e o catálogo indica «Manopla Imperial». A paleta de `cast[11]` é cinzenta e vermelha, apesar da descrição azul e dourada no catálogo.
 
-## Fillers · 9 fichas por desenhar e aprovar
+## Fillers · 9 fichas em revisão
 
 Nos três pares das Oficinas do Circuito, o segundo robô entra ao primeiro golo do BIT. Os três episódios seguintes decorrem no Porto de Voltara.
 
 | ID | Episódio | Modelos por ordem de entrada |
 | --- | --- | --- |
-| e1 | Um segundo em falta | 24 NOVILÚNIO → 25 PENUMBRA |
-| e2 | O fio cor-de-rosa | 26 UMBRA → 27 CORONA NEGRA |
-| e3 | O último turno | 28 NADIR → 29 OCASO |
-| g1 | Carga sem dono | 30 GRUMETE |
-| g2 | A linha rasurada | 31 VIGIA |
-| g3 | O coração do porto | 32 ESCAFANDRO |
+| e1 | Um segundo em falta | [24 NOVILÚNIO](fichas/elenco/27-novilunio.webp) → [25 PENUMBRA](fichas/elenco/28-penumbra.webp) |
+| e2 | O fio cor-de-rosa | [26 UMBRA](fichas/elenco/29-umbra.webp) → [27 CORONA NEGRA](fichas/elenco/30-corona-negra.webp) |
+| e3 | O último turno | [28 NADIR](fichas/elenco/31-nadir.webp) → [29 OCASO](fichas/elenco/32-ocaso.webp) |
+| g1 | Carga sem dono | [30 GRUMETE](fichas/elenco/33-grumete.webp) |
+| g2 | A linha rasurada | [31 VIGIA](fichas/elenco/34-vigia.webp) |
+| g3 | O coração do porto | [32 ESCAFANDRO](fichas/elenco/35-escafandro.webp) |
 
-## Bairros · 39 fichas por desenhar e aprovar
+## Bairros · 39 fichas em revisão
 
 Cada missão de `city_episodes()` junta o BIT 0 e o AGENTE -2 ao rival indicado. O ID da missão é `city` seguido do número do rival. Em `DISTRICTS`, a chave do bando e o piloto que dá acesso à missão servem para organizar o mapa. A ficha a usar é a do membro da missão.
 
 | Bairro | Bando | Missões e modelos |
 | --- | --- | --- |
-| Mercado | OS DESAFINADOS | city33 COMPASSO · city34 REFRÃO · city35 GRAVE · city36 AGUDO · city37 BATUQUE · city38 ESTRONDO · city39 REMIX |
-| Observatório | OS SATÉLITES PERDIDOS | city40 COMETA · city41 APOGEU · city42 PERIGEU · city43 NEBULOSA · city44 ASTEROIDE · city45 ECLÍPTICA · city46 SATÉLITE |
-| Central Elétrica | OS LADRÕES DE CORRENTE | city47 CENTELHA · city48 RELÂMPAGO · city49 CHISPA · city50 TROVÃO · city51 CURTO-CIRCUITO |
-| Bairro Alto | OS COBRADORES | city52 DÍZIMO · city53 MURALHA · city54 TITÃ · city55 COLOSSO · city56 SINETE |
-| Ferro-Velho | OS DESERTORES | city57 OBUS · city58 MORTEIRO · city59 RAJADA |
-| Docas | O DESMANCHE | city60 PORCA · city61 ANILHA · city62 PARAFUSO |
-| Praça do Sol | OS ALVORADAS | city63 ALVORADA · city64 ZÉNITE · city65 AURÉOLA |
-| Estufa | OS ENXERTOS | city66 SEMENTE · city67 RAIZ |
-| Forja | OS MALHADORES | city68 MALHO · city69 TENAZ |
-| Avenida de Voltara | OS PROTÓTIPOS | city70 RASTO · city71 ATALHO |
+| Mercado | OS DESAFINADOS | [city33 COMPASSO](fichas/elenco/36-compasso.webp) · [city34 REFRÃO](fichas/elenco/37-refrao.webp) · [city35 GRAVE](fichas/elenco/38-grave.webp) · [city36 AGUDO](fichas/elenco/39-agudo.webp) · [city37 BATUQUE](fichas/elenco/40-batuque.webp) · [city38 ESTRONDO](fichas/elenco/41-estrondo.webp) · [city39 REMIX](fichas/elenco/42-remix.webp) |
+| Observatório | OS SATÉLITES PERDIDOS | [city40 COMETA](fichas/elenco/43-cometa.webp) · [city41 APOGEU](fichas/elenco/44-apogeu.webp) · [city42 PERIGEU](fichas/elenco/45-perigeu.webp) · [city43 NEBULOSA](fichas/elenco/46-nebulosa.webp) · [city44 ASTEROIDE](fichas/elenco/47-asteroide.webp) · [city45 ECLÍPTICA](fichas/elenco/48-ecliptica.webp) · [city46 SATÉLITE](fichas/elenco/49-satelite.webp) |
+| Central Elétrica | OS LADRÕES DE CORRENTE | [city47 CENTELHA](fichas/elenco/50-centelha.webp) · [city48 RELÂMPAGO](fichas/elenco/51-relampago.webp) · [city49 CHISPA](fichas/elenco/52-chispa.webp) · [city50 TROVÃO](fichas/elenco/53-trovao.webp) · [city51 CURTO-CIRCUITO](fichas/elenco/54-curto-circuito.webp) |
+| Bairro Alto | OS COBRADORES | [city52 DÍZIMO](fichas/elenco/55-dizimo.webp) · [city53 MURALHA](fichas/elenco/56-muralha.webp) · [city54 TITÃ](fichas/elenco/57-tita.webp) · [city55 COLOSSO](fichas/elenco/58-colosso.webp) · [city56 SINETE](fichas/elenco/59-sinete.webp) |
+| Ferro-Velho | OS DESERTORES | [city57 OBUS](fichas/elenco/60-obus.webp) · [city58 MORTEIRO](fichas/elenco/61-morteiro.webp) · [city59 RAJADA](fichas/elenco/62-rajada.webp) |
+| Docas | O DESMANCHE | [city60 PORCA](fichas/elenco/63-porca.webp) · [city61 ANILHA](fichas/elenco/64-anilha.webp) · [city62 PARAFUSO](fichas/elenco/65-parafuso.webp) |
+| Praça do Sol | OS ALVORADAS | [city63 ALVORADA](fichas/elenco/66-alvorada.webp) · [city64 ZÉNITE](fichas/elenco/67-zenite.webp) · [city65 AURÉOLA](fichas/elenco/68-aureola.webp) |
+| Estufa | OS ENXERTOS | [city66 SEMENTE](fichas/elenco/69-semente.webp) · [city67 RAIZ](fichas/elenco/70-raiz.webp) |
+| Forja | OS MALHADORES | [city68 MALHO](fichas/elenco/71-malho.webp) · [city69 TENAZ](fichas/elenco/72-tenaz.webp) |
+| Avenida de Voltara | OS PROTÓTIPOS | [city70 RASTO](fichas/elenco/73-rasto.webp) · [city71 ATALHO](fichas/elenco/74-atalho.webp) |
 
 ## Cenas por ilustrar e aprovar
 
