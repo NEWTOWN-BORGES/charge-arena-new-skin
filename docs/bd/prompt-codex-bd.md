@@ -1,8 +1,12 @@
 # Prompt para o Codex: a BD manga do modo História, de raiz
 
-Copia o texto abaixo para o Codex. Esta versão substitui a anterior: as fichas dos robôs já estão feitas.
+Copia o texto abaixo para o Codex. Esta versão substitui a anterior: as fichas dos robôs já estão feitas e a cidade de Voltara já tem mapa 3D e bíblia.
 
-**Projeto:** Charge Arena, um jogo Godot 4.7 no GitHub: `NEWTOWN-BORGES/charge-arena-new-skin`. Continua no ramo `codex/bd-manga`, onde estão as fichas (não abras um ramo novo). Lê `docs/bd/plano-bd.md`, `scripts/story/story_script.gd`, o índice das fichas (`docs/bd/fichas/README.md`) e o registo `docs/bd/faltas.md`.
+**Projeto:** Charge Arena, um jogo Godot 4.7 no GitHub: `NEWTOWN-BORGES/charge-arena-new-skin`. Continua no ramo `codex/bd-manga`, onde estão as fichas (não abras um ramo novo).
+- **As fichas dos robôs:** https://github.com/NEWTOWN-BORGES/charge-arena-new-skin/tree/codex/bd-manga/docs/bd/fichas
+- **O índice das fichas:** https://github.com/NEWTOWN-BORGES/charge-arena-new-skin/blob/codex/bd-manga/docs/bd/fichas/README.md#elenco-completo
+- **A cidade (bíblia, planta e vistas do mapa 3D), no `main`:** https://github.com/NEWTOWN-BORGES/charge-arena-new-skin/tree/main/docs/voltara (o texto está em `docs/voltara/cidade.md`). Traz a pasta para o teu ramo com `git fetch origin main` e `git checkout origin/main -- docs/voltara`.
+- **Lê também:** `docs/bd/plano-bd.md`, `scripts/story/story_script.gd` e o registo `docs/bd/faltas.md`.
 
 **Objetivo:** transformar todo o modo História numa banda desenhada digital em estilo manga, 100% ilustrada em 2D e desenhada de raiz. O jogador lê e acompanha a história; não há combates jogáveis na História.
 - Os outros modos do jogo não mudam (o jogo original, o Castle Siege, o MATA-MATA, o ranqueado e o estilo BD das opções).
@@ -27,7 +31,7 @@ Copia o texto abaixo para o Codex. Esta versão substitui a anterior: as fichas 
 5. **Armas:** fora das cenas de ação ficam recolhidas. O braço do BIT é mão e só vira canhão nas lutas.
 
 **As fichas dos robôs, já feitas (o mais importante):**
-1. **As 74 fichas a cores de Voltara são a referência fixa de todos os quadros:** 62 robôs e 12 variantes, em `docs/bd/fichas/`:
+1. **As 74 fichas a cores de Voltara são a referência fixa de todos os quadros:** 62 robôs e 12 variantes, em `docs/bd/fichas/` (ver os links no início):
    - `bit.png`, `agente.png` e `batida.png`;
    - `elenco/04-voltz.webp` a `elenco/74-atalho.webp`;
    - o índice (`docs/bd/fichas/README.md#elenco-completo`) liga cada ficha ao ID do guião.
@@ -57,12 +61,50 @@ Copia o texto abaixo para o Codex. Esta versão substitui a anterior: as fichas 
    - Só entra nos quadros quando eu pedir. O BIT da BD continua a ser o da ficha 01.
 7. **Nunca uses o robô errado nem tapes uma lacuna com outro.** Se aparecer uma personagem sem ficha, para e pergunta-me.
 
+**Cenários de Voltara (o mapa novo):**
+1. **A cidade já está feita em 3D.** A bíblia é `docs/voltara/cidade.md` e as imagens estão em `docs/voltara/`:
+   - `planta.jpg`: a planta vista de cima, com os nomes;
+   - `geral-dia.jpg` e `geral-noite.jpg`: a cidade toda, de dia (Temporada 1) e de noite (Temporada 2);
+   - `miniatura-*.jpg`: vistas inclinadas de cada zona;
+   - `zonas/<lugar>.jpg` e `zonas/<lugar>-noite.jpg`: um plano de cada lugar e de cada arena, de dia e de noite.
+2. **Os cenários seguem o mapa.** A geografia, o que fica ao lado de quê, as formas e as cores de cada lugar são os do mapa:
+   - o mar a sul e a serra com neve a norte;
+   - o rio a oeste da Baixa;
+   - a Avenida vai da praia ao estádio.
+
+   Quando um quadro mostra o fundo, tem de bater com a planta. Por exemplo, da Avenida vê-se o estádio a norte e o mar a sul.
+3. **Desenha à mão, em 2D, no estilo da BD.** As imagens do mapa são só referência de sítio, de forma e de cor. A regra é a das fichas: não as uses nos quadros, não desenhes por cima delas e não partas do 3D.
+4. **Primeiro as fichas de cenário, uma por lugar,** antes dos quadros que o usam. Cada ficha tem:
+   - um plano geral que situa o lugar e 2 ou 3 ângulos de onde a câmara vai estar nas cenas;
+   - a versão de dia (Temporada 1) e a da Temporada 2: de noite, com néon e, nas arenas, o gémeo corrompido (Cidade Negra, Abismo Néon, Vale Corrompido, Aurora Sombria ou Eclipse Orbital);
+   - a paleta e os pormenores fixos, que aparecem sempre iguais (por exemplo, a cruz verde da enfermaria, as zebras vermelhas e brancas do circuito e os guindastes laranja do porto);
+   - um mapinha com o sítio marcado na planta.
+
+   Guarda cada ficha em `docs/bd/cenarios/<lugar>/` (`ficha.webp`, `dia.webp` e `noite.webp`). Lista-as em `docs/bd/cenarios/README.md`, com as cenas que usam cada uma. Mostra-mas e espera aprovação antes dos quadros que as usam.
+5. **Os lugares das cenas do guião:**
+
+   | No guião | Na bíblia | Imagens de referência |
+   |---|---|---|
+   | «Posto Eclipse» (Prólogo) | O posto abandonado na serra, a noroeste | `zonas/posto-eclipse` |
+   | «Avenida de Voltara · 19:42» (Cap. 1) | A Avenida, com a Esquadra do AGENTE | `zonas/avenida`, `zonas/esquadra`, `miniatura-baixa` |
+   | A universidade (Cap. 1) | Universidade de Voltara | `zonas/universidade` |
+   | «Casa do BIT · 21:15» (Cap. 2: o quarto) | Casa do BIT, perto da praia | `zonas/casa-do-bit` |
+   | «Circuito Aurora · 09:00» (Cap. 3 e seguintes) | O circuito, as boxes e a enfermaria; a Arena Aurora flutua por cima | `zonas/circuito-aurora`, `zonas/boxes-e-enfermaria`, `zonas/arena-aurora` |
+   | «Estádio de Voltara» | Estádio de Voltara | `zonas/estadio` |
+   | «Centro de Voltara» | A Baixa | `miniatura-baixa`, `zonas/avenida` |
+   | «Torre do Sol» (a casa do campeão) | A Torre do Sol, com a Coroa Solar no topo | `zonas/torre-do-sol`, `zonas/coroa-solar` |
+   | As rondas | Cada arena no seu sítio: Oficina do Relógio, Baía do Farol, Mina Profunda, Laboratório de Cristal, Estufa Suspensa, Recife dos Ganchos, Observatório Lunar, Torre da Tempestade, Coroa Solar e Santuário Eclipse | `zonas/<arena>` |
+   | As missões dos bairros | O bairro de cada bando (a bíblia diz que rivais estão em cada um) | `zonas/mercado`, `observatorio`, `central-eletrica`, `bairro-alto`, `ferro-velho`, `docas`, `torre-do-sol` (a Praça do Sol), `estufa`, `forja` e `avenida` |
+   | Os fillers | A Oficina do Relógio, o Mercado, a Central Elétrica e o Porto | `zonas/oficina-do-relogio`, `mercado`, `central-eletrica`, `porto` |
+6. **O espaço não aparece no mapa.** A Estação Orbital e o Santuário Eclipse ficam lá em cima, e chega-se lá pelo Porto Espacial, a sudoeste: rampas com foguetes. Mostra a partida no Porto Espacial só se o guião a pedir; não inventes viagens.
+7. **Lugar novo ou dúvida sobre onde fica uma cena:** pergunta-me. Não inventes um sítio fora da planta.
+
 **Estilo manga:**
 - **Traço e cor:** traço de tinta a pena, de espessura variável (contorno mais grosso, detalhe fino), e manga a cores. Cor chapada com sombras em 2 ou 3 tons, retícula nas sombras fundas e brilhos no metal.
 - **Ação com peso:** inércia, poeira, faíscas, fragmentos de tijolo e linhas de velocidade só quando há velocidade.
 - **Nada infantil:** sem poses repetidas e sem efeitos exagerados em todos os quadros.
 - **Emoção nos robôs:** vê-se na postura, na inclinação da cabeça, nas mãos e nas luzes; os olhos do ecrã seguem a ficha.
-- **Cenários de Voltara:** coerentes de quadro para quadro na mesma cena: a avenida, a casa do BIT, o Circuito Aurora, o estádio, a enfermaria, o porto e a Torre do Sol. A hora do dia e a luz são as do guião (por exemplo, «Avenida de Voltara · 19:42» é ao fim da tarde).
+- **Cenários de Voltara:** saem das fichas de cenário (ver acima) e mantêm-se iguais de quadro para quadro na mesma cena. A hora do dia e a luz são as do guião: por exemplo, «Avenida de Voltara · 19:42» é ao fim da tarde.
 
 **Câmara e montagem:**
 - **Variar os planos com intenção:** plano geral para situar, plano médio para diálogo, grande plano para revelações, reações e momentos decisivos. Picado e contrapicado para poder ou fraqueza, plano holandês para tensão e contracampo por cima do ombro.
@@ -80,7 +122,8 @@ Copia o texto abaixo para o Codex. Esta versão substitui a anterior: as fichas 
 **Entregas e organização:**
 - **Desenho:**
   - cada quadro sai em desenho limpo, sem texto (`art/story/comic/<capítulo>/<ID>.webp`), e numa versão com balões para rever;
-  - as páginas montadas vão em `docs/bd/paginas/<capítulo>/`.
+  - as páginas montadas vão em `docs/bd/paginas/<capítulo>/`;
+  - as fichas de cenário vão em `docs/bd/cenarios/<lugar>/`.
 - **ID de cada quadro:** `T1-C01-P01-Q03` (temporada, capítulo, página, quadro).
 - **Falas e dados:** à parte, em `scripts/story/comic/<capítulo>.json`. Cada quadro tem:
   - o ID, o capítulo, a cena, os personagens e o desfecho (oficial ou derrota);
@@ -96,6 +139,7 @@ Copia o texto abaixo para o Codex. Esta versão substitui a anterior: as fichas 
    - falta só a ficha 75, do BIT velho: mostra-ma e espera aprovação;
    - o piloto não depende dela e pode avançar ao mesmo tempo.
 2. **Piloto (começa aqui):**
+   - primeiro, as fichas de cenário dos lugares do piloto: a Avenida de Voltara (com a Esquadra), a Universidade e o Circuito Aurora (com as boxes e a enfermaria);
    - o Cap. 1, «A MULTA», completo;
    - a luta de treino com a BATIDA do Cap. 3: as regras, a sequência da luta, `TRAINING_WON` e `TRAINING_AFTER`;
    - o final alternativo `TRAINING_LOST`.
