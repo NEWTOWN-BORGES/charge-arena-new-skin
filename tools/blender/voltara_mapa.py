@@ -1094,6 +1094,9 @@ def zone_view(target, r):
     under = z < -1
     if under:
         return (x - 0.15 * r, y - 0.75 * r, 1.25 * r), (x, y, z), 35
+    if target == "Mina Profunda":
+        # A cava é funda: vê-se de cima para se ver o fundo, onde fica a arena.
+        return (x - 0.1 * r, y - 0.55 * r, z + 1.45 * r), (x, y, z), 35
     ex_, ey_ = x - 0.42 * r, y - 1.2 * r
     ez = max(z + 0.85 * r, float(_T.H(ex_, ey_)) + 0.6 * r)
     return (ex_, ey_, ez), (x, y, z + 0.08 * r), 35
@@ -2992,9 +2995,12 @@ def final(out, parts):
         (out / "zonas").mkdir(parents=True, exist_ok=True)
         set_cloud_alpha(0.25)
         only = [z for z in ARGS if z.startswith("zona=")]
+        clouds = bpy.data.collections.get("nuvens")
         for slug, target, r in ZONES:
             if only and ("zona=" + slug) not in only:
                 continue
+            if clouds is not None:
+                clouds.hide_render = slug in ("mina-profunda",)
             setup_camera(None, (target, r))
             render_to(out / "zonas" / ("%s%s.jpg" % (slug, sfx)), opt("--px-zona", 960), opt("--amostras-zona", 16))
 
