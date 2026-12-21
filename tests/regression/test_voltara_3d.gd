@@ -1,0 +1,90 @@
+extends SceneTree
+## O mapa 3D de Voltara (scripts/ui/voltara_3d.gd, peças em art/voltara/): no PC e no S23 é o
+## 3D, no A15 e no 15C fica o 2D; cada passo e cada episódio tem o seu sítio; os toques levam
+## aos capítulos e às listas dos bandos; a Temporada 2 é a noite com as arenas corrompidas; os
+## sítios fechados ficam tapados por nuvens; o zoom e o arrasto param nos limites.
+
+const Story = preload("res://scripts/story/story_script.gd")
+const Map3D = preload("res://scripts/ui/voltara_3d.gd")
+
+var failed := false
+
+func _initialize():
+	call_deferred("run")
+
+func check(ok: bool, what: String) -> void:
+	if not ok and not failed:
+		failed = true
+		print("FAIL: ", what)
+
+func run():
+	check(Map3D.wanted(["mobile", "s23"]), "S23 tem o mapa 3D")
+	check(not Map3D.wanted(["mobile", "a15"]), "A15 fica com o 2D")
+	check(not Map3D.wanted(["mobile", "redmi15c"]), "15C fica com o 2D")
+	check(Map3D.wanted(["windows"]) and Map3D.wanted(), "PC tem o mapa 3D")
+	var game = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	var hud = game.hud
+	game.configure_test_access(true)
+	hud.story_lab = true
+	game.open_bosses()
+	await process_frame
+	var map = hud.city_map
+	check(map.get_script() == Map3D, "o HUD usa o mapa 3D no PC")
+	check(map.arena_nodes.size() >= 19 and map.arena_nodes.keys().any(func(n): return String(n).ends_with("_noite")), "arenas e arenas da noite")
+	check(map.robot_meshes.size() >= 70, "rivais em miniatura")
+	check(map.ROAD.size() == Story.ORDER.size(), "um sítio por passo")
+	for at in map.ROAD:
+		check(at != Vector3.ZERO, "o passo tem sítio")
+	for i in range(Story.ORDER.size(), map.entries.size()):
+		check(map.rival_at.has(i), "o episódio %d tem sítio" % i)
+	for band in map.pins:
+		check(map.BRANCHES.has(band), "o bando %s tem sítio" % band)
+	# Tocar num bando abre a lista; tocar num passo abre os capítulos (sem combates no LAB).
+	for band in map.active:
+		map.choose(map.point(map.BRANCHES[band]))
+		check(is_instance_valid(map.menu), "lista do bando " + band)
+		map.close_list()
+		break
+	map.choose(map.point(map.head(map.ROAD[0])))
+	check(is_instance_valid(map.menu) or hud.story_talk_running(), "tocar no primeiro passo")
+	map.close_list()
+	if hud.story_talk_running():
+		hud.story_talk.close(true)
+	await process_frame
+	# A Temporada 2: noite, arenas corrompidas e os mesmos sítios dos passos.
+	hud.show_bosses_tab(true)
+	check(map.hard and float(map.baked.get_shader_parameter("night")) == 1.0, "noite na Temporada 2")
+	check(map.arena_nodes["arena_oficina_noite"].visible and not map.arena_nodes["arena_oficina"].visible, "arena corrompida à noite")
+	check(map.active.is_empty() and map.pins.is_empty(), "sem missões na Temporada 2")
+	hud.show_bosses_tab(false)
+	check(not map.arena_nodes["arena_oficina_noite"].visible and map.arena_nodes["arena_oficina"].visible, "arena de dia")
+	# Sítios fechados: só o primeiro passo aberto; o seguinte em silhueta, o resto debaixo de nuvens.
+	var locked: Array = []
+	for i in map.entries.size():
+		var e: Dictionary = map.entries[i].duplicate()
+		e.open = i == 0
+		e.passed = false
+		e.beaten = false
+		locked.append(e)
+	map.setup(hud, locked, false)
+	var fog: int = map.fog_count()
+	var shadow := 0
+	for node in map.pin_root.get_children():
+		if node is MeshInstance3D and node.material_override == map.dark:
+			shadow += 1
+	check(shadow == 1, "o próximo passo em silhueta")
+	check(fog >= 3 * (Story.ORDER.size() - 2), "nuvens nos passos fechados")
+	check(map.active.is_empty() and fog > 3 * (Story.ORDER.size() - 2), "nuvens nos bandos fechados")
+	# Zoom e arrasto nos limites.
+	map.magnify(map.size / 2, 1000.0)
+	check(is_equal_approx(map.zoom, 1.0), "zoom máximo")
+	map.magnify(map.size / 2, 0.0001)
+	check(is_equal_approx(map.zoom, 0.0), "zoom mínimo")
+	map.focus = Vector2(9000, -9000)
+	map.sync()
+	check(absf(map.focus.x) <= 600.0 and absf(map.focus.y) <= 600.0, "arrasto pára no limite")
+	if not failed:
+		print("VOLTARA_3D_PASS ", map.ROAD.size(), " passos, ", map.rival_at.size(), " rivais, ", map.arena_nodes.size(), " arenas")
+	quit(1 if failed else 0)

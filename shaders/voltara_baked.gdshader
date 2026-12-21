@@ -1,0 +1,113 @@
+shader_type spatial;
+// O mapa de Voltara (tools/blender/voltara_jogo.py → art/voltara/): a luz do Cycles vem nas cores,
+// a metade e em sRGB (como em baked_world.gdshader), por isso aqui nada se ilumina de novo.
+// O alfa da cor diz o tipo de superfície: 0 normal, 0.25 fachada com janelas, 0.5 torre de
+// vidro, 1 luz ou néon. As janelas desenham-se aqui, a partir do UV em metros das paredes;
+// à noite (Temporada 2) a cidade escurece, as janelas acendem-se ao acaso e as luzes brilham.
+render_mode unshaded, cull_disabled;
+const float BAKE_RANGE = 2.0;
+// A cor final passa pela curva AgX, como no render do Blender ("AgX - Medium High Contrast"):
+// sem ela, a relva e os telhados saturam e as fachadas ao sol queimam a branco.
+const mat3 AGX_IN = mat3(vec3(0.842479, 0.0423282, 0.0423757), vec3(0.0784336, 0.878469, 0.0784336), vec3(0.0792237, 0.0791661, 0.879143));
+const mat3 AGX_OUT = mat3(vec3(1.196879, -0.0528969, -0.0529716), vec3(-0.0980209, 1.151903, -0.0980435), vec3(-0.0990297, -0.0989612, 1.151074));
+uniform float exposure = 1.3;
+uniform float contrast = 0.15;
+uniform float soften = 0.9;
+uniform float night = 0.0;
+uniform vec3 night_tint = vec3(0.30, 0.36, 0.58);
+// Sombra das nuvens a passar (só no S23 e no PC).
+uniform float cloud_shadow = 0.0;
+// Silhueta escura (o próximo passo ainda fechado).
+uniform float silhouette = 0.0;
+
+varying vec3 world_pos;
+
+vec3 decode(vec3 c) {
+	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+}
+
+vec3 agx_curve(vec3 x) {
+	vec3 x2 = x * x;
+	vec3 x4 = x2 * x2;
+	return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232;
+}
+
+// Luz linear -> AgX (ecrã) -> de volta a linear, que o Godot codifica em sRGB à saída.
+vec3 agx(vec3 v) {
+	const float lo = -12.47393;
+	const float hi = 4.026069;
+	v = AGX_IN * max(v, vec3(1e-10));
+	v = (clamp(log2(v), lo, hi) - lo) / (hi - lo);
+	v = agx_curve(v);
+	v = mix(v, smoothstep(0.0, 1.0, v), contrast);
+	v = AGX_OUT * v;
+	return pow(clamp(v, 0.0, 1.0), vec3(2.2));
+}
+
+float hash(vec3 p) {
+	p = fract(p * 0.3183099 + 0.1);
+	p *= 17.0;
+	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+float noise2(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	float a = hash(vec3(i, 1.0));
+	float b = hash(vec3(i + vec2(1.0, 0.0), 1.0));
+	float c = hash(vec3(i + vec2(0.0, 1.0), 1.0));
+	float d = hash(vec3(i + vec2(1.0, 1.0), 1.0));
+	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	vec3 light = decode(COLOR.rgb) * BAKE_RANGE * exposure;
+	float grey = dot(light, vec3(0.2126, 0.7152, 0.0722));
+	vec3 col = mix(vec3(grey), light, soften);
+	float kind = COLOR.a;
+	vec3 emit = vec3(0.0);
+	// A parede vê-se pela derivada da posição (o mapa vem sem normais).
+	vec3 face = normalize(cross(dFdx(world_pos), dFdy(world_pos)));
+	bool wall = abs(face.y) < 0.45;
+	if (wall && kind > 0.15 && kind < 0.6) {
+		float u = UV.x;
+		float h = 1.0 - UV.y;   // o glTF vira o V: a altura em metros volta assim
+		bool glass = kind > 0.4;
+		vec2 cell = glass ? vec2(u / 1.7, h / 3.4) : vec2(u / 3.0, (h - 0.3) / 3.2);
+		vec2 f = fract(cell);
+		float lit_seed = hash(vec3(floor(cell), floor(world_pos.x / 40.0) + floor(world_pos.z / 40.0) * 57.0));
+		if (glass) {
+			float frame = max(step(f.x, 0.07), step(f.y, 0.09));
+			vec3 pane = mix(col, vec3(0.10, 0.15, 0.22), 0.55) + vec3(0.05, 0.07, 0.10) * smoothstep(0.0, 1.0, f.y);
+			col = mix(pane, col * 1.05, frame);
+			if (night > 0.5 && frame < 0.5 && lit_seed > 0.8) {
+				emit = vec3(0.75, 0.85, 1.0) * 1.3;
+			}
+		} else {
+			float win = step(0.22, f.x) * step(f.x, 0.78) * step(0.3, f.y) * step(f.y, 0.84) * step(0.9, h);
+			col = mix(col, col * 0.28 + vec3(0.02, 0.03, 0.05), win);
+			if (night > 0.5 && win > 0.5 && lit_seed > 0.66) {
+				emit = vec3(1.0, 0.66, 0.34) * 1.6;
+			}
+		}
+	}
+	if (cloud_shadow > 0.0) {
+		float n = noise2(world_pos.xz * 0.0045 + vec2(TIME * 0.004, TIME * 0.0015));
+		col *= 1.0 - cloud_shadow * smoothstep(0.58, 0.78, n);
+	}
+	// A noite: luar azul, mais claro nos telhados e no chão (lê-se bem o mapa).
+	vec3 moon = night_tint * (1.0 + 0.35 * smoothstep(0.5, 0.95, abs(face.y)));
+	col = mix(col, col * moon, night);
+	if (kind > 0.9) {
+		emit += light * mix(0.15, 2.2, night);
+	}
+	col = mix(col, vec3(0.05, 0.06, 0.09), silhouette);
+	emit *= 1.0 - silhouette;
+	// Sem luz, o brilho soma-se à cor (unshaded não usa EMISSION).
+	ALBEDO = agx(col + emit);
+}

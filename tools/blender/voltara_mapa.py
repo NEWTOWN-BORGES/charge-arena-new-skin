@@ -3010,6 +3010,11 @@ def main():
         print("\n".join(VIEWS))
         return
     cmd = ARGS[0]
+    if cmd == "jogo":
+        # A fase 2: o mapa para o Godot, com a luz cozida (tools/blender/voltara_jogo.py).
+        import voltara_jogo
+        voltara_jogo.run(sys.modules[__name__], int(ARGS[1]) if len(ARGS) > 1 and ARGS[1].isdigit() else 32)
+        return
     stages = set(opt("--etapas", "tudo").split(","))
     global _T
     T = build_scene(stages)

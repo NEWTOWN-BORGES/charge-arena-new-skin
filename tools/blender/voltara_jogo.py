@@ -1,0 +1,546 @@
+"""Voltara no jogo (fase 2): o mapa 3D exportado para o Godot, com a luz cozida nas cores.
+
+    python3 tools/blender/voltara_mapa.py -- jogo [amostras]
+
+Segue o caminho dos mundos do jogo (tools/blender/bake_world.py): a luz do Cycles (sol, céu,
+oclusão) fica nas cores dos vértices e o jogo desenha tudo sem luz
+(shaders/voltara_baked.gdshader). O alfa da cor diz o tipo de superfície:
+    0     normal
+    0.25  fachada com janelas (o shader desenha-as a partir do UV em metros)
+    0.5   torre de vidro
+    1     luz ou néon (acende à noite, na Temporada 2)
+
+Escreve em art/voltara/:
+    mapa.glb        a cidade em 16 blocos (grelha 4x4), as arenas (e as da noite) e a água
+    robos.glb       os rivais em miniatura, um nó por pele (robo_<pele>), com os pés na origem
+    instancias.glb  árvores, carros, candeeiros e nuvens (protótipos, na origem)
+    mapa.json       os sítios (em coordenadas do Godot: x, y para cima, z = -norte)
+"""
+import json
+import math
+import random
+from pathlib import Path
+
+import numpy as np
+import bpy
+import bmesh
+from mathutils import Matrix
+
+import bake_world as bw
+import voltara_layout as L
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "art" / "voltara"
+KIND = {"fachada": 0.25, "vidro": 0.5, "luz": 1.0, "neon": 1.0, "brilho": 1.0}
+GRID = 4
+ARENA_TRIS = 9000
+ROBOT_TRIS = 1600
+TERRAIN_RATIO = 0.22
+SPACING = 9.0
+
+
+def gd(x, y, z):
+    """Blender (x leste, y norte, z cima) para Godot (x, y cima, z = -y)."""
+    return [round(float(x), 2), round(float(z), 2), round(float(-y), 2)]
+
+
+def tris(ob):
+    ob.data.calc_loop_triangles()
+    return len(ob.data.loop_triangles)
+
+
+def select_only(objs):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+
+
+def apply_world(ob):
+    """Põe a transformação do objeto (e dos pais) dentro da malha."""
+    mw = ob.matrix_world.copy()
+    if ob.data.users > 1:
+        ob.data = ob.data.copy()
+    ob.data.transform(mw)
+    ob.parent = None
+    ob.matrix_world = Matrix.Identity(4)
+
+
+def join(objs, name):
+    objs = [o for o in objs if o is not None]
+    if not objs:
+        return None
+    select_only(objs)
+    if len(objs) > 1:
+        bpy.ops.object.join()
+    ob = bpy.context.view_layer.objects.active
+    ob.name = name
+    ob.data.name = name
+    return ob
+
+
+def decimate(ob, target):
+    n = tris(ob)
+    if n <= target:
+        return n
+    mod = ob.modifiers.new("Decimate", "DECIMATE")
+    mod.ratio = max(0.02, target / n)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    clean(ob.data)
+    return tris(ob)
+
+
+def clean(me):
+    """Depois de simplificar: fora as faces degeneradas e os vértices soltos (malha válida)."""
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=bm.edges[:])
+    loose = [v for v in bm.verts if not v.link_faces]
+    if loose:
+        bmesh.ops.delete(bm, geom=loose, context="VERTS")
+    bm.to_mesh(me)
+    bm.free()
+    me.validate(clean_customdata=False)
+
+
+def to_point(objs):
+    """A luz cozida por vértice (média dos cantos): o glTF partilha os vértices e o ficheiro
+    encolhe (por canto, cada triângulo levava três vértices seus)."""
+    for ob in objs:
+        me = ob.data
+        corner = corner_values(me, "bake")
+        if corner is None:
+            continue
+        vi = np.zeros(len(me.loops), np.int32)
+        me.loops.foreach_get("vertex_index", vi)
+        acc = np.zeros((len(me.vertices), 4), np.float64)
+        cnt = np.zeros(len(me.vertices), np.float64)
+        np.add.at(acc, vi, corner)
+        np.add.at(cnt, vi, 1.0)
+        acc /= np.maximum(cnt, 1.0)[:, None]
+        attr = me.color_attributes.get("luz") or me.color_attributes.new("luz", "FLOAT_COLOR", "POINT")
+        attr.data.foreach_set("color", acc.astype(np.float32).reshape(-1))
+        me.color_attributes.remove(me.color_attributes["bake"])
+        me.color_attributes.active_color_name = "luz"
+        me.color_attributes.render_color_index = me.color_attributes.active_color_index
+
+
+# --------------------------------------------------------------------------------------
+# O tipo de cada superfície, guardado num atributo por canto ("tipo") antes de cozer
+# --------------------------------------------------------------------------------------
+def corner_values(me, name):
+    """Valores RGBA de um atributo de cor, por canto (aceita POINT ou CORNER)."""
+    attr = me.color_attributes.get(name)
+    if attr is None:
+        return None
+    vals = np.zeros(len(attr.data) * 4, np.float32)
+    attr.data.foreach_get("color", vals)
+    vals = vals.reshape(-1, 4)
+    if attr.domain == "POINT":
+        vi = np.zeros(len(me.loops), np.int32)
+        me.loops.foreach_get("vertex_index", vi)
+        vals = vals[vi]
+    return vals
+
+
+def material_kind(mat):
+    if mat is None:
+        return 0.0
+    base = mat.name.split(".")[0]
+    if base in KIND:
+        return KIND[base]
+    if mat.use_nodes:
+        bs = mat.node_tree.nodes.get("Principled BSDF")
+        if bs is not None and not bs.inputs["Emission Strength"].is_linked:
+            c = bs.inputs["Emission Color"].default_value
+            if bs.inputs["Emission Strength"].default_value > 0.2 and max(c[0], c[1], c[2]) > 0.05:
+                return 1.0
+    return 0.0
+
+
+def store_kind(ob):
+    me = ob.data
+    n = len(me.loops)
+    kind = np.zeros(n, np.float32)
+    # Por material de cada face.
+    mats = [material_kind(m) for m in me.materials] or [0.0]
+    mi = np.zeros(len(me.polygons), np.int32)
+    me.polygons.foreach_get("material_index", mi)
+    start = np.zeros(len(me.polygons), np.int32)
+    total = np.zeros(len(me.polygons), np.int32)
+    me.polygons.foreach_get("loop_start", start)
+    me.polygons.foreach_get("loop_total", total)
+    per_face = np.array(mats, np.float32)[np.minimum(mi, len(mats) - 1)]
+    kind = np.repeat(per_face, total)
+    # As peças do jogo: o alfa da cor é o acabamento (1 = luz).
+    for name in ("Color", "cor"):
+        vals = corner_values(me, name)
+        if vals is not None:
+            kind = np.maximum(kind, (vals[:, 3] > 0.9).astype(np.float32))
+    attr = me.attributes.get("tipo") or me.attributes.new("tipo", "FLOAT", "CORNER")
+    attr.data.foreach_set("value", kind[:n])
+
+
+def plain_material():
+    """Fachadas e vidros cozem só a cor da parede (as janelas faz o shader do jogo)."""
+    m = bpy.data.materials.get("cozer_parede")
+    if m is None:
+        m = bpy.data.materials.new("cozer_parede")
+        m.use_nodes = True
+        nt = m.node_tree
+        a = nt.nodes.new("ShaderNodeAttribute")
+        a.attribute_name = "col"
+        bs = nt.nodes["Principled BSDF"]
+        nt.links.new(a.outputs["Color"], bs.inputs["Base Color"])
+        bs.inputs["Roughness"].default_value = 0.85
+    return m
+
+
+def prepare_bake(objs):
+    plain = plain_material()
+    for ob in objs:
+        store_kind(ob)
+        me = ob.data
+        for i, m in enumerate(me.materials):
+            if m is not None and m.name.split(".")[0] in ("fachada", "vidro"):
+                me.materials[i] = plain
+        if me.color_attributes.get("bake") is None:
+            me.color_attributes.new("bake", "FLOAT_COLOR", "CORNER")
+        me.color_attributes.active_color_name = "bake"
+        me.color_attributes.render_color_index = me.color_attributes.active_color_index
+
+
+def finish_colors(objs):
+    """A luz em 8 bits (metade e sRGB, como bake_world.encode) e o tipo no alfa."""
+    bw.encode(objs)
+    for ob in objs:
+        me = ob.data
+        attr = me.color_attributes["bake"]
+        vals = np.zeros(len(attr.data) * 4, np.float32)
+        attr.data.foreach_get("color", vals)
+        vals = vals.reshape(-1, 4)
+        kind = np.zeros(len(me.loops), np.float32)
+        t = me.attributes.get("tipo")
+        if t is not None:
+            t.data.foreach_get("value", kind)
+        vals[:, 3] = kind
+        attr.data.foreach_set("color", vals.reshape(-1))
+
+
+# --------------------------------------------------------------------------------------
+# O mapa
+# --------------------------------------------------------------------------------------
+def import_arena(V, T, a, piece, suffix, coll):
+    path = V.piece_path(piece)
+    if not path.exists():
+        V.log("falta a peça", path)
+        return None
+    obs = V.import_glb(path)
+    hx, hy = a["corte"]
+    world_mat = V.MAT["mundo"]()
+    keep = []
+    for o in obs:
+        base = o.name.split(".")[0]
+        if base.startswith(("colisao", "guarda")) or "colonly" in base or base in ("Cube", "teto"):
+            bpy.data.objects.remove(o)
+            continue
+        for m in o.data.materials:
+            V.fix_dark_material(m)
+        if o.data.color_attributes.get("Color") is not None:
+            o.data.materials.clear()
+            o.data.materials.append(world_mat)
+            o.data.polygons.foreach_set("material_index", np.zeros(len(o.data.polygons), np.int32))
+        if V.crop(o, hx, hy, -3.0 if piece.startswith("cidade") else None) == 0:
+            bpy.data.objects.remove(o)
+            continue
+        coll.objects.link(o)
+        keep.append(o)
+    if not keep:
+        return None
+    place = Matrix.Translation((a["x"], a["y"], V.arena_z(T, a))) @ Matrix.Rotation(math.radians(a["rot"]), 4, "Z") @ Matrix.Scale(a["escala"], 4)
+    for o in keep:
+        o.data.transform(place)
+    ob = join(keep, "arena_%s%s" % (a["id"], suffix))
+    decimate(ob, ARENA_TRIS)
+    return ob
+
+
+def build_map(V, samples):
+    T = V.build_scene({"estradas", "bairros", "marcos"})
+    V.nature(T)
+    coll = bpy.data.collections.new("arenas")
+    bpy.context.scene.collection.children.link(coll)
+    day, night = [], []
+    for a in L.ARENAS:
+        if a["peca"].startswith("proc:") or a["z"] == "espaco":
+            continue
+        ob = import_arena(V, T, a, a["peca"], "", coll)
+        if ob is not None:
+            day.append(ob)
+        if a["noite"] != a["peca"]:
+            ob = import_arena(V, T, a, a["noite"], "_noite", coll)
+            if ob is not None:
+                night.append(ob)
+    water = [o for o in bpy.data.objects if o.name in ("mar", "rio")]
+    static = [o for o in bpy.data.objects if o.type == "MESH" and o not in water and o not in day and o not in night]
+    for ob in static:
+        apply_world(ob)
+    for name in ("estradas", "cidade_chao"):
+        ob = bpy.data.objects.get(name)
+        if ob is not None:
+            bw.densify(ob.data, 7.0)
+    bakeable = static + day + night
+    prepare_bake(bakeable)
+    # Primeiro a cidade e as arenas de dia (as da noite escondidas), depois as da noite.
+    for o in water + night:
+        o.hide_render = True
+    V.log("a cozer", len(static) + len(day), "objetos")
+    bw.bake(static + day, samples)
+    for o in night:
+        o.hide_render = False
+    for o in day:
+        o.hide_render = True
+    if night:
+        V.log("a cozer as arenas da noite", len(night))
+        bw.bake(night, samples)
+    for o in day + water:
+        o.hide_render = False
+    finish_colors(bakeable)
+    terrain = bpy.data.objects["terreno"]
+    V.log("terreno", tris(terrain), "->", decimate(terrain, int(tris(terrain) * TERRAIN_RATIO)))
+    city = join(static, "cidade_toda")
+    to_point([city] + day + night)
+    chunks = split_chunks(city)
+    for o in water:
+        apply_world(o)
+        for attr in list(o.data.color_attributes):
+            o.data.color_attributes.remove(attr)
+    OUT.mkdir(parents=True, exist_ok=True)
+    export(chunks + day + night + water, OUT / "mapa.glb")
+    total = sum(tris(o) for o in chunks + day + night + water)
+    V.log("MAPA", len(chunks), "blocos", len(day), "arenas", len(night), "arenas da noite", total, "triângulos")
+    return T
+
+
+def split_chunks(ob):
+    """A cidade em blocos de uma grelha GRIDxGRID pelo centro de cada face."""
+    me = ob.data
+    centers = np.zeros(len(me.polygons) * 3, np.float32)
+    me.polygons.foreach_get("center", centers)
+    centers = centers.reshape(-1, 3)
+    size = 2 * L.HALF / GRID
+    gi = np.clip(((centers[:, 0] + L.HALF) / size).astype(int), 0, GRID - 1)
+    gj = np.clip(((centers[:, 1] + L.HALF) / size).astype(int), 0, GRID - 1)
+    cell = gj * GRID + gi
+    out = []
+    for c in range(GRID * GRID):
+        if not (cell == c).any():
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bm.faces.ensure_lookup_table()
+        kill = [f for f in bm.faces if cell[f.index] != c]
+        bmesh.ops.delete(bm, geom=kill, context="FACES")
+        nm = bpy.data.meshes.new("bloco_%02d" % c)
+        bm.to_mesh(nm)
+        bm.free()
+        nm.color_attributes.active_color_name = "luz"
+        clean(nm)
+        no = bpy.data.objects.new("bloco_%02d" % c, nm)
+        bpy.context.scene.collection.objects.link(no)
+        out.append(no)
+    bpy.data.objects.remove(ob)
+    return out
+
+
+def export(objs, path):
+    # Só a camada da luz vai no ficheiro: o exportador escreve todas as camadas de cor, e o
+    # jogo lê a primeira (era a cor sem luz das peças). Sem normais: o jogo desenha tudo sem
+    # luz (e as janelas vêem a parede pela derivada).
+    for ob in objs:
+        me = ob.data
+        for attr in [a for a in me.color_attributes if a.name != "luz"]:
+            me.color_attributes.remove(attr)
+        if me.color_attributes.get("luz") is not None:
+            me.color_attributes.active_color_name = "luz"
+            me.color_attributes.render_color_index = me.color_attributes.active_color_index
+    select_only(objs)
+    bpy.ops.export_scene.gltf(filepath=str(path), export_yup=True, export_materials="NONE", export_apply=True,
+                              export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_texcoords=True, export_normals=False,
+                              use_selection=True)
+
+
+# --------------------------------------------------------------------------------------
+# Os rivais e as instâncias: cozidos num estúdio (lado a lado, longe uns dos outros)
+# --------------------------------------------------------------------------------------
+def studio_bake(V, objs, samples, path):
+    for k, ob in enumerate(objs):
+        ob.location = ((k % 12) * SPACING, (k // 12) * SPACING, 0.0)
+    ground = bpy.data.meshes.new("chao")
+    bm = bmesh.new()
+    bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=400)
+    bm.to_mesh(ground)
+    bm.free()
+    g = bpy.data.objects.new("chao", ground)
+    bpy.context.scene.collection.objects.link(g)
+    gm = bpy.data.materials.new("chao")
+    gm.use_nodes = True
+    gm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.32, 0.36, 0.28, 1)
+    ground.materials.append(gm)
+    prepare_bake(objs)
+    bw.bake(objs, samples)
+    finish_colors(objs)
+    to_point(objs)
+    bpy.data.objects.remove(g)
+    for ob in objs:
+        ob.location = (0.0, 0.0, 0.0)
+    export(objs, path)
+
+
+def build_robots(V, samples):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    V._MATS.clear()
+    V._ROBOT_DATA.clear()
+    V.setup_light()
+    skins = sorted({int(p.stem) for p in (V.QA / "robos").glob("*.glb")})
+    objs = []
+    for skin in skins:
+        me = V.robot_mesh(skin)
+        if me is None:
+            continue
+        ob = bpy.data.objects.new("robo_%d" % skin, me)
+        bpy.context.scene.collection.objects.link(ob)
+        # Virado para sul (a câmara do mapa olha para norte): +Z no Godot.
+        me.transform(Matrix.Rotation(math.pi, 4, "Z"))
+        decimate(ob, ROBOT_TRIS)
+        objs.append(ob)
+    studio_bake(V, objs, samples, OUT / "robos.glb")
+    V.log("ROBÔS", len(objs), sum(tris(o) for o in objs), "triângulos")
+    return skins
+
+
+def build_instances(V, samples):
+    import nature_parts as nat
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    V._MATS.clear()
+    V._ROLE_MATS.clear()
+    V.setup_light()
+    objs = []
+
+    def add(name, me, target):
+        ob = bpy.data.objects.new(name, me)
+        bpy.context.scene.collection.objects.link(ob)
+        decimate(ob, target)
+        objs.append(ob)
+    for i in range(4):
+        add("arvore_%d" % i, V.part_object("arvore_%d" % i, lambda p, s=i: nat.broadleaf(p, 51 + s * 13, 1.1 + s * 0.2), V.TREE_PAL, 3.0), 90)
+        add("pinheiro_%d" % i, V.part_object("pinheiro_%d" % i, lambda p, s=i: nat.conifer(p, 3 + s, 1.2 + s * 0.25), V.PINE_PAL, 3.2), 70)
+    for i in range(2):
+        add("arbusto_%d" % i, V.part_object("arbusto_%d" % i, lambda p, s=i: nat.shrub(p, 71 + s * 5, 1.0 + s * 0.3), V.TREE_PAL, 2.2), 50)
+    add("palmeira_0", V.palm_proto(), 200)
+    for k, c in enumerate(V.CAR_COLORS):
+        add("carro_%d" % k, V.car_proto(c), 200)
+    add("carro_%d" % len(V.CAR_COLORS), V.car_proto("f2c14e", "autocarro"), 200)
+    add("candeeiro_0", V.lamp_proto(), 100)
+    studio_bake(V, objs, samples, OUT / "instancias.glb")
+    # As nuvens vão sem luz cozida: o jogo desenha-as com o seu shader (opacidade com o zoom).
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    V._MATS.clear()
+    V._ROLE_MATS.clear()
+    clouds = []
+    for i in range(4):
+        me = V.part_object("nuvem_%d" % i, lambda p, s=i: nat.cumulus(p, 61 + s * 7, 1.0 + s * 0.3), {"cloud": "f4f6f9"}, 1.0)
+        ob = bpy.data.objects.new("nuvem_%d" % i, me)
+        bpy.context.scene.collection.objects.link(ob)
+        decimate(ob, 420)
+        clouds.append(ob)
+    select_only(clouds)
+    bpy.ops.export_scene.gltf(filepath=str(OUT / "nuvens.glb"), export_yup=True, export_materials="NONE",
+                              export_apply=True, export_vertex_color="NONE", export_texcoords=False, use_selection=True)
+    V.log("INSTÂNCIAS", len(objs), "nuvens", len(clouds))
+
+
+# --------------------------------------------------------------------------------------
+# Os sítios
+# --------------------------------------------------------------------------------------
+def rival_rings():
+    """As posições dos rivais das missões e dos extra, em roda na praça (como build_robots)."""
+    out = {}
+    groups = {}
+    for skin, band in L.CITY_RIVALS.items():
+        groups.setdefault(L.BAND_PLACE[band], []).append(skin)
+    for skin, place in L.FILLER_RIVALS.items():
+        groups.setdefault(place, []).append(skin)
+    for place, skins in groups.items():
+        cx, cy = L.place(place)
+        n = len(skins)
+        for k, skin in enumerate(skins):
+            ang = math.pi * (0.15 + 0.7 * (k + 0.5) / n) + math.pi
+            rr = max(10 + 2.2 * n, {"Estufa": 24, "Observatório": 14, "Praça do Sol": 14}.get(place, 0))
+            out[skin] = (cx + rr * math.cos(ang) * 1.1, cy + rr * math.sin(ang) * 0.7 + 4)
+    return out
+
+
+def write_json(V, T, scatter):
+    arenas = {}
+    for a in L.ARENAS:
+        z = V.arena_z(T, a)
+        entry = {"nome": a["nome"], "pos": gd(a["x"], a["y"], z), "noite": a["noite"] != a["peca"],
+                 "espaco": a["z"] == "espaco", "jogavel": "boss" in a}
+        slots = []
+        if "boss" in a:
+            if a["z"] == "espaco":
+                x, y = a["x"] + 16, a["y"] + 20
+                slots.append(gd(x, y, float(T.H(x, y))))
+            else:
+                bosses = [a["boss"]] + ([a["boss2"]] if "boss2" in a else [])
+                c, s = math.cos(math.radians(a["rot"])), math.sin(math.radians(a["rot"]))
+                for k in range(len(bosses)):
+                    off = (k - (len(bosses) - 1) / 2) * 9
+                    slots.append(gd(a["x"] + off * c, a["y"] + off * s, z + 0.6 * a["escala"]))
+            entry["chefes"] = [a["boss"]] + ([a["boss2"]] if "boss2" in a else [])
+            entry["dificeis"] = [a["hard"]] + ([a["hard2"]] if "hard2" in a else [])
+        if not slots:
+            slots.append(gd(a["x"], a["y"], z + 0.6 * a["escala"]))
+        entry["lugares"] = slots
+        arenas[a["id"]] = entry
+    rivals = {str(k): gd(x, y, float(T.H(x, y))) for k, (x, y) in rival_rings().items()}
+    bands = {band: gd(*L.place(place), float(T.H(*L.place(place)))) for band, place in L.BAND_PLACE.items()}
+    for band, place in (("eclipse", "Posto Eclipse"), ("gancho", "Porto")):
+        x, y = L.place(place)
+        bands[band] = gd(x, y, float(T.H(x, y)))
+    friends = {}
+    for table, key in ((L.CAST, "dia"), (L.CAST_NIGHT, "noite")):
+        for skin, place in table.items():
+            cx, cy = L.place(place)
+            x, y = cx + 4, cy - 14
+            friends.setdefault(key, {})[str(skin)] = gd(x, y, float(T.H(x, y)))
+    places = [{"nome": n, "pos": gd(x, y, float(T.H(x, y))), "texto": d} for n, x, y, d in L.PLACES]
+    regions = [("MAR", 0, -470), ("PRAIA DE VOLTARA", -40, -188), ("BAIXA", 60, 150), ("BAIRRO ALTO", -125, 128),
+               ("CAMPOS", -470, -20), ("FLORESTA", -470, 300), ("SERRA", -260, 520), ("ANOMALIA", 165, 560),
+               ("ZONA INDUSTRIAL", 330, 95), ("DOCAS", 470, -150), ("RIO VOLTA", -300, 0)]
+    inst = {}
+    for kind, items in scatter.items():
+        inst[kind] = [gd(x, y, z) + [round(float(rot), 3), round(float(esc), 3), int(var)] for x, y, z, rot, esc, var in items]
+    # A altura do chão numa grelha de 20 m (para a câmara do jogo não entrar na serra):
+    # linha j = norte do Blender (-600 + 20j), coluna i = leste (-600 + 20i).
+    step = 20.0
+    n = int(2 * L.HALF / step) + 1
+    gx, gy = np.meshgrid(np.linspace(-L.HALF, L.HALF, n), np.linspace(-L.HALF, L.HALF, n))
+    heights = np.round(np.maximum(T.H(gx, gy), 0.0), 1).reshape(-1).tolist()
+    data = {"meia": L.HALF, "alturas": {"n": n, "passo": step, "h": heights}, "arenas": arenas, "rivais": rivals, "bandos": bands, "amigos": friends,
+            "lugares": places, "regioes": [{"nome": n, "pos": gd(x, y, float(T.H(x, y)))} for n, x, y in regions],
+            "porto_espacial": [{"arena": aid, "pos": gd(x, y, float(T.H(x, y)))} for aid, x, y in L.SPACEPORT["rampas"]],
+            "instancias": inst}
+    (OUT / "mapa.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    V.log("JSON", len(arenas), "arenas", len(rivals), "rivais", sum(len(v) for v in inst.values()), "instâncias")
+
+
+def run(V, samples=32):
+    random.seed(1)
+    T = build_map(V, samples)
+    scatter = {k: list(v) for k, v in V.SCATTER.items()}
+    write_json(V, T, scatter)
+    build_robots(V, samples)
+    build_instances(V, samples)

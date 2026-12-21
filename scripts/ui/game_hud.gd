@@ -5707,7 +5707,9 @@ func build_bosses_menu() -> void:
 		tab.pressed.connect(func(): show_bosses_tab(hard))
 		tabs.add_child(tab)
 		bosses_tabs.append(tab)
-	city_map = preload("res://scripts/ui/voltara.gd").new()
+	# Voltara em 3D no S23 e no PC; os outros telemóveis ficam com o mapa 2D (mesma interface).
+	var map_3d = preload("res://scripts/ui/voltara_3d.gd")
+	city_map = (map_3d if map_3d.wanted() else preload("res://scripts/ui/voltara.gd")).new()
 	city_map.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stack.add_child(city_map)
 	# Stuck on a boss? The shop is one tap away: the powers bought there are what turn a
