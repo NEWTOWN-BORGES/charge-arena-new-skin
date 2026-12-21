@@ -10,9 +10,10 @@ const float BAKE_RANGE = 2.0;
 // sem ela, a relva e os telhados saturam e as fachadas ao sol queimam a branco.
 const mat3 AGX_IN = mat3(vec3(0.842479, 0.0423282, 0.0423757), vec3(0.0784336, 0.878469, 0.0784336), vec3(0.0792237, 0.0791661, 0.879143));
 const mat3 AGX_OUT = mat3(vec3(1.196879, -0.0528969, -0.0529716), vec3(-0.0980209, 1.151903, -0.0980435), vec3(-0.0990297, -0.0989612, 1.151074));
-uniform float exposure = 1.3;
-uniform float contrast = 0.15;
-uniform float soften = 0.9;
+uniform float exposure = 1.0;
+// O look "Medium High Contrast": contraste no logaritmo, em volta do cinzento médio.
+uniform float contrast = 1.2;
+uniform float soften = 1.0;
 uniform float night = 0.0;
 uniform vec3 night_tint = vec3(0.30, 0.36, 0.58);
 // Sombra das nuvens a passar (só no S23 e no PC).
@@ -32,16 +33,16 @@ vec3 agx_curve(vec3 x) {
 	return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232;
 }
 
-// Luz linear -> AgX (ecrã) -> de volta a linear, que o Godot codifica em sRGB à saída.
+// Luz linear -> AgX com o look do render, já em cores do ecrã (sRGB).
 vec3 agx(vec3 v) {
 	const float lo = -12.47393;
 	const float hi = 4.026069;
 	v = AGX_IN * max(v, vec3(1e-10));
 	v = (clamp(log2(v), lo, hi) - lo) / (hi - lo);
+	// O cinzento médio (0,18) cai em 0,606 nesta escala.
+	v = clamp((v - 0.606) * contrast + 0.606, 0.0, 1.0);
 	v = agx_curve(v);
-	v = mix(v, smoothstep(0.0, 1.0, v), contrast);
-	v = AGX_OUT * v;
-	return pow(clamp(v, 0.0, 1.0), vec3(2.2));
+	return clamp(AGX_OUT * v, 0.0, 1.0);
 }
 
 float hash(vec3 p) {
@@ -109,5 +110,12 @@ void fragment() {
 	col = mix(col, vec3(0.05, 0.06, 0.09), silhouette);
 	emit *= 1.0 - silhouette;
 	// Sem luz, o brilho soma-se à cor (unshaded não usa EMISSION).
+	// O Compatibility (o renderizador dos telemóveis) lê o ALBEDO como sRGB e passa-o ele próprio
+	// a luz linear (como na tinta dos robôs, robot_paint.gdshader): entrega-se a cor do ecrã. Em
+	// luz linear, cada cor era convertida duas vezes: relva saturada e sombras esmagadas.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	ALBEDO = agx(col + emit);
+#else
+	ALBEDO = pow(agx(col + emit), vec3(2.2));
+#endif
 }

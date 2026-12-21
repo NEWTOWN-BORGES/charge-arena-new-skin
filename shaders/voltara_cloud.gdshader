@@ -15,7 +15,8 @@ void vertex() {
 void fragment() {
 	float up = clamp(normalize(world_normal).y * 0.5 + 0.5, 0.0, 1.0);
 	vec3 col = mix(vec3(0.72, 0.77, 0.86), vec3(1.0), up);
-	col = mix(col, col * vec3(0.24, 0.27, 0.38), night);
+	// À noite ficam ao luar (azuladas), não escuras como fumo.
+	col = mix(col, col * vec3(0.46, 0.52, 0.7), night);
 	float rim = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.0);
 	ALBEDO = col;
 	ALPHA = alpha * (1.0 - 0.6 * rim);
