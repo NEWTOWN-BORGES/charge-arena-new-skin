@@ -128,10 +128,20 @@ func run() -> void:
 			var clash := 0
 			for a in map.taken.size():
 				for b in range(a + 1, map.taken.size()):
-					# Só as placas (24 de altura): as insígnias já se afastam entre si.
-					if map.taken[a].size.y == 24.0 and map.taken[b].size.y == 24.0 and map.taken[a].intersects(map.taken[b]):
+					# Só as placas e os nomes (24 e 18 de altura): as insígnias já se afastam entre si.
+					if map.taken[a].size.y in [24.0, 18.0] and map.taken[b].size.y in [24.0, 18.0] and map.taken[a].intersects(map.taken[b]):
 						clash += 1
 			check(clash == 0, "%s, zoom %.2f: nenhuma placa tapa outra (%d)" % [lens, z, clash])
+	# Uma lista abre por baixo da barra (que lhe tapava as primeiras linhas) e sem ícones por cima.
+	var band: String = map.active.keys()[0]
+	map.list_band(band)
+	for i in 3: await process_frame
+	var sheet: Rect2 = map.menu.get_global_rect()
+	var bar: Rect2 = hud.hub_bar.get_global_rect()
+	check(sheet.position.y >= bar.end.y and sheet.end.y <= map.get_global_rect().end.y and sheet.size.x > 300.0, "A lista não fica tapada pela barra")
+	check(not hud.hub_side.visible and not hud.hub_arrows[0].visible, "Com uma lista aberta, os ícones e as setas saem da frente")
+	map.close_list()
+	check(hud.hub_side.visible and hud.hub_arrows[0].visible, "Fechada a lista, os ícones e as setas voltam")
 	hud.set_hub_lens("modos")
 	# Um sítio para cada modo.
 	var modes := {}

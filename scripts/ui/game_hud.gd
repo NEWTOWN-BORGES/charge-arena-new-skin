@@ -5817,6 +5817,14 @@ func show_hub_lens() -> void:
 		city_map.set_lens(hub_lens)
 	layout_bosses()
 
+## Com uma lista aberta por cima do mapa, os ícones e as setas saem da frente.
+func cover_hub(on: bool) -> void:
+	if hub_side == null:
+		return
+	hub_side.visible = not on
+	for arrow in hub_arrows:
+		arrow.visible = not on and city_map.has_method("set_lens")
+
 ## Um seletor de duas opções numa só pílula de vidro.
 func segment_box(parent: Control, height: float) -> HBoxContainer:
 	var row = HBoxContainer.new()

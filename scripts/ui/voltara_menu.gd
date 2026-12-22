@@ -53,13 +53,14 @@ func close_list():
 	if is_instance_valid(menu):
 		menu.queue_free()
 	menu = null
+	if hud != null and hud.has_method("cover_hub"):
+		hud.cover_hub(false)
 
 func open_list(heading: String, description: String) -> VBoxContainer:
 	close_list()
 	menu = PanelContainer.new()
 	add_child(menu)
-	menu.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	menu.add_theme_stylebox_override("panel",UiKit.flat(UiKit.NIGHT,UiKit.CYAN,16))
+	menu.add_theme_stylebox_override("panel", UiKit.panel_style(Color(UiKit.PANEL, 0.97), Color(UiKit.SUN, 0.4), 22))
 	var col = VBoxContainer.new()
 	menu.add_child(col)
 	var title = hud.label(heading,22,UiKit.SUN,true)
@@ -81,7 +82,26 @@ func open_list(heading: String, description: String) -> VBoxContainer:
 	var back = hud.make_button("VOLTAR",false)
 	back.pressed.connect(close_list)
 	col.add_child(back)
+	if hud.has_method("cover_hub"):
+		hud.cover_hub(true)
+	fit_list.call_deferred(scroll, stack)
 	return stack
+
+## A lista é uma folha em baixo, como o cartão dos sítios: da altura do que tem, e nunca por
+## baixo da barra do mapa (que lhe tapava as primeiras linhas).
+func fit_list(scroll: ScrollContainer, stack: Control) -> void:
+	if not is_instance_valid(menu) or not is_instance_valid(scroll):
+		return
+	var top: float = get("safe_top") if "safe_top" in self else 0.0
+	var bottom: float = get("safe_bottom") if "safe_bottom" in self else 0.0
+	var side := maxf(12.0, (size.x - 640.0) * 0.5)
+	menu.set_anchors_preset(PRESET_BOTTOM_WIDE)
+	menu.grow_vertical = GROW_DIRECTION_BEGIN
+	menu.offset_left = side
+	menu.offset_right = -side
+	menu.offset_bottom = -(bottom + 14.0)
+	menu.offset_top = menu.offset_bottom
+	scroll.custom_minimum_size.y = maxf(120.0, minf(stack.get_combined_minimum_size().y, size.y - top - bottom - 230.0))
 
 func list_chapters(step: int = -1):
 	var chapters: Array = hud.bosses_entries.chapters[int(hard)]
