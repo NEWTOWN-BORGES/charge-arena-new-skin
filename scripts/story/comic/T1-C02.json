@@ -1,0 +1,267 @@
+{
+  "titulo": "UMA CHAMADA",
+  "lugar": "Casa do BIT · 21:15",
+  "formato": [
+    1024,
+    710
+  ],
+  "quadros": [
+    {
+      "id": "T1-C02-P01-Q01",
+      "capitulo": "UMA CHAMADA",
+      "cena": "INTRO",
+      "personagens": [],
+      "desfecho": "oficial",
+      "plano": "geral",
+      "acao": "A luz azul distingue o quarto do BIT na Praia Oeste.",
+      "emocao": "silêncio",
+      "desenho": "res://art/story/comic/T1-C02/T1-C02-P01-Q01.webp",
+      "altura": 516,
+      "imagem": [
+        -17,
+        0,
+        1057,
+        516
+      ],
+      "recorte": [
+        0,
+        0,
+        1024,
+        516
+      ],
+      "baloes": []
+    },
+    {
+      "id": "T1-C02-P01-Q02",
+      "capitulo": "UMA CHAMADA",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "de costas, da porta",
+      "acao": "O BIT fica imóvel diante do portátil. O telemóvel está à direita.",
+      "emocao": "impasse",
+      "desenho": "res://art/story/comic/T1-C02/T1-C02-P01-Q02.webp",
+      "altura": 730,
+      "imagem": [
+        -72,
+        158,
+        1167,
+        572
+      ],
+      "recorte": [
+        0,
+        158,
+        1024,
+        572
+      ],
+      "baloes": [
+        {
+          "quem": "BIT",
+          "texto": "Propinas até dia 30. Saldo a zero. Plano… nenhum.",
+          "original": "Prazo das propinas: dia trinta. Saldo: zero. Plano: nenhum.",
+          "chave": "BD_T1_C02_69",
+          "posicao": [
+            38,
+            20,
+            948,
+            118
+          ],
+          "cauda": [
+            412,
+            216
+          ],
+          "tipo": "fala",
+          "telefone": false
+        }
+      ]
+    },
+    {
+      "id": "T1-C02-P01-Q03",
+      "capitulo": "UMA CHAMADA",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "grande plano",
+      "acao": "Baixa os olhos para o ecrã.",
+      "emocao": "medo de perder o curso",
+      "desenho": "res://art/story/comic/T1-C02/T1-C02-P01-Q03.webp",
+      "altura": 884,
+      "imagem": [
+        -110,
+        272,
+        1243,
+        612
+      ],
+      "recorte": [
+        0,
+        272,
+        1024,
+        612
+      ],
+      "baloes": [
+        {
+          "quem": "BIT",
+          "texto": "Se não pagar, perco o curso. Três anos de engenharia… para nada.",
+          "original": "Se não pagar, perco o curso. Três anos de engenharia… para nada.",
+          "chave": "Se não pagar, perco o curso. Três anos de engenharia… para nada.",
+          "posicao": [
+            143,
+            52,
+            738,
+            168
+          ],
+          "cauda": [
+            441,
+            330
+          ],
+          "tipo": "fala",
+          "telefone": false
+        }
+      ]
+    },
+    {
+      "id": "T1-C02-P02-Q01",
+      "capitulo": "UMA CHAMADA",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "médio lateral",
+      "acao": "Desvia o olhar para o telemóvel e hesita.",
+      "emocao": "procura uma saída",
+      "desenho": "res://art/story/comic/T1-C02/T1-C02-P02-Q01.webp",
+      "altura": 764,
+      "imagem": [
+        -99,
+        165,
+        1222,
+        599
+      ],
+      "recorte": [
+        0,
+        165,
+        1024,
+        599
+      ],
+      "baloes": [
+        {
+          "quem": "BIT",
+          "texto": "Há uma pessoa que arranja sempre uma solução.",
+          "original": "Há uma pessoa que resolve sempre tudo. Vou ligar à BATIDA.",
+          "chave": "BD_T1_C02_71A",
+          "posicao": [
+            38,
+            20,
+            948,
+            125
+          ],
+          "cauda": [
+            328,
+            223
+          ],
+          "tipo": "fala",
+          "telefone": false
+        }
+      ]
+    },
+    {
+      "id": "T1-C02-P02-Q02",
+      "capitulo": "UMA CHAMADA",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "pormenor",
+      "acao": "O indicador aproxima-se do ecrã.",
+      "emocao": "decisão",
+      "desenho": "res://art/story/comic/T1-C02/T1-C02-P02-Q02.webp",
+      "altura": 622,
+      "imagem": [
+        0,
+        123,
+        1024,
+        500
+      ],
+      "recorte": [
+        0,
+        124,
+        1024,
+        498
+      ],
+      "baloes": [
+        {
+          "quem": "BIT",
+          "texto": "Vou ligar à BATIDA.",
+          "original": "Há uma pessoa que resolve sempre tudo. Vou ligar à BATIDA.",
+          "chave": "BD_T1_C02_71B",
+          "posicao": [
+            96,
+            20,
+            501,
+            84
+          ],
+          "cauda": [
+            52,
+            182
+          ],
+          "tipo": "fala",
+          "telefone": false
+        }
+      ]
+    },
+    {
+      "id": "T1-C02-P02-Q03",
+      "capitulo": "UMA CHAMADA",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT",
+        "BATIDA"
+      ],
+      "desfecho": "oficial",
+      "plano": "rasante à bancada",
+      "acao": "A BATIDA atende em alta-voz. O BIT inclina-se para a ouvir.",
+      "emocao": "preocupação",
+      "desenho": "res://art/story/comic/T1-C02/T1-C02-P02-Q03.webp",
+      "altura": 744,
+      "imagem": [
+        -84,
+        0,
+        1191,
+        586
+      ],
+      "recorte": [
+        0,
+        0,
+        1024,
+        586
+      ],
+      "baloes": [
+        {
+          "quem": "BATIDA",
+          "texto": "BIT? São nove da noite. Partiste alguma coisa?",
+          "original": "BIT? São nove da noite. Partiste alguma coisa?",
+          "chave": "BIT? São nove da noite. Partiste alguma coisa?",
+          "posicao": [
+            38,
+            606,
+            948,
+            118
+          ],
+          "cauda": [
+            660,
+            528
+          ],
+          "tipo": "fala",
+          "telefone": true
+        }
+      ]
+    }
+  ],
+  "saida": null
+}
