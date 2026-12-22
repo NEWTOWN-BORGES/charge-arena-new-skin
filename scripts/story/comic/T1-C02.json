@@ -555,6 +555,180 @@
           "telefone": false
         }
       ]
+    },
+    {
+      "id": "T1-C02-P05-Q01",
+      "capitulo": "UMA CHAMADA",
+      "cena": "INTRO",
+      "personagens": [
+        "BATIDA"
+      ],
+      "desfecho": "oficial",
+      "plano": "grande plano",
+      "acao": "BATIDA fixa o olhar.",
+      "emocao": "convicção",
+      "desenho": "res://art/story/comic/T1-C02/T1-C02-P05-Q01.webp",
+      "altura": 754,
+      "imagem": [
+        0,
+        102,
+        1024,
+        508
+      ],
+      "recorte": [
+        0,
+        118,
+        1024,
+        476
+      ],
+      "baloes": [
+        {
+          "quem": "BATIDA",
+          "texto": "Tens cabeça.",
+          "original": "Tens cabeça. Trabalho na enfermaria do circuito: já vi campeões a perder por pura teimosia.",
+          "chave": "BD_T1_C02_77A",
+          "posicao": [
+            318,
+            20,
+            388,
+            78
+          ],
+          "cauda": [
+            460,
+            166
+          ],
+          "tipo": "fala",
+          "telefone": true
+        },
+        {
+          "quem": "BATIDA",
+          "texto": "Trabalho na enfermaria do circuito. Já vi campeões perderem só por teimosia.",
+          "original": "Tens cabeça. Trabalho na enfermaria do circuito: já vi campeões a perder por pura teimosia.",
+          "chave": "BD_T1_C02_77B",
+          "posicao": [
+            38,
+            614,
+            948,
+            120
+          ],
+          "cauda": [
+            460,
+            546
+          ],
+          "tipo": "fala",
+          "telefone": true
+        }
+      ]
+    },
+    {
+      "id": "T1-C02-P05-Q02",
+      "capitulo": "UMA CHAMADA",
+      "cena": "INTRO",
+      "personagens": [
+        "BATIDA"
+      ],
+      "desfecho": "oficial",
+      "plano": "médio",
+      "acao": "Explica a troca de créditos por habilidades.",
+      "emocao": "confiança",
+      "desenho": "res://art/story/comic/T1-C02/T1-C02-P05-Q02.webp",
+      "altura": 770,
+      "imagem": [
+        0,
+        131,
+        1024,
+        508
+      ],
+      "recorte": [
+        0,
+        160,
+        1024,
+        450
+      ],
+      "baloes": [
+        {
+          "quem": "BATIDA",
+          "texto": "Na arena, cada tijolo que partes dá-te créditos.",
+          "original": "E cada tijolo que partes na arena vale créditos. Trocas-os por habilidades na LOJA DE PODERES e vais crescendo.",
+          "chave": "BD_T1_C02_78A",
+          "posicao": [
+            38,
+            20,
+            948,
+            120
+          ],
+          "cauda": [
+            300,
+            208
+          ],
+          "tipo": "fala",
+          "telefone": true
+        },
+        {
+          "quem": "BATIDA",
+          "texto": "Troca-os por habilidades na LOJA DE PODERES. Vais ficando mais forte.",
+          "original": "E cada tijolo que partes na arena vale créditos. Trocas-os por habilidades na LOJA DE PODERES e vais crescendo.",
+          "chave": "BD_T1_C02_78B",
+          "posicao": [
+            38,
+            630,
+            948,
+            120
+          ],
+          "cauda": [
+            300,
+            562
+          ],
+          "tipo": "fala",
+          "telefone": true
+        }
+      ]
+    },
+    {
+      "id": "T1-C02-P05-Q03",
+      "capitulo": "UMA CHAMADA",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "médio",
+      "acao": "BIT aperta as mãos junto do telefone.",
+      "emocao": "receio",
+      "desenho": "res://art/story/comic/T1-C02/T1-C02-P05-Q03.webp",
+      "altura": 606,
+      "imagem": [
+        0,
+        129,
+        1024,
+        508
+      ],
+      "recorte": [
+        0,
+        160,
+        1024,
+        446
+      ],
+      "baloes": [
+        {
+          "quem": "BIT",
+          "texto": "E se eu fizer figura de parvo à frente do estádio inteiro?",
+          "original": "E se eu fizer figura de parvo à frente do estádio inteiro?",
+          "chave": "E se eu fizer figura de parvo à frente do estádio inteiro?",
+          "posicao": [
+            38,
+            20,
+            948,
+            120
+          ],
+          "cauda": [
+            430,
+            208
+          ],
+          "tipo": "fala",
+          "telefone": false
+        }
+      ]
     }
   ],
   "saida": null
