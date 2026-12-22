@@ -8,7 +8,8 @@ sextavados e os cabos. A roupa de ninja são chapas direitas aparafusadas por ci
 fuselagem de um avião furtivo: nada nele é redondo. A cabeça é uma cunha baixa e comprida, com a cara numa faixa de
 ecrã entre a tampa do capuz e a máscara de aço, que se articula em dois atuadores; o quimono cruza-se em duas chapas, a
 esquerda por cima da direita; as mangas e as calças só cobrem por fora, e deixam ver a mecânica por dentro; os pés são
-de dedo partido, como as botas tabi. O lenço são chapas articuladas: a gola e duas pontas de quatro elos. Às costas leva
+de dedo partido, como as botas tabi. A roupa é grande demais para ele: anda solta à volta de uma armação fina, presa
+por espaçadores, e vê-se o ar entre as chapas e a máquina. O lenço são chapas articuladas: a gola e duas pontas de quatro elos. Às costas leva
 o sabre direito que lhe serve de para-raios. Os raios guarda-os para quando ataca.
 
 As ancas são só dele: dois leques de guerra (tessen), de cinco varetas de aço, que abrem no eixo e cobrem a coxa por
@@ -162,21 +163,19 @@ def panels(p, m, rings, roles, **kw):
                 plate(p, role, m, (a[i], a[j], b[j], b[i]), mid, **kw)
 
 
-def core(p, role, m, rings, inner=0.0065):
-    """O miolo escuro por baixo das chapas."""
-    bm = bmesh.new()
-    rows = []
-    for r in rings:
-        c = middle(r)
-        rows.append([bm.verts.new(q + (c - q).normalized() * min(inner, (c - q).length * 0.6)) for q in r])
-    for a, b in zip(rows, rows[1:]):
-        for i in range(8):
-            j = (i + 1) % 8
-            bm.faces.new((a[i], a[j], b[j], b[i]))
-    bm.faces.new(rows[0])
-    bm.faces.new(rows[-1])
-    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
-    p.add(role, bm, m)
+def level(rings, y, grow=0.0):
+    """A secção de umas chapas à altura `y`, afastada `grow` para fora (para as cintas assentarem por cima)."""
+    out = []
+    for i in range(8):
+        for a, b in zip(rings, rings[1:]):
+            if min(a[i].y, b[i].y) <= y <= max(a[i].y, b[i].y):
+                out.append(a[i].lerp(b[i], (y - a[i].y) / (b[i].y - a[i].y)))
+                break
+        else:
+            q = (rings[0] if abs(rings[0][i].y - y) < abs(rings[-1][i].y - y) else rings[-1])[i]
+            out.append(Vector((q.x, y, q.z)))
+    c = middle(out)
+    return [q + (q - c).normalized() * grow for q in out]
 
 
 def gem(p, role, m, pts, bevel=0.0018):
@@ -259,8 +258,9 @@ def zigzag(p, role, pts, r_, r1=None):
 # ======================================================================================
 # O tronco: a caixa do peito com o quimono de chapas, a coluna e a bacia
 # ======================================================================================
-GI = [ring(1.1500, 0.0900, 0.0960, 0.0780, 0, 0.0060, (-0.034, -0.012, 0.016, 0.004, -0.018)), ring(1.2400, 0.1260, 0.1150, 0.0880, 0, 0.0014, (-0.016, -0.004, 0.006, 0.002, -0.008)),
-      ring(1.3260, 0.1600, 0.1330, 0.0980, 0, -0.0030), ring(1.3680, 0.1360, 0.0980, 0.0880, 0, 0.0040), ring(1.3940, 0.0840, 0.0700, 0.0700, 0, 0.0100)]
+# O casaco do quimono: largo, aberto em baixo e nas cavas, pendurado no eixo dos ombros.
+GI = [ring(1.0980, 0.1660, 0.1760, 0.1480, 0, 0.0040, (-0.050, -0.014, 0.030, -0.004, -0.040)), ring(1.2050, 0.1620, 0.1660, 0.1360, 0, 0.0020, (-0.016, -0.004, 0.004, 0.0, -0.010)),
+      ring(1.3180, 0.1580, 0.1540, 0.1220, 0, 0.0, (0.0, 0.0, -0.050, 0.0, 0.0)), ring(1.3760, 0.1440, 0.1200, 0.1080, 0, 0.0040), ring(1.4040, 0.1080, 0.0920, 0.0920, 0, 0.0100)]
 IN = Vector((0, 1.2600, 0.0))
 
 
@@ -278,37 +278,47 @@ def strap(p, role, inner, outer, lift, thick=0.0060, cut=0.0016):
         plate(p, role, ID, [gi(*q) for q in (inner[k], outer[k], outer[k + 1], inner[k + 1])], IN, thick, cut, 0.0, lift)
 
 
+def ribs(p):
+    """O tórax da máquina, fino: o bloco escuro com as costelas de aço, o eixo dos ombros e o núcleo aceso."""
+    box(p, "dark", T(0, 1.2620, 0.0060), (0.1080, 0.2000, 0.0860), 0.0140)
+    for k in range(5):
+        box(p, "metal", T(0, 1.1800 + 0.0400 * k, 0.0060), (0.1360, 0.0090, 0.1040), 0.0030)
+    hexa(p, "metal", frame((0, 1.3200, 0.0080), X), 0.0200, 0.3400)
+    for s in (-1, 1):
+        cable(p, [Vector((s * 0.0500, 1.1700, 0.0400)), Vector((s * 0.0800, 1.2100, 0.0600)), Vector((s * 0.0820, 1.2700, 0.0560)), Vector((s * 0.0560, 1.3300, 0.0440))])
+        for y, z0, z1 in ((1.2300, -0.0400, -0.1160), (1.2300, 0.0500, 0.1060), (1.3500, -0.0300, -0.0840), (1.3500, 0.0400, 0.0840)):      # os espaçadores
+            hexa(p, "metal", frame((s * 0.0620, y, (z0 + z1) / 2), Z), 0.0060, abs(z1 - z0))
+        box(p, "metal", T(s * 0.1080, 1.3480, 0.0080), (0.0160, 0.0480, 0.0260), 0.0040)
+    m = facing((0, 1.3060, -0.0400), (0, 0.10, -1))                # o núcleo: um botão sextavado com o raio aceso
+    hexa(p, "metal", m @ Matrix.Rotation(math.radians(90), 4, "X"), 0.0300, 0.0220)
+    hexa(p, "dark", sub(m, 0, 0, 0.0100) @ Matrix.Rotation(math.radians(90), 4, "X"), 0.0250, 0.0050)
+    flash(p, "glow", sub(m, 0, 0, 0.0132), 0.0190, 0.0030)
+
+
 def torso(p):
-    """A caixa do peito: a armação escura, as chapas do quimono aparafusadas, a gola em V que deixa ver o núcleo e as
-    bandas cruzadas; dos lados, as grelhas do ar."""
+    """O casaco: chapas do quimono aparafusadas, com folga à volta do tórax; o V da gola fica aberto e deixa ver o
+    núcleo, e as duas bandas cruzam-se, a esquerda por cima."""
     p = Flat(Through(p, TRUNK))
-    core(p, "dark", ID, GI, 0.0090)
-    rows = [["shell"] * 8, ["shell", "shell", None, "shell", "shell", None, "shell", "shell"], ["shell"] * 8, ["rust"] * 8]
-    panels(p, ID, GI, rows, thick=0.0080)
-    # A gola: o V de malha escura com o núcleo aceso, e as duas bandas, a esquerda por cima.
+    ribs(p)
+    kw = {"thick": 0.0100, "cut": 0.0024, "gap": 0.0014}
     neck_ = ((4.0, 1.20), (3.0, 0.78), (2.0, 0.42), (1.45, 0.0))
-    for s in (1, -1):
-        for (r0, c0), (r1, c1) in zip(neck_, neck_[1:]):
-            pts = [gi(r0, 0), gi(r0, s * c0), gi(r1, s * c1)] + ([gi(r1, 0)] if c1 else [])
-            plate(p, "dark", ID, pts, IN, 0.0060, 0.0010, 0.0, 0.0020)
-    m = facing(gi(2.50, 0) + Vector((0, 0, -0.0020)), (0, 0.42, -1))              # o núcleo: um botão sextavado com o raio aceso
-    hexa(p, "metal", m @ Matrix.Rotation(math.radians(90), 4, "X"), 0.0260, 0.0180)
-    hexa(p, "dark", sub(m, 0, 0, 0.0080) @ Matrix.Rotation(math.radians(90), 4, "X"), 0.0215, 0.0050)
-    flash(p, "glow", sub(m, 0, 0, 0.0112), 0.0165, 0.0030)
+    for s in (1, -1):               # à frente, só o que fica de fora do V
+        for spots in (((0, 0), (0, 1), (1, 1), (1, 0)), ((1, 0), (1, 1), (2, 1), (2, 0.42), (1.45, 0)), ((2, 0.42), (2, 1), (3, 1), (3, 0.78)), ((3, 0.78), (3, 1), (3.524, 1)), ((3, 1), (3, 2), (4, 2), (4, 1.20), (3.524, 1)),
+                      ((2, 1), (2, 1.58), (3, 1.80), (3, 1)), ((2, 3), (2, 2.44), (3, 2.20), (3, 3))):
+            plate(p, "shell", ID, [gi(r, s * c) for r, c in spots], IN, **kw)
+    rows = [[None if i in (0, 7) else "shell" for i in range(8)], [None if i in (0, 7) else "rust" if i in (2, 5) else "shell" for i in range(8)],
+            [None if i in (0, 7, 1, 2, 5, 6) else "shell" for i in range(8)], [None if i in (0, 7, 1, 6) else "rust" for i in range(8)]]
+    panels(p, ID, GI, rows, **kw)
     rim = ((4.0, 1.75), (3.0, 1.22), (2.0, 0.84), (1.20, 0.40))
-    strap(p, "rust", neck_, rim, 0.0060)
+    strap(p, "rust", neck_, rim, 0.0070, 0.0110)
     left, left_out = [(r, -c) for r, c in neck_], [(r, -c) for r, c in rim[:3]] + [(1.00, 0.0)]
-    strap(p, "rust", left, left_out, 0.0110)
-    strap(p, "rust", [(1.45, 0.0), (0.86, 0.66), (0.02, 1.36)], [(1.00, 0.0), (0.42, 0.56), (0.02, 0.92)], 0.0110)
+    strap(p, "rust", left, left_out, 0.0130, 0.0110)
+    strap(p, "rust", [(1.45, 0.0), (0.86, 0.66), (0.02, 1.36)], [(1.00, 0.0), (0.42, 0.56), (0.02, 0.92)], 0.0130)
     for s in (-1, 1):
         M = ID if s > 0 else S
-        for k in range(4):              # a grelha, por baixo do braço
-            a, b = gi(1.12 + 0.20 * k, 2.08), gi(1.12 + 0.20 * k, 2.92)
-            box(p, "metal", M @ frame(a.lerp(b, 0.5) - X * 0.0020, b - a, (1, 0, 0)), (0.0070, (b - a).length, 0.0120), 0.0016)
-        screws(p, M, [(gi(r, c), gi(r, c) - Vector((0, gi(r, c).y, 0))) for r, c in ((1.20, 1.80), (1.84, 1.80), (0.24, 1.72), (2.20, 1.72), (2.20, 3.10), (1.20, 3.12), (1.84, 3.12), (0.24, 3.20))])
-        # O eixo do ombro.
-        hexa(p, "dark", frame((s * 0.1500, 1.3200, 0.0080), (s, 0, 0)), 0.0400, 0.0500)
-        hexa(p, "metal", frame((s * 0.1640, 1.3200, 0.0080), (s, 0, 0)), 0.0440, 0.0080)
+        screws(p, M, [(gi(r, c), gi(r, c) - Vector((0, gi(r, c).y, 0))) for r, c in ((0.24, 1.12), (0.24, 1.84), (0.86, 1.84), (1.12, 1.14), (1.80, 1.14), (0.24, 3.16), (0.86, 3.16), (1.14, 3.16), (1.84, 3.16))])
+        hexa(p, "dark", frame((s * 0.1560, 1.3200, 0.0080), (s, 0, 0)), 0.0360, 0.0400)          # o eixo do ombro, na cava
+        hexa(p, "metal", frame((s * 0.1700, 1.3200, 0.0080), (s, 0, 0)), 0.0420, 0.0080)
 
 
 def waist(p):
@@ -318,45 +328,58 @@ def waist(p):
         box(p, "dark", T(0, 1.0560 + 0.0260 * k, 0.0140), (0.0720, 0.0180, 0.0620), 0.0050)
         box(p, "metal", T(0, 1.0430 + 0.0260 * k, 0.0140), (0.0860, 0.0070, 0.0760), 0.0024)
     for s in (-1, 1):
-        ram(p, (s * 0.0560, 1.0400, -0.0360), (s * 0.0760, 1.1620, -0.0560), 0.0110)
+        ram(p, (s * 0.0560, 1.0400, -0.0360), (s * 0.0560, 1.1700, -0.0360), 0.0110)
         cable(p, [Vector((s * 0.0480, 1.0400, 0.0520)), Vector((s * 0.0720, 1.0700, 0.0680)), Vector((s * 0.0760, 1.1200, 0.0660)), Vector((s * 0.0560, 1.1600, 0.0560))])
 
 
+BELT = [ring(0.9880, 0.1200, 0.1180, 0.1060), ring(1.0280, 0.1240, 0.1220, 0.1100)]
+SAG = Matrix.Translation((0, 1.0080, 0.0)) @ Matrix.Rotation(math.radians(7.0), 4, "Z") @ Matrix.Rotation(math.radians(-4.0), 4, "X") @ Matrix.Translation((0, -1.0080, 0.0040))
+
+
 def pelvis(p):
-    """A bacia em cunha, como a do BIT, com a faixa, a fivela e as abas do quimono, presas por charneiras."""
-    p = Flat(Through(p, TRUNK))
-    gem(p, "shell", ID, both([(0.0980, 1.0360, -0.0480), (0.0980, 1.0360, 0.0620), (0.0560, 1.0360, -0.0760), (0.0560, 1.0360, 0.0820), (0.0940, 0.9900, -0.0480), (0.0940, 0.9900, 0.0600), (0.0560, 0.9900, -0.0760), (0.0560, 0.9900, 0.0800),
-                              (0.0400, 0.8960, -0.0420), (0.0400, 0.8960, 0.0560)]), 0.0030)
-    for z, n in ((-0.0790, -1), (0.0850, 1)):           # a faixa amarela, só à frente e atrás
-        box(p, "hazard", T(0, 1.0130, z - n * 0.0010), (0.1160, 0.0260, 0.0080), 0.0020)
-    gem(p, "metal", facing((0, 1.0130, -0.0830), (0, 0, -1)), [(-0.030, 0, 0), (0.030, 0, 0), (-0.018, 0.022, 0), (0.018, 0.022, 0), (-0.018, -0.022, 0), (0.018, -0.022, 0), (-0.022, 0, 0.010), (0.022, 0, 0.010), (-0.014, 0.016, 0.010), (0.014, 0.016, 0.010), (-0.014, -0.016, 0.010), (0.014, -0.016, 0.010)], 0.0014)
-    flash(p, "hazard", facing((0, 1.0130, -0.0936), (0, 0, -1)), 0.0140, 0.0024)
-    ins = Vector((0, 0.9000, 0.0))
-    for s, lift in ((1, 0.0), (-1, 0.0090)):              # as abas: a esquerda por cima
-        plate(p, "rust", ID, [(s * 0.0600, 0.9880, -0.0800), (-s * 0.0060, 0.9880, -0.0860), (-s * 0.0100, 0.8060, -0.1100), (s * 0.0160, 0.7720, -0.1140), (s * 0.0540, 0.8380, -0.0960)], ins, 0.0070, 0.0020, 0.0, lift)
-        hexa(p, "metal", frame((s * 0.0320, 0.9880, -0.0840 - lift), X), 0.0060, 0.0400)
-    plate(p, "rust", ID, [(-0.0560, 0.9860, 0.0860), (0.0560, 0.9860, 0.0860), (0.0520, 0.8460, 0.1060), (0.0, 0.7800, 0.1200), (-0.0520, 0.8460, 0.1060)], ins, 0.0070, 0.0020, 0.0, 0.0)
-    hexa(p, "metal", frame((0, 0.9880, 0.0860), X), 0.0060, 0.0800)
-    for s in (-1, 1):           # o garfo que segura o eixo da anca
+    """A bacia da máquina, estreita, e o cinto, largo demais, descaído para um lado, com a fivela e as abas."""
+    raw = Through(p, TRUNK)
+    p = Flat(raw)
+    gem(p, "dark", ID, both([(0.0760, 1.0340, -0.0400), (0.0760, 1.0340, 0.0540), (0.0500, 1.0340, -0.0600), (0.0500, 1.0340, 0.0700), (0.0720, 0.9800, -0.0400), (0.0720, 0.9800, 0.0500), (0.0480, 0.9800, -0.0600), (0.0480, 0.9800, 0.0660),
+                             (0.0380, 0.8900, -0.0380), (0.0380, 0.8900, 0.0500)]), 0.0030)
+    for s in (-1, 1):           # as costuras de aço e o garfo que segura o eixo da anca
         M = ID if s > 0 else S
+        box(p, "metal", T(s * 0.0300, 0.9500, -0.0560) @ Matrix.Rotation(math.radians(s * -10), 4, "Z"), (0.0080, 0.1200, 0.0100), 0.0020)
         gem(p, "dark", M, [(0.030, 0.930, -0.022), (0.030, 0.930, 0.046), (0.030, 0.840, -0.012), (0.030, 0.840, 0.036), (0.066, 0.898, -0.016), (0.066, 0.898, 0.040), (0.066, 0.842, -0.010), (0.066, 0.842, 0.034)])
         hexa(p, "metal", frame((s * 0.0700, 0.8680, 0.0000), X), 0.0300, 0.0100)
+        for z in (-0.0600, 0.0600):         # onde o cinto se pendura
+            box(p, "metal", T(s * 0.0800, 1.0120, z * 0.9), (0.0500, 0.0100, 0.0140), 0.0024)
+    p = Flat(Through(raw, SAG))
+    panels(p, ID, BELT, [["hazard" if i in (0, 3, 4, 7) else "rust" for i in range(8)]], thick=0.0090, cut=0.0022)
+    q = middle([BELT[0][0], BELT[1][0]])
+    m = facing(q + Vector((0, 0, -0.0010)), (0, 0, -1))
+    gem(p, "metal", m, [(-0.036, 0, 0), (0.036, 0, 0), (-0.022, 0.028, 0), (0.022, 0.028, 0), (-0.022, -0.028, 0), (0.022, -0.028, 0), (-0.028, 0, 0.012), (0.028, 0, 0.012), (-0.017, 0.021, 0.012), (0.017, 0.021, 0.012), (-0.017, -0.021, 0.012), (0.017, -0.021, 0.012)], 0.0016)
+    flash(p, "hazard", sub(m, 0, 0, 0.0126), 0.0170, 0.0028)
+    ins = Vector((0, 0.9000, 0.0))
+    for s, lift in ((1, 0.0), (-1, 0.0100)):              # as abas da frente: a esquerda por cima
+        plate(p, "shell", ID, [(s * 0.0860, 0.9860, -0.0900), (-s * 0.0060, 0.9860, -0.1240), (-s * 0.0120, 0.8020, -0.1560), (s * 0.0220, 0.7560, -0.1580), (s * 0.0920, 0.8360, -0.1220)], ins, 0.0090, 0.0024, 0.0, lift)
+        hexa(p, "metal", frame((s * 0.0420, 0.9860, -0.1130 - lift), (0.92, 0, 0.38 * s)), 0.0064, 0.0500)
+    for s, lift in ((1, 0.0), (-1, 0.0100)):              # e as de trás
+        plate(p, "shell", ID, [(s * 0.0860, 0.9860, 0.0820), (-s * 0.0060, 0.9860, 0.1120), (-s * 0.0120, 0.8060, 0.1480), (s * 0.0220, 0.7600, 0.1520), (s * 0.0920, 0.8420, 0.1160)], ins, 0.0090, 0.0024, 0.0, lift)
+        hexa(p, "metal", frame((s * 0.0420, 0.9860, 0.1010 + lift), (0.92, 0, -0.38 * s)), 0.0064, 0.0500)
 
 
 # ======================================================================================
 # As costas: a caixa da bateria e o sabre de través
 # ======================================================================================
-SABRE_A, SABRE_B = Vector((-0.1500, 1.0300, 0.1760)), Vector((0.1420, 1.4560, 0.1640))       # a ponta da bainha e a guarda
+SABRE_A, SABRE_B = Vector((-0.1560, 1.0300, 0.2060)), Vector((0.1420, 1.4700, 0.1940))       # a ponta da bainha e a guarda
 
 
 def back(p):
     """A bateria, com as aletas do ar, e o sabre direito, na bainha de secção quadrada, preso por dois braços; o punho
     sai por cima do ombro direito. É o para-raios dele."""
     p = Flat(Through(p, TRUNK))
+    p = Flat(Through(p.p, T(0, 0, 0.0300)))
     gem(p, "rust", ID, both([(0.0700, 1.3400, 0.0800), (0.0840, 1.2000, 0.0800), (0.0560, 1.3300, 0.1260), (0.0680, 1.2100, 0.1300), (0.0500, 1.1500, 0.0800), (0.0420, 1.1640, 0.1160)]), 0.0030)
     for k in range(5):
         for s in (-1, 1):
             box(p, "dark", T(s * 0.0340, 1.2040 + 0.0240 * k, 0.1290) @ Matrix.Rotation(math.radians(s * 14), 4, "Z"), (0.0400, 0.0080, 0.0100), 0.0014)
+    p = Flat(p.p.p)
     d = SABRE_B - SABRE_A
     ln = d.length
     m = frame(SABRE_A, d, (0, 0, 1))
@@ -391,11 +414,11 @@ def neck(p):
         cable(p, [Vector((s * 0.0320, 1.3960, 0.0500)), Vector((s * 0.0440, 1.4300, 0.0600)), Vector((s * 0.0400, 1.4700, 0.0560)), Vector((s * 0.0300, 1.5000, 0.0480))])
 
 
-COLLAR = (((0.0260, 1.3940, -0.0860), (0.0820, 1.3960, -0.0340), (0.1020, 1.4460, -0.0420), (0.0440, 1.4360, -0.1080)), ((0.0820, 1.3960, -0.0340), (0.0840, 1.3960, 0.0420), (0.1040, 1.4540, 0.0500), (0.1020, 1.4460, -0.0420)),
-          ((0.0840, 1.3960, 0.0420), (0.0, 1.3960, 0.0840), (0.0, 1.4600, 0.1080), (0.1040, 1.4540, 0.0500)))
+COLLAR = (((0.0400, 1.3920, -0.1060), (0.1060, 1.3960, -0.0400), (0.1360, 1.4540, -0.0520), (0.0680, 1.4380, -0.1360)), ((0.1060, 1.3960, -0.0400), (0.1080, 1.3960, 0.0520), (0.1380, 1.4640, 0.0640), (0.1360, 1.4540, -0.0520)),
+          ((0.1080, 1.3960, 0.0520), (0.0, 1.3960, 0.1060), (0.0, 1.4720, 0.1400), (0.1380, 1.4640, 0.0640)))
 TAILS = (        # o caminho de cada ponta do lenço: direito para trás, com um vinco em cada charneira
-    ((-0.0600, 1.4300, 0.0860), (-0.0760, 1.4240, 0.1760), (-0.0980, 1.3860, 0.2600), (-0.1120, 1.3720, 0.3480), (-0.1440, 1.3180, 0.4500)),
-    ((-0.0200, 1.4200, 0.0980), (-0.0260, 1.3960, 0.1760), (-0.0420, 1.3420, 0.2440), (-0.0480, 1.3160, 0.3200), (-0.0700, 1.2440, 0.4000)),
+    ((-0.0760, 1.4380, 0.1120), (-0.0940, 1.4300, 0.2100), (-0.1200, 1.3880, 0.3000), (-0.1360, 1.3720, 0.3960), (-0.1720, 1.3120, 0.5080)),
+    ((-0.0240, 1.4300, 0.1280), (-0.0320, 1.4020, 0.2140), (-0.0500, 1.3440, 0.2880), (-0.0580, 1.3160, 0.3720), (-0.0840, 1.2380, 0.4600)),
 )
 
 
@@ -405,7 +428,7 @@ def scarf(p):
     for M in (ID, S):
         for k, quad in enumerate(COLLAR):
             plate(p, "hazard", M, quad, (0, 1.4200, 0.0), 0.0070, 0.0020, 0.0014)
-        screws(p, M, [((0.0930, 1.4240, 0.0040), (1, 0, 0))], 0.0050)
+        screws(p, M, [((0.1220, 1.4280, 0.0060), (1, 0.4, 0))], 0.0050)
     for spots in TAILS:
         pts = [Vector(q) for q in spots]
         for k, (a, b) in enumerate(zip(pts, pts[1:])):
@@ -413,7 +436,7 @@ def scarf(p):
             d = (b - a).normalized()
             n = (X.cross(d) + X * -0.55).normalized()
             m = frame(a.lerp(b, 0.5), d, n)
-            h, w = (b - a).length / 2 - 0.0026, 0.0360 - 0.0010 * k
+            h, w = (b - a).length / 2 - 0.0026, 0.0450 - 0.0014 * k
             poly = [(-w, -h), (w, -h), (w * 0.30, h * 1.10), (-w * 0.50, h * 0.40)] if last else [(-w, -h), (w, -h), (w, h), (-w, h)]
             bn.prism(p, "hazard", m, poly, 0.0064, 0.0018)
             if k:
@@ -478,8 +501,8 @@ def preview_face(p):
 
 # A fita da testa e o capuz, vistos de cima (x, z), da frente para trás, do lado direito.
 BROW = ((0.0, -0.1390), (0.0750, -0.1250), (0.1160, -0.0780), (0.1240, 0.0160), (0.1040, 0.1080), (0.0, 0.1560))
-COWL = [(0, 1.6480, -0.1320), (0.0720, 1.6480, -0.1190), (0.1120, 1.6480, -0.0740), (0.1200, 1.6480, 0.0160), (0.1020, 1.6460, 0.1060), (0, 1.6380, 0.1940),
-        (0, 1.7000, -0.0480), (0.0560, 1.6880, -0.0340), (0.0600, 1.6900, 0.0600), (0, 1.7040, 0.0820)]
+COWL = [(0, 1.6520, -0.1360), (0.0780, 1.6520, -0.1220), (0.1300, 1.6480, -0.0720), (0.1420, 1.6420, 0.0220), (0.1200, 1.6380, 0.1240), (0, 1.6240, 0.2280),
+        (0, 1.7120, -0.0480), (0.0640, 1.6980, -0.0340), (0.0700, 1.7000, 0.0640), (0, 1.7180, 0.0960)]
 
 
 def head(p, face_role="face"):
@@ -506,14 +529,16 @@ def head(p, face_role="face"):
             plate(p, "metal" if k == 0 else "rust", M, quad, MID, 0.0090, 0.0020, 0.0 if k == 0 else 0.0008, 0.0050 if k == 0 else 0.0)
         screws(p, M, [((0.0660, 1.6370, -0.1290), (0.18, 0.1, -1)), ((0.0660, 1.6190, -0.1320), (0.18, 0.1, -1))], 0.0036)
         # As abas do capuz: uma de cada lado, que desce até à máscara, e a da nuca, com as grelhas do ar.
-        plate(p, "shell", M, [(0.1270, 1.6080, -0.0260), (0.1240, 1.6080, 0.0560), (0.1040, 1.4960, 0.0500), (0.1120, 1.5060, -0.0220)], MID, 0.0080, 0.0022, 0.0, 0.0030)
-        plate(p, "rust", M, [(0.1160, 1.6080, 0.0740), (0.0040, 1.6080, 0.1520), (0.0040, 1.4900, 0.1140), (0.0860, 1.4920, 0.0680)], MID, 0.0080, 0.0022, 0.0, 0.0030)
+        plate(p, "shell", M, [(0.1400, 1.6420, -0.0200), (0.1380, 1.6400, 0.0700), (0.1500, 1.4900, 0.0640), (0.1520, 1.5040, -0.0240)], MID, 0.0090, 0.0024, 0.0, 0.0)
+        plate(p, "shell", M, [(0.1300, 1.6360, 0.0900), (0.0040, 1.6260, 0.1900), (0.0040, 1.4820, 0.1900), (0.1240, 1.4860, 0.1000)], MID, 0.0090, 0.0024, 0.0, 0.0)
+        for z in (0.0100, 0.0500):          # os espaçadores que afastam as abas da caixa
+            hexa(p, "metal", M @ frame((0.1220, 1.6220, z), X), 0.0050, 0.0400)
         for k in range(3):
-            q = Vector((0.0500, 1.5300 + 0.0230 * k, 0.1060 + 0.0074 * k))
+            q = Vector((0.0600, 1.5300 + 0.0260 * k, 0.1530))
             box(p, "dark", M @ frame(q, (0.82, 0, -0.56), (0.50, 0.1, 0.86)), (0.0070, 0.0420, 0.0060), 0.0012)
         # O eixo da máscara, sextavado, e o atuador que a segura.
-        hexa(p, "metal", M @ frame((0.1240, 1.5640, 0.0060), X), 0.0190, 0.0160)
-        hexa(p, "hazard", M @ frame((0.1330, 1.5640, 0.0060), X), 0.0090, 0.0060)
+        hexa(p, "metal", M @ frame((0.1380, 1.5640, 0.0060), X), 0.0190, 0.0420)
+        hexa(p, "hazard", M @ frame((0.1610, 1.5640, 0.0060), X), 0.0090, 0.0060)
         ram(p, M @ Vector((0.1280, 1.5560, -0.0060)), M @ Vector((0.1100, 1.5300, -0.0720)), 0.0066)
         # A máscara.
         plate(p, "trim", M, [(0, 1.5430, -0.1460), (0.0760, 1.5430, -0.1300), (0.0560, 1.4940, -0.1040), (0, 1.4880, -0.1240)], MID, 0.0140, 0.0030, 0.0, 0.0)
@@ -536,7 +561,8 @@ def head(p, face_role="face"):
 def shoulder(p, side):
     """A ombreira: duas cunhas de chapa sobre o eixo, a de cima com a aresta de fora a varrer para trás."""
     p = Flat(p)
-    M = (ID if side > 0 else S) @ T(*SHOULDER) @ Matrix.Scale(WIDE, 4) @ T(-0.1960, -1.3220, -0.0120)
+    hexa(p, "metal", frame(Vector((SHOULDER.x * side, SHOULDER.y + 0.0560, SHOULDER.z)), Y), 0.0120, 0.0700)      # o pé que a levanta do eixo
+    M = (ID if side > 0 else S) @ T(SHOULDER.x + 0.0120, SHOULDER.y + 0.0100, SHOULDER.z) @ Matrix.Scale(1.52, 4) @ T(-0.1960, -1.3220, -0.0120)
     gem(p, "shell", M, [(0.1620, 1.3660, -0.0540), (0.1600, 1.3720, 0.0640), (0.2060, 1.3860, -0.0340), (0.2080, 1.3840, 0.0700), (0.2500, 1.3480, -0.0560), (0.2820, 1.3480, 0.1040), (0.2480, 1.3200, -0.0560), (0.2720, 1.3160, 0.0880),
                         (0.1640, 1.3460, -0.0540), (0.1620, 1.3460, 0.0640)], 0.0030)
     plate(p, "rust", M, [(0.2520, 1.3260, -0.0480), (0.2780, 1.3240, 0.0900), (0.2860, 1.2580, 0.0820), (0.2640, 1.2460, -0.0200), (0.2600, 1.2680, -0.0420)], (0.15, 1.30, 0.0), 0.0080, 0.0024, 0.0, 0.0)
@@ -545,7 +571,7 @@ def shoulder(p, side):
     screws(p, M, [((0.2280, 1.3680, -0.0380), (0.5, 0.8, -0.2)), ((0.2440, 1.3680, 0.0660), (0.5, 0.8, 0.1)), ((0.1840, 1.3780, 0.0560), (-0.2, 1, 0))])
 
 
-SLEEVE = [ring(-0.0500, 0.0400, 0.0460, 0.0460), ring(-0.1200, 0.0470, 0.0520, 0.0540), ring(-0.1900, 0.0540, 0.0580, 0.0680, 0, 0, (0.020, 0.014, 0.0, -0.012, -0.030))]
+SLEEVE = [ring(-0.0420, 0.0580, 0.0660, 0.0640, 0.0080), ring(-0.1200, 0.0800, 0.0880, 0.0880, 0.0180), ring(-0.2020, 0.1000, 0.1080, 0.1180, 0.0280, 0, (0.026, 0.016, 0.0, -0.018, -0.050))]
 
 
 def upper_arm(p, side):
@@ -559,10 +585,11 @@ def upper_arm(p, side):
         hexa(p, "metal", sub(F, -0.0040, -ln / 2 - 0.004, w), 0.0084, ln - 0.080)
     ram(p, at(F, 0.0120, -0.0460, 0), at(F, 0.0120, -ln + 0.0440, 0), 0.0116)
     box(p, "dark", sub(F, 0, -ln + 0.0360, 0), (0.0480, 0.0300, 0.0640), 0.0060)
-    panels(p, F, SLEEVE, [["shell" if i in (1, 2) else "rust" if i in (0, 3) else None for i in range(8)]] * 2, thick=0.0070)
-    screws(p, F, [((0.0380, -0.0640, -0.0110), (1, 0, -0.45)), ((0.0360, -0.0640, 0.0200), (1, 0, 0.6))])
-    for v in (-0.0700, -0.1500):
-        box(p, "dark", sub(F, 0.0300, v, 0), (0.0260, 0.0140, 0.0240), 0.0030)
+    panels(p, F, SLEEVE, [["shell" if i in (0, 1, 2, 3) else "rust" if i in (4, 7) else None for i in range(8)]] * 2, thick=0.0090, cut=0.0022)
+    screws(p, F, [((0.0610, -0.0600, -0.0110), (1, 0, -0.45)), ((0.0590, -0.0600, 0.0260), (1, 0, 0.6)), ((0.1120, -0.1780, -0.0160), (1, 0, -0.45))])
+    for v, u in ((-0.0700, 0.0640), (-0.1500, 0.0940)):          # os espaçadores: a manga anda solta
+        hexa(p, "metal", sub(F, u / 2 + 0.0060, v, 0, rot=(0, 0, 90)), 0.0056, u - 0.0060)
+        hexa(p, "metal", sub(F, 0.0060, v, -u * 0.56, rot=(90, 0, 0)), 0.0050, u * 0.80)
 
 
 def elbow(p, F):
@@ -573,7 +600,7 @@ def elbow(p, F):
         hexa(p, "dark", frame(at(F, s * 0.0360, 0, 0), F.to_3x3() @ (X * s)), 0.0110, 0.0060)
 
 
-KOTE = [ring(-0.0440, 0.0400, 0.0430, 0.0430, 0, 0, (0, 0, 0.030, 0, 0)), ring(-0.1200, 0.0460, 0.0490, 0.0480, 0, 0, (0, 0, 0.010, 0, 0)), ring(-0.2040, 0.0370, 0.0400, 0.0400, 0, 0, (0.006, 0.0, -0.010, 0, 0.006))]
+KOTE = [ring(-0.0420, 0.0580, 0.0640, 0.0620, 0.0060, 0, (0, 0, 0.034, 0, 0)), ring(-0.1200, 0.0660, 0.0720, 0.0700, 0.0090, 0, (0, 0, 0.010, 0, 0)), ring(-0.2060, 0.0540, 0.0600, 0.0580, 0.0070, 0, (0.008, 0.0, -0.014, 0, 0.008))]
 
 
 def left_forearm(p, F):
@@ -585,12 +612,13 @@ def left_forearm(p, F):
         hexa(p, "metal", sub(F, -0.0100, -0.1220, w), 0.0080, 0.1700)
     ram(p, at(F, 0.0100, -0.0440, 0), at(F, 0.0100, -0.2020, 0), 0.0120)
     cable(p, on(F, (-0.0260, -0.0340, 0.0060), (-0.0340, -0.0800, 0.0120), (-0.0320, -0.1500, 0.0080), (-0.0240, -0.2080, 0.0040)))
-    panels(p, F, KOTE, [["shell" if i in (1, 2) else "rust" if i in (0, 3) else None for i in range(8)]] * 2, thick=0.0070)
+    panels(p, F, KOTE, [["shell" if i in (1, 2) else "rust" if i in (0, 3, 7) else None for i in range(8)]] * 2, thick=0.0090, cut=0.0022)
     for v in (-0.0780, -0.1680):
-        box(p, "dark", sub(F, 0.0280, v, 0), (0.0220, 0.0120, 0.0260), 0.0030)
-    screws(p, F, [((0.0420, -0.0980, -0.0120), (1, 0, -0.45)), ((0.0390, -0.1840, -0.0100), (1, 0, -0.45))])
+        hexa(p, "metal", sub(F, 0.0400, v, 0, rot=(0, 0, 90)), 0.0056, 0.0500)
+        hexa(p, "metal", sub(F, 0.0040, v, -0.0380, rot=(90, 0, 0)), 0.0050, 0.0440)
+    screws(p, F, [((0.0690, -0.0980, -0.0120), (1, 0, -0.45)), ((0.0600, -0.1840, -0.0100), (1, 0, -0.45))])
     # A lâmina do punho, ao longo da aresta de fora.
-    gem(p, "metal", F, [(0.0420, -0.2060, -0.0040), (0.0420, -0.2060, 0.0080), (0.0600, -0.1300, 0.0000), (0.0600, -0.1300, 0.0080), (0.0420, -0.0400, 0.0000), (0.0420, -0.0400, 0.0080), (0.0540, 0.0360, 0.0120)], 0.0016)
+    gem(p, "metal", F, [(0.0620, -0.2060, -0.0040), (0.0620, -0.2060, 0.0080), (0.0860, -0.1300, 0.0000), (0.0860, -0.1300, 0.0080), (0.0660, -0.0400, 0.0000), (0.0660, -0.0400, 0.0080), (0.0780, 0.0360, 0.0120)], 0.0016)
 
 
 def on(F, *points):
@@ -604,7 +632,7 @@ def on(F, *points):
 LN = (ELBOW - WRIST).length
 BOW = 1.26                          # a escala da besta e das guardas
 PIVOT_V = -LN + 0.0440 * BOW        # o eixo da lâmina do meio
-GAP = 0.0330                        # meia folga entre as guardas (à escala da besta)
+GAP = 0.0420                        # meia folga entre as guardas (à escala da besta)
 LIMB_AT = Vector((0.0150, 0.1240, 0.0230))      # a charneira de um braço da besta (u, ao longo, para cima)
 LIMB, TIP = 0.1120, 0.1020
 LIMB_OPEN, TIP_OPEN = 66.0, 206.0
@@ -807,17 +835,19 @@ def arm_motion(t, side=1, pose="solta", fire=0.0):
 # Pernas
 # ======================================================================================
 def fan(p, F):
-    """A anca: o leque de guerra, cinco varetas largas a abrir do eixo, por fora da coxa."""
+    """A anca: o leque de guerra, cinco varetas largas a abrir do eixo, por fora das calças, inclinado para as deixar cair."""
+    lean = F @ T(0.0660, 0, 0) @ Matrix.Rotation(math.radians(19), 4, "Z")
     for k in range(5):
-        m = F @ T(0.0600 + 0.0034 * (2 - abs(k - 2)), 0, 0) @ Matrix.Rotation(math.radians(-24 * (k - 2)), 4, "X") @ Matrix.Rotation(math.radians(90), 4, "Y")
-        bn.prism(p, "shell" if k % 2 == 0 else "metal", m, [(-0.0090, 0.0120), (0.0090, 0.0120), (0.0300, -0.1160), (0.0060, -0.1500), (-0.0300, -0.1160)], 0.0052, 0.0018)
-    ax = frame(at(F, 0.0700, 0, 0), F.to_3x3() @ X) @ Matrix.Scale(WIDE, 4)
-    hexa(p, "dark", ax, 0.0270, 0.0100)
-    hexa(p, "metal", sub(ax, 0, 0.0060, 0), 0.0210, 0.0080)
-    hexa(p, "hazard", sub(ax, 0, 0.0110, 0), 0.0100, 0.0050)
+        m = lean @ T(0.0034 * (2 - abs(k - 2)), 0, 0) @ Matrix.Rotation(math.radians(-24 * (k - 2)), 4, "X") @ Matrix.Rotation(math.radians(90), 4, "Y")
+        bn.prism(p, "rust", m, [(-0.0100, 0.0120), (0.0100, 0.0120), (0.0340, -0.1300), (0.0070, -0.1700), (-0.0340, -0.1300)], 0.0056, 0.0018)
+        bn.prism(p, "metal", m @ T(0.0010, 0, 0.0030), [(-0.0036, 0.0060), (0.0036, 0.0060), (0.0060, -0.1300), (0.0010, -0.1420), (-0.0060, -0.1300)], 0.0040, 0.0010)
+    ax = frame(at(F, 0.0720, 0, 0), F.to_3x3() @ X) @ Matrix.Scale(WIDE, 4)
+    hexa(p, "dark", ax, 0.0290, 0.0120)
+    hexa(p, "metal", sub(ax, 0, 0.0070, 0), 0.0220, 0.0080)
+    hexa(p, "hazard", sub(ax, 0, 0.0120, 0), 0.0100, 0.0050)
 
 
-HAKAMA = [ring(-0.0600, 0.0480, 0.0560, 0.0500, 0, 0, (0.018, 0.0, 0, 0, 0)), ring(-0.1900, 0.0580, 0.0700, 0.0600), ring(-0.3180, 0.0660, 0.0780, 0.0700, 0, 0, (-0.024, -0.006, 0.010, 0.0, -0.020))]
+HAKAMA = [ring(-0.0560, 0.0640, 0.0760, 0.0660, 0.0040, 0, (0.020, 0.0, 0, 0, 0)), ring(-0.1900, 0.0860, 0.1060, 0.0900, 0.0120), ring(-0.3380, 0.1020, 0.1260, 0.1080, 0.0180, 0, (-0.026, -0.006, 0.014, -0.004, -0.030))]
 
 
 def thigh(p, side):
@@ -832,18 +862,19 @@ def thigh(p, side):
         box(p, "metal", sub(F, u, -0.2000, 0.0), (0.0060, 0.2200, 0.0160), 0.0014)
     ram(p, at(F, 0, -0.0600, 0.0420), at(F, 0, -0.3300, 0.0400), 0.0136)
     cable(p, on(F, (-0.0280, -0.0600, 0.0200), (-0.0400, -0.1200, 0.0260), (-0.0380, -0.2400, 0.0220), (-0.0260, -0.3200, 0.0160)))
-    rows = [["rust" if i in (0, 7) else "shell" if i == 1 else "rust" if i == 2 else None for i in range(8)]] * 2
-    panels(p, F, HAKAMA, rows, thick=0.0080)
-    for v in (-0.1100, -0.2600):                    # os suportes das chapas
-        box(p, "dark", sub(F, 0, v, -0.0380), (0.0220, 0.0160, 0.0360), 0.0030)
-        box(p, "dark", sub(F, 0.0360, v, 0.0), (0.0300, 0.0160, 0.0220), 0.0030)
+    rows = [["shell" if i in (0, 7, 1) else "rust" if i in (2, 6, 3) else None for i in range(8)]] * 2
+    panels(p, F, HAKAMA, rows, thick=0.0100, cut=0.0024)
+    for v, r_ in ((-0.1200, 0.0800), (-0.2700, 0.1020)):          # os espaçadores: as calças andam soltas
+        hexa(p, "metal", sub(F, 0, v, -0.0200 - r_ * 0.42, rot=(90, 0, 0)), 0.0070, r_ * 0.90)
+        hexa(p, "metal", sub(F, 0.0140 + r_ * 0.40, v, 0.0, rot=(0, 0, 90)), 0.0070, r_ * 0.90)
+        hexa(p, "metal", sub(F, -0.0140 - r_ * 0.26, v, 0.0, rot=(0, 0, 90)), 0.0060, r_ * 0.60)
     a, b = HAKAMA[0], HAKAMA[2]
     screws(p, F, [(a[1].lerp(b[1], t) + (a[2] - a[1]) * 0.12, (0.75, 0, -0.65)) for t in (0.08, 0.90)] + [(a[1].lerp(b[1], t) + (a[2] - a[1]) * 0.86, (0.95, 0, -0.3)) for t in (0.08, 0.90)])
     for u in (-0.0320, 0.0320):                     # o garfo do joelho
         box(p, "dark", sub(F, u, -ln + 0.0240, 0), (0.0120, 0.0880, 0.0540), 0.0040)
 
 
-KYAHAN = [ring(-0.0600, 0.0420, 0.0520, 0.0460, 0, 0, (0.026, 0.0, -0.010, 0, 0)), ring(-0.1500, 0.0440, 0.0540, 0.0480), ring(-0.2920, 0.0300, 0.0380, 0.0340, 0, 0, (-0.030, -0.008, 0.012, 0, 0))]
+KYAHAN = [ring(-0.0560, 0.0800, 0.1020, 0.0840, 0, 0, (0.052, 0.010, -0.012, 0, 0)), ring(-0.1500, 0.0740, 0.0960, 0.0780), ring(-0.3020, 0.0500, 0.0660, 0.0540, 0, 0, (-0.034, -0.010, 0.016, 0, 0))]
 
 
 def shin(p, side):
@@ -867,13 +898,17 @@ def shin(p, side):
     for u in (-0.0220, 0.0220):
         box(p, "metal", sub(F, u, -0.1700, 0.0), (0.0060, 0.1900, 0.0140), 0.0014)
     cable(p, on(F, (-0.0220, -0.0600, 0.0220), (-0.0340, -0.1100, 0.0280), (-0.0320, -0.2000, 0.0240), (-0.0180, -0.2800, 0.0180)), 0.0044)
-    rows = [["shell" if i in (0, 7) else "rust" if i in (1, 6) else None for i in range(8)]] * 2
-    panels(p, F, KYAHAN, rows, thick=0.0080)
+    rows = [["shell" if i in (0, 7) else "rust" if i in (1, 6, 2, 5) else None for i in range(8)]] * 2
+    panels(p, F, KYAHAN, rows, thick=0.0100, cut=0.0024)
+    for v, r_ in ((-0.1100, 0.0780), (-0.2500, 0.0580)):          # os espaçadores
+        hexa(p, "metal", sub(F, 0, v, -0.0200 - r_ * 0.40, rot=(90, 0, 0)), 0.0060, r_ * 0.90)
+        for s in (-1, 1):
+            hexa(p, "metal", sub(F, s * (0.0140 + r_ * 0.36), v, 0.0, rot=(0, 0, 90)), 0.0056, r_ * 0.76)
     for v in (-0.0920, -0.2160):                    # as duas cintas que atam a caneleira
-        a = lerp(0.0430, 0.0350, (v + 0.0600) / -0.2320)
-        rings = [ring(v - 0.0060, a, a * 1.24, a * 1.10), ring(v + 0.0060, a, a * 1.24, a * 1.10)]
-        panels(p, F, rings, ("dark",), thick=0.0050, cut=0.0012, gap=0.0, lift=0.0024)
-        box(p, "hazard", sub(F, a + 0.0010, v, 0.0), (0.0070, 0.0140, 0.0160), 0.0016)
+        rings = [level(KYAHAN, v - 0.0070, 0.0040), level(KYAHAN, v + 0.0070, 0.0040)]
+        panels(p, F, rings, ("dark",), thick=0.0050, cut=0.0012, gap=0.0)
+        q = middle([rings[0][2], rings[1][2]])
+        box(p, "hazard", sub(F, q.x + 0.0010, v, q.z), (0.0080, 0.0160, 0.0200), 0.0016)
     # O tornozelo, como no BIT: a coluna de aço entre dois atuadores.
     box(p, "metal", sub(A, 0, 0.0640, 0), (0.0260, 0.1200, 0.0260), 0.0040)
     for v in (0.0440, 0.0760):
