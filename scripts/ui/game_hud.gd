@@ -21,7 +21,6 @@ func power_button_radius(index: int) -> float:
 const POWER_GAP = 100.0
 const POWER_RISE = 176.0
 const Powers = preload("res://scripts/gameplay/powers.gd")
-signal test_arena_requested
 signal powers_opened
 signal pvp_ai_requested
 # Online PvP: "" quick match, Online.NEW_ROOM a room for a friend, or a room code.
@@ -1958,8 +1957,6 @@ func play_chosen_mode() -> void:
 	match lobby.mode_id:
 		"castle_siege":
 			get_tree().change_scene_to_file("res://scenes/castle_siege/castle_siege.tscn")
-		"matamata":
-			get_tree().change_scene_to_file("res://scenes/brawl/brawl.tscn")
 		"quick":
 			open_map_picker()
 		"bosses":
@@ -1970,10 +1967,8 @@ func play_chosen_mode() -> void:
 			open_ranked()
 		"pvp":
 			open_pvp()
-		"test":
-			test_arena_requested.emit()
 		_:
-			level_selected.emit(menu_level)
+			open_world()
 
 func build_map_picker() -> void:
 	# Before quick play: the five worlds as tiles along the bottom, the chosen one flying
@@ -3616,13 +3611,8 @@ func sync_menu_level(index: int) -> void:
 	refresh_menu_level()
 
 func refresh_menu_level() -> void:
-	var open = campaign_state == null or campaign_state.is_unlocked(menu_level)
-	var locked = lobby.mode_id == "campaign" and not open
-	campaign_button.text = "BLOQUEADO" if locked else "JOGAR"
-	campaign_button.add_theme_font_size_override("font_size", 22 if locked else 32)
-	campaign_button.disabled = locked
+	campaign_button.add_theme_font_size_override("font_size", 32)
 	lobby.refresh()
-	# The level strip belongs to ARENAS; the story picks its own arena, round by round.
 	show_level_strip()
 	queue_redraw()
 
@@ -5846,7 +5836,7 @@ func draw_hub_wallet() -> void:
 	c.draw_string(font_bold, Vector2(43, 39), str(bricks), HORIZONTAL_ALIGNMENT_LEFT, area.size.x - 52, 19, WHITE)
 
 ## Um sítio do mapa joga o seu modo. Fica guardado de onde se partiu: no fim da partida
-## (e ao voltar do Castle Siege ou do MATA-MATA) o jogo regressa ao mapa, não ao menu.
+## (e ao voltar do Castle Siege) o jogo regressa ao mapa, não ao menu.
 func play_place(spot: Dictionary) -> void:
 	var id := String(spot.get("modo", ""))
 	var arg := String(spot.get("noite", spot.get("arg", ""))) if bosses_hard else String(spot.get("arg", ""))
@@ -5855,8 +5845,6 @@ func play_place(spot: Dictionary) -> void:
 		"castle_siege":
 			preload("res://scripts/castle_siege/siege_controls.gd").save_option("map", arg)
 			jump_to_scene("res://scenes/castle_siege/castle_siege.tscn")
-		"matamata":
-			jump_to_scene("res://scenes/brawl/brawl.tscn")
 		"quick":
 			close_bosses()
 			map_chosen.emit(arg)
@@ -5869,17 +5857,8 @@ func play_place(spot: Dictionary) -> void:
 		"marathon":
 			close_bosses()
 			marathon_requested.emit()
-		"test":
-			close_bosses()
-			test_arena_requested.emit()
 
-## A arena de um chefe já vencido em jogo livre (o modo ARENAS), a partir do mapa.
-func play_free_level(index: int) -> void:
-	remember_world()
-	close_bosses()
-	level_selected.emit(index)
-
-## Muda para o modo que é outra cena (o Castle Siege, o MATA-MATA). Os testes guardam o
+## Muda para o modo que é outra cena (o Castle Siege). Os testes guardam o
 ## caminho na meta "scene_jump" em vez de mudar de cena.
 func jump_to_scene(path: String) -> void:
 	if has_meta("scene_jump"):
@@ -6105,7 +6084,7 @@ func lobby_steps() -> Array:
 	# HANGAR e OPÇÕES; os modos, a loja, a caderneta e a História estão no mapa.
 	return [
 		{"title": "Bem-vindo ao Charge Arena", "text": "Este é o teu piloto. Vamos ver, em poucos passos, onde fica cada coisa. Se já sabes, carrega em SALTAR."},
-		{"title": "Jogar", "text": "JOGAR abre o mapa de Voltara. Cada sítio do mapa tem o seu modo: o Ferro-Velho é o MATA-MATA, as arenas do Castle Siege levam-te ao Castle Siege, a Arena Aurora é o Jogo rápido, o Estádio é a Ranqueada e a Praça do Sol é o PvP. Toca num sítio e carrega em JOGAR.", "target": control_rect(campaign_button)},
+		{"title": "Jogar", "text": "JOGAR abre o mapa de Voltara. Cada sítio do mapa tem o seu modo: as arenas do Castle Siege levam-te ao Castle Siege, a Arena Aurora é o Jogo rápido, o Estádio é a Ranqueada e a Praça do Sol é o PvP. Toca num sítio e carrega em JOGAR.", "target": control_rect(campaign_button)},
 		{"title": "Modo história", "text": "No mapa estão também os passos da HISTÓRIA: a aventura do BIT, sem dinheiro para a universidade, na TAÇA CHARGE ARENA contra 11 adversários, com conversas antes e depois de cada partida. NORMAL é de dia; DIFÍCIL, à noite.", "target": control_rect(campaign_button)},
 		{"title": "Loja e caderneta", "text": "Por cima do mapa estão a LOJA de poderes (gastas os tijolos que partes nas partidas em habilidades novas), a CADERNETA e os CAPÍTULOS da história.", "target": control_rect(campaign_button)},
 		{"title": "Hangar", "text": "No HANGAR vês todas as skins: as que já tens e as que ganhas ao vencer os chefes. As skins não se compram: ganham-se. Toca numa skin para a vestir.", "target": control_rect(hangar_key)},

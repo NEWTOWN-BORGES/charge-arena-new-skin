@@ -199,9 +199,6 @@ func run() -> void:
 	check(biggest and hud.campaign_button.size.y >= 60 and hud.hangar_key.get_global_rect().position.y > hud.campaign_button.get_global_rect().position.y, "JOGAR is the largest key, with HANGAR and OPÇÕES under it")
 	var play_end = hud.campaign_button.get_global_rect().end.y
 	check(play_end > hud.size.y * 0.7 and not hud.lobby.navbar.visible and not hud.lobby.mode_card.visible, "In portrait the main action sits in the bottom thumb zone; the mode card and the shortcut bar are gone")
-	# The arenas already won are played from ARENAS, level by level.
-	hud.lobby.choose_mode("campaign")
-
 	# The level strip in the dock steps through the levels; the arena follows once settled.
 	var arrows: Array = hud.level_strip.get_children().filter(func(child): return child is Button)
 	check(not hud.level_strip.visible and arrows.size() == 2, "The level strip left the start menu (the levels are played from the map)")

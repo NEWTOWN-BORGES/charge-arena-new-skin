@@ -10,20 +10,18 @@ const Skins = preload("res://scripts/progression/skins.gd")
 const Campaign = preload("res://scripts/progression/campaign.gd")
 const Powers = preload("res://scripts/gameplay/powers.gd")
 
-# The campaign is the story: the Taça Aurora, round by round. ARENAS keeps the arenas
-# already won for free play, with their bosses.
+# The campaign is the story: the Taça Aurora, round by round. MATA-MATA, ARENAS (free play in
+# the arenas already won) and the test arena left the game: nothing here or on the map opens
+# them. The MATA-MATA's code stays in scripts/brawl, out of the exported builds.
 const MODES = [
 	# The story mode (the Taça Aurora) is out of the lobby until its new form is decided; its
 	# code stays behind the "story" id.
 	{"id": "ranked", "name": "RANQUEADA", "about": "1 contra 1 contra bots: sobe de Ferro a Soberano (online em breve)"},
 	{"id": "castle_siege", "name": "CASTLE SIEGE 3v3", "about": "Shooter na 1ª pessoa: leva a Carga ao núcleo inimigo — três sobrecargas ganham"},
-	{"id": "matamata", "name": "MATA-MATA", "about": "10 robôs, todos contra todos, vistos de cima: ganha quem tiver mais abates"},
 	{"id": "quick", "name": "JOGO RÁPIDO", "about": "Uma partida contra a IA, já"},
 	{"id": "bosses", "name": "MODO HISTÓRIA", "about": "A aventura do BIT na Taça"},
 	{"id": "marathon", "name": "MARATONA", "about": "Rivais seguidos até perderes"},
-	{"id": "campaign", "name": "ARENAS", "about": "As arenas que já venceste, em jogo livre"},
 	{"id": "pvp", "name": "PvP", "about": "Dois jogadores na mesma rede, ou o Coliseu"},
-	{"id": "test", "name": "ARENA DE TESTE", "about": "Mais comprida, mais tijolos, bumpers dourados"},
 ]
 const RAIL_KEY = Vector2(88, 88)
 # The shortcut bar under the dock on a phone: four keys the full width of the screen.
@@ -33,13 +31,10 @@ const NAV_HEIGHT = 96.0
 const MODE_PICTURES = {
 	"ranked": ["res://art/ui/treino/sala_arena.jpg", 0.42],
 	"castle_siege": ["res://art/ui/treino/sala_siege.jpg", 0.62],
-	"matamata": ["res://art/ui/treino/sala_matamata.jpg", 0.5],
 	"quick": ["res://art/ui/treino/sala_arena.jpg", 0.42],
 	"bosses": ["res://art/ui/maps/aurora_sombria.png", 0.35],
 	"marathon": ["res://art/ui/maps/abismo_neon.png", 0.4],
-	"campaign": ["res://art/ui/maps/terra.png", 0.55],
 	"pvp": ["res://art/ui/maps/cidade.png", 0.45],
-	"test": ["res://art/ui/maps/oceano.png", 0.5],
 }
 const CARD_RADIUS = 18.0
 # The cards of the mode sheet: at least this tall, and on a tall phone they grow up to the
@@ -152,9 +147,6 @@ func build_sheet() -> void:
 	list.add_child(hud.label("ESCOLHE O MODO", 36, UiKit.WHITE, true))
 	list.add_child(hud.label("O modo fica no lobby: depois é só carregar em JOGAR.", 15, UiKit.MUTED))
 	for entry in MODES:
-		# The test arena belongs to the LAB build only.
-		if entry.id == "test" and not (OS.has_feature("open_test") or OS.has_feature("editor")):
-			continue
 		var card = Button.new()
 		card.custom_minimum_size = Vector2(0, SHEET_CARD.x)
 		card.focus_mode = Control.FOCUS_NONE
@@ -165,18 +157,9 @@ func build_sheet() -> void:
 		card.pressed.connect(func(): choose_mode(id))
 		list.add_child(card)
 		sheet_cards[id] = card
-	var levels = hud.make_button("TODOS OS NÍVEIS", false)
-	levels.pressed.connect(func():
-		close_sheet()
-		hud.open_levels())
 	var back = hud.make_button("VOLTAR", false)
 	back.pressed.connect(close_sheet)
-	var row = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	for button in [levels, back]:
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(button)
-	list.add_child(row)
+	list.add_child(back)
 	sheet.hide()
 
 func open_sheet() -> void:
@@ -370,15 +353,6 @@ func mode_glyph(c: CanvasItem, at: Vector2, id: String, color: Color) -> void:
 			UiKit.box(c, Rect2(at + Vector2(5, -9), Vector2(7, 18)), color, Color.TRANSPARENT, true)
 			UiKit.box(c, Rect2(at + Vector2(-5, 0), Vector2(10, 9)), color, Color.TRANSPARENT, true)
 			UiKit.fill(c, Rect2(at + Vector2(-2, 3), Vector2(4, 6)), UiKit.FIELD)
-		"matamata":
-			# Uma explosão de raios à volta de um ponto: todos contra todos.
-			for i in range(8):
-				var d := Vector2.from_angle(TAU * float(i) / 8.0)
-				c.draw_line(at + d * 7.0, at + d * (13.0 if i % 2 == 0 else 10.0), color, 3.0, true)
-			UiKit.disc(c, at, 4, color)
-		"campaign":
-			UiKit.fill(c, Rect2(at + Vector2(-7, -12), Vector2(3, 24)), color)
-			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-4, -12), at + Vector2(11, -7), at + Vector2(-4, -1)]), color)
 		"quick":
 			c.draw_colored_polygon(PackedVector2Array([at + Vector2(3, -13), at + Vector2(-8, 2), at + Vector2(0, 2), at + Vector2(-3, 13), at + Vector2(9, -3), at + Vector2(1, -3)]), color)
 		"story", "bosses":
@@ -394,9 +368,6 @@ func mode_glyph(c: CanvasItem, at: Vector2, id: String, color: Color) -> void:
 			for step in range(3):
 				var y = 9.0 - step * 8.0
 				c.draw_polyline(PackedVector2Array([at + Vector2(-9, y + 4), at + Vector2(0, y - 3), at + Vector2(9, y + 4)]), color, 3.0, true)
-		"test":
-			UiKit.ring(c, at, 11, UiKit.SUN)
-			UiKit.disc(c, at, 6, UiKit.SUN)
 		"pvp":
 			c.draw_line(at + Vector2(-9, -9), at + Vector2(9, 9), UiKit.CORAL, 4.0, true)
 			c.draw_line(at + Vector2(9, -9), at + Vector2(-9, 9), UiKit.CYAN, 4.0, true)
@@ -436,23 +407,6 @@ func draw_mode_card() -> void:
 	var name: String = tr(String(entry.name))
 	var about: String = tr(String(entry.about))
 	var room = mode_card.size.x - 84
-	if entry.id == "campaign" and hud.campaign_state != null:
-		var level: Dictionary = Campaign.LEVELS[hud.menu_level]
-		var rival = tr(String(level.name)).to_upper() if int(level.boss) >= 100 else String(Skins.CATALOG[int(level.boss)].name)
-		about = (tr("Posto · ") if int(level.boss) >= 100 else tr("Boss · ")) + rival
-		# The boss of the level waits at the right of the card.
-		var station: bool = int(level.boss) >= 100
-		var skins = hud.skins_progress
-		var beaten: bool = skins != null and int(level.boss) < Skins.CATALOG.size() and skins.is_unlocked(level.boss)
-		var boss_at = Vector2(mode_card.size.x - 42, 38 + sink)
-		UiKit.disc(mode_card, boss_at, 30, UiKit.FIELD)
-		var picture: Texture2D = hud.robot_portrait(int(level.boss), false)
-		if picture != null:
-			var tone = Color(UiKit.CORAL.darkened(0.55), 1.0) if station or not beaten else Color.WHITE
-			mode_card.draw_texture_rect(picture, Rect2(boss_at - Vector2(36, 40), Vector2(72, 72)), false, tone)
-		UiKit.ring(mode_card, boss_at, 30, UiKit.CORAL if not beaten else UiKit.SUN)
-		mode_card.draw_string(f, boss_at + Vector2(-16, 40), tr("POSTO" if station else "BOSS"), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, UiKit.CORAL)
-		room -= 80
 	if entry.id == "marathon" and hud.marathon_record > 0:
 		about = tr("Recorde: %d vitórias") % hud.marathon_record
 	mode_card.draw_string(UiKit.title_font(), Vector2(80, 56 + sink), tr(name), HORIZONTAL_ALIGNMENT_LEFT, room, 24, UiKit.WHITE)

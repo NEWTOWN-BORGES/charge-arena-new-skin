@@ -57,9 +57,9 @@ func run() -> void:
 	await grab(prefix + "-batalha.png")
 	map.close_spot()
 	game.hud.set_hub_lens("modos")
-	# O cartão de um sítio de jogo (o Ferro-Velho: o MATA-MATA).
+	# O cartão de um sítio de jogo (o Estádio: a RANQUEADA).
 	for spot in map.spots:
-		if spot.modo == "matamata":
+		if spot.modo == "ranked":
 			map.open_spot(spot)
 	await grab(prefix + "-cartao.png")
 	map.close_spot()

@@ -35,7 +35,6 @@ const SHADOW_KINDS := ["arvore", "pinheiro", "arbusto", "palmeira"]
 # do lugar) e o que esse modo recebe (o mapa do Castle Siege, o mundo do jogo rápido, e o
 # mundo escuro da Temporada 2).
 const MODE_SPOTS := [
-	{"arena": "ferro_velho", "modo": "matamata"},
 	{"arena": "siege_floresta", "modo": "castle_siege", "arg": "floresta"},
 	{"arena": "siege_ilhas", "modo": "castle_siege", "arg": "ilhas"},
 	{"arena": "siege_submarina", "modo": "castle_siege", "arg": "submarina"},
@@ -52,10 +51,9 @@ const MODE_SPOTS := [
 	{"lugar": "Estádio de Voltara", "modo": "ranked"},
 	{"lugar": "Praça do Sol", "modo": "pvp"},
 	{"lugar": "Circuito Aurora", "modo": "marathon"},
-	{"lugar": "Universidade de Voltara", "modo": "test"},
 ]
-const MODE_COLORS := {"castle_siege": Color("37d0ff"), "matamata": Color("ff8a3d"), "quick": Color("ffcf4a"),
-	"ranked": Color("c79bff"), "pvp": Color("ff5d7a"), "marathon": Color("7ff0c4"), "test": Color("b6c2d9")}
+const MODE_COLORS := {"castle_siege": Color("37d0ff"), "quick": Color("ffcf4a"),
+	"ranked": Color("c79bff"), "pvp": Color("ff5d7a"), "marathon": Color("7ff0c4")}
 
 var data := {}
 var BRANCHES := {}
@@ -96,7 +94,6 @@ var spot_title: Label
 var spot_mode: Label
 var spot_about: Label
 var spot_picture: TextureRect
-var spot_free: Button
 # A zona segura (a barra do mapa em cima, a navegação do Android em baixo), dita pelo HUD.
 var safe_top := 0.0
 var safe_bottom := 0.0
@@ -232,9 +229,6 @@ func build_spots() -> void:
 	for place in data.get("lugares", []):
 		places[String(place.nome)] = place
 	for entry in MODE_SPOTS:
-		# A arena de teste é só da versão LAB (como no lobby).
-		if entry.modo == "test" and not (OS.has_feature("open_test") or OS.has_feature("editor")):
-			continue
 		var spot: Dictionary = entry.duplicate()
 		if entry.has("arena"):
 			if not arenas.has(entry.arena):
@@ -360,7 +354,6 @@ func open_spot(spot: Dictionary, seconds: float = 0.55) -> void:
 	spot_mode.add_theme_color_override("font_color", colour)
 	spot_about.text = tr(String(mode.get("about", "")))
 	spot_go.text = "JOGAR"
-	var free := -1
 	var textures: Dictionary = hud.lobby.mode_textures if hud != null and hud.lobby != null else {}
 	if hud != null and hud.lobby != null:
 		hud.lobby.load_mode_pictures()
@@ -375,31 +368,18 @@ func open_spot(spot: Dictionary, seconds: float = 0.55) -> void:
 			+ (tr("Foi por pouco. Tenta outra vez!") if spot.get("retry", false) else tr("Lê a BD, joga a batalha e vê como acaba."))
 		if spot.get("retry", false):
 			spot_go.text = "TENTAR DE NOVO"
-		if main and e.beaten:
-			free = free_level(int(e.skin))
 		var art = hud.robot_art.get(int(e.skin))
 		if art != null:
 			spot_picture.texture = art
 			spot_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	spot_picture.custom_minimum_size.y = 190 if story_step else 130
-	spot_free.visible = free >= 0
-	spot_free.set_meta("level", free)
 	spot_skip.visible = story_step and hud != null and hud.story_can_skip
-	spot_extra.visible = spot_free.visible or spot_skip.visible
+	spot_extra.visible = spot_skip.visible
 	spot_picture.visible = spot_picture.texture != null
 	spot_card.show()
 	arrange_spot_card()
 	# A câmara aproxima-se do sítio (que fica por cima do cartão).
 	glide(Vector2(spot.pos.x, spot.pos.z + 40.0), maxf(zoom, 0.52), seconds)
-
-## O nível de jogo livre (o modo ARENAS) do chefe desta pele, se já estiver aberto.
-func free_level(skin: int) -> int:
-	if hud == null or hud.campaign_state == null:
-		return -1
-	for k in Campaign.LEVELS.size():
-		if int(Campaign.LEVELS[k].get("boss", -1)) == skin and hud.campaign_state.is_unlocked(k):
-			return k
-	return -1
 
 func close_spot() -> void:
 	spot_open = {}
@@ -456,15 +436,6 @@ func build_spot_card() -> void:
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	go.size_flags_stretch_ratio = 1.6
 	go.add_theme_font_size_override("font_size", 30)
-	spot_free = hud.make_button("ARENA LIVRE", false)
-	spot_free.custom_minimum_size = Vector2(0, 56)
-	spot_free.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spot_free.pressed.connect(func():
-		var level := int(spot_free.get_meta("level", -1))
-		close_spot()
-		if level >= 0 and hud != null and hud.has_method("play_free_level"):
-			hud.play_free_level(level))
-	spot_extra.add_child(spot_free)
 	go.pressed.connect(func():
 		var spot := spot_open
 		close_spot()

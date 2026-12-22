@@ -176,7 +176,6 @@ func _ready() -> void:
 	hud.join_requested.connect(join_game)
 	hud.pvp_ai_requested.connect(func(): with_intro(func(): return quick_intro(ArenaTheme.id_for(Rules.pvp_map()), true), start_pvp_ai))
 	hud.squad_requested.connect(start_squad)
-	hud.test_arena_requested.connect(func(): start_pve(Rules.test_map()))
 	hud.menu_requested.connect(request_menu)
 	hud.resume_requested.connect(resume_pve)
 	hud.quit_requested.connect(return_to_menu)

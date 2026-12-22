@@ -147,31 +147,32 @@ func run() -> void:
 	var modes := {}
 	for spot in map.spots:
 		modes[spot.modo] = true
-	for id in ["castle_siege", "matamata", "quick", "ranked", "pvp", "marathon", "test"]:
-		check(modes.has(id), "O modo %s tem um sítio no mapa" % id)
+	check(modes.size() == 5 and ["castle_siege", "quick", "ranked", "pvp", "marathon"].all(func(id): return modes.has(id)), "Cada modo tem um sítio no mapa: %s" % str(modes.keys()))
+	# O MATA-MATA, as ARENAS e a ARENA DE TESTE saíram do jogo; os sítios deles ficam na cidade.
+	var listed: Array = Lobby.MODES.map(func(m): return m.id)
+	check(listed == ["ranked", "castle_siege", "quick", "bosses", "marathon", "pvp"], "Os modos do jogo: %s" % str(listed))
+	check(["Ferro-Velho", "Universidade de Voltara"].all(func(name): return map.data.lugares.any(func(p): return p.nome == name) and not map.spot_names.has(name)), "O Ferro-Velho e a Universidade são lugares da cidade, sem modo")
+	check(map.spot_card == null or map.spot_card.find_children("*", "Button", true, false).all(func(b): return b.text != "ARENA LIVRE"), "O cartão já não tem jogo livre")
 	check(map.ROAD.size() == 11, "A HISTÓRIA tem os seus passos no mapa")
 	var sieges: Array = map.spots.filter(func(s): return s.modo == "castle_siege").map(func(s): return String(s.arg))
 	check(sieges.size() == 8 and sieges.all(func(id): return id in ["floresta", "ilhas", "submarina", "espaco", "nexus", "treino", "tatico", "arena"]), "As oito arenas do Castle Siege estão no mapa com o seu mapa")
 	# Tocar num sítio abre o cartão com JOGAR.
-	var ferro := spot_for(map, "matamata")
-	map.open_spot(ferro)
-	check(map.spot_card.visible and map.spot_mode.text == tr("MATA-MATA"), "Tocar no Ferro-Velho abre o cartão do MATA-MATA")
+	map.open_spot(spot_for(map, "ranked"))
+	check(map.spot_card.visible and map.spot_mode.text == tr("RANQUEADA"), "Tocar no Estádio abre o cartão da RANQUEADA")
 	map.close_spot()
 	# Os modos que são outra cena: o Castle Siege leva o mapa tocado nas opções.
 	hud.set_meta("scene_jump", "")
 	hud.play_place(spot_for(map, "castle_siege", "ilhas"))
 	check(String(hud.get_meta("scene_jump")) == "res://scenes/castle_siege/castle_siege.tscn" and String(SiegeControls.load_options().map) == "ilhas", "As Ilhas abrem o Castle Siege nas Ilhas")
 	check(Engine.has_meta("voltara_volta"), "Fica guardado o regresso ao mapa")
-	hud.play_place(ferro)
-	check(String(hud.get_meta("scene_jump")) == "res://scenes/brawl/brawl.tscn", "O Ferro-Velho abre o MATA-MATA")
 	hud.remove_meta("scene_jump")
 	# Ranqueada e PvP: os seus ecrãs.
 	hud.open_bosses(hud.bosses_entries)
 	hud.play_place(spot_for(map, "pvp"))
 	check(hud.pvp_overlay.visible and not hud.bosses_overlay.visible, "A Praça do Sol abre o PvP")
 	hud.close_pvp()
-	# Jogo rápido, maratona e teste: partidas, e no fim de volta ao mapa.
-	for mode in ["quick", "marathon", "test"]:
+	# Jogo rápido e maratona: partidas, e no fim de volta ao mapa.
+	for mode in ["quick", "marathon"]:
 		game.open_bosses()
 		await process_frame
 		hud.play_place(spot_for(map, mode))
