@@ -21,6 +21,9 @@ func check(ok: bool, what: String) -> void:
 
 func settle() -> void:
 	for i in 4: await process_frame
+	# (A primeira folha só aceita toques depois de assentar.)
+	while hud != null and is_instance_valid(hud.story_talk) and is_instance_valid(hud.story_talk.comic) and hud.story_talk.comic.visible and hud.story_talk.comic.settling > 0.0:
+		await process_frame
 
 func buttons(under: Node) -> Array:
 	return under.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree())
@@ -188,9 +191,21 @@ func played_story() -> void:
 		check(sheets(talk.lines) == APPROVED.slice(0, 6), "A História abre com as folhas da multa e as duas primeiras do treino")
 		check(titles == ["NAS SOMBRAS", "A MULTA", "UMA CHAMADA", "O TREINO"], "Os capítulos pela ordem")
 		check(talk.lines.any(func(l): return l[0] == Story.BATIDA and l[2].has("phone")) and not talk.lines.any(func(l): return l[0] == Story.AGENTE), "A chamada fica como estava; as falas da multa saem")
-		talk.turn(talk.lines.find_custom(func(l): return l[0] == Story.COMIC))
-		await settle()
+		# Dois toques seguidos no título: o primeiro traz a folha, o segundo não a vira.
+		talk.turn(talk.lines.find_custom(func(l): return l[0] == Story.COMIC) - 1)
+		talk.state = "title"
+		talk.state_time = 1.0
+		talk.advance()
 		var comic = talk.comic
+		for down in [true, false]:
+			var e := InputEventMouseButton.new()
+			e.button_index = MOUSE_BUTTON_LEFT
+			e.pressed = down
+			e.position = comic.size * 0.5
+			comic._gui_input(e)
+			await process_frame
+		check(comic.visible and comic.page.id == "T1-C01-P01", "Dois toques no título não saltam a primeira folha")
+		await settle()
 		check(comic.visible and comic.page.id == "T1-C01-P01" and comic.previous.disabled and comic.back.text == talk.skip_button.text, "A primeira folha não recua para as falas e tem o SALTAR da História")
 		for step in 3: await tap(comic)
 		check(comic.page.id == "T1-C01-P04" and not comic.next.disabled, "Um toque, uma folha")
@@ -208,6 +223,7 @@ func played_story() -> void:
 		game.rules.winner = 0 if won else 1
 		game.finish_level()
 		await create_timer(1.9).timeout
+		await settle()
 		check(talk.visible and sheets(talk.lines) == (APPROVED.slice(6) if won else DEFEAT + ["T1-C03-P06"]), "Depois do treino, as folhas de quem " + ("ganhou" if won else "perdeu"))
 		check(comic.visible and comic.place.text.begins_with("CAPÍTULO 3 · O TREINO") and comic.place.text.contains("/") == won, "Com o nome do capítulo")
 		for step in sheets(talk.lines).size() - 1: await tap(comic)

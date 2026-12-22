@@ -5,6 +5,8 @@ extends Control
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
 const PAPER := Color("0c1629")
 const TURN_SECONDS := 0.22
+# O segundo toque de quem saltou o título ou uma fala não vira a primeira folha antes de se ver.
+const SETTLE_SECONDS := 0.5
 
 signal turned(step: int)
 signal left
@@ -26,6 +28,7 @@ var back: Button
 var next: Button
 var pressed_at := Vector2.INF
 var arriving := 0.0
+var settling := 0.0
 var side := 1.0
 
 func _ready() -> void:
@@ -102,6 +105,7 @@ func open(new_page: Dictionary, is_first: bool, is_last: bool, forward: bool) ->
 	pressed_at = Vector2.INF
 	# A folha nova entra do lado para onde se vai.
 	arriving = 0.0 if visible else TURN_SECONDS
+	settling = 0.0 if visible else SETTLE_SECONDS
 	side = 1.0 if forward else -1.0
 	show()
 
@@ -120,6 +124,7 @@ static func picture(path: String) -> Texture2D:
 
 func _process(delta: float) -> void:
 	arriving = minf(TURN_SECONDS, arriving + delta)
+	settling = maxf(0.0, settling - delta)
 
 ## Um toque (sem arrastar) traz a folha seguinte; na última, volta-se à lista.
 func _gui_input(event: InputEvent) -> void:
@@ -127,7 +132,7 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	accept_event()
 	if event.pressed:
-		pressed_at = event.position
+		pressed_at = event.position if settling == 0.0 else Vector2.INF
 		return
 	var tapped: bool = pressed_at.distance_to(event.position) < 10.0
 	pressed_at = Vector2.INF
