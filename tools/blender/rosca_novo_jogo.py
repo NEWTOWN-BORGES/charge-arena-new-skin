@@ -16,7 +16,7 @@ import rosca_novo as rn
 from mathutils import Vector
 
 PREFIX = "roscan_"
-FINE, FINE_HEAD = 0.42, 0.50
+FINE, FINE_HEAD, FINE_SENTRY = 0.42, 0.50, 0.40
 HIP = Vector(rn.HIP)
 THIGH, SHIN = 0.398, 0.390            # as pernas direitas: a anca fica à mesma altura do chão
 
@@ -83,4 +83,8 @@ if __name__ == "__main__":
     parts["gun"] = lambda p: ARM.place(p, CLUSTER, ARM.posed(1.0))
     for side, sfx in ((-1, "l"), (1, "r")):
         parts["leg_" + sfx] = jogo.leg_part(rn, side, THIGH, SHIN, rn.TOE_HINGE)
-    jogo.export("roscanovo.glb", PREFIX, "roscan", HIP, parts, rig, lambda name: FINE_HEAD if name == "head" else FINE)
+    # A ultimate: a sentinela de minigun, em peças que o jogo desdobra (arena_view.gd, new_sentry).
+    for name in ("base", "leg", "body", "gun"):
+        parts["sentry_" + name] = lambda p, build=getattr(rn, "sentry_" + name): build(jogo.Placed(p))
+    jogo.export("roscanovo.glb", PREFIX, "roscan", HIP, parts, rig,
+                lambda name: FINE_HEAD if name == "head" else FINE_SENTRY if name.startswith("sentry") else FINE)

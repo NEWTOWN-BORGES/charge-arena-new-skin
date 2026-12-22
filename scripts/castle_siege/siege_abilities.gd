@@ -702,6 +702,7 @@ func _sentry_step(s: Dictionary, dt: float) -> void:
 	var gun: Node3D = s.gun
 	var flash: Node3D = gun.get_node("Flash")
 	gun.position.z = lerpf(gun.position.z, 0.0, minf(dt * 16.0, 1.0))
+	gfx.spin_sentry(gun, dt)
 	flash.scale = flash.scale.lerp(Vector3.ONE * 0.001, minf(dt * 20.0, 1.0))
 	var muzzle: Vector3 = gun.global_transform * Vector3(0, 0.6, 0.78)
 	s.retarget -= dt

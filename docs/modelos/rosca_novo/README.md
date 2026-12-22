@@ -14,6 +14,7 @@ fica o ROSCA de sempre, e o ROSCA TURBO não muda.
 | `hangar.jpg` | O ROSCA novo no hangar do jogo: minigun, lado e costas. |
 | `braco.jpg` | A mão a transformar-se na minigun, passo a passo. |
 | `escala.jpg` | O BROTO novo, o ROSCA novo e o BIT novo à mesma escala. |
+| `sentinela.jpg` | A ultimate: a sentinela de minigun, e a desdobrar-se na arena. |
 
 ## Como está feito
 
@@ -39,12 +40,21 @@ fica o ROSCA de sempre, e o ROSCA TURBO não muda.
 5. Juntam-se, e as cunhas fecham atrás deles.
 6. As cascas fecham e a boca estica-se. A cada tiro, os canos rodam.
 
+## A ultimate: as SENTINELAS
+
+As sentinelas que ele monta no chão são miniguns iguais à que leva às costas: três pernas com varões
+roscados, uma cremalheira que roda o corpo para o alvo, a caixa azul com a faixa de perigo e a cor da
+equipa, o tambor dos rebites e uma cabecinha com o capacete do mestre. Chegam dobradas: as pernas abrem
+e levantam-na, os seis canos descem e começam a rodar. Rodam outra vez a cada tiro. Valem na arena
+(duas) e no Castle Siege (três).
+
 ## Como se refaz
 
 ```
 python3 tools/blender/rosca_novo.py estudio <pasta>     # frente, três quartos, lado e costas
 python3 tools/blender/rosca_novo.py braco <pasta>       # a transformação
 python3 tools/blender/rosca_novo.py escala <pasta>      # ao lado do BROTO novo e do BIT novo
+python3 tools/blender/rosca_novo.py sentinela <pasta>   # a ultimate
 python3 tools/blender/rosca_novo_jogo.py                # art/robots/roscanovo.glb, o rig e as juntas
 ```
 

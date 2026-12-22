@@ -6,6 +6,7 @@ extends SceneTree
 ## (O BIT novo tem o seu teste: test_bit_novo.)
 const Robots = preload("res://scripts/presentation/robots.gd")
 const FakeView = preload("res://tests/support/fake_view.gd")
+const ArenaView = preload("res://scripts/presentation/arena_view.gd")
 const CASES := [
 	{"skin": 3, "mark": "broto_novo", "prefix": "broton_", "old": "broto2_head", "face": "sweet", "tall": [1.4, 1.7],
 		"loose": ["RShellF", "RShellT", "RRingF", "RRingT", "RRotor"],
@@ -41,9 +42,38 @@ func measure(body: Node3D) -> Array:
 func run() -> void:
 	for case in CASES:
 		one(case)
+	await sentry()
 	Robots.force_new = []
 	print("ROBOS_NOVOS OK" if failures == 0 else "ROBOS_NOVOS: %d falhas" % failures)
 	quit(failures)
+
+## A ultimate do ROSCA: a sentinela é uma minigun que se desdobra e cujos canos rodam a cada tiro.
+func sentry() -> void:
+	var view := ArenaView.new()
+	root.add_child(view)
+	Robots.force_new = []
+	var old: Node3D = view.build_sentry(0)
+	check(old.has_node("Drum/Gun/Flash") and not old.has_node("Drum/Gun/Pitch"), "sem a marca, a sentinela é a de sempre")
+	Robots.force_new = ["rosca_novo"]
+	var node: Node3D = view.build_sentry(0)
+	for path in ["Base/Leg0/Hinge", "Base/Leg2/Hinge", "Drum/Gun/Flash", "Drum/Gun/Pitch/Rotor", "Pip0", "Pip4"]:
+		check(node.has_node(path), "a sentinela nova tem " + path)
+	var pitch: Node3D = node.get_node("Drum/Gun/Pitch")
+	var hinge: Node3D = node.get_node("Base/Leg1/Hinge")
+	check(pitch.rotation.x < -1.0 and hinge.rotation.x < -1.0, "chega dobrada: os canos para cima e as pernas recolhidas")
+	await create_timer(0.9).timeout
+	check(absf(pitch.rotation.x) < 0.01 and absf(hinge.rotation.x) < 0.01 and absf((node.get_node("Drum") as Node3D).position.y) < 0.01,
+		"e desdobra-se: as pernas no chão e os canos em frente")
+	var gun: Node3D = node.get_node("Drum/Gun")
+	var rotor: Node3D = node.get_node("Drum/Gun/Pitch/Rotor")
+	gun.set_meta("spin", 0.0)
+	var before: float = rotor.rotation.z
+	view.spin_sentry(gun, 0.05)
+	check(is_equal_approx(rotor.rotation.z, before), "parada, os canos não rodam")
+	gun.position.z = -0.16
+	view.spin_sentry(gun, 0.05)
+	check(not is_equal_approx(rotor.rotation.z, before), "a disparar, os canos rodam")
+	view.free()
 
 func one(case: Dictionary) -> void:
 	var skin := int(case.skin)

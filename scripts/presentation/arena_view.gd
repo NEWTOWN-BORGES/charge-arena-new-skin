@@ -3958,6 +3958,8 @@ func build_sentry(team: int) -> Node3D:
 	add_child(root)
 	# A glow on the floor marks it as yours from across the arena, the way a shot does.
 	soft_disc(root, Vector3(0, 0.02, 0), Vector2(2.2, 2.2), Color(color, 0.4))
+	if Robots.use_new("rosca_novo"):
+		return new_sentry(root, color)
 	var drum = Node3D.new()
 	drum.name = "Drum"
 	root.add_child(drum)
@@ -3981,6 +3983,70 @@ func build_sentry(team: int) -> Node3D:
 		light.name = "Pip%d" % pip
 	return root
 
+## The new ROSCA's sentry (tools/blender/rosca_novo.py, the kit's roscan_sentry_* parts): one of his
+## miniguns on three threaded legs, hard hat and all, in his own colours with the team's on its eye,
+## its band and its lights. It unfolds where it lands: the legs swing down and lift it, the barrels
+## come down from pointing up, and spin. The same nodes as the old one (Drum, Gun, Flash, Pip0…).
+const ROSCA_SKIN := 6
+const SENTRY_HINGE := Vector3(0, 0.3, 0.15)      # where a leg turns, out from the hub
+const SENTRY_AXIS := Vector3(0, 0.6, 0.06)       # the barrels' axis, along +Z
+const SENTRY_FOLDED := 0.24                      # how much lower it sits with its legs up
+const SENTRY_SCALE := 1.25                       # read from the arena's high camera
+
+func new_sentry(root: Node3D, color: Color) -> Node3D:
+	var paint: Dictionary = Robots.colors(ROSCA_SKIN, color)
+	paint["glow"] = color.lightened(0.25)
+	paint["wear"] = 0.3
+	var piece := func(parent: Node3D, node_name: String, part: String) -> Node3D:
+		var node := Node3D.new()
+		node.name = node_name
+		parent.add_child(node)
+		if part != "":
+			Robots.prop(self, node, "roscan_sentry_" + part, ["roscan_sentry_" + part], paint.duplicate())
+		return node
+	var base: Node3D = piece.call(root, "Base", "base")
+	var hinges: Array = []
+	for k in 3:
+		var turn: Node3D = piece.call(base, "Leg%d" % k, "")
+		turn.rotation.y = PI + TAU / 3.0 * k
+		var hinge: Node3D = piece.call(turn, "Hinge", "leg")
+		hinge.position = SENTRY_HINGE
+		hinges.append(hinge)
+	var drum: Node3D = piece.call(root, "Drum", "body")
+	var gun: Node3D = piece.call(drum, "Gun", "")
+	var pitch: Node3D = piece.call(gun, "Pitch", "")
+	pitch.position = SENTRY_AXIS
+	piece.call(pitch, "Rotor", "gun")
+	var flash = sphere(gun, Vector3(0, 0.6, 0.78), Vector3.ONE * 0.2, Color("fff2cf"), true)
+	flash.name = "Flash"
+	flash.scale = Vector3.ONE * 0.001
+	for pip in range(Rules.TURRET_LIVES):
+		var angle = -PI * 0.5 + (pip - (Rules.TURRET_LIVES - 1) * 0.5) * 0.5
+		var light = sphere(root, Vector3(cos(angle) * 0.265, 0.352, sin(angle) * 0.265), Vector3.ONE * 0.07, Color(color, 0.95), true)
+		light.name = "Pip%d" % pip
+	root.scale = Vector3.ONE * SENTRY_SCALE
+	gun.set_meta("spin", 1.4)
+	base.position.y = -SENTRY_FOLDED
+	drum.position.y = -SENTRY_FOLDED
+	pitch.rotation.x = -PI * 0.5
+	var open := root.create_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	for hinge in hinges:
+		hinge.rotation.x = deg_to_rad(-100.0)
+		open.tween_property(hinge, "rotation:x", 0.0, 0.42)
+	open.tween_property(base, "position:y", 0.0, 0.42)
+	open.tween_property(drum, "position:y", 0.0, 0.42)
+	open.tween_property(pitch, "rotation:x", 0.0, 0.36).set_delay(0.28)
+	return root
+
+## A sentry's barrels (new_sentry): full speed on every shot, running down after it.
+func spin_sentry(gun: Node3D, dt: float) -> void:
+	var rotor: Node3D = gun.get_node_or_null("Pitch/Rotor")
+	if rotor == null:
+		return
+	var speed: float = 1.0 if gun.position.z < -0.02 else maxf(0.0, float(gun.get_meta("spin", 0.0)) - dt * 1.1)
+	gun.set_meta("spin", speed)
+	rotor.rotate_object_local(Vector3.BACK, minf(speed, 1.0) * Robots.ROTOR_SPEED * dt)
+
 func update_sentries(rules, dt: float) -> void:
 	# Built when the ultimate puts them down, lit by their own health, and freed the moment
 	# the rival shoots one apart.
@@ -4002,9 +4068,10 @@ func update_sentries(rules, dt: float) -> void:
 		if float(data.cooldown) > float(node.get_meta("reload")) + 0.05:
 			gun.position.z = -0.16
 			gun.get_node("Flash").scale = Vector3.ONE * 1.0
-			emitter(node.position + Vector3(data.aim.x, 0.0, data.aim.y) * 0.8 + Vector3(0, 0.6, 0), Color("fff2cf"), 8, 0.28, 6.0, 20.0, 0.2, -1.0, Vector3(data.aim.x, 0.1, data.aim.y))
+			emitter(gun.get_node("Flash").global_position, Color("fff2cf"), 8, 0.28, 6.0, 20.0, 0.2, -1.0, Vector3(data.aim.x, 0.1, data.aim.y))
 		node.set_meta("reload", float(data.cooldown))
 		gun.position.z = lerpf(gun.position.z, 0.0, minf(dt * 16, 1))
+		spin_sentry(gun, dt)
 		gun.get_node("Flash").scale = gun.get_node("Flash").scale.lerp(Vector3.ONE * 0.001, minf(dt * 20, 1))
 		for pip in range(Rules.TURRET_LIVES):
 			node.get_node("Pip%d" % pip).visible = pip < int(data.hp)

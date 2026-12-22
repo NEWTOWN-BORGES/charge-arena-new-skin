@@ -4,6 +4,7 @@
     python3 tools/blender/rosca_novo.py braco <pasta> [t...]       # a mão a transformar-se na minigun
     python3 tools/blender/rosca_novo.py perto <pasta> [nomes]      # grandes planos
     python3 tools/blender/rosca_novo.py escala <pasta>             # BROTO novo, ROSCA novo e BIT novo
+    python3 tools/blender/rosca_novo.py sentinela <pasta>          # a ultimate: a minigun montada no chão
     python3 tools/blender/rosca_novo.py blend <saída.blend>
 (BROTO_RAPIDO=0.5 e BROTO_AMOSTRAS=12 para provas rápidas.)
 
@@ -1052,6 +1053,152 @@ def toe(p, side):
 
 
 # ======================================================================================
+# A ultimate: a sentinela de minigun que ele monta no chão
+# ======================================================================================
+# Virada para +Z, como o jogo a aponta, com a origem no chão. O cubo fica parado; o jogo põe três
+# pernas (modeladas na charneira, a sair para +Z), roda o corpo para o alvo e faz a minigun recuar e
+# rodar. O eixo dos canos fica a 0,60 m, como na sentinela de sempre.
+SENTRY_HINGE = Vector((0, 0.300, 0.150))
+SENTRY_AXIS = Vector((0, 0.600, 0.060))
+
+
+def sentry_base(p):
+    nut(p, "trim", T(0, 0.300, 0), 0.170, 0.062)
+    for y in (0.262, 0.338):
+        mtube(p, "dark", T(0, y, 0), 0.150, 0.016, 34, bevel=0.003)
+    gear(p, "metal", T(0, 0.360, 0), 0.200, 20, 0.026)
+    # O aro das luzes de vida, e por baixo o fuso com a sapata.
+    mring(p, "dark", T(0, 0.330, 0), 0.265, 0.016, 40, 8)
+    for k in range(6):
+        a = math.radians(60 * k)
+        rod(p, "dark", (0.150 * math.cos(a), 0.332, 0.150 * math.sin(a)), (0.262 * math.cos(a), 0.331, 0.262 * math.sin(a)), 0.0090, 8)
+    thread(p, "metal", T(0, 0.160, 0), 0.0400, 0.200, 0.0260, 18)
+    nut(p, "dark", T(0, 0.210, 0), 0.0700, 0.030)
+    mtube(p, "dark", T(0, 0.048, 0), 0.0560, 0.030, 24, radius2=0.0460, bevel=0.005)
+    mtube(p, "rubber", T(0, 0.018, 0), 0.0780, 0.034, 26, radius2=0.0620, bevel=0.006)
+
+
+def sentry_leg(p):
+    """Uma perna de aranha, no espaço da charneira: o eixo com porcas, o braço de chapa, o joelho e a
+    canela azul com um varão roscado até à sapata."""
+    knee_, foot_ = Vector((0, 0.100, 0.215)), Vector((0, -0.262, 0.335))
+    ax = frame((0, 0, 0), (1, 0, 0))
+    mtube(p, "metal", ax, 0.0330, 0.100, 20, bevel=0.004)
+    for s_ in (-1, 1):
+        nut(p, "trim", sub(ax, 0, s_ * 0.058, 0), 0.0300, 0.018)
+        m = frame(knee_ * 0.5 + Vector((s_ * 0.030, 0, 0)), knee_, (1, 0, 0))
+        mbox(p, "dark", m, (0.056, knee_.length + 0.050, 0.014), 0.005, 2)
+        mbox(p, "trim", sub(m, 0, 0, s_ * 0.0080), (0.026, knee_.length * 0.62, 0.0040), 0.0015, 1)
+    ax = frame(knee_, (1, 0, 0))
+    mtube(p, "metal", ax, 0.0300, 0.088, 20, bevel=0.003)
+    for s_ in (-1, 1):
+        nut(p, "metal", sub(ax, 0, s_ * 0.050, 0), 0.0240, 0.014)
+    d = foot_ - knee_
+    rod(p, "shell", knee_ + d * 0.04, knee_ + d * 0.52, 0.0340, 20)
+    mtube(p, "trim", frame(knee_ + d * 0.30, d), 0.0365, 0.026, 22, bevel=0.003)
+    thread(p, "metal", frame(knee_ + d * 0.74, d), 0.0200, d.length * 0.46, 0.0190, 14)
+    nut(p, "trim", frame(knee_ + d * 0.55, d), 0.0420, 0.028)
+    nut(p, "metal", frame(knee_ + d * 0.86, d), 0.0310, 0.020)
+    ball(p, "dark", foot_ + Vector((0, 0.010, 0)), 0.0300, 14)
+    mtube(p, "dark", T(foot_.x, foot_.y - 0.006, foot_.z), 0.0600, 0.022, 24, radius2=0.0480, bevel=0.004)
+    mtube(p, "rubber", T(foot_.x, foot_.y - 0.027, foot_.z), 0.0700, 0.022, 26, radius2=0.0640, bevel=0.005)
+
+
+def sentry_body(p):
+    """O corpo, que roda na cremalheira: a caixa azul com a faixa de perigo e a da equipa, a cabecinha
+    com o olho e um capacete igual ao do mestre, e o tambor dos rebites com a calha."""
+    mtube(p, "dark", T(0, 0.395, 0), 0.1150, 0.050, 32, bevel=0.005)
+    mtube(p, "metal", T(0, 0.425, 0), 0.1000, 0.018, 30, bevel=0.003)
+    mbox(p, "shell", T(0, 0.585, -0.030), (0.290, 0.310, 0.290), 0.044, 3)
+    mbox(p, "trim", T(0, 0.468, -0.030), (0.306, 0.052, 0.306), 0.020, 2)
+    mbox(p, "team", T(0, 0.690, -0.030), (0.300, 0.026, 0.300), 0.010, 2)
+    for turn in range(4):
+        side = T(0, 0.468, -0.030) @ Matrix.Rotation(math.radians(90 * turn), 4, "Y")
+        for k in range(5):
+            bn.prism(p, "dark", sub(side, -0.106 + 0.053 * k, 0, 0.1535), [(-0.021, -0.0225), (0.004, -0.0225), (0.021, 0.0225), (-0.004, 0.0225)], 0.0030, 0.0)
+        for x in (-0.104, 0.104):
+            bolt(p, at(side, x, 0.165, 0.1445), side.to_3x3() @ Vector((0, 0, 1)), 0.0085)
+    # A boca do canhão: o aro com seis parafusos.
+    port = frame((0, SENTRY_AXIS.y, 0.120), (0, 0, 1), (0, 1, 0))
+    mtube(p, "dark", port, 0.1080, 0.050, 34, bevel=0.005)
+    mring(p, "metal", sub(port, 0, 0.024, 0), 0.0960, 0.0100, 36, 8)
+    for k in range(6):
+        a = math.radians(60 * k + 30)
+        nut(p, "trim", sub(port, 0.0960 * math.cos(a), 0.033, 0.0960 * math.sin(a)), 0.0110, 0.009)
+    # A cabecinha: o olho, as sobrancelhas e o capacete.
+    mbox(p, "shell", T(0, 0.782, -0.020), (0.176, 0.110, 0.170), 0.034, 3)
+    eye = frame((0, 0.784, 0.064), (0, 0, 1), (0, 1, 0))
+    mtube(p, "metal", eye, 0.0480, 0.026, 30, bevel=0.004)
+    mtube(p, "dark", sub(eye, 0, 0.0100, 0), 0.0400, 0.012, 28)
+    dome(p, "glow", sub(eye, 0, 0.0150, 0), 0.0320, 0.014, 24)
+    for s_ in (-1, 1):
+        leaf(p, "label", (s_ * 0.008, 0.822, 0.094), (s_ * 0.92, 0.34, -0.10), (0, 0.15, 1.0), 0.066, 0.034, curl=24, fold=0.20, thick=0.0120, vein=None,
+             widest=0.42, sharp=0.70)
+        mtube(p, "trim", frame((s_ * 0.094, 0.784, -0.020), (s_, 0, 0)), 0.0330, 0.022, 24, bevel=0.005)
+    lathe(p, "trim", T(0, 0.838, -0.014), [(0.128, -0.008), (0.130, -0.002), (0.108, 0.006), (0.104, 0.030), (0.088, 0.060), (0.056, 0.082), (0.020, 0.090), (0.0, 0.091)], 36,
+          cap_bottom=True)
+    for x in (-0.042, 0.0, 0.042):
+        k = math.sqrt(1 - (x / 0.112) ** 2)
+        stem(p, "trim", [(x, 0.846 + 0.090 * k * math.cos(math.radians(a)), -0.014 + 0.106 * k * math.sin(math.radians(a))) for a in (-66, -33, 0, 33, 66)], 0.0095, 0.0095, 8)
+    # O tambor dos rebites, de lado, com a calha até à boca.
+    drum = frame((0.196, 0.590, -0.050), (1, 0, 0), (0, 0, 1))
+    mtube(p, "metal", drum, 0.0920, 0.086, 34, bevel=0.006)
+    for x in (-0.040, 0.040):
+        mtube(p, "dark", sub(drum, 0, x, 0), 0.0980, 0.013, 34, bevel=0.003)
+    nut(p, "trim", sub(drum, 0, 0.052, 0), 0.0320, 0.016)
+    for k in range(6):
+        a = math.radians(60 * k)
+        mtube(p, "glow", sub(drum, 0.0620 * math.cos(a), 0.0475, 0.0620 * math.sin(a)), 0.0085, 0.004, 12)
+    band(p, "metal", [(0.196, 0.655, 0.018), (0.190, 0.650, 0.070), (0.150, 0.632, 0.122), (0.104, 0.612, 0.136)],
+         [(0.2, 0.5, 1), (0.6, 0.2, 1), (0.6, 0.1, 1), (0.2, 0.1, 1)], 0.050, 0.010)
+    # Do outro lado, a manivela e o «05»; atrás, a grelha.
+    crank = frame((-0.150, 0.590, -0.050), (-1, 0, 0), (0, 1, 0))
+    mtube(p, "metal", crank, 0.0300, 0.022, 22, bevel=0.003)
+    rod(p, "metal", at(crank, 0, 0.016, 0), at(crank, 0.050, 0.016, 0.050), 0.0095, 10)
+    rod(p, "rust", at(crank, 0.050, 0.010, 0.050), at(crank, 0.050, 0.066, 0.050), 0.0140, 14)
+    serial(p, plane((-0.1455, 0.640, 0.052), (-1, 0, 0), (0, 0, 1)), "05", 0.040, "trim", 0.0030)
+    for k in range(4):
+        mbox(p, "dark", T(0, 0.540 + 0.034 * k, -0.1755), (0.150, 0.014, 0.010), 0.004, 1)
+
+
+def sentry_gun(p):
+    """A minigun, no eixo dos canos (a sair para +Z)."""
+    up = frame((0, 0, 0), (0, 0, 1), (0, 1, 0))         # Y ao longo dos canos
+    thread(p, "metal", sub(up, 0, 0.230, 0), 0.0270, 0.420, 0.0230, 16)
+    nut(p, "trim", sub(up, 0, 0.098, 0), 0.0820, 0.040)
+    for k in range(6):
+        a = math.radians(60 * k)
+        u, w = 0.0530 * math.cos(a), 0.0530 * math.sin(a)
+        mtube(p, "metal", sub(up, u, 0.360, w), 0.0205, 0.560, 16)
+        mtube(p, "metal", sub(up, u, 0.628, w), 0.0235, 0.030, 16, bevel=0.003)
+        mtube(p, "dark", sub(up, u, 0.6425, w), 0.0135, 0.004, 14)
+    for v, role in ((0.270, "team"), (0.545, "trim")):
+        mtube(p, "dark", sub(up, 0, v, 0), 0.0900, 0.036, 6, bevel=0.005)
+        mtube(p, role, sub(up, 0, v, 0), 0.0930, 0.012, 6, bevel=0.002)
+    nut(p, "metal", sub(up, 0, 0.565, 0), 0.0260, 0.024)
+
+
+def sentry_scene():
+    """A sentinela montada, para os renders."""
+    model = bn.Model()
+    sentry_base(model.part("base", None))
+    q = model.part("pernas", None)
+
+    class At:
+        def __init__(self, m):
+            self.m = m
+
+        def add(self, role, bm, matrix):
+            q.add(role, bm, self.m @ matrix)
+    for k in range(3):
+        sentry_leg(At(Matrix.Rotation(math.radians(180 + 120 * k), 4, "Y") @ T(*SENTRY_HINGE)))
+    sentry_body(model.part("corpo", None))
+    g = model.part("minigun", None)
+    sentry_gun(type("Gun", (), {"add": lambda _s, role, bm, m: g.add(role, bm, T(*SENTRY_AXIS) @ m)})())
+    return model
+
+
+# ======================================================================================
 # O modelo inteiro
 # ======================================================================================
 def build_body(model, face_role="face"):
@@ -1181,13 +1328,25 @@ def escala(outdir):
     bn.shot(out / "escala.png")
 
 
+def sentinela(outdir):
+    out = Path(outdir)
+    out.mkdir(parents=True, exist_ok=True)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    mats = bn.materials("estudio", "calmo", PALETTE)
+    bn.make_objects(sentry_scene(), mats)
+    cam = br.stage(800, 800, 48)
+    for name, d in (("frente", (0.62, 0.34, 0.80)), ("costas", (-0.60, 0.40, -0.80))):
+        bn.aim(cam, (0, 0.450, 0.06), d, dist=3.3)
+        bn.shot(out / f"sentinela-{name}.png")
+
+
 def main():
     args = sys.argv[1:]
     cmd = args[0] if args else ""
     if cmd in ("estudio", "braco", "perto"):
         {"estudio": estudio, "braco": braco, "perto": perto}[cmd](args[1], args[2:])
-    elif cmd == "escala":
-        escala(args[1])
+    elif cmd in ("escala", "sentinela"):
+        {"escala": escala, "sentinela": sentinela}[cmd](args[1])
     elif cmd == "blend":
         build_scene()
         bpy.ops.wm.save_as_mainfile(filepath=str(Path(args[1]).resolve()), compress=True)
