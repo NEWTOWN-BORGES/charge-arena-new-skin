@@ -43,7 +43,7 @@ const STATION_SKIN = 100
 const BRICKS = ["brick_bit_mech", "brick_salvo_mech", "brick_orbita_mech", "brick_broto", "brick_bigorna_mech",
 	"brick_eclipse_mech", "brick_rosca_mech", "brick_faisca_mech", "batida13_brick", "brick_gancho_mech",
 	"brick_helio_mech", "brick_magnus_mech"]
-const EYES = ["capsule", "dots", "bars", "square", "slant", "monocle", "visor", "equalizer", "single", "rings", "stars", "arcs", "slits", "sweet", "grandpa", "cabin", "veteran", "doctor", "astro", "ninja", "broken", "noble"]
+const EYES = ["capsule", "dots", "bars", "square", "slant", "monocle", "visor", "equalizer", "single", "rings", "stars", "arcs", "slits", "sweet", "grandpa", "cabin", "veteran", "doctor", "astro", "ninja", "broken", "noble", "hero", "dusk"]
 # Tops and crests are modelled for a head whose top is at HEAD_TOP and centre at HEAD_CENTER;
 # the roster's "heads" table says where each real head sits, and the parts follow it.
 const HEAD_TOP = 1.8
@@ -249,21 +249,23 @@ static func _read_kit(library: PackedScene) -> void:
 			_parts["leg_wheel"] = items
 	scene.free()
 
-## Os robôs redesenhados: o BIT, o SALVO, a ÓRBITA, o BROTO, o BIGORNA, o ROSCA, o FAÍSCA, a BATIDA, o GANCHO e o MAGNUS
+## Os robôs redesenhados: o BIT, o SALVO, a ÓRBITA, o BROTO, o BIGORNA, o ROSCA, o FAÍSCA, a BATIDA, o GANCHO, o HÉLIO e o MAGNUS
 ## (tools/blender/<robô>_novo_jogo.py), entradas "alt" do roster. Só se vestem nas versões exportadas
 ## com a sua marca; as ferramentas de render e os testes podem pedi-los com force_new_bit ou com as
-## marcas em force_new. As versões difíceis e o resto não mudam, menos o MAGNUS IMPERADOR (23): é a forma
-## verdadeira do MAGNUS, a surpresa que abre a história difícil, e veste-se com a marca dele.
+## marcas em force_new. As versões difíceis e o resto não mudam, menos o MAGNUS IMPERADOR (23), a forma
+## verdadeira do MAGNUS que abre a história difícil, e o HÉLIO POENTE (21), o corrompido: vestem-se com a marca deles.
 const Spinner = preload("res://scripts/presentation/spinner.gd")
 const Floater = preload("res://scripts/presentation/floater.gd")
+const Wings = preload("res://scripts/presentation/wings.gd")
 const NEW_ROBOTS := {0: "bit_novo", 1: "salvo_novo", 2: "orbita_novo", 3: "broto_novo", 4: "bigorna_novo", 6: "rosca_novo", 7: "faisca_novo", 8: "batida_novo", 9: "gancho_novo",
-	11: "magnus_novo", 23: "magnus_solar"}
-const WORN_WITH := {"magnus_solar": "magnus_novo"}
+	10: "helio_novo", 11: "magnus_novo", 21: "helio_poente", 23: "magnus_solar"}
+const WORN_WITH := {"magnus_solar": "magnus_novo", "helio_poente": "helio_novo"}
 const NEW_KITS := {"bit_novo": "res://art/robots/bitnovo.glb", "broto_novo": "res://art/robots/brotonovo.glb",
 	"rosca_novo": "res://art/robots/roscanovo.glb", "bigorna_novo": "res://art/robots/bigornanovo.glb",
 	"salvo_novo": "res://art/robots/salvonovo.glb", "batida_novo": "res://art/robots/batidanovo.glb",
 	"gancho_novo": "res://art/robots/ganchonovo.glb", "orbita_novo": "res://art/robots/orbitanovo.glb",
-	"faisca_novo": "res://art/robots/faiscanovo.glb", "magnus_novo": "res://art/robots/magnusnovo.glb"}
+	"faisca_novo": "res://art/robots/faiscanovo.glb", "magnus_novo": "res://art/robots/magnusnovo.glb",
+	"helio_novo": "res://art/robots/helionovo.glb"}
 static var force_new_bit := false
 static var force_new: Array = []
 static var _new_read: Dictionary = {}
@@ -750,8 +752,8 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 		var holder: Node3D = holders.get(parent_name)
 		if holder == null:
 			continue
-		# O anel da ÓRBITA nova gira sozinho; os tambores do FAÍSCA novo flutuam.
-		var node: Node3D = Spinner.new() if e.has("spin") else Floater.new() if e.has("float") else Node3D.new()
+		# O anel da ÓRBITA nova gira sozinho; os tambores do FAÍSCA novo flutuam; as asas do HÉLIO novo abrem-se.
+		var node: Node3D = Spinner.new() if e.has("spin") else Floater.new() if e.has("float") else Wings.new() if e.has("wing") else Node3D.new()
 		node.name = String(e.name)
 		if e.has("spin"):
 			node.axis = _vector(e.spin.slice(0, 3), Vector3.UP).normalized()
@@ -760,6 +762,10 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 		node.position = pivot - pivots[parent_name]
 		if e.has("float"):
 			node.setup(e.float)
+		if e.has("wing"):
+			node.setup(e.wing)
+		if e.has("quill"):
+			holder.hold(node, e.quill)
 		# Um corrompido pode trocar uma peça do braço por outra no mesmo sítio ("rig_parts" no
 		# parts_add do roster: o GANCHO NEGRO tem uma ponta de espada em vez do arpéu da boca).
 		var piece_part: String = String(plan.parts.get("rig_parts", {}).get(String(e.part), String(e.part)))
@@ -772,7 +778,7 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 			node.set_meta("rig_show", e.show)
 		holders[node.name] = node
 		pivots[node.name] = pivot
-		if not (e.has("spin") or e.has("float")):
+		if not ["spin", "float", "wing", "quill"].any(func(own): return e.has(own)):
 			order.append(node)
 	body.set_meta("rig", order)
 	body.set_meta(rest_track, float(rig.get("rest", 1.0)))

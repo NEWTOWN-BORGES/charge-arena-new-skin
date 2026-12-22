@@ -4,9 +4,9 @@ extends SceneTree
 ## ROSCA (rosca_novo_jogo.py), velho e quase da altura do BIT, o BIGORNA (bigorna_novo_jogo.py), forte e
 ## robusto, o SALVO (salvo_novo_jogo.py), o sargento baixo e largo, a BATIDA (batida_novo_jogo.py), a médica
 ## atenciosa, o GANCHO (gancho_novo_jogo.py), o rapaz que sonha ser capitão, a ÓRBITA (orbita_novo_jogo.py), um
-## fato espacial com um robozinho lá dentro, o FAÍSCA (faisca_novo_jogo.py), o caçador ninja, e o MAGNUS
-## (magnus_novo_jogo.py), o vilão que já foi herói, com a sua forma verdadeira, o IMPERADOR. Assentam os pés no
-## chão, têm a cara deles no ecrã, e a mão direita transforma-se em arma peça a peça; parado, o braço é uma malha só.
+## fato espacial com um robozinho lá dentro, o FAÍSCA (faisca_novo_jogo.py), o caçador ninja, o MAGNUS
+## (magnus_novo_jogo.py), o vilão que já foi herói, com a sua forma verdadeira, o IMPERADOR, e o HÉLIO
+## (helio_novo_jogo.py), o cavaleiro do sol, com o corrompido, o HÉLIO POENTE. Assentam os pés no chão, têm a cara deles no ecrã, e a mão direita transforma-se em arma peça a peça; parado, o braço é uma malha só.
 ## (O BIT novo tem o seu teste: test_bit_novo.)
 const Robots = preload("res://scripts/presentation/robots.gd")
 const FakeView = preload("res://tests/support/fake_view.gd")
@@ -15,6 +15,7 @@ const SiegeFx = preload("res://scripts/castle_siege/siege_game_fx.gd")
 const AnchorShot = preload("res://scripts/presentation/anchor_shot.gd")
 const StarChart = preload("res://scripts/presentation/star_chart.gd")
 const Floater = preload("res://scripts/presentation/floater.gd")
+const Wings = preload("res://scripts/presentation/wings.gd")
 const CASES := [
 	{"skin": 3, "mark": "broto_novo", "prefix": "broton_", "old": "broto2_head", "face": "sweet", "tall": [1.4, 1.7],
 		"loose": ["RShellF", "RShellT", "RRingF", "RRingT", "RRotor"],
@@ -40,6 +41,9 @@ const CASES := [
 	{"skin": 11, "mark": "magnus_novo", "prefix": "magnusn_", "old": "", "face": "broken", "tall": [1.85, 2.05],
 		"loose": ["RSleeve", "RTube", "RRocket", "RVent0", "RVent1", "RSight", "RPalm", "RPlate0", "RPlate3"],
 		"paths": ["RSleeve/RCollar", "RPalm/RFingers0/RFingers1/RFingers2", "RPalm/RThumb"]},
+	{"skin": 10, "mark": "helio_novo", "prefix": "helion_", "old": "helio7_head", "face": "hero", "tall": [2.3, 2.55],
+		"loose": ["RHinge", "RRay0", "RRay7"],
+		"paths": ["RHinge/RBlade0", "RHinge/RBlade1", "RHinge/RSpike", "RPalm/RFingers0/RFingers1/RFingers2", "RPalm/RThumb"]},
 	{"skin": 9, "mark": "gancho_novo", "prefix": "ganchon_", "old": "", "face": "single", "tall": [1.35, 1.6],
 		"loose": ["RCuff0", "RCuff3", "RPalm"],
 		"paths": ["RPalm/RFingers0/RFingers1/RFingers2", "RPalm/RThumb"]},
@@ -82,6 +86,7 @@ func run() -> void:
 	await suit()
 	await storm()
 	emperor()
+	wings()
 	Robots.force_new = []
 	print("ROBOS_NOVOS OK" if failures == 0 else "ROBOS_NOVOS: %d falhas" % failures)
 	quit(failures)
@@ -493,6 +498,64 @@ func emperor() -> void:
 	check(absf(tall[0] - tall[1]) < 0.06, "são da mesma altura")
 	var skins = load("res://scripts/progression/skins.gd").CATALOG
 	check(skins[23].has("secret") and not String(skins[11].about).contains("Raio Solar") and not String(skins[22].about).contains("MAGNUS"), "e o hangar não estraga a surpresa")
+	view.free()
+
+## O HÉLIO e o corrompido, o HÉLIO POENTE: o mesmo corpo, cada um com as suas peças. As asas respiram em repouso,
+## levantam-se em guarda e abrem-se em leque com a ultimate; no POENTE, as labaredas do sol negro andam à roda.
+func wings() -> void:
+	Robots.force_new = []
+	check(String(Robots.recipe(21).key) == "cast21" and String(Robots.recipe(21).parts.head) == "helio7_head", "sem a marca, o HÉLIO POENTE é o de sempre")
+	Robots.force_new = ["helio_novo"]
+	var bright: Dictionary = Robots.recipe(10)
+	var dusk: Dictionary = Robots.recipe(21)
+	check(String(dusk.key) == "cast21n" and String(dusk.parts.head) == "heliop_head" and bool(dusk.hard) and not bool(bright.hard), "com a marca, o corrompido veste as peças dele")
+	check(dusk.muzzle == bright.muzzle and dusk.hip == bright.hip, "é o mesmo corpo, com a mesma lâmina")
+	var view := ArenaView.new()
+	root.add_child(view)
+	var turn := func(node: Node, times: int) -> void:
+		for i in times:
+			node._process(0.05)
+	for skin in [10, 21]:
+		var who := String(Robots.cast()[skin].name)
+		var body := Node3D.new()
+		view.add_child(body)
+		Robots.build(view, body, skin, Color("00caff"))
+		check(int(Robots._face(body).get_shader_parameter("style")) == Robots.EYES.find("hero" if skin == 10 else "dusk"), "a cara do %s é a dele" % who)
+		var pair: Array = Wings.of(body)
+		check(pair.size() == 2 and pair.all(func(w): return w.quills.size() == 7), "%s: duas asas, com sete penas compridas cada uma" % who)
+		var tip := func() -> float:                       # até onde sobe a primeira pena
+			var mesh: MeshInstance3D = body.get_node("RWing0/RQuill00/Robot_paint")
+			return (body.global_transform.affine_inverse() * mesh.global_transform * mesh.mesh.get_aabb()).end.y
+		body.set_meta("deploy", 0.0)
+		for w in pair:
+			turn.call(w, 80)
+		var rest: float = tip.call()
+		check(pair.all(func(w): return w.open < 0.02), "em repouso, fechadas")
+		body.set_meta("deploy", 1.0)
+		for w in pair:
+			turn.call(w, 80)
+		check(pair.all(func(w): return absf(w.open - Wings.GUARD) < 0.02), "com a arma feita, em guarda")
+		view.spread_wings(0, body, true)
+		view.spread_wings(0, body, true)
+		for w in pair:
+			turn.call(w, 80)
+		var high: float = tip.call()
+		check(pair.all(func(w): return w.open > 0.98) and high > rest + 0.3, "com a ultimate abrem-se em leque (%.2f para %.2f m)" % [rest, high])
+		view.spread_wings(0, body, false)
+		for w in pair:
+			turn.call(w, 80)
+		check(pair.all(func(w): return not w.called and w.open < 0.35) and view.winged.get(0) == null, "e, no fim, voltam à guarda")
+		var seen: Array = measure(body)
+		var box: AABB = seen[0]
+		check(int(seen[1]) < 90000, "%s: %.2f m até ao cimo, %d triângulos" % [who, box.end.y, int(seen[1])])
+		var flames: Node3D = body.get_node_or_null("RFlames")
+		check((flames != null) == (skin == 21), "o sol negro é só do corrompido")
+		if flames != null:
+			var before: Basis = flames.basis
+			flames._process(0.5)
+			check(not flames.basis.is_equal_approx(before) and absf(flames.basis.z.z - 1.0) < 0.001, "e as labaredas andam à roda dele")
+			check(box.end.y > 2.45 and box.end.z > 0.55, "enorme, às costas (%.2f m de alto)" % box.end.y)
+		body.free()
 	view.free()
 
 func one(case: Dictionary) -> void:

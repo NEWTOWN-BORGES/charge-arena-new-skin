@@ -3,7 +3,7 @@ shader_type spatial;
 // style stays crisp from the gallery close-up down to a few pixels in the arena.
 // style: 0 capsule, 1 dots, 2 bars, 3 square, 4 slant, 5 monocle, 6 visor, 7 equalizer,
 //        8 single, 9 rings, 10 stars, 11 arcs, 12 slits, 13 sweet,
-//        14 grandpa, 15 cabin, 16 veteran, 17 doctor, 18 astro, 19 ninja, 20 broken, 21 noble.  mood: 0 calm, 1 happy, 2 dizzy,
+//        14 grandpa, 15 cabin, 16 veteran, 17 doctor, 18 astro, 19 ninja, 20 broken, 21 noble, 22 hero, 23 dusk.  mood: 0 calm, 1 happy, 2 dizzy,
 //        3 angry (season two's corrupted friends: brows slanting down to the middle).
 // Moods 4+ are the screen's emotions (BIT's face is a real screen): 4 laugh, 5 sad, 6 surprised,
 // 7 in love, 8 star-struck, 9 KO, 10 focus (crosshair), 11 sleepy, 12 wink, 13 confused,
@@ -24,6 +24,8 @@ shader_type spatial;
 // "broken" (the new MAGNUS) is a cracked visor under a heavy brow: one eye burns, the other keeps losing the signal, and
 // once in a while, for a blink, a golden sun shows up that he cannot place. "noble" (MAGNUS IMPERADOR) is the same
 // visor, whole: two calm eyes of light. Neither has a mouth on the screen.
+// "hero" (the new HÉLIO) keeps the eyes he always had, two suns with their ring, now under the golden V of his brow;
+// "dusk" (HÉLIO POENTE) is the same visor with the sun going down in it: half discs cut by the brow, a slit in each.
 // "slits" fills a narrow eye slit cut into a hull, not a screen: two bars nearly its height.
 render_mode unshaded, shadows_disabled;
 
@@ -511,6 +513,7 @@ float cheeks(vec2 p) {
 vec3 accent_color() {
 	if (style >= 20 && mood < 4) return vec3(1.0, 0.7, 0.16);      // the sun he forgot
 	if (style == 20 && mood != 5 && mood != 15) return vec3(1.0, 0.16, 0.12);
+	if (style == 23) return vec3(1.0, 0.24, 0.04);
 	if (style == 13 && mood < 4) return vec3(1.0, 0.3, 0.24);
 	if (style == 17 && mood < 4) return vec3(1.0, 0.26, 0.36);
 	if (style == 8 && evil > 0.5) {
@@ -741,6 +744,18 @@ vec2 ninja_face(vec2 p, float lid) {
 }
 
 const float KNIGHT_GAP = 0.73;
+const float HERO_GAP = 0.58;
+
+float hero_eye(vec2 q) {
+	return max(min(abs(length(q) - 0.223) - 0.033, length(q) - 0.134), (q.y - 0.153 - 0.26 * q.x) / 1.033);
+}
+
+float dusk_eye(vec2 q) {
+	float disc = (length(q / vec2(0.33, 0.26)) - 1.0) * 0.26;
+	float slit = (length((q - vec2(-0.02, -0.05)) / vec2(0.055, 0.2)) - 1.0) * 0.055;
+	return max(max(disc, -slit), (q.y - 0.026 - 0.49 * q.x) / 1.113);
+}
+
 
 float slab4(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d) {
 	// A convex quad, corners counterclockwise.
@@ -789,17 +804,22 @@ vec2 knight_face(vec2 p, float lid) {
 		p.x += bad * 0.26 * (dice(vec2(row, tick)) - 0.5);
 		if (bad > 0.5 && (dice(vec2(row, tick + 0.5)) < 0.2 || abs(fract(p.y * 9.0) - 0.5) > 0.40)) return vec2(9.0);
 	}
-	vec2 q = vec2(abs(p.x) - KNIGHT_GAP, p.y + 0.06);
+	float gap = style >= 22 ? HERO_GAP : KNIGHT_GAP;
+	bool wicked = broken || style == 23;
+	vec2 q = vec2(abs(p.x) - gap, p.y + (style >= 22 ? 0.114 : 0.06));
+	if (style == 22 && mood == 0) return vec2(hero_eye(vec2(q.x, q.y / lid)), 9.0);
+	if (style == 23 && (mood == 0 || mood == 3)) return vec2(dusk_eye(vec2(q.x, mood == 0 ? q.y / lid : q.y)), 9.0);
 	if (mood == 0 || (mood == 3 && broken)) {
 		if (broken) return vec2(slab4(vec2(q.x, mood == 0 ? q.y / lid : q.y), vec2(-0.47, -0.29), vec2(0.48, -0.20), vec2(0.48, 0.34), vec2(-0.47, mood == 0 ? 0.02 : -0.10)), 9.0);
 		vec2 e = turn(0.18) * vec2(q.x, (q.y + 0.03) / lid);
 		return vec2(sd_box(e, vec2(0.40, 0.165), 0.13), 9.0);
 	}
-	if (mood == 1) return vec2(sd_arch(turn(broken ? 0.32 : 0.0) * (q + vec2(0.0, 0.07)), 0.24, 0.062), 9.0);
-	if (mood < 4) return vec2(eye(vec2(p.x - side * KNIGHT_GAP, q.y) / 2.2, side) * 2.2, 9.0);
+	if (mood == 1) return vec2(sd_arch(turn(wicked ? 0.32 : 0.0) * (q + vec2(0.0, 0.07)), 0.24, 0.062), 9.0);
+	if (mood < 4) return vec2(eye(vec2(p.x - side * gap, q.y) / 2.2, side) * 2.2, 9.0);
 	if (mood == 10 || mood == 16 || mood == 17 || mood == 18) return emote(p / 1.6, vec2(50.0), 0.0) * 1.6;
 	const float K = 1.95;
-	vec2 e = emote(p / K, vec2(p.x, q.y / lid) / K, KNIGHT_GAP / K) * K;
+	vec2 e = emote(p / K, vec2(p.x, q.y / lid) / K, gap / K) * K;
+	if (style >= 22) return e;
 	return vec2(max(e.x, -sd_box(p + vec2(0.0, 0.42), vec2(0.42, 0.28), 0.0)), e.y);
 }
 

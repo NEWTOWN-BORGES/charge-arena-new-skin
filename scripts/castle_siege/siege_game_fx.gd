@@ -551,11 +551,14 @@ func start_vortex(at: Vector3, seconds: float) -> void:
 ## A preparação da ultimate do jogo: o anel com o selo que se fecha sobre o robô.
 func start_windup(caster, id: String, seconds: float) -> void:
 	_windup_state = {"caster": caster, "id": id, "left": seconds, "total": seconds}
+	Wings.spread(caster.robot, true, seconds)      # as asas do HÉLIO novo abrem-se
 
 func stop_windup(caster = null) -> void:
 	var drummer = caster if caster != null else _windup_state.get("caster")
 	if drummer != null and is_instance_valid(drummer):
 		Floater.roll(drummer.robot, 0.0)      # os tambores do FAÍSCA novo dão a última batida
+		var robot: Node = drummer.robot
+		get_tree().create_timer(1.6).timeout.connect(func(): if is_instance_valid(robot): Wings.spread(robot, false))
 	if caster == null or _windup_state.get("caster") == caster:
 		_windup_state = {}
 

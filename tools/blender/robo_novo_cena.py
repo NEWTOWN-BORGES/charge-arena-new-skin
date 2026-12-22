@@ -43,11 +43,15 @@ def scene(mod, rig=True):
 
 
 def reveal(mod, objs, t):
-    """Esconde as peças que no instante `t` da transformação ainda estão dentro do braço (`SHOW` do modelo)."""
+    """Esconde as peças que no instante `t` da transformação ainda estão dentro do braço (`SHOW` do modelo) ou que já lá
+    entraram (`HIDE`, só no braço direito)."""
     for ob in objs:
         for name, start in getattr(mod, "SHOW", {}).items():
             if ob.name.startswith(name):
                 ob.hide_render = t < start
+        for name, end in getattr(mod, "HIDE", {}).items():
+            if ob.name.startswith(name) and ob.name.split("__")[0].endswith(".R") and not ob.name.startswith("dedos"):
+                ob.hide_render = t >= end
 
 
 def folder(path):
@@ -73,7 +77,7 @@ def braco(mod, outdir, times=()):
     F = bn.limb(mod.ELBOW, mod.WRIST, 1)
     bn.show(objs, lambda n: n.endswith(".R") and n.startswith(mod.ARM_PIECES) and not n.startswith("dedos"))
     ln = (mod.ELBOW - mod.WRIST).length
-    bn.aim(cam, at(F, 0, -ln * getattr(mod, "ARM_LOOK", 0.85), 0), F.to_3x3() @ Vector((0.62, 0.10, -0.78)), dist=ln * 9.6, up=F.to_3x3() @ Vector((0, 1, 0)))
+    bn.aim(cam, at(F, 0, -ln * getattr(mod, "ARM_LOOK", 0.85), 0), F.to_3x3() @ Vector(getattr(mod, "ARM_FROM", (0.62, 0.10, -0.78))), dist=ln * getattr(mod, "ARM_FAR", 9.6), up=F.to_3x3() @ Vector((0, 1, 0)))
     for t in [float(x) for x in times] or [0.0, 0.16, 0.30, 0.44, 0.58, 0.72, 0.86, 1.0]:
         br.apply_motion(objs, mod.arm_motion(t), ".R")
         reveal(mod, objs, t)

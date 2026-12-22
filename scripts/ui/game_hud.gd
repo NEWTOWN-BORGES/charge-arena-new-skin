@@ -112,6 +112,7 @@ signal map_chosen(world: String)
 signal map_picker_closed
 signal map_orbited(dx: float, dy: float)
 signal map_zoomed(factor: float)
+const Wings = preload("res://scripts/presentation/wings.gd")
 const MapGuard = preload("res://scripts/ui/map_guard.gd")
 const MapKey = preload("res://scripts/ui/map_key.gd")
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
@@ -660,6 +661,7 @@ func build_skin_viewer() -> void:
 	viewer.stretch = true
 	viewer.mouse_filter = Control.MOUSE_FILTER_STOP
 	viewer.gui_input.connect(viewer_input)
+	viewer.resized.connect(func(): frame_viewer(measure_viewer_pilot()))      # the width the wings need is only known here
 	# O fundo é transparente, e a cor chega já multiplicada pela transparência: misturada outra vez, o
 	# vidro (o capacete da ÓRBITA nova) escurecia.
 	var blend := CanvasItemMaterial.new()
@@ -738,6 +740,9 @@ func frame_viewer(tall: float) -> void:
 	var middle: float = tall * 0.5
 	# What half an image has to cover, plus a little air, converted into a distance.
 	var reach: float = maxf(middle + 0.12, 0.85)
+	# The new HÉLIO is as wide as his wings: they fit too.
+	if not viewer_brick_mode and is_instance_valid(viewer) and viewer.size.x > 1.0 and not Wings.of(viewer_pilot).is_empty():
+		reach = maxf(reach, Wings.SPAN * viewer.size.y / viewer.size.x)
 	var back: float = reach / tan(deg_to_rad(viewer_camera.fov) * 0.5)
 	var distance = (back + 0.15) * viewer_zoom
 	var tilt = 0.18 + viewer_pitch

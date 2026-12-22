@@ -100,6 +100,8 @@ func run() -> void:
 		var focus := Vector3(0, low + height * 0.5, 0)
 		# Fit the height into 84% of the picture (the card keeps room for its name under it).
 		var span: float = maxf(height / 0.84, wide * 2.0 * float(SIZE.y) / float(SIZE.x) / 0.9)
+		if not Robots.Wings.of(stage).is_empty():      # o HÉLIO novo, de asas: mais longe, para caberem
+			span *= 1.09
 		var distance: float = span * 0.5 / tan(deg_to_rad(camera.fov * 0.5))
 		camera.position = focus + Vector3(-0.55, 0.16, -1.0).normalized() * distance
 		camera.look_at(focus + Vector3(0, height * 0.03, 0))

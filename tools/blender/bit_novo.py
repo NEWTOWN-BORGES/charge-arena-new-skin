@@ -1455,11 +1455,12 @@ def b2g(v):
     return Vector((v[0], v[2], -v[1]))
 
 
-def pose(arm, rotations=None, aims=None, offset=None):
+def pose(arm, rotations=None, aims=None, offset=None, rolls=None):
     """Põe o esqueleto numa pose. `rotations`: {osso: [(eixo, graus), ...]} à volta da cabeça do
     osso, em eixos do mundo (Godot) do repouso; `aims`: {osso: direção (Godot)} para onde o osso
-    fica a apontar, depois de os pais se mexerem (sem torcer); `offset`: deslocação da bacia."""
-    rotations, aims = rotations or {}, aims or {}
+    fica a apontar, depois de os pais se mexerem (sem torcer); `offset`: deslocação da bacia;
+    `rolls`: {osso: graus} torce à volta da sua direção um osso que está em `aims`."""
+    rotations, aims, rolls = rotations or {}, aims or {}, rolls or {}
     posed = {}
     for b in arm.data.bones:
         rest = b.matrix_local
@@ -1473,7 +1474,7 @@ def pose(arm, rotations=None, aims=None, offset=None):
         if b.name in aims:
             rest_dir = (b.tail_local - b.head_local).normalized()
             want = (delta.to_3x3().inverted() @ g2b(aims[b.name])).normalized()
-            r = rest_dir.rotation_difference(want).to_matrix()
+            r = Matrix.Rotation(math.radians(rolls.get(b.name, 0)), 3, want) @ rest_dir.rotation_difference(want).to_matrix()
         posed[b.name] = delta @ Matrix.Translation(head_) @ r.to_4x4() @ Matrix.Translation(-head_) @ rest
         arm.pose.bones[b.name].matrix = posed[b.name]
         bpy.context.view_layer.update()

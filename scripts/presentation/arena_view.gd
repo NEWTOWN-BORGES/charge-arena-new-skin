@@ -32,6 +32,7 @@ const CombatFinish = preload("res://scripts/presentation/combat_finish.gd")
 const AnchorShot = preload("res://scripts/presentation/anchor_shot.gd")
 const StarChart = preload("res://scripts/presentation/star_chart.gd")
 const Floater = preload("res://scripts/presentation/floater.gd")
+const Wings = preload("res://scripts/presentation/wings.gd")
 const ArenaFinish = preload("res://scripts/presentation/arena_finish.gd")
 const ArtStyle = preload("res://scripts/presentation/art_style.gd")
 const GRASS = preload("res://shaders/grass_painted.gdshader")
@@ -3254,6 +3255,18 @@ func roll_drums(team: int, robot: Node, wind: float) -> void:
 	if robot != null and is_instance_valid(robot):
 		Floater.roll(robot, wind)
 
+## As asas do HÉLIO novo abrem-se enquanto a ultimate dele carrega e dispara.
+var winged := {}       # o robô de cada equipa com as asas abertas
+
+func spread_wings(team: int, robot: Node, on: bool) -> void:
+	if winged.get(team) == (robot if on else null):
+		return
+	if winged.get(team) != null and is_instance_valid(winged[team]):
+		Wings.spread(winged[team], false)
+	winged[team] = robot if on else null
+	if on:
+		Wings.spread(robot, true)
+
 func beat_drum(rules, team: int) -> void:
 	var pilot := int(rules.caster[team])
 	if pilot >= 0 and pilot < units.size():
@@ -4397,6 +4410,7 @@ func update_power_effects(rules, dt: float) -> void:
 		charging.visible = state.ultimate_windup > 0
 		var storm: bool = charging.visible and String(state.ultimate_id) in ["thunder", "b_spark"]
 		roll_drums(team, units[who] if who < units.size() else null, maxf(1.0 - state.ultimate_windup / Rules.ULTIMATE_WINDUP, 0.001) if storm else 0.0)
+		spread_wings(team, units[who] if who < units.size() else null, charging.visible or (state.ultimate_time > 0 and String(state.ultimate_id) in ["sun_ray", "sun_beam"]))
 		if charging.visible:
 			# Winding up: a ring of light closes on the pilot and sparks rise out of it.
 			var pilot: Vector2 = rules.players[who].p
