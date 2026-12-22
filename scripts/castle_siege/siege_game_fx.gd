@@ -306,8 +306,87 @@ func siege_bloom(points: Array) -> void:
 				for k in range(3):
 					fx.emit("glow", p + Vector3(randf_range(-0.2, 0.2), 0.1, randf_range(-0.2, 0.2)), Vector3(0, randf_range(1.6, 2.6), 0), Color(pale, 0.9), 0.18, 0.02, 0.8)
 
+## A COURAÇA do BIGORNA novo: armações de aço com faixas de perigo (a peça bigornan_plate) descem por um
+## cabo sobre as ameias do castelo (os tijolos sem outro por cima), das da frente para trás, ficam enquanto
+## a couraça dura e são içadas no fim; a de um tijolo que se parte desaparece com ele. Sem a marca devolve
+## false: ficam os cristais de sempre.
+const FRAMES := 120
+const FRAME_SCALE := Vector3(1.17, 1.5, 1.95)      # do tijolo da arena para o cubo do castelo
+const FRAME_HIGH := 7.0
+const FRAME_FALL := 0.55
+var _frames: Dictionary = {}
+
+func siege_frames(field, seconds: float) -> bool:
+	if not Robots.use_new("bigorna_novo"):
+		return false
+	var cells: Dictionary = {}
+	for i in field.count():
+		if field.is_alive(i):
+			cells[Vector3i((field.positions[i] * 10.0).round())] = i
+	var picks: Array = []
+	for cell in cells:
+		if not cells.has(cell + Vector3i(0, 9, 0)) and not cells.has(cell + Vector3i(0, 8, 0)) and not cells.has(cell + Vector3i(0, 10, 0)):
+			picks.append(cells[cell])
+	if picks.is_empty():
+		return true
+	picks.sort_custom(func(a: int, b: int) -> bool: return field.positions[a].dot(field.front) > field.positions[b].dot(field.front))
+	picks.resize(mini(picks.size(), FRAMES))
+	if _frames.has(field.team) and is_instance_valid(_frames[field.team]):
+		_frames[field.team].queue_free()
+	var holder := Node3D.new()
+	holder.name = "Armacoes"
+	add_child(holder)
+	_frames[field.team] = holder
+	Robots.prop(self, holder, "bigornan_plate", ["bigornan_plate"], Robots.colors(BIGORNA_SKIN, field.color))
+	cylinder(holder, Vector3.ZERO, 0.014, FRAME_HIGH, Color("22252b"), false, 5).name = "Cable"
+	var batches: Array = []
+	for part in holder.get_children():
+		if not part is MeshInstance3D:
+			continue
+		var batch := MultiMeshInstance3D.new()
+		batch.multimesh = MultiMesh.new()
+		batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		batch.multimesh.mesh = part.mesh
+		batch.multimesh.instance_count = picks.size()
+		batch.material_override = part.material_override
+		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		batch.set_meta("cable", String(part.name) == "Cable")
+		holder.add_child(batch)
+		batches.append(batch)
+		part.queue_free()
+	var foot := Vector3(0, -0.45 - 0.02, 0)
+	var memo := {"alive": -1}
+	var pose := func(t: float) -> void:
+		# Pousadas todas, só se mexe nelas quando um tijolo se parte.
+		if t > 0.75 + FRAME_FALL and t < seconds:
+			if memo.alive == field.alive_count:
+				return
+			memo.alive = field.alive_count
+		for k in picks.size():
+			var wait: float = 0.6 * float(k) / picks.size() + 0.12 * Rules.float_scatter(k, 12.9898)
+			var fall: float = clampf((t - wait) / FRAME_FALL, 0.0, 1.0)
+			var rise: float = clampf((t - seconds - wait * 0.5) / FRAME_FALL, 0.0, 1.0)
+			var up: float = FRAME_HIGH * (pow(1.0 - fall, 2.0) + rise * rise)
+			var shown: bool = fall > 0.0 and rise < 1.0 and field.is_alive(picks[k])
+			var at: Vector3 = field.positions[picks[k]] + foot + Vector3(0, up, 0)
+			for batch in batches:
+				var basis := Basis.from_scale(Vector3.ONE * 0.000001)
+				if batch.get_meta("cable"):
+					if shown and up > 0.0:
+						basis = Basis.IDENTITY
+					batch.multimesh.set_instance_transform(k, Transform3D(basis, at + Vector3(0, 0.72 * FRAME_SCALE.y + FRAME_HIGH * 0.5, 0)))
+				else:
+					if shown:
+						basis = Basis.from_scale(FRAME_SCALE)
+					batch.multimesh.set_instance_transform(k, Transform3D(basis, at))
+	pose.call(0.0)
+	var tween := holder.create_tween()
+	tween.tween_method(pose, 0.0, seconds + 1.0, seconds + 1.0)
+	tween.tween_callback(holder.queue_free)
+	return true
+
 ## COURAÇA: o cristal fecha-se sobre o castelo (o plating_flash do jogo, em 3D).
-func siege_plating(points: Array) -> void:
+func siege_plating(points: Array, crystals: bool = true) -> void:
 	var color: Color = Rules.power_color("plating")
 	var pale := Color("e8fbff")
 	if points.is_empty():
@@ -316,7 +395,7 @@ func siege_plating(points: Array) -> void:
 	for p in points:
 		middle += p
 	middle /= points.size()
-	for index in range(points.size()):
+	for index in range(points.size() if crystals else 0):
 		if index % 2 != 0 or effects.size() >= effect_limit:
 			continue
 		var crystal = Node3D.new()

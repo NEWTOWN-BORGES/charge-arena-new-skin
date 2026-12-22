@@ -1,12 +1,14 @@
 extends SceneTree
 ## Os robôs redesenhados que só se vestem com a sua marca de exportação (Robots.NEW_ROBOTS; aqui
-## pedidas com Robots.force_new): o BROTO (tools/blender/broto_novo_jogo.py), baixinho e simpático, e o
-## ROSCA (rosca_novo_jogo.py), velho e quase da altura do BIT. Assentam os pés no chão, têm a cara deles
-## no ecrã, e a mão direita transforma-se em arma peça a peça; parado, o braço é uma malha só.
+## pedidas com Robots.force_new): o BROTO (tools/blender/broto_novo_jogo.py), baixinho e simpático, o
+## ROSCA (rosca_novo_jogo.py), velho e quase da altura do BIT, e o BIGORNA (bigorna_novo_jogo.py), forte e
+## robusto. Assentam os pés no chão, têm a cara deles no ecrã, e a mão direita transforma-se em arma peça
+## a peça; parado, o braço é uma malha só.
 ## (O BIT novo tem o seu teste: test_bit_novo.)
 const Robots = preload("res://scripts/presentation/robots.gd")
 const FakeView = preload("res://tests/support/fake_view.gd")
 const ArenaView = preload("res://scripts/presentation/arena_view.gd")
+const SiegeFx = preload("res://scripts/castle_siege/siege_game_fx.gd")
 const CASES := [
 	{"skin": 3, "mark": "broto_novo", "prefix": "broton_", "old": "broto2_head", "face": "sweet", "tall": [1.4, 1.7],
 		"loose": ["RShellF", "RShellT", "RRingF", "RRingT", "RRotor"],
@@ -14,6 +16,9 @@ const CASES := [
 	{"skin": 6, "mark": "rosca_novo", "prefix": "roscan_", "old": "rosca13_head", "face": "grandpa", "tall": [1.8, 2.0],
 		"loose": ["RShell0", "RShell1", "RShell2", "RRing", "RScrew", "RPalm"],
 		"paths": ["RScrew/RBarrel5", "RScrew/RMuzzle", "RRing/RWedge0", "RPalm/RFingers0/RFingers1/RFingers2", "RPalm/RThumb"]},
+	{"skin": 4, "mark": "bigorna_novo", "prefix": "bigornan_", "old": "", "face": "cabin", "tall": [1.8, 2.0],
+		"loose": ["RCollar", "RHub", "RPalm"],
+		"paths": ["RHub/RTine0", "RHub/RTine4", "RHub/RAuger", "RPalm/RFingers0/RFingers1/RFingers2", "RPalm/RThumb"]},
 ]
 
 var failures := 0
@@ -43,6 +48,8 @@ func run() -> void:
 	for case in CASES:
 		one(case)
 	await sentry()
+	plating()
+	siege_plating()
 	Robots.force_new = []
 	print("ROBOS_NOVOS OK" if failures == 0 else "ROBOS_NOVOS: %d falhas" % failures)
 	quit(failures)
@@ -74,6 +81,78 @@ func sentry() -> void:
 	view.spin_sentry(gun, 0.05)
 	check(not is_equal_approx(rotor.rotation.z, before), "a disparar, os canos rodam")
 	view.free()
+
+## A ultimate do BIGORNA: cada tijolo leva uma armação de aço e cristal, que desce por um cabo, do meio da
+## muralha para as pontas, e é içada no fim. Enquanto ninguém a usa não custa desenho nenhum.
+func plating() -> void:
+	var view := ArenaView.new()
+	root.add_child(view)
+	var wall := func() -> void:
+		for team in 2:
+			for x in 3:
+				view.brick_nodes.append(view.make_brick(view, {"team": team, "p": Vector2(x * 0.7 - 0.7, 3.0 - 6.0 * team), "rotation": 0.0}, -1))
+		view.batch_bricks()
+	Robots.force_new = []
+	wall.call()
+	check(view.brick_nodes[0].get_node("Plate") is MeshInstance3D and view.plate_batches.is_empty(), "sem a marca, a couraça é a de sempre")
+	for brick in view.brick_nodes:
+		brick.free()
+	view.brick_nodes.clear()
+	view.brick_instances.clear()
+	Robots.force_new = ["bigorna_novo"]
+	wall.call()
+	var plates: Array = view.brick_nodes.map(func(b): return b.get_node("Plate"))
+	var drawn := func() -> bool: return view.plate_batches.all(func(b): return b.visible)
+	check(view.plate_batches.size() == 4 and not drawn.call() and plates.all(func(p): return not p.visible), "a armação, o cristal e o cabo só se desenham com a couraça")
+	view.plated[0] = true
+	view.crane_plating(0, true)
+	var tween: Tween = view.plate_tweens[0]
+	tween.pause()
+	tween.custom_step(0.25)
+	check(drawn.call() and plates[1].visible and plates[1].position.y > 0.0 and not plates[0].visible, "desce primeiro a do meio")
+	tween.custom_step(1.0)
+	check(plates.slice(0, 3).all(func(p): return p.visible and p.position.y == 0.0 and not p.get_node("Cable").visible), "pousam todas e o cabo solta-se")
+	check(plates.slice(3).all(func(p): return not p.visible), "a muralha do rival fica como estava")
+	view.plated[0] = false
+	view.crane_plating(0, false)
+	tween = view.plate_tweens[0]
+	tween.pause()
+	tween.custom_step(1.0)
+	check(plates.all(func(p): return not p.visible) and view.plate_batches.all(func(b): return not b.visible), "no fim são içadas e deixam de se desenhar")
+	view.map = {"squad": true}
+	check(not view.steel_plating(), "na arena 3 contra 3, de seiscentos tijolos, fica a couraça leve")
+	view.free()
+
+class Castle extends RefCounted:
+	var team := 0
+	var color := Color("00caff")
+	var front := Vector3.FORWARD
+	var positions := PackedVector3Array()
+	var alive_count := 0
+	var gone := {}
+
+	func count() -> int:
+		return positions.size()
+
+	func is_alive(i: int) -> bool:
+		return not gone.has(i)
+
+func siege_plating() -> void:
+	var gfx := SiegeFx.new()
+	root.add_child(gfx)
+	var castle := Castle.new()
+	for x in 4:
+		for y in 3:
+			castle.positions.append(Vector3(x * 0.92, 0.45 + y * 0.9, 0))
+	castle.alive_count = castle.positions.size()
+	Robots.force_new = []
+	check(not gfx.siege_frames(castle, 2.0), "no Castle Siege sem a marca, ficam os cristais")
+	Robots.force_new = ["bigorna_novo"]
+	check(gfx.siege_frames(castle, 2.0), "com a marca, descem as armações")
+	var holder: Node3D = gfx._frames[0]
+	var batches: Array = holder.get_children().filter(func(n): return n is MultiMeshInstance3D)
+	check(batches.size() == 2 and batches.all(func(b): return b.multimesh.instance_count == 4), "uma por ameia: quatro torres, quatro armações")
+	gfx.free()
 
 func one(case: Dictionary) -> void:
 	var skin := int(case.skin)

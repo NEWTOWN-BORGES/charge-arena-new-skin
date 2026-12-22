@@ -18,7 +18,7 @@ const CATALOG = [
 		"body": "5b50c4", "light": "c6a8ff", "shot": "c6a8ff"},
 	{"name": "BROTO", "ultimate": "bloom", "weapon": "Semeador", "bricks": "Jarros mecânicos", "about": "Jardineiro de estufa, simpático e bem-disposto: folhas como orelhas, um vaso de flores às costas e um semeador de sementes de luz.", "level": 6,
 		"body": "78bd57", "light": "d8ff8a", "shot": "b8f070"},
-	{"name": "BIGORNA", "ultimate": "plating", "weapon": "Perfuradora", "bricks": "Bigornas de forja", "about": "Pesado de estaleiro: cabeça-visor com pirilampo, faixas de perigo, lagartas de tanque e broca.", "level": 3,
+	{"name": "BIGORNA", "ultimate": "plating", "weapon": "Perfuradora", "bricks": "Bigornas de forja", "about": "Forte e robusto, uma máquina de carregar e escavar pesos: cabeça-visor com pirilampo, faixas de perigo, lagartas nos pés e uma broca no braço que fura qualquer muralha.", "level": 3,
 		"body": "f2b91c", "light": "ff9f2e", "shot": "ffb02e"},
 	{"name": "ECLIPSE", "ultimate": "singularity", "weapon": "Espada do Eclipse", "bricks": "Monólitos do eclipse", "about": "O cavaleiro negro, rival do HÉLIO: capa rasgada, a coroa do eclipse atrás do elmo, lâminas de prata nas faces e a mão direita que se transforma na Espada do Eclipse. Fala pouco e não perdoa.", "level": 10,
 		"body": "27272f", "light": "ff3b4d", "shot": "ff4f5e"},

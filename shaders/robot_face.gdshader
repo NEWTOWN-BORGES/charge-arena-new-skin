@@ -3,7 +3,7 @@ shader_type spatial;
 // style stays crisp from the gallery close-up down to a few pixels in the arena.
 // style: 0 capsule, 1 dots, 2 bars, 3 square, 4 slant, 5 monocle, 6 visor, 7 equalizer,
 //        8 single, 9 rings, 10 stars, 11 arcs, 12 slits, 13 sweet,
-//        14 grandpa.  mood: 0 calm, 1 happy, 2 dizzy,
+//        14 grandpa, 15 cabin.  mood: 0 calm, 1 happy, 2 dizzy,
 //        3 angry (season two's corrupted friends: brows slanting down to the middle).
 // Moods 4+ are the screen's emotions (BIT's face is a real screen): 4 laugh, 5 sad, 6 surprised,
 // 7 in love, 8 star-struck, 9 KO, 10 focus (crosshair), 11 sleepy, 12 wink, 13 confused,
@@ -14,6 +14,7 @@ shader_type spatial;
 // "cool" and a gold doubloon for the trophy.
 // "sweet" (the new BROTO) has big round eyes with two glints, a wide smile and blushing cheeks.
 // "grandpa" (the new ROSCA) is not one screen but the two round lenses of his glasses.
+// "cabin" (the new BIGORNA) is an excavator's windscreen: two heavy square eyes under slanted lids.
 // "slits" fills a narrow eye slit cut into a hull, not a screen: two bars nearly its height.
 render_mode unshaded, shadows_disabled;
 
@@ -565,6 +566,21 @@ vec2 grandpa_face(vec2 p, float lid) {
 	return abs(p.x) < 0.26 ? vec2(9.0, e.y) : e;      // the mouth would show at the inner rims
 }
 
+// The new BIGORNA: two heavy square eyes, half shut under a slanted lid, and a short straight mouth;
+// happy, the eyes close into arches over a wide open grin.
+// The glass is wide, so what he shares with the others is drawn larger too.
+vec2 cabin_face(vec2 p, float lid) {
+	const float K = 1.28;
+	float side = sign(p.x);
+	if (mood >= 4) return emote(p / K, vec2(p.x, (p.y - 0.03) / lid) / K, 0.36 / K) * K;
+	if (mood >= 2) return vec2(eye(vec2(p.x - side * 0.37, (p.y - 0.03) / lid) / 1.4, side) * 1.4, 9.0);
+	vec2 q = vec2(abs(p.x) - 0.37, p.y - 0.05);
+	if (mood == 1) return vec2(min(sd_arch(q + vec2(0.0, 0.045), 0.125, 0.038), open_mouth(p + vec2(0.0, 0.125), 0.155)), 9.0);
+	q.y /= lid;
+	float d = max(sd_box(q, vec2(0.16, 0.125), 0.035), (q.y - 0.045 - 0.34 * q.x) * 0.94);
+	return vec2(min(d, sd_box(p + vec2(0.0, 0.255), vec2(0.115, 0.024), 0.02)), 9.0);
+}
+
 void fragment() {
 	vec2 p = vec2((0.5 - UV.x) * aspect, 0.5 - UV.y);
 	float gap = style == 12 ? aspect * 0.2 : clamp(0.21 * aspect, 0.17, 0.33);
@@ -582,6 +598,10 @@ void fragment() {
 		acc = e.y;
 	} else if (style == 14) {
 		vec2 e = grandpa_face(p, lid);
+		d = e.x;
+		acc = e.y;
+	} else if (style == 15) {
+		vec2 e = cabin_face(p, lid);
 		d = e.x;
 		acc = e.y;
 	} else if (mood >= 4) {

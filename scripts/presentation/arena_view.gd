@@ -720,7 +720,11 @@ func batch_bricks() -> void:
 	var groups: Dictionary = {}
 	for brick in brick_nodes:
 		var bindings: Array = []
-		for part in brick.get_children():
+		var parts: Array = brick.get_children()
+		var frame: Node = brick.get_node_or_null("Plate")
+		if frame != null and not frame is MeshInstance3D:
+			parts.append_array(frame.get_children())      # new_plating: a node of several meshes
+		for part in parts:
 			if not part is MeshInstance3D:
 				continue
 			var key = str(part.mesh.get_instance_id()) + ":" + str(part.material_override.get_instance_id())
@@ -743,6 +747,9 @@ func batch_bricks() -> void:
 		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(batch)
 		brick_batches.append(batch)
+		if group[0].part.get_parent().name == "Plate":
+			batch.visible = plated.has(true)
+			plate_batches.append(batch)
 		for binding in group:
 			binding["batch"] = batch.multimesh
 	for i in range(brick_nodes.size()):
@@ -1020,12 +1027,15 @@ func make_brick(parent: Node3D, data: Dictionary, skin: int, tint: bool = false,
 	# A shell around the whole brick rather than a lid on top of it: at this camera angle a
 	# flat plate all but disappears, and the brick has to look encased.
 	# BIGORNA's plating: a hexagonal shell of yard steel with a hazard band round its top.
-	var plate = cylinder(brick, Vector3(0, 0.3, 0), 0.42, 0.7, Color(Rules.power_color("plating"), 0.3), true, 6)
-	plate.scale = Vector3(1.0, 1.0, 0.62)
-	plate.name = "Plate"
-	var band = torus(plate, Vector3(0, 0.33, 0), 0.4, 0.014, Color("2b2f36", 0.45), true)
-	band.scale = Vector3(1.05, 1.0, 1.05)
-	plate.hide()
+	if steel_plating():
+		new_plating(brick, team_color)
+	else:
+		var plate = cylinder(brick, Vector3(0, 0.3, 0), 0.42, 0.7, Color(Rules.power_color("plating"), 0.3), true, 6)
+		plate.scale = Vector3(1.0, 1.0, 0.62)
+		plate.name = "Plate"
+		var band = torus(plate, Vector3(0, 0.33, 0), 0.4, 0.014, Color("2b2f36", 0.45), true)
+		band.scale = Vector3(1.05, 1.0, 1.05)
+		plate.hide()
 	brick.set_meta("hp", int(map.get("lives", Rules.BRICK_LIVES)))
 	brick.set_meta("skin", skin)
 	soft_disc(brick, Vector3(0.035, 0.018, 0.06), Vector2(0.92, 0.58), Color(0.006, 0.015, 0.022, 0.70))
@@ -1044,6 +1054,70 @@ func make_brick(parent: Node3D, data: Dictionary, skin: int, tint: bool = false,
 			pip.name = "HP" + str(i)
 	return brick
 
+## The new BIGORNA's plating (tools/blender/bigorna_novo.py, the kit's bigornan_plate): a frame of yard
+## steel with hazard bands and panes of crystal, craned down over each brick on a cable.
+const BIGORNA_SKIN := 4
+const PLATE_TIME := 0.85        # the whole wall, from its middle out
+const PLATE_DROP := 0.45        # each frame's share of it
+const PLATE_HIGH := 2.6
+const PLATE_SCALE := Vector3(0.68, 0.92, 0.66)      # to a brick's footprint: neighbours stay apart
+var plate_tweens: Array = [null, null]
+var plate_batches: Array = []       # their shared draws, only shown while a side wears them
+
+## Not on the 3 v 3 arena, whose six hundred bricks keep the light shell.
+func steel_plating() -> bool:
+	return Robots.use_new("bigorna_novo") and brick_skin(BIGORNA_SKIN) == BIGORNA_SKIN
+
+func new_plating(brick: Node3D, team_color: Color) -> void:
+	var plate := Node3D.new()
+	plate.name = "Plate"
+	plate.scale = PLATE_SCALE
+	brick.add_child(plate)
+	Robots.prop(self, plate, "bigornan_plate", ["bigornan_plate"], Robots.colors(BIGORNA_SKIN, team_color))
+	box(plate, Vector3(0, 0.3, 0), Vector3(0.78, 0.5, 0.44), Color(Rules.power_color("plating"), 0.26), true, 0.0)
+	cylinder(plate, Vector3(0, 0.72 + PLATE_HIGH * 0.5, 0), 0.011, PLATE_HIGH, Color("22252b"), false, 5).name = "Cable"
+	plate.hide()
+
+## Lowers a side's plating, brick by brick from the middle of its wall, or hoists it off again.
+func crane_plating(team: int, down: bool) -> void:
+	var half: int = brick_nodes.size() / 2
+	var first: int = 0 if team == 0 else half
+	var reach := 0.01
+	for i in range(first, first + half):
+		reach = maxf(reach, absf(brick_nodes[i].position.x))
+	if plate_tweens[team] != null:
+		(plate_tweens[team] as Tween).kill()
+	var landed: Dictionary = {}
+	var pose := func(at: float) -> void:
+		for i in range(first, mini(first + half, brick_nodes.size())):
+			var plate: Node3D = brick_nodes[i].get_node_or_null("Plate")
+			if plate == null:
+				continue
+			var k := clampf((at - (1.0 - PLATE_DROP) * absf(brick_nodes[i].position.x) / reach) / (PLATE_DROP - 0.01), 0.0, 1.0)
+			if down:
+				plate.visible = k > 0.0
+				plate.position.y = PLATE_HIGH * pow(1.0 - k, 2.0) if k < 1.0 else 0.0
+				plate.get_node("Cable").visible = k < 1.0
+				if k >= 1.0 and not landed.has(i):
+					landed[i] = true
+					if brick_nodes[i].visible and landed.size() % 3 == 1:
+						emitter(brick_nodes[i].position + Vector3(0, 0.12, 0), Color("ffc04a"), 9, 0.45, 2.6, 70.0, 0.1, -7.0)
+			else:
+				plate.visible = k < 1.0
+				plate.position.y = PLATE_HIGH * k * k
+				plate.get_node("Cable").visible = true
+			update_brick_batch(i)
+	for batch in plate_batches:
+		batch.visible = true
+	pose.call(0.0)
+	var tween := create_tween()
+	plate_tweens[team] = tween
+	tween.tween_method(pose, 0.0, 1.0, PLATE_TIME)
+	if not down:
+		tween.tween_callback(func() -> void:
+			for batch in plate_batches:
+				batch.visible = plated.has(true))
+
 func set_brick_theme(team: int, skin: int, tint: bool = false) -> void:
 	# Rebuild that team's bricks, then regroup every brick part into shared draws.
 	var layout = Rules.map_bricks(map)
@@ -1054,6 +1128,7 @@ func set_brick_theme(team: int, skin: int, tint: bool = false) -> void:
 	for batch in brick_batches:
 		batch.queue_free()
 	brick_batches.clear()
+	plate_batches.clear()
 	brick_instances.clear()
 	batch_bricks()
 
@@ -1922,6 +1997,9 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 		if plated[team] == lit:
 			continue
 		plated[team] = lit
+		if steel_plating():
+			crane_plating(team, lit)
+			continue
 		var half: int = brick_nodes.size() / 2
 		for i in range(brick_nodes.size()):
 			if (i < half) != (team == 0):
@@ -3767,8 +3845,9 @@ func plating_flash(team: int) -> void:
 	if count == 0:
 		return
 	middle /= count
-	# A faceted crystal of light rises over every other brick of the wall.
-	for i in range(brick_nodes.size()):
+	# A faceted crystal of light rises over every other brick of the wall (the new BIGORNA's frames come
+	# down from above instead: crane_plating).
+	for i in range(brick_nodes.size() if not steel_plating() else 0):
 		var node: Node3D = brick_nodes[i]
 		if not node.visible or (i < brick_nodes.size() / 2) != (team == 0) or i % 2 != 0 or effects.size() >= effect_limit:
 			continue

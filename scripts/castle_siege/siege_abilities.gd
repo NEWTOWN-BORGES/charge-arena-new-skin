@@ -1281,7 +1281,7 @@ func _plating(c) -> void:
 	for i in field.count():
 		if field.is_alive(i):
 			points.append(field.positions[i])
-	gfx.siege_plating(_sample(points, 60))
+	gfx.siege_plating(_sample(points, 60), not gfx.siege_frames(field, 10.0))
 
 func _share_shield(r, hp: float, seconds: float) -> void:
 	r.shield_bubble(maxf(r.bubble_hp, hp) if r.bubble_t > 0 else hp, maxf(r.bubble_t, seconds))
