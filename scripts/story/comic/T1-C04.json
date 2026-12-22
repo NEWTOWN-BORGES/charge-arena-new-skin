@@ -1,0 +1,349 @@
+{
+  "titulo": "A TAÇA",
+  "lugar": "Estádio de Voltara · Cerimónia de abertura",
+  "formato": [
+    1024,
+    710
+  ],
+  "quadros": [
+    {
+      "id": "T1-C04-P01-Q01",
+      "capitulo": "A TAÇA",
+      "cena": "OPENING",
+      "personagens": [],
+      "desfecho": "oficial",
+      "plano": "geral aéreo",
+      "acao": "O Estádio de Voltara acende-se entre as montanhas.",
+      "emocao": "expectativa",
+      "desenho": "res://art/story/comic/T1-C04/T1-C04-P01-Q01.webp",
+      "altura": 766,
+      "imagem": [
+        0,
+        148,
+        1024,
+        512
+      ],
+      "recorte": [
+        0,
+        156,
+        1024,
+        496
+      ],
+      "baloes": [
+        {
+          "quem": "NARRADOR",
+          "texto": "Na noite seguinte, o Estádio de Voltara enche.",
+          "original": "Na noite seguinte, o Estádio de Voltara enche. Cem mil lugares, e nem um vazio.",
+          "chave": "BD_T1_C04_112A",
+          "tipo": "legenda",
+          "telefone": false,
+          "posicao": [
+            30,
+            19,
+            964,
+            118
+          ],
+          "cauda": null
+        },
+        {
+          "quem": "NARRADOR",
+          "texto": "Cem mil lugares, e nem um vazio.",
+          "original": "Na noite seguinte, o Estádio de Voltara enche. Cem mil lugares, e nem um vazio.",
+          "chave": "BD_T1_C04_112B",
+          "tipo": "legenda",
+          "telefone": false,
+          "posicao": [
+            30,
+            671,
+            964,
+            76
+          ],
+          "cauda": null
+        }
+      ]
+    },
+    {
+      "id": "T1-C04-P01-Q02",
+      "capitulo": "A TAÇA",
+      "cena": "OPENING",
+      "personagens": [
+        "VOLTZ"
+      ],
+      "desfecho": "oficial",
+      "plano": "geral",
+      "acao": "No centro da arena, o VOLTZ abre os braços para as bancadas cheias.",
+      "emocao": "euforia",
+      "desenho": "res://art/story/comic/T1-C04/T1-C04-P01-Q02.webp",
+      "altura": 742,
+      "imagem": [
+        0,
+        163,
+        1024,
+        582
+      ],
+      "recorte": [
+        0,
+        166,
+        1024,
+        576
+      ],
+      "baloes": [
+        {
+          "quem": "VOLTZ",
+          "texto": "SENHORAS E SENHORES, ROBÔS DE TODAS AS IDADES…",
+          "original": "SENHORAS E SENHORES, ROBÔS DE TODAS AS IDADES… BEM-VINDOS À TAÇA CHARGE ARENA!",
+          "chave": "BD_T1_C04_113A",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            102,
+            19,
+            820,
+            128
+          ],
+          "cauda": [
+            565,
+            212
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-C04-P01-Q03",
+      "capitulo": "A TAÇA",
+      "cena": "OPENING",
+      "personagens": [
+        "VOLTZ"
+      ],
+      "desfecho": "oficial",
+      "plano": "grande plano",
+      "acao": "Leva a mão ao peito e apresenta-se.",
+      "emocao": "alegria",
+      "desenho": "res://art/story/comic/T1-C04/T1-C04-P01-Q03.webp",
+      "altura": 622,
+      "imagem": [
+        0,
+        58,
+        1024,
+        512
+      ],
+      "recorte": [
+        0,
+        119,
+        1024,
+        389
+      ],
+      "baloes": [
+        {
+          "quem": "VOLTZ",
+          "texto": "BEM-VINDOS À TAÇA CHARGE ARENA!",
+          "original": "SENHORAS E SENHORES, ROBÔS DE TODAS AS IDADES… BEM-VINDOS À TAÇA CHARGE ARENA!",
+          "chave": "BD_T1_C04_113B",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            30,
+            19,
+            964,
+            81
+          ],
+          "cauda": [
+            481,
+            165
+          ]
+        },
+        {
+          "quem": "VOLTZ",
+          "texto": "Eu sou o VOLTZ, a vossa voz na arena.",
+          "original": "Eu sou o VOLTZ, a vossa voz na arena. Este ano há arenas novas, poderes novos e o maior prémio de sempre.",
+          "chave": "BD_T1_C04_114A",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            73,
+            527,
+            878,
+            76
+          ],
+          "cauda": [
+            406,
+            462
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-C04-P02-Q01",
+      "capitulo": "A TAÇA",
+      "cena": "OPENING",
+      "personagens": [
+        "VOLTZ"
+      ],
+      "desfecho": "oficial",
+      "plano": "médio",
+      "acao": "O VOLTZ apresenta a Taça sob os holofotes.",
+      "emocao": "orgulho",
+      "desenho": "res://art/story/comic/T1-C04/T1-C04-P02-Q01.webp",
+      "altura": 664,
+      "imagem": [
+        0,
+        154,
+        1024,
+        512
+      ],
+      "recorte": [
+        0,
+        156,
+        1024,
+        508
+      ],
+      "baloes": [
+        {
+          "quem": "VOLTZ",
+          "texto": "Este ano há arenas novas, poderes novos e o maior prémio de sempre.",
+          "original": "Eu sou o VOLTZ, a vossa voz na arena. Este ano há arenas novas, poderes novos e o maior prémio de sempre.",
+          "chave": "BD_T1_C04_114B",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            102,
+            19,
+            820,
+            118
+          ],
+          "cauda": [
+            194,
+            202
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-C04-P02-Q02",
+      "capitulo": "A TAÇA",
+      "cena": "OPENING",
+      "personagens": [],
+      "desfecho": "oficial",
+      "plano": "pormenor",
+      "acao": "Na demonstração, a bola atravessa a brecha na muralha rumo à baliza.",
+      "emocao": "tensão",
+      "desenho": "res://art/story/comic/T1-C04/T1-C04-P02-Q02.webp",
+      "altura": 714,
+      "imagem": [
+        0,
+        122,
+        1024,
+        512
+      ],
+      "recorte": [
+        0,
+        156,
+        1024,
+        444
+      ],
+      "baloes": [
+        {
+          "quem": "VOLTZ",
+          "texto": "As regras não mudam. Parte a muralha do rival e mete-lhe a bola na baliza.",
+          "original": "As regras não mudam: parte a muralha do adversário e mete-lhe a bola na baliza. Dois golos e passas à ronda seguinte.",
+          "chave": "BD_T1_C04_115A",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            59,
+            19,
+            906,
+            118
+          ],
+          "cauda": [
+            15,
+            202
+          ]
+        },
+        {
+          "quem": "VOLTZ",
+          "texto": "Dois golos e passas à ronda seguinte.",
+          "original": "As regras não mudam: parte a muralha do adversário e mete-lhe a bola na baliza. Dois golos e passas à ronda seguinte.",
+          "chave": "BD_T1_C04_115B",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            76,
+            619,
+            872,
+            76
+          ],
+          "cauda": [
+            1005,
+            554
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-C04-P02-Q03",
+      "capitulo": "A TAÇA",
+      "cena": "OPENING",
+      "personagens": [
+        "VOLTZ"
+      ],
+      "desfecho": "oficial",
+      "plano": "médio",
+      "acao": "O VOLTZ mostra como trocar os tijolos por habilidades.",
+      "emocao": "entusiasmo",
+      "desenho": "res://art/story/comic/T1-C04/T1-C04-P02-Q03.webp",
+      "altura": 752,
+      "imagem": [
+        0,
+        99,
+        1024,
+        512
+      ],
+      "recorte": [
+        0,
+        114,
+        1024,
+        482
+      ],
+      "baloes": [
+        {
+          "quem": "VOLTZ",
+          "texto": "Os tijolos que partires são teus.",
+          "original": "Os tijolos que partires são teus. Entre combates, troca-os por habilidades na LOJA DE PODERES.",
+          "chave": "BD_T1_C04_116A",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            136,
+            19,
+            752,
+            76
+          ],
+          "cauda": [
+            665,
+            160
+          ]
+        },
+        {
+          "quem": "VOLTZ",
+          "texto": "Entre combates, troca-os por habilidades na LOJA DE PODERES.",
+          "original": "Os tijolos que partires são teus. Entre combates, troca-os por habilidades na LOJA DE PODERES.",
+          "chave": "BD_T1_C04_116B",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            118,
+            615,
+            788,
+            118
+          ],
+          "cauda": [
+            700,
+            550
+          ]
+        }
+      ]
+    }
+  ],
+  "saida": null
+}
