@@ -1,0 +1,220 @@
+{
+  "titulo": "O TREINO",
+  "lugar": "Circuito Aurora · 09:00 do dia seguinte",
+  "formato": [
+    1024,
+    710
+  ],
+  "quadros": [
+    {
+      "id": "T1-C03-P01-Q01",
+      "capitulo": "O TREINO",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT",
+        "BATIDA"
+      ],
+      "desfecho": "oficial",
+      "plano": "geral",
+      "acao": "Encontram-se na meta",
+      "emocao": "ironia",
+      "desenho": "res://art/story/comic/T1-C03/T1-C03-P01-Q01.webp",
+      "imagem": [
+        0,
+        210,
+        1024,
+        500
+      ],
+      "baloes": [
+        {
+          "quem": "BATIDA",
+          "texto": "A horas, BIT. Já ganhaste uma.",
+          "original": "Chegaste a horas. Isso já é uma vitória, BIT.",
+          "chave": "BD_83",
+          "posicao": [
+            414,
+            8,
+            592,
+            108
+          ],
+          "cauda": [
+            709,
+            265
+          ],
+          "tipo": "fala"
+        },
+        {
+          "quem": "BIT",
+          "texto": "Não comeces.",
+          "original": "Não comeces.",
+          "chave": "Não comeces.",
+          "posicao": [
+            18,
+            120,
+            372,
+            68
+          ],
+          "cauda": [
+            298,
+            265
+          ],
+          "tipo": "fala"
+        }
+      ]
+    },
+    {
+      "id": "T1-C03-P01-Q02",
+      "capitulo": "O TREINO",
+      "cena": "INTRO",
+      "personagens": [
+        "BATIDA"
+      ],
+      "desfecho": "oficial",
+      "plano": "médio",
+      "acao": "Aponta para a muralha",
+      "emocao": "confiança",
+      "desenho": "res://art/story/comic/T1-C03/T1-C03-P01-Q02.webp",
+      "imagem": [
+        0,
+        166,
+        1024,
+        544
+      ],
+      "baloes": [
+        {
+          "quem": "BATIDA",
+          "texto": "Circuito Aurora. É aqui que os pilotos treinam. Parte a minha muralha e marca na minha baliza.",
+          "original": "Este é o Circuito Aurora, onde os pilotos treinam. As regras são simples: parte a minha muralha e mete a bola na minha baliza.",
+          "chave": "BD_85",
+          "posicao": [
+            27,
+            9,
+            970,
+            148
+          ],
+          "cauda": [
+            763,
+            221
+          ],
+          "tipo": "fala"
+        }
+      ]
+    },
+    {
+      "id": "T1-C03-P01-Q03",
+      "capitulo": "O TREINO",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "reação",
+      "acao": "O BIT escuta a BATIDA fora de campo",
+      "emocao": "determinação",
+      "desenho": "res://art/story/comic/T1-C03/T1-C03-P01-Q03.webp",
+      "imagem": [
+        0,
+        301,
+        1024,
+        409
+      ],
+      "baloes": [
+        {
+          "quem": "BATIDA",
+          "texto": "Dois golos e ganhas. Hoje vou devagar. É para aprenderes.",
+          "original": "Quem marcar dois golos ganha. Hoje vou com calma: é só para aprenderes.",
+          "chave": "BD_86",
+          "posicao": [
+            27,
+            92,
+            970,
+            116
+          ],
+          "cauda": [
+            1010,
+            356
+          ],
+          "tipo": "fala"
+        }
+      ]
+    },
+    {
+      "id": "T1-C03-P02-Q01",
+      "capitulo": "O TREINO",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT",
+        "BATIDA"
+      ],
+      "desfecho": "oficial",
+      "plano": "picado",
+      "acao": "Tomam posição diante das balizas",
+      "emocao": "concentração",
+      "desenho": "res://art/story/comic/T1-C03/T1-C03-P02-Q01.webp",
+      "imagem": [
+        0,
+        224,
+        1024,
+        486
+      ],
+      "baloes": [
+        {
+          "quem": "BIT",
+          "texto": "Muralha. Bola. Baliza. Dois golos. Vamos a isso.",
+          "original": "Muralha, bola, baliza, dois golos. Certo. Vamos a isso.",
+          "chave": "BD_87",
+          "posicao": [
+            27,
+            58,
+            970,
+            108
+          ],
+          "cauda": [
+            150,
+            279
+          ],
+          "tipo": "fala"
+        }
+      ]
+    },
+    {
+      "id": "T1-C03-P02-Q02",
+      "capitulo": "O TREINO",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "sobre o ombro",
+      "acao": "Dispara contra a muralha",
+      "emocao": "decisão",
+      "desenho": "res://art/story/comic/T1-C03/T1-C03-P02-Q02.webp",
+      "imagem": [
+        0,
+        0,
+        1024,
+        710
+      ],
+      "baloes": []
+    },
+    {
+      "id": "T1-C03-P02-Q03",
+      "capitulo": "O TREINO",
+      "cena": "INTRO",
+      "personagens": [],
+      "desfecho": "oficial",
+      "plano": "pormenor",
+      "acao": "O tiro abre uma brecha",
+      "emocao": "tensão",
+      "desenho": "res://art/story/comic/T1-C03/T1-C03-P02-Q03.webp",
+      "imagem": [
+        0,
+        0,
+        1024,
+        710
+      ],
+      "baloes": []
+    }
+  ],
+  "saida": null
+}
