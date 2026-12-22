@@ -12,7 +12,7 @@ Cada ficha reúne os planos de dia e de noite. A hora de cada cena segue o guiã
 
 A luta de treino decorre no circuito. A arena suspensa identifica o lugar no horizonte. A sua vista exterior não define o interior do campo de jogo.
 
-## Abertura da Taça · Fichas para aprovação
+## Abertura da Taça · Fichas aprovadas
 
 | Ficha | Dia | Noite | Cenas do [guião](../../../scripts/story/story_script.gd) |
 | --- | --- | --- | --- |
@@ -24,13 +24,13 @@ A luta de treino decorre no circuito. A arena suspensa identifica o lugar no hor
 
 ![Posto Eclipse de dia e de noite](posto-eclipse/ficha.webp)
 
-A Estrada Velha acaba na serra a noroeste. No prólogo, propomos a noite. A única luz roxa recorta duas silhuetas sem revelar as identidades. Quando voltamos ao posto em «ENTRETANTO», já vemos quem fala.
+A Estrada Velha acaba na serra a noroeste. O prólogo decorre à noite. A única luz roxa recorta duas silhuetas sem revelar as identidades. Quando voltamos ao posto em «ENTRETANTO», já vemos quem fala.
 
 ### Casa do BIT
 
 ![Casa do BIT, quarto e telemóvel](casa-do-bit/ficha.webp)
 
-O quarto é uma proposta para o interior da moradia. Da porta, vemos o candeeiro e o rádio à esquerda do portátil e o telemóvel à direita. O BIT permanece no quarto durante toda a chamada. A BATIDA ouve-se pelo telefone. A bancada volta a aparecer na reparação do braço.
+Da porta, vemos o candeeiro e o rádio à esquerda do portátil e o telemóvel à direita. O BIT permanece no quarto durante toda a chamada. A BATIDA ouve-se pelo telefone. A bancada volta a aparecer na reparação do braço.
 
 ### Estádio de Voltara
 
