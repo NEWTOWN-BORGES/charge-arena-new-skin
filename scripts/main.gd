@@ -301,6 +301,8 @@ func _ready() -> void:
 	var scroll_gestures = preload("res://scripts/ui/ui_scroll.gd").new()
 	scroll_gestures.name = "ScrollGestures"
 	scroll_gestures.surface = func():
+		# The comic pages scroll too, over everything else.
+		if hud.story_talk_running(): return hud.story_talk
 		# Topmost first: the shop can open over the story, both over the lobby. The
 		# quick-play map strip was missing, so its list would not drag.
 		for overlay in [hud.powers_overlay, hud.pause_overlay, hud.video_overlay, hud.bosses_overlay, hud.skins_overlay, hud.levels_overlay, hud.pvp_overlay, hud.map_overlay]:
@@ -1304,6 +1306,8 @@ func _notification(what: int) -> void:
 		# Back during a story conversation skips it too.
 		if hud.story_talk_running():
 			hud.story_talk.close(true)
+			return
+		if hud.list_back():
 			return
 		# In the hangar, back goes one step: the workshop, then the pilot's page, then the collection.
 		if hud.skins_overlay.visible and hud.hangar_back():

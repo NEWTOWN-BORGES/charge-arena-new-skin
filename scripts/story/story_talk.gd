@@ -23,6 +23,7 @@ const TITLE_SECONDS = 3.4
 const FADE_SECONDS = 0.5
 const VERSUS_SECONDS = 3.4
 const INK = Color("0b0a12")
+const ComicPage = preload("res://scripts/story/comic_page.gd")
 
 signal finished(skipped: bool)
 
@@ -73,6 +74,9 @@ var title_chapter: Label
 var title_name: Label
 var title_place: Label
 var skip_button: Button
+# A BD nova: uma página inteira com os seus botões, por cima do resto (só existe se se abrir).
+var comic: Control
+var comic_forward := true
 var voice: AudioStreamPlayer
 var textures: Dictionary = {}
 var voices: Dictionary = {}
@@ -262,6 +266,11 @@ func show_entry() -> void:
 	hold = 0.0
 	done_at = -1.0
 	panels.clear()
+	if speaker == Story.COMIC:
+		show_comic()
+		return
+	if comic != null:
+		comic.clear()
 	if speaker == Story.PAGE:
 		for key in opts.panels:
 			panels.append(load("res://art/story/panels/%s.jpg" % key))
@@ -342,6 +351,26 @@ func show_entry() -> void:
 	arrange()
 	call_deferred("arrange")
 
+# Uma folha da BD nova: um toque nela traz a seguinte, e tem os seus botões.
+func show_comic() -> void:
+	if comic == null:
+		comic = ComicPage.new()
+		comic.z_index = 6
+		comic.turned.connect(func(step): turn(index + step))
+		comic.left.connect(func(): close(true))
+		add_child(comic)
+	state = "comic"
+	fade = 0.0
+	voice.stop()
+	comic.open(options(), index == 0, index + 1 == lines.size(), comic_forward)
+	arrange()
+
+func turn(to: int) -> void:
+	if to >= 0 and to < lines.size():
+		comic_forward = to >= index
+		index = to
+		show_entry()
+
 func begin_scene() -> void:
 	var opts = options()
 	backdrop.texture = texture(SCENES % String(opts.get("bg", "estadio")))
@@ -385,6 +414,9 @@ func arrange() -> void:
 	caption.visible = line_up and narrator
 	box.visible = line_up and not narrator
 	tag.visible = box.visible
+	skip_button.visible = state != "comic"
+	if state == "comic":
+		comic.arrange(safe_bottom)
 	hint.visible = line_up and typed >= (caption if narrator else text).get_total_character_count() and done_at >= 0.0 and state_time - done_at >= SETTLE_SECONDS
 	left_face.visible = line_up and left_who != -99 and not narrator
 	right_holder.visible = line_up and right_who != -99 and not narrator
@@ -526,7 +558,7 @@ func _gui_input(event: InputEvent) -> void:
 		advance()
 
 func advance() -> void:
-	if lines.is_empty() or state == "fade":
+	if lines.is_empty() or state in ["fade", "comic"]:
 		return
 	if state == "page":
 		if revealed < panels.size():
@@ -566,6 +598,8 @@ func next_entry() -> void:
 
 func close(skipped: bool) -> void:
 	panels.clear()
+	if comic != null:
+		comic.clear()
 	over.queue_redraw()
 	hide()
 	lines = []
@@ -671,6 +705,8 @@ func draw_over() -> void:
 	if lines.is_empty():
 		return
 	var c = over
+	if state == "comic":
+		return
 	if state == "page":
 		draw_page(c)
 		return

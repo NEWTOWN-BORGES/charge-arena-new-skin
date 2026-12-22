@@ -34,6 +34,26 @@ keystore="${HOME}/.local/share/godot/keystores/debug.keystore"
 work="$(mktemp -d)"
 trap 'rm -r "$work"' EXIT
 git -C "$root" archive HEAD | tar -x -C "$work"
+# As folhas aprovadas da BD (a lista está em comic_preview.gd): a pasta docs não entra no APK, por
+# isso vão em bruto para art/. Os desenhos limpos ficam só no projeto, para a integração definitiva.
+python3 - "$work" <<'EOF'
+import pathlib, re, shutil, sys
+work = pathlib.Path(sys.argv[1])
+preview = work / "scripts/story/comic_preview.gd"
+if preview.exists():
+    out = work / "art/story/comic/paginas"
+    out.mkdir(parents=True, exist_ok=True)
+    for chapter, pages in re.findall(r'"id": "([\w-]+)"[^{}]*?"pages": (\d+)', preview.read_text(encoding="utf-8")):
+        for n in range(1, int(pages) + 1):
+            name = f"{chapter}-P{n:02d}"
+            shutil.copy(work / f"docs/bd/paginas/{chapter}/{name}.webp", out / f"{name}.page")
+    presets = work / "export_presets.cfg"
+    text = presets.read_text(encoding="utf-8")
+    text = text.replace('include_filter="', 'include_filter="art/story/comic/paginas/*.page,')
+    text = text.replace('exclude_filter="', 'exclude_filter="art/story/comic/T1-*,')
+    presets.write_text(text, encoding="utf-8")
+    print("BD:", len(list(out.iterdir())), "folhas")
+EOF
 python3 - "$work/export_presets.cfg" "$out" "$package" "$label" "$version" "$features" "$icon" "$arch" <<'EOF'
 import re, sys
 path, out, package, label, version, features, icon, arch = sys.argv[1:]

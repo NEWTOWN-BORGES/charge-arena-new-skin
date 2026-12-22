@@ -5717,7 +5717,7 @@ func build_bosses_menu() -> void:
 	var recap = make_button("CAPÍTULOS" if story_lab else "VER HISTÓRIA  ▶", story_lab)
 	recap.add_theme_font_size_override("font_size", 20)
 	if story_lab:
-		recap.pressed.connect(city_map.list_chapters)
+		recap.pressed.connect(open_chapters)
 	else:
 		recap.pressed.connect(func(): story_recap_requested.emit(bosses_hard))
 	stack.add_child(recap)
@@ -5738,6 +5738,19 @@ func build_bosses_menu() -> void:
 	done.pressed.connect(close_bosses)
 	buttons.add_child(done)
 	bosses_overlay.hide()
+
+## CAPÍTULOS: a História de sempre e, por cima, a prévia da BD nova (só leitura).
+const ComicPreview = preload("res://scripts/story/comic_preview.gd")
+
+func open_chapters() -> void:
+	ComicPreview.open_chapters(self)
+
+## O voltar do telemóvel com uma lista do mapa aberta: um passo atrás, como o VOLTAR dela.
+func list_back() -> bool:
+	if bosses_overlay == null or not bosses_overlay.visible or not is_instance_valid(city_map.menu):
+		return false
+	ComicPreview.back_button(self).pressed.emit()
+	return true
 
 func open_bosses(entries: Dictionary) -> void:
 	# entries: {"normal": [...], "hard": [...]}, each {"name", "skin", "beaten", "open", "prize"}.

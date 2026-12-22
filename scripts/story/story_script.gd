@@ -39,6 +39,8 @@ const SCENE = -3
 # The fight card shown right before a match: [VERSUS, "", {"left", "right", "round", "place", ...}].
 const VERSUS = -5
 const PAGE = -6
+# Uma página da BD nova, já montada (scripts/story/comic_preview.gd).
+const COMIC = -7
 const LOCUTOR = -4
 const SHADOW = {"shadow": true}
 
