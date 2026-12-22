@@ -81,3 +81,7 @@ Cada missão de `city_episodes()` junta o BIT 0 e o AGENTE -2 ao rival indicado.
 - [ ] **T2** — «O REGRESSO» inclui a primeira luta, com MAGNUS. Seguem-se `S2_AFTER_MAGNUS`, «SEM SINAL», «A SEGUNDA TEMPORADA» e as restantes dez rondas. «MEMÓRIAS» após a ronda 4 e «A TORRE DO SOL» após a 7. A ronda 11 inclui «A FINAL» e o epílogo «A LUZ DE VOLTA».
 - [ ] **Episódios de Voltara** — Os seis fillers e as 39 missões acima, com a introdução, a sequência de ação e o desfecho de cada episódio. Nas missões, manter a condição e o valor definidos no guião.
 - [ ] **Extras do mapa** — 68 finais alternativos, contando o treino, 22 rondas, seis fillers e 39 missões. Cada derrota ilustrada respeita as falas de `lost` e termina em «Voltar ao mapa».
+
+## Localizações por confirmar
+
+- [ ] **Oficina do Relógio** — [Ficha da cobertura para aprovação](cenarios/oficina-do-relogio/ficha.webp). A [bíblia de Voltara](../voltara/cidade.md) identifica a versão noturna como Cidade Negra e associa-lhe o ROSCA TURBO. Na ronda 2 da T2, o [guião](../../scripts/story/story_script.gd) atribui o Vale Corrompido ao ROSCA em `S2_WORLD`. Confirmar o local dessa luta antes de a desenhar. A ronda 1 da T1 passa-se na Oficina do Relógio.

@@ -1,5 +1,14 @@
 # Charge Arena · Páginas da BD
 
+[**Ler do prólogo ao treino em PDF**](Do-Posto-Eclipse-ao-Treino.pdf) · 19 páginas · 8,9 MB
+
+| Páginas | História |
+| --- | --- |
+| 1–3 | [Prólogo · NAS SOMBRAS](T1-C00/README.md) |
+| 4–7 | [Capítulo 1 · A MULTA](#a-multa) |
+| 8–13 | [Capítulo 2 · UMA CHAMADA](T1-C02/README.md) |
+| 14–19 | [Capítulo 3 · O TREINO](#o-treino) |
+
 As 12 páginas do piloto foram aprovadas no [commit 6021c5a](https://github.com/NEWTOWN-BORGES/charge-arena-new-skin/commit/6021c5a). A derrota é um extra independente.
 
 Leitura de cima para baixo. Cada página mede 1080 × 2340. A numeração dos quadros indica a ordem de leitura.

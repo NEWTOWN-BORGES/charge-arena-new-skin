@@ -37,3 +37,13 @@ Da porta, vemos o candeeiro e o rádio à esquerda do portátil e o telemóvel �
 ![Estádio e tribuna de honra](estadio/ficha.webp)
 
 A ficha mostra o espaço vazio para fixar os ângulos. Em «A TAÇA», a cerimónia decorre à noite, com os cem mil lugares ocupados. O HÉLIO está iluminado numa ponta da tribuna de honra. A outra ponta fica em sombra.
+
+## Oficina do Relógio · Para aprovação
+
+[Dia](oficina-do-relogio/dia.webp) · [Cidade Negra](oficina-do-relogio/noite.webp) · [Ficha completa](oficina-do-relogio/ficha.webp)
+
+![Oficina do Relógio na Baixa](oficina-do-relogio/ficha.webp)
+
+Na T1, o VOLTZ anuncia o local em «A TAÇA». A primeira ronda contra o ROSCA passa-se na cobertura da torre. Cada engrenagem desliza num dos dois carris laterais. O corredor central fica livre para os disparos. O episódio «Um segundo em falta» também se passa aqui. A ficha mostra a cobertura. O interior da oficina fica para a revisão do episódio.
+
+A versão da noite segue a [bíblia](../../voltara/cidade.md). A localização da segunda ronda da T2 está [por confirmar](../faltas.md#localizações-por-confirmar).
