@@ -270,6 +270,10 @@ func show_entry() -> void:
 		show_comic()
 		return
 	if comic != null:
+		# Atrás de uma folha não há cena: a que vem a seguir começa logo no escuro.
+		if comic.visible and speaker == Story.SCENE:
+			state_time = FADE_SECONDS
+			fade = 1.0
 		comic.clear()
 	if speaker == Story.PAGE:
 		for key in opts.panels:
@@ -362,11 +366,16 @@ func show_comic() -> void:
 	state = "comic"
 	fade = 0.0
 	voice.stop()
-	comic.open(options(), index == 0, index + 1 == lines.size(), comic_forward)
+	# Na História jogada, a última folha segue para o que vem depois e só se recua entre folhas.
+	var played := bool(options().get("story", false))
+	comic.back.text = skip_button.text if played else "VOLTAR"
+	comic.open(options(), index == 0 or int(lines[index - 1][0]) != Story.COMIC, index + 1 == lines.size() and not played, comic_forward)
 	arrange()
 
 func turn(to: int) -> void:
-	if to >= 0 and to < lines.size():
+	if to >= lines.size():
+		close(false)
+	elif to >= 0:
 		comic_forward = to >= index
 		index = to
 		show_entry()

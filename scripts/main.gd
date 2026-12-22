@@ -1,5 +1,6 @@
 extends Node3D
 const StoryScript = preload("res://scripts/story/story_script.gd")
+const ComicStory = preload("res://scripts/story/comic_story.gd")
 const ArenaTheme = preload("res://scripts/presentation/arena_theme.gd")
 const Rules = preload("res://scripts/gameplay/arena_rules.gd")
 const ArenaView = preload("res://scripts/presentation/arena_view.gd")
@@ -1000,7 +1001,7 @@ func start_story(step: int, hard: bool, talk: bool = true) -> void:
 	if not hard and step == 0 and not story_trained():
 		# A new story: chapters 1 to 3 (the fine, the call, the way to training), then the
 		# training match with BATIDA, which is the game's tutorial.
-		hud.play_story_talk(StoryScript.INTRO + [StoryScript.versus(StoryScript.BIT, StoryScript.BATIDA, -1, 0, "Circuito Aurora")], begin_training)
+		hud.play_story_talk(ComicStory.intro() + [StoryScript.versus(StoryScript.BIT, StoryScript.BATIDA, -1, 0, "Circuito Aurora")], begin_training)
 		return
 	if talk and not hard:
 		# The story is told in NORMAL: each round opens on its card and the rival's lines; the
@@ -1073,7 +1074,7 @@ func finish_training() -> void:
 	hud.level_result = "won" if won else "lost"
 	hud.level_opened = false
 	hud.level_info["has_next"] = true
-	var lines: Array = (StoryScript.TRAINING_WON if won else StoryScript.TRAINING_LOST) + StoryScript.TRAINING_AFTER + StoryScript.OPENING + StoryScript.lines(StoryScript.ORDER[0], "before") + [StoryScript.versus(StoryScript.BIT, StoryScript.ORDER[0], 0, StoryScript.ORDER.size(), story_arena_name(StoryScript.ORDER[0]))]
+	var lines: Array = ComicStory.after_training(won) + StoryScript.OPENING + StoryScript.lines(StoryScript.ORDER[0], "before") + [StoryScript.versus(StoryScript.BIT, StoryScript.ORDER[0], 0, StoryScript.ORDER.size(), story_arena_name(StoryScript.ORDER[0]))]
 	get_tree().create_timer(1.6).timeout.connect(func():
 		if mode == "pve" and bool(story_run.get("training", false)):
 			hud.play_story_talk(lines, func(): begin_story(0, false)))

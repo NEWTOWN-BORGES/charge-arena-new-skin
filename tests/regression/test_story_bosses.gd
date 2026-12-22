@@ -22,6 +22,7 @@ func run() -> void:
 	var Skins = game.Skins
 	var order: Array = game.story_bosses()
 	var Story = game.StoryScript
+	var ComicStory = game.ComicStory
 	check(order == [6, 1, 4, 8, 3, 9, 2, 7, 11, 10, 5], "The tournament order: ROSCA, SALVO, BIGORNA, BATIDA, BROTO, GANCHO, ÓRBITA, FAÍSCA, MAGNUS, HÉLIO, ECLIPSE")
 	for boss in order:
 		var hard = Skins.hard_of_boss(boss)
@@ -59,7 +60,7 @@ func run() -> void:
 	# A new story: chapters 1 to 3, then the training match with BATIDA and the tutorial.
 	game.start_story(0, false)
 	await create_timer(0.2).timeout
-	check(game.hud.story_talk_running() and game.hud.story_talk.lines.size() == Story.INTRO.size() + 1 and int(game.hud.story_talk.lines[-1][0]) == Story.VERSUS, "The story opens on the fine, the call and the way to training, and the BIT vs BATIDA card")
+	check(game.hud.story_talk_running() and game.hud.story_talk.lines.size() == ComicStory.intro().size() + 1 and int(game.hud.story_talk.lines[-1][0]) == Story.VERSUS, "The story opens on the fine, the call and the way to training, and the BIT vs BATIDA card")
 	check(game.story_run.is_empty(), "The match waits for the conversation")
 	game.hud.story_talk.close(true)
 	await create_timer(0.3).timeout
@@ -71,7 +72,7 @@ func run() -> void:
 	game.finish_level()
 	await create_timer(1.8).timeout
 	var after: Array = game.hud.story_talk.lines
-	check(game.hud.story_talk_running() and String(after[0][1]) == String(Story.TRAINING_LOST[0][1]) and after.any(func(l): return int(l[0]) == Story.LOCUTOR), "Win or lose, BATIDA signs him up and VOLTZ opens the Taça")
+	check(game.hud.story_talk_running() and String(after[0][2].id) == "T1-C03-D-P01" and after.any(func(l): return int(l[0]) == Story.LOCUTOR), "Win or lose, BATIDA signs him up and VOLTZ opens the Taça")
 	check(game.skins.story_won.has("treino"), "The training is remembered")
 	game.hud.story_talk.close(true)
 	await create_timer(0.3).timeout

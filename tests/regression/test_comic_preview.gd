@@ -1,8 +1,10 @@
 extends SceneTree
 ## A prévia da BD em CAPÍTULOS: as 12 páginas aprovadas pela ordem certa, com o capítulo 2
 ## assinalado como falta, a derrota à parte, o caminho de volta passo a passo e nada gravado.
+## E a História jogada, com essas folhas no lugar das vinhetas antigas até ao treino.
 const Preview = preload("res://scripts/story/comic_preview.gd")
 const Story = preload("res://scripts/story/story_script.gd")
+const ComicStory = preload("res://scripts/story/comic_story.gd")
 const APPROVED := ["T1-C01-P01", "T1-C01-P02", "T1-C01-P03", "T1-C01-P04",
 	"T1-C03-P01", "T1-C03-P02", "T1-C03-P03", "T1-C03-P04", "T1-C03-P05", "T1-C03-P06"]
 const DEFEAT := ["T1-C03-D-P01", "T1-C03-D-P02"]
@@ -166,5 +168,57 @@ func run() -> void:
 	await back()
 	check(not is_instance_valid(map.menu) and hud.bosses_overlay.visible, "Dos capítulos ao mapa")
 	check(game.mode == "menu" and game.story_run.is_empty(), "Nenhuma partida começou")
+	await played_story()
 	print("COMIC_PREVIEW failures=", failures)
 	quit(1 if failures else 0)
+
+func sheets(lines: Array) -> Array:
+	return lines.filter(func(l): return l[0] == Story.COMIC).map(func(l): return l[2].id)
+
+# Da multa ao treino jogado, a ganhar e a perder: as folhas novas, uma por toque.
+func played_story() -> void:
+	hud.story_lab = false
+	for won in [true, false]:
+		game.skins.story_won.clear()
+		game.skins.defeated.clear()
+		game.start_story(0, false)
+		await settle()
+		var talk = hud.story_talk
+		var titles: Array = talk.lines.filter(func(l): return l[0] == Story.SCENE).map(func(l): return l[1])
+		check(sheets(talk.lines) == APPROVED.slice(0, 6), "A História abre com as folhas da multa e as duas primeiras do treino")
+		check(titles == ["NAS SOMBRAS", "A MULTA", "UMA CHAMADA", "O TREINO"], "Os capítulos pela ordem")
+		check(talk.lines.any(func(l): return l[0] == Story.BATIDA and l[2].has("phone")) and not talk.lines.any(func(l): return l[0] == Story.AGENTE), "A chamada fica como estava; as falas da multa saem")
+		talk.turn(talk.lines.find_custom(func(l): return l[0] == Story.COMIC))
+		await settle()
+		var comic = talk.comic
+		check(comic.visible and comic.page.id == "T1-C01-P01" and comic.previous.disabled and comic.back.text == talk.skip_button.text, "A primeira folha não recua para as falas e tem o SALTAR da História")
+		for step in 3: await tap(comic)
+		check(comic.page.id == "T1-C01-P04" and not comic.next.disabled, "Um toque, uma folha")
+		await tap(comic)
+		check(not comic.visible and talk.visible and talk.state == "title" and talk.title_name.text == "UMA CHAMADA", "Depois da multa, a chamada")
+		talk.turn(talk.lines.size() - 2)
+		await settle()
+		check(comic.visible and comic.page.id == "T1-C03-P02" and game.story_run.is_empty(), "A última folha antes do combate é o «Vamos a isso»")
+		await tap(comic)
+		check(talk.state == "versus" and not comic.visible, "Segue-se o cartão do combate")
+		talk.close(false)
+		await create_timer(0.3).timeout
+		check(bool(game.story_run.get("training", false)), "E o treino joga-se")
+		if hud.tutorial_running(): hud.tutorial.close(true)
+		game.rules.winner = 0 if won else 1
+		game.finish_level()
+		await create_timer(1.9).timeout
+		check(talk.visible and sheets(talk.lines) == (APPROVED.slice(6) if won else DEFEAT + ["T1-C03-P06"]), "Depois do treino, as folhas de quem " + ("ganhou" if won else "perdeu"))
+		check(comic.visible and comic.place.text.begins_with("CAPÍTULO 3 · O TREINO") and comic.place.text.contains("/") == won, "Com o nome do capítulo")
+		for step in sheets(talk.lines).size() - 1: await tap(comic)
+		check(comic.page.id == "T1-C03-P06" and not comic.next.disabled, "Acaba na inscrição do BIT")
+		await tap(comic)
+		check(not comic.visible, "E um toque na última continua a História")
+		if talk.visible: talk.close(true)
+		await create_timer(0.3).timeout
+		game.return_to_menu()
+		await settle()
+	# As folhas só existem em português.
+	TranslationServer.set_locale("en")
+	check(ComicStory.intro() == Story.INTRO and ComicStory.after_training(true) == Story.TRAINING_WON + Story.TRAINING_AFTER, "Noutra língua corre a História de sempre")
+	TranslationServer.set_locale("pt")
