@@ -453,6 +453,12 @@ def fan_jet(p, s):
     fan(p, sub(jet_frame(s), 0, 0.0900, 0), 0.0370, 7)
 
 
+def winglet(p, s, m):
+    """A asinha da turbina."""
+    for y0, y1, far, role, z in ((0.0420, -0.0640, 0.1240, "trim", 0.0040), (0.0100, -0.0760, 0.1300, "hazard", 0.0022)):
+        gem(p, role, m, [(s * x, y, k * z) for k in (-1, 1) for x, y in ((0.0440, y0), (0.0440, y1), (far, y1 - 0.0260), (far, lerp(y0, y1, 0.62)))], 0.0)
+
+
 def jet(p, s):
     """Uma turbina: o lábio de aço, o corpo claro com a cinta de cor, e o bocal com o jato aceso; presa por um braço."""
     m = jet_frame(s)
@@ -466,8 +472,7 @@ def jet(p, s):
     for k in range(3):                                  # as aletas do bocal
         a = math.tau * k / 3 + 0.5
         slab(p, "dark", m @ Matrix.Rotation(a, 4, "Y") @ T(0.0420, -0.0760, 0), (0.0200, 0.0440, 0.0060), 0.0020)
-    for y0, y1, far, role, z in ((0.0420, -0.0640, 0.1240, "trim", 0.0040), (0.0100, -0.0760, 0.1300, "hazard", 0.0022)):          # a asinha
-        gem(p, role, m, [(s * x, y, k * z) for k in (-1, 1) for x, y in ((0.0440, y0), (0.0440, y1), (far, y1 - 0.0260), (far, lerp(y0, y1, 0.62)))], 0.0)
+    winglet(p, s, m)
     a, b = Vector((s * 0.1000, 1.4700, 0.2100)), at(m, 0, -0.0100, 0)
     stem(p, "metal", [a, a.lerp(b, 0.5) + Vector((0, 0.0100, 0)), b], 0.0150, 0.0130, 14)
     mtube(p, "dark", frame(a.lerp(b, 0.30), (0, 0, 1)), 0.0200, 0.0400, 20, bevel=0.003)
@@ -522,10 +527,15 @@ def pelvis(p):
     slab(p, "metal", b, (0.0620, 0.0480, 0.0120), 0.0060)
     slab(p, "dark", sub(b, 0, 0, 0.0040), (0.0460, 0.0320, 0.0090), 0.0040)
     slab(p, "glow", sub(b, 0, 0, 0.0070), (0.0300, 0.0070, 0.0070), 0.0024)
-    pouch(p)
-    tape(p)
+    belongings(p)
     for s in (-1, 1):
         socket(p, s)
+
+
+def belongings(p):
+    """O que leva ao cinto."""
+    pouch(p)
+    tape(p)
 
 
 def pouch(p):
@@ -599,6 +609,15 @@ def shoulder(p, side):
 UPPER = Body([(-0.2620, 0, 0, 0.0430, 0.0470, 0.0470), (-0.2000, 0, 0, 0.0500, 0.0550, 0.0550), (-0.1100, 0, 0, 0.0560, 0.0620, 0.0620), (-0.0500, 0, 0, 0.0540, 0.0600, 0.0600)], 2.3)
 
 
+def sleeve_pocket(p, F):
+    """O bolso do piloto, com a fita."""
+    q = F @ facing(UPPER.point(-34, -0.1420, 0.0030), UPPER.normal(-34, -0.1420))
+    slab(p, "shell", q, (0.0560, 0.0760, 0.0120), 0.0040)
+    slab(p, "metal", sub(q, 0, 0.0220, 0.0060), (0.0440, 0.0044, 0.0050), 0.0012)
+    slab(p, "hazard", sub(q, -0.0150, -0.0060, 0.0078), (0.0110, 0.0500, 0.0030), 0.0010)
+    slab(p, "shell", sub(q, -0.0150, -0.0120, 0.0092), (0.0050, 0.0240, 0.0014), 0.0004)
+
+
 def upper_arm(p, side):
     F = limb(SHOULDER, ELBOW, side)
     ln = (SHOULDER - ELBOW).length
@@ -608,11 +627,7 @@ def upper_arm(p, side):
     for a, b in ((-176, -4), (4, 176)):
         shell(p, "shell", F, UPPER, (a, b), (-0.2160, -0.0620), 0.0, 0.0120, 0.0045, 16, 8)
     if side < 0:
-        q = F @ facing(UPPER.point(-34, -0.1420, 0.0030), UPPER.normal(-34, -0.1420))
-        slab(p, "shell", q, (0.0560, 0.0760, 0.0120), 0.0040)
-        slab(p, "metal", sub(q, 0, 0.0220, 0.0060), (0.0440, 0.0044, 0.0050), 0.0012)
-        slab(p, "hazard", sub(q, -0.0150, -0.0060, 0.0078), (0.0110, 0.0500, 0.0030), 0.0010)
-        slab(p, "shell", sub(q, -0.0150, -0.0120, 0.0092), (0.0050, 0.0240, 0.0014), 0.0004)
+        sleeve_pocket(p, F)
     hoop(p, "rust", F, UPPER, -0.2540, -0.2200, 0.0030, 0.0180, 0.0060, 40)
     hoop(p, "shell", F, UPPER, -0.2400, -0.2330, 0.0046, 0.0100, 0.0016, 40)
     for w in (-0.0270, 0.0270):
@@ -687,6 +702,7 @@ STAGE_1, STAGE_2 = 0.2700, 0.4300                       # quanto sai cada um
 COILS = ((-0.3560, 1.62), (-0.4260, 1.42), (-0.4960, 1.22))                  # o lugar de cada bobina no cano e quanto cresce
 NEST = (-0.2060, -0.2280, -0.2500)                      # e onde vêm guardadas
 TIP_V = -0.7350
+FINS = 4                                                # as aletas da boca
 SIGHT = (-0.1500, -0.0560)                              # (v, w) da charneira da mira
 
 
@@ -718,16 +734,16 @@ def cannon(model, side, sfx):
     lathe(p, "metal", F, [(INNER, -0.2850), (INNER, -0.1000)], 28, cap_top=True)
     for k in range(4):
         mtube(p, "dark" if k % 2 else "shell", sub(F, 0, -0.2600 + 0.0260 * k, 0), INNER + 0.0016, 0.0200, 28, bevel=0.002)
-    for k in range(3):
+    for k in range(len(COILS)):
         coil(part(f"bobina{k}"), F @ T(0, NEST[k], 0))
-    # A boca, com as quatro aletas de sempre.
+    # A boca, com as aletas de sempre.
     p = part("boca")
     c = F @ T(0, -0.2850, 0)
     lathe(p, "trim", c, [(0.0170, -0.0260), (0.0290, -0.0260), (0.0310, -0.0200), (0.0310, 0.0100), (0.0260, 0.0160), (INNER, 0.0180)], 34)
     lathe(p, "rubber", c, [(0.0172, -0.0250), (0.0140, -0.0040), (0.0, -0.0020)], 24)
     mring(p, "glow", sub(c, 0, -0.0262, 0), 0.0225, 0.0032, 32, 8)
-    for k in range(4):
-        q = c @ Matrix.Rotation(math.radians(45 + 90 * k), 4, "Y") @ T(0.0300, 0.0, 0) @ Matrix.Rotation(math.radians(-28), 4, "Z")
+    for k in range(FINS):
+        q = c @ Matrix.Rotation(math.radians(45 + 360 / FINS * k), 4, "Y") @ T(0.0300, 0.0, 0) @ Matrix.Rotation(math.radians(-28), 4, "Z")
         gem(p, "metal", q, [(0.0, y, z) for y in (-0.0140, 0.0120) for z in (-0.0110, 0.0110)] + [(0.0520, y, z) for y in (-0.0110, 0.0060) for z in (-0.0150, 0.0150)] + [(0.0600, -0.0060, z) for z in (-0.0080, 0.0080)], 0.0016)
         slab(p, "hazard", q @ T(0.0470, -0.0020, 0), (0.0080, 0.0200, 0.0250), 0.0010)
     # A mira: meio transferidor de luz, deitado ao comprido do braço.
@@ -818,8 +834,8 @@ def arm_motion(t, side=1, pose="solta", fire=0.0):
     out["cano1"] = F @ T(0, -max(one, two) + 0.0400 * fire, 0) @ Fi
     grow = lerp(0.62, 1.0, ease(t, *MOUTH_AT))
     out["boca"] = F @ T(0, -max(one, two) + 0.0400 * fire, 0) @ T(0, -0.2850, 0) @ Matrix.Rotation(math.radians(90 * (1 - ease(t, *MOUTH_AT))), 4, "Y") @ Matrix.Scale(grow, 4) @ T(0, 0.2850, 0) @ Fi
-    for k in range(3):
-        a = ease(t, *COIL_AT[2 - k])
+    for k in range(len(COILS)):
+        a = ease(t, *COIL_AT[len(COILS) - 1 - k])
         v, size = lerp(NEST[k], COILS[k][0], a), lerp(1.0, COILS[k][1], a)
         out[f"bobina{k}"] = F @ T(0, v, 0) @ Matrix.Rotation(math.radians((180 if k % 2 else -180) * (1 - a)), 4, "Y") @ Matrix.Scale(size, 4) @ T(0, -NEST[k], 0) @ Fi
     up = ease(t, *SIGHT_AT)
@@ -840,6 +856,14 @@ def arm_motion(t, side=1, pose="solta", fire=0.0):
 THIGH = Body([(-0.4080, 0, 0, 0.0470, 0.0510, 0.0490), (-0.3300, 0, 0.001, 0.0570, 0.0640, 0.0600), (-0.2100, 0, 0, 0.0690, 0.0780, 0.0730), (-0.1300, 0, 0, 0.0700, 0.0770, 0.0740),
               (-0.0880, 0, 0, 0.0590, 0.0640, 0.0620), (-0.0700, 0, 0, 0.0400, 0.0440, 0.0420)], 2.4)
 SHIN = Body([(-0.4100, 0, 0.002, 0.0420, 0.0450, 0.0450), (-0.3300, 0, 0.004, 0.0490, 0.0520, 0.0580), (-0.2000, 0, 0.008, 0.0620, 0.0620, 0.0820), (-0.1200, 0, 0.006, 0.0630, 0.0620, 0.0800), (-0.0640, 0, 0, 0.0500, 0.0520, 0.0580)], 2.4)
+
+
+def pocket(p, F):
+    """O bolso de lado das calças."""
+    q = F @ facing(THIGH.point(4, -0.2320, 0.0060), THIGH.normal(4, -0.2320))
+    slab(p, "label", q, (0.0740, 0.0900, 0.0260), 0.0070)
+    slab(p, "rust", sub(q, 0, 0.0320, 0.0060), (0.0790, 0.0320, 0.0220), 0.0060)
+    slab(p, "metal", sub(q, 0, 0.0240, 0.0172), (0.0120, 0.0120, 0.0040), 0.0016)
 
 
 def thigh(p, side):
@@ -865,10 +889,7 @@ def thigh(p, side):
     skin(p, "glow", F, lambda u, v: THIGH.point(-90 + lerp(-3.4, 3.4, u), lerp(-0.3160, -0.2560, v), 0.0088), Vector((0, -0.28, 0)), 0.0030, 0.0008, 2, 3)
     for d in (-116, -64):
         bolt(p, F @ THIGH.point(d, -0.2300, 0.0080), R @ THIGH.normal(d, -0.2300), 0.0054, washer=False)
-    q = F @ facing(THIGH.point(4, -0.2320, 0.0060), THIGH.normal(4, -0.2320))             # o bolso
-    slab(p, "label", q, (0.0740, 0.0900, 0.0260), 0.0070)
-    slab(p, "rust", sub(q, 0, 0.0320, 0.0060), (0.0790, 0.0320, 0.0220), 0.0060)
-    slab(p, "metal", sub(q, 0, 0.0240, 0.0172), (0.0120, 0.0120, 0.0040), 0.0016)
+    pocket(p, F)
     ram(p, at(F, 0.0, -0.2000, 0.0800), at(F, 0, -ln + 0.0260, 0.0560), 0.0130, 0.42, "dark")
     for u in (-0.0360, 0.0360):
         slab(p, "dark", sub(F, u, -ln + 0.0060, 0), (0.0140, 0.0700, 0.0560), 0.0060)
@@ -1038,10 +1059,10 @@ def bones():
     return out
 
 
-def acao(outdir):
-    """Um render em ação: o canhão em riste, a mão esquerda na alça da mochila."""
+def acao(outdir, me=None):
+    """Um render em ação: o canhão apontado para o lado e a mão esquerda ao peito."""
     out = cena.folder(outdir)
-    me = sys.modules[__name__]
+    me = me or sys.modules[__name__]
     objs, arm, _mats = cena.scene(me)
     br.apply_motion(objs, arm_motion(1.0), ".R")
     cena.reveal(me, objs, 1.0)
@@ -1057,8 +1078,9 @@ def acao(outdir):
     aims["braco.R"], aims["antebraco.R"] = Vector((0.84, -0.46, -0.28)), Vector((0.88, 0.20, -0.42))
     aims["braco.L"], aims["antebraco.L"] = Vector((-0.50, -0.84, 0.06)), Vector((0.60, 0.40, -0.70))
     bn.pose(arm, rots, aims, off, rolls={"antebraco.R": 0.0, "antebraco.L": 0.0})
-    cam = br.stage(900, 1200)
-    bn.aim(cam, (0.30, 1.08, 0.0), (-0.12, 0.04, -0.99), dist=HEIGHT * 4.0)
+    look = {"look": (0.30, 1.08, 0.0), "dist": HEIGHT * 4.0, "frame": (900, 1200), **getattr(me, "GUARD", {})}
+    cam = br.stage(*look["frame"])
+    bn.aim(cam, look["look"], (-0.12, 0.04, -0.99), dist=look["dist"])
     bn.shot(out / "estudio-acao.png")
 
 

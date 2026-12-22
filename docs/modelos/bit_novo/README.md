@@ -34,6 +34,21 @@ esquerdo, o núcleo, o «01» e os joelhos de cor.
 Refaz-se com `python3 tools/blender/bit_estudante.py estudio <pasta>` (e `perto`, `braco`, `acao`). O `bit_novo.py` continua a
 ser a caixa de ferramentas dos outros robôs.
 
+## BIT DE ELITE (proposta)
+
+`elite.jpg` mostra a versão da história difícil, feita sobre o estudante: o BIT depois de o HÉLIO lhe ensinar o RAIO DE
+ELITE. É da equipa Raio Solar e não traz coroa. Ainda não está no jogo.
+
+- **Blusão azul-petróleo com néon dourado**, com duas abas compridas em cauda de cometa.
+- **O sol da equipa** ao peito, com os raios a correr pelo blusão, nas ombreiras, na fivela e nos joelhos.
+- **Asas de luz:** das turbinas da mochila saem braços de ouro, com sete lâminas acesas a flutuar de cada lado. Abrem-se com a
+  ultimate; ao meio das costas roda um sol.
+- **Escudo-transferidor:** um círculo de luz com a escala dos ângulos, a flutuar por fora do braço esquerdo.
+- **O chip do ECLIPSE**, o que lhe sabotou o canhão, preso ao cinto por uma corrente.
+- **Canhão de Elite:** quatro bobinas em vez de três, e uma boca em sol de oito aletas.
+
+Refaz-se com `python3 tools/blender/bit_elite.py estudio <pasta>` (e `acao`, com as asas abertas).
+
 ## Como se refaz
 
 Tudo sai do script `tools/blender/bit_novo.py` (Python com o módulo `bpy`):
