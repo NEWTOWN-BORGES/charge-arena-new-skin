@@ -472,7 +472,7 @@
         "BIT"
       ],
       "desfecho": "oficial",
-      "plano": "geral",
+      "plano": "reação",
       "acao": "Um tiro da sentinela estilhaça um tijolo à frente da baliza do BIT.",
       "emocao": "perigo",
       "desenho": "res://art/story/comic/T1-R01/T1-R01-P05-Q01.webp",
@@ -524,7 +524,9 @@
       "capitulo": "ROSCA",
       "cena": "ROSCA_FIGHT",
       "marcador": "2 / 2",
-      "personagens": [],
+      "personagens": [
+        "BIT"
+      ],
       "desfecho": "oficial",
       "plano": "rasante",
       "acao": "O segundo golo decide a ronda.",
@@ -544,6 +546,165 @@
         750
       ],
       "baloes": []
+    },
+    {
+      "id": "T1-R01-P06-Q01",
+      "capitulo": "ROSCA",
+      "cena": "ROSCA_WON",
+      "marcador": null,
+      "personagens": [
+        "ROSCA"
+      ],
+      "desfecho": "oficial",
+      "plano": "médio",
+      "acao": "O ROSCA olha para os restos da muralha.",
+      "emocao": "espanto",
+      "desenho": "res://art/story/comic/T1-R01/T1-R01-P06-Q01.webp",
+      "altura": 674,
+      "imagem": [
+        -6,
+        0,
+        1036,
+        518
+      ],
+      "recorte": [
+        0,
+        0,
+        1024,
+        518
+      ],
+      "baloes": [
+        {
+          "quem": "ROSCA",
+          "texto": "Partiste-me a muralha com um canhão de série… Estudaste mesmo, hein?",
+          "original": "Partiste-me a muralha com um canhão de série… Estudaste mesmo, hein?",
+          "chave": "Partiste-me a muralha com um canhão de série… Estudaste mesmo, hein?",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            66,
+            537,
+            892,
+            118
+          ],
+          "cauda": [
+            617,
+            472
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-R01-P06-Q02",
+      "capitulo": "ROSCA",
+      "cena": "ROSCA_WON",
+      "marcador": null,
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "médio",
+      "acao": "O BIT explica o que descobriu sobre as sentinelas.",
+      "emocao": "confiança",
+      "desenho": "res://art/story/comic/T1-R01/T1-R01-P06-Q02.webp",
+      "altura": 778,
+      "imagem": [
+        0,
+        154,
+        1024,
+        512
+      ],
+      "recorte": [
+        0,
+        156,
+        1024,
+        508
+      ],
+      "baloes": [
+        {
+          "quem": "BIT",
+          "texto": "As tuas sentinelas viram-se para o último tiro.",
+          "original": "As tuas sentinelas viram-se para o último tiro. É só nunca lhes dar esse lado.",
+          "chave": "BD_T1_R01_139A",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            179,
+            19,
+            666,
+            118
+          ],
+          "cauda": [
+            277,
+            202
+          ]
+        },
+        {
+          "quem": "BIT",
+          "texto": "É só nunca lhes dar esse lado.",
+          "original": "As tuas sentinelas viram-se para o último tiro. É só nunca lhes dar esse lado.",
+          "chave": "BD_T1_R01_139B",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            156,
+            683,
+            712,
+            76
+          ],
+          "cauda": [
+            265,
+            618
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-R01-P06-Q03",
+      "capitulo": "ROSCA",
+      "cena": "ROSCA_WON",
+      "marcador": null,
+      "personagens": [
+        "ROSCA"
+      ],
+      "desfecho": "oficial",
+      "plano": "grande plano",
+      "acao": "O ROSCA reconhece o talento do estreante.",
+      "emocao": "respeito",
+      "desenho": "res://art/story/comic/T1-R01/T1-R01-P06-Q03.webp",
+      "altura": 678,
+      "imagem": [
+        0,
+        156,
+        1024,
+        606
+      ],
+      "recorte": [
+        0,
+        156,
+        1024,
+        522
+      ],
+      "baloes": [
+        {
+          "quem": "ROSCA",
+          "texto": "Três temporadas e ninguém tinha reparado nisso. Tens futuro, miúdo.",
+          "original": "Três temporadas e ninguém tinha reparado nisso. Tens futuro, miúdo.",
+          "chave": "Três temporadas e ninguém tinha reparado nisso. Tens futuro, miúdo.",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            99,
+            19,
+            826,
+            118
+          ],
+          "cauda": [
+            648,
+            202
+          ]
+        }
+      ]
     }
   ],
   "saida": null
