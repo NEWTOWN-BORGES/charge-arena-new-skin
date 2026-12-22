@@ -43,7 +43,7 @@ const STATION_SKIN = 100
 const BRICKS = ["brick_bit_mech", "brick_salvo_mech", "brick_orbita_mech", "brick_broto", "brick_bigorna_mech",
 	"brick_eclipse_mech", "brick_rosca_mech", "brick_faisca_mech", "batida13_brick", "brick_gancho_mech",
 	"brick_helio_mech", "brick_magnus_mech"]
-const EYES = ["capsule", "dots", "bars", "square", "slant", "monocle", "visor", "equalizer", "single", "rings", "stars", "arcs", "slits", "sweet", "grandpa", "cabin", "veteran", "doctor", "astro", "ninja", "broken", "noble", "hero", "dusk"]
+const EYES = ["capsule", "dots", "bars", "square", "slant", "monocle", "visor", "equalizer", "single", "rings", "stars", "arcs", "slits", "sweet", "grandpa", "cabin", "veteran", "doctor", "astro", "ninja", "broken", "noble", "hero", "dusk", "void"]
 # Tops and crests are modelled for a head whose top is at HEAD_TOP and centre at HEAD_CENTER;
 # the roster's "heads" table says where each real head sits, and the parts follow it.
 const HEAD_TOP = 1.8
@@ -249,7 +249,7 @@ static func _read_kit(library: PackedScene) -> void:
 			_parts["leg_wheel"] = items
 	scene.free()
 
-## Os robôs redesenhados: o BIT, o SALVO, a ÓRBITA, o BROTO, o BIGORNA, o ROSCA, o FAÍSCA, a BATIDA, o GANCHO, o HÉLIO e o MAGNUS
+## Os robôs redesenhados: o BIT, o SALVO, a ÓRBITA, o BROTO, o BIGORNA, o ECLIPSE, o ROSCA, o FAÍSCA, a BATIDA, o GANCHO, o HÉLIO e o MAGNUS
 ## (tools/blender/<robô>_novo_jogo.py), entradas "alt" do roster. Só se vestem nas versões exportadas
 ## com a sua marca; as ferramentas de render e os testes podem pedi-los com force_new_bit ou com as
 ## marcas em force_new. As versões difíceis e o resto não mudam, menos o MAGNUS IMPERADOR (23), a forma
@@ -257,15 +257,17 @@ static func _read_kit(library: PackedScene) -> void:
 const Spinner = preload("res://scripts/presentation/spinner.gd")
 const Floater = preload("res://scripts/presentation/floater.gd")
 const Wings = preload("res://scripts/presentation/wings.gd")
-const NEW_ROBOTS := {0: "bit_novo", 1: "salvo_novo", 2: "orbita_novo", 3: "broto_novo", 4: "bigorna_novo", 6: "rosca_novo", 7: "faisca_novo", 8: "batida_novo", 9: "gancho_novo",
+const Shards = preload("res://scripts/presentation/shards.gd")
+const NEW_ROBOTS := {0: "bit_novo", 1: "salvo_novo", 2: "orbita_novo", 3: "broto_novo", 4: "bigorna_novo", 5: "eclipse_novo", 6: "rosca_novo", 7: "faisca_novo", 8: "batida_novo", 9: "gancho_novo",
 	10: "helio_novo", 11: "magnus_novo", 21: "helio_poente", 23: "magnus_solar"}
+const ECLIPSE := 5
 const WORN_WITH := {"magnus_solar": "magnus_novo", "helio_poente": "helio_novo"}
 const NEW_KITS := {"bit_novo": "res://art/robots/bitnovo.glb", "broto_novo": "res://art/robots/brotonovo.glb",
 	"rosca_novo": "res://art/robots/roscanovo.glb", "bigorna_novo": "res://art/robots/bigornanovo.glb",
 	"salvo_novo": "res://art/robots/salvonovo.glb", "batida_novo": "res://art/robots/batidanovo.glb",
 	"gancho_novo": "res://art/robots/ganchonovo.glb", "orbita_novo": "res://art/robots/orbitanovo.glb",
 	"faisca_novo": "res://art/robots/faiscanovo.glb", "magnus_novo": "res://art/robots/magnusnovo.glb",
-	"helio_novo": "res://art/robots/helionovo.glb"}
+	"helio_novo": "res://art/robots/helionovo.glb", "eclipse_novo": "res://art/robots/eclipsenovo.glb"}
 static var force_new_bit := false
 static var force_new: Array = []
 static var _new_read: Dictionary = {}
@@ -710,6 +712,9 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 	var arms: Node3D = body.get_node("Arm")
 	var holders := {"Arm": arms, "Gun": gun, "Body": body}
 	var pivots := {"Arm": arms.position, "Gun": Vector3.ZERO, "Body": Vector3.ZERO}
+	if body.has_node("Head"):      # o disco do ECLIPSE novo paira entre os cornos e vira-se com a cabeça
+		holders["Head"] = body.get_node("Head")
+		pivots["Head"] = holders["Head"].position
 	var order: Array = []
 	# Each piece follows a track: "deploy" (BIT and SALVO: hand to cannon, rests as the cannon),
 	# "anchor" (GANCHO: cannon to anchor, rests as the cannon) or "volley" (SALVO's missile pod:
@@ -752,8 +757,9 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 		var holder: Node3D = holders.get(parent_name)
 		if holder == null:
 			continue
-		# O anel da ÓRBITA nova gira sozinho; os tambores do FAÍSCA novo flutuam; as asas do HÉLIO novo abrem-se.
-		var node: Node3D = Spinner.new() if e.has("spin") else Floater.new() if e.has("float") else Wings.new() if e.has("wing") else Node3D.new()
+		# O anel da ÓRBITA nova gira sozinho; os tambores do FAÍSCA novo flutuam; as asas do HÉLIO novo abrem-se; as
+		# lâminas do ECLIPSE novo andam à volta de um anel de luz.
+		var node: Node3D = Spinner.new() if e.has("spin") else Floater.new() if e.has("float") else Wings.new() if e.has("wing") else Shards.new() if e.has("shards") else Node3D.new()
 		node.name = String(e.name)
 		if e.has("spin"):
 			node.axis = _vector(e.spin.slice(0, 3), Vector3.UP).normalized()
@@ -764,8 +770,12 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 			node.setup(e.float)
 		if e.has("wing"):
 			node.setup(e.wing)
+		if e.has("shards"):
+			node.setup(e.shards)
 		if e.has("quill"):
 			holder.hold(node, e.quill)
+		if e.has("shard"):
+			holder.hold(node, e.shard)
 		# Um corrompido pode trocar uma peça do braço por outra no mesmo sítio ("rig_parts" no
 		# parts_add do roster: o GANCHO NEGRO tem uma ponta de espada em vez do arpéu da boca).
 		var piece_part: String = String(plan.parts.get("rig_parts", {}).get(String(e.part), String(e.part)))
@@ -774,11 +784,13 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 		node.set_meta("rig_rest", node.position)
 		node.set_meta("rig_keys", e.keys)
 		node.set_meta("rig_track", String(e.get("track", "deploy")))
+		if e.has("flow"):
+			node.set_meta("rig_flow", true)      # passa pelas chaves do meio sem parar
 		if e.has("show"):
 			node.set_meta("rig_show", e.show)
 		holders[node.name] = node
 		pivots[node.name] = pivot
-		if not ["spin", "float", "wing", "quill"].any(func(own): return e.has(own)):
+		if not ["spin", "float", "wing", "quill", "shards", "shard"].any(func(own): return e.has(own)):
 			order.append(node)
 	body.set_meta("rig", order)
 	body.set_meta(rest_track, float(rig.get("rest", 1.0)))
@@ -843,8 +855,8 @@ static func pose_rig(body: Node3D, t: float, nodes = null) -> void:
 		# its own value from the body.
 		var track := String(n.get_meta("rig_track", "deploy"))
 		var at: float = t if track == "deploy" else float(body.get_meta(track, 0.0))
-		var oq: Array = sample_rig(n.get_meta("rig_keys"), at)
-		n.transform = Transform3D(Basis(oq[1]), (n.get_meta("rig_rest") as Vector3) + oq[0])
+		var oq: Array = sample_rig(n.get_meta("rig_keys"), at, n.has_meta("rig_flow"))
+		n.transform = Transform3D(Basis(oq[1]).scaled(Vector3.ONE * oq[2]), (n.get_meta("rig_rest") as Vector3) + oq[0])
 		if n.has_meta("rig_show"):
 			var show: Array = n.get_meta("rig_show")
 			n.visible = at >= float(show[0]) and at < float(show[1])
@@ -854,24 +866,31 @@ static func track_t(body: Node3D, node: Node) -> float:
 	var track := String(node.get_meta("rig_track", "deploy"))
 	return float(body.get_meta(track, 1.0 if track == "deploy" else 0.0))
 
-## [offset, rotation] of a rig piece at `t`: eased between its keys ([t, [x, y, z], [qx, qy, qz, qw]]).
-static func sample_rig(keys: Array, t: float) -> Array:
+## [offset, rotation, size] of a rig piece at `t`: eased between its keys ([t, [x, y, z], [qx, qy, qz, qw]], plus a
+## size for a piece that grows on its way). `flow`: it goes through the keys in between without stopping.
+static func sample_rig(keys: Array, t: float, flow: bool = false) -> Array:
 	var first: Array = keys[0]
 	if t <= float(first[0]):
-		return [_v3(first[1]), _quat(first[2])]
+		return [_v3(first[1]), _quat(first[2]), _size(first)]
 	for i in range(keys.size() - 1):
 		var a: Array = keys[i]
 		var b: Array = keys[i + 1]
 		if t <= float(b[0]):
 			var x: float = clampf((t - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.0001), 0.0, 1.0)
-			x = x * x * (3.0 - 2.0 * x)
+			if flow and keys.size() > 2:
+				x = x * x if i == 0 else x * (2.0 - x) if i == keys.size() - 2 else x
+			else:
+				x = x * x * (3.0 - 2.0 * x)
 			var qa: Quaternion = _quat(a[2])
 			var qb: Quaternion = _quat(b[2])
 			if qa.dot(qb) < 0.0:
 				qb = -qb
-			return [_v3(a[1]).lerp(_v3(b[1]), x), qa.slerp(qb, x)]
+			return [_v3(a[1]).lerp(_v3(b[1]), x), qa.slerp(qb, x), lerpf(_size(a), _size(b), x)]
 	var last: Array = keys[keys.size() - 1]
-	return [_v3(last[1]), _quat(last[2])]
+	return [_v3(last[1]), _quat(last[2]), _size(last)]
+
+static func _size(k: Array) -> float:
+	return float(k[3]) if k.size() > 3 else 1.0
 
 static func _v3(v: Array) -> Vector3:
 	return Vector3(float(v[0]), float(v[1]), float(v[2]))

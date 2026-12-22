@@ -137,13 +137,16 @@ class Arm:
             refs[name] = ref
             up = refs[parent]
             pivot = self.a @ self.moved(1.0, ref) @ hinge
-            keys = []
+            keys, sizes = [], []
             for u in times:
                 local = (self.shift(u, up).inverted() if up else IDENTITY) @ self.shift(u, ref)
+                sizes.append(round(local.to_scale().x, 5))
                 if ref in self.spins and abs(local.to_3x3().to_quaternion().angle - math.pi) < 0.001:
                     # Meia volta certa deixava o sentido ao acaso: falta-lhe meio grau.
                     local = about(pivot, Matrix.Rotation(math.radians(-0.5 * self.spins[ref]), 3, self.back)) @ local
-                keys.append([round(at_t(u), 4), bj.vec(local @ pivot - pivot), bj.quat(local.to_3x3())])
+                keys.append([round(at_t(u), 4), bj.vec(local @ pivot - pivot), bj.quat(local.to_3x3().normalized())])
+            if any(abs(size - 1.0) > 1e-3 for size in sizes):          # uma peça que cresce: a chave leva também o tamanho
+                keys = [key + [size] for key, size in zip(keys, sizes)]
             entry = {"name": name, "parent": parent, "pivot": bj.vec(pivot), "keys": keys}
             if name != "Gun":
                 entry.update(part=self.prefix + name.lower(), show=list(STILL))

@@ -20,7 +20,7 @@ const CATALOG = [
 		"body": "78bd57", "light": "d8ff8a", "shot": "b8f070"},
 	{"name": "BIGORNA", "ultimate": "plating", "weapon": "Perfuradora", "bricks": "Bigornas de forja", "about": "Forte e robusto, uma máquina de carregar e escavar pesos: cabeça-visor com pirilampo, faixas de perigo, lagartas nos pés e uma broca no braço que fura qualquer muralha.", "level": 3,
 		"body": "f2b91c", "light": "ff9f2e", "shot": "ffb02e"},
-	{"name": "ECLIPSE", "ultimate": "singularity", "weapon": "Espada do Eclipse", "bricks": "Monólitos do eclipse", "about": "O cavaleiro negro, rival do HÉLIO: capa rasgada, a coroa do eclipse atrás do elmo, lâminas de prata nas faces e a mão direita que se transforma na Espada do Eclipse. Fala pouco e não perdoa.", "level": 10,
+	{"name": "ECLIPSE", "ultimate": "singularity", "weapon": "Espada do Eclipse", "bricks": "Monólitos do eclipse", "about": "O grande vilão: foi ele que abriu a anomalia e que corrompeu os outros pilotos. Traz a singularidade a pairar na garra, lâminas de obsidiana a flutuar atrás dos ombros e, entre os cornos, o sol do HÉLIO apagado. Ninguém sabe o seu passado: raspou o próprio número. Nunca sorri. O punho recolhe e as lascas do braço voam até formarem a Espada do Eclipse.", "level": 10,
 		"body": "27272f", "light": "ff3b4d", "shot": "ff4f5e"},
 	{"name": "ROSCA", "ultimate": "sentries", "weapon": "Minigun de Rebites", "bricks": "Caixas de engrenagens", "about": "Engenheiro da oficina, velho, rezingão e sabichão, mas boa pessoa: capacete de obra com lanterna, fato-macaco com faixas refletoras, cinto de ferramentas e chave inglesa na mão. Monta sentinelas de minigun em segundos.", "level": 5,
 		"body": "2b5d8a", "light": "ffc21a", "shot": "ffc21a"},

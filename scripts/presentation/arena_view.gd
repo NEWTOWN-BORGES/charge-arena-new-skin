@@ -33,6 +33,8 @@ const AnchorShot = preload("res://scripts/presentation/anchor_shot.gd")
 const StarChart = preload("res://scripts/presentation/star_chart.gd")
 const Floater = preload("res://scripts/presentation/floater.gd")
 const Wings = preload("res://scripts/presentation/wings.gd")
+const Shards = preload("res://scripts/presentation/shards.gd")
+const VOID_WAVE = preload("res://shaders/void_wave.gdshader")
 const ArenaFinish = preload("res://scripts/presentation/arena_finish.gd")
 const ArtStyle = preload("res://scripts/presentation/art_style.gd")
 const GRASS = preload("res://shaders/grass_painted.gdshader")
@@ -1362,6 +1364,8 @@ func refresh_ultimate_colors() -> void:
 		var paint = Skins.ultimate_color(skin)
 		if paint != "" and not bool(unit_tints[team]):
 			Rules.color_overrides[String(Skins.CATALOG[skin].ultimate)] = Color(paint)
+		if skin == Robots.ECLIPSE and Robots.use_new("eclipse_novo"):
+			Rules.color_overrides["singularity"] = Color(Shards.VOID)
 
 func lighten_wing(root: Node) -> void:
 	# The 3 v 3 wingmen, four more robots on a phone: no ink outline (a second copy of every
@@ -3255,17 +3259,45 @@ func roll_drums(team: int, robot: Node, wind: float) -> void:
 	if robot != null and is_instance_valid(robot):
 		Floater.roll(robot, wind)
 
-## As asas do HÉLIO novo abrem-se enquanto a ultimate dele carrega e dispara.
+## As asas do HÉLIO novo abrem-se enquanto a ultimate dele carrega e dispara; as lâminas do ECLIPSE novo fazem-se coroa,
+## e com a singularidade aberta na arena (`thrown`) já não a tem na garra.
 var winged := {}       # o robô de cada equipa com as asas abertas
+var thrown := {}       # e se já largou a singularidade
+var summoner := {}     # o último de cada equipa que as abriu (a onda de choque sai dele)
 
-func spread_wings(team: int, robot: Node, on: bool) -> void:
+func spread_wings(team: int, robot: Node, on: bool, out: bool = false) -> void:
 	if winged.get(team) == (robot if on else null):
+		if on and thrown.get(team, false) != out:
+			thrown[team] = out
+			Shards.summon(robot, Shards.THROWN if out else Shards.CALLED)
 		return
 	if winged.get(team) != null and is_instance_valid(winged[team]):
 		Wings.spread(winged[team], false)
+		Shards.summon(winged[team], Shards.REST)
 	winged[team] = robot if on else null
+	thrown[team] = out
 	if on:
+		summoner[team] = robot
 		Wings.spread(robot, true)
+		Shards.summon(robot, Shards.THROWN if out else Shards.CALLED)
+
+## A singularidade do ECLIPSE novo é a anomalia do mapa: violeta, sem o ouro da de sempre.
+func tint_vortex(vortex: Node3D, robot: Node) -> void:
+	var violet: bool = Shards.of(robot) != null
+	if bool(vortex.get_meta("violet", false)) == violet:
+		return
+	vortex.set_meta("violet", violet)
+	var tones := {"Rim": Color("eadcff"), "Halo": Color("8a3dff", 0.45)}
+	for i in range(4):
+		tones["Lance%d" % i] = Color("b98aff")
+		tones["Disc/Ring%d" % i] = Color(Color(Shards.VOID), 0.95 - i * 0.2)
+	for path in tones:
+		var node: MeshInstance3D = vortex.get_node_or_null(path)
+		if node == null:
+			continue
+		if not node.has_meta("own"):
+			node.set_meta("own", node.material_override)
+		node.material_override = material(tones[path], true) if violet else node.get_meta("own")
 
 func beat_drum(rules, team: int) -> void:
 	var pilot := int(rules.caster[team])
@@ -3847,6 +3879,29 @@ func shock_wall_shape() -> ArrayMesh:
 	shapes["shock_wall"] = shape
 	return shape
 
+## A onda de choque do ECLIPSE novo: uma muralha de escuridão com a crista rasgada e acesa, outra mais baixa logo atrás, o
+## chão a estalar por baixo e as lâminas dele a correr na frente. Corre `reach` metros em `life` segundos.
+func void_wave(caster: Node, centre: Vector3, reach: float, life: float, tall: float, size: float) -> void:
+	Shards.ride(self, caster, centre, reach * 1.04 / life, life, size)
+	var send := func(shape: Mesh, height: float, share: float, lift: float, ground: bool) -> void:
+		if effects.size() + 1 >= effect_limit:
+			return
+		var mat := ShaderMaterial.new()
+		mat.shader = VOID_WAVE
+		mat.set_shader_parameter("tint", Color(Shards.VOID))
+		mat.set_shader_parameter("seed", randf() * 20.0)
+		mat.set_shader_parameter("ground", ground)
+		var node := mesh(self, shape, centre + Vector3.UP * lift, Color.WHITE)
+		node.material_override = mat
+		effects.append({"node": node, "v": Vector3.ZERO, "ttl": life, "life": life, "gravity": false, "base": Vector3.ONE, "expand": reach * share, "height": height, "grow": true, "tint": Color(Shards.VOID), "energy": [mat]})
+	if not shapes.has("void_floor"):
+		var flat := PlaneMesh.new()
+		flat.size = Vector2(2.0, 2.0)
+		shapes["void_floor"] = flat
+	send.call(shapes["void_floor"], 1.0, 1.0, 0.05, true)
+	send.call(shock_wall_shape(), tall, 1.0, 0.0, false)
+	schedule(0.16, func(): send.call(shock_wall_shape(), tall * 0.55, 0.84, 0.0, false))
+
 func shock_wave(at: Vector2, marks: Array = [], hurt: int = 1) -> void:
 	# The core lets go: a solid wall of dark force, lit white on the inside, that leaves the
 	# pilot at the speed the bricks are struck and runs out past the walls. The ground is
@@ -3858,7 +3913,10 @@ func shock_wave(at: Vector2, marks: Array = [], hurt: int = 1) -> void:
 	var reach = Rules.HALF_LENGTH * 2.0 + 4.0
 	var life = reach / SHOCK_SPEED
 	var centre = Vector3(at.x, 0.0, at.y)
-	if effects.size() + 10 < effect_limit:
+	var caster = summoner.get(1 - hurt)
+	if caster != null and is_instance_valid(caster) and Shards.of(caster) != null:
+		void_wave(caster, centre, reach, life, 3.4, 3.2)
+	elif effects.size() + 10 < effect_limit:
 		# A wall of force taller than a pilot, so it towers over the camera in third person:
 		# the dark front, a bright inner face, a glowing crest riding its top and a second,
 		# lower wave a beat behind.
@@ -4410,7 +4468,8 @@ func update_power_effects(rules, dt: float) -> void:
 		charging.visible = state.ultimate_windup > 0
 		var storm: bool = charging.visible and String(state.ultimate_id) in ["thunder", "b_spark"]
 		roll_drums(team, units[who] if who < units.size() else null, maxf(1.0 - state.ultimate_windup / Rules.ULTIMATE_WINDUP, 0.001) if storm else 0.0)
-		spread_wings(team, units[who] if who < units.size() else null, charging.visible or (state.ultimate_time > 0 and String(state.ultimate_id) in ["sun_ray", "sun_beam"]))
+		spread_wings(team, units[who] if who < units.size() else null, charging.visible or (state.ultimate_time > 0 and String(state.ultimate_id) in ["sun_ray", "sun_beam", "singularity"]),
+			not charging.visible and String(state.ultimate_id) == "singularity")
 		if charging.visible:
 			# Winding up: a ring of light closes on the pilot and sparks rise out of it.
 			var pilot: Vector2 = rules.players[who].p
@@ -4493,6 +4552,7 @@ func update_power_effects(rules, dt: float) -> void:
 			var pilot: Vector2 = rules.players[who].p
 			var draw_in = clampf(1.0 - state.ultimate_time / Rules.SINGULARITY_PULL, 0.0, 1.0)
 			var glow: Color = Rules.power_color("singularity")
+			tint_vortex(vortex, units[who] if who < units.size() else null)
 			vortex.position = Vector3(pilot.x, 1.05, pilot.y)
 			vortex.scale = Vector3.ONE * lerpf(0.6, 1.35, draw_in) * (1.0 + sin(clock * 24.0) * 0.03)
 			vortex.get_node("Disc").rotation.y = clock * lerpf(2.6, 9.5, draw_in)

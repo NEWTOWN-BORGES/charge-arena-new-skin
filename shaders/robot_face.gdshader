@@ -3,7 +3,7 @@ shader_type spatial;
 // style stays crisp from the gallery close-up down to a few pixels in the arena.
 // style: 0 capsule, 1 dots, 2 bars, 3 square, 4 slant, 5 monocle, 6 visor, 7 equalizer,
 //        8 single, 9 rings, 10 stars, 11 arcs, 12 slits, 13 sweet,
-//        14 grandpa, 15 cabin, 16 veteran, 17 doctor, 18 astro, 19 ninja, 20 broken, 21 noble, 22 hero, 23 dusk.  mood: 0 calm, 1 happy, 2 dizzy,
+//        14 grandpa, 15 cabin, 16 veteran, 17 doctor, 18 astro, 19 ninja, 20 broken, 21 noble, 22 hero, 23 dusk, 24 void.  mood: 0 calm, 1 happy, 2 dizzy,
 //        3 angry (season two's corrupted friends: brows slanting down to the middle).
 // Moods 4+ are the screen's emotions (BIT's face is a real screen): 4 laugh, 5 sad, 6 surprised,
 // 7 in love, 8 star-struck, 9 KO, 10 focus (crosshair), 11 sleepy, 12 wink, 13 confused,
@@ -26,6 +26,8 @@ shader_type spatial;
 // visor, whole: two calm eyes of light. Neither has a mouth on the screen.
 // "hero" (the new HÉLIO) keeps the eyes he always had, two suns with their ring, now under the golden V of his brow;
 // "dusk" (HÉLIO POENTE) is the same visor with the sun going down in it: half discs cut by the brow, a slit in each.
+// "void" (the new ECLIPSE) is a narrow V in a closed mask with two shards of red light. He never smiles: in every mood
+// they only narrow, flare up, gutter or go out, and where the others show a heart or a star he shows a black sun.
 // "slits" fills a narrow eye slit cut into a hull, not a screen: two bars nearly its height.
 render_mode unshaded, shadows_disabled;
 
@@ -511,6 +513,7 @@ float cheeks(vec2 p) {
 }
 
 vec3 accent_color() {
+	if (style == 24) return vec3(0.52, 0.15, 1.0);      // the anomaly's violet
 	if (style >= 20 && mood < 4) return vec3(1.0, 0.7, 0.16);      // the sun he forgot
 	if (style == 20 && mood != 5 && mood != 15) return vec3(1.0, 0.16, 0.12);
 	if (style == 23) return vec3(1.0, 0.24, 0.04);
@@ -823,6 +826,59 @@ vec2 knight_face(vec2 p, float lid) {
 	return vec2(max(e.x, -sd_box(p + vec2(0.0, 0.42), vec2(0.42, 0.28), 0.0)), e.y);
 }
 
+// The new ECLIPSE. The slit is a V: its middle line, and a shard of light along it from x = a to b, thick by the nose
+// and running out to a point. `rag` tears its edge like a flame.
+float slit(float x) { return -0.267 + 0.38 * x; }
+
+float ember(vec2 q, float a, float b, float open, float rag) {
+	float t = clamp((q.x - a) / (b - a), 0.0, 1.0);
+	float w = 0.118 * open * (1.0 - 0.90 * pow(t, 1.5)) * min(1.0, 0.30 + 6.0 * t);
+	w += rag * 0.05 * (0.5 + 0.5 * sin(q.x * 31.0 - TIME * 13.0)) * (0.4 + 0.6 * sin(q.x * 13.0 + TIME * 7.0)) * step(0.0, q.y);
+	return max(abs(q.y) - w, max(a - q.x, q.x - b)) * 0.90;
+}
+
+vec2 void_face(vec2 p) {
+	float side = sign(p.x), x = abs(p.x);
+	vec2 q = vec2(x, p.y - slit(x));
+	float slow = 0.5 + 0.5 * sin(TIME * 1.1 + seed);
+	float open = 0.86 + 0.14 * slow, a = 0.17, b = 0.95, rag = 0.0, acc = 9.0;
+	if (mood == 1) open = 0.40;                                                       // pleased: he only narrows them
+	else if (mood == 2) {                                                             // hit: the light stutters
+		float tick = floor(TIME * 14.0);
+		q.x += 0.16 * (dice(vec2(floor(p.y * 11.0), tick)) - 0.5);
+		open = 0.35 + 0.65 * dice(vec2(side, tick));
+	} else if (mood == 3) { open = 1.12; b = 1.05; rag = 1.0; }
+	else if (mood == 4) { a = 0.0; open = 0.34; b = 1.06; }                           // where others laugh, one cold line
+	else if (mood == 5) { open = 0.30; b = 0.62; q.y += 0.05; }                       // two embers
+	else if (mood == 6) {                                                             // wide open, a slit pupil in each
+		float d = ember(q, a, 1.0, 1.30, 0.0);
+		return vec2(max(d, 0.024 - abs(q.x - 0.40) - 0.10 * abs(q.y)), 9.0);
+	} else if (mood == 7 || mood == 8 || mood == 18) {                                // the sun going black
+		vec2 c = p - vec2(0.0, slit(0.0) + 0.012);
+		float r = length(c), ray = 9.0;
+		if (mood != 7) {
+			float t = atan(c.y, c.x) + TIME * (mood == 18 ? 0.5 : 1.4);
+			ray = max(abs(mod(t, 0.7854) - 0.3927) * r - 0.020, max(0.125 - r, r - (mood == 18 ? 0.30 : 0.22)));
+		}
+		acc = min(abs(r - 0.112) - 0.015, ray);
+		a = 0.36; open = 0.62; b = 1.04;
+	} else if (mood == 9) { open = side > 0.0 ? 0.0 : 0.26 * step(0.35, dice(vec2(floor(TIME * 6.0), 1.0))); b = 0.60; }
+	else if (mood == 10 || mood == 16) {                                              // on a target: a beam sweeps the slit
+		b = 0.52; open = mood == 16 ? 1.2 * step(0.0, sin(TIME * 16.0)) : 0.72;
+		acc = max(abs(p.x - 0.98 * sin(TIME * (mood == 16 ? 6.0 : 2.6))) - 0.014, abs(q.y) - 0.15);
+	} else if (mood == 11) open = 0.10 + 0.10 * slow;
+	else if (mood == 12) open = side > 0.0 ? 0.08 : 0.80;                             // one goes out
+	else if (mood == 13) { open = side > 0.0 ? 1.15 : 0.42; b = side > 0.0 ? 0.80 : 0.95; }
+	else if (mood == 14) { a = 0.0; open = 0.60; b = 1.10; }
+	else if (mood == 15) return vec2(length(vec2(q.x - 0.30 - 0.012 * sin(TIME * 31.0), q.y)) - 0.048, 9.0);
+	else if (mood == 17) { b = 0.42; open = 0.7 * step(-0.2, sin(TIME * 5.0)); }
+	else if (mood == 19) {                                                            // the anomaly breaks out along the slit
+		open = 1.20; b = 1.10; rag = 1.0;
+		acc = abs(q.y - 0.10 * (abs(fract(x * 4.3 - TIME * 0.9) - 0.5) * 4.0 - 1.0)) - 0.011;
+	}
+	return vec2(ember(q, a, b, open, rag), acc);
+}
+
 void fragment() {
 	vec2 p = vec2((0.5 - UV.x) * aspect, 0.5 - UV.y);
 	float gap = style == 12 ? aspect * 0.2 : clamp(0.21 * aspect, 0.17, 0.33);
@@ -860,6 +916,10 @@ void fragment() {
 		acc = e.y;
 	} else if (style == 19) {
 		vec2 e = ninja_face(p, lid);
+		d = e.x;
+		acc = e.y;
+	} else if (style == 24) {
+		vec2 e = void_face(p);
 		d = e.x;
 		acc = e.y;
 	} else if (style >= 20) {

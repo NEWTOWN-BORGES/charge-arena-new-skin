@@ -16,8 +16,8 @@ ouro e azul. Foi ele que abriu a anomalia no mapa e que corrompeu os outros. Nin
 - as ancas são só dele: uma esfera negra a pairar dentro de uma lua de prata, sem lhe tocar.
 
 A Espada do Eclipse: cinco lascas de obsidiana andam agarradas ao antebraço sem o tocar. O punho recolhe, a manga abre-se
-em duas luas, que fazem a guarda, e as lascas voam para a frente, uma a uma, até formarem uma lâmina enorme, partida, com
-a luz violeta a passar nas fendas.
+em duas luas, que fazem a guarda, e as lascas voam para a frente, uma a uma, até formarem uma lâmina enorme em espiral,
+torcida pela singularidade, partida, com a luz violeta a passar nas fendas e a correr-lhe pelos dois gumes.
 
 Coordenadas do Godot, como no kit: Y para cima, frente em -Z, direita do robô em +X.
 """
@@ -571,7 +571,7 @@ def cuff(p, F, s):
 
 # As lascas da espada: em repouso, à volta do antebraço (ângulo, altura do meio); feita, em fila à frente do punho.
 BLADES = ((-58, -0.2050), (62, -0.1900), (178, -0.2150), (-120, -0.1750), (120, -0.2300))
-PARTS = ((0.1500, 0.1560), (0.1460, 0.1500), (0.1380, 0.1460), (0.1240, 0.1420), (0.1040, 0.2300))            # (largura, comprimento) da raiz para a ponta
+PARTS = ((0.1760, 0.1560), (0.1740, 0.1500), (0.1660, 0.1460), (0.1500, 0.1420), (0.1260, 0.2300))            # (largura, comprimento) da raiz para a ponta
 FISSURE, SWORD_V = 0.0120, -0.4000
 OUTLINE = []
 _v = SWORD_V
@@ -581,19 +581,51 @@ for _w, _l in PARTS:
 TIP_V = _v + FISSURE
 
 
+TWIST = math.radians(330)                               # quanto a lâmina se enrola por metro: a singularidade torceu-a em espiral
+
+CORE_T = 0.0330                                         # e a grossura do meio, para não parecer uma fita quando se vê de lado
+
+
+def loft(p, role, m, rings):
+    """Uma peça feita de anéis de pontos, ligados uns aos outros e tapados nas pontas."""
+    bm = bmesh.new()
+    rows = [[bm.verts.new(q) for q in ring] for ring in rings]
+    n = len(rows[0])
+    for one, two in zip(rows, rows[1:]):
+        for i in range(n):
+            bm.faces.new((one[i], one[(i + 1) % n], two[(i + 1) % n], two[i]))
+    bm.faces.new(rows[0][::-1])
+    bm.faces.new(rows[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    p.add(role, bm, m)
+
+
 def blade_piece(p, k):
-    """Uma lasca da lâmina, no seu referencial: Y para a raiz da espada, X ao largo, Z para a face; cortada às esquinas."""
+    """Uma lasca da lâmina, no seu referencial: Y para a raiz da espada, X ao largo, Z para a face. Vem já torcida à volta
+    do comprimento (a meio dela, sem torção: o resto está em `blade_done`), e cortada às esquinas."""
     dice = random.Random(60 + k)
     _v0, wide, ln = OUTLINE[k]
     nxt = OUTLINE[k + 1][1] if k + 1 < len(OUTLINE) else 0.0
-    a, b = wide / 2, nxt / 2 if nxt else 0.0040
+    a, b = wide / 2, nxt / 2
     # As fendas são tortas, ora para um lado ora para o outro: cada lasca acaba em bico.
-    j0, j1 = (-0.036 if k % 2 else 0.036) * (1 if k else 0.3), (-0.036 if k % 2 else 0.036)
+    j0, j1 = (-0.036 if k % 2 else 0.036) * (1 if k else 0.3), (-0.036 if k % 2 else 0.036) if nxt else 0.0
     barb = dice.uniform(1.06, 1.16)
-    edge = [(-a, ln / 2 + j0), (a, ln / 2 - j0), (b * barb, -ln / 2 + j1 + 0.030), (b, -ln / 2 + j1), (-b, -ln / 2 - j1)] if nxt else [(-a, ln / 2 + j0), (a, ln / 2 - j0), (a * 0.80, -0.0100), (0.0, -ln / 2), (-a * 0.72, 0.0200)]
-    gem(p, "glow", MOVED[0], [(x * 1.035, y * 1.03, z) for x, y in edge for z in (-0.0012, 0.0012)], 0.0)
-    gem(p, "hazard", MOVED[0], [(x, y, z) for x, y in edge for z in (-0.0026, 0.0026)] + [(x * 0.42, y * 0.94, z) for x, y in edge for z in (-0.0170, 0.0170)], 0.0)
-    gem(p, "trim", MOVED[0], [(x, y * ln * 0.45, z) for x in (-0.0050, 0.0050) for y in (-1, 1) for z in (-0.0186, 0.0186)], 0.0)
+
+    def ring(t, profile, grow=0.0):
+        """O corte a `t` (0 = raiz, 1 = ponta): `profile(meia largura)` dá os pontos (x, z)."""
+        w = lerp(a, b * barb, t) if nxt else a * (1 - 0.40 * t if t < 0.5 else 1.60 * (1 - t)) + 0.0016
+        out = []
+        for x, z in profile(w + grow):
+            y = lerp(ln / 2 - j0 * x / a, -ln / 2 + j1 * x / max(b, 0.01), t)
+            out.append(Matrix.Rotation(-TWIST * y, 3, "Y") @ Vector((x, y, z)))
+        return out
+    steps = [i / 7 for i in range(8)]
+    body = lambda w: [(-w, 0.0024), (-w * 0.36, CORE_T * min(1.0, w / 0.040)), (w * 0.36, CORE_T * min(1.0, w / 0.040)), (w, 0.0024), (w, -0.0024), (w * 0.36, -CORE_T * min(1.0, w / 0.040)), (-w * 0.36, -CORE_T * min(1.0, w / 0.040)), (-w, -0.0024)]
+    fine = lambda w: [(-w, 0.0013), (w, 0.0013), (w, -0.0013), (-w, -0.0013)]
+    line = lambda w: [(x, z * (CORE_T * min(1.0, w / 0.040) + 0.0020)) for x, z in ((-0.0046, 1), (0.0046, 1), (0.0046, -1), (-0.0046, -1))]
+    loft(p, "hazard", MOVED[0], [ring(t, body) for t in steps])
+    loft(p, "glow", MOVED[0], [ring(lerp(-0.02, 1.02 if nxt else 1.0, t), fine, 0.0042) for t in steps])
+    loft(p, "trim", MOVED[0], [ring(lerp(0.06, 0.94, t), line) for t in steps])
 
 
 MOVED = [ID]
@@ -607,9 +639,9 @@ def blade_rest(k):
 
 
 def blade_done(k):
-    """A lasca `k` no seu lugar na espada: a lâmina fica de pé, no plano v-w."""
+    """A lasca `k` no seu lugar na espada: a lâmina começa de pé, no plano v-w, e vai-se enrolando até à ponta."""
     v0, _w, ln = OUTLINE[k]
-    return T(0, v0 - ln / 2, 0) @ Matrix.Rotation(math.radians(90), 4, "Y")
+    return T(0, v0 - ln / 2, 0) @ Matrix.Rotation(math.radians(90) + TWIST * (SWORD_V - v0 + ln / 2), 4, "Y")
 
 
 def forearm(model, side, sfx):
@@ -743,12 +775,12 @@ def arm_motion(t, side=1, pose="solta", fire=0.0):
         q = r.translation.lerp(e.translation, a)
         away = Vector((r.translation.x, 0, r.translation.z)).normalized()
         q += away * 0.1300 * math.sin(math.pi * min(1.0, max(0.0, a)))
-        turn = r.to_quaternion().slerp(e.to_quaternion(), a)
+        turn = r.to_quaternion().slerp(e.to_quaternion(), min(1.0, max(0.0, a)))
         size = lerp(r.to_scale().x, 1.0, a)
         now = T(*q) @ turn.to_matrix().to_4x4() @ Matrix.Scale(size, 4)
         out[f"lasca{k}"] = F @ now @ r.inverted() @ Fi
     grow = max(0.02, ease(t, *BEAM_AT))
-    out["feixe"] = F @ T(0, CUFF_V, 0) @ Matrix.Diagonal((1, grow, 1, 1)) @ T(0, -CUFF_V, 0) @ Fi
+    out["feixe"] = F @ T(0, CUFF_V, 0) @ Matrix.Scale(grow, 4) @ T(0, -CUFF_V, 0) @ Fi
     out["no"] = F @ Fi
     fist = ease(t, *FIST_AT)
     H = F @ T(0, SWALLOW * ease(t, *SWALLOW_AT), 0) @ T(0, -LN, 0) @ Matrix.Rotation(math.radians(lerp(PRONATION, 0.0, fist)), 4, "Y") @ Matrix.Scale(HAND, 4)
@@ -926,7 +958,101 @@ def acao(outdir, me=None):
     bn.shot(out / "estudio-acao.png")
 
 
-COMMANDS = {"acao": acao}
+def key(x, *points):
+    """O valor em `x` de uma linha de tempo [(instante, valor), ...], com arranque e chegada suaves; os valores podem ser
+    números ou vetores."""
+    if x <= points[0][0]:
+        return points[0][1]
+    for (t0, a), (t1, b) in zip(points, points[1:]):
+        if x <= t1:
+            k = ease(x, t0, t1) if t1 > t0 else 1.0
+            return a.lerp(b, k) if isinstance(a, Vector) else lerp(a, b, k)
+    return points[-1][1]
+
+
+RISE, FORM, STRIKE, BACK, END = 0.5, 3.7, 4.55, 5.8, 7.0        # (s) começa a formar-se; feita; o golpe; volta a ser mão; fim
+BLUR = 4                                                         # imagens por fotograma no golpe
+
+
+def film_frame(objs, arm, cam, mats, s):
+    """O filme da espada no instante `s`: de perto, a mão recolhe e as lascas voam uma a uma; a câmara afasta-se com a
+    lâmina, ele deixa de olhar para ela e olha para nós; o golpe; e a mão volta."""
+    t = max(0.0, min(1.0, (s - RISE) / (FORM - RISE))) if s < BACK else max(0.0, 1.0 - (s - BACK) / (END - 0.15 - BACK))
+    br.apply_motion(objs, arm_motion(t), ".R")
+    cena.reveal(sys.modules[__name__], objs, t)
+    # O que flutua: as lâminas abrem-se com a espada, a singularidade anda à roda.
+    call = key(s, (FORM - 0.7, 0.0), (FORM, 1.0), (BACK, 1.0), (END, 0.0))
+    loop = math.tau * s / END
+    for k, (deg, _far, _ln, _w, _twist) in enumerate(SHARDS):
+        for side, sfx in ((1, ".R"), (-1, ".L")):
+            a = math.radians(deg)
+            far = 0.0100 * math.sin(2 * loop + 1.3 * k + side) + 0.0650 * call
+            turn = math.radians(-side * (1.2 * math.sin(2 * loop + 0.9 * k) + 2.4 * (k - 1) * call))
+            m = T(*WHEEL) @ Matrix.Rotation(turn, 4, "Z") @ T(side * math.sin(a) * far, math.cos(a) * far, 0) @ T(*(-WHEEL))
+            br.apply_motion(objs, {f"asa{k}": m}, sfx)
+    c = orb_at()
+    alone = {"vazio": T(0, 0.0080 * math.sin(2 * loop), 0), "disco": T(0, 0.0060 * math.sin(2 * loop + 2.0), 0),
+             "orbita": T(0, 0.0080 * math.sin(2 * loop), 0) @ T(*c) @ Matrix.Rotation(2 * loop, 4, (0.16, 1.0, 0.10)) @ T(*(-c))}
+    C = br.rk.CONVERT
+    for ob in objs:
+        name = ob.name.split("__")[0]
+        if name in alone:
+            ob.matrix_basis = C @ alone[name] @ C.inverted()
+    # O corpo: firme nos pés; a cabeça segue a espada e depois vira-se para nós.
+    hit0, hit1, rest = STRIKE - 0.05, STRIKE + 0.24, STRIKE + 0.44
+    twist = key(s, (FORM, -6.0), (hit0, -24.0), (hit1, 30.0), (rest, 30.0), (BACK, 4.0), (END, -6.0))
+    drop = key(s, (hit0, 0.0), (hit1, 0.050), (BACK, 0.030), (END, 0.0))
+    look = key(s, (0.0, 1.0), (FORM - 0.35, 1.0), (FORM + 0.15, 0.0), (BACK + 0.2, 0.0), (END, 1.0))
+    rots = {"peito": [((1, 0, 0), 1.2 * math.sin(loop)), ((0, 1, 0), twist)], "cabeca": [((1, 0, 0), lerp(7, -7, look)), ((0, 1, 0), -0.7 * twist - 30.0 * look + 6.0 * (1 - look))]}
+    off = Vector((0.0, -drop, 0.0))
+    posed = bn.pose(arm, rots, offset=off)
+    aims = {}
+    for sfx, ankle, yaw in ((".L", Vector((-0.250, 0.1400, 0.0900)), -0.36), (".R", Vector((0.250, 0.1400, -0.1300)), 0.24)):
+        hip = bn.b2g(posed["coxa" + sfx].translation)
+        joint = bn.two_bone(hip, ankle, (HIP - KNEE).length, (KNEE - ANKLE).length, Vector((yaw, 0, -1)))
+        aims["coxa" + sfx], aims["canela" + sfx] = joint - hip, ankle - joint
+        aims["pe" + sfx], aims["dedos" + sfx] = Vector((yaw, TOE_HINGE[0] / -TOE_HINGE[1], -1)), Vector((yaw, -0.076, -1))
+    # O braço: erguido enquanto a lâmina se forma, atrás do ombro para ganhar balanço, e o golpe até à guarda.
+    up, cocked, across, low = (Vector(q).normalized() for q in ((0.66, -0.62, -0.42), (0.80, 0.10, -0.20), (0.18, -0.56, -0.80), (0.52, -0.84, -0.14)))
+    aims["braco.R"] = key(s, (FORM, up), (hit0, cocked), (hit1, across), (rest, across), (BACK, low), (END, up))
+    v_up, v_cocked, v_mid, v_across, v_low = (Vector(q).normalized() for q in ((0.24, 0.92, -0.30), (0.50, 0.84, 0.26), (0.34, 0.30, -0.90), (-0.70, -0.44, -0.56), (0.10, -0.62, -0.78)))
+    swing = (hit0 + hit1) / 2                           # (a meio do golpe a lâmina passa depressa, sem parar)
+    k = (s - hit0) / (hit1 - hit0)
+    if 0.0 < k < 1.0:
+        k = ease(k, 0.0, 1.0)
+        aims["antebraco.R"] = (v_cocked * (1 - k) ** 2 + v_mid * 2.6 * k * (1 - k) + v_across * k ** 2).normalized()
+    else:
+        aims["antebraco.R"] = key(s, (FORM, v_up), (hit0, v_cocked), (swing, v_cocked)) if s < swing else key(s, (rest, v_across), (BACK, v_low), (END, v_up)).normalized()
+    aims["braco.L"], aims["antebraco.L"] = Vector((-0.46, -0.84, -0.28)), Vector((-0.22, 0.62, -0.75))
+    bn.pose(arm, rots, aims, off, rolls={"antebraco.R": key(s, (rest, 0.0), (BACK, 74.0), (END, 0.0))})
+    # A câmara: começa no punho, sobe com a lâmina e afasta-se até caber tudo.
+    near, blade, all_ = Vector((0.640, 1.640, -0.180)), Vector((0.600, 1.900, -0.200)), Vector((0.050, 1.390, 0.0))
+    look_at = key(s, (RISE + 0.7, near), (FORM - 0.9, blade), (FORM + 0.2, all_), (BACK, all_), (END, near))
+    dist = key(s, (RISE + 0.7, 3.3), (FORM - 0.9, 5.0), (FORM + 0.2, 8.9), (BACK, 8.9), (END, 3.3))
+    around = math.radians(key(s, (RISE, -6.0), (FORM + 0.2, 12.0), (BACK, 12.0), (END, -6.0)) + 1.5 * math.sin(loop))
+    bn.aim(cam, look_at, (-math.sin(around), 0.03, -math.cos(around)), dist=dist)
+    flare = key(s, (FORM - 0.3, 1.0), (FORM, 2.2), (hit1, 2.2), (BACK, 1.0))
+    mats["eye"].node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 1.6 * flare
+
+
+def espada(outdir, *args):
+    """O filme da espada, em fotogramas: `espada <pasta> [de] [passo]` (para partir o trabalho por vários processos)."""
+    out = cena.folder(outdir)
+    objs, arm, mats = cena.scene(sys.modules[__name__])
+    cam = br.stage(720, 960, 12)
+    bpy.context.scene.render.use_persistent_data = True
+    first, step = int(args[0]) if args else 0, int(args[1]) if len(args) > 1 else 1
+    for n in range(first, round(END * 24), step):
+        s = n / 24
+        struck = STRIKE - 0.05 <= s <= STRIKE + 0.25
+        for k in range(BLUR if struck else 1):
+            path = out / (f"f{n:03d}_{k}.png" if struck else f"f{n:03d}.png")
+            if not path.exists():
+                film_frame(objs, arm, cam, mats, s + k / BLUR / 24 * 0.8)
+                bn.shot(path)
+
+
+COMMANDS = {"acao": acao, "espada": espada}
 ARM_LOOK, ARM_FROM, ARM_FAR = 1.45, (0.92, 0.10, -0.38), 14.0           # o enquadramento de `braco`
 ARM_PIECES = ("antebraco", "lua", "lasca", "feixe", "no", "palma", "dedo", "polegar")
 CLOSE_UPS = (

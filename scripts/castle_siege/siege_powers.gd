@@ -158,7 +158,7 @@ const ULTIMATES := {
 	"sun_beam": {"about": "O raio de sol do BIT de Elite pela linha que escolhes: mais estreito (dois tijolos de largo), mas parte de vez tudo o que apanha (3 níveis), de ponta a ponta do mapa."},
 	"meteors": {"about": "Catorze meteoros do jogo caem no círculo que escolhes: cada um tira 1 nível aos tijolos de cima e 25 de vida aos robôs."},
 	"thunder": {"about": "Doze raios do jogo caem no círculo que escolhes, de preferência em cima dos tijolos: 2 níveis aos dois de cima de cada sítio e 30 de dano aos robôs."},
-	"singularity": {"about": "Abre-se o vórtice do jogo sobre ti e três ondas de choque, vindas de tão longe que varrem o mapa todo, fecham-se sobre ti: os robôs inimigos que apanham levam 20, são arrastados e ficam atordoados 2 s; a última rebenta na fachada do castelo inimigo: 1 nível a cada tijolo da frente."},
+	"singularity": {"about": "Três ondas de choque, vindas de tão longe que varrem o mapa todo, fecham-se sobre ti: os robôs inimigos que apanham levam 20, são arrastados e ficam atordoados 2 s. No fim largas uma só onda enorme, que corre o mapa e rebenta na fachada do castelo inimigo: 1 nível a cada tijolo da frente."},
 	"sentries": {"about": "Três sentinelas do jogo aparecem juntas numa zona do lado inimigo escolhida pelo jogo e disparam sozinhas durante 20 segundos contra os tijolos e os robôs inimigos."},
 	"bloom": {"about": "O teu castelo floresce: mais 2 vidas a cada tijolo teu e seis tijolos partidos voltam inteiros; tu recuperas 40 de vida."},
 	"plunder": {"about": "Vinte tijolos da frente do castelo inimigo arrancam-se e voam para o teu, a tapar os buracos (ou a ganhar moeda, se não houver buracos)."},

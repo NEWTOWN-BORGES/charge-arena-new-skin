@@ -365,9 +365,10 @@ const LINES = {
 # DIFÍCIL - Temporada 2. Months later MAGNUS wrecks the city, dark and corrupted; BIT, the
 # only arena pilot there, takes him on. Freed, MAGNUS IMPERADOR (HÉLIO's old right hand)
 # becomes his ally. The other pilots have vanished and come back to the tournament as dark
-# silhouettes; BIT beats them one by one, BATIDA the last surprise before ECLIPSE. ECLIPSE
-# was not behind it this time: the corruption came from HÉLIO, who swallowed the singularity
-# at the end of the first Taça to save the stadium. Beating HÉLIO in the final gives everyone
+# silhouettes; BIT beats them one by one, BATIDA the last surprise before ECLIPSE. The corruption
+# spread from HÉLIO, who swallowed the singularity at the end of the first Taça to save the
+# stadium; but ECLIPSE is behind it all, the anomaly in the mountains included: he let HÉLIO
+# swallow it on purpose. Who he is or where he came from nobody knows. Beating HÉLIO in the final gives everyone
 # their memory back. In DIFÍCIL the rivals fight in their hard skins: a line with
 # {"face": "dark"} is a corrupted friend, shown in that hard skin (its portrait, name and
 # colour) with a deeper voice. The twist: MAGNUS wrecks the city in his usual skin; only once
@@ -554,11 +555,13 @@ const S2_LINES = {
 			[LOCUTOR, "MEIA-FINAL! O vilão da temporada passada está de volta: o ECLIPSE!"],
 			[PAGE, "", {"panels": ["h5_1", "h5_2"], "captions": ["A sombra regressou.", "Quem a comanda agora?"]}],
 			[BIT_ELITE, "ECLIPSE. Estás corrompido como os outros… ou foste tu outra vez?"],
-			[ECLIPSE, "Eu? Desta vez não, estudante. Mas vou gostar de te apagar na mesma.", DARK],
+			[ECLIPSE, "Corrompido, eu? Estudante… sou eu quem corrompe.", DARK],
 		],
 		"won": [
-			[ECLIPSE, "Tolos… a luz que os corrompeu não é minha. Nunca foi. Olhem para o sol.", {"face": "dark", "mood": "hit"}],
-			[ECLIPSE, "Quando ele engoliu a minha singularidade, não a destruiu. Deu-lhe uma casa.", DARK],
+			[ECLIPSE, "Venceste… tarde demais. A semente já cresceu. Olhem para o sol.", {"face": "dark", "mood": "hit"}],
+			[ECLIPSE, "Na final, deixei o HÉLIO engolir a minha singularidade. Ela precisava de uma casa. Escolhi a mais brilhante.", DARK],
+			[BIT_ELITE, "A anomalia na montanha, o MAGNUS, os meus amigos… foste sempre tu. Quem és tu, afinal?"],
+			[ECLIPSE, "Pergunta a quem se lembrar de mim. Ninguém? Foi a primeira memória que apaguei.", DARK],
 			[NARRADOR, "O BIT venceu o ECLIPSE. Mas os amigos continuam sem memória. Só falta um combate."],
 			[MAGNUS_IMP, "Chegou a hora, BIT. O HÉLIO."],
 		],

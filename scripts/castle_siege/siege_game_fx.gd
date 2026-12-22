@@ -468,6 +468,23 @@ func siege_wave(at: Vector3, index: int, seconds: float, reach: float) -> void:
 	flash(at + Vector3(0, 2.4, 0), color, 5.0 + index * 1.5, 0.3, 14.0)
 	shake(0.3 + index * 0.12)
 
+## O fim da SINGULARIDADE: o núcleo larga a onda de choque do jogo, uma muralha de força que sai de quem a lançou e
+## corre até `reach` metros a `speed` metros por segundo. A do ECLIPSE novo é a dele, com as lâminas na frente.
+func siege_shock(caster, at: Vector3, reach: float, speed: float) -> void:
+	var color: Color = Rules.power_color("singularity")
+	var deep: Color = color.darkened(0.55)
+	var pale := Color("f1e2ff")
+	var life: float = reach / speed
+	if caster != null and is_instance_valid(caster) and Shards.of(caster.robot) != null:
+		void_wave(caster.robot, at, reach, life, 5.6, 3.4)
+	elif effects.size() + 5 < effect_limit:
+		for wall in [[deep, 1.03, 5.4], [pale, 1.0, 3.7], [color.lightened(0.35), 1.045, 6.0], [color.lightened(0.15), 0.96, 0.6]]:
+			var front = mesh(self, shock_wall_shape(), at, wall[0], true)
+			effects.append({"node": front, "v": Vector3.ZERO, "ttl": life, "life": life, "gravity": false, "base": Vector3.ONE, "expand": reach * wall[1], "height": wall[2], "energy": []})
+	emitter(at + Vector3.UP * 0.6, pale, 40, 0.9, 16.0, 90.0, 0.4, -4.0, Vector3.UP)
+	flash(at + Vector3.UP * 1.6, color.lightened(0.25), 9.0, 0.7, 26.0)
+	shake(0.8)
+
 # ---------------------------------------------------------------- trovões mais altos
 
 func thunder_bolt(at: Vector2, radius: float) -> void:
@@ -548,17 +565,41 @@ func set_laser(points: Array, owner = null) -> void:
 func start_vortex(at: Vector3, seconds: float) -> void:
 	_vortex_state = {"at": at, "left": seconds, "total": seconds}
 
+## O ECLIPSE novo largou a singularidade: já não a tem na garra; volta para ele passados `seconds`.
+func hold_void(robot: Node, seconds: float) -> void:
+	Shards.summon(robot, Shards.THROWN)
+	after(robot, seconds, func(it: Node) -> void: Shards.summon(it, Shards.REST))
+
+## Daqui a `seconds`, chama `call` com o robô, se ele ainda existir (a partida pode ter acabado entretanto).
+func after(robot: Node, seconds: float, call: Callable) -> void:
+	if not is_instance_valid(robot):
+		return
+	var id: int = robot.get_instance_id()
+	get_tree().create_timer(seconds).timeout.connect(func() -> void:
+		var it := instance_from_id(id) as Node
+		if it != null:
+			call.call(it))
+
 ## A preparação da ultimate do jogo: o anel com o selo que se fecha sobre o robô.
 func start_windup(caster, id: String, seconds: float) -> void:
 	_windup_state = {"caster": caster, "id": id, "left": seconds, "total": seconds}
 	Wings.spread(caster.robot, true, seconds)      # as asas do HÉLIO novo abrem-se
+	Shards.summon(caster.robot, Shards.CALLED)     # as lâminas do ECLIPSE novo fazem-se coroa
+	if id == "singularity":
+		if Shards.of(caster.robot) != null:
+			Rules.color_overrides[id] = Color(Shards.VOID)
+		else:
+			Rules.color_overrides.erase(id)
+		tint_vortex(_vortex, caster.robot)
 
 func stop_windup(caster = null) -> void:
 	var drummer = caster if caster != null else _windup_state.get("caster")
 	if drummer != null and is_instance_valid(drummer):
 		Floater.roll(drummer.robot, 0.0)      # os tambores do FAÍSCA novo dão a última batida
-		var robot: Node = drummer.robot
-		get_tree().create_timer(1.6).timeout.connect(func(): if is_instance_valid(robot): Wings.spread(robot, false))
+		after(drummer.robot, 1.6, func(robot: Node) -> void:
+			Wings.spread(robot, false)
+			if Shards.stage_of(robot) == Shards.CALLED:      # (com a singularidade no ar, é hold_void que a traz de volta)
+				Shards.summon(robot, Shards.REST))
 	if caster == null or _windup_state.get("caster") == caster:
 		_windup_state = {}
 

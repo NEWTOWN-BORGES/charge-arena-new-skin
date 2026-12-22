@@ -6,7 +6,8 @@ extends SceneTree
 ## atenciosa, o GANCHO (gancho_novo_jogo.py), o rapaz que sonha ser capitão, a ÓRBITA (orbita_novo_jogo.py), um
 ## fato espacial com um robozinho lá dentro, o FAÍSCA (faisca_novo_jogo.py), o caçador ninja, o MAGNUS
 ## (magnus_novo_jogo.py), o vilão que já foi herói, com a sua forma verdadeira, o IMPERADOR, e o HÉLIO
-## (helio_novo_jogo.py), o cavaleiro do sol, com o corrompido, o HÉLIO POENTE. Assentam os pés no chão, têm a cara deles no ecrã, e a mão direita transforma-se em arma peça a peça; parado, o braço é uma malha só.
+## (helio_novo_jogo.py), o cavaleiro do sol, com o corrompido, o HÉLIO POENTE, e o ECLIPSE (eclipse_novo_jogo.py), o
+## grande vilão. Assentam os pés no chão, têm a cara deles no ecrã, e a mão direita transforma-se em arma peça a peça; parado, o braço é uma malha só.
 ## (O BIT novo tem o seu teste: test_bit_novo.)
 const Robots = preload("res://scripts/presentation/robots.gd")
 const FakeView = preload("res://tests/support/fake_view.gd")
@@ -16,6 +17,7 @@ const AnchorShot = preload("res://scripts/presentation/anchor_shot.gd")
 const StarChart = preload("res://scripts/presentation/star_chart.gd")
 const Floater = preload("res://scripts/presentation/floater.gd")
 const Wings = preload("res://scripts/presentation/wings.gd")
+const Shards = preload("res://scripts/presentation/shards.gd")
 const CASES := [
 	{"skin": 3, "mark": "broto_novo", "prefix": "broton_", "old": "broto2_head", "face": "sweet", "tall": [1.4, 1.7],
 		"loose": ["RShellF", "RShellT", "RRingF", "RRingT", "RRotor"],
@@ -44,6 +46,9 @@ const CASES := [
 	{"skin": 10, "mark": "helio_novo", "prefix": "helion_", "old": "helio7_head", "face": "hero", "tall": [2.3, 2.55],
 		"loose": ["RHinge", "RRay0", "RRay7"],
 		"paths": ["RHinge/RBlade0", "RHinge/RBlade1", "RHinge/RSpike", "RPalm/RFingers0/RFingers1/RFingers2", "RPalm/RThumb"]},
+	{"skin": 5, "mark": "eclipse_novo", "prefix": "eclipsen_", "old": "eclipse7_head", "face": "void", "tall": [2.4, 2.75],
+		"loose": ["RMoon0", "RMoon1", "RKnot", "RBeam", "RSplinter0", "RSplinter4"],
+		"paths": ["RPalm/RFingers0/RFingers1/RFingers2", "RPalm/RThumb", "RSplinter2", "RSplinter3"]},
 	{"skin": 9, "mark": "gancho_novo", "prefix": "ganchon_", "old": "", "face": "single", "tall": [1.35, 1.6],
 		"loose": ["RCuff0", "RCuff3", "RPalm"],
 		"paths": ["RPalm/RFingers0/RFingers1/RFingers2", "RPalm/RThumb"]},
@@ -87,6 +92,7 @@ func run() -> void:
 	await storm()
 	emperor()
 	wings()
+	shards()
 	Robots.force_new = []
 	print("ROBOS_NOVOS OK" if failures == 0 else "ROBOS_NOVOS: %d falhas" % failures)
 	quit(failures)
@@ -556,6 +562,85 @@ func wings() -> void:
 			check(not flames.basis.is_equal_approx(before) and absf(flames.basis.z.z - 1.0) < 0.001, "e as labaredas andam à roda dele")
 			check(box.end.y > 2.45 and box.end.z > 0.55, "enorme, às costas (%.2f m de alto)" % box.end.y)
 		body.free()
+	view.free()
+
+## O ECLIPSE: à volta dele nada pesa. As dez lâminas flutuam atrás dos ombros, o disco negro entre os cornos e a
+## singularidade por cima da garra; quando a chama, as lâminas fazem uma coroa a girar, e com ela aberta na arena já não
+## a tem na mão. A ultimate acaba na onda de choque, com as lâminas a correr na frente dela. As lascas da espada crescem
+## enquanto voam do antebraço.
+func shards() -> void:
+	Robots.force_new = ["eclipse_novo"]
+	var view := ArenaView.new()
+	root.add_child(view)
+	var body := Node3D.new()
+	view.add_child(body)
+	Robots.build(view, body, 5, Color("00caff"))
+	for path in ["RWheel", "Head/RDisc", "Arm/ROrb/ROrbit"]:
+		check(body.get_node_or_null(path) != null, "o ECLIPSE tem " + path)
+	var wheel: Node = Shards.of(body)
+	var orb: Node3D = body.get_node("Arm/ROrb")
+	check(wheel.blades.size() == 10, "dez lâminas a flutuar")
+	var run := func(steps: int) -> void:
+		for i in steps:
+			wheel._process(0.05)
+	var where := func() -> Array:                         # o ângulo de cada lâmina à volta do anel, em graus
+		var out: Array = []
+		for blade in wheel.blades:
+			var mesh: MeshInstance3D = blade[0].get_node("Robot_paint")
+			var at: Vector3 = wheel.global_transform.affine_inverse() * mesh.global_transform * mesh.mesh.get_aabb().get_center()
+			out.append(fposmod(rad_to_deg(atan2(at.y, at.x)), 360.0))
+		out.sort()
+		return out
+	var widest := func() -> float:                        # a maior falha entre duas lâminas seguidas
+		var all: Array = where.call()
+		var gap: float = 360.0 - all[-1] + all[0]
+		for i in range(1, all.size()):
+			gap = maxf(gap, all[i] - all[i - 1])
+		return gap
+	run.call(60)
+	check(widest.call() > 100.0 and wheel.turned == 0.0, "em repouso são asas: em baixo não há nenhuma (falha de %.0f graus)" % widest.call())
+	view.spread_wings(0, body, true)
+	run.call(60)
+	check(wheel.stage == Shards.CALLED and widest.call() < 45.0 and wheel.turned > 0.0, "a chamar a singularidade, fazem a coroa toda (falha de %.0f graus) e giram" % widest.call())
+	check(orb.visible and orb.scale.x > 1.4, "e o vazio cresce por cima da garra")
+	view.build_power_effects()
+	var vortex: Node3D = view.power_nodes[0].get_node("Vortex")
+	var rim: Material = vortex.get_node("Rim").material_override
+	view.tint_vortex(vortex, body)
+	check(vortex.get_node("Rim").material_override != rim, "a singularidade dele é violeta, como a anomalia do mapa")
+	view.tint_vortex(vortex, null)
+	check(vortex.get_node("Rim").material_override == rim, "e a dos outros é a de sempre")
+	view.spread_wings(0, body, true, true)
+	run.call(20)
+	check(wheel.stage == Shards.THROWN and not orb.visible, "com ela aberta na arena, já não a tem na mão")
+	view.effect_limit = 200
+	view.shock_wave(Vector2(1.0, 2.0), [], 1)                # o núcleo larga a onda de choque
+	var moving: Array = view.effects.filter(func(e): return e.get("keep", false) and Vector2(e.v.x, e.v.z).length() > ArenaView.SHOCK_SPEED)
+	var walls: Array = view.effects.filter(func(e): return e.has("expand") and e.node.material_override is ShaderMaterial and e.node.material_override.shader == ArenaView.VOID_WAVE)
+	check(moving.size() == 10 and walls.size() == 2, "a onda de choque sai com a muralha, o chão a estalar e as dez lâminas na frente (%d, %d)" % [moving.size(), walls.size()])
+	check(moving.all(func(e): return (e.node.position - Vector3(1.0, 0.0, 2.0)).normalized().dot(e.v.normalized()) > 0.99), "cada lâmina corre para fora, a partir dele")
+	run.call(4)
+	check(wheel.blades.all(func(b): return not b[0].visible), "e às costas dele não fica nenhuma")
+	view.spread_wings(0, body, false)
+	run.call(200)
+	check(wheel.blades.all(func(b): return b[0].visible and absf(b[0].scale.x - 1.0) < 0.01), "depois voltam a formar-se")
+	check(wheel.stage == Shards.REST and wheel.turned == 0.0 and wheel.crown < 0.02 and orb.visible and absf(orb.scale.x - 1.0) < 0.02 and widest.call() > 100.0,
+		"no fim, volta tudo ao sítio")
+	var splinter: Node3D = body.get_node("Arm/RForearm/RSplinter0")
+	var keys: Array = splinter.get_meta("rig_keys")
+	var at := func(t: float) -> Vector3:
+		Robots.pose_rig(body, t)
+		return splinter.position
+	at.call(0.0)
+	check(absf(splinter.scale.x - 0.62) < 0.01, "no antebraço, as lascas são pequenas (%.2f)" % splinter.scale.x)
+	at.call(1.0)
+	check(absf(splinter.scale.x - 1.0) < 0.01, "e crescem até ao tamanho da espada")
+	var mid := float(keys[1][0])
+	check((at.call(mid + 0.004) as Vector3).distance_to(at.call(mid - 0.004)) > 0.004, "passam pelo meio do caminho sem parar")
+	var tips: Array = range(5).map(func(k):
+		Robots.pose_rig(body, 1.0)
+		return -(body.get_node("Arm/RForearm/RSplinter%d" % k) as Node3D).position.z)
+	check(range(4).all(func(k): return tips[k + 1] > tips[k] + 0.1), "e formam a lâmina em fila, da raiz para a ponta")
 	view.free()
 
 func one(case: Dictionary) -> void:

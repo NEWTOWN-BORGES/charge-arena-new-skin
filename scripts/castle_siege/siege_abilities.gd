@@ -32,6 +32,7 @@ const LASER_TIME := 4.0
 const WINDUP := 2.0               # a preparação da ultimate, como no jogo
 const WAVE_REACH := 120.0         # a onda da singularidade vem de tão longe que varre o mapa
 const WAVE_TIME := 1.6
+const SHUT := 0.6 * 2.0 + WAVE_TIME      # as três ondas já se fecharam: o núcleo larga a dele
 const ULT_SOUND := {"sun_ray": "sun_ray", "sun_beam": "sun_ray", "meteors": "meteor", "thunder": "thunder",
 	"singularity": "singularity", "sentries": "sentries", "bloom": "bloom", "plunder": "plunder", "surge": "surge",
 	"volley": "volley", "plating": "plating", "b_forge": "boost", "b_charge": "unleash"}
@@ -46,7 +47,7 @@ const CAST_VIEW := {
 }
 const ULT_VIEW := {
 	"sun_ray": [SUN_TIME + 0.9, 1.0], "sun_beam": [SUN_TIME + 0.9, 1.0], "meteors": [2.8, 1.0], "thunder": [2.6, 1.0],
-	"singularity": [WAVE_TIME + 0.9, 1.0], "sentries": [2.0, 0.7], "bloom": [2.4, 1.0], "plunder": [4.6, 1.0],
+	"singularity": [SHUT + 0.7, 1.0], "sentries": [2.0, 0.7], "bloom": [2.4, 1.0], "plunder": [4.6, 1.0],
 	"surge": [1.2, 0.35], "volley": [2.6, 1.0], "plating": [1.5, 0.45], "b_forge": [2.2, 0.85], "b_charge": [2.4, 0.85],
 }
 
@@ -542,14 +543,27 @@ func _thunder_strike(c, zone: Vector3, radius: float) -> void:
 
 ## SINGULARIDADE: o vórtice do jogo abre-se sobre quem a lançou e três ondas de choque, vindas de
 ## tão longe que varrem o mapa todo, fecham-se sobre ele: os robôs inimigos que apanham são
-## arrastados e ficam atordoados; a última rebenta na fachada do castelo inimigo.
+## arrastados e ficam atordoados. No fim, o núcleo larga uma só onda enorme, que rebenta na fachada
+## do castelo inimigo quando lá chega.
 func _singularity(c) -> void:
 	var at: Vector3 = c.global_position
 	gfx.as_caster(c)
 	gfx.at_height(at.y, func() -> void: gfx.singularity_open(_flat(at)))
-	gfx.start_vortex(at, 0.6 * 2.0 + WAVE_TIME)
+	gfx.start_vortex(at, SHUT)
+	gfx.hold_void(c.robot, SHUT)
 	for k in 3:
 		_later(0.6 * k, func() -> void: _wave(c, at, k))
+	var enemy = combat.enemy_castle(int(c.team)) if view.get("overload") == null else null
+	var way: float = 0.0
+	if enemy != null:
+		var front: Vector3 = enemy.front_point()
+		way = Vector2(front.x - at.x, front.z - at.z).length()
+	var speed: float = maxf(45.0, way / 0.7)
+	_later(SHUT, func() -> void:
+		gfx.siege_shock(c, at, 18.0 if _open_field() else way + 24.0, speed)
+		audio.play("void_burst", -2.0))
+	if enemy != null:
+		_later(SHUT + way / speed, func() -> void: _facade_burst(c))
 
 func _wave(c, at: Vector3, k: int) -> void:
 	var reach: float = 18.0 if _open_field() else WAVE_REACH
@@ -562,10 +576,6 @@ func _wave(c, at: Vector3, k: int) -> void:
 			_later(WAVE_TIME * (1.0 - d / reach), func() -> void:
 				if is_instance_valid(r) and (view.get("overload") == null or at.distance_to(r.global_position) <= reach):
 					_wave_hit(c, r, at))
-	if k == 2 and view.get("overload") == null and combat.enemy_castle(int(c.team)) != null:
-		var front: Vector3 = combat.enemy_castle(int(c.team)).front_point()
-		var d_front: float = Vector2(front.x - at.x, front.z - at.z).length()
-		_later(WAVE_TIME * (1.0 - clampf(d_front / WAVE_REACH, 0.0, 1.0)), func() -> void: _facade_burst(c))
 
 func _wave_hit(c, r, at: Vector3) -> void:
 	if not is_instance_valid(r) or not bool(r.alive) or combat.protected(r):
@@ -578,7 +588,7 @@ func _wave_hit(c, r, at: Vector3) -> void:
 	if r.has_method("stun"):
 		r.stun(0.6 if _open_field() else 2.0)
 
-## A onda final rebenta contra a fachada do castelo inimigo: 1 nível a cada tijolo da frente.
+## A onda de choque rebenta contra a fachada do castelo inimigo: 1 nível a cada tijolo da frente.
 func _facade_burst(c) -> void:
 	var enemy = combat.enemy_castle(int(c.team))
 	var before: int = int(c.kit.earned)
@@ -587,7 +597,7 @@ func _facade_burst(c) -> void:
 			combat.strike_brick(c, enemy, i, 1, "ultimate", false)
 	var front: Vector3 = enemy.front_point()
 	combat.show_coins(c, front + Vector3(0, 3.0, 0), int(c.kit.earned) - before)
-	var color: Color = SiegePowers.color("singularity")
+	var color: Color = gfx.Rules.power_color("singularity")
 	var across := Vector3(-enemy.front.z, 0, enemy.front.x)
 	for z in [-8.0, -4.0, 0.0, 4.0, 8.0]:
 		gfx.siege_explosion(front + across * z + Vector3(0, 1.5, 0), 2.5, color)
