@@ -8,7 +8,7 @@ Copia o texto abaixo para o Codex. Esta versão substitui a anterior: as fichas 
 - **A cidade (bíblia, planta e vistas do mapa 3D), no `main`:** https://github.com/NEWTOWN-BORGES/charge-arena-new-skin/tree/main/docs/voltara (o texto está em `docs/voltara/cidade.md`). Traz a pasta para o teu ramo com `git fetch origin main` e `git checkout origin/main -- docs/voltara`.
 - **Lê também:** `docs/bd/plano-bd.md`, `scripts/story/story_script.gd` e o registo `docs/bd/faltas.md`.
 
-**Objetivo:** transformar todo o modo História numa banda desenhada digital em estilo manga, 100% ilustrada em 2D e desenhada de raiz. O jogador lê e acompanha a história; não há combates jogáveis na História.
+**Objetivo:** transformar todo o modo História numa banda desenhada digital em estilo manga, 100% ilustrada em 2D e desenhada de raiz. O jogador lê a BD, joga a batalha contra o rival e volta à BD para ver como acabou.
 - Os outros modos do jogo não mudam (o jogo original, o Castle Siege, o MATA-MATA, o ranqueado e o estilo BD das opções).
 - Não reutilizes as 40 vinhetas atuais (`art/story/panels/`) nem nenhuma imagem antiga da História: redesenha tudo.
 
@@ -19,14 +19,17 @@ Copia o texto abaixo para o Codex. Esta versão substitui a anterior: as fichas 
    - Não inventes enredo para tapar lacunas.
 2. **Os capítulos, por esta ordem:**
    - **Temporada 1:** Prólogo «NAS SOMBRAS»; Cap. 1 «A MULTA»; Cap. 2 «UMA CHAMADA»; Cap. 3 «O TREINO», com a luta de treino com a BATIDA; Cap. 4 «A TAÇA».
-   - **As 11 rondas da Temporada 1:** ROSCA, SALVO, BIGORNA, BATIDA, BROTO, GANCHO, ÓRBITA, FAÍSCA, MAGNUS, HÉLIO e ECLIPSE. Cada uma com o antes, a vitória e a derrota, os interlúdios (A OFICINA, ENTRETANTO, A PROVA) e a lição do HÉLIO.
+   - **As 11 rondas da Temporada 1:** ROSCA, SALVO, BIGORNA, BATIDA, BROTO, GANCHO, ÓRBITA, FAÍSCA, MAGNUS, HÉLIO e ECLIPSE. Cada uma com o antes, a luta e o depois, os interlúdios (A OFICINA, ENTRETANTO, A PROVA) e a lição do HÉLIO.
    - **Epílogos da Temporada 1:** «O CAMPEÃO» e «MAIS TARDE».
    - **Temporada 2:** «O REGRESSO», «SEM SINAL», «A SEGUNDA TEMPORADA», as rondas de `ORDER_HARD`, os interlúdios «MEMÓRIAS» e «A TORRE DO SOL», «A FINAL» e o epílogo «A LUZ DE VOLTA».
    - **Depois:** os 6 fillers (`FILLERS`: e1, e2, e3, g1, g2, g3) e as missões dos bairros (`DISTRICTS` e `city_episodes()`).
-3. **Combates:** cada luta vira uma sequência de BD.
-   - A ordem é sempre: onde todos estão (plano geral) → o movimento → o impacto → a consequência.
+3. **Combates:** as batalhas jogam-se no jogo, e cada luta é também desenhada numa sequência de BD, que aparece **depois** da batalha. Cada ronda tem três partes, sempre separadas nos dados:
+   - `antes`: a chegada, as falas e o desafio. Acaba no momento em que a luta vai começar;
+   - `luta`: a sequência da luta, que acaba com a vitória do protagonista;
+   - `depois`: a conversa e o que se segue.
+   - A ordem dentro da luta é sempre: onde todos estão (plano geral) → o movimento → o impacto → a consequência.
    - Respeita as regras do jogo: a muralha de tijolos, a bola, a baliza, os golos e as habilidades de cada robô.
-   - A vitória segue a história oficial. A derrota (as falas "lost") é um final alternativo ilustrado, em páginas extra no mapa de Voltara, que acaba em «Voltar ao mapa».
+   - **O protagonista vence sempre na BD.** Quem perde a batalha no jogo volta a tentar; não desenhes derrotas nem finais alternativos. A única exceção é a ronda do HÉLIO (10), que segue o guião: o campeão ganha essa partida e ensina o BIT.
 4. **Capítulo 1:** o BIT vai numa mota voadora (o guião diz «desligue os propulsores»). A mota já está na ficha do BIT.
 5. **Armas:** fora das cenas de ação ficam recolhidas. O braço do BIT é mão e só vira canhão nas lutas.
 
@@ -127,7 +130,7 @@ Copia o texto abaixo para o Codex. Esta versão substitui a anterior: as fichas 
   - as fichas de cenário vão em `docs/bd/cenarios/<lugar>/`.
 - **ID de cada quadro:** `T1-C01-P01-Q03` (temporada, capítulo, página, quadro).
 - **Falas e dados:** à parte, em `scripts/story/comic/<capítulo>.json`. Cada quadro tem:
-  - o ID, o capítulo, a cena, os personagens e o desfecho (oficial ou derrota);
+  - o ID, o capítulo, a cena, os personagens e a parte da ronda (`antes`, `luta` ou `depois`);
   - o plano, a ação e a emoção;
   - o ficheiro do desenho;
   - os balões: quem fala, o texto curto, a fala original, a posição e o ponto da cauda.
@@ -142,19 +145,18 @@ Copia o texto abaixo para o Codex. Esta versão substitui a anterior: as fichas 
 2. **Piloto (começa aqui):**
    - primeiro, as fichas de cenário dos lugares do piloto: a Avenida de Voltara (com a Esquadra), a Universidade e o Circuito Aurora (com as boxes e a enfermaria);
    - o Cap. 1, «A MULTA», completo;
-   - a luta de treino com a BATIDA do Cap. 3: as regras, a sequência da luta, `TRAINING_WON` e `TRAINING_AFTER`;
-   - o final alternativo `TRAINING_LOST`.
+   - a luta de treino com a BATIDA do Cap. 3: as regras, a sequência da luta, `TRAINING_WON` e `TRAINING_AFTER`.
 
    Mostra as páginas, com os quadros numerados, e espera aprovação do traço, da leitura e do ritmo.
 3. **O resto, capítulo a capítulo, pela ordem acima.** Mostra as páginas de cada capítulo antes de integrar.
 4. **Integração no jogo (só depois de aprovado):**
-   - **A História passa a só leitura.** Reaproveita o leitor e o mapa existentes: `scripts/story/story_talk.gd`, `scripts/ui/voltara_3d.gd` (o mapa 3D; a parte comum está em `voltara_menu.gd` e o 2D de reserva em `voltara.gd`) e `reading_chapters` em `scripts/main.gd`. O leitor:
+   - **A História é BD, batalha e BD.** Não mudes as batalhas nem a ordem delas (`start_story`, `begin_story` e `finish_story` em `scripts/main.gd`): só trocas as vinhetas e as falas atuais pelas páginas novas. Reaproveita o leitor e o mapa existentes: `scripts/story/story_talk.gd`, `scripts/ui/voltara_3d.gd` (o mapa 3D; a parte comum está em `voltara_menu.gd` e o 2D de reserva em `voltara.gd`) e `reading_chapters` em `scripts/main.gd`. O leitor:
      - mostra as páginas na vertical;
      - desenha os balões por cima do desenho limpo, a partir do JSON e traduzidos com `tr()`;
      - avança com um toque;
      - tem o botão «Voltar ao mapa».
    - **O mapa 3D é a entrada do jogo (já feito, no `main`):** JOGAR abre-o e cada sítio começa o seu modo. Não mudes o mapa, a barra nem os sítios dos outros modos; a BD entra só nos passos da História e no botão CAPÍTULOS. Antes desta fase, junta o `main` ao teu ramo.
-   - **Derrotas e missões:** as derrotas ficam como extras no mapa. As missões passam a BD, e ler o episódio desbloqueia a relíquia (a caderneta e a Platina contam a leitura).
+   - **Missões:** passam também a BD, batalha e BD. A relíquia ganha-se como hoje, ao vencer.
    - **Sem nada 3D nos ecrãs da História:** nem retratos (`art/story/faces`), nem cenários renderizados (`art/story/scenes`), nem cartões VS.
    - **No 15C:** reduz as imagens da BD em `tools/export_apk.sh`.
 
@@ -162,7 +164,7 @@ Copia o texto abaixo para o Codex. Esta versão substitui a anterior: as fichas 
 - **Testes:** corre `python3 tools/run_tests.py` e atualiza os testes da História (`tests/regression/test_story_script.gd` e `test_story_lab.gd`). Acrescenta um teste para:
   - cada quadro ter desenho;
   - os balões estarem traduzidos;
-  - a História não lançar partidas.
+  - cada ronda ter `antes`, `luta` e `depois`, e a luta acabar com a vitória (menos a do HÉLIO).
 - **Commits:**
   - só com os ficheiros que mudaste;
   - nunca `docs/mockups/dobraveis/prompt-e-fontes.md`;
