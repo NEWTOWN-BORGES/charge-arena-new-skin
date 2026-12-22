@@ -6,9 +6,9 @@ O GANCHO é um rapaz desajeitado que sonha ser capitão de um barco. Já tem qua
 (emprestada, grande demais, remendada, com um botão de cada nação e uma dragona a cair), as botas grandes, a
 roda do leme às costas, a bandeira pintada por ele, e uma espada de pau. Só lhe falta o barco.
 
-Baixinho (1,44 m até ao gorro) e barrigudo: por baixo da casaca aberta a barriga é um barrilinho de madeira, com
+Baixinho (1,47 m até ao gorro) e barrigudo: por baixo da casaca aberta a barriga é um barrilinho de madeira, com
 a torneira por umbigo, e a camisola às riscas não chega para a tapar. A cabeça continua junta ao tronco, sem
-pescoço: o gorro de lona com o bico, um só olho na vigia de latão, a luneta ao lado e o tubo acústico por boca.
+pescoço: o gorro de lona, redondo e igual dos dois lados, com o bico; um só olho ao meio, na vigia de latão; a luneta ao lado e o tubo acústico por boca.
 As ancas são só dele: dois cadernais de madeira com a roldana, a manilha e o cabo que vem do cabrestante.
 
 A arma é a âncora de guerra do GANCHO de sempre (gancho_pirate.py), em pequeno: aberta tem um terço da altura
@@ -40,7 +40,7 @@ from broto_novo import Body, ease, lerp, on_body, oval, ring_tube, round_edge, s
 from mech_kit import at, frame, lathe, mbox, mring, rod, sub  # noqa: E402
 
 NAME = "GANCHO"
-HEIGHT = 1.50
+HEIGHT = 1.53
 PALETTE = {
     "shell": "c2472e", "trim": "e6dac0", "dark": "2a2426", "metal": "c9a050", "rubber": "17151a", "screen": "0b0a0c",
     "glow": "ffcf5a", "team": "2f9fc4", "hazard": "d9935f", "label": "efe6d2", "rust": "7d4c2c",
@@ -421,11 +421,11 @@ def helm(p):
 # ======================================================================================
 # Cabeça: a cúpula de lona, junta à pipa, com o olho na vigia
 # ======================================================================================
-HOOD = Body([(1.3960, 0, -0.010, 0.170, 0.164, 0.160), (1.4300, 0, -0.012, 0.1745, 0.170, 0.166), (1.4800, 0, -0.012, 0.1700, 0.166, 0.165),
-             (1.5300, 0, -0.010, 0.1550, 0.151, 0.156), (1.5750, 0, -0.006, 0.1310, 0.127, 0.136), (1.6150, 0, 0.000, 0.0970, 0.093, 0.104),
-             (1.6430, 0, 0.004, 0.0550, 0.053, 0.060), (1.6540, 0, 0.006, 0.0180, 0.018, 0.020)], 2.05)
-EYE = Vector((0.0600, 1.4960, -0.1900))
-LOOK = Vector((0.14, 0.02, -1.0)).normalized()
+HOOD = Body([(1.3960, 0, -0.010, 0.1640, 0.1600, 0.1600), (1.4300, 0, -0.010, 0.1740, 0.1720, 0.1720), (1.4800, 0, -0.010, 0.1810, 0.1800, 0.1800),
+             (1.5300, 0, -0.010, 0.1790, 0.1780, 0.1790), (1.5800, 0, -0.008, 0.1650, 0.1640, 0.1660), (1.6200, 0, -0.005, 0.1420, 0.1410, 0.1430),
+             (1.6500, 0, -0.002, 0.1120, 0.1110, 0.1130), (1.6720, 0, 0.000, 0.0760, 0.0750, 0.0770), (1.6840, 0, 0.001, 0.0400, 0.0390, 0.0400)], 2.0)
+EYE = Vector((0.0, 1.5020, -0.1960))
+LOOK = Vector((0.0, 0.02, -1.0)).normalized()
 FACE = 0.1220                       # o diâmetro do ecrã
 FACE_Y = EYE.y
 
@@ -473,25 +473,30 @@ def preview_eye(p):
     hose(p, [at(m, 0.0340 * math.cos(math.radians(d)), 0.0040 + 0.0300 * math.sin(math.radians(d)), -0.0020) for d in (38, 60, 82, 104, 126, 146)], 0.0034, "glow", 6)
 
 
+OPEN = 33.0                         # meia abertura do gorro, em graus
+
+
 def head(p, face_role="face"):
     solid(p, "dark", ID, HOOD, lift=-0.0100, nu=44, nv=16)
-    # A lona: o lado esquerdo dele e as costas inteiros; à direita, o recorte da vigia com a pala por cima.
-    brow = lambda d: 1.5760 + 0.012 * math.cos(math.radians((d + 60) * 2.0))
-    shell(p, "trim", ID, HOOD, (-179.4, -106.0), (1.4080, 1.6520), 0.0, 0.012, 0.0044, 16, 14)
-    shell(p, "trim", ID, HOOD, (-104.6, -18.0), (brow, 1.6520), 0.0060, 0.012, 0.0044, 18, 7)
-    shell(p, "trim", ID, HOOD, (-16.6, 86.0), (1.4080, 1.6520), 0.0, 0.012, 0.0044, 20, 14)
-    shell(p, "trim", ID, HOOD, (87.4, 179.4), (1.4080, 1.6520), 0.0, 0.012, 0.0044, 18, 14)
-    hose(p, [HOOD.point(d, brow(d) + 0.0010, 0.0080) for d in (-106, -90, -74, -58, -42, -28, -17)], 0.0050, "trim", 8)
-    for d, y0, y1 in ((-105.3, 1.4200, 1.5700), (-17.3, 1.4200, 1.5700)):      # a costura das bordas
-        hose(p, [HOOD.point(d, lerp(y0, y1, k / 5), 0.0020) for k in range(6)], 0.0042, "metal", 6)
-    for k in range(9):                       # os pontos da costura do meio
-        q, n = on_body(ID, HOOD, 86.7, 1.4260 + 0.0225 * k, 0.0010)
+    # O gorro de lona, redondo e igual dos dois lados: tapa a cabeça toda menos um arco à volta da vigia.
+    rim = lambda d: 1.5300 + 0.0720 * math.sqrt(max(0.0, 1 - ((d + 90) / OPEN) ** 2))
+    a, b, top = -90 - OPEN, -90 + OPEN, 1.6780
+    shell(p, "trim", ID, HOOD, (b, 89.3), (1.4080, top), 0.0, 0.012, 0.0030, 26, 16)
+    shell(p, "trim", ID, HOOD, (90.7, 360 + a), (1.4080, top), 0.0, 0.012, 0.0030, 26, 16)
+    shell(p, "trim", ID, HOOD, (a, b), (rim, top), 0.0, 0.012, 0.0010, 18, 8)
+    # A bainha: um rolo de lona à volta do arco e outro em baixo, com o fio de latão por dentro.
+    edge = [(b, y) for y in (1.4080, 1.4400, 1.4700, 1.5000)] + [(d, rim(d)) for d in (b - 0.01 - OPEN * k / 8 for k in range(17))] + [(a, y) for y in (1.5000, 1.4700, 1.4400, 1.4080)]
+    hose(p, [HOOD.point(d, y, 0.0010) for d, y in edge], 0.0098, "trim", 10)
+    hose(p, [HOOD.point(lerp(-90, d, 0.955), y - (0.0050 if y > 1.5310 else 0.0), -0.0020) for d, y in edge], 0.0040, "metal", 6)
+    hose(p, [HOOD.point(d, 1.4120, 0.0010) for d in (lerp(b, 360 + a, k / 30) for k in range(31))], 0.0090, "trim", 9)
+    for k in range(10):                      # os pontos da costura de trás
+        q, n = on_body(ID, HOOD, 90, 1.4300 + 0.0235 * k, 0.0010)
         mbox(p, "dark", facing(q, n), (0.0200, 0.0044, 0.0040), 0.0010, 1)
     # A fita da equipa no alto e o bico da lona, com a ponta de latão.
-    skin(p, "team", ID, lambda u, v: HOOD.point(lerp(-104, -86, u), lerp(1.5930, 1.6440, v), 0.0082), Vector((0, 1.55, 0)), 0.0050, 0.0014, 4, 5)
-    horn = [Vector((-0.004, 1.6080, 0.030)), Vector((-0.010, 1.6560, 0.050)), Vector((-0.020, 1.6980, 0.084)), Vector((-0.034, 1.7220, 0.126))]
-    stem(p, "trim", horn, 0.0540, 0.0080, 18, 0.008)
-    ball(p, "metal", horn[-1] + Vector((-0.002, 0.003, 0.007)), 0.0120, 14)
+    skin(p, "team", ID, lambda u, v: HOOD.point(lerp(-99, -81, u), lerp(1.6200, 1.6700, v), 0.0016), Vector((0, 1.55, 0)), 0.0050, 0.0014, 4, 5)
+    horn = [Vector((0.0, 1.6500, 0.010)), Vector((0.0, 1.6900, 0.022)), Vector((-0.002, 1.7240, 0.044)), Vector((-0.004, 1.7480, 0.080))]
+    stem(p, "trim", horn, 0.0660, 0.0080, 20, 0.008)
+    ball(p, "metal", horn[-1] + Vector((-0.001, 0.003, 0.007)), 0.0120, 14)
     # A vigia do olho.
     m = frame(EYE, LOOK)
     lathe(p, "dark", m, [(0.0760, -0.0900), (0.0760, -0.0060), (0.0560, -0.0060)], 40)
@@ -525,10 +530,10 @@ def head(p, face_role="face"):
     spyglass(p)
     voicepipe(p)
     # As sardas (rebites) e o penso em cruz, de quem anda sempre a bater nas coisas.
-    for d, y in ((-127, 1.5200), (-133, 1.5060), (-122, 1.5030)):
+    for d, y in ((-137, 1.5140), (-143, 1.5000), (-132, 1.4970)):
         q, n = on_body(ID, HOOD, d, y, 0.0006)
         mtube(p, "hazard", frame(q, n), 0.0062, 0.0050, 12, bevel=0.0015)
-    q, n = on_body(ID, HOOD, -136, 1.5860, 0.0010)
+    q, n = on_body(ID, HOOD, -146, 1.5900, 0.0010)
     for turn in (-38, 46):
         m = facing(q, n) @ Matrix.Rotation(math.radians(turn), 4, "Z")
         skin(p, "hazard", m, lambda u, v: Vector((0.0098 * (2 * u - 1), 0.0340 * (2 * v - 1), 0.0040 - 0.0070 * (2 * v - 1) ** 2)), (0, 0, 1), 0.0040, 0.0014, 3, 8)
@@ -536,11 +541,11 @@ def head(p, face_role="face"):
 
 def spyglass(p):
     """A luneta de três troços, presa ao cubo direito."""
-    a, b = Vector((0.2060, 1.5080, 0.0500)), Vector((0.2160, 1.5180, -0.1700))
+    a, b = Vector((0.2160, 1.5080, 0.0500)), Vector((0.2240, 1.5180, -0.1700))
     d = (b - a).normalized()
     hub = HOOD.point(0, 1.4500, 0.0060)
-    hose(p, [hub, hub + Vector((0.0240, 0.0180, 0)), Vector((0.2090, 1.4880, -0.010))], 0.0080, "dark", 10)
-    mtube(p, "dark", frame(Vector((0.2095, 1.5112, -0.012)), d), 0.0250, 0.020, 24, bevel=0.003)
+    hose(p, [hub, hub + Vector((0.0240, 0.0180, 0)), Vector((0.2190, 1.4880, -0.010))], 0.0080, "dark", 10)
+    mtube(p, "dark", frame(Vector((0.2190, 1.5112, -0.012)), d), 0.0250, 0.020, 24, bevel=0.003)
     for t0, t1, r in ((0.0, 0.42, 0.0165), (0.36, 0.74, 0.0195), (0.70, 1.0, 0.0225)):
         rod(p, "metal", a.lerp(b, t0), a.lerp(b, t1), r, 22)
         mtube(p, "metal", frame(a.lerp(b, t1), d), r + 0.0028, 0.0090, 22, bevel=0.002)
@@ -551,9 +556,9 @@ def spyglass(p):
 def voicepipe(p):
     """O tubo acústico, como nos navios: sai do cubo esquerdo e acaba na boca, com a campânula."""
     hub = HOOD.point(180, 1.4500, 0.0100)
-    mouth = Vector((-0.0900, 1.4380, -0.1960))
-    d = Vector((-0.20, -0.05, -1.0)).normalized()
-    hose(p, [hub, hub + Vector((-0.0160, -0.0100, -0.0140)), Vector((-0.1880, 1.4360, -0.0720)), Vector((-0.1500, 1.4320, -0.1440)), mouth - d * 0.0300, mouth - d * 0.0100], 0.0086, "metal", 12, 0.014)
+    mouth = Vector((-0.1260, 1.4300, -0.1660))
+    d = Vector((-0.42, -0.05, -1.0)).normalized()
+    hose(p, [hub, hub + Vector((-0.0160, -0.0100, -0.0140)), Vector((-0.2000, 1.4340, -0.0640)), Vector((-0.1680, 1.4300, -0.1160)), mouth - d * 0.0300, mouth - d * 0.0100], 0.0086, "metal", 12, 0.014)
     m = frame(mouth, d)
     lathe(p, "metal", m, [(0.0090, -0.0160), (0.0120, -0.0020), (0.0190, 0.0120), (0.0310, 0.0200), (0.0325, 0.0225), (0.0290, 0.0225), (0.0160, 0.0130), (0.0, 0.0060)], 30)
     lathe(p, "rubber", m, [(0.0170, 0.0142), (0.0, 0.0080)], 24)

@@ -83,7 +83,7 @@ def rig():
 def head_part(p):
     gn.head(gn.Through(jogo.Placed(p), gn.HEAD), "visor")
     at = lambda y: round((gn.HEAD @ Vector((0, y, 0))).y, 3)
-    kit.HEADS[PREFIX + "head"] = {"top": at(1.654), "center": at(gn.EYE.y), "aspect": 1.0}
+    kit.HEADS[PREFIX + "head"] = {"top": at(1.684), "center": at(gn.EYE.y), "aspect": 1.0}
 
 
 def torso_part(p):

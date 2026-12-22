@@ -1,7 +1,7 @@
 {
 	"about": "Receitas dos robôs: brick = peça do tijolo temático que defende a muralha; peças do kit (art/robots/kit.glb), cores por papel, escala do corpo e desgaste da pintura. Cores vazias usam a cor da equipa. eye_style: capsule, dots, bars, square, slant, monocle, visor, equalizer, single, rings, stars, arcs, slits (um rasgo num casco, sem ecrã).",
 	"heads": {
-		"ganchon_head": {"top": 1.436, "center": 1.27, "aspect": 1.0},
+		"ganchon_head": {"top": 1.467, "center": 1.276, "aspect": 1.0},
 		"batidan_head": {"top": 1.7, "center": 1.546, "aspect": 1.233},
 		"salvon_head": {"top": 1.671, "center": 1.46, "aspect": 2.161},
 		"bigornan_head": {"top": 1.909, "center": 1.664, "aspect": 2.131},

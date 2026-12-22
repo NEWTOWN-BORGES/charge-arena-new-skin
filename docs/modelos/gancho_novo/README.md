@@ -1,6 +1,6 @@
 # GANCHO novo: o rapaz que sonha ser capitão
 
-O GANCHO refeito com o esqueleto construído pelas regras do BIT novo. Baixinho (1,50 m até à ponta do
+O GANCHO refeito com o esqueleto construído pelas regras do BIT novo. Baixinho (1,54 m até à ponta do
 gorro), barrigudo e desajeitado: um miúdo que se vestiu de capitão com o que encontrou. Só lhe falta o barco.
 
 Veste o GANCHO no jogo só nas versões exportadas com a marca `gancho_novo` (hoje, a do S23). Nas outras fica o
@@ -18,7 +18,7 @@ GANCHO de sempre, e o GANCHO NEGRO não muda em nenhuma.
 
 ## O que ficou do GANCHO de sempre
 
-A cabeça junto ao tronco, com o gorro de lona e o olho único de latão com a luneta; a barriga de barril; as
+A cabeça redonda junto ao tronco, com o gorro de lona, igual dos dois lados, o olho único ao meio e a luneta; a barriga de barril; as
 riscas; as botas de abordagem; a capa rasgada com o gancho; e a âncora de guerra, a mesma, em pequeno.
 
 ## O que é novo
