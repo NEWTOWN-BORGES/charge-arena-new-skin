@@ -1,6 +1,6 @@
 # História em BD · Fichas e cenas em falta
 
-**Piloto em revisão** — [Cenários](cenarios/README.md) da multa e do treino e [ficha 75 do BIT velho](fichas/elenco/75-bit-velho.webp). Aprovações independentes. O piloto usa o BIT da ficha 01.
+**Referências do piloto aprovadas** — [Cenários](cenarios/README.md) da multa e do treino e [ficha 75 do BIT velho](fichas/elenco/75-bit-velho.webp). Páginas por aprovar. O piloto usa o BIT da ficha 01.
 
 **Fase 1 · 74 fichas em revisão e nenhuma aprovada.** O [índice ilustrado](fichas/README.md#elenco-completo) reúne 62 personagens e 12 variantes. Os nove robôs dos fillers e os 39 dos bairros têm ficha própria. Cada estado corrompido também precisa de aprovação na ficha correspondente.
 

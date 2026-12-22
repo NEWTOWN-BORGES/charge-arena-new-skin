@@ -153,7 +153,7 @@ Docas, Praça do Sol, Estufa, Forja e Avenida de Voltara
 | 72 | [TENAZ](elenco/72-tenaz.webp) | 69 | 84,5 % | A cúpula de aço tem uma faixa de perigo. O «03» fica junto da grelha do peito. |
 | 73 | [RASTO](elenco/73-rasto.webp) | 70 | 95,3 % | A carcaça branca tem cantos vermelhos e olhos azuis. A placa dorsal tem uma luz. |
 | 74 | [ATALHO](elenco/74-atalho.webp) | 71 | 90,5 % | O «01» fica ao lado do núcleo. A lente lateral e a faixa marfim distinguem o casco. |
-| 75 | [BIT velho](elenco/75-bit-velho.webp) | 0 · bit2_* | Comparação visual com 01 | Em revisão. Só entra em cena a pedido. A ficha 01 continua a ser a referência da BD. |
+| 75 | [BIT velho](elenco/75-bit-velho.webp) | 0 · bit2_* | Comparação visual com 01 | Aprovado. Só entra em cena a pedido. A ficha 01 continua a ser a referência da BD. |
 
 ## Pontos para revisão
 

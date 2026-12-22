@@ -1,6 +1,6 @@
 # Voltara · Cenários do piloto
 
-As três fichas aguardam aprovação. A coluna da esquerda fixa a luz da primeira temporada e a da direita mostra a versão noturna. O ponto vermelho assinala o lugar na [planta](../../voltara/planta.jpg).
+As três fichas estão aprovadas para o piloto. A coluna da esquerda fixa a luz da primeira temporada e a da direita mostra a versão noturna. O ponto vermelho assinala o lugar na [planta](../../voltara/planta.jpg).
 
 | Ficha | Dia | Noite | Cenas |
 | --- | --- | --- | --- |
