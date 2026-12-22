@@ -654,6 +654,116 @@
           ]
         }
       ]
+    },
+    {
+      "id": "T1-C04-P05-Q01",
+      "capitulo": "A TAÇA",
+      "cena": "OPENING",
+      "personagens": [
+        "ROSCA"
+      ],
+      "desfecho": "oficial",
+      "plano": "contrapicado",
+      "acao": "O ROSCA leva dois dedos ao capacete quando o VOLTZ o apresenta.",
+      "emocao": "confiança",
+      "desenho": "res://art/story/comic/T1-C04/T1-C04-P05-Q01.webp",
+      "altura": 1010,
+      "imagem": [
+        0,
+        156,
+        1025,
+        854
+      ],
+      "recorte": [
+        0,
+        156,
+        1024,
+        854
+      ],
+      "baloes": [
+        {
+          "quem": "VOLTZ",
+          "texto": "Na Oficina do Relógio: o mecânico mais rápido do circuito, ROSCA…",
+          "original": "Na Oficina do Relógio: o mecânico mais rápido do circuito, ROSCA… contra o estudante de engenharia, BIT! QUE COMECE O COMBATE!",
+          "chave": "BD_T1_C04_123A",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            115,
+            19,
+            794,
+            118
+          ],
+          "cauda": [
+            15,
+            202
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-C04-P05-Q02",
+      "capitulo": "A TAÇA",
+      "cena": "OPENING",
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "contrapicado",
+      "acao": "O BIT ouve a chamada para o seu primeiro combate.",
+      "emocao": "determinação",
+      "desenho": "res://art/story/comic/T1-C04/T1-C04-P05-Q02.webp",
+      "altura": 1134,
+      "imagem": [
+        0,
+        156,
+        1024,
+        853
+      ],
+      "recorte": [
+        0,
+        156,
+        1024,
+        847
+      ],
+      "baloes": [
+        {
+          "quem": "VOLTZ",
+          "texto": "contra o estudante de engenharia, BIT!",
+          "original": "Na Oficina do Relógio: o mecânico mais rápido do circuito, ROSCA… contra o estudante de engenharia, BIT! QUE COMECE O COMBATE!",
+          "chave": "BD_T1_C04_123B",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            265,
+            19,
+            494,
+            118
+          ],
+          "cauda": [
+            15,
+            202
+          ]
+        },
+        {
+          "quem": "VOLTZ",
+          "texto": "QUE COMECE O COMBATE!",
+          "original": "Na Oficina do Relógio: o mecânico mais rápido do circuito, ROSCA… contra o estudante de engenharia, BIT! QUE COMECE O COMBATE!",
+          "chave": "BD_T1_C04_123C",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            70,
+            1022,
+            884,
+            93
+          ],
+          "cauda": [
+            1005,
+            957
+          ]
+        }
+      ]
     }
   ],
   "saida": null
