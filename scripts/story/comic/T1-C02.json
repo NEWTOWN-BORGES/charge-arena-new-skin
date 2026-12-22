@@ -261,6 +261,162 @@
           "telefone": true
         }
       ]
+    },
+    {
+      "id": "T1-C02-P03-Q01",
+      "capitulo": "UMA CHAMADA",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "médio",
+      "acao": "Mostra a carteira vazia.",
+      "emocao": "vergonha",
+      "desenho": "res://art/story/comic/T1-C02/T1-C02-P03-Q01.webp",
+      "altura": 676,
+      "imagem": [
+        -8,
+        160,
+        1040,
+        516
+      ],
+      "recorte": [
+        0,
+        160,
+        1024,
+        516
+      ],
+      "baloes": [
+        {
+          "quem": "BIT",
+          "texto": "Só a carteira. Paguei uma multa com o dinheiro das propinas.",
+          "original": "Só a carteira. Fui multado e paguei com o dinheiro das propinas.",
+          "chave": "BD_T1_C02_73",
+          "posicao": [
+            38,
+            20,
+            948,
+            120
+          ],
+          "cauda": [
+            440,
+            208
+          ],
+          "tipo": "fala",
+          "telefone": false
+        }
+      ]
+    },
+    {
+      "id": "T1-C02-P03-Q02",
+      "capitulo": "UMA CHAMADA",
+      "cena": "INTRO",
+      "personagens": [
+        "BATIDA"
+      ],
+      "desfecho": "oficial",
+      "plano": "médio",
+      "acao": "Na enfermaria, BATIDA inclina o monitor para o telefone.",
+      "emocao": "preocupação",
+      "desenho": "res://art/story/comic/T1-C02/T1-C02-P03-Q02.webp",
+      "altura": 662,
+      "imagem": [
+        0,
+        157,
+        1024,
+        508
+      ],
+      "recorte": [
+        0,
+        160,
+        1024,
+        502
+      ],
+      "baloes": [
+        {
+          "quem": "BATIDA",
+          "texto": "Ai, BIT… Espera. Tens o noticiário ligado?",
+          "original": "Ai, BIT… Espera. Tens o noticiário ligado?",
+          "chave": "Ai, BIT… Espera. Tens o noticiário ligado?",
+          "posicao": [
+            38,
+            20,
+            948,
+            120
+          ],
+          "cauda": [
+            670,
+            208
+          ],
+          "tipo": "fala",
+          "telefone": true
+        }
+      ]
+    },
+    {
+      "id": "T1-C02-P03-Q03",
+      "capitulo": "UMA CHAMADA",
+      "cena": "INTRO",
+      "personagens": [
+        "BATIDA"
+      ],
+      "desfecho": "oficial",
+      "plano": "contrapicado",
+      "acao": "Levanta um dedo ao lembrar-se da Taça.",
+      "emocao": "entusiasmo",
+      "desenho": "res://art/story/comic/T1-C02/T1-C02-P03-Q03.webp",
+      "altura": 792,
+      "imagem": [
+        0,
+        142,
+        1024,
+        508
+      ],
+      "recorte": [
+        0,
+        160,
+        1024,
+        472
+      ],
+      "baloes": [
+        {
+          "quem": "BATIDA",
+          "texto": "Já te podes inscrever na TAÇA CHARGE ARENA.",
+          "original": "Abriram as inscrições da TAÇA CHARGE ARENA. O prémio deste ano paga o curso inteiro. E sobra.",
+          "chave": "BD_T1_C02_75A",
+          "posicao": [
+            38,
+            20,
+            948,
+            120
+          ],
+          "cauda": [
+            590,
+            208
+          ],
+          "tipo": "fala",
+          "telefone": true
+        },
+        {
+          "quem": "BATIDA",
+          "texto": "O prémio deste ano paga-te o curso todo. E ainda sobra.",
+          "original": "Abriram as inscrições da TAÇA CHARGE ARENA. O prémio deste ano paga o curso inteiro. E sobra.",
+          "chave": "BD_T1_C02_75B",
+          "posicao": [
+            38,
+            652,
+            948,
+            120
+          ],
+          "cauda": [
+            590,
+            584
+          ],
+          "tipo": "fala",
+          "telefone": true
+        }
+      ]
     }
   ],
   "saida": null
