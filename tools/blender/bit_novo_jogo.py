@@ -231,7 +231,7 @@ def build():
         tris[name] = count
     rig_entry, muzzle = rig()
     write_metrics(rig_entry)
-    print("BITNOVO", OUTPUT.stat().st_size, "bytes")
+    print(OUTPUT.name, OUTPUT.stat().st_size, "bytes")
     for name in sorted(tris):
         if not name.endswith(("_thigh", "_shin", "_foot", "_toe")):
             print("  ", name, tris[name], "triângulos")

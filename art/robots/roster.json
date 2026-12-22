@@ -1,6 +1,7 @@
 {
 	"about": "Receitas dos robôs: brick = peça do tijolo temático que defende a muralha; peças do kit (art/robots/kit.glb), cores por papel, escala do corpo e desgaste da pintura. Cores vazias usam a cor da equipa. eye_style: capsule, dots, bars, square, slant, monocle, visor, equalizer, single, rings, stars, arcs, slits (um rasgo num casco, sem ecrã).",
 	"heads": {
+		"broton_head": {"top": 1.478, "center": 1.232, "aspect": 1.735},
 		"bitn_head": {"top": 2.023, "center": 1.871, "aspect": 2.423},
 		"relic_salvo3_hull": {"top": 1.68, "center": 1.53, "aspect": 1.0},
 		"relic_gancho3_hull": {"top": 1.6, "center": 1.41, "aspect": 1.0},
@@ -642,6 +643,7 @@
 		"wear": 0.45
 	},
 	"alt": {
+		"broto_novo": {"name": "BROTO", "brick": "brick_planter", "brick_top": "top_leaves", "eye_style": "sweet", "scale": [1.0, 1.0, 1.0], "wear": 0.25, "hip": [0.108, 0.508, 0.004], "muzzle": [0.262, 0.6957, -0.3655], "parts": {"head": "broton_head", "top": "", "spin": "", "torso": "broton_torso", "shoulders": "broton_shoulders", "back": "", "arm": "broton_arm", "legs": "broton_leg", "gun": "broton_gun"}, "palette": {"shell": "74bd4c", "trim": "f1ead2", "dark": "2d3a2c", "metal": "b8935a", "glow": "d8ff8a", "team": "", "eyes": "e2ff9e", "rubber": "1a1f18", "hazard": "c9693f", "label": "4f9a3a", "glass": "0b110c"}, "design_note": "BROTO novo (tools/blender/broto_novo_jogo.py): o jardineiro baixinho e simpático, com o esqueleto do BIT novo e as ancas só dele (um cálice de flor); visor redondo que sorri e cora, jarro de barro às costas com folhas grandes, e a mão direita que se transforma num semeador em flor. Só com a marca de exportação broto_novo."},
 		"bit_novo": {"name": "BIT", "brick": "brick_crate", "brick_top": "top_antenna", "eye_style": "capsule", "mouth": true, "scale": [1.0, 1.0, 1.0], "wear": 0.3, "hip": [0.14, 1.12, -0.02], "muzzle": [0.2785, 1.31626, -0.54478], "parts": {"head": "bitn_head", "top": "", "spin": "", "torso": "bitn_torso", "shoulders": "bitn_shoulders", "back": "", "arm": "bitn_arm", "legs": "bitn_leg", "gun": "bitn_gun"}, "palette": {"shell": "efe5d4", "trim": "9fd3c5", "dark": "2a2d33", "metal": "a9afb6", "glow": "8ff8ea", "team": "", "eyes": "8ff8ea", "rubber": "232528", "label": "1b1d21"}, "design_note": "BIT novo, da ficha do Codex (tools/blender/bit_novo_jogo.py): alto e esguio, cabeça-ecrã larga com tampo menta, câmara redonda à direita e antena atrás à esquerda; peito sextavado com faixa menta, anel de luz e «01»; fole preto; pernas compridas com joelheiras menta; o antebraço direito vira canhão. Só com a marca de exportação bit_novo."}
 	}
 }

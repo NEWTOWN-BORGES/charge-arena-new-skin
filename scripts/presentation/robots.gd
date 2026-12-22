@@ -43,7 +43,7 @@ const STATION_SKIN = 100
 const BRICKS = ["brick_bit_mech", "brick_salvo_mech", "brick_orbita_mech", "brick_broto", "brick_bigorna_mech",
 	"brick_eclipse_mech", "brick_rosca_mech", "brick_faisca_mech", "batida13_brick", "brick_gancho_mech",
 	"brick_helio_mech", "brick_magnus_mech"]
-const EYES = ["capsule", "dots", "bars", "square", "slant", "monocle", "visor", "equalizer", "single", "rings", "stars", "arcs", "slits"]
+const EYES = ["capsule", "dots", "bars", "square", "slant", "monocle", "visor", "equalizer", "single", "rings", "stars", "arcs", "slits", "sweet"]
 # Tops and crests are modelled for a head whose top is at HEAD_TOP and centre at HEAD_CENTER;
 # the roster's "heads" table says where each real head sits, and the parts follow it.
 const HEAD_TOP = 1.8
@@ -99,9 +99,10 @@ static func recipe(skin: int) -> Dictionary:
 	var index = clampi(skin, 0, data.cast.size() - 1)
 	var entry: Dictionary = data.cast[index]
 	var key := "cast%d" % index
-	if index == 0 and use_new_bit() and data.has("alt") and (data.alt as Dictionary).has("bit_novo"):
-		entry = data.alt.bit_novo
-		key = "cast0n"
+	var mark := String(NEW_ROBOTS.get(index, ""))
+	if mark != "" and use_new(mark) and (data.get("alt", {}) as Dictionary).has(mark):
+		entry = data.alt[mark]
+		key += "n"
 	var hard: bool = bool(entry.get("hard", false))
 	if entry.has("base"):
 		# A hard-mode skin: its boss, repainted, with a few pieces added ("parts_add").
@@ -228,10 +229,11 @@ static func part(name: String) -> Array:
 	if _parts.is_empty():
 		for library in [KIT, HEROIC_KIT, ECLIPSE_KIT, BATIDA_KIT, ROSCA_KIT, BRICK_STYLES_KIT, MONSTER_KIT]:
 			_read_kit(library)
-	# O kit do BIT novo só se carrega nas versões que o vestem: as outras não gastam memória com ele.
-	if not _new_bit_read and use_new_bit():
-		_new_bit_read = true
-		_read_kit(load(NEW_BIT_KIT))
+	# Os kits dos robôs novos só se carregam nas versões que os vestem: as outras não gastam memória com eles.
+	for mark in NEW_KITS:
+		if not _new_read.has(mark) and use_new(mark):
+			_new_read[mark] = true
+			_read_kit(load(NEW_KITS[mark]))
 	return _parts.get(name, [])
 
 static func _read_kit(library: PackedScene) -> void:
@@ -247,15 +249,21 @@ static func _read_kit(library: PackedScene) -> void:
 			_parts["leg_wheel"] = items
 	scene.free()
 
-## O BIT novo (tools/blender/bit_novo_jogo.py, a entrada "alt"."bit_novo" do roster) veste o BIT
-## só nas versões exportadas com a marca "bit_novo"; as ferramentas de render e os testes podem
-## pedi-lo com force_new_bit. O BIT DE ELITE (e o resto) não muda.
-const NEW_BIT_KIT := "res://art/robots/bitnovo.glb"
+## Os robôs redesenhados: o BIT novo (tools/blender/bit_novo_jogo.py) e o BROTO novo
+## (tools/blender/broto_novo_jogo.py), entradas "alt" do roster. Só se vestem nas versões exportadas
+## com a sua marca; as ferramentas de render e os testes podem pedi-los com force_new_bit ou com as
+## marcas em force_new. As versões difíceis (o BIT DE ELITE e as outras) e o resto não mudam.
+const NEW_ROBOTS := {0: "bit_novo", 3: "broto_novo"}
+const NEW_KITS := {"bit_novo": "res://art/robots/bitnovo.glb", "broto_novo": "res://art/robots/brotonovo.glb"}
 static var force_new_bit := false
-static var _new_bit_read := false
+static var force_new: Array = []
+static var _new_read: Dictionary = {}
+
+static func use_new(mark: String) -> bool:
+	return force_new.has(mark) or (force_new_bit and mark == "bit_novo") or OS.has_feature(mark)
 
 static func use_new_bit() -> bool:
-	return force_new_bit or OS.has_feature("bit_novo")
+	return use_new("bit_novo")
 
 static func merged(key: String, placed: Array, paint: Dictionary, outline: bool = true) -> Dictionary:
 	# `placed`: [part name, Transform3D] pairs (identity, translation or uniform scale).
@@ -690,6 +698,7 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 			gun.set_meta("rig_rest", pivot - pivots[parent_name])
 			gun.set_meta("rig_parent", "Arm/" + parent_name)
 			gun.set_meta("rig_axis", _vector(rig.get("barrel_dir", []), Vector3(0, 0, -1)))
+			gun.set_meta("rig_kick", float(rig.get("kick", 1.0)))      # um cano curto recua menos
 			pivots["Gun"] = pivot
 			continue
 		var holder: Node3D = holders.get(parent_name)
@@ -719,6 +728,8 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 		# Where the volley's missiles leave the pod (its rack raised), in the body's space.
 		body.set_meta("pod_mouth", _vector(rig.get("pod_mouth", []), Vector3(0.5, 1.55, -0.3)))
 	body.set_meta("screen_face", bool(rig.get("screen_face", false)))
+	if rig.has("show_seconds"):
+		body.set_meta("rig_show_seconds", float(rig.show_seconds))      # quanto dura a transformação no hangar
 	# The anchor arm (GANCHO): where the chain leaves the forearm (the hawse) and where it holds
 	# the anchor (its ring), as markers on those pieces; the barrel's axis and its reach.
 	if rig.has("hawse") and holders.has(String(rig.get("hawse_node", ""))) and holders.has(String(rig.get("ring_node", ""))):
@@ -842,7 +853,7 @@ static func carry_gun(body: Node3D) -> void:
 		if piece != null:
 			var track := String(gun.get_meta("rig_track", "deploy"))
 			var oq: Array = sample_rig(gun.get_meta("rig_keys"), float(body.get_meta(track, 1.0 if track == "deploy" else 0.0)))
-			var kick := Transform3D(Basis.IDENTITY, -(gun.get_meta("rig_axis") as Vector3) * float(gun.get_meta("kick", 0.0)))
+			var kick := Transform3D(Basis.IDENTITY, -(gun.get_meta("rig_axis") as Vector3) * float(gun.get_meta("kick", 0.0)) * float(gun.get_meta("rig_kick", 1.0)))
 			gun.transform = arms.transform * piece.transform * Transform3D(Basis(oq[1]), (gun.get_meta("rig_rest") as Vector3) + oq[0]) * kick
 			return
 	if arms != null and gun.has_meta("arm_rest"):

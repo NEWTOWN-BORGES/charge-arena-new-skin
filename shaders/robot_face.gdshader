@@ -2,7 +2,7 @@ shader_type spatial;
 // The robot's face: a dark glass screen with glowing eyes drawn as distance fields, so every
 // style stays crisp from the gallery close-up down to a few pixels in the arena.
 // style: 0 capsule, 1 dots, 2 bars, 3 square, 4 slant, 5 monocle, 6 visor, 7 equalizer,
-//        8 single, 9 rings, 10 stars, 11 arcs, 12 slits.  mood: 0 calm, 1 happy, 2 dizzy,
+//        8 single, 9 rings, 10 stars, 11 arcs, 12 slits, 13 sweet.  mood: 0 calm, 1 happy, 2 dizzy,
 //        3 angry (season two's corrupted friends: brows slanting down to the middle).
 // Moods 4+ are the screen's emotions (BIT's face is a real screen): 4 laugh, 5 sad, 6 surprised,
 // 7 in love, 8 star-struck, 9 KO, 10 focus (crosshair), 11 sleepy, 12 wink, 13 confused,
@@ -11,6 +11,7 @@ shader_type spatial;
 // "single" (GANCHO, one eye in a porthole) draws every mood with that eye and one brow above it
 // (single_face): a V when angry, a Λ when sad, cocked when confused… with a pirate's eye patch for
 // "cool" and a gold doubloon for the trophy.
+// "sweet" (the new BROTO) has big round eyes with two glints, a wide smile and blushing cheeks.
 // "slits" fills a narrow eye slit cut into a hull, not a screen: two bars nearly its height.
 render_mode unshaded, shadows_disabled;
 
@@ -484,7 +485,19 @@ vec2 single_face(vec2 p, float lid) {
 	return vec2(d, a);
 }
 
+// The new BROTO: a big round eye with two glints, and the cheeks that blush under the calm moods.
+float sweet_eye(vec2 q) {
+	float d = (length(q / vec2(0.123, 0.172)) - 1.0) * 0.123;
+	d = max(d, 0.044 - length(q - vec2(0.039, 0.066)));
+	return max(d, 0.02 - length(q - vec2(-0.042, -0.075)));
+}
+
+float cheeks(vec2 p) {
+	return (length((vec2(abs(p.x), p.y) - vec2(0.585, -0.145)) / vec2(0.085, 0.052)) - 1.0) * 0.052;
+}
+
 vec3 accent_color() {
+	if (style == 13 && mood < 4) return vec3(1.0, 0.3, 0.24);
 	if (style == 8 && evil > 0.5) {
 		// Corrompido: tudo vermelho (sangue, brasa, carmim).
 		if (mood == 5 || mood == 15) return vec3(0.72, 0.0, 0.04);
@@ -548,6 +561,10 @@ void fragment() {
 		vec2 e = emote(p, at, clamp(0.21 * aspect, 0.17, 0.33));
 		d = e.x;
 		acc = e.y;
+	} else if (mood == 0 && style == 13) {
+		vec2 e = vec2(p.x, (p.y - 0.067) / lid);
+		d = min(sweet_eye(e + vec2(0.36, 0.0)), sweet_eye(e - vec2(0.36, 0.0)));
+		d = min(d, smile(p + vec2(0.0, 0.1), 0.105, 0.022));
 	} else if (mood == 0 && style == 6) {
 		// Visor: one bar across with a light running along it.
 		d = sd_box(at, vec2(gap + 0.12, 0.05), 0.045);
@@ -563,6 +580,10 @@ void fragment() {
 		d = min(length(at + vec2(0.0, 0.03)) - (aspect < 1.1 ? 0.3 : 0.15), 1.0);
 	} else {
 		d = min(eye(at - vec2(-gap, 0.0), -1.0), eye(at - vec2(gap, 0.0), 1.0));
+	}
+	if (style == 13) {
+		if (mood < 4) acc = cheeks(p);
+		if (mood == 1) d = min(d, open_mouth(p + vec2(0.0, 0.08), 0.13));
 	}
 	if (mouth > 0.5 && mood < 2) {
 		vec2 m = p - vec2(0.0, -0.2);

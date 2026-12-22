@@ -17,10 +17,9 @@ func _initialize() -> void:
 	call_deferred("run")
 
 func run() -> void:
-	# BIT_NOVO=1: o BIT vestido com o BIT novo (os cartões da versão com a marca "bit_novo", que
-	# tools/export_apk.sh vai buscar a art/bit_novo/cards/).
-	if OS.get_environment("BIT_NOVO") == "1":
-		Robots.force_new_bit = true
+	# ROBOS_NOVOS=bit_novo,broto_novo: estes robôs vestidos com o modelo novo (as imagens das versões
+	# com essas marcas, que tools/export_apk.sh vai buscar a art/<marca>/cards/).
+	Robots.force_new = Array(OS.get_environment("ROBOS_NOVOS").split(",", false))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	root.size = SIZE
 	root.transparent_bg = true

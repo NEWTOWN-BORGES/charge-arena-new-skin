@@ -32,6 +32,7 @@ const PITCH_LIMIT := 1.45
 const VIEWMODEL_SCALE := 0.3                       # pequena e colada à câmara: não atravessa paredes
 const VIEWMODEL_ANCHOR := Vector3(0.29, -0.3, -0.42)  # traseira do antebraço, em tamanho real
 const VIEWMODEL_AIM := Vector3(0.05, 0.1, 0.0)     # o cano aponta para a mira, um pouco de lado
+const VIEWMODEL_REACH := 0.575                     # do cotovelo à boca, no BIT novo: um braço mais curto aumenta-se
 const VIEWMODEL_SIGHT := Vector3(0.02, -0.35, -0.6) # a MIRAR: ao meio, logo abaixo do olho
 const SHOULDER := Vector3(0.34, 0.38, 0.0)         # ombro da câmara em 3ª pessoa (dentro da cápsula)
 const THIRD_PERSON_DISTANCE := 3.1
@@ -1233,8 +1234,13 @@ func _build_rig_viewmodel(gun: Node3D, fore: Node3D) -> void:
 	var arms: Node3D = robot.get_node("Arm")
 	var elbow: Vector3 = arms.position + (fore.get_meta("rig_rest") as Vector3)
 	var axis: Vector3 = gun.get_meta("rig_axis")
-	# A âncora (VIEWMODEL_ANCHOR) é o meio do antebraço.
-	var anchor: Vector3 = elbow + axis * 0.32
+	# A âncora (VIEWMODEL_ANCHOR) é o meio do antebraço. Um braço curto (o BROTO novo) fica maior, para
+	# a boca da arma chegar ao mesmo sítio do ecrã que nos outros.
+	var mouth: Node3D = gun.get_node_or_null("Flash")
+	var reach: float = ((gun.get_meta("rig_rest") as Vector3) + mouth.position).dot(axis) if mouth != null else VIEWMODEL_REACH
+	var zoom: float = clampf(VIEWMODEL_REACH / maxf(reach, 0.1), 1.0, 1.7)
+	_vm_pivot.scale = Vector3.ONE * zoom
+	var anchor: Vector3 = elbow + axis * (0.32 / zoom)
 	_vm_elbow = elbow - anchor
 	_vm_fore = fore.duplicate() as Node3D
 	_vm_pivot.add_child(_vm_fore)

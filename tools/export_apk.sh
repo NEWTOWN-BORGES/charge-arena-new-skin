@@ -94,12 +94,14 @@ if [[ ",$features," == *",redmi15c,"* ]]; then
 	find "$work"/art/story/faces -maxdepth 1 -name '*.png.import' -exec sed -i 's|^process/size_limit=[0-9]*$|process/size_limit=768|' {} +
 	find "$work"/art/story/panels -maxdepth 1 -name '*.jpg.import' -exec sed -i 's|^process/size_limit=[0-9]*$|process/size_limit=512|' {} +
 fi
-# A versão com o BIT novo (marca "bit_novo"): os cartões e os retratos do BIT (cast_0*) vêm de
-# art/bit_novo/, por cima dos originais, só na cópia temporária. Os outros APKs não mudam.
-if [[ ",$features," == *",bit_novo,"* ]]; then
-	cp "$work"/art/bit_novo/cards/*.png "$work"/art/ui/cards/robots/
-	cp "$work"/art/bit_novo/portraits/*.png "$work"/art/robots/portraits/
-fi
+# As versões com robôs novos (marcas "bit_novo", "broto_novo"…): os cartões e os retratos deles vêm
+# de art/<marca>/, por cima dos originais, só na cópia temporária. Os outros APKs não mudam.
+for mark in ${features//,/ }; do
+	if [[ "$mark" == *_novo ]] && [ -d "$work/art/$mark" ]; then
+		cp "$work/art/$mark"/cards/*.png "$work"/art/ui/cards/robots/
+		cp "$work/art/$mark"/portraits/*.png "$work"/art/robots/portraits/
+	fi
+done
 # The first import of a fresh copy now and then crashes on the way out; a second pass
 # picks up where it stopped.
 (cd "$work" && godot --headless --editor --import) || (cd "$work" && godot --headless --editor --import)

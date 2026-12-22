@@ -373,6 +373,7 @@ var viewer_fire_timer = 0.6
 # turntable a little so the arm shows best: BIT's hand and gears from the side, GANCHO's anchor
 # from the front (side on, it points at the camera).
 const VIEWER_RIG_CYCLE = 8.0
+const VIEWER_RIG_SPAN = 1.6       # de canhão a mão (e outro tanto para voltar)
 const VIEWER_RIG_TURN = {"deploy": -0.4, "anchor": 0.55}
 var viewer_rig_t = 0.0
 var viewer_rig_k = 0.0
@@ -943,15 +944,15 @@ func animate_viewer(dt: float) -> void:
 func animate_viewer_rig(body: Node3D, dt: float) -> float:
 	if not body.has_meta("rig") or viewer_locked:
 		return 0.0
-	viewer_rig_t = fmod(viewer_rig_t + dt, VIEWER_RIG_CYCLE)
+	# Uma transformação com muitas peças (o BROTO novo) pede mais tempo ("show_seconds" do rig) e vai
+	# a passo certo: cada peça já tem a sua entrada e a sua chegada suaves.
+	var slow: bool = body.has_meta("rig_show_seconds")
+	var span: float = float(body.get_meta("rig_show_seconds", VIEWER_RIG_SPAN))
+	viewer_rig_t = fmod(viewer_rig_t + dt, VIEWER_RIG_CYCLE + 2.0 * (span - VIEWER_RIG_SPAN))
 	var phase: float = viewer_rig_t
-	var k := 0.0
-	if phase >= 2.4 and phase < 4.0:
-		k = smoothstep(2.4, 4.0, phase)
-	elif phase >= 4.0 and phase < 5.6:
-		k = 1.0
-	elif phase >= 5.6 and phase < 7.2:
-		k = 1.0 - smoothstep(5.6, 7.2, phase)
+	var out: float = clampf((phase - 2.4) / span, 0.0, 1.0)
+	var back: float = clampf((phase - 4.0 - span) / span, 0.0, 1.0)
+	var k: float = out - back if slow else smoothstep(0.0, 1.0, out) - smoothstep(0.0, 1.0, back)
 	var tracks: Array = body.get_meta("rig_tracks", [])
 	if tracks.has("volley"):
 		body.set_meta("volley", smoothstep(0.3, 0.9, phase) - smoothstep(1.6, 2.2, phase))
