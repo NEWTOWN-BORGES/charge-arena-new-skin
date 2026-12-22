@@ -159,6 +159,147 @@
           ]
         }
       ]
+    },
+    {
+      "id": "T1-R01-P02-Q01",
+      "capitulo": "ROSCA",
+      "cena": "ROSCA_BEFORE",
+      "marcador": null,
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "médio",
+      "acao": "O BIT reconhece o autor da volta mais rápida.",
+      "emocao": "admiração",
+      "desenho": "res://art/story/comic/T1-R01/T1-R01-P02-Q01.webp",
+      "altura": 810,
+      "imagem": [
+        -28,
+        114,
+        1080,
+        540
+      ],
+      "recorte": [
+        0,
+        114,
+        1024,
+        540
+      ],
+      "baloes": [
+        {
+          "quem": "BIT",
+          "texto": "E tu és o ROSCA.",
+          "original": "E tu és o ROSCA. A volta mais rápida do circuito no ano passado. Li sobre ti.",
+          "chave": "BD_T1_R01_134A",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            295,
+            19,
+            434,
+            76
+          ],
+          "cauda": [
+            301,
+            160
+          ]
+        },
+        {
+          "quem": "BIT",
+          "texto": "A volta mais rápida do circuito no ano passado. Li sobre ti.",
+          "original": "E tu és o ROSCA. A volta mais rápida do circuito no ano passado. Li sobre ti.",
+          "chave": "BD_T1_R01_134B",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            148,
+            673,
+            728,
+            118
+          ],
+          "cauda": [
+            285,
+            608
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-R01-P02-Q02",
+      "capitulo": "ROSCA",
+      "cena": "ROSCA_BEFORE",
+      "marcador": null,
+      "personagens": [
+        "ROSCA"
+      ],
+      "desfecho": "oficial",
+      "plano": "grande plano",
+      "acao": "O ROSCA avisa que as sentinelas disparam sozinhas.",
+      "emocao": "confiança",
+      "desenho": "res://art/story/comic/T1-R01/T1-R01-P02-Q02.webp",
+      "altura": 744,
+      "imagem": [
+        -76,
+        156,
+        1176,
+        588
+      ],
+      "recorte": [
+        0,
+        156,
+        1024,
+        588
+      ],
+      "baloes": [
+        {
+          "quem": "ROSCA",
+          "texto": "Leste? Então sabes que as minhas sentinelas disparam sozinhas. Vruum!",
+          "original": "Leste? Então sabes que as minhas sentinelas disparam sozinhas. Vruum!",
+          "chave": "Leste? Então sabes que as minhas sentinelas disparam sozinhas. Vruum!",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            71,
+            19,
+            882,
+            118
+          ],
+          "cauda": [
+            327,
+            202
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-R01-P02-Q03",
+      "capitulo": "ROSCA",
+      "cena": "ROSCA_FIGHT",
+      "marcador": null,
+      "personagens": [
+        "BIT",
+        "ROSCA"
+      ],
+      "desfecho": "oficial",
+      "plano": "geral",
+      "acao": "A baliza do BIT fica à esquerda. O ROSCA defende a vermelha, à direita.",
+      "emocao": "concentração",
+      "desenho": "res://art/story/comic/T1-R01/T1-R01-P02-Q03.webp",
+      "altura": 576,
+      "imagem": [
+        0,
+        0,
+        1024,
+        576
+      ],
+      "recorte": [
+        0,
+        0,
+        1024,
+        576
+      ],
+      "baloes": []
     }
   ],
   "saida": null
