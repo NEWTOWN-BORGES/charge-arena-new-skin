@@ -14,7 +14,7 @@ const CATALOG = [
 		"body": "", "light": "", "shot": ""},
 	{"name": "SALVO", "ultimate": "volley", "weapon": "Metralhadora Pesada", "bricks": "Caixas de munição", "about": "Veterano da grande guerra robótica: velho, amolgado e remendado, mas ainda dá cartas; o casulo de mísseis abre no ombro e a metralhadora pesada sai da mão.", "level": 2,
 		"body": "76824a", "light": "ffb35c", "shot": "ffb35c"},
-	{"name": "ÓRBITA", "ultimate": "meteors", "weapon": "Luneta de Plasma", "bricks": "Observatórios", "about": "Cartógrafa do céu: parabólica de lado, anel planetário a girar, asas nos ombros e um propulsor em vez de pernas.", "level": 9,
+	{"name": "ÓRBITA", "ultimate": "meteors", "weapon": "Luneta de Plasma", "bricks": "Observatórios", "about": "Astrónoma calculista num fato espacial: quem o conduz é um robozinho de olhos-ecrã dentro do capacete. Um anel de planeta roda-lhe à cintura e a mão desdobra-se na luneta de plasma.", "level": 9,
 		"body": "5b50c4", "light": "c6a8ff", "shot": "c6a8ff"},
 	{"name": "BROTO", "ultimate": "bloom", "weapon": "Semeador", "bricks": "Jarros mecânicos", "about": "Jardineiro de estufa, simpático e bem-disposto: folhas como orelhas, um vaso de flores às costas e um semeador de sementes de luz.", "level": 6,
 		"body": "78bd57", "light": "d8ff8a", "shot": "b8f070"},

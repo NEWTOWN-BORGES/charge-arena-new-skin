@@ -112,7 +112,7 @@ func run() -> void:
 		for i in 3:
 			await process_frame
 		await RenderingServer.frame_post_draw
-		var image = root.get_texture().get_image()
+		var image = preload("res://tools/straight_alpha.gd").fix(root.get_texture().get_image())
 		var file = OUT + ("cast_%d_dark.png" if job[1] else "cast_%d.png") % skin
 		print("CARD ", file, " ", image.save_png(file))
 		pilot.free()

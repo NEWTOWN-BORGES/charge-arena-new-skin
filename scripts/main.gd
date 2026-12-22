@@ -2045,6 +2045,8 @@ func play_events() -> void:
 			if String(event.get("id", "")) == "plunder":
 				# The GANCHO's anchor goes out on its chain to hook the far wall.
 				arena.plunder_anchor(rules, int(event.team), ArenaView.CombatFinish.event_pilot(arena, event, rules))
+			elif String(event.get("id", "")) == "meteors":
+				arena.open_sky(int(event.team), ArenaView.CombatFinish.event_pilot(arena, event, rules))
 			if int(event.team) == local_team:
 				haptic(48 if String(event.get("id", "")) in ["meteors", "sun_ray", "sun_beam", "singularity"] else 30, 0.55)
 			# A hard-mode skin's ultimate sounds deeper and heavier than its boss's.

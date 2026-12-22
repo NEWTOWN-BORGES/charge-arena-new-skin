@@ -3,7 +3,8 @@ extends SceneTree
 ## pedidas com Robots.force_new): o BROTO (tools/blender/broto_novo_jogo.py), baixinho e simpático, o
 ## ROSCA (rosca_novo_jogo.py), velho e quase da altura do BIT, o BIGORNA (bigorna_novo_jogo.py), forte e
 ## robusto, o SALVO (salvo_novo_jogo.py), o sargento baixo e largo, a BATIDA (batida_novo_jogo.py), a médica
-## atenciosa, e o GANCHO (gancho_novo_jogo.py), o rapaz que sonha ser capitão. Assentam os pés no chão, têm a
+## atenciosa, o GANCHO (gancho_novo_jogo.py), o rapaz que sonha ser capitão, e a ÓRBITA (orbita_novo_jogo.py), um
+## fato espacial com um robozinho lá dentro. Assentam os pés no chão, têm a
 ## cara deles no ecrã, e a mão direita transforma-se em arma peça a peça; parado, o braço é uma malha só.
 ## (O BIT novo tem o seu teste: test_bit_novo.)
 const Robots = preload("res://scripts/presentation/robots.gd")
@@ -11,6 +12,7 @@ const FakeView = preload("res://tests/support/fake_view.gd")
 const ArenaView = preload("res://scripts/presentation/arena_view.gd")
 const SiegeFx = preload("res://scripts/castle_siege/siege_game_fx.gd")
 const AnchorShot = preload("res://scripts/presentation/anchor_shot.gd")
+const StarChart = preload("res://scripts/presentation/star_chart.gd")
 const CASES := [
 	{"skin": 3, "mark": "broto_novo", "prefix": "broton_", "old": "broto2_head", "face": "sweet", "tall": [1.4, 1.7],
 		"loose": ["RShellF", "RShellT", "RRingF", "RRingT", "RRotor"],
@@ -27,6 +29,9 @@ const CASES := [
 	{"skin": 8, "mark": "batida_novo", "prefix": "batidan_", "old": "batida13_head", "face": "doctor", "tall": [1.6, 1.85],
 		"loose": ["RDoor0", "RDoor1", "RWrist", "RVial", "RHalf0", "RHalf1"],
 		"paths": ["RHalf0/RFingersA0/RFingersA1/RFingersA2", "RHalf1/RFingersB0/RFingersB1/RFingersB2", "RHalf0/RThumb"]},
+	{"skin": 2, "mark": "orbita_novo", "prefix": "orbitan_", "old": "orbita9_head", "face": "astro", "tall": [1.6, 1.8],
+		"loose": ["RDoor0", "RDoor1", "RWrist", "RTube0", "RTube1", "RSight"],
+		"paths": ["RWrist/RPalm/RFingers0/RFingers1/RFingers2", "RWrist/RPalm/RThumb"]},
 	{"skin": 9, "mark": "gancho_novo", "prefix": "ganchon_", "old": "", "face": "single", "tall": [1.35, 1.6],
 		"loose": ["RCuff0", "RCuff3", "RPalm"],
 		"paths": ["RPalm/RFingers0/RFingers1/RFingers2", "RPalm/RThumb"]},
@@ -66,6 +71,7 @@ func run() -> void:
 	overload()
 	cuff()
 	anchor()
+	await suit()
 	Robots.force_new = []
 	print("ROBOS_NOVOS OK" if failures == 0 else "ROBOS_NOVOS: %d falhas" % failures)
 	quit(failures)
@@ -340,6 +346,58 @@ func anchor() -> void:
 	check(float(body.get_meta("anchor")) == 0.0 and not bool(body.get_meta("anchor_busy")), "pronta para outra vez")
 	world.free()
 	body.get_parent().free()
+
+## O fato da ÓRBITA: o robozinho vê-se através da bolha de vidro, a cabeça mexe-se lá dentro sem lhe tocar, e o anel
+## de planeta gira sozinho, sem roçar nos braços.
+func suit() -> void:
+	Robots.force_new = ["orbita_novo"]
+	var view := FakeView.new()
+	root.add_child(view)
+	var body := Node3D.new()
+	view.add_child(body)
+	Robots.build(view, body, 2, Color("00caff"))
+	var glass: MeshInstance3D = body.get_node_or_null("Robot_glass")
+	check(glass != null and glass.material_override is ShaderMaterial and glass.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "a bolha é de vidro e não faz sombra")
+	var head: Node3D = body.get_node("Head")
+	check(head.get_node_or_null("Robot_glass") == null and head.get_node_or_null("Robot_screen") != null, "a cara é a do robozinho, por dentro do vidro")
+	if glass != null:
+		var points: PackedVector3Array = glass.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var top := -1.0
+		for q in points:
+			top = maxf(top, q.y)
+		var centre := Vector3(0, top - 0.192, 0.003)
+		var worst := 0.0
+		for tilt in [Vector3.ZERO, Vector3(0.5, 0.0, 0.0), Vector3(-0.4, 0.0, 0.3), Vector3(0.0, 0.8, 0.0), Vector3(0.4, 0.5, -0.3)]:
+			head.rotation = tilt
+			for m in head.find_children("Robot_paint", "MeshInstance3D", true, false):
+				for q in (m.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+					var at: Vector3 = body.global_transform.affine_inverse() * m.global_transform * q
+					if at.y > 1.36:
+						worst = maxf(worst, at.distance_to(centre))
+		head.rotation = Vector3.ZERO
+		check(worst < 0.19, "a cabeça mexe-se sem bater no vidro (%.3f de 0.192 m)" % worst)
+	var ring: Node3D = body.get_node_or_null("RRing")
+	check(ring != null and ring.has_method("_process"), "o anel de planeta gira sozinho")
+	if ring != null:
+		var before := ring.basis
+		ring._process(1.0)
+		check(ring.basis.get_rotation_quaternion().angle_to(before.get_rotation_quaternion()) > 0.4, "e roda à volta do seu eixo")
+		var reach := 0.0
+		for q in (ring.find_children("Robot_paint", "MeshInstance3D", true, false)[0].mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+			reach = maxf(reach, Vector2(q.x - ring.position.x, q.z - ring.position.z).length())
+		check(reach < 0.25, "sem chegar aos braços (%.3f m)" % reach)
+	view.free()
+	# A CHUVA DE METEOROS: o mapa do céu abre-se do tamanho pedido e apaga-se sozinho.
+	var stage := Node3D.new()
+	root.add_child(stage)
+	var chart: MeshInstance3D = StarChart.open(stage, Vector3(0, 1.3, -4), 5.0, 0.2)
+	var size: Vector3 = chart.mesh.get_aabb().size
+	check(absf(size.x - 2.0) < 0.05 and size.y < 0.001 and chart.mesh.surface_get_array_len(0) < 4000, "o mapa do céu é um disco leve (%d vértices)" % chart.mesh.surface_get_array_len(0))
+	await create_timer(0.36).timeout
+	check(is_instance_valid(chart) and chart.scale.x > 4.5, "abre-se sobre a zona dos meteoros")
+	await create_timer(0.5).timeout
+	check(not is_instance_valid(chart), "e apaga-se sozinho")
+	stage.free()
 
 func one(case: Dictionary) -> void:
 	var skin := int(case.skin)

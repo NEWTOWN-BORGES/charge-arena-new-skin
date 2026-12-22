@@ -30,6 +30,7 @@ const Fx = preload("res://scripts/presentation/fx.gd")
 const ORB = preload("res://shaders/fx_orb.gdshader")
 const CombatFinish = preload("res://scripts/presentation/combat_finish.gd")
 const AnchorShot = preload("res://scripts/presentation/anchor_shot.gd")
+const StarChart = preload("res://scripts/presentation/star_chart.gd")
 const ArenaFinish = preload("res://scripts/presentation/arena_finish.gd")
 const ArtStyle = preload("res://scripts/presentation/art_style.gd")
 const GRASS = preload("res://shaders/grass_painted.gdshader")
@@ -3221,6 +3222,22 @@ func sun_ray(from: Vector2, heading: Vector2, half_width: float) -> void:
 		scorch(along, half_width * 2.6, color, 0.9)
 		if step % 2 == 0:
 			emitter(Vector3(along.x, 0.3, along.y), color, 10, 0.55, 4.5, 60.0, 0.3, -6.0, Vector3.UP)
+
+## A ÓRBITA nova abre o mapa do céu sobre o campo do rival, de onde caem os meteoros, e o anel dela dispara a girar.
+func open_sky(team: int, pilot: int) -> void:
+	if not Robots.use_new("orbita_novo"):
+		return
+	var side := -1.0 if team == 0 else 1.0
+	StarChart.open(self, Vector3(0, 1.3, side * Rules.HALF_LENGTH * 0.5), Rules.HALF_WIDTH * 0.74, Rules.METEOR_SECONDS + 0.45)
+	if pilot >= 0 and pilot < units.size():
+		whirl_ring(units[pilot])
+
+static func whirl_ring(robot: Node) -> void:
+	if robot == null or not is_instance_valid(robot):
+		return
+	var ring: Node = robot.find_child("RRing", true, false)
+	if ring != null and ring.has_method("whirl"):
+		ring.whirl(12.0, 1.6)
 
 func meteor_fall(at: Vector2, radius: float, warm: bool) -> void:
 	# A rock with a burning tail comes down at an angle, cracks the floor and throws dust.

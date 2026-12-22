@@ -660,6 +660,11 @@ func build_skin_viewer() -> void:
 	viewer.stretch = true
 	viewer.mouse_filter = Control.MOUSE_FILTER_STOP
 	viewer.gui_input.connect(viewer_input)
+	# O fundo é transparente, e a cor chega já multiplicada pela transparência: misturada outra vez, o
+	# vidro (o capacete da ÓRBITA nova) escurecia.
+	var blend := CanvasItemMaterial.new()
+	blend.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
+	viewer.material = blend
 	var viewport = SubViewport.new()
 	viewport.own_world_3d = true
 	viewport.transparent_bg = true

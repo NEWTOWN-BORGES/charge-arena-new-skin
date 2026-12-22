@@ -87,7 +87,7 @@ func run() -> void:
 				screen.material_override.set_shader_parameter("seed", 1.5 - Time.get_ticks_msec() / 1000.0)
 			await process_frame
 			await RenderingServer.frame_post_draw
-			var image = root.get_texture().get_image()
+			var image = preload("res://tools/straight_alpha.gd").fix(root.get_texture().get_image())
 			var file = OUT + job[1] + ("_dizzy" if mood == 2 else "") + ".png"
 			print("PORTRAIT ", file, " ", image.save_png(file))
 		pilot.free()

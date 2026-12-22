@@ -3,7 +3,7 @@ shader_type spatial;
 // style stays crisp from the gallery close-up down to a few pixels in the arena.
 // style: 0 capsule, 1 dots, 2 bars, 3 square, 4 slant, 5 monocle, 6 visor, 7 equalizer,
 //        8 single, 9 rings, 10 stars, 11 arcs, 12 slits, 13 sweet,
-//        14 grandpa, 15 cabin, 16 veteran, 17 doctor.  mood: 0 calm, 1 happy, 2 dizzy,
+//        14 grandpa, 15 cabin, 16 veteran, 17 doctor, 18 astro.  mood: 0 calm, 1 happy, 2 dizzy,
 //        3 angry (season two's corrupted friends: brows slanting down to the middle).
 // Moods 4+ are the screen's emotions (BIT's face is a real screen): 4 laugh, 5 sad, 6 surprised,
 // 7 in love, 8 star-struck, 9 KO, 10 focus (crosshair), 11 sleepy, 12 wink, 13 confused,
@@ -17,6 +17,8 @@ shader_type spatial;
 // "cabin" (the new BIGORNA) is an excavator's windscreen: two heavy square eyes under slanted lids.
 // "veteran" (the new SALVO) is a slit in the armour with two tired eyes; his mouth is the loudspeaker below.
 // "doctor" (the new BATIDA) is a heart-shaped visor with a kind face: lashes, soft brows and blushing cheeks.
+// "astro" (the new ÓRBITA) is a full-moon screen: two ringed eyes, one behind a slowly turning measuring
+// reticle, a raised brow and the small smile of someone who has already done the sums.
 // "slits" fills a narrow eye slit cut into a hull, not a screen: two bars nearly its height.
 render_mode unshaded, shadows_disabled;
 
@@ -659,6 +661,37 @@ vec2 doctor_face(vec2 p, float lid) {
 	return e;
 }
 
+vec2 astro_face(vec2 p, float lid) {
+	const float GAP = 0.194;
+	float side = sign(p.x);
+	vec2 q = vec2(abs(p.x) - GAP, p.y - 0.022);
+	float up = side > 0.0 ? 0.034 : 0.0;             // the brow over the measuring eye is raised
+	float arch = 0.172 + up + 0.04 * cos(clamp((q.x - 0.008) * 16.0, -1.57, 1.57)) - 0.14 * q.x;
+	float brow = max(abs(q.y - arch) - 0.0105, abs(q.x - 0.008) - 0.094);
+	float reticle = 9.0;
+	if (side > 0.0 && mood < 2) {
+		vec2 r = turn(TIME * 0.5) * vec2(p.x - GAP, q.y / 1.1);
+		r = abs(r.x) > abs(r.y) ? r : r.yx;
+		reticle = sd_seg(vec2(abs(r.x), r.y), vec2(0.128, 0.0), vec2(0.158, 0.0), 0.0065);
+	}
+	float lips = smile(p + vec2(-0.008, 0.215), 0.085, 0.0115);
+	if (mood == 0) {
+		vec2 e = vec2(q.x, q.y / lid);
+		vec2 look = vec2(0.018 * sin(TIME * 0.43 + seed) * side, 0.01 * sin(TIME * 0.31 + seed * 2.0));
+		float d = abs(length(e / vec2(1.0, 1.1)) - 0.098) - 0.0125;
+		d = min(d, length((e - look) / vec2(1.0, 1.1)) - 0.046);
+		return vec2(min(min(d, reticle), min(brow, lips)), 9.0);
+	}
+	if (mood == 1) return vec2(min(min(sd_arch(q + vec2(0.0, 0.035), 0.098, 0.024), brow), open_mouth(p + vec2(0.0, 0.225), 0.082)), 9.0);
+	if (mood == 2) {
+		// Dizzy: a little moon races round each eye.
+		float a = TIME * 6.0 * side;
+		return vec2(min(abs(length(q) - 0.07) - 0.012, length(q - vec2(cos(a), sin(a)) * 0.07) - 0.03), 9.0);
+	}
+	if (mood == 3) return vec2(eye(vec2(p.x - side * GAP, q.y / lid), side), 9.0);
+	return emote((p - vec2(0.0, 0.01)) / 0.86, vec2(p.x, q.y / lid) / 0.86, GAP / 0.86) * 0.86;
+}
+
 void fragment() {
 	vec2 p = vec2((0.5 - UV.x) * aspect, 0.5 - UV.y);
 	float gap = style == 12 ? aspect * 0.2 : clamp(0.21 * aspect, 0.17, 0.33);
@@ -688,6 +721,10 @@ void fragment() {
 		acc = e.y;
 	} else if (style == 17) {
 		vec2 e = doctor_face(p, lid);
+		d = e.x;
+		acc = e.y;
+	} else if (style == 18) {
+		vec2 e = astro_face(p, lid);
 		d = e.x;
 		acc = e.y;
 	} else if (mood >= 4) {

@@ -425,7 +425,7 @@ def back(p):
 # Cabeça: o robozinho dentro da bolha, de cara de lua cheia
 # ======================================================================================
 # A cabeça desenha-se no seu tamanho (raio 0,134) e encolhe para caber na bolha.
-BOT_SCALE, BOT_AT = 0.90, Vector((0, 1.4960, -0.0060))
+BOT_SCALE, BOT_AT = 0.90, Vector((0, 1.4840, -0.0060))
 HC, HR = Vector((0, 1.5080, -0.0050)), 0.1340
 SKULL = Body([(HC.y + HR * 0.985 * math.sin(math.radians(a)), 0, HC.z, HR * math.cos(math.radians(a)), HR * 0.98 * math.cos(math.radians(a)), HR * math.cos(math.radians(a)))
               for a in (-86, -74, -60, -45, -30, -15, 0, 15, 30, 45, 60, 74, 86)], 2.0)
@@ -503,8 +503,8 @@ def comet(p):
     m = frame(COMET, (0, 0.62, 0.80), (0, 1, 0))
     mtube(p, "metal", sub(m, 0, 0.0040, 0), 0.0280, 0.016, 28, bevel=0.004)
     mring(p, "hazard", sub(m, 0, 0.0130, 0), 0.0250, 0.0044, 28, 7)
-    star(p, "hazard", facing(COMET + Vector((0, 0.0460, 0.0120)), (0, 0.75, -0.66), (0, 1, 0.8)), 0.0210, 0.0080)
-    rod(p, "metal", COMET + Vector((0, 0.0160, 0.0100)), COMET + Vector((0, 0.0400, 0.0120)), 0.0050, 12)
+    star(p, "hazard", facing(COMET + Vector((0, 0.0400, 0.0060)), (0, 0.75, -0.66), (0, 1, 0.8)), 0.0190, 0.0080)
+    rod(p, "metal", COMET + Vector((0, 0.0160, 0.0100)), COMET + Vector((0, 0.0340, 0.0070)), 0.0050, 12)
     for spread, long_, drop, width, role in ((0.0, 1.00, 0.0, 0.050, "trim"), (-0.036, 0.90, 0.006, 0.042, "shell"), (0.036, 0.90, 0.006, 0.042, "shell"),
                                               (-0.062, 0.70, 0.018, 0.034, "rust"), (0.062, 0.70, 0.018, 0.034, "rust")):
         a = COMET + Vector((spread * 0.24, 0.0060 - drop * 0.4, 0.0060))
@@ -568,7 +568,7 @@ def bot(p, face_role):
         mtube(p, "trim", sub(ear, 0, 0.0130, 0), 0.0290, 0.012, 30, bevel=0.004)
         mring(p, "glow", sub(ear, 0, 0.0190, 0), 0.0200, 0.0024, 28, 6)
         star(p, "hazard", frame(at(ear, 0, 0.0194, 0), Y, X * s), 0.0115, 0.0030)
-        a, b = Vector((s * 0.1420, 1.5240, 0.0060)), Vector((s * 0.1560, 1.6100, 0.0220))
+        a, b = Vector((s * 0.1420, 1.5240, 0.0060)), Vector((s * 0.1470, 1.5880, 0.0180))
         stem(p, "metal", [a, a.lerp(b, 0.5) + Vector((s * 0.003, 0, 0)), b], 0.0046, 0.0030, 9)
         ball(p, "hazard" if s > 0 else "label", b, 0.0110, 14)
     comet(p)

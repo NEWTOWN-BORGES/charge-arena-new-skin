@@ -498,6 +498,9 @@ func _sun(c, id: String, t: Dictionary) -> void:
 func _meteors(c, t: Dictionary) -> void:
 	var zone: Vector3 = t.point
 	var radius: float = float(t.radius)
+	if gfx.Robots.use_new("orbita_novo"):          # a ÓRBITA nova abre o mapa do céu por cima da zona
+		gfx.StarChart.open(gfx, zone + Vector3.UP * 0.3, radius, 0.11 * 14 + 0.3)
+		gfx.whirl_ring(c.robot)
 	for k in 14:
 		var spot: Vector3 = zone + _in_circle(radius)
 		var warm: bool = k % 2 == 0

@@ -50,6 +50,7 @@ ROLES = {
     "rock2": (0.9, 0.92, 0.95),
     "grass": (0.45, 0.65, 0.3),
     "turf": (0.45, 0.65, 0.3),
+    "glass": (0.86, 0.9, 1.0),      # vidro transparente (a bolha da ÓRBITA nova): o jogo desenha-o à parte
 }
 EMISSIVE = {"glow"}
 LEG_PIVOT = Vector((0.2, 0.42, 0.0))
@@ -1452,7 +1453,7 @@ def split_legs(objects):
 
 AO_DISTANCE = 0.15
 AO_SAMPLES = 64
-NO_AO = {"glow", "screen"}
+NO_AO = {"glow", "screen", "glass"}
 
 
 def bake_ao(objects):
@@ -1483,7 +1484,7 @@ def bake_ao(objects):
         targets = []
         for o in kids:
             role = o.data.materials[0].name.split(".")[0] if o.data.materials else ""
-            o.hide_render = False
+            o.hide_render = role == "glass"          # o vidro não faz sombra ao que está lá dentro
             if role in NO_AO:
                 continue
             me = o.data

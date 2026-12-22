@@ -43,7 +43,7 @@ const STATION_SKIN = 100
 const BRICKS = ["brick_bit_mech", "brick_salvo_mech", "brick_orbita_mech", "brick_broto", "brick_bigorna_mech",
 	"brick_eclipse_mech", "brick_rosca_mech", "brick_faisca_mech", "batida13_brick", "brick_gancho_mech",
 	"brick_helio_mech", "brick_magnus_mech"]
-const EYES = ["capsule", "dots", "bars", "square", "slant", "monocle", "visor", "equalizer", "single", "rings", "stars", "arcs", "slits", "sweet", "grandpa", "cabin", "veteran", "doctor"]
+const EYES = ["capsule", "dots", "bars", "square", "slant", "monocle", "visor", "equalizer", "single", "rings", "stars", "arcs", "slits", "sweet", "grandpa", "cabin", "veteran", "doctor", "astro"]
 # Tops and crests are modelled for a head whose top is at HEAD_TOP and centre at HEAD_CENTER;
 # the roster's "heads" table says where each real head sits, and the parts follow it.
 const HEAD_TOP = 1.8
@@ -249,15 +249,16 @@ static func _read_kit(library: PackedScene) -> void:
 			_parts["leg_wheel"] = items
 	scene.free()
 
-## Os robôs redesenhados: o BIT, o SALVO, o BROTO, o BIGORNA, o ROSCA, a BATIDA e o GANCHO
+## Os robôs redesenhados: o BIT, o SALVO, a ÓRBITA, o BROTO, o BIGORNA, o ROSCA, a BATIDA e o GANCHO
 ## (tools/blender/<robô>_novo_jogo.py), entradas "alt" do roster. Só se vestem nas versões exportadas
 ## com a sua marca; as ferramentas de render e os testes podem pedi-los com force_new_bit ou com as
 ## marcas em force_new. As versões difíceis (o BIT DE ELITE e as outras) e o resto não mudam.
-const NEW_ROBOTS := {0: "bit_novo", 1: "salvo_novo", 3: "broto_novo", 4: "bigorna_novo", 6: "rosca_novo", 8: "batida_novo", 9: "gancho_novo"}
+const Spinner = preload("res://scripts/presentation/spinner.gd")
+const NEW_ROBOTS := {0: "bit_novo", 1: "salvo_novo", 2: "orbita_novo", 3: "broto_novo", 4: "bigorna_novo", 6: "rosca_novo", 8: "batida_novo", 9: "gancho_novo"}
 const NEW_KITS := {"bit_novo": "res://art/robots/bitnovo.glb", "broto_novo": "res://art/robots/brotonovo.glb",
 	"rosca_novo": "res://art/robots/roscanovo.glb", "bigorna_novo": "res://art/robots/bigornanovo.glb",
 	"salvo_novo": "res://art/robots/salvonovo.glb", "batida_novo": "res://art/robots/batidanovo.glb",
-	"gancho_novo": "res://art/robots/ganchonovo.glb"}
+	"gancho_novo": "res://art/robots/ganchonovo.glb", "orbita_novo": "res://art/robots/orbitanovo.glb"}
 static var force_new_bit := false
 static var force_new: Array = []
 static var _new_read: Dictionary = {}
@@ -271,7 +272,8 @@ static func use_new_bit() -> bool:
 static func merged(key: String, placed: Array, paint: Dictionary, outline: bool = true) -> Dictionary:
 	# `placed`: [part name, Transform3D] pairs (identity, translation or uniform scale).
 	# Returns "paint": every painted part in one mesh, its colour and finish in the vertex
-	# colours; "screen" when there is a face; and "outline": the group with smooth normals,
+	# colours; "screen" when there is a face; "glass", what is see-through (the new ÓRBITA's
+	# helmet); and "outline": the group with smooth normals,
 	# so the inflated ink hull has no cracks along hard edges.
 	if _merged.has(key):
 		var alive: Dictionary = _alive(_merged[key])
@@ -286,15 +288,15 @@ static func merged(key: String, placed: Array, paint: Dictionary, outline: bool 
 	# (1, 0) where nothing was baked (the lights, other kits). The paint shaders darken by it.
 	var shades = PackedVector2Array()
 	var index = PackedInt32Array()
-	var screen: Array = []
+	var apart := {"screen": [], "glass": []}      # os papéis com material próprio, cada um na sua malha
 	var hull_verts = PackedVector3Array()
 	var hull_index = PackedInt32Array()
 	for entry in placed:
 		var at: Transform3D = entry[1]
 		for item in part(entry[0]):
 			var role: String = item[1]
-			if role == "screen":
-				screen.append([item[0], at])
+			if apart.has(role):
+				apart[role].append([item[0], at])
 				continue
 			var arrays: Array = item[0].surface_get_arrays(0)
 			var points: PackedVector3Array = at * PackedVector3Array(arrays[Mesh.ARRAY_VERTEX])
@@ -340,12 +342,14 @@ static func merged(key: String, placed: Array, paint: Dictionary, outline: bool 
 	var mesh = ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	out["paint"] = mesh
-	if not screen.is_empty():
+	for role in apart:
+		if apart[role].is_empty():
+			continue
 		var tool = SurfaceTool.new()
 		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for piece in screen:
+		for piece in apart[role]:
 			tool.append_from(piece[0], 0, piece[1])
-		out["screen"] = tool.commit()
+		out[role] = tool.commit()
 	if outline and not hull_verts.is_empty():
 		var shell = []
 		shell.resize(Mesh.ARRAY_MAX)
@@ -428,7 +432,7 @@ static func build(view, body: Node3D, skin: int, team: Color, tint: bool = false
 	if String(parts.get("hat", "")) != "":
 		# Hard-mode pieces are modelled in place on their robot, like the head itself.
 		head_parts.append([parts.hat, Transform3D.IDENTITY])
-	var head_joint = _joint(view, body, "Head", plan.key + ":head", head_parts, paint, true)
+	var head_joint = _joint(view, body, "Head", plan.key + ":head", head_parts, paint, true, _vector(shape.get("pivot", []), Vector3.INF))
 	if String(parts.get("arm", "")) != "":
 		_joint(view, body, "Arm", plan.key + ":arm", [[parts.arm, Transform3D.IDENTITY]], paint, false)
 	var hip: Vector3 = plan.hip
@@ -610,6 +614,11 @@ static func _mount(view, parent: Node3D, key: String, placed: Array, paint: Dict
 			node.material_override = _outline(view)
 			node.add_to_group(OUTLINE_GROUP)
 			node.visible = view.quality_level > 0 or ArtStyle.ink()
+		elif role == "glass":
+			# Transparente: não faz sombra, e na silhueta às escuras não se desenha.
+			node.material_override = _bubble_material()
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.visible = not shadow_build
 		elif shadow_build:
 			# Unlit: no highlight, no reflection gives the body away; only the vertex colours
 			# (black and neon) are drawn.
@@ -624,6 +633,15 @@ static func _mount(view, parent: Node3D, key: String, placed: Array, paint: Dict
 		nodes.append(node)
 	return nodes
 
+static var _bubble: ShaderMaterial
+
+## O vidro de um capacete (o da ÓRBITA nova): vê-se o que está lá dentro, e brilha nas bordas.
+static func _bubble_material() -> ShaderMaterial:
+	if _bubble == null:
+		_bubble = ShaderMaterial.new()
+		_bubble.shader = preload("res://shaders/robot_bubble.gdshader")
+	return _bubble
+
 static var _shadow_materials: Dictionary = {}
 
 static func _shadow_material(screen: bool) -> Material:
@@ -635,10 +653,10 @@ static func _shadow_material(screen: bool) -> Material:
 		_shadow_materials[screen] = mat
 	return _shadow_materials[screen]
 
-static func _joint(view, body: Node3D, joint_name: String, key: String, placed: Array, paint: Dictionary, below: bool) -> Node3D:
+static func _joint(view, body: Node3D, joint_name: String, key: String, placed: Array, paint: Dictionary, below: bool, about := Vector3.INF) -> Node3D:
 	# A jointed piece: mounted in body space, then its node moved to the pivot (the bottom of
-	# a head, the top of an arm) and its meshes moved back, so rotating the node turns the
-	# piece about that joint.
+	# a head, the top of an arm; or `about`, for a head that turns on itself inside its helmet)
+	# and its meshes moved back, so rotating the node turns the piece about that joint.
 	var joint = Node3D.new()
 	joint.name = joint_name
 	body.add_child(joint)
@@ -654,6 +672,8 @@ static func _joint(view, body: Node3D, joint_name: String, key: String, placed: 
 			first = false
 	var centre = bounds.get_center()
 	var pivot = Vector3(centre.x, bounds.position.y + bounds.size.y * 0.12, centre.z) if below else Vector3(centre.x, bounds.end.y - bounds.size.y * 0.12, centre.z)
+	if about.is_finite():
+		pivot = about
 	joint.position = pivot
 	for node in meshes:
 		node.position -= pivot
@@ -709,8 +729,11 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 		var holder: Node3D = holders.get(parent_name)
 		if holder == null:
 			continue
-		var node := Node3D.new()
+		var node: Node3D = Spinner.new() if e.has("spin") else Node3D.new()      # o anel da ÓRBITA nova gira sozinho
 		node.name = String(e.name)
+		if e.has("spin"):
+			node.axis = _vector(e.spin.slice(0, 3), Vector3.UP).normalized()
+			node.speed = float(e.spin[3])
 		holder.add_child(node)
 		node.position = pivot - pivots[parent_name]
 		# Um corrompido pode trocar uma peça do braço por outra no mesmo sítio ("rig_parts" no
@@ -725,7 +748,8 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 			node.set_meta("rig_show", e.show)
 		holders[node.name] = node
 		pivots[node.name] = pivot
-		order.append(node)
+		if not e.has("spin"):
+			order.append(node)
 	body.set_meta("rig", order)
 	body.set_meta(rest_track, float(rig.get("rest", 1.0)))
 	if tracks.has("volley"):
