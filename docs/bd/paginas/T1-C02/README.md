@@ -1,9 +1,8 @@
 # Uma Chamada
 
-Capítulo 2 · Temporada 1 · Para aprovação
+Capítulo 2 · Temporada 1 · [Versão aprovada (7003c89)](https://github.com/NEWTOWN-BORGES/charge-arena-new-skin/tree/7003c89c4affac8f461c95dd71ae50af5cd25799/docs/bd/paginas/T1-C02)
 
 Os números de 01 a 18 identificam os quadros neste índice. Em cada página, a numeração impressa recomeça em 01.
-
 
 ## Página 1
 

@@ -26,7 +26,7 @@ Leitura de cima para baixo. Cada página mede 1080 × 2340. A numeração dos qu
 
 ## UMA CHAMADA
 
-*Capítulo 2 em preparação · [Casa do BIT, 21h15](../cenarios/casa-do-bit/ficha.webp)*
+[Ler o capítulo 2 aprovado · 6 páginas e 18 quadros](T1-C02/README.md) · [Casa do BIT, 21h15](../cenarios/casa-do-bit/ficha.webp)
 
 Depois de pagar a multa, o BIT faz as contas às propinas. Se não pagar até ao dia 30, perde o curso. Pensa nos três anos de engenharia, pega no telemóvel e liga à BATIDA. É nessa chamada que combinam o treino das nove.
 
