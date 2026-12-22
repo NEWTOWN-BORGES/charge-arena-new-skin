@@ -31,6 +31,7 @@ const ORB = preload("res://shaders/fx_orb.gdshader")
 const CombatFinish = preload("res://scripts/presentation/combat_finish.gd")
 const AnchorShot = preload("res://scripts/presentation/anchor_shot.gd")
 const StarChart = preload("res://scripts/presentation/star_chart.gd")
+const Floater = preload("res://scripts/presentation/floater.gd")
 const ArenaFinish = preload("res://scripts/presentation/arena_finish.gd")
 const ArtStyle = preload("res://scripts/presentation/art_style.gd")
 const GRASS = preload("res://shaders/grass_painted.gdshader")
@@ -3239,6 +3240,25 @@ static func whirl_ring(robot: Node) -> void:
 	if ring != null and ring.has_method("whirl"):
 		ring.whirl(12.0, 1.6)
 
+## A TROVOADA do FAÍSCA novo: os tambores dele acendem-se um a um enquanto ela carrega, e cada raio é uma batida.
+var rolling := {}      # o robô de cada equipa cujos tambores estão acesos
+
+func roll_drums(team: int, robot: Node, wind: float) -> void:
+	if wind > 0.0:
+		rolling[team] = robot
+	elif rolling.has(team):
+		robot = rolling[team]
+		rolling.erase(team)
+	else:
+		return
+	if robot != null and is_instance_valid(robot):
+		Floater.roll(robot, wind)
+
+func beat_drum(rules, team: int) -> void:
+	var pilot := int(rules.caster[team])
+	if pilot >= 0 and pilot < units.size():
+		Floater.beat(units[pilot])
+
 func meteor_fall(at: Vector2, radius: float, warm: bool) -> void:
 	# A rock with a burning tail comes down at an angle, cracks the floor and throws dust.
 	var color = Color("ffc861") if warm else Rules.power_color("meteors")
@@ -4334,6 +4354,8 @@ func update_power_effects(rules, dt: float) -> void:
 			walls.position.y = (height - 1.0) * 0.55
 		var charging: Node3D = power_nodes[team].get_node("Windup")
 		charging.visible = state.ultimate_windup > 0
+		var storm: bool = charging.visible and String(state.ultimate_id) in ["thunder", "b_spark"]
+		roll_drums(team, units[who] if who < units.size() else null, maxf(1.0 - state.ultimate_windup / Rules.ULTIMATE_WINDUP, 0.001) if storm else 0.0)
 		if charging.visible:
 			# Winding up: a ring of light closes on the pilot and sparks rise out of it.
 			var pilot: Vector2 = rules.players[who].p

@@ -43,7 +43,7 @@ const STATION_SKIN = 100
 const BRICKS = ["brick_bit_mech", "brick_salvo_mech", "brick_orbita_mech", "brick_broto", "brick_bigorna_mech",
 	"brick_eclipse_mech", "brick_rosca_mech", "brick_faisca_mech", "batida13_brick", "brick_gancho_mech",
 	"brick_helio_mech", "brick_magnus_mech"]
-const EYES = ["capsule", "dots", "bars", "square", "slant", "monocle", "visor", "equalizer", "single", "rings", "stars", "arcs", "slits", "sweet", "grandpa", "cabin", "veteran", "doctor", "astro"]
+const EYES = ["capsule", "dots", "bars", "square", "slant", "monocle", "visor", "equalizer", "single", "rings", "stars", "arcs", "slits", "sweet", "grandpa", "cabin", "veteran", "doctor", "astro", "ninja"]
 # Tops and crests are modelled for a head whose top is at HEAD_TOP and centre at HEAD_CENTER;
 # the roster's "heads" table says where each real head sits, and the parts follow it.
 const HEAD_TOP = 1.8
@@ -249,16 +249,18 @@ static func _read_kit(library: PackedScene) -> void:
 			_parts["leg_wheel"] = items
 	scene.free()
 
-## Os robôs redesenhados: o BIT, o SALVO, a ÓRBITA, o BROTO, o BIGORNA, o ROSCA, a BATIDA e o GANCHO
+## Os robôs redesenhados: o BIT, o SALVO, a ÓRBITA, o BROTO, o BIGORNA, o ROSCA, o FAÍSCA, a BATIDA e o GANCHO
 ## (tools/blender/<robô>_novo_jogo.py), entradas "alt" do roster. Só se vestem nas versões exportadas
 ## com a sua marca; as ferramentas de render e os testes podem pedi-los com force_new_bit ou com as
 ## marcas em force_new. As versões difíceis (o BIT DE ELITE e as outras) e o resto não mudam.
 const Spinner = preload("res://scripts/presentation/spinner.gd")
-const NEW_ROBOTS := {0: "bit_novo", 1: "salvo_novo", 2: "orbita_novo", 3: "broto_novo", 4: "bigorna_novo", 6: "rosca_novo", 8: "batida_novo", 9: "gancho_novo"}
+const Floater = preload("res://scripts/presentation/floater.gd")
+const NEW_ROBOTS := {0: "bit_novo", 1: "salvo_novo", 2: "orbita_novo", 3: "broto_novo", 4: "bigorna_novo", 6: "rosca_novo", 7: "faisca_novo", 8: "batida_novo", 9: "gancho_novo"}
 const NEW_KITS := {"bit_novo": "res://art/robots/bitnovo.glb", "broto_novo": "res://art/robots/brotonovo.glb",
 	"rosca_novo": "res://art/robots/roscanovo.glb", "bigorna_novo": "res://art/robots/bigornanovo.glb",
 	"salvo_novo": "res://art/robots/salvonovo.glb", "batida_novo": "res://art/robots/batidanovo.glb",
-	"gancho_novo": "res://art/robots/ganchonovo.glb", "orbita_novo": "res://art/robots/orbitanovo.glb"}
+	"gancho_novo": "res://art/robots/ganchonovo.glb", "orbita_novo": "res://art/robots/orbitanovo.glb",
+	"faisca_novo": "res://art/robots/faiscanovo.glb"}
 static var force_new_bit := false
 static var force_new: Array = []
 static var _new_read: Dictionary = {}
@@ -273,7 +275,7 @@ static func merged(key: String, placed: Array, paint: Dictionary, outline: bool 
 	# `placed`: [part name, Transform3D] pairs (identity, translation or uniform scale).
 	# Returns "paint": every painted part in one mesh, its colour and finish in the vertex
 	# colours; "screen" when there is a face; "glass", what is see-through (the new ÓRBITA's
-	# helmet); and "outline": the group with smooth normals,
+	# helmet); "spark", what crackles (the new FAÍSCA's crest); and "outline": the group with smooth normals,
 	# so the inflated ink hull has no cracks along hard edges.
 	if _merged.has(key):
 		var alive: Dictionary = _alive(_merged[key])
@@ -288,7 +290,7 @@ static func merged(key: String, placed: Array, paint: Dictionary, outline: bool 
 	# (1, 0) where nothing was baked (the lights, other kits). The paint shaders darken by it.
 	var shades = PackedVector2Array()
 	var index = PackedInt32Array()
-	var apart := {"screen": [], "glass": []}      # os papéis com material próprio, cada um na sua malha
+	var apart := {"screen": [], "glass": [], "spark": []}      # os papéis com material próprio, cada um na sua malha
 	var hull_verts = PackedVector3Array()
 	var hull_index = PackedInt32Array()
 	for entry in placed:
@@ -339,9 +341,10 @@ static func merged(key: String, placed: Array, paint: Dictionary, outline: bool 
 	arrays[Mesh.ARRAY_COLOR] = tints
 	arrays[Mesh.ARRAY_TEX_UV2] = shades
 	arrays[Mesh.ARRAY_INDEX] = index
-	var mesh = ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	out["paint"] = mesh
+	if not verts.is_empty():      # (os raios do FAÍSCA novo são só luz)
+		var mesh = ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		out["paint"] = mesh
 	for role in apart:
 		if apart[role].is_empty():
 			continue
@@ -619,6 +622,11 @@ static func _mount(view, parent: Node3D, key: String, placed: Array, paint: Dict
 			node.material_override = _bubble_material()
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.visible = not shadow_build
+		elif role == "spark":
+			# Eletricidade: é luz, não faz sombra. Os tambores do FAÍSCA novo só a mostram quando lhes batem.
+			node.material_override = _spark_material()
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.visible = not shadow_build and not (parent is Floater and meshes.has("paint"))
 		elif shadow_build:
 			# Unlit: no highlight, no reflection gives the body away; only the vertex colours
 			# (black and neon) are drawn.
@@ -641,6 +649,15 @@ static func _bubble_material() -> ShaderMaterial:
 		_bubble = ShaderMaterial.new()
 		_bubble.shader = preload("res://shaders/robot_bubble.gdshader")
 	return _bubble
+
+static var _spark: ShaderMaterial
+
+## A eletricidade (a crista e os raios do FAÍSCA novo).
+static func _spark_material() -> ShaderMaterial:
+	if _spark == null:
+		_spark = ShaderMaterial.new()
+		_spark.shader = preload("res://shaders/robot_spark.gdshader")
+	return _spark
 
 static var _shadow_materials: Dictionary = {}
 
@@ -729,13 +746,16 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 		var holder: Node3D = holders.get(parent_name)
 		if holder == null:
 			continue
-		var node: Node3D = Spinner.new() if e.has("spin") else Node3D.new()      # o anel da ÓRBITA nova gira sozinho
+		# O anel da ÓRBITA nova gira sozinho; os tambores do FAÍSCA novo flutuam.
+		var node: Node3D = Spinner.new() if e.has("spin") else Floater.new() if e.has("float") else Node3D.new()
 		node.name = String(e.name)
 		if e.has("spin"):
 			node.axis = _vector(e.spin.slice(0, 3), Vector3.UP).normalized()
 			node.speed = float(e.spin[3])
 		holder.add_child(node)
 		node.position = pivot - pivots[parent_name]
+		if e.has("float"):
+			node.setup(e.float)
 		# Um corrompido pode trocar uma peça do braço por outra no mesmo sítio ("rig_parts" no
 		# parts_add do roster: o GANCHO NEGRO tem uma ponta de espada em vez do arpéu da boca).
 		var piece_part: String = String(plan.parts.get("rig_parts", {}).get(String(e.part), String(e.part)))
@@ -748,7 +768,7 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 			node.set_meta("rig_show", e.show)
 		holders[node.name] = node
 		pivots[node.name] = pivot
-		if not e.has("spin"):
+		if not (e.has("spin") or e.has("float")):
 			order.append(node)
 	body.set_meta("rig", order)
 	body.set_meta(rest_track, float(rig.get("rest", 1.0)))

@@ -553,6 +553,9 @@ func start_windup(caster, id: String, seconds: float) -> void:
 	_windup_state = {"caster": caster, "id": id, "left": seconds, "total": seconds}
 
 func stop_windup(caster = null) -> void:
+	var drummer = caster if caster != null else _windup_state.get("caster")
+	if drummer != null and is_instance_valid(drummer):
+		Floater.roll(drummer.robot, 0.0)      # os tambores do FAÍSCA novo dão a última batida
 	if caster == null or _windup_state.get("caster") == caster:
 		_windup_state = {}
 
@@ -643,6 +646,8 @@ func _step_windup(dt: float) -> void:
 	var wind = clampf(1.0 - float(_windup_state.left) / float(_windup_state.total), 0.0, 1.0)
 	_windup.scale = Vector3.ONE * lerpf(2.2, 0.95, smoothstep(0.0, 0.82, wind))
 	_windup.rotation.y = clock * lerpf(1.6, 5.2, wind)
+	if id == "thunder":
+		Floater.roll(caster.robot, maxf(wind, 0.001))      # os tambores do FAÍSCA novo acendem-se um a um
 	var glow: Color = Rules.power_color(id)
 	var identity: Dictionary = CombatFinish.signature_for(id)
 	var seal: MeshInstance3D = _windup.get_node("Seal")

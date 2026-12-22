@@ -2067,6 +2067,7 @@ func play_events() -> void:
 				play_tone("meteor")
 		elif event.kind == "thunder":
 			arena.thunder_bolt(event.p, event.radius)
+			arena.beat_drum(rules, int(event.team))
 			if int(event.team) == local_team: haptic(35, 0.55)
 			play_tone("thunder")
 		elif event.kind == "singularity":

@@ -24,7 +24,7 @@ const CATALOG = [
 		"body": "27272f", "light": "ff3b4d", "shot": "ff4f5e"},
 	{"name": "ROSCA", "ultimate": "sentries", "weapon": "Minigun de Rebites", "bricks": "Caixas de engrenagens", "about": "Engenheiro da oficina, velho, rezingão e sabichão, mas boa pessoa: capacete de obra com lanterna, fato-macaco com faixas refletoras, cinto de ferramentas e chave inglesa na mão. Monta sentinelas de minigun em segundos.", "level": 5,
 		"body": "2b5d8a", "light": "ffc21a", "shot": "ffc21a"},
-	{"name": "FAÍSCA", "ultimate": "thunder", "weapon": "Bobina de Tesla", "bricks": "Geradores de Tesla", "about": "Caçador de tempestades: espigões de raio na cabeça, pernas de pássaro, bobina às costas e visor que varre.", "level": 8,
+	{"name": "FAÍSCA", "ultimate": "thunder", "weapon": "Besta de Relâmpagos", "bricks": "Geradores de Tesla", "about": "Caçador de tempestades com hábitos de ninja, rápido como um relâmpago: capuz e máscara de aço, roupa de chapas, uma crista elétrica e seis tambores do trovão a flutuar atrás dele. O antebraço abre-se numa besta de raios.", "level": 8,
 		"body": "2f7de0", "light": "7ff4ff", "shot": "8aeeff"},
 	{"name": "BATIDA", "ultimate": "surge", "weapon": "Seringa de Choque", "bricks": "Caixas de primeiros socorros", "about": "Médica do circuito, atenciosa com toda a gente e amiga do BIT: bandelete com o espelho de médico, bata branca aberta por cima da cápsula de comprimido, estetoscópio, prancheta na mão e mochila com dois frascos acesos. Dispara com uma seringa gigante e a SOBRECARGA é uma dose de adrenalina.", "level": 4,
 		"body": "e23a4e", "light": "4ff2c8", "shot": "4ff2c8"},

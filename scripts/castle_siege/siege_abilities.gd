@@ -535,6 +535,8 @@ func _thunder_strike(c, zone: Vector3, radius: float) -> void:
 			var p: Vector3 = enemy.positions[tops[_rng.randi_range(0, tops.size() - 1)]]
 			spot = Vector3(p.x, zone.y, p.z)
 	gfx.at_height(spot.y, func() -> void: gfx.thunder_bolt(_flat(spot), 0.9))
+	if is_instance_valid(c):
+		gfx.Floater.beat(c.robot)
 	audio.play_at("thunder", spot, -3.0, _rng.randf_range(0.9, 1.1), 0.12)
 	_later(0.16, func() -> void: combat.rain(c, spot, 1.1, 2, 2, "ultimate", 30.0))
 

@@ -3,7 +3,7 @@ shader_type spatial;
 // style stays crisp from the gallery close-up down to a few pixels in the arena.
 // style: 0 capsule, 1 dots, 2 bars, 3 square, 4 slant, 5 monocle, 6 visor, 7 equalizer,
 //        8 single, 9 rings, 10 stars, 11 arcs, 12 slits, 13 sweet,
-//        14 grandpa, 15 cabin, 16 veteran, 17 doctor, 18 astro.  mood: 0 calm, 1 happy, 2 dizzy,
+//        14 grandpa, 15 cabin, 16 veteran, 17 doctor, 18 astro, 19 ninja.  mood: 0 calm, 1 happy, 2 dizzy,
 //        3 angry (season two's corrupted friends: brows slanting down to the middle).
 // Moods 4+ are the screen's emotions (BIT's face is a real screen): 4 laugh, 5 sad, 6 surprised,
 // 7 in love, 8 star-struck, 9 KO, 10 focus (crosshair), 11 sleepy, 12 wink, 13 confused,
@@ -19,6 +19,8 @@ shader_type spatial;
 // "doctor" (the new BATIDA) is a heart-shaped visor with a kind face: lashes, soft brows and blushing cheeks.
 // "astro" (the new ÓRBITA) is a full-moon screen: two ringed eyes, one behind a slowly turning measuring
 // reticle, a raised brow and the small smile of someone who has already done the sums.
+// "ninja" (the new FAÍSCA) is a folded band between hood and mask: two straight slanted eyes and no mouth, so the
+// eyes say it all; now and then a spark jumps from one to the other.
 // "slits" fills a narrow eye slit cut into a hull, not a screen: two bars nearly its height.
 render_mode unshaded, shadows_disabled;
 
@@ -692,6 +694,47 @@ vec2 astro_face(vec2 p, float lid) {
 	return emote((p - vec2(0.0, 0.01)) / 0.86, vec2(p.x, q.y / lid) / 0.86, GAP / 0.86) * 0.86;
 }
 
+const float NINJA_GAP = 0.786;
+const vec2 NINJA_EYE[5] = { vec2(-0.41, -0.12), vec2(0.27, -0.21), vec2(0.46, 0.03), vec2(0.46, 0.21), vec2(-0.36, 0.03) };
+
+float ninja_eye(vec2 p) {
+	// Signed distance to the slanted shape, outwards in +x.
+	float d = dot2(p - NINJA_EYE[0]);
+	float s = 1.0;
+	for (int i = 0; i < 5; i++) {
+		vec2 a = NINJA_EYE[i];
+		vec2 b = NINJA_EYE[(i + 4) % 5];
+		vec2 e = b - a;
+		vec2 w = p - a;
+		d = min(d, dot2(w - e * clamp(dot(w, e) / dot(e, e), 0.0, 1.0)));
+		bool over = p.y >= a.y;
+		bool under = p.y < b.y;
+		bool left = e.x * w.y > e.y * w.x;
+		if ((over && under && left) || (!over && !under && !left)) s = -s;
+	}
+	return s * sqrt(d);
+}
+
+vec2 ninja_face(vec2 p, float lid) {
+	float side = sign(p.x);
+	vec2 q = vec2(abs(p.x) - NINJA_GAP, p.y);
+	if (mood == 0) {
+		float glance = 0.07 * smoothstep(0.55, 0.75, sin(TIME * 0.5 + seed)) - 0.07 * smoothstep(0.55, 0.75, sin(TIME * 0.5 + seed + 3.0));
+		float t = fract(TIME * 0.29 + seed);
+		float jag = 0.11 * (abs(fract(p.x * 2.7 + floor(TIME * 20.0) * 0.37) - 0.5) * 4.0 - 1.0);
+		float spark = t < 0.09 ? max(abs(p.y + 0.03 - jag) - 0.028, abs(p.x) - 0.40) : 9.0;
+		return vec2(ninja_eye(vec2(q.x - glance * side, q.y / lid)), spark);
+	}
+	if (mood == 1) return vec2(sd_arch(q + vec2(0.0, 0.11), 0.24, 0.062), 9.0);
+	if (mood == 2) return vec2(eye(vec2(p.x - side * NINJA_GAP, q.y) / 2.4, side) * 2.4, 9.0);
+	if (mood == 3) return vec2(min(ninja_eye((q + vec2(0.0, 0.10)) / vec2(1.0, 0.92)), sd_seg(q, vec2(-0.42, 0.06), vec2(0.50, 0.36), 0.045)), 9.0);
+	if (mood == 10) return side > 0.0 ? emote((p - vec2(NINJA_GAP, 0.0)) / 1.3, vec2(50.0), 0.0) * 1.3 : vec2(sd_seg(q, vec2(-0.36, -0.06), vec2(0.42, 0.06), 0.05), 9.0);
+	if (mood == 16 || mood == 17 || mood == 18) return emote(p / 1.7, vec2(50.0), 0.0) * 1.7;
+	const float K = 2.1;
+	vec2 e = emote(p / K, vec2(p.x, q.y / lid) / K, NINJA_GAP / K) * K;
+	return vec2(max(e.x, -sd_box(p + vec2(0.0, 0.42), vec2(0.46, 0.30), 0.0)), e.y);      // the mask hides the mouth
+}
+
 void fragment() {
 	vec2 p = vec2((0.5 - UV.x) * aspect, 0.5 - UV.y);
 	float gap = style == 12 ? aspect * 0.2 : clamp(0.21 * aspect, 0.17, 0.33);
@@ -725,6 +768,10 @@ void fragment() {
 		acc = e.y;
 	} else if (style == 18) {
 		vec2 e = astro_face(p, lid);
+		d = e.x;
+		acc = e.y;
+	} else if (style == 19) {
+		vec2 e = ninja_face(p, lid);
 		d = e.x;
 		acc = e.y;
 	} else if (mood >= 4) {

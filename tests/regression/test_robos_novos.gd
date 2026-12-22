@@ -3,9 +3,9 @@ extends SceneTree
 ## pedidas com Robots.force_new): o BROTO (tools/blender/broto_novo_jogo.py), baixinho e simpático, o
 ## ROSCA (rosca_novo_jogo.py), velho e quase da altura do BIT, o BIGORNA (bigorna_novo_jogo.py), forte e
 ## robusto, o SALVO (salvo_novo_jogo.py), o sargento baixo e largo, a BATIDA (batida_novo_jogo.py), a médica
-## atenciosa, o GANCHO (gancho_novo_jogo.py), o rapaz que sonha ser capitão, e a ÓRBITA (orbita_novo_jogo.py), um
-## fato espacial com um robozinho lá dentro. Assentam os pés no chão, têm a
-## cara deles no ecrã, e a mão direita transforma-se em arma peça a peça; parado, o braço é uma malha só.
+## atenciosa, o GANCHO (gancho_novo_jogo.py), o rapaz que sonha ser capitão, a ÓRBITA (orbita_novo_jogo.py), um
+## fato espacial com um robozinho lá dentro, e o FAÍSCA (faisca_novo_jogo.py), o caçador ninja. Assentam os pés no
+## chão, têm a cara deles no ecrã, e a mão direita transforma-se em arma peça a peça; parado, o braço é uma malha só.
 ## (O BIT novo tem o seu teste: test_bit_novo.)
 const Robots = preload("res://scripts/presentation/robots.gd")
 const FakeView = preload("res://tests/support/fake_view.gd")
@@ -13,6 +13,7 @@ const ArenaView = preload("res://scripts/presentation/arena_view.gd")
 const SiegeFx = preload("res://scripts/castle_siege/siege_game_fx.gd")
 const AnchorShot = preload("res://scripts/presentation/anchor_shot.gd")
 const StarChart = preload("res://scripts/presentation/star_chart.gd")
+const Floater = preload("res://scripts/presentation/floater.gd")
 const CASES := [
 	{"skin": 3, "mark": "broto_novo", "prefix": "broton_", "old": "broto2_head", "face": "sweet", "tall": [1.4, 1.7],
 		"loose": ["RShellF", "RShellT", "RRingF", "RRingT", "RRotor"],
@@ -32,6 +33,9 @@ const CASES := [
 	{"skin": 2, "mark": "orbita_novo", "prefix": "orbitan_", "old": "orbita9_head", "face": "astro", "tall": [1.6, 1.8],
 		"loose": ["RDoor0", "RDoor1", "RWrist", "RTube0", "RTube1", "RSight"],
 		"paths": ["RWrist/RPalm/RFingers0/RFingers1/RFingers2", "RWrist/RPalm/RThumb"]},
+	{"skin": 7, "mark": "faisca_novo", "prefix": "faiscan_", "old": "faisca9_head", "face": "ninja", "tall": [2.05, 2.3],
+		"loose": ["RFlip"],
+		"paths": ["RFlip/RNose", "RFlip/RLimb0/RTip0", "RFlip/RLimb1/RTip1", "RFlip/RPalm/RFingers0/RFingers1/RFingers2", "RFlip/RPalm/RThumb"]},
 	{"skin": 9, "mark": "gancho_novo", "prefix": "ganchon_", "old": "", "face": "single", "tall": [1.35, 1.6],
 		"loose": ["RCuff0", "RCuff3", "RPalm"],
 		"paths": ["RPalm/RFingers0/RFingers1/RFingers2", "RPalm/RThumb"]},
@@ -72,6 +76,7 @@ func run() -> void:
 	cuff()
 	anchor()
 	await suit()
+	await storm()
 	Robots.force_new = []
 	print("ROBOS_NOVOS OK" if failures == 0 else "ROBOS_NOVOS: %d falhas" % failures)
 	quit(failures)
@@ -398,6 +403,63 @@ func suit() -> void:
 	await create_timer(0.5).timeout
 	check(not is_instance_valid(chart), "e apaga-se sozinho")
 	stage.free()
+
+## O FAÍSCA: a crista e os raios são eletricidade, os seis tambores flutuam atrás dele sem nada a segurá-los, e a
+## TROVOADA acende-os um a um enquanto carrega; cada raio que cai é uma batida.
+func storm() -> void:
+	Robots.force_new = ["faisca_novo"]
+	var view := ArenaView.new()
+	root.add_child(view)
+	var body := Node3D.new()
+	view.add_child(body)
+	Robots.build(view, body, 7, Color("00caff"))
+	var crest: MeshInstance3D = body.get_node_or_null("Head/Robot_spark")
+	check(crest != null and crest.material_override is ShaderMaterial and crest.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "a crista é eletricidade: anda com a cabeça e não faz sombra")
+	var tail := Vector3.ZERO
+	for q in (crest.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+		var at: Vector3 = body.global_transform.affine_inverse() * crest.global_transform * q
+		if at.z > tail.z:
+			tail = at
+	check(tail.z > 0.4 and tail.y < 1.75, "vai do capuz quase até às costas (%s)" % str(tail))
+	var drums: Array = Floater.drums(body)
+	var bolts: MeshInstance3D = body.get_node_or_null("RStorm/Robot_spark")
+	check(drums.size() == 6 and bolts != null and bolts.visible, "seis tambores, com raios entre eles")
+	check(drums.all(func(d): return not d.get_node("Robot_spark").visible), "apagados enquanto não troveja")
+	var core: PackedVector3Array = (body.get_node("Robot_paint") as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var near := 9.0
+	for drum in drums:
+		var at: Vector3 = body.global_transform.affine_inverse() * drum.global_position
+		for q in core:
+			near = minf(near, at.distance_to(q))
+	check(near > 0.075, "nada os segura: o corpo mais perto está a %.3f m do meio de um tambor" % near)
+	var rest: Array = drums.map(func(d): return d.position.y)
+	var most := 0.0
+	for i in 12:
+		for d in drums.size():
+			drums[d]._process(0.3)
+			most = maxf(most, absf(drums[d].position.y - drums[d].rest.y))
+	check(most > 0.008 and most < 0.02 and rest.size() == 6, "sobem e descem devagar (%.3f m)" % most)
+	var group: Node3D = body.get_node("RStorm")
+	group._process(0.016)
+	body.position += Vector3(2, 0, 0)
+	group._process(0.016)
+	check(group.position.distance_to(group.rest) > 0.05 and group.position.distance_to(group.rest) < 0.0901, "atrasam-se um pouco quando ele se mexe (%.3f m)" % group.position.distance_to(group.rest))
+	for i in 60:
+		group._process(0.016)
+	check(group.position.distance_to(group.rest) < 0.002, "e voltam ao sítio")
+	var lit := func() -> int: return drums.filter(func(d): return d.lit).size()
+	var seen: Array = []
+	for wind in [0.001, 0.12, 0.28, 0.44, 0.6, 0.75, 1.0]:
+		view.roll_drums(0, body, wind)
+		seen.append(lit.call())
+	check(seen == [0, 1, 2, 3, 4, 5, 6], "a TROVOADA acende-os um a um enquanto carrega (%s)" % str(seen))
+	view.roll_drums(0, null, 0.0)
+	check(lit.call() == 0 and view.rolling.is_empty(), "e, ao cair, batem os seis")
+	await create_timer(0.6).timeout
+	check(drums.all(func(d): return not d.get_node("Robot_spark").visible), "depois apagam-se")
+	Floater.beat(body)
+	check(drums.filter(func(d): return d.get_node("Robot_spark").visible).size() == 1, "cada raio é uma batida, num tambor de cada vez")
+	view.free()
 
 func one(case: Dictionary) -> void:
 	var skin := int(case.skin)
