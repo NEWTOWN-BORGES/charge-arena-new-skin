@@ -479,6 +479,181 @@
           "cauda": null
         }
       ]
+    },
+    {
+      "id": "T1-C04-P04-Q01",
+      "capitulo": "A TAÇA",
+      "cena": "OPENING",
+      "personagens": [
+        "ECLIPSE"
+      ],
+      "desfecho": "oficial",
+      "sombra": true,
+      "plano": "grande plano",
+      "acao": "Na penumbra, o vulto reage às palavras do campeão.",
+      "emocao": "rancor",
+      "desenho": "res://art/story/comic/T1-C04/T1-C04-P04-Q01.webp",
+      "altura": 586,
+      "imagem": [
+        0,
+        115,
+        1024,
+        512
+      ],
+      "recorte": [
+        0,
+        156,
+        1024,
+        430
+      ],
+      "baloes": [
+        {
+          "quem": "ECLIPSE",
+          "texto": "Honra. Uma palavra bonita para quem nunca teve de lutar por nada.",
+          "original": "Honra. Uma palavra bonita para quem nunca teve de lutar por nada.",
+          "chave": "BD_T1_C04_120",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            71,
+            19,
+            882,
+            118
+          ],
+          "cauda": [
+            667,
+            202
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-C04-P04-Q02",
+      "capitulo": "A TAÇA",
+      "cena": "OPENING",
+      "personagens": [
+        "VOLTZ"
+      ],
+      "desfecho": "oficial",
+      "plano": "médio",
+      "acao": "O VOLTZ anuncia os combates da noite e faz uma pausa antes do primeiro nome.",
+      "emocao": "suspense",
+      "desenho": "res://art/story/comic/T1-C04/T1-C04-P04-Q02.webp",
+      "altura": 776,
+      "imagem": [
+        0,
+        156,
+        1024,
+        512
+      ],
+      "recorte": [
+        0,
+        156,
+        1024,
+        464
+      ],
+      "baloes": [
+        {
+          "quem": "VOLTZ",
+          "texto": "Hoje há combates em todas as arenas da cidade.",
+          "original": "Hoje há combates em todas as arenas da cidade. E há um estreante de quem toda a gente já fala…",
+          "chave": "BD_T1_C04_121A",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            179,
+            19,
+            666,
+            118
+          ],
+          "cauda": [
+            324,
+            202
+          ]
+        },
+        {
+          "quem": "VOLTZ",
+          "texto": "E há um estreante de quem toda a gente já fala…",
+          "original": "Hoje há combates em todas as arenas da cidade. E há um estreante de quem toda a gente já fala…",
+          "chave": "BD_T1_C04_121B",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            182,
+            639,
+            660,
+            118
+          ],
+          "cauda": [
+            247,
+            574
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-C04-P04-Q03",
+      "capitulo": "A TAÇA",
+      "cena": "OPENING",
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "reação",
+      "acao": "O BIT percebe de quem o VOLTZ está a falar.",
+      "emocao": "surpresa",
+      "desenho": "res://art/story/comic/T1-C04/T1-C04-P04-Q03.webp",
+      "altura": 768,
+      "imagem": [
+        0,
+        156,
+        1024,
+        512
+      ],
+      "recorte": [
+        0,
+        156,
+        1024,
+        498
+      ],
+      "baloes": [
+        {
+          "quem": "BIT",
+          "texto": "Um estreante de quem toda a gente fala?",
+          "original": "Um estreante de quem toda a gente fala? …Ai. Sou eu.",
+          "chave": "BD_T1_C04_122A",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            231,
+            19,
+            562,
+            118
+          ],
+          "cauda": [
+            514,
+            202
+          ]
+        },
+        {
+          "quem": "BIT",
+          "texto": "…Ai. Sou eu.",
+          "original": "Um estreante de quem toda a gente fala? …Ai. Sou eu.",
+          "chave": "BD_T1_C04_122B",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            333,
+            673,
+            358,
+            76
+          ],
+          "cauda": [
+            395,
+            608
+          ]
+        }
+      ]
     }
   ],
   "saida": null
