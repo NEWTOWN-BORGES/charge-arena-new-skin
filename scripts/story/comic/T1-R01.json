@@ -705,6 +705,138 @@
           ]
         }
       ]
+    },
+    {
+      "id": "T1-R01-P07-Q01",
+      "capitulo": "ROSCA",
+      "cena": "ROSCA_WON",
+      "marcador": null,
+      "personagens": [
+        "BIT",
+        "ROSCA"
+      ],
+      "desfecho": "oficial",
+      "plano": "conjunto",
+      "acao": "O mecânico avisa o BIT dos quatro mísseis do SALVO.",
+      "emocao": "camaradagem",
+      "desenho": "res://art/story/comic/T1-R01/T1-R01-P07-Q01.webp",
+      "altura": 1072,
+      "imagem": [
+        0,
+        114,
+        1024,
+        853
+      ],
+      "recorte": [
+        0,
+        114,
+        1024,
+        802
+      ],
+      "baloes": [
+        {
+          "quem": "ROSCA",
+          "texto": "Dica de mecânico: o próximo é o SALVO.",
+          "original": "Dica de mecânico: o próximo é o SALVO. Quatro mísseis que caem ao acaso. Nunca fiques parado no mesmo sítio.",
+          "chave": "BD_T1_R01_141A",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            51,
+            19,
+            922,
+            76
+          ],
+          "cauda": [
+            731,
+            160
+          ]
+        },
+        {
+          "quem": "ROSCA",
+          "texto": "Quatro mísseis que caem ao acaso. Nunca fiques parado no mesmo sítio.",
+          "original": "Dica de mecânico: o próximo é o SALVO. Quatro mísseis que caem ao acaso. Nunca fiques parado no mesmo sítio.",
+          "chave": "BD_T1_R01_141B",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            84,
+            935,
+            856,
+            118
+          ],
+          "cauda": [
+            739,
+            870
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-R01-P07-Q02",
+      "capitulo": "ROSCA",
+      "cena": "ROSCA_WON",
+      "marcador": null,
+      "personagens": [
+        "BIT",
+        "BATIDA"
+      ],
+      "desfecho": "oficial",
+      "plano": "conjunto",
+      "acao": "A BATIDA felicita o BIT e lembra-lhe a Loja de Poderes.",
+      "emocao": "alegria",
+      "desenho": "res://art/story/comic/T1-R01/T1-R01-P07-Q02.webp",
+      "altura": 1072,
+      "imagem": [
+        0,
+        156,
+        1024,
+        853
+      ],
+      "recorte": [
+        0,
+        156,
+        1024,
+        760
+      ],
+      "baloes": [
+        {
+          "quem": "BATIDA",
+          "texto": "Primeira vitória! Já tens tijolos, BIT.",
+          "original": "Primeira vitória! Já tens tijolos, BIT. Passa pela LOJA DE PODERES antes da próxima ronda.",
+          "chave": "BD_T1_R01_142A",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            273,
+            19,
+            478,
+            118
+          ],
+          "cauda": [
+            698,
+            202
+          ]
+        },
+        {
+          "quem": "BATIDA",
+          "texto": "Passa pela LOJA DE PODERES antes da próxima ronda.",
+          "original": "Primeira vitória! Já tens tijolos, BIT. Passa pela LOJA DE PODERES antes da próxima ronda.",
+          "chave": "BD_T1_R01_142B",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            166,
+            935,
+            692,
+            118
+          ],
+          "cauda": [
+            699,
+            870
+          ]
+        }
+      ]
     }
   ],
   "saida": null
