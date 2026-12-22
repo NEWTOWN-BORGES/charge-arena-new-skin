@@ -462,6 +462,88 @@
         748
       ],
       "baloes": []
+    },
+    {
+      "id": "T1-R01-P05-Q01",
+      "capitulo": "ROSCA",
+      "cena": "ROSCA_FIGHT",
+      "marcador": null,
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "geral",
+      "acao": "Um tiro da sentinela estilhaça um tijolo à frente da baliza do BIT.",
+      "emocao": "perigo",
+      "desenho": "res://art/story/comic/T1-R01/T1-R01-P05-Q01.webp",
+      "altura": 686,
+      "imagem": [
+        -2,
+        0,
+        1028,
+        686
+      ],
+      "recorte": [
+        0,
+        0,
+        1024,
+        686
+      ],
+      "baloes": []
+    },
+    {
+      "id": "T1-R01-P05-Q02",
+      "capitulo": "ROSCA",
+      "cena": "ROSCA_FIGHT",
+      "marcador": null,
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "contrapicado",
+      "acao": "O BIT muda novamente de ângulo e dispara.",
+      "emocao": "decisão",
+      "desenho": "res://art/story/comic/T1-R01/T1-R01-P05-Q02.webp",
+      "altura": 694,
+      "imagem": [
+        -8,
+        0,
+        1040,
+        694
+      ],
+      "recorte": [
+        0,
+        0,
+        1024,
+        694
+      ],
+      "baloes": []
+    },
+    {
+      "id": "T1-R01-P05-Q03",
+      "capitulo": "ROSCA",
+      "cena": "ROSCA_FIGHT",
+      "marcador": "2 / 2",
+      "personagens": [],
+      "desfecho": "oficial",
+      "plano": "rasante",
+      "acao": "O segundo golo decide a ronda.",
+      "emocao": "vitória",
+      "desenho": "res://art/story/comic/T1-R01/T1-R01-P05-Q03.webp",
+      "altura": 750,
+      "imagem": [
+        -50,
+        0,
+        1124,
+        750
+      ],
+      "recorte": [
+        0,
+        0,
+        1024,
+        750
+      ],
+      "baloes": []
     }
   ],
   "saida": null
