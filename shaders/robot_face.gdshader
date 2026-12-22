@@ -3,7 +3,7 @@ shader_type spatial;
 // style stays crisp from the gallery close-up down to a few pixels in the arena.
 // style: 0 capsule, 1 dots, 2 bars, 3 square, 4 slant, 5 monocle, 6 visor, 7 equalizer,
 //        8 single, 9 rings, 10 stars, 11 arcs, 12 slits, 13 sweet,
-//        14 grandpa, 15 cabin.  mood: 0 calm, 1 happy, 2 dizzy,
+//        14 grandpa, 15 cabin, 16 veteran.  mood: 0 calm, 1 happy, 2 dizzy,
 //        3 angry (season two's corrupted friends: brows slanting down to the middle).
 // Moods 4+ are the screen's emotions (BIT's face is a real screen): 4 laugh, 5 sad, 6 surprised,
 // 7 in love, 8 star-struck, 9 KO, 10 focus (crosshair), 11 sleepy, 12 wink, 13 confused,
@@ -15,6 +15,7 @@ shader_type spatial;
 // "sweet" (the new BROTO) has big round eyes with two glints, a wide smile and blushing cheeks.
 // "grandpa" (the new ROSCA) is not one screen but the two round lenses of his glasses.
 // "cabin" (the new BIGORNA) is an excavator's windscreen: two heavy square eyes under slanted lids.
+// "veteran" (the new SALVO) is a slit in the armour with two tired eyes; his mouth is the loudspeaker below.
 // "slits" fills a narrow eye slit cut into a hull, not a screen: two bars nearly its height.
 render_mode unshaded, shadows_disabled;
 
@@ -581,6 +582,43 @@ vec2 cabin_face(vec2 p, float lid) {
 	return vec2(min(d, sd_box(p + vec2(0.0, 0.255), vec2(0.115, 0.024), 0.02)), 9.0);
 }
 
+// The new SALVO: the screen shows through two openings, the slit (the eyes, centred at EYES_Y) and the
+// loudspeaker under it (the mouth, at MOUTH_Y), so each mood is drawn in two halves.
+const float EYES_Y = 0.19;
+const float MOUTH_Y = -0.353;
+
+float veteran_mouth(vec2 m) {
+	if (mood == 4) {      // a laugh rattles the loudspeaker
+		float d = 9.0;
+		for (int i = -2; i <= 2; i++)
+			d = min(d, sd_box(m - vec2(float(i) * 0.12, 0.0), vec2(0.026, 0.02 + 0.055 * abs(sin(TIME * 13.0 + float(i) * 1.9))), 0.02));
+		return d;
+	}
+	if (mood == 1 || mood == 7 || mood == 8 || mood == 12 || mood == 18) return max(abs(length(m - vec2(0.0, 0.33)) - 0.36) - 0.026, abs(m.x) - 0.27);
+	if (mood == 3 || mood == 5) return max(abs(length(m + vec2(0.0, 0.33)) - 0.36) - 0.026, abs(m.x) - 0.25);
+	if (mood == 2 || mood == 9 || mood == 13 || mood == 15) return wavy(m, 0.24, 0.032, 26.0);
+	if (mood == 6 || mood == 16) return sd_ring(m, 0.05, 0.02);
+	if (mood == 19) return zigzag(m * vec2(0.6, 1.4), 0.15);
+	return sd_box(m, vec2(mood == 11 ? 0.08 : 0.21, 0.022), 0.02);
+}
+
+vec2 veteran_face(vec2 p, float lid) {
+	if (p.y < -0.17) return vec2(veteran_mouth(p - vec2(0.0, MOUTH_Y)), 9.0);
+	float side = sign(p.x);
+	vec2 q = vec2(abs(p.x) - 0.48, p.y - EYES_Y);
+	if (mood == 0) {
+		q.y /= lid;
+		float d = max(sd_box(q, vec2(0.21, 0.135), 0.05), q.y - 0.052 + 0.17 * q.x);
+		return vec2(min(d, sd_box(q + vec2(0.0, 0.2), vec2(0.155, 0.014), 0.014)), 9.0);
+	}
+	if (mood == 1) return vec2(sd_arch(q + vec2(0.0, 0.05), 0.13, 0.04), 9.0);
+	if (mood < 4) return vec2(eye(vec2(p.x - side * 0.48, q.y / lid) / 1.5, side) * 1.5, 9.0);
+	if (mood == 10 || mood == 16 || mood == 17 || mood == 18) return emote(vec2(p.x, q.y) / 1.05, vec2(50.0), 0.0) * 1.05;
+	const float K = 1.4;
+	vec2 e = emote(vec2(p.x, q.y + 0.03 * K) / K, vec2(p.x, q.y / lid) / K, 0.48 / K) * K;
+	return vec2(max(e.x, -sd_box(vec2(p.x, q.y + 0.27), vec2(0.24, 0.27), 0.0)), e.y);      // the mouth is the loudspeaker's
+}
+
 void fragment() {
 	vec2 p = vec2((0.5 - UV.x) * aspect, 0.5 - UV.y);
 	float gap = style == 12 ? aspect * 0.2 : clamp(0.21 * aspect, 0.17, 0.33);
@@ -602,6 +640,10 @@ void fragment() {
 		acc = e.y;
 	} else if (style == 15) {
 		vec2 e = cabin_face(p, lid);
+		d = e.x;
+		acc = e.y;
+	} else if (style == 16) {
+		vec2 e = veteran_face(p, lid);
 		d = e.x;
 		acc = e.y;
 	} else if (mood >= 4) {

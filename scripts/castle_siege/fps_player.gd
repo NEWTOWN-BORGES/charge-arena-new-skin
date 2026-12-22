@@ -1240,8 +1240,12 @@ func _build_rig_viewmodel(gun: Node3D, fore: Node3D) -> void:
 	var mouth: Node3D = gun.get_node_or_null("Flash")
 	var reach: float = ((gun.get_meta("rig_rest") as Vector3) + mouth.position).dot(axis) if mouth != null else VIEWMODEL_REACH
 	var zoom: float = clampf(VIEWMODEL_REACH / maxf(reach, 0.1), 1.0, 1.7)
+	var back: float = 0.32 / zoom
+	if robot.has_meta("rig_viewmodel"):      # uma arma com escudo e tambor tapava a mira: mais pequena e à frente
+		zoom = (robot.get_meta("rig_viewmodel") as Vector2).x
+		back = (robot.get_meta("rig_viewmodel") as Vector2).y
 	_vm_pivot.scale = Vector3.ONE * zoom
-	var anchor: Vector3 = elbow + axis * (0.32 / zoom)
+	var anchor: Vector3 = elbow + axis * back
 	_vm_elbow = elbow - anchor
 	_vm_fore = fore.duplicate() as Node3D
 	_vm_pivot.add_child(_vm_fore)

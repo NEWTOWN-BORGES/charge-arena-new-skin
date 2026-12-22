@@ -69,5 +69,7 @@
  "roscan_leg_l": -0.39800000190734863,
  "roscan_leg_r": -0.39800000190734863,
  "salvo2_leg_l": -0.25,
- "salvo2_leg_r": -0.25
+ "salvo2_leg_r": -0.25,
+ "salvon_leg_l": -0.2590000033378601,
+ "salvon_leg_r": -0.2590000033378601
 }

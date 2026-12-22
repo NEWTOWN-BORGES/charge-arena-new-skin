@@ -1,9 +1,9 @@
 extends SceneTree
 ## Os robôs redesenhados que só se vestem com a sua marca de exportação (Robots.NEW_ROBOTS; aqui
 ## pedidas com Robots.force_new): o BROTO (tools/blender/broto_novo_jogo.py), baixinho e simpático, o
-## ROSCA (rosca_novo_jogo.py), velho e quase da altura do BIT, e o BIGORNA (bigorna_novo_jogo.py), forte e
-## robusto. Assentam os pés no chão, têm a cara deles no ecrã, e a mão direita transforma-se em arma peça
-## a peça; parado, o braço é uma malha só.
+## ROSCA (rosca_novo_jogo.py), velho e quase da altura do BIT, o BIGORNA (bigorna_novo_jogo.py), forte e
+## robusto, e o SALVO (salvo_novo_jogo.py), o sargento baixo e largo. Assentam os pés no chão, têm a cara
+## deles no ecrã, e a mão direita transforma-se em arma peça a peça; parado, o braço é uma malha só.
 ## (O BIT novo tem o seu teste: test_bit_novo.)
 const Robots = preload("res://scripts/presentation/robots.gd")
 const FakeView = preload("res://tests/support/fake_view.gd")
@@ -19,6 +19,9 @@ const CASES := [
 	{"skin": 4, "mark": "bigorna_novo", "prefix": "bigornan_", "old": "", "face": "cabin", "tall": [1.8, 2.0],
 		"loose": ["RCollar", "RHub", "RPalm"],
 		"paths": ["RHub/RTine0", "RHub/RTine4", "RHub/RAuger", "RPalm/RFingers0/RFingers1/RFingers2", "RPalm/RThumb"]},
+	{"skin": 1, "mark": "salvo_novo", "prefix": "salvon_", "old": "", "face": "veteran", "tall": [1.6, 1.85],
+		"loose": ["RDoor", "RJacket", "RShield0", "RShield1", "RPan", "RSight", "RCharge", "RPalm"],
+		"paths": ["RJacket/RTube", "RPalm/RFingers0/RFingers1/RFingers2", "RPalm/RThumb"]},
 ]
 
 var failures := 0
@@ -50,6 +53,7 @@ func run() -> void:
 	await sentry()
 	plating()
 	siege_plating()
+	pods()
 	Robots.force_new = []
 	print("ROBOS_NOVOS OK" if failures == 0 else "ROBOS_NOVOS: %d falhas" % failures)
 	quit(failures)
@@ -153,6 +157,33 @@ func siege_plating() -> void:
 	var batches: Array = holder.get_children().filter(func(n): return n is MultiMeshInstance3D)
 	check(batches.size() == 2 and batches.all(func(b): return b.multimesh.instance_count == 4), "uma por ameia: quatro torres, quatro armações")
 	gfx.free()
+
+## A ultimate do SALVO: em repouso, o segundo casulo está em pé atrás do primeiro; na rajada sobe das
+## costas, deita-se por cima dele com as bocas para a frente e as pontas dos mísseis saem.
+func pods() -> void:
+	Robots.force_new = ["salvo_novo"]
+	var view := FakeView.new()
+	root.add_child(view)
+	var body := Node3D.new()
+	view.add_child(body)
+	Robots.build(view, body, 1, Color("00caff"))
+	var where := func(path: String) -> Vector3:
+		for node in body.get_node(path).get_children():
+			if node is MeshInstance3D:
+				return body.global_transform.affine_inverse() * node.global_transform * node.mesh.get_aabb().get_center()
+		return Vector3.ZERO
+	var at := func(v: float) -> Array:
+		body.set_meta("volley", v)
+		Robots.pose_rig(body, 1.0)
+		return [where.call("PodLift"), where.call("PodLift/PodFlip"), where.call("PodLift/PodFlip/PodTips2")]
+	var shut: Array = at.call(0.0)
+	check(shut[1].z > shut[0].z + 0.15 and shut[1].y < shut[0].y, "em repouso, o segundo casulo do SALVO está atrás do primeiro")
+	var open: Array = at.call(1.0)
+	check(open[1].y > open[0].y + 0.12 and absf(open[1].z - open[0].z) < 0.1, "na rajada, deita-se por cima dele")
+	check(open[2].z < open[1].z - 0.05, "e os mísseis saem para a frente")
+	var mouth: Vector3 = body.get_meta("pod_mouth")
+	check(mouth.z < open[0].z - 0.1 and mouth.y > open[0].y and mouth.y < open[1].y, "a rajada parte das bocas dos casulos (%s)" % str(mouth))
+	view.free()
 
 func one(case: Dictionary) -> void:
 	var skin := int(case.skin)

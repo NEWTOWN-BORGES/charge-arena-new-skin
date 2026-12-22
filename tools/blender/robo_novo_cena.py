@@ -3,7 +3,7 @@
     estudio <pasta> [vistas]   frente, três quartos, lado e costas
     braco <pasta> [t...]       a mão a transformar-se na arma
     perto <pasta> [nomes]      grandes planos (CLOSE_UPS do modelo)
-    escala <pasta>             ao lado do BROTO novo, do ROSCA novo e do BIT novo
+    escala <pasta>             ao lado dos outros robôs novos
     blend <saída.blend>
 (BROTO_RAPIDO=0.5 e BROTO_AMOSTRAS=12 para provas rápidas; BROTO_FIOS=2 para correr dois ao mesmo tempo.)
 
@@ -79,25 +79,28 @@ def perto(mod, outdir, names=()):
 
 def escala(mod, outdir):
     import rosca_novo as rn
+    import salvo_novo as sn
+    import bigorna_novo as bg
     out = folder(outdir)
+    row = [other for other in (br, sn, rn, bg, bn) if other.__file__ != mod.__file__]      # do mais baixo ao mais alto
     scene(mod, False)
-    for other, x in ((br, 2.10), (rn, 1.10), (bn, -1.20)):
-        if other is mod:
-            continue
+    place = {other.__file__: 1.10 * (len(row) // 2 - k + (0 if k < len(row) // 2 else -1)) for k, other in enumerate(row)}
+    for other in row:
+        x = place[other.__file__]
         model = bn.Model()
         other.build_body(model)
         mats = bn.materials("estudio", "calmo", other.PALETTE)
         if other is br:
             br.set_mood(mats, "calmo")
-        elif other is rn:
+        elif other is not bn:
             mats["face"] = mats["screen"]
         objs = bn.make_objects(model, mats)
         if other is bn:
             bn.set_state(objs)
         for ob in objs:
             ob.location += Vector((x, 0, 0))
-    cam = br.stage(1700, 1000)
-    bn.aim(cam, (0.45, 1.02, 0), (-0.12, 0.07, -0.99), dist=10.6)
+    cam = br.stage(1900, 900)
+    bn.aim(cam, (0.0, 1.02, 0), (-0.10, 0.07, -0.99), dist=12.4)
     bn.shot(out / "escala.png")
 
 
