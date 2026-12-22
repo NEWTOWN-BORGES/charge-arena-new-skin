@@ -1,6 +1,6 @@
 # A Taça
 
-Temporada 1 · Capítulo 4 · Para aprovação
+Temporada 1 · Capítulo 4 · [Versão aprovada (1ec23b7)](https://github.com/NEWTOWN-BORGES/charge-arena-new-skin/tree/1ec23b7c7b35c6cedf6f2af73e85199bed92b872/docs/bd/paginas/T1-C04)
 
 [Versão leve para telemóvel (PDF)](A-Taca.pdf) · [Quadros sem texto](../../../../art/story/comic/T1-C04) · [Falas e planos](../../../../scripts/story/comic/T1-C04.json)
 

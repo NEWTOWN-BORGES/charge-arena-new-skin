@@ -60,7 +60,7 @@ Depois de pagar a multa, o BIT faz as contas às propinas. Se não pagar até ao
 
 ## A TAÇA
 
-[Capítulo 4 para aprovação · 5 páginas e 14 quadros](T1-C04/README.md) · [PDF leve para telemóvel](T1-C04/A-Taca.pdf)
+[Capítulo 4 aprovado · 5 páginas e 14 quadros](T1-C04/README.md) · [PDF leve para telemóvel](T1-C04/A-Taca.pdf)
 
 Na noite seguinte, o VOLTZ abre a Taça no Estádio de Voltara e anuncia o primeiro adversário do BIT.
 
