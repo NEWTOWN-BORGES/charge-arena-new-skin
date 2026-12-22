@@ -12,6 +12,9 @@
 #              de 32 bits (armeabi-v7a), como os Android Go (ex.: Redmi A3); "all" leva os dois
 #              (a versão para a loja: tools/build_aab.sh)
 #
+# Um APK de teste (open_test) com versão a.b.c leva um número interno que sobe com ela: o telemóvel
+# recusa trocar o mais novo por um antigo.
+#
 # Versão da loja: com STORE_KEYSTORE, STORE_ALIAS e STORE_PASS no ambiente assina com a chave
 # de upload em vez da de depuração; VERSION_CODE define o número de versão (tem de subir a
 # cada envio para a Google Play).
@@ -54,6 +57,17 @@ put("architectures/armeabi-v7a", "true" if arch in ("arm32", "all") else "false"
 import os
 if os.environ.get("VERSION_CODE"):
     put("version/code", os.environ["VERSION_CODE"])
+elif "open_test" in features.split(",") and re.fullmatch(r"\d+\.\d+\.\d+", version):
+    # Os APKs de teste com versão a.b.c: o número interno sobe com ela, para o Android nunca deixar um
+    # ficheiro antigo ficar por cima de um mais novo.
+    a, b, c = map(int, version.split("."))
+    put("version/code", str(a * 1000000 + b * 1000 + c))
+# A versão que o jogo mostra ao abrir (e, nas de teste, no menu inicial).
+project = os.path.join(os.path.dirname(path), "project.godot")
+settings = open(project).read()
+settings, count = re.subn(r"^\[application\]\n", lambda m: m.group(0) + f'\nconfig/version="{version}"\n', settings, count=1, flags=re.M)
+assert count == 1, "project.godot"
+open(project, "w").write(settings)
 put("launcher_icons/main_192x192", f'"res://art/icon/{icon}_icon.png"')
 put("launcher_icons/adaptive_foreground_432x432", f'"res://art/icon/{icon}_foreground.png"')
 put("launcher_icons/adaptive_background_432x432", f'"res://art/icon/{icon}_background.png"')

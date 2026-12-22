@@ -2065,6 +2065,17 @@ func build_menu() -> void:
 		side_row.add_child(key)
 	hangar_key.pressed.connect(open_skins)
 	options_key.pressed.connect(open_video)
+	# Nas versões de teste, a versão à vista: vê-se logo se o APK novo entrou.
+	var version := String(ProjectSettings.get_setting("application/config/version", ""))
+	if version != "" and OS.has_feature("open_test"):
+		var tag := Label.new()
+		tag.name = "Version"
+		tag.text = "v" + version
+		tag.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tag.add_theme_font_size_override("font_size", 15)
+		tag.add_theme_color_override("font_color", Color(WHITE, 0.75))
+		list.add_child(tag)
 	add_child(lobby)
 	skins_button = lobby.rail_keys.hangar
 	powers_button = lobby.rail_keys.powers
