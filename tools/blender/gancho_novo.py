@@ -3,14 +3,16 @@
     python3 tools/blender/gancho_novo.py estudio <pasta> [vistas]     (e os outros comandos de robo_novo_cena.py)
     python3 tools/blender/gancho_novo.py ancora <pasta> [t...]        # a ultimate: a âncora a sair do bacamarte
 
-É o GANCHO de sempre: a cabeça é a cúpula de lona por cima da pipa, sem pescoço, com um só olho na vigia de
-latão e a luneta ao lado; o peito é a pipa vermelha com os arcos, a vigia, o talabarte e a espicha; tem as
-dragonas com franjas, o cabrestante por cintura, a arca do tesouro por bacia, os punhos largos de casaca, a
-capa rasgada na verga e as botas altas de fivelas.
+Do GANCHO de sempre ficam a cabeça, a cúpula de lona junta ao tronco, sem pescoço, com um só olho na vigia de
+latão e a luneta ao lado; as dragonas com franjas, o cabrestante por cintura, a arca do tesouro por bacia, os
+punhos largos de casaca, a capa rasgada na verga e as botas altas de fivelas.
 
-O que é novo: o corpo tem as proporções de um homem de peito largo (1,78 m), visto de lado com a curva das
-costas; as ancas são só dele, dois cadernais de madeira com a roldana, a manilha e o cabo que vem do
-cabrestante; tem mãos a sério, uma lanterna na esquerda, a roda do leme às costas e um tubo acústico por boca.
+O que é novo: em vez da pipa, um tronco de capitão, em V: a casaca vermelha de lapelas creme, com a gola alta
+por trás da cúpula, aberta sobre o cavername, as costelas de latão presas a uma quilha de madeira, como o
+esqueleto de um navio, com a bússola acesa por coração; ao cinto, a pistola e as cargas de pólvora. O corpo tem
+as proporções de um homem de peito largo (1,76 m), visto de lado com a curva das costas; as ancas são só dele,
+dois cadernais de madeira com a roldana, a manilha e o cabo que vem do cabrestante; tem mãos a sério, uma
+lanterna na esquerda, a roda do leme às costas e um tubo acústico por boca.
 
 O bacamarte: o punho fecha-se e recolhe, dois troços de cano de latão deslizam por cima dele e engolem-no, e o
 canhão da manga, que vai na boca do cano, vira-se do avesso, chapa a chapa: o forro dourado fica por fora e faz
@@ -81,15 +83,6 @@ def polar(F, a, r, v):
     """Um ponto à volta do braço: ângulo `a` (graus: 0 = fora, -90 = frente), raio e altura."""
     c = math.radians(a)
     return at(F, r * math.cos(c), v, r * math.sin(c))
-
-
-def hoop(p, role, body, y, h, lift=0.010, thick=0.008, bolts=0, start=0.0):
-    """Um arco de pipa: a cinta em duas metades, com os cravos."""
-    for a, b in ((-179.7, -0.3), (0.3, 179.7)):
-        shell(p, role, ID, body, (a, b), (y - h / 2, y + h / 2), lift, thick, 0.0022, 30, 1)
-    for k in range(bolts):
-        q, n = on_body(ID, body, start + 360.0 * k / bolts, y, lift)
-        mtube(p, role, frame(q, n), 0.0080, 0.0070, 10)
 
 
 # ======================================================================================
@@ -163,89 +156,191 @@ def waist(p):
 
 
 # ======================================================================================
-# Tronco: a pipa
+# Tronco: a casaca de capitão, aberta sobre o cavername
 # ======================================================================================
-BARREL = Body([(0.9560, 0, 0.016, 0.142, 0.132, 0.130), (1.000, 0, 0.012, 0.168, 0.158, 0.150), (1.070, 0, 0.004, 0.194, 0.186, 0.172),
-               (1.155, 0, -0.004, 0.208, 0.204, 0.182), (1.240, 0, -0.008, 0.206, 0.202, 0.180), (1.320, 0, -0.008, 0.190, 0.184, 0.170),
-               (1.392, 0, -0.006, 0.168, 0.162, 0.156)], 2.08)
-STAVES = 12
+COAT = Body([(0.9660, 0, 0.016, 0.124, 0.112, 0.098), (1.0100, 0, 0.014, 0.127, 0.118, 0.100), (1.0700, 0, 0.008, 0.142, 0.134, 0.112),
+             (1.1500, 0, -0.004, 0.174, 0.162, 0.134), (1.2300, 0, -0.012, 0.200, 0.178, 0.150), (1.2900, 0, -0.012, 0.206, 0.172, 0.154),
+             (1.3450, 0, -0.008, 0.188, 0.158, 0.150), (1.3960, 0, -0.006, 0.166, 0.156, 0.152)], 2.2)
+LOW, HIGH = 0.9720, 1.3880
+
+
+def opening(y):
+    """Meia abertura da casaca (x) à altura `y`: larga no peito, fechada no cinto."""
+    return br._hermite([0.966, 1.020, 1.090, 1.170, 1.250, 1.320, 1.396], [0.026, 0.036, 0.056, 0.078, 0.092, 0.096, 0.100], y)
+
+
+def lapel_width(y):
+    return br._hermite([0.966, 1.020, 1.090, 1.170, 1.250, 1.310, 1.396], [0.010, 0.018, 0.034, 0.048, 0.058, 0.062, 0.050], y)
+
+
+def angle_of(x, y):
+    """O ângulo, a contar da frente, do ponto da casaca com meia largura `x`."""
+    a = COAT.row(y)[2]
+    return 90.0 - math.degrees(math.acos(min(1.0, (x / a) ** (COAT.n / 2))))
 
 
 def torso(p):
-    solid(p, "dark", ID, BARREL, lift=-0.0100, nu=44, nv=14)
-    for k in range(1, STAVES):               # falta a aduela da frente, onde está a vigia
-        c = -76.0 + 360.0 / STAVES * k
-        top = 1.3840 - (0.0110 if k % 3 == 1 else 0.0)
-        shell(p, "shell", ID, BARREL, (c - 14.1, c + 14.1), (0.9700, top), 0.0, 0.012, 0.0042, 6, 13)
-    hoop(p, "metal", BARREL, 0.9760, 0.022, 0.0080, 0.010, 8, 20)
-    hoop(p, "metal", BARREL, 1.0560, 0.016, 0.0070, 0.008)
-    hoop(p, "metal", BARREL, 1.3260, 0.020, 0.0080, 0.010, 8, 5)
-    porthole(p)
-    baldric(p)
-    # A espicha (a torneira da pipa) e, do lado esquerdo dele, o batoque.
-    q, n = surf(BARREL, -0.076, 1.0140, 0.0)
-    n = Vector((n.x * 0.6, -0.10, n.z)).normalized()
-    rod(p, "metal", q - n * 0.006, q + n * 0.0420, 0.0095, 14)
-    mtube(p, "metal", frame(q + n * 0.0060, n), 0.0170, 0.0060, 20, bevel=0.0015)
-    tip = q + n * 0.0360
-    rod(p, "metal", tip, tip - Y * 0.0260, 0.0080, 14)
-    rod(p, "metal", tip, tip + Y * 0.0200, 0.0050, 12)
-    rod(p, "metal", tip + Vector((-0.0170, 0.0210, 0)), tip + Vector((0.0170, 0.0210, 0)), 0.0052, 12)
-    q, n = on_body(ID, BARREL, -166, 1.1800, 0.0020)
-    mtube(p, "metal", frame(q, n), 0.0250, 0.0100, 24, bevel=0.003)
-    dome(p, "dark", frame(q + n * 0.0050, n), 0.0180, 0.0110, 20)
-    # Um remendo cravado, à direita.
-    q, n = on_body(ID, BARREL, -22, 1.1300, 0.0010)
-    m = facing(q, n) @ Matrix.Rotation(math.radians(7), 4, "Z")
-    mbox(p, "metal", m, (0.044, 0.056, 0.0070), 0.0024, 1)
-    for u in (-0.0160, 0.0160):
-        for v in (-0.0220, 0.0220):
+    solid(p, "dark", ID, COAT, lift=-0.0260, nu=44, nv=14)
+    ribs(p)
+    inside = Vector((0, 1.180, 0))
+    for s in (-1, 1):
+        def front_(u, v, s=s):
+            y = lerp(LOW, HIGH, v)
+            return COAT.point(-90 + s * lerp(angle_of(opening(y), y), 92.0, u), y)
+
+        def rear(u, v, s=s):
+            return COAT.point(-90 + s * lerp(93.4, 178.7, u), lerp(LOW, HIGH, v))
+        skin(p, "shell", ID, front_, inside, 0.0090, 0.0034, 14, 18)
+        skin(p, "shell", ID, rear, inside, 0.0090, 0.0034, 10, 14)
+        # A lapela creme, debruada a ouro, com os botões e os alamares.
+        def lapel(u, v, s=s, lift=0.0):
+            y = lerp(LOW + 0.030, 1.3360, v)
+            q, n = surf(COAT, s * (opening(y) - 0.005 + lapel_width(y) * u), y)
+            return q + n * (0.0060 + 0.0060 * math.sin(math.pi * u) + lift)
+        skin(p, "trim", ID, lapel, inside, 0.0050, 0.0018, 7, 16)
+        hose(p, [lapel(1.0, k / 14) for k in range(15)], 0.0034, "metal", 7)
+        hose(p, [lapel(0.0, k / 14) for k in range(15)], 0.0030, "metal", 7)
+        for v in (0.22, 0.40, 0.58, 0.76, 0.93):
+            q = lapel(0.72, v)
+            n = (lapel(0.72, v, lift=0.01) - q).normalized()
+            mtube(p, "metal", frame(q, n), 0.0098, 0.0070, 18, bevel=0.002)
+            y = lerp(LOW + 0.030, 1.3360, v)
+            x = opening(y) - 0.005 + lapel_width(y)
+            pts = []
+            for dx, dy in ((0.000, 0.0), (0.016, 0.0060), (0.034, 0.0), (0.016, -0.0060), (0.000, 0.0)):
+                qq, nn = surf(COAT, s * min(x + dx, COAT.row(y)[2] * 0.97), y + dy)
+                pts.append(qq + nn * 0.0030)
+            hose(p, pts, 0.0027, "metal", 6, 0.012)
+    cravat(p)
+    collar(p)
+    belt(p)
+    peplum(p)
+    # Um remendo cravado, à direita dele, e o rebordo onde assenta a cúpula.
+    q, n = on_body(ID, COAT, -14, 1.1300, 0.0010)
+    m = facing(q, n) @ Matrix.Rotation(math.radians(8), 4, "Z")
+    mbox(p, "metal", m, (0.040, 0.050, 0.0070), 0.0024, 1)
+    for u in (-0.0140, 0.0140):
+        for v in (-0.0190, 0.0190):
             bolt(p, at(m, u, v, 0.0034), n, 0.0050, washer=False)
-    # O rebordo onde assenta a cúpula.
     mtube(p, "dark", T(0, 1.3960, -0.0060) @ Matrix.Diagonal((1, 1, 0.97, 1)), 0.1700, 0.020, 44, bevel=0.004)
-    ring_tube(p, "metal", [BARREL.point(d, 1.3880, 0.0060) for d in range(0, 360, 9)], 0.0070, 8)
+    ring_tube(p, "metal", [COAT.point(d, 1.3880, 0.0040) for d in range(0, 360, 9)], 0.0070, 8)
 
 
-def porthole(p):
-    """A vigia do peito: por trás do vidro, a rosa dos ventos acesa."""
-    q, n = surf(BARREL, 0.0440, 1.2260, 0.0)
+def ribs(p):
+    """O cavername: a quilha de madeira ao meio e as costelas de latão, como o esqueleto de um navio; por
+    cima, a bússola acesa."""
+    deep = -0.0110
+    for k in range(5):
+        y0 = 1.1960 - 0.0440 * k
+        for s in (-1, 1):
+            pts = []
+            for u in (0.0, 0.25, 0.5, 0.75, 1.0):
+                y = y0 + 0.0260 * u ** 1.4
+                x = lerp(0.004, opening(y) + 0.014, u)
+                q, n = surf(COAT, s * x, y)
+                pts.append(q + n * (deep + 0.0040 * math.sin(math.pi * u)))
+            hose(p, pts, 0.0082 - 0.0006 * k, "metal", 9, 0.014)
+    for y0, y1, start in ((1.2420, 1.2700, 0.0560), (1.2860, 1.3140, 0.0600), (1.3260, 1.3420, 0.0520)):       # as de cima abrem à volta da bússola
+        for s in (-1, 1):
+            pts = []
+            for u in (0.0, 0.33, 0.67, 1.0):
+                y = lerp(y0, y1, u ** 1.3)
+                q, n = surf(COAT, s * lerp(start, opening(y) + 0.014, u), y)
+                pts.append(q + n * deep)
+            hose(p, pts, 0.0080, "metal", 9, 0.014)
+    keel = []
+    for k in range(9):
+        y = lerp(0.9900, 1.2360, k / 8)
+        q, n = surf(COAT, 0.0, y)
+        keel.append(q + n * (deep + 0.0020))
+    stem(p, "rust", keel, 0.0100, 0.0125, 10)
+    for k in range(5):
+        q, n = surf(COAT, 0.0, 1.1960 - 0.0440 * k)
+        bolt(p, q + n * (deep + 0.0120), n, 0.0075, washer=False)
+    q, n = surf(COAT, 0.0, 1.2860)
+    q += n * -0.0060
     m = frame(q, n)
-    lathe(p, "metal", m, [(0.0420, -0.0100), (0.0560, -0.0100), (0.0580, 0.0060), (0.0520, 0.0130), (0.0440, 0.0110), (0.0420, 0.0040)], 36)
-    mtube(p, "rubber", sub(m, 0, 0.0010, 0), 0.0430, 0.004, 32)
-    z = facing(q + n * 0.0040, n)
+    lathe(p, "metal", m, [(0.0440, -0.0120), (0.0580, -0.0120), (0.0600, 0.0050), (0.0540, 0.0130), (0.0460, 0.0110), (0.0440, 0.0030)], 38)
+    mtube(p, "rubber", sub(m, 0, 0.0010, 0), 0.0450, 0.004, 32)
     for k in range(8):
         a = math.tau * k / 8 + 0.39
-        bolt(p, at(m, 0.0515 * math.cos(a), 0.0125, 0.0515 * math.sin(a)), n, 0.0058, washer=False)
-    long, short, waist_ = 0.0370, 0.0220, 0.0072
+        bolt(p, at(m, 0.0535 * math.cos(a), 0.0125, 0.0535 * math.sin(a)), n, 0.0060, washer=False)
     star = []
     for k in range(16):
         a = math.tau * k / 16
-        r = (long if k % 4 == 0 else short) if k % 2 == 0 else waist_
+        r = (0.0390 if k % 4 == 0 else 0.0230) if k % 2 == 0 else 0.0075
         star.append((r * math.sin(a), r * math.cos(a)))
-    bn.prism(p, "glow", z, star, 0.0030, 0.0)
-    ball(p, "metal", q + n * 0.0060, 0.0056, 12)
+    bn.prism(p, "glow", facing(q + n * 0.0040, n), star, 0.0030, 0.0)
+    ball(p, "metal", q + n * 0.0060, 0.0058, 12)
 
 
-def strap_point(t, off=0.0, lift=0.0):
-    """O talabarte: `t` do ombro esquerdo dele (0) à anca direita (1)."""
-    deg = lerp(-154, -30, t) + math.degrees(0.66 * off / 0.2)
-    return BARREL.point(deg, max(0.962, min(1.390, lerp(1.3860, 0.9900, t) + 0.75 * off)), lift)
+def cravat(p):
+    """O lenço branco por baixo da cúpula, em folhos."""
+    for k, (y0, y1, wide, lift) in enumerate(((1.3900, 1.3560, 0.084, 0.0020), (1.3860, 1.3360, 0.052, 0.0090))):
+        def fold(u, v, y0=y0, y1=y1, wide=wide, lift=lift, k=k):
+            x = (2 * u - 1) * wide * (1 - 0.22 * v)
+            y = lerp(y0, y1 - 0.0100 * math.cos(math.pi * (2 * u - 1) / 2), v)
+            q, n = surf(COAT, x, min(y, 1.3900))
+            return q + n * (lift + 0.0050 * v * math.cos(u * math.tau * (3.5 - k)))
+        skin(p, "label", ID, fold, (0, 0, -1), 0.0050, 0.0014, 22, 4)
 
 
-def baldric(p):
-    skin(p, "dark", ID, lambda u, v: strap_point(v, lerp(-0.0220, 0.0220, u), 0.0190), Vector((0, 1.18, 0)), 0.0060, 0.0018, 4, 26)
-    normal = lambda t: (strap_point(t, 0, 0.03) - strap_point(t, 0, 0.0)).normalized()
-    along = lambda t: (strap_point(t + 0.01) - strap_point(t - 0.01)).normalized()
-    for t in (0.16, 0.27, 0.38):             # as cargas de pólvora
-        m = frame(strap_point(t, 0, 0.0270), along(t).cross(normal(t)), normal(t))
-        mtube(p, "rust", m, 0.0105, 0.0440, 16, bevel=0.003)
-        mtube(p, "metal", sub(m, 0, 0.0220, 0), 0.0112, 0.0090, 16, bevel=0.002)
-        mtube(p, "metal", sub(m, 0, -0.0220, 0), 0.0112, 0.0060, 16, bevel=0.002)
-    m = frame(strap_point(0.70, 0, 0.0215), along(0.70), normal(0.70))        # a fivela
+def collar(p):
+    """A gola alta: vermelha por fora, creme por dentro, levantada atrás da cúpula e com os bicos à frente."""
+    def edge(d, v, out):
+        up = max(0.0, math.sin(math.radians(d)))
+        base = COAT.point(d, 1.3780)
+        away = Vector((base.x, 0, base.z + 0.006)).normalized()
+        top = 1.4080 + 0.1000 * up ** 1.3 + 0.010 * max(0.0, -math.sin(math.radians(d)))
+        return Vector((base.x, lerp(1.3640, top, v), base.z)) + away * (0.0060 + out + (0.0100 + 0.0300 * up) * v ** 1.3)
+    for a, b in ((-46.0, 89.2), (90.8, 226.0)):
+        skin(p, "shell", ID, lambda u, v, a=a, b=b: edge(lerp(a, b, u), v, 0.0070), Vector((0, 1.40, 0)), 0.0050, 0.0018, 20, 5)
+        skin(p, "trim", ID, lambda u, v, a=a, b=b: edge(lerp(a, b, u), v, 0.0016), Vector((0, 1.40, 0)), 0.0040, 0.0012, 20, 5)
+        hose(p, [edge(lerp(a, b, k / 18), 1.0, 0.0036) for k in range(19)], 0.0046, "metal", 8)
+        side = 0 if a < 0 else 1
+        hose(p, [edge(a if side == 0 else b, k / 4, 0.0036) for k in range(5)], 0.0042, "metal", 7)
+
+
+def belt(p):
+    """O cinto largo de fivela, com as cargas de pólvora de um lado e a pistola do outro."""
+    for a, b in ((-179.7, -0.3), (0.3, 179.7)):
+        shell(p, "dark", ID, COAT, (a, b), (0.9800, 1.0260), 0.0110, 0.0100, 0.0030, 26, 2)
+    q, n = surf(COAT, 0.0, 1.0030, 0.0140)
+    m = facing(q, n)
     for s in (-1, 1):
-        mbox(p, "metal", sub(m, s * 0.0280, 0, 0), (0.0080, 0.0520, 0.0080), 0.002, 1)
-        mbox(p, "metal", sub(m, 0, s * 0.0230, 0), (0.0600, 0.0080, 0.0080), 0.002, 1)
-    mbox(p, "metal", sub(m, 0, 0.0050, 0.0040), (0.0060, 0.0460, 0.0050), 0.001, 1)
+        mbox(p, "metal", sub(m, s * 0.0360, 0, 0), (0.0120, 0.0720, 0.0110), 0.003, 2)
+        mbox(p, "metal", sub(m, 0, s * 0.0300, 0), (0.0820, 0.0120, 0.0110), 0.003, 2)
+    mbox(p, "metal", sub(m, 0.0060, 0, 0.0040), (0.0560, 0.0070, 0.0070), 0.002, 1)
+    for d in (-150, -166, 178):
+        q, n = on_body(ID, COAT, d, 0.9900, 0.0270)
+        c = facing(q, n)
+        mtube(p, "rust", c, 0.0125, 0.0520, 16, bevel=0.003)
+        for y in (-0.0260, 0.0260):
+            mtube(p, "metal", sub(c, 0, y, 0), 0.0134, 0.0090, 16, bevel=0.002)
+        mbox(p, "dark", sub(c, 0, 0.0100, 0), (0.0290, 0.0100, 0.0280), 0.002, 1)
+    # A pistola, metida no cinto.
+    spot = lambda x, y, lift: (lambda qn: qn[0] + qn[1] * lift)(surf(COAT, x, y))
+    stem(p, "rust", [spot(0.0560, 1.0240, 0.0260), spot(0.0720, 1.0500, 0.0290), spot(0.0920, 1.0700, 0.0300), spot(0.1160, 1.0720, 0.0270)], 0.0115, 0.0150, 12)
+    ball(p, "metal", spot(0.1220, 1.0710, 0.0260), 0.0165, 14)
+    a, b = spot(0.0600, 1.0330, 0.0270), spot(0.0240, 0.9700, 0.0260)
+    rod(p, "metal", a, b, 0.0100, 16)
+    mtube(p, "metal", frame(b, b - a), 0.0130, 0.0090, 16, bevel=0.002)
+    c = facing(spot(0.0680, 1.0420, 0.0400), surf(COAT, 0.068, 1.042)[1]) @ Matrix.Rotation(math.radians(-32), 4, "Z")
+    mbox(p, "metal", c, (0.0160, 0.0360, 0.0080), 0.003, 1)
+    ball(p, "metal", at(c, 0.0060, 0.0170, 0.0060), 0.0070, 10)
+
+
+FLARE = Body([(0.8860, 0, 0.012, 0.166, 0.150, 0.150), (0.9300, 0, 0.013, 0.148, 0.134, 0.128), (0.9860, 0, 0.015, 0.128, 0.117, 0.103)], 2.2)
+
+
+def peplum(p):
+    """As abas curtas da casaca, abertas à frente e dos lados, debruadas a ouro."""
+    for s in (-1, 1):
+        for a, b, low, tip in ((46, 96, 0.9060, 0.022), (100, 177, 0.8960, 0.010)):
+            hem = lambda d, a=a, b=b, low=low, tip=tip: low - tip * (1 - (d - a) / (b - a)) ** 2
+            f = lambda u, v, s=s, a=a, b=b, hem=hem: FLARE.point(-90 + s * lerp(a, b, u), lerp(hem(lerp(a, b, u)), 0.9840, v), 0.0040)
+            skin(p, "shell", ID, f, Vector((0, 0.940, 0)), 0.0060, 0.0020, 10, 5)
+            hose(p, [f(0.0, 1.0 - k / 4) for k in range(4)] + [f(k / 10, 0.0) for k in range(11)] + [f(1.0, k / 4) for k in range(1, 5)], 0.0034, "metal", 6)
 
 
 # ======================================================================================
@@ -268,7 +363,7 @@ def back(p):
         mtube(p, "metal", frame(YARD + X * (s * 0.2160), X), 0.0185, 0.016, 20, bevel=0.003)
         ball(p, "metal", YARD + X * (s * 0.2300), 0.0135, 14)
         # Os braços da verga, presos à pipa.
-        q, n = on_body(ID, BARREL, 90 - s * 34, 1.3260, 0.0040)
+        q, n = on_body(ID, COAT, 90 - s * 34, 1.3260, 0.0040)
         rod(p, "dark", q - n * 0.010, YARD + Vector((s * 0.105, 0, -0.006)), 0.0100, 14)
         mring(p, "metal", frame(YARD + X * (s * 0.105), X), 0.0180, 0.0042, 20, 7)
     edges = (-1.0, -0.62, -0.20, 0.24, 0.63, 1.0)
@@ -470,12 +565,11 @@ def voicepipe(p):
 def shoulder(p, side):
     M = ID if side > 0 else S
     c = M @ SHOULDER
-    # O garlindéu: o braço de ferro que sai da pipa, com o munhão de latão.
-    mbox(p, "dark", M @ T(0.2060, SHOULDER.y, SHOULDER.z), (0.042, 0.108, 0.066), 0.010, 3)
+    # A cava da manga, com o aro de latão, e o munhão do ombro.
+    mtube(p, "dark", frame(M @ Vector((0.2030, SHOULDER.y, SHOULDER.z)), X), 0.0520, 0.030, 30, bevel=0.005)
+    mring(p, "metal", frame(M @ Vector((0.2060, SHOULDER.y, SHOULDER.z)), X), 0.0540, 0.0050, 32, 7)
     rod(p, "dark", M @ Vector((0.200, SHOULDER.y, SHOULDER.z)), c, 0.0290, 22)
     mtube(p, "metal", frame(M @ Vector((0.2340, SHOULDER.y, SHOULDER.z)), X), 0.0390, 0.014, 26, bevel=0.003)
-    for y in (-0.036, 0.036):
-        bolt(p, M @ Vector((0.2060, SHOULDER.y + y, SHOULDER.z - 0.0340)), (0, 0, -1), 0.0070, washer=False)
     m = M @ T(SHOULDER.x + 0.0020, SHOULDER.y + 0.0480, SHOULDER.z) @ Matrix.Rotation(math.radians(-13), 4, "Z")
     lathe(p, "trim", m, [(0.0, -0.0060), (0.0800, -0.0160), (0.0960, -0.0260), (0.0990, -0.0200), (0.0920, 0.0020), (0.0840, 0.0100), (0.0, 0.0140)], 38)
     lathe(p, "shell", m, [(0.0840, 0.0100), (0.0800, 0.0260), (0.0620, 0.0430), (0.0340, 0.0530), (0.0, 0.0560)], 38)
