@@ -12,6 +12,7 @@
   - As falas viram balões curtos em PT-PT, com o mesmo sentido.
   - Não se inventa enredo.
 - **Combates em sequência de BD:** onde estão todos, o movimento, o impacto e a consequência.
+- **A partir do SALVO (ronda 2):** encurtar as batalhas. Apontar para uma ou duas páginas de ação, com os momentos decisivos e sem repetir planos. Manter as falas do guião e separar a derrota da história principal.
 - **Derrotas:** finais alternativos ilustrados, como páginas extra no mapa. A história segue pela vitória.
 - **Missões da cidade:** também passam a BD, e ler o episódio desbloqueia a relíquia (a caderneta e a Platina passam a contar a leitura).
 - **Quantidade:** muitos quadros, quantos o guião e as falas pedirem.
