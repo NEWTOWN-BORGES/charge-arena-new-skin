@@ -1,4 +1,6 @@
-# GANCHO novo: o corsário no corpo do BIT novo
+# GANCHO alto: o corsário no corpo do BIT novo
+
+Uma proposta que ficou de lado: o GANCHO novo é outro (`docs/modelos/gancho_novo`).
 
 O GANCHO de sempre, com todas as peças, posto no corpo do BIT novo: as ancas à mesma altura
 (1,12 m), as pernas compridas e esguias e os braços compridos. Não tem cabeça, como o GANCHO de
@@ -10,22 +12,22 @@ Por agora só existe no Blender: o GANCHO do jogo não muda.
 
 | Ficheiro | O que é |
 |---|---|
-| `trio.jpg` | O GANCHO de sempre, o GANCHO novo e o BIT novo lado a lado. |
+| `trio.jpg` | O GANCHO de sempre, o GANCHO alto e o BIT novo lado a lado. |
 | `estudio-*.jpg` | Renders de estúdio (Cycles): frente, lado e costas. |
 | `ancora.jpg` | O braço direito em canhão e com a âncora formada (a ultimate). |
 | `perto.jpg` | Grandes planos: o olho, a pipa, a capa, o ombro, a cintura, a coxa, o joelho e a bota. |
-| `gancho_novo.blend` | O modelo para abrir no Blender. |
+| `gancho_alto.blend` | O modelo para abrir no Blender. |
 
 ## Como se refaz
 
-Tudo sai do script `tools/blender/gancho_novo.py` (Python com o módulo `bpy`):
+Tudo sai do script `tools/blender/gancho_alto.py` (Python com o módulo `bpy`):
 
 ```
-python3 tools/blender/gancho_novo.py estudio <pasta>    # frente, lado e costas
-python3 tools/blender/gancho_novo.py ancora <pasta>     # o braço em canhão e em âncora
-python3 tools/blender/gancho_novo.py perto <pasta>      # os grandes planos
-python3 tools/blender/gancho_novo.py trio <pasta>       # GANCHO de sempre, GANCHO novo e BIT novo
-python3 tools/blender/gancho_novo.py blend <ficheiro>   # o .blend
+python3 tools/blender/gancho_alto.py estudio <pasta>    # frente, lado e costas
+python3 tools/blender/gancho_alto.py ancora <pasta>     # o braço em canhão e em âncora
+python3 tools/blender/gancho_alto.py perto <pasta>      # os grandes planos
+python3 tools/blender/gancho_alto.py trio <pasta>       # GANCHO de sempre, GANCHO novo e BIT novo
+python3 tools/blender/gancho_alto.py blend <ficheiro>   # o .blend
 ```
 
 ## Como está feito

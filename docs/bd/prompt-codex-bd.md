@@ -47,7 +47,7 @@ Copia o texto abaixo para o Codex. Esta versão substitui a anterior: as fichas 
    - o NARRADOR (-1) só tem caixas de texto; `SCENE` (-3), `VERSUS` (-5) e `PAGE` (-6) não são personagens.
 4. **A ficha ganha a qualquer outra imagem do repositório:** os cartões do hangar, os renders 3D e `docs/modelos/`.
    - O BIT da BD é o da ficha 01 (o esguio).
-   - O GANCHO da BD é o da ficha 09, o de sempre. O GANCHO novo de `docs/modelos/gancho_novo` não entra na BD.
+   - O GANCHO da BD é o da ficha 09, o de sempre. O GANCHO novo de `docs/modelos/gancho_alto` não entra na BD.
    - Nunca uses essas imagens nos quadros, nem desenhes por cima delas, nem partas de 3D.
 5. **Os pontos em aberto** da lista de revisão do índice (`docs/bd/fichas/README.md#pontos-para-revisão`) resolvem-se comigo quando a cena chegar, sem mudares as fichas. Por exemplo:
    - a arma do MAGNUS na ronda 9 («Bazuca pronta.»);
