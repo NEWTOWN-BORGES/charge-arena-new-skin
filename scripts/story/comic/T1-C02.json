@@ -729,6 +729,144 @@
           "telefone": false
         }
       ]
+    },
+    {
+      "id": "T1-C02-P06-Q01",
+      "capitulo": "UMA CHAMADA",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "médio",
+      "acao": "BIT escuta a resposta e sorri.",
+      "emocao": "alívio",
+      "desenho": "res://art/story/comic/T1-C02/T1-C02-P06-Q01.webp",
+      "altura": 724,
+      "imagem": [
+        -34,
+        0,
+        1092,
+        564
+      ],
+      "recorte": [
+        0,
+        0,
+        1024,
+        564
+      ],
+      "baloes": [
+        {
+          "quem": "BATIDA",
+          "texto": "Então fazes figura de parvo com as propinas pagas.",
+          "original": "Então fazes figura de parvo com as propinas pagas. Amanhã, às nove, no Circuito Aurora. Eu treino contigo.",
+          "chave": "BD_T1_C02_80A",
+          "posicao": [
+            38,
+            584,
+            948,
+            120
+          ],
+          "cauda": [
+            800,
+            516
+          ],
+          "tipo": "fala",
+          "telefone": true
+        }
+      ]
+    },
+    {
+      "id": "T1-C02-P06-Q02",
+      "capitulo": "UMA CHAMADA",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "geral",
+      "acao": "De costas para a porta, ouve o convite para Aurora.",
+      "emocao": "atenção",
+      "desenho": "res://art/story/comic/T1-C02/T1-C02-P06-Q02.webp",
+      "altura": 668,
+      "imagem": [
+        -41,
+        160,
+        1107,
+        508
+      ],
+      "recorte": [
+        0,
+        160,
+        1024,
+        508
+      ],
+      "baloes": [
+        {
+          "quem": "BATIDA",
+          "texto": "Amanhã, às nove, no Circuito Aurora. Eu treino contigo.",
+          "original": "Então fazes figura de parvo com as propinas pagas. Amanhã, às nove, no Circuito Aurora. Eu treino contigo.",
+          "chave": "BD_T1_C02_80B",
+          "posicao": [
+            38,
+            20,
+            948,
+            120
+          ],
+          "cauda": [
+            670,
+            208
+          ],
+          "tipo": "fala",
+          "telefone": true
+        }
+      ]
+    },
+    {
+      "id": "T1-C02-P06-Q03",
+      "capitulo": "UMA CHAMADA",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "grande plano",
+      "acao": "BIT fecha os olhos e aceita.",
+      "emocao": "serenidade",
+      "desenho": "res://art/story/comic/T1-C02/T1-C02-P06-Q03.webp",
+      "altura": 738,
+      "imagem": [
+        -114,
+        0,
+        1252,
+        620
+      ],
+      "recorte": [
+        0,
+        0,
+        1024,
+        620
+      ],
+      "baloes": [
+        {
+          "quem": "BIT",
+          "texto": "…Está bem. Às nove.",
+          "original": "…Está bem. Às nove.",
+          "chave": "…Está bem. Às nove.",
+          "posicao": [
+            234,
+            640,
+            556,
+            78
+          ],
+          "cauda": [
+            430,
+            572
+          ],
+          "tipo": "fala",
+          "telefone": false
+        }
+      ]
     }
   ],
   "saida": null
