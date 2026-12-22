@@ -35,7 +35,17 @@ def scene(mod, rig=True):
     arm = bn.make_rig(mod.bones()) if rig else None
     if arm is not None:
         arm.name = arm.data.name = mod.NAME + "_esqueleto"
-    return bn.make_objects(model, mats, arm), arm, mats
+    objs = bn.make_objects(model, mats, arm)
+    reveal(mod, objs, 0.0)
+    return objs, arm, mats
+
+
+def reveal(mod, objs, t):
+    """Esconde as peças que no instante `t` da transformação ainda estão dentro do braço (`SHOW` do modelo)."""
+    for ob in objs:
+        for name, start in getattr(mod, "SHOW", {}).items():
+            if ob.name.startswith(name):
+                ob.hide_render = t < start
 
 
 def folder(path):
@@ -61,9 +71,10 @@ def braco(mod, outdir, times=()):
     F = bn.limb(mod.ELBOW, mod.WRIST, 1)
     bn.show(objs, lambda n: n.endswith(".R") and n.startswith(mod.ARM_PIECES) and not n.startswith("dedos"))
     ln = (mod.ELBOW - mod.WRIST).length
-    bn.aim(cam, at(F, 0, -ln * 0.85, 0), F.to_3x3() @ Vector((0.62, 0.10, -0.78)), dist=ln * 9.6, up=F.to_3x3() @ Vector((0, 1, 0)))
+    bn.aim(cam, at(F, 0, -ln * getattr(mod, "ARM_LOOK", 0.85), 0), F.to_3x3() @ Vector((0.62, 0.10, -0.78)), dist=ln * 9.6, up=F.to_3x3() @ Vector((0, 1, 0)))
     for t in [float(x) for x in times] or [0.0, 0.16, 0.30, 0.44, 0.58, 0.72, 0.86, 1.0]:
         br.apply_motion(objs, mod.arm_motion(t), ".R")
+        reveal(mod, objs, t)
         bn.shot(out / f"braco-{int(round(t * 100)):03d}.png")
 
 
@@ -99,6 +110,7 @@ def escala(mod, outdir):
         objs = bn.make_objects(model, mats)
         if other is bn:
             bn.set_state(objs)
+        reveal(other, objs, 0.0)
         for ob in objs:
             ob.location += Vector((x, 0, 0))
     cam = br.stage(1900, 900)

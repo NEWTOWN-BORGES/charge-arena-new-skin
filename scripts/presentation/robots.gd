@@ -716,16 +716,13 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 		# Um corrompido pode trocar uma peça do braço por outra no mesmo sítio ("rig_parts" no
 		# parts_add do roster: o GANCHO NEGRO tem uma ponta de espada em vez do arpéu da boca).
 		var piece_part: String = String(plan.parts.get("rig_parts", {}).get(String(e.part), String(e.part)))
-		if piece_part != "":      # sem peça: só um nó, que leva outros atrás de si (a âncora do GANCHO novo)
-			for mesh in _mount(view, node, plan.key + ":" + piece_part, [[piece_part, Transform3D.IDENTITY]], paint):
-				mesh.position -= pivot
+		for mesh in _mount(view, node, plan.key + ":" + piece_part, [[piece_part, Transform3D.IDENTITY]], paint):
+			mesh.position -= pivot
 		node.set_meta("rig_rest", node.position)
 		node.set_meta("rig_keys", e.keys)
 		node.set_meta("rig_track", String(e.get("track", "deploy")))
 		if e.has("show"):
 			node.set_meta("rig_show", e.show)
-		if e.has("grow"):
-			node.set_meta("rig_grow", e.grow)      # a âncora do GANCHO novo cresce ao sair do cano
 		holders[node.name] = node
 		pivots[node.name] = pivot
 		order.append(node)
@@ -758,10 +755,8 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 		body.set_meta("rig_axis_local", _vector(rig.get("barrel_dir", []), Vector3(0, 0, -1)))
 		body.set_meta("rig_crown", float(rig.get("crown", 0.35)))
 	if tracks.has("anchor") and rest_track != "anchor":
-		# O GANCHO novo tem as duas pistas: a mão que se faz bacamarte e a âncora, que é o que voa.
+		# O GANCHO novo já tem a âncora na mão ("deploy"); esta pista é a folga que lhe dá antes de a lançar.
 		body.set_meta("anchor", 0.0)
-	if rig.has("flyer"):
-		body.set_meta("rig_flyer", String(rig.flyer))
 	pose_rig(body, float(rig.get("rest", 1.0)))
 
 ## SALVO's missile pod (the rig's "volley" track): the lid swings open and the rack rises for a
@@ -795,11 +790,7 @@ static func pose_rig(body: Node3D, t: float, nodes = null) -> void:
 		var track := String(n.get_meta("rig_track", "deploy"))
 		var at: float = t if track == "deploy" else float(body.get_meta(track, 0.0))
 		var oq: Array = sample_rig(n.get_meta("rig_keys"), at)
-		var turn := Basis(oq[1])
-		if n.has_meta("rig_grow"):
-			var grow: Array = n.get_meta("rig_grow")
-			turn = turn.scaled(Vector3.ONE * lerpf(1.0, float(grow[2]), smoothstep(float(grow[0]), float(grow[1]), at)))
-		n.transform = Transform3D(turn, (n.get_meta("rig_rest") as Vector3) + oq[0])
+		n.transform = Transform3D(Basis(oq[1]), (n.get_meta("rig_rest") as Vector3) + oq[0])
 		if n.has_meta("rig_show"):
 			var show: Array = n.get_meta("rig_show")
 			n.visible = at >= float(show[0]) and at < float(show[1])

@@ -28,7 +28,7 @@ const CASES := [
 		"loose": ["RDoor0", "RDoor1", "RWrist", "RVial", "RHalf0", "RHalf1"],
 		"paths": ["RHalf0/RFingersA0/RFingersA1/RFingersA2", "RHalf1/RFingersB0/RFingersB1/RFingersB2", "RHalf0/RThumb"]},
 	{"skin": 9, "mark": "gancho_novo", "prefix": "ganchon_", "old": "", "face": "single", "tall": [1.35, 1.6],
-		"loose": ["RTube", "RCock", "RPalm"],
+		"loose": ["RCuff0", "RCuff3", "RPalm"],
 		"paths": ["RPalm/RFingers0/RFingers1/RFingers2", "RPalm/RThumb"]},
 ]
 
@@ -271,41 +271,45 @@ func spread(body: Node3D, node: Node3D) -> AABB:
 			first = false
 	return out
 
-## O canhão da manga do GANCHO: em mão está dobrado para trás, à volta do pulso; a meio vira-se chapa a chapa e
-## faz a boca do bacamarte.
+## A mão do GANCHO faz-se âncora: a mão recolhe, o canhão da manga abre-se em seis chapas, a âncora sai fechada e
+## abre-se, de braços a prumo; pronta, é uma malha só, com um terço da altura dele.
 func cuff() -> void:
 	var body: Node3D = gancho(true)
-	var plates: Array = range(6).map(func(k): return body.get_node("Gun/RCuff%d" % k))
-	var bell: Node3D = body.get_node("Gun/RBell")
-	var ring := func() -> float: return body.get_node("Gun").position.z
+	var gun: Node3D = body.get_node("Gun")
+	var whole: Node3D = gun.get_node("RWhole")
+	var plates: Array = range(6).map(func(k): return body.get_node("Arm/RForearm/RCuff%d" % k))
+	var loose: Array = ["RCrown", "RShank", "RStockA", "RStockB", "RArmA", "RArmB"].map(func(n): return gun.get_node(n))
+	var wide := func() -> float:
+		return plates.map(func(p): return spread(body, p).get_center().distance_to(Vector3(gun.position.x, gun.position.y, spread(body, p).get_center().z))).min()
+	pose(body, 0.0, 0.0)
+	check(not whole.visible and loose.all(func(n): return not n.visible), "em mão, a âncora está guardada na manga")
+	pose(body, 0.02, 0.0)
+	var shut: float = wide.call()
+	pose(body, 0.44, 0.0)
+	check(not gun.get_node("RCrown").visible and gun.get_node("RArmA").visible, "a meio, a coroa ainda não chegou à boca da manga")
+	pose(body, 0.6, 0.0)
+	check(plates.all(func(p): return p.visible) and wide.call() > shut + 0.02, "as seis chapas abrem-se para a deixar passar")
+	check(loose.all(func(n): return n.visible) and spread(body, gun).size.y < 0.3, "e ela sai fechada, com os braços ainda deitados")
 	pose(body, 1.0, 0.0)
-	check(bell.visible and plates.all(func(p): return not p.visible), "pronto, a boca do bacamarte é uma malha só")
-	check(spread(body, bell).get_center().z < ring.call() - 0.03, "e abre para a frente do cano")
-	pose(body, 0.55, 0.0)
-	check(not bell.visible and plates.all(func(p): return p.visible), "a meio, as seis chapas mexem-se uma a uma")
-	check(plates.all(func(p): return spread(body, p).get_center().z > ring.call()), "e ainda estão dobradas para trás")
-	pose(body, 0.97, 0.0)
-	check(plates.all(func(p): return spread(body, p).get_center().z < ring.call()), "no fim estão todas viradas")
+	check(whole.visible and loose.all(func(n): return not n.visible) and plates.all(func(p): return not p.visible), "pronta, é uma malha só e a manga voltou a dobrar-se")
+	var open: AABB = spread(body, whole)
+	check(open.size.y > 0.42 and open.size.y < 0.56, "tem um terço da altura dele (%.2f m)" % open.size.y)
+	check(open.size.x > 0.25 and open.size.x < open.size.y, "com os braços a prumo e o cepo atravessado (%.2f m)" % open.size.x)
+	check(open.position.y > 0.5, "e a ponta de baixo fica pela anca, longe do chão (%.2f m)" % open.position.y)
+	check(absf(open.position.z - (gun.position + gun.get_node("Flash").position).z) < 0.03, "dispara pela ponta da coroa")
 	body.get_parent().free()
 
-## A ultimate do GANCHO: a âncora sai do bacamarte maior do que o tronco dele, voa sozinha (o bacamarte fica no
-## braço), cresce pelo caminho e volta.
+## A ultimate do GANCHO: a âncora voa inteira, do mesmo tamanho, e volta; antes, o molinete e a roda do leme rodam.
 func anchor() -> void:
 	var old: Node3D = gancho(false)
-	check(AnchorShot.supports(old) and not old.has_meta("rig_flyer"), "o GANCHO de sempre continua a lançar o cano inteiro")
+	check(AnchorShot.supports(old), "o GANCHO de sempre continua a lançar a âncora")
 	old.get_parent().free()
 	var body: Node3D = gancho(true)
-	check(AnchorShot.supports(body) and String(body.get_meta("rig_flyer")) == "Gun/RAnchor", "o GANCHO novo lança só a âncora")
-	var node: Node3D = body.get_node("Gun/RAnchor")
+	check(AnchorShot.supports(body), "o novo também")
+	pose(body, 1.0, 0.0)
 	var gun: Node3D = body.get_node("Gun")
-	pose(body, 1.0, 0.0)
-	var shut: AABB = spread(body, node)
-	check(not node.get_node("RCrown").visible and not node.get_node("RShank").visible and node.get_node("RArmA").visible, "recolhida, só se veem os braços, ao longo da manga")
-	pose(body, 1.0, 1.0)
-	var open: AABB = spread(body, node)
-	check(open.size.x > 0.9 and open.size.x > shut.size.x * 3.0, "aberta, tem quase um metro de largura (%.2f m)" % open.size.x)
-	check(open.position.z < body.get_node("Gun/Flash").position.z + gun.position.z - 0.3, "à frente da boca do bacamarte")
-	pose(body, 1.0, 0.0)
+	var size: Vector3 = spread(body, gun).size
+	var helm: Node3D = body.get_node("RHelm")
 	var world := Node3D.new()
 	root.add_child(world)
 	var shot = AnchorShot.new()
@@ -319,19 +323,21 @@ func anchor() -> void:
 		for i in int(round(seconds * 60.0)):
 			Robots.pose_rig(body, 1.0)
 			shot._process(1.0 / 60.0)
-	step.call(0.5)
-	check(shot.phase == "out" and not node.visible and gun.visible and is_instance_valid(shot._flyer), "a voar: a âncora vai sozinha e o bacamarte fica no braço")
+	step.call(0.15)
+	check(shot.phase == "form" and gun.visible and absf(helm.rotation.z) > 0.2, "a roda do leme dá folga à amarra")
+	step.call(0.35)
+	check(shot.phase == "out" and not gun.visible and is_instance_valid(shot._flyer), "a voar: a âncora sai do braço")
 	step.call(0.3)
-	check(shot.phase == "hold" and hits[0] == 1 and shot._tip().distance_to(goal) < 0.02, "crava-se com o esporão no alvo")
-	check(spread(world, shot._flyer).size.x > 2.3, "e no alvo tem mais de dois metros (%.2f m)" % spread(world, shot._flyer).size.x)
+	check(shot.phase == "hold" and hits[0] == 1 and shot._tip().distance_to(goal) < 0.02, "crava-se com a ponta no alvo")
+	check(absf(spread(world, shot._flyer).size.y - size.y) < 0.08, "do mesmo tamanho (%.2f m)" % spread(world, shot._flyer).size.y)
 	step.call(0.6)
-	check(shot.phase == "unform" and hits[1] == 1 and node.visible, "volta ao braço")
+	check(shot.phase == "unform" and hits[1] == 1 and gun.visible, "e volta ao braço")
 	for i in 60:
 		if not is_instance_valid(shot) or shot.is_queued_for_deletion():
 			break
 		Robots.pose_rig(body, 1.0)
 		shot._process(1.0 / 60.0)
-	check(float(body.get_meta("anchor")) == 0.0 and not bool(body.get_meta("anchor_busy")), "e recolhe-se para dentro do cano")
+	check(float(body.get_meta("anchor")) == 0.0 and not bool(body.get_meta("anchor_busy")), "pronta para outra vez")
 	world.free()
 	body.get_parent().free()
 

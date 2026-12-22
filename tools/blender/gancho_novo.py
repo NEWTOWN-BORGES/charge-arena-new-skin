@@ -1,7 +1,6 @@
 """GANCHO novo: o pirata das rotas, com o esqueleto construído pelas regras do BIT novo.
 
     python3 tools/blender/gancho_novo.py estudio <pasta> [vistas]     (e os outros comandos de robo_novo_cena.py)
-    python3 tools/blender/gancho_novo.py ancora <pasta> [t...]        # a ultimate: a âncora a sair do bacamarte
 
 O GANCHO é um rapaz desajeitado que sonha ser capitão de um barco. Já tem quase tudo: a casaca de capitão
 (emprestada, grande demais, remendada, com um botão de cada nação e uma dragona a cair), as botas grandes, a
@@ -12,10 +11,12 @@ a torneira por umbigo, e a camisola às riscas não chega para a tapar. A cabeç
 pescoço: o gorro de lona com o bico, um só olho na vigia de latão, a luneta ao lado e o tubo acústico por boca.
 As ancas são só dele: dois cadernais de madeira com a roldana, a manilha e o cabo que vem do cabrestante.
 
-O bacamarte: o punho fecha-se e recolhe, dois troços de cano de latão deslizam por cima dele e engolem-no, e o
-canhão da manga, que vai na boca do cano, vira-se do avesso, chapa a chapa: o forro dourado fica por fora e faz
-a boca larga do bacamarte; os ganchos que lhe serviam de enfeite ficam a sair dela, como um arpéu. As duas
-bandas pretas ao longo do braço são os braços da âncora: na ultimate, a haste sai pela boca e eles abrem-se.
+A arma é a âncora de guerra do GANCHO de sempre (gancho_pirate.py), em pequeno: aberta tem um terço da altura
+dele. O punho fecha-se e recolhe para dentro da manga; o canhão da manga abre-se em seis chapas, como uma flor, e
+a âncora sai fechada de lá de dentro, de coroa para a frente; dá um quarto de volta, os braços (as duas bandas
+pretas ao longo da manga) abrem-se dela, a culatra parte-se em duas metades que fazem o cepo, a haste estica-se
+e as patas viram-se; por fim, o canhão da manga volta a dobrar-se. Dispara pela ponta da coroa; na ultimate, é
+ela que voa.
 
 Coordenadas do Godot, como no kit: Y para cima, frente em -Z, direita do robô em +X.
 """
@@ -31,6 +32,7 @@ from mathutils import Matrix, Vector  # noqa: E402
 
 import bit_novo as bn  # noqa: E402
 import broto_novo as br  # noqa: E402
+import gancho_pirate as old  # noqa: E402  (a âncora do GANCHO de sempre)
 import robo_novo_cena as cena  # noqa: E402
 from bigorna_novo import Through, mtube  # noqa: E402
 from bit_novo import S, T, ball, bolt, dome, hose, limb, mirror  # noqa: E402
@@ -635,15 +637,14 @@ def elbow(p, F):
         rod(p, "metal", at(f, 0.0170, 0.0130, 0), at(f, -0.0170, 0.0130, 0), 0.0034, 8)
 
 
-# ---- a manga, o canhão da manga e o bacamarte ----
+# ---- a manga e o canhão da manga ----
 # No referencial do antebraço (u para fora, v para o cotovelo, w para trás; com a arma em frente, w fica para
-# baixo). `arm_motion(t)` leva da mão (0) ao bacamarte (1).
+# baixo). `arm_motion(t)` leva da mão (0) à âncora (1).
 LN = (ELBOW - WRIST).length
 PORT_V = -0.1980                # a boca da manga
 COLLAR_R, COLLAR_V = 0.0830, -0.2080
-TUBE_OUT, GUN_OUT = 0.0780, 0.1540
-PULL = 0.0660                   # quanto o punho recolhe
-FLIP = 146.0                    # quanto roda cada chapa do canhão da manga
+PULL = 0.1750                   # quanto o punho recolhe para dentro da manga
+FLARE = 66.0                    # quanto se abre cada chapa do canhão da manga para a âncora passar
 CUFF_LONG = 0.1000
 CUFF = (-140, -90, -40, 40, 90, 140)     # o meio de cada chapa; os intervalos dos lados são para os braços da âncora
 CLAWS = (-90, 40, 140)
@@ -670,7 +671,7 @@ def cuff_plate(p, F, a, buttons=False, claw=False):
         for t in (0.24, 0.50, 0.76):
             q = (F @ Vector((*spot(0.5, t, 0.0010), 1))).to_3d()
             mtube(p, "metal", frame(q, out), 0.0092, 0.0060, 18, bevel=0.0018)
-    if claw:        # o gancho, bordado a ouro na manga; do avesso, é a garra do arpéu
+    if claw:        # o gancho, bordado a ouro na manga
         pts = [polar(F, a, cuff_r(t) + lift, COLLAR_V + 0.0030 + CUFF_LONG * t) for t, lift in ((0.16, 0.0060), (0.45, 0.0100), (0.80, 0.0110), (1.10, 0.0100), (1.34, 0.0020), (1.40, -0.0160), (1.26, -0.0300))]
         stem(p, "metal", pts, 0.0088, 0.0018, 10, 0.010)
         mring(p, "metal", frame(pts[0], out), 0.0110, 0.0036, 18, 7)
@@ -686,7 +687,7 @@ def forearm(model, side, sfx):
         shell(p, "shell", F, FORE, (a, b), (PORT_V + 0.0040, -0.0360), 0.0, 0.0050, 0.0022, 20, 9)
     ring_tube(p, "metal", [along(F, FORE, d, -0.0380, 0.0002) for d in range(0, 360, 14)], 0.0050, 7)
     lathe(p, "metal", sub(F, 0, PORT_V, 0), [(0.0695, 0.0060), (0.0772, 0.0060), (0.0780, -0.0010), (0.0760, -0.0040), (0.0695, -0.0040)], 36)
-    flintlock(p, F)
+    cleat(p, F)
     if side < 0:            # a manga esquerda: o mesmo canhão, sempre dobrado
         mtube(p, "metal", sub(F, 0, COLLAR_V, 0), COLLAR_R, 0.012, 36, bevel=0.003)
         for a in CUFF:
@@ -694,125 +695,114 @@ def forearm(model, side, sfx):
         for s in (-1, 1):
             mbox(p, "trim", sub(F, s * 0.0880, COLLAR_V + 0.046, 0), (0.0060, 0.084, 0.052), 0.0024, 1)
         return
-    # O molinete da amarra, por baixo do cotovelo.
-    c = at(F, 0, -0.0620, 0.0820)
-    ax = frame(c, R @ X)
-    mtube(p, "dark", ax, 0.0150, 0.052, 20)
+    # A argola onde o canhão da manga dobra, aberta ao meio, com os fechos dos braços da âncora; e o berço do molinete.
+    lathe(p, "metal", sub(F, 0, COLLAR_V, 0), [(0.0700, 0.0070), (0.0790, 0.0070), (COLLAR_R, 0.0040), (COLLAR_R + 0.0015, 0.0), (COLLAR_R, -0.0050), (0.0760, -0.0070),
+                                               (0.0700, -0.0070), (0.0700, 0.0070)], 40)
     for s in (-1, 1):
-        mtube(p, "metal", frame(c + R @ X * (s * 0.0240), R @ X), 0.0240, 0.0060, 24, bevel=0.0016)
-    for k in range(5):
-        mring(p, "rubber", frame(c + R @ X * (-0.0160 + 0.0080 * k), R @ X), 0.0165, 0.0038, 18, 6)
+        mbox(p, "metal", sub(F, s * 0.0885, COLLAR_V, 0), (0.0150, 0.0130, 0.0300), 0.0030, 1)
+        mbox(p, "metal", sub(F, s * 0.0270, -0.0620, 0.0740), (0.0060, 0.0260, 0.0260), 0.0030, 1)
 
 
-def flintlock(p, F):
-    """A fecharia de pederneira, em cima da manga: a chapa, a caçoleta e o fuzil."""
+def cleat(p, F):
+    """O cunho de amarração em cima da manga, com três voltas de cabo."""
     R = F.to_3x3()
-    m = sub(F, 0, -0.1080, -0.0745)
-    mbox(p, "metal", m, (0.0240, 0.0860, 0.0100), 0.0040, 2)
-    mbox(p, "metal", sub(m, 0, -0.0280, -0.0060), (0.0180, 0.0180, 0.0080), 0.002, 1)
-    mbox(p, "dark", sub(m, 0, -0.0170, -0.0140, rot=(-16, 0, 0)), (0.0150, 0.0060, 0.0240), 0.0014, 1)
+    m = sub(F, 0, -0.1140, -0.0745)
+    mbox(p, "metal", m, (0.0240, 0.0820, 0.0070), 0.0030, 2)
+    for s in (-1, 1):
+        mbox(p, "metal", sub(m, 0, s * 0.0120, -0.0090), (0.0090, 0.0100, 0.0150), 0.0024, 1)
+        stem(p, "metal", [at(m, 0, 0, -0.0170), at(m, 0, s * 0.0220, -0.0175), at(m, 0, s * 0.0400, -0.0200)], 0.0066, 0.0040, 10)
+    for k in range(3):
+        mring(p, "label", frame(at(m, 0, 0.0070 * (k - 1), -0.0112), R @ Y), 0.0105, 0.0034, 18, 7)
+    hose(p, [at(m, 0.0100, 0.0060, -0.0100), at(m, 0.0170, 0.0240, -0.0040), at(m, 0.0150, 0.0400, -0.0030), at(m, 0.0060, 0.0450, -0.0030)], 0.0034, "label", 8)
 
 
-def cock(p, F):
-    """O cão, com a pederneira nos dentes, a apontar para a caçoleta."""
-    q = at(F, 0, -0.0820, -0.0800)
-    m = frame(q, F.to_3x3() @ X)
-    mtube(p, "metal", m, 0.0100, 0.0200, 18, bevel=0.002)
-    stem(p, "metal", [q, at(F, 0, -0.0800, -0.0940), at(F, 0, -0.0900, -0.1060), at(F, 0, -0.1040, -0.1060)], 0.0072, 0.0050, 10)
-    stem(p, "metal", [at(F, 0, -0.0800, -0.0960), at(F, 0, -0.0700, -0.1050), at(F, 0, -0.0640, -0.1010)], 0.0044, 0.0030, 8)
-    mbox(p, "label", sub(F, 0, -0.1100, -0.1050), (0.0110, 0.0120, 0.0070), 0.0016, 1)
+def winch(p, F):
+    """O molinete da amarra, por baixo da manga: roda ao dar-lhe folga."""
+    R = F.to_3x3()
+    c = at(F, 0, -0.0620, 0.0820)
+    mtube(p, "dark", frame(c, R @ X), 0.0150, 0.046, 20)
+    for s in (-1, 1):
+        mtube(p, "metal", frame(c + R @ X * (s * 0.0205), R @ X), 0.0230, 0.0050, 8, bevel=0.0014)
+    for k in range(5):
+        mring(p, "rubber", frame(c + R @ X * (-0.0140 + 0.0070 * k), R @ X), 0.0165, 0.0036, 18, 6)
 
 
 def gun_parts(model, side, sfx):
-    """As peças que se mexem: os dois troços do cano, o canhão da manga, o cão e os braços da âncora."""
+    """As peças que se mexem: o canhão da manga, o molinete e a âncora."""
     if side < 0:
         return
     F = limb(ELBOW, WRIST, side)
-    R = F.to_3x3()
     bone = "antebraco" + sfx
-    p = model.part("tubo" + sfx, bone)
-    lathe(p, "metal", F, [(0.0645, -0.0860), (0.0670, -0.0860), (0.0670, -0.1200), (0.0685, -0.1220), (0.0685, -0.1300), (0.0670, -0.1320), (0.0670, -0.1780), (0.0688, -0.1800),
-                          (0.0688, -0.1920), (0.0645, -0.1920)], 36)
-    p = model.part("cano" + sfx, bone)
-    lathe(p, "metal", F, [(0.0570, -0.0920), (0.0615, -0.0920), (0.0615, -0.1240), (0.0636, -0.1260), (0.0636, -0.1340), (0.0615, -0.1360), (0.0615, -0.1960), (0.0790, -0.2010),
-                          (COLLAR_R, -0.2040), (COLLAR_R + 0.0015, COLLAR_V), (COLLAR_R, -0.2130), (0.0760, -0.2150), (0.0570, -0.2130)], 40)
-    lathe(p, "glow", F, [(0.0270, -0.2030), (0.0572, -0.2030), (0.0572, -0.2060), (0.0270, -0.2060)], 36)
-    for s in (-1, 1):       # as orelhas dos braços da âncora
-        mbox(p, "metal", sub(F, s * 0.0890, COLLAR_V, 0), (0.0160, 0.0150, 0.0320), 0.0030, 1)
     for k, a in enumerate(CUFF):
         cuff_plate(model.part(f"punho{k}{sfx}", bone), F, a, a == -40, a in CLAWS)
-    cock(model.part("cao" + sfx, bone), F)
+    winch(model.part("molinete" + sfx, bone), F)
+    anchor_nose(model.part("cano" + sfx, bone), F)
+    old_piece(model.part("coroa" + sfx, bone), F, "RCrown")
+    anchor_shank(model.part("haste" + sfx, bone), F)
     for letter, s in (("A", 1), ("B", -1)):
+        old_piece(model.part("cepo" + letter + sfx, bone), F, "RBreechO" if s > 0 else "RBreechI")
         anchor_arm(model.part(f"banda{letter}{sfx}", bone), F, s)
         anchor_fluke(model.part(f"pata{letter}{sfx}", bone), F, s)
 
 
+# ---- a âncora: a de guerra do GANCHO de sempre (gancho_pirate.py), em pequeno ----
+# Recolhida, vai fechada dentro da manga, como uma bala: a coroa cravejada à frente e a culatra em duas metades à
+# volta da haste (só se desenham quando chegam à boca da manga). Os dois braços andam por fora, ao longo dela.
+KA = 0.47                       # em relação à do GANCHO de sempre: aberta, um terço da altura dele
+OUT = 0.4200                    # quanto a coroa avança
+SHANK_LONG = 0.20               # quanto a haste se estica (nas medidas da antiga)
 ARM_HINGE = 0.0940
-CROWN_V = -0.1700               # onde a coroa está recolhida, dentro do cano
-ARM_A, ARM_B = Vector((ARM_HINGE, -0.2100, 0)), Vector((0.0900, -0.0480, 0))      # o braço, da charneira ao cotovelo
-STOCK_V = CROWN_V + 0.1500
+CROWN_V = -0.1400               # onde a coroa está recolhida, dentro da manga
+TIP = 0.0635                    # da coroa à ponta, por onde dispara
+ARM_A, ARM_B = Vector((ARM_HINGE, -0.2080, 0)), Vector((0.0900, -0.0480, 0))      # o braço, da charneira ao cotovelo
+OLD = {piece["name"]: piece["fn"] for piece in old.PIECES}
+# Das medidas da antiga (u para fora, s ao longo do cano, w para cima) para as deste antebraço, com a coroa em
+# CROWN_V. Os braços, que na antiga estão por cima e por baixo do cano, aqui vão aos lados: ao sair, um quarto
+# de volta põe-nos a prumo.
+FROM_OLD = Matrix(((0, 0, KA, 0), (0, -KA, 0, CROWN_V + KA * old.REACH), (KA, 0, 0, 0), (0, 0, 0, 1)))
 
 
 def side_u(q, s):
     return Vector((s * q.x, q.y, q.z))
 
 
+def old_piece(p, F, *names, move=ID):
+    for name in names:
+        OLD[name](Through(p, F @ move @ FROM_OLD @ old.FR.inverted()))
+
+
 def anchor_arm(p, F, s):
-    """Um braço da âncora, deitado ao longo da manga: a caixa de ferro de onde a pata se estica."""
-    R = F.to_3x3()
-    a, b = side_u(ARM_A, s), side_u(ARM_B, s)
-    m = frame((F @ ((a + b) / 2).to_4d()).to_3d(), R @ (b - a), R @ Z)
-    mbox(p, "dark", m, (0.0260, (b - a).length, 0.0440), 0.0080, 2)
-    for k in (-1, 1):
-        mbox(p, "metal", sub(m, k * 0.0128, 0.0040, 0), (0.0040, (b - a).length * 0.74, 0.0130), 0.0012, 1)
-    mbox(p, "metal", sub(m, 0, (b - a).length / 2 - 0.0040, 0), (0.0302, 0.0130, 0.0480), 0.0034, 1)
-    rod(p, "metal", at(F, s * ARM_HINGE, COLLAR_V, -0.0230), at(F, s * ARM_HINGE, COLLAR_V, 0.0230), 0.0092, 16)
+    """Um braço da âncora, deitado ao longo da manga: o varão de ferro com o friso de latão e o munhão."""
+    q = lambda k, out: (F @ Vector((s * (lerp(ARM_A.x, ARM_B.x, k) + out), lerp(ARM_A.y, ARM_B.y, k), 0))).to_3d()
+    old.bar(p, [q(-0.03, 0.0), q(0.30, 0.0060), q(0.66, 0.0070), q(1.04, 0.0020)], 0.0175, "dark", per=8)
+    old.bar(p, [q(0.26, 0.0205), q(0.48, 0.0220), q(0.70, 0.0205)], 0.0048, "metal", per=6)
+    hub = sub(F, s * ARM_HINGE, COLLAR_V, 0, rot=(90, 0, 0))
+    mtube(p, "dark", hub, 0.0200, 0.0340, 20, bevel=0.003)
+    mtube(p, "metal", hub, 0.0088, 0.0440, 14, bevel=0.0015)
 
 
 def anchor_fluke(p, F, s):
-    """A pata da âncora, grande e em ponta, na corrediça de latão que sai do braço."""
-    R = F.to_3x3()
-    a, b = side_u(ARM_A, s), side_u(ARM_B, s)
-    d = (b - a).normalized()
-    rail = frame((F @ (a + d * 0.0820).to_4d()).to_3d(), R @ d, R @ Z)
-    mbox(p, "metal", rail, (0.0170, 0.1500, 0.0310), 0.0040, 1)
-    m = frame((F @ (b + d * 0.0220).to_4d()).to_3d(), R @ d, R @ (X * s))
-    spade = [(0.0, 0.0920), (0.0280, 0.0580), (0.0540, 0.0240), (0.0740, -0.0180), (0.0660, -0.0460), (0.0320, -0.0320), (0.0260, -0.0660),
-             (-0.0260, -0.0660), (-0.0320, -0.0320), (-0.0660, -0.0460), (-0.0740, -0.0180), (-0.0540, 0.0240), (-0.0280, 0.0580)]
-    bn.prism(p, "dark", m, spade, 0.0190, 0.0040)
-    for k in (-1, 1):
-        bn.prism(p, "metal", sub(m, 0, 0.0040, k * 0.0098), [(u * 0.62, v * 0.66) for u, v in spade], 0.0040, 0.0008)
+    """A pata: a pá farpada da antiga, com o fio aceso, ao pé do cotovelo."""
+    centre = FROM_OLD @ Vector((0, old.S_CROWN - old.ARM_LEN + 0.08, s * 0.106))
+    d = (ARM_B - ARM_A).normalized()
+    to = side_u(ARM_B + d * 0.0220, s) + Vector((s * 0.0080, 0, 0))
+    old_piece(p, F, "RPalmA" if s > 0 else "RPalmB", move=T(*to) @ Matrix.Scale(1.10, 4) @ T(*-centre))
 
 
-def anchor_crown(p, F):
-    """A coroa, com o esporão, e o primeiro troço da haste; em repouso estão dentro do cano (não se veem)."""
+def anchor_nose(p, F):
+    """O cano de latão com a ponta da coroa: a boca acesa por onde dispara. Cabe na manga."""
     c = sub(F, 0, CROWN_V, 0)
-    R = F.to_3x3()
-    lathe(p, "dark", c, [(0.0, 0.0360), (0.0360, 0.0320), (0.0520, 0.0100), (0.0510, -0.0120), (0.0360, -0.0360), (0.0190, -0.0640), (0.0, -0.1000)], 28)
-    mtube(p, "metal", sub(c, 0, 0.0290, 0), 0.0430, 0.0120, 28, bevel=0.003)
-    for s in (-1, 1):
-        mbox(p, "metal", sub(c, s * 0.0480, 0, 0), (0.0200, 0.0340, 0.0500), 0.0050, 2)
-    rod(p, "dark", at(c, 0, 0.020, 0), at(c, 0, 0.2000, 0), 0.0290, 22)
-    for v in (0.0900, 0.1900):
-        mtube(p, "metal", sub(c, 0, v, 0), 0.0335, 0.0140, 24, bevel=0.003)
+    k = lambda rows: [(radius * KA, away * KA) for radius, away in rows]
+    lathe(p, "metal", c, k([(0.0, 0.262), (0.066, 0.262), (0.070, 0.252), (0.066, 0.235), (0.056, 0.140), (0.052, 0.070), (0.058, 0.045), (0.066, 0.022), (0.0, 0.010)]), 30)
+    for away, radius in ((0.230, 0.066), (0.160, 0.058)):
+        mring(p, "metal", sub(c, 0, away * KA, 0), radius * KA, 0.0045, 28, 6)
+    lathe(p, "metal", c, [(0.0, -0.0250), (0.0180, -0.0250), (0.0170, -0.0560), (0.0200, -TIP + 0.0020), (0.0190, -TIP), (0.0130, -TIP), (0.0125, -TIP + 0.0050), (0.0, -TIP + 0.0050)], 24)
+    lathe(p, "glow", c, [(0.0, -TIP + 0.0030), (0.0124, -TIP + 0.0030), (0.0124, -TIP + 0.0060), (0.0, -TIP + 0.0060)], 20)
 
 
 def anchor_shank(p, F):
-    """O segundo troço da haste, de latão, com o arganéu onde prende a amarra."""
-    c = sub(F, 0, CROWN_V, 0)
-    rod(p, "metal", at(c, 0, 0.0300, 0), at(c, 0, 0.1980, 0), 0.0225, 20)
-    mtube(p, "dark", sub(c, 0, 0.1500, 0), 0.0285, 0.0300, 22, bevel=0.003)
-    ball(p, "metal", at(c, 0, 0.2000, 0), 0.0260, 16)
-    mring(p, "metal", frame(at(c, 0, 0.2360, 0), F.to_3x3() @ X), 0.0320, 0.0082, 24, 8)
-
-
-def anchor_stock(p, F):
-    """O cepo: a barra atravessada, que roda para o seu lugar."""
-    c = sub(F, 0, STOCK_V, 0)
-    rod(p, "dark", at(c, 0, -0.1200, 0), at(c, 0, 0.1200, 0), 0.0130, 16)
-    for k in (-1, 1):
-        ball(p, "metal", at(c, 0, k * 0.1260, 0), 0.0195, 14)
-        mtube(p, "metal", sub(c, 0, k * 0.0600, 0), 0.0160, 0.0120, 18, bevel=0.002)
+    """A haste de ferro, que estica como uma luneta, e o arganéu forrado de cabo onde prende a amarra."""
+    old_piece(p, F, "RShank", "RRing")
 
 
 # ---- as mãos: luvas de abordagem ----
@@ -893,69 +883,67 @@ def about(q, turn):
     return T(*q) @ turn @ T(*-Vector(q))
 
 
+# Os instantes (0 = mão, 1 = âncora). Chaves dos braços: (para fora, para trás, graus); do cepo, nas medidas da antiga.
+FIST_AT, PULL_AT, RUN_AT, TURN_AT, SHANK_AT = (0.0, 0.12), (0.10, 0.28), (0.28, 0.58), (0.58, 0.72), (0.68, 0.90)
+ARM_KEYS = ((0.03, (0, 0, 0)), (0.13, (0.0260, 0, 0)), (0.60, (0.0260, 0, 0)),
+            (0.80, (0.0300 - ARM_HINGE, CROWN_V + 0.0200 - COLLAR_V, 50)), (0.87, (0.0300 - ARM_HINGE, CROWN_V + 0.0200 - COLLAR_V, 43)))
+FLUKE_KEYS = ((0.80, (0,)), (0.92, (100,)), (0.97, (90,)))
+STOCK_KEYS = ((0.62, (0, 0, 0)), (0.68, (0.05, 0, 0)), (0.77, (0.08, -0.05 - SHANK_LONG * 0.5, 60)),
+              (0.87, (0.05, -0.16 - SHANK_LONG, 90)), (0.92, (0.045, -0.165 - SHANK_LONG, 90)))
+SHOW = {"coroa": 0.36, "haste": 0.42, "cepo": 0.42}         # até aí estão dentro da manga e não se desenham
+
+
+def cuff_times(k):
+    """As chapas abrem-se em onda, de cima para baixo pelos dois lados, e fecham-se por fim ao contrário."""
+    late = {1: 0.0, 0: 0.02, 2: 0.02, 3: 0.05, 5: 0.05, 4: 0.07}[k]
+    return 0.16 + late, 0.32 + late, 0.84 - late, 0.99 - late
+
+
+def keyed(t, keys):
+    """Os valores no instante `t`, com arranque e chegada suaves de chave em chave."""
+    for (t0, a), (t1, b) in zip(keys, keys[1:]):
+        if t < t1:
+            return [lerp(x, y, ease(t, t0, t1)) for x, y in zip(a, b)]
+    return list(keys[-1][1])
+
+
+def anchor_parts(t):
+    """Cada peça da âncora em relação à coroa (no referencial do antebraço, sem a saída)."""
+    back = FROM_OLD.inverted()
+    out = {"cano": ID, "coroa": ID, "haste": T(0, KA * SHANK_LONG * ease(t, *SHANK_AT), 0)}
+    aside, away, deg = keyed(t, STOCK_KEYS)
+    for letter, k in (("A", 1), ("B", -1)):
+        out["cepo" + letter] = FROM_OLD @ T(k * aside, away, 0) @ about((0, old.S_BREECH, 0), Matrix.Rotation(math.radians(k * deg), 4, "Z")) @ back
+    aside, away, deg = keyed(t, ARM_KEYS)
+    for letter, s in (("A", 1), ("B", -1)):
+        a, b = side_u(ARM_A, s), side_u(ARM_B, s)
+        out[f"banda{letter}"] = T(s * aside, away, 0) @ about((s * ARM_HINGE, COLLAR_V, 0), Matrix.Rotation(math.radians(-s * deg), 4, "Z"))
+        out[f"pata{letter}"] = out[f"banda{letter}"] @ about(b, Matrix.Rotation(math.radians(s * keyed(t, FLUKE_KEYS)[0]), 4, b - a))
+    return out
+
+
 def arm_motion(t, side=1, pose="solta", fire=0.0):
     """A transformação do braço direito: {peça: deslocação}, em coordenadas do corpo em repouso."""
     F = limb(ELBOW, WRIST, side)
     Fi = F.inverted()
-    fist, pull = ease(t, 0.00, 0.13), ease(t, 0.12, 0.30)
-    gun = T(0, -GUN_OUT * ease(t, 0.24, 0.62) + 0.020 * fire, 0)
-    out = {"tubo": F @ T(0, -TUBE_OUT * ease(t, 0.24, 0.50), 0) @ Fi, "cano": F @ gun @ Fi, **{name: F @ gun @ Fi for name in ("bandaA", "bandaB", "pataA", "pataB")}}
+    way = T(0, -OUT * ease(t, *RUN_AT) + 0.020 * fire, 0) @ Matrix.Rotation(math.radians(90 * ease(t, *TURN_AT)), 4, "Y")
+    out = {name: F @ way @ m @ Fi for name, m in anchor_parts(t).items()}
     for k, a in enumerate(CUFF):
-        turn = FLIP * ease(t, *cuff_times(k))
+        times = cuff_times(k)
+        turn = FLARE * (ease(t, *times[:2]) - ease(t, *times[2:]))
         c = math.radians(a)
         hinge, axis = Vector((COLLAR_R * math.cos(c), COLLAR_V, COLLAR_R * math.sin(c))), Vector((-math.sin(c), 0, math.cos(c)))
-        out[f"punho{k}"] = F @ gun @ about(hinge, Matrix.Rotation(math.radians(-turn), 4, axis)) @ Fi
-    out["cao"] = F @ about((0, -0.0820, -0.0800), Matrix.Rotation(math.radians(-52.0 * ease(t, 0.86, 0.96) + 52.0 * fire), 4, "X")) @ Fi
-    turn = PRONATION + (90.0 - PRONATION) * fist
-    H = F @ T(0.0100 * fist, -LN + PULL * pull, 0) @ Matrix.Rotation(math.radians(turn), 4, "Y") @ Matrix.Scale(HAND, 4)
+        out[f"punho{k}"] = F @ about(hinge, Matrix.Rotation(math.radians(-turn), 4, axis)) @ Fi
+    fist = ease(t, *FIST_AT)
+    H = F @ T(0, -LN + PULL * ease(t, *PULL_AT), 0) @ Matrix.Rotation(math.radians(lerp(PRONATION, 90.0, fist)), 4, "Y") @ Matrix.Scale(HAND, 4)
     now, rest = hand_shape(H, mix_pose(pose, "punho", fist)), hand_rest(side)
     for name in rest:
         out[name] = now[name] @ rest[name].inverted()
     return out
 
 
-def cuff_times(k):
-    """As chapas viram-se em onda, de cima para baixo pelos dois lados."""
-    a = 0.56 + {1: 0.0, 0: 0.05, 2: 0.05, 3: 0.11, 5: 0.11, 4: 0.16}[k]
-    return a, a + 0.22
-
-
 def hand_rest(side, pose="solta"):
     return hand_shape(hand_frame(side), POSES[pose])
-
-
-ANCHOR_OUT = 0.6400             # quanto a coroa sai da boca
-ANCHOR_GROW = 1.50              # e quanto a âncora cresce ao sair
-ANCHOR_OPEN = 62.0              # quanto os braços se abrem
-FLUKE_BEND = 32.0               # e quanto as patas se dobram para trás, na ponta
-RUN_AT, GROW_AT, SHANK_AT, STOCK_AT = (0.12, 0.66), (0.16, 0.66), (0.50, 0.80), (0.76, 0.98)
-ARMS_AT, FLUKE_AT = (0.03, 0.15, 0.46, 0.92), (0.70, 0.98)
-ARM_LONG, SHANK_LONG = 0.1100, 0.1650     # quanto se esticam os braços e a haste
-
-
-def anchor_parts(t):
-    """Cada peça da âncora em relação à coroa (no referencial do antebraço, sem a corrida nem o crescimento)."""
-    shank = T(0, SHANK_LONG * ease(t, *SHANK_AT), 0)
-    out = {"coroa": ID, "haste": shank, "cepo": shank @ about((0, STOCK_V, 0), Matrix.Rotation(math.radians(90 * ease(t, *STOCK_AT)), 4, "X"))}
-    for letter, s in (("A", 1), ("B", -1)):
-        away, turn, long = ease(t, *ARMS_AT[:2]), ease(t, *ARMS_AT[2:]), ease(t, *FLUKE_AT)
-        a, b = side_u(ARM_A, s), side_u(ARM_B, s)
-        slide = T(s * (0.0300 * (away - turn) - (ARM_HINGE - 0.0540) * turn), (CROWN_V - COLLAR_V) * turn, 0)
-        out[f"banda{letter}"] = slide @ about((s * ARM_HINGE, COLLAR_V, 0), Matrix.Rotation(math.radians(-s * ANCHOR_OPEN * turn), 4, "Z"))
-        out[f"pata{letter}"] = (out[f"banda{letter}"] @ about(b, Matrix.Rotation(math.radians(s * FLUKE_BEND * long), 4, "Z"))
-                                @ T(*((b - a).normalized() * ARM_LONG * long)))
-    return out
-
-
-def anchor_motion(t, side=1):
-    """A ultimate, com o bacamarte pronto: a coroa sai pela boca, os braços abrem-se dela, as patas e a haste
-    esticam-se e o cepo atravessa-se."""
-    F = limb(ELBOW, WRIST, side)
-    Fi = F.inverted()
-    grow = about((0, CROWN_V, 0), Matrix.Scale(lerp(1.0, ANCHOR_GROW, ease(t, *GROW_AT)), 4))
-    run = T(0, -GUN_OUT, 0) @ T(0, -ANCHOR_OUT * ease(t, *RUN_AT), 0)
-    out = {name: F @ run @ grow @ m @ Fi for name, m in anchor_parts(t).items()}
-    return out
 
 
 # ======================================================================================
@@ -1153,7 +1141,8 @@ def bones():
     return out
 
 
-ARM_PIECES = ("antebraco", "tubo", "cano", "punho", "cao", "banda", "pata", "coroa", "haste", "cepo", "palma", "dedo", "polegar")
+ARM_LOOK = 1.25                 # o meio da imagem de `braco`: a âncora é comprida
+ARM_PIECES = ("antebraco", "punho", "molinete", "cano", "coroa", "haste", "cepo", "banda", "pata", "palma", "dedo", "polegar")
 CLOSE_UPS = (
     ("cara", (0.0, 1.260, -0.04), (-0.34, 0.05, -0.94), 1.75), ("frente", (0.0, 1.160, -0.04), (0.0, 0.03, -1.0), 2.40),
     ("perfil", (0.0, 1.000, 0.05), (1.0, 0.04, -0.10), 2.80), ("peito", (0.0, 0.930, 0.0), (-0.26, 0.06, -0.95), 2.20),
@@ -1163,38 +1152,5 @@ CLOSE_UPS = (
 )
 
 
-ANCHOR_PARTS = {"coroa": anchor_crown, "haste": anchor_shank, "cepo": anchor_stock}
-ANCHOR_SHOW = {"coroa": 0.14, "haste": 0.30, "cepo": 0.40}          # até aí estão dentro da manga e não se desenham
-
-
-def ancora(outdir, *times):
-    """A ultimate, com o bacamarte pronto: de 0 (recolhida) a 1 (aberta)."""
-    out = cena.folder(outdir)
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    model = bn.Model()
-    for build in (forearm, gun_parts):
-        build(model, 1, ".R")
-    for name, build in ANCHOR_PARTS.items():
-        build(model.part(name + ".R", "antebraco.R"), limb(ELBOW, WRIST, 1))
-    mats = bn.materials("estudio", "calmo", PALETTE)
-    for role, (rough, metal) in FINISH.items():
-        bsdf = mats[role].node_tree.nodes["Principled BSDF"]
-        bsdf.inputs["Roughness"].default_value, bsdf.inputs["Metallic"].default_value = rough, metal
-    objs = bn.make_objects(model, mats)
-    cam = br.stage(760, 520, 64, floor=False)
-    F = limb(ELBOW, WRIST, 1)
-    bn.aim(cam, at(F, 0, -0.50, 0), F.to_3x3() @ Vector((0.42, 0.16, -0.88)), dist=4.4, up=F.to_3x3() @ Vector((0.0, 0.35, -1)))
-    for t in [float(x) for x in times] or [0.0, 0.40, 0.66, 1.0]:
-        for ob in objs:
-            for name, start in ANCHOR_SHOW.items():
-                if ob.name.startswith(name):
-                    ob.hide_render = t < start
-        br.apply_motion(objs, {**arm_motion(1.0), **anchor_motion(t)}, ".R")
-        bn.shot(out / f"ancora-{int(round(t * 100)):03d}.png")
-
-
 if __name__ == "__main__":
-    if len(sys.argv) > 2 and sys.argv[1] == "ancora":
-        ancora(*sys.argv[2:])
-    else:
-        cena.run(sys.modules[__name__])
+    cena.run(sys.modules[__name__])

@@ -11,16 +11,15 @@ GANCHO de sempre, e o GANCHO NEGRO não muda em nenhuma.
 | Ficheiro | O que é |
 |---|---|
 | `estudio.jpg` | O modelo no Blender: de frente, a três quartos e de costas. |
-| `hangar.jpg` | O GANCHO novo no hangar do jogo: mão, bacamarte, âncora e costas. |
-| `braco.jpg` | A mão a transformar-se no bacamarte, passo a passo. |
-| `ancora.jpg` | A âncora a sair do bacamarte e a abrir-se. |
+| `hangar.jpg` | O GANCHO novo no hangar do jogo: a mão, a meio, a âncora e as costas. |
+| `braco.jpg` | A mão a transformar-se na âncora, passo a passo. |
 | `ultimate.jpg` | Na arena, com a PILHAGEM. |
 | `escala.jpg` | Os sete robôs novos à mesma escala. |
 
 ## O que ficou do GANCHO de sempre
 
 A cabeça junto ao tronco, com o gorro de lona e o olho único de latão com a luneta; a barriga de barril; as
-riscas; as botas de abordagem; a capa rasgada com o gancho; e o bacamarte que deita uma âncora.
+riscas; as botas de abordagem; a capa rasgada com o gancho; e a âncora de guerra, a mesma, em pequeno.
 
 ## O que é novo
 
@@ -32,24 +31,27 @@ riscas; as botas de abordagem; a capa rasgada com o gancho; e o bacamarte que de
 - **Mãos:** soltas, pretas com chapas de latão e a rosa dos ventos nas costas, com o polegar à vista.
 - **Cara:** a de um olho só (estilo `single` em `robot_face.gdshader`), com as emoções que já tinha.
 
-## O punho que vira bacamarte
+## A mão que vira âncora
 
-1. A mão fecha-se em punho e recolhe.
-2. Dois troços de cano de latão deslizam por cima dela e engolem-na.
-3. O canhão da manga (o punho dobrado da casaca) vira-se do avesso, chapa a chapa: são seis, e o forro dourado
-   de cada uma faz a boca do bacamarte.
-4. Os ganchos que serviam de enfeite ficam a sair da boca, como um arpéu, e o cão arma-se.
+Não há bacamarte: a arma é a âncora de guerra do GANCHO de sempre (`gancho_pirate.py`), com um terço da altura
+dele (0,51 m). A ponta de baixo fica pela anca, longe do chão.
 
-Na primeira pessoa do Castle Siege vê-se o bacamarte inteiro, sem tapar a mira (`viewmodel` no rig).
+1. A mão fecha-se em punho e recolhe para dentro da manga.
+2. O canhão da manga (o punho dobrado da casaca) abre-se em seis chapas, como uma flor.
+3. A âncora sai fechada lá de dentro, como uma bala, de coroa cravejada para a frente. As duas bandas pretas que
+   andam sempre ao longo da manga são os braços dela, e vão atrás.
+4. Dá um quarto de volta e abre-se como a antiga: os braços a prumo, a culatra em duas metades a fazer o cepo, a
+   haste a esticar-se e as patas a virarem-se.
+5. O canhão da manga volta a dobrar-se.
+
+Dispara pela ponta da coroa. Na primeira pessoa do Castle Siege vê-se a âncora inteira, sem tapar a mira
+(`viewmodel` no rig).
 
 ## A ultimate: a PILHAGEM
 
-Os dois braços da âncora são as bandas pretas que andam sempre recolhidas ao longo da manga. A haste sai do cano com a coroa, os braços
-juntam-se a ela e abrem-se: à frente do bacamarte tem 0,94 m de ponta a ponta. A voar continua a crescer, até
-2,5 m no alvo, presa por uma corrente dourada, e volta ao tamanho dela para se recolher. O bacamarte fica no
-braço: quem voa é só a âncora (`flyer` no rig, `anchor_shot.gd`). As regras são as de sempre.
-
-No hangar, mostra primeiro a âncora e depois o braço a voltar a ser mão.
+É a própria âncora que voa, sempre do mesmo tamanho, presa pela amarra, e volta à mão com o que apanhou
+(`anchor_shot.gd`). Antes de a lançar, o molinete por baixo da manga e a roda do leme às costas rodam a dar-lhe
+folga. As regras são as de sempre.
 
 ## Como se refaz
 
@@ -57,7 +59,6 @@ No hangar, mostra primeiro a âncora e depois o braço a voltar a ser mão.
 python3 tools/blender/gancho_novo.py estudio <pasta>    # frente, três quartos, lado e costas
 python3 tools/blender/gancho_novo.py perto <pasta>      # grandes planos: rosto, peito, ancas, mãos…
 python3 tools/blender/gancho_novo.py braco <pasta>      # a transformação
-python3 tools/blender/gancho_novo.py ancora <pasta>     # a âncora a sair e a abrir-se
 python3 tools/blender/gancho_novo.py escala <pasta>     # ao lado dos outros robôs novos
 python3 tools/blender/gancho_novo_jogo.py               # art/robots/ganchonovo.glb, o rig e as juntas
 ```
