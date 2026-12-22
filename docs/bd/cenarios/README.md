@@ -18,7 +18,7 @@ A luta de treino decorre no circuito. A arena suspensa identifica o lugar no hor
 | --- | --- | --- | --- |
 | [Posto Eclipse](posto-eclipse/ficha.webp) | [Serra](posto-eclipse/dia.webp) | [Luz roxa](posto-eclipse/noite.webp) | T1 · Prólogo «NAS SOMBRAS» e interlúdio «ENTRETANTO» após a ronda 5. |
 | [Casa do BIT](casa-do-bit/ficha.webp) | [Praia Oeste](casa-do-bit/dia.webp) | [Quarto às 21h15](casa-do-bit/noite.webp) | T1 · C02 «UMA CHAMADA» e «A OFICINA» às 23h40. T2 · «SEM SINAL» e «MEMÓRIAS» de madrugada. |
-| [Estádio de Voltara](estadio/ficha.webp) | [Exterior e bancadas](estadio/dia.webp) | [Abertura e tribuna](estadio/noite.webp) | T1 · C04 «A TAÇA» e «O CAMPEÃO». T2 · «A SEGUNDA TEMPORADA», «A FINAL» e «A LUZ DE VOLTA». |
+| [Estádio de Voltara](estadio/ficha.webp) | [Exterior e bancadas](estadio/dia.webp) | [Abertura e tribuna](estadio/noite.webp) | T1 · C04 «A TAÇA», ronda 1 contra o ROSCA (incluindo o extra) e «O CAMPEÃO». T2 · «A SEGUNDA TEMPORADA», «A FINAL» e «A LUZ DE VOLTA». |
 
 ### Posto Eclipse
 
@@ -38,12 +38,14 @@ Da porta, vemos o candeeiro e o rádio à esquerda do portátil e o telemóvel �
 
 A ficha mostra o espaço vazio para fixar os ângulos. Em «A TAÇA», a cerimónia decorre à noite, com os cem mil lugares ocupados. O HÉLIO está iluminado numa ponta da tribuna de honra. A outra ponta fica em sombra.
 
+Na BD, a primeira ronda decorre no mesmo recinto da cerimónia. As duas filas de bancadas em turquesa e laranja, os projetores brancos e os círculos de luz no piso escuro ligam o anúncio do VOLTZ ao combate. O BIT ocupa a esquerda e o ROSCA a direita, tanto na vitória como na derrota. Na tribuna e nas bancadas, todas as mãos são mecânicas.
+
 ## Oficina do Relógio · Ficha aprovada
 
 [Dia](oficina-do-relogio/dia.webp) · [Cidade Negra](oficina-do-relogio/noite.webp) · [Ficha completa](oficina-do-relogio/ficha.webp)
 
 ![Oficina do Relógio na Baixa](oficina-do-relogio/ficha.webp)
 
-Na T1, o VOLTZ anuncia o local em «A TAÇA». A primeira ronda contra o ROSCA passa-se na cobertura da torre. Cada engrenagem desliza num dos dois carris laterais. O corredor central fica livre para os disparos. O episódio «Um segundo em falta» também se passa aqui. A ficha mostra a cobertura. O interior da oficina fica para a revisão do episódio.
+A ficha mostra a cobertura da torre. Cada engrenagem desliza num dos dois carris laterais. O corredor central fica livre. O episódio «Um segundo em falta» passa-se na oficina. O interior fica para a revisão desse episódio.
 
 A versão da noite segue a [bíblia](../../voltara/cidade.md). A localização da segunda ronda da T2 está [por confirmar](../faltas.md#localizações-por-confirmar).
