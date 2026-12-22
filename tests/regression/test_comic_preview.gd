@@ -25,7 +25,8 @@ func buttons(under: Node) -> Array:
 
 func button(under: Node, words: String) -> Button:
 	for b in buttons(under):
-		if b.text.begins_with(words): return b
+		# (No mapa novo o botão CAPÍTULOS é um ícone com legenda.)
+		if b.text.begins_with(words) or ("caption" in b and b.caption == words): return b
 	return null
 
 # Um toque a meio da folha: carregar e largar no mesmo sítio.
@@ -62,6 +63,7 @@ func run() -> void:
 	game.configure_test_access(true)
 	hud.story_lab = true
 	game.open_bosses()
+	while not is_instance_valid(hud.city_map): await process_frame
 	await settle()
 	game.save_skins()
 	var before := state()
