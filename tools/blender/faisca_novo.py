@@ -10,7 +10,8 @@ ecrã entre a tampa do capuz e a máscara de aço, que se articula em dois atuad
 esquerda por cima da direita; as mangas e as calças só cobrem por fora, e deixam ver a mecânica por dentro; os pés são
 de dedo partido, como as botas tabi. A roupa é grande demais para ele: anda solta à volta de uma armação fina, presa
 por espaçadores, e vê-se o ar entre as chapas e a máquina. O lenço são chapas articuladas: a gola e duas pontas de quatro elos. Às costas leva
-o sabre direito que lhe serve de para-raios. Os raios guarda-os para quando ataca.
+o sabre direito que lhe serve de para-raios; por trás dele flutuam os seis tambores do trovão, como os de Raijin, sem
+nada que os segure a não ser os raios que saltam de um para o outro. Do capuz sai-lhe uma crista elétrica, que cai quase até às costas. Ao cinto traz uma lanterna com um relâmpago preso e três facas em forma de raio.
 
 As ancas são só dele: dois leques de guerra (tessen), de cinco varetas de aço, que abrem no eixo e cobrem a coxa por
 fora, como a aba de uma armadura.
@@ -22,6 +23,7 @@ desdobram-se, o cano avança e entre as pontas salta a corda, que é um arco el�
 Coordenadas do Godot, como no kit: Y para cima, frente em -Z, direita do robô em +X.
 """
 import math
+import random
 import sys
 from pathlib import Path
 
@@ -43,7 +45,7 @@ NAME = "FAISCA"
 HEIGHT = 2.06
 PALETTE = {
     "shell": "46598c", "trim": "c9d2de", "dark": "161a24", "metal": "a7b1bf", "rubber": "0c0e14", "screen": "05080f",
-    "glow": "7ff4ff", "team": "72ddc6", "hazard": "efb02e", "rust": "2a3553",
+    "glow": "7ff4ff", "team": "72ddc6", "hazard": "efb02e", "rust": "2a3553", "spark": "2fb4ff",
 }
 FINISH = {"metal": (0.30, 0.92), "shell": (0.40, 0.0), "trim": (0.36, 0.0), "hazard": (0.50, 0.0), "rust": (0.44, 0.0), "dark": (0.55, 0.0)}
 
@@ -85,6 +87,13 @@ def stretch(F, joint, child, design, wide=WIDE):
     return F @ Matrix.Diagonal((wide, (Vector(joint) - Vector(child)).length / design, wide, 1))
 
 FLASH = ((0.10, 1.00), (-0.42, -0.08), (-0.06, -0.08), (-0.26, -1.00), (0.46, 0.16), (0.08, 0.16), (0.36, 1.00))      # o raio, de -1 a 1
+
+
+def finish(mats):
+    """Nos renders: a crista e os raios, azul elétrico aceso."""
+    bsdf = mats["spark"].node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Emission Color"].default_value = (0.012, 0.30, 1.0, 1)
+    bsdf.inputs["Emission Strength"].default_value = 1.7
 
 
 # ======================================================================================
@@ -332,6 +341,21 @@ def waist(p):
         cable(p, [Vector((s * 0.0480, 1.0400, 0.0520)), Vector((s * 0.0720, 1.0700, 0.0680)), Vector((s * 0.0760, 1.1200, 0.0660)), Vector((s * 0.0560, 1.1600, 0.0560))])
 
 
+def lantern(p, m):
+    """A lanterna do caçador, sextavada: seis varões entre duas tampas e, lá dentro, um relâmpago preso."""
+    for k in range(3):
+        box(p, "metal", sub(m, 0, -0.0060 - 0.0110 * k, 0) @ Matrix.Rotation(math.radians(90 * k), 4, "Y"), (0.0110, 0.0130, 0.0040), 0.0010)
+    m = sub(m, 0, -0.0900, 0)
+    gem(p, "metal", m, [(0.0340 * math.cos(math.radians(60 * k)), y, 0.0340 * math.sin(math.radians(60 * k))) for k in range(6) for y in (0.0340, 0.0400)] + [(0, 0.0580, 0)], 0.0014)
+    hexa(p, "metal", sub(m, 0, -0.0380, 0), 0.0350, 0.0090)
+    hexa(p, "hazard", sub(m, 0, -0.0310, 0), 0.0240, 0.0060)
+    for k in range(6):
+        a = math.radians(60 * k)
+        box(p, "dark", sub(m, 0.0290 * math.cos(a), 0, 0.0290 * math.sin(a)) @ Matrix.Rotation(-a, 4, "Y"), (0.0050, 0.0720, 0.0070), 0.0010)
+    flash(p, "glow", m, 0.0290, 0.0100, 0.0010)
+    flash(p, "glow", m @ Matrix.Rotation(math.radians(90), 4, "Y"), 0.0290, 0.0100, 0.0010)
+
+
 BELT = [ring(0.9880, 0.1200, 0.1180, 0.1060), ring(1.0280, 0.1240, 0.1220, 0.1100)]
 SAG = Matrix.Translation((0, 1.0080, 0.0)) @ Matrix.Rotation(math.radians(7.0), 4, "Z") @ Matrix.Rotation(math.radians(-4.0), 4, "X") @ Matrix.Translation((0, -1.0080, 0.0040))
 
@@ -359,6 +383,13 @@ def pelvis(p):
     for s, lift in ((1, 0.0), (-1, 0.0100)):              # as abas da frente: a esquerda por cima
         plate(p, "shell", ID, [(s * 0.0860, 0.9860, -0.0900), (-s * 0.0060, 0.9860, -0.1240), (-s * 0.0120, 0.8020, -0.1560), (s * 0.0220, 0.7560, -0.1580), (s * 0.0920, 0.8360, -0.1220)], ins, 0.0090, 0.0024, 0.0, lift)
         hexa(p, "metal", frame((s * 0.0420, 0.9860, -0.1130 - lift), (0.92, 0, 0.38 * s)), 0.0064, 0.0500)
+    flash(p, "hazard", facing((-0.0400, 0.9000, -0.1500), (-0.30, 0.16, -1)), 0.0460, 0.0060)
+    lantern(p, T(-0.1220, 0.9760, -0.0860))
+    for k in range(3):              # as facas em raio, penduradas do outro lado
+        m = T(0.1180 + 0.0060 * k, 0.9780, -0.0900 + 0.0240 * k) @ Matrix.Rotation(math.radians(58), 4, "Y") @ Matrix.Rotation(math.radians(9 * (k - 1)), 4, "Z")
+        hexa(p, "metal", m @ T(0, -0.0060, 0) @ Matrix.Rotation(math.radians(90), 4, "X"), 0.0084, 0.0060)
+        box(p, "dark", sub(m, 0, -0.0260, 0), (0.0110, 0.0300, 0.0090), 0.0020)
+        flash(p, "metal", sub(m, 0, -0.0800, 0), 0.0440, 0.0060, 0.0022)
     for s, lift in ((1, 0.0), (-1, 0.0100)):              # e as de trás
         plate(p, "shell", ID, [(s * 0.0860, 0.9860, 0.0820), (-s * 0.0060, 0.9860, 0.1120), (-s * 0.0120, 0.8060, 0.1480), (s * 0.0220, 0.7600, 0.1520), (s * 0.0920, 0.8420, 0.1160)], ins, 0.0090, 0.0024, 0.0, lift)
         hexa(p, "metal", frame((s * 0.0420, 0.9860, 0.1010 + lift), (0.92, 0, -0.38 * s)), 0.0064, 0.0500)
@@ -400,6 +431,60 @@ def back(p):
     gem(p, "metal", sub(h, 0, 0.092, 0), [(x * 0.0150, y, z * 0.0120) for x in (-1, 1) for z in (-1, 1) for y in (-0.008, 0.008)] + [(0, 0.020, 0)])
 
 
+def leap(a, b, amp, n, seed):
+    """O caminho de um raio de `a` a `b`, aos ziguezagues (sempre o mesmo para a mesma `seed`)."""
+    dice = random.Random(seed)
+    a, b = Vector(a), Vector(b)
+    d = (b - a).normalized()
+    u = d.cross(Z).normalized()
+    return [a] + [a.lerp(b, (k + dice.uniform(-0.2, 0.2)) / n) + u * ((1 if k % 2 else -1) * dice.uniform(0.6, 1.0) * amp) + Z * dice.uniform(-0.3, 0.3) * amp for k in range(1, n)] + [b]
+
+
+STORM, STORM_R = Vector((0, 1.4900, 0.3300)), 0.4620         # o meio e o raio do arco em que flutuam
+DRUMS = (        # (ângulo, para trás, inclinação de lado, inclinação para cima), de cima para baixo, de um lado
+    (56.0, 0.0100, 0.42, 0.26), (20.0, -0.0140, 0.22, -0.06), (-16.0, 0.0120, 0.40, -0.24),
+)
+
+
+def drum_frame(k, side):
+    """Onde flutua o tambor `k` de um lado (Y ao longo do eixo, para trás)."""
+    deg, back_, out, up = DRUMS[k]
+    a = math.radians(deg)
+    # Do lado esquerdo andam um pouco mais abaixo e rodados, para se ver que não estão presos.
+    slip = 0.0 if side > 0 else -0.0180 + 0.0150 * k
+    centre = STORM + Vector((side * STORM_R * math.cos(a), STORM_R * math.sin(a) + slip, back_))
+    turn = Matrix.Rotation(math.radians((7.0, -9.0, 5.0)[k] * side), 4, "Y")
+    return frame(centre, (side * out, up, 1), Y) @ turn
+
+
+def drum(p, m):
+    """Um tambor do trovão, sextavado: o corpo, os aros aparafusados, as peles e o raio (`m`: Y ao longo do eixo)."""
+    hexa(p, "rust", m, 0.0640, 0.0520)
+    for s in (-1, 1):
+        f = m if s > 0 else m @ Matrix.Rotation(math.pi, 4, "X")
+        hexa(p, "hazard", sub(f, 0, 0.0250, 0), 0.0710, 0.0120)
+        hexa(p, "trim", sub(f, 0, 0.0290, 0), 0.0560, 0.0080)
+        flash(p, "shell", sub(f, 0, 0.0335, 0) @ Matrix.Rotation(math.radians(-90), 4, "X"), 0.0370, 0.0040)
+        for k in range(6):
+            a = math.radians(60 * k + 30)
+            hexa(p, "metal", sub(f, 0.0630 * math.cos(a), 0.0315, 0.0630 * math.sin(a)), 0.0054, 0.0040)
+
+
+def thunder(p):
+    """Os raios que ligam os tambores, dois de cada um para o seguinte, e o que salta do de cima para a crista."""
+    p = Flat(p)
+    for s in (-1, 1):
+        centres = [drum_frame(k, s).translation for k in range(len(DRUMS))]
+        for k, (a, b) in enumerate(zip(centres, centres[1:])):
+            d = (b - a).normalized()
+            out = (a.lerp(b, 0.5) - STORM).normalized()
+            for j, w in enumerate((0.0300, -0.0160)):
+                zigzag(p, "spark", leap(a + d * 0.0640 + out * w, b - d * 0.0640 + out * w, 0.0220, 6, 11 + 7 * k + 3 * j + (s > 0)), 0.0046 - 0.0012 * j, 0.0024)
+        a = centres[0]
+        d = Vector((-s, 0.20, 0.0)).normalized()
+        zigzag(p, "spark", leap(a + d * 0.0660, a + d * 0.1700, 0.0200, 5, 40 + s), 0.0044, 0.0006)
+
+
 # ======================================================================================
 # Pescoço e lenço de chapas
 # ======================================================================================
@@ -417,8 +502,8 @@ def neck(p):
 COLLAR = (((0.0400, 1.3920, -0.1060), (0.1060, 1.3960, -0.0400), (0.1360, 1.4540, -0.0520), (0.0680, 1.4380, -0.1360)), ((0.1060, 1.3960, -0.0400), (0.1080, 1.3960, 0.0520), (0.1380, 1.4640, 0.0640), (0.1360, 1.4540, -0.0520)),
           ((0.1080, 1.3960, 0.0520), (0.0, 1.3960, 0.1060), (0.0, 1.4720, 0.1400), (0.1380, 1.4640, 0.0640)))
 TAILS = (        # o caminho de cada ponta do lenço: direito para trás, com um vinco em cada charneira
-    ((-0.0760, 1.4380, 0.1120), (-0.0940, 1.4300, 0.2100), (-0.1200, 1.3880, 0.3000), (-0.1360, 1.3720, 0.3960), (-0.1720, 1.3120, 0.5080)),
-    ((-0.0240, 1.4300, 0.1280), (-0.0320, 1.4020, 0.2140), (-0.0500, 1.3440, 0.2880), (-0.0580, 1.3160, 0.3720), (-0.0840, 1.2380, 0.4600)),
+    ((-0.0980, 1.4400, 0.0980), (-0.1320, 1.4320, 0.1900), (-0.1740, 1.3900, 0.2760), (-0.2040, 1.3740, 0.3680), (-0.2540, 1.3140, 0.4740)),
+    ((-0.0560, 1.4300, 0.1240), (-0.0760, 1.4020, 0.2080), (-0.1060, 1.3440, 0.2820), (-0.1260, 1.3160, 0.3640), (-0.1600, 1.2380, 0.4500)),
 )
 
 
@@ -548,11 +633,69 @@ def head(p, face_role="face"):
             box(p, "dark", M @ frame(a.lerp(b, 0.5) + Vector((0.0004, 0, -0.0010)), b - a, (0.22, 0.45, -0.87)), (0.0062, 0.0270, 0.0050), 0.0010)
     gem(p, "dark", ID, both([(0.0500, 1.5020, -0.0900), (0.0760, 1.5100, -0.0400), (0.0500, 1.4860, -0.0500), (0.0560, 1.4860, 0.0400), (0.0700, 1.5100, 0.0500), (0, 1.4860, 0.0560)]), 0.0020)
     flash(p, "shell", facing((0, 1.6285, -0.1420), (0, 0.10, -1)), 0.0150, 0.0070)
-    # O para-raios pequeno: uma haste de secção quadrada, com o isolador.
-    a, b = Vector((-0.0660, 1.6800, 0.0600)), Vector((-0.0760, 1.8080, 0.1040))
-    box(p, "dark", frame(a, b - a), (0.0180, 0.0260, 0.0180), 0.0040)
-    box(p, "metal", frame(a.lerp(b, 0.5), b - a), (0.0050, (b - a).length, 0.0050), 0.0010)
-    gem(p, "hazard", frame(b, b - a), [(x * 0.0090, 0, z * 0.0090) for x in (-1, 1) for z in (-1, 1)] + [(0, 0.022, 0), (0, -0.012, 0)], 0.0008)
+    # A antena: um raio de chapa amarela a sair do capuz.
+    a = Vector((-0.0660, 1.6860, 0.0600))
+    box(p, "dark", T(*a), (0.0240, 0.0300, 0.0200), 0.0040)
+    hexa(p, "metal", T(a.x, a.y + 0.0200, a.z), 0.0080, 0.0200)
+    bn.prism(p, "hazard", T(a.x - 0.0060, a.y + 0.1000, a.z) @ Matrix.Rotation(math.radians(8), 4, "Z") @ Matrix.Rotation(math.pi, 4, "X"), [(x * 0.0400, y * 0.0820) for x, y in FLASH], 0.0080, 0.0022)
+
+
+# A crista elétrica: a linha onde nasce, vista de lado (z, y) em medidas do corpo, da testa quase até às costas.
+SPINE = ((-0.1160, 1.9680), (-0.0610, 2.0240), (0.0200, 2.0340), (0.1030, 2.0300), (0.1840, 1.9860), (0.2680, 1.9240), (0.3480, 1.8480), (0.4060, 1.7600), (0.4360, 1.6640), (0.4360, 1.5700))
+TEETH = 10
+
+
+def spine(u):
+    """Um ponto da linha da crista (`u` de 0 a 1) e, no mesmo sítio, para onde segue e para onde cresce."""
+    x = min(0.9999, max(0.0, u)) * (len(SPINE) - 1)
+    k = int(x)
+    ext = [2 * Vector(SPINE[0]) - Vector(SPINE[1])] + [Vector(q) for q in SPINE] + [2 * Vector(SPINE[-1]) - Vector(SPINE[-2])]
+    f = lambda v: bn._catmull(ext[k], ext[k + 1], ext[k + 2], ext[k + 3], v)
+    q, d = f(x - k), (f(x - k + 0.02) - f(x - k - 0.02)).normalized()
+    return Vector((0, q.y, q.x)), Vector((0, d.y, d.x)), Vector((0, d.x, -d.y))
+
+
+def crest_blade(p, role, lean, tall, wide, first=0.0):
+    """Uma lâmina da crista: dentes de serra a varrer para trás, grossos na raiz e com o fio por fora. `lean` deita-a
+    para um lado, para a crista se ver também de frente e de costas."""
+    rows = []
+    for j in range(TEETH):
+        for x, k, sweep in ((0.0, 0.30, 0.0), (0.72, 1.0, 0.62), (0.80, 0.52, 0.20)):
+            u = lerp(first, 1.0, (j + x) / TEETH)
+            q, d, n = spine(u)
+            h = tall * (0.42 + 0.58 * math.sin(math.pi * min(1.0, 0.12 + 0.86 * u)) ** 0.8) * k
+            out = n * math.cos(math.radians(lean)) + X * math.sin(math.radians(lean))
+            rows.append((q - n * 0.0040, q + out * h + d * h * sweep, wide * (1 - 0.72 * u)))
+    q, d, _n = spine(1.0)
+    rows.append((q, q + d * 0.0700, wide * 0.10))
+    bm = bmesh.new()
+    vs = [(bm.verts.new(a - X * w), bm.verts.new(a + X * w), bm.verts.new(b)) for a, b, w in rows]
+    for (a0, a1, a2), (b0, b1, b2) in zip(vs, vs[1:]):
+        bm.faces.new((a0, b0, b2, a2))
+        bm.faces.new((a1, a2, b2, b1))
+        bm.faces.new((a0, a1, b1, b0))
+    bm.faces.new(vs[0])
+    bm.faces.new(vs[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    p.add(role, bm, ID)
+
+
+def crest(p):
+    """A crista elétrica: uma calha de aço no capuz e uma corrente de elos por trás, de onde saem as lâminas de raio."""
+    p = Flat(p)
+    steps = 15
+    for k in range(steps):
+        a, b = spine(k / steps)[0], spine((k + 1) / steps)[0]
+        _q, d, n = spine((k + 0.5) / steps)
+        big = lerp(1.0, 0.42, k / steps)
+        box(p, "metal" if k % 2 else "dark", frame(a.lerp(b, 0.5) - n * 0.0080, d, n), (0.0340 * big, (b - a).length * 0.90, 0.0200 * big), 0.0040 * big)
+        if k % 2 == 0 and k < 13:               # os elétrodos
+            for s in (-1, 1):
+                gem(p, "hazard", frame(a.lerp(b, 0.5) + X * (s * 0.0150 * big) - n * 0.0010, n + X * s * 0.5), [(x * 0.0060 * big, 0, z * 0.0060 * big) for x in (-1, 1) for z in (-1, 1)] + [(0, 0.0240 * big, 0)], 0.0)
+    crest_blade(p, "spark", 0.0, 0.1500, 0.0120)
+    crest_blade(p, "glow", 0.0, 0.0640, 0.0135)
+    for s in (-1, 1):
+        crest_blade(p, "spark", s * 34.0, 0.1050, 0.0080, 0.05)
 
 
 # ======================================================================================
@@ -568,6 +711,7 @@ def shoulder(p, side):
     plate(p, "rust", M, [(0.2520, 1.3260, -0.0480), (0.2780, 1.3240, 0.0900), (0.2860, 1.2580, 0.0820), (0.2640, 1.2460, -0.0200), (0.2600, 1.2680, -0.0420)], (0.15, 1.30, 0.0), 0.0080, 0.0024, 0.0, 0.0)
     for z in (-0.0240, 0.0560):
         box(p, "metal", M @ T(0.2560, 1.3240, z), (0.0160, 0.0240, 0.0160), 0.0030)
+    flash(p, "hazard", M @ facing((0.2740, 1.2920, 0.0240), (1, -0.10, -0.12)), 0.0230, 0.0050)
     screws(p, M, [((0.2280, 1.3680, -0.0380), (0.5, 0.8, -0.2)), ((0.2440, 1.3680, 0.0660), (0.5, 0.8, 0.1)), ((0.1840, 1.3780, 0.0560), (-0.2, 1, 0))])
 
 
@@ -971,10 +1115,15 @@ def toe(p, side):
 # ======================================================================================
 def build_body(model, face_role="face"):
     head(model.part("cabeca", "cabeca"), face_role)
+    crest(model.part("crista", "cabeca"))
     neck(model.part("pescoco", "pescoco"))
     scarf(model.part("lenco", "peito"))
     torso(model.part("peito", "peito"))
     back(model.part("costas", "peito"))
+    for side, sfx in ((1, ".R"), (-1, ".L")):
+        for k in range(len(DRUMS)):
+            drum(Flat(model.part(f"tambor{k}{sfx}", "peito")), drum_frame(k, side))
+    thunder(model.part("trovoada", "peito"))
     waist(model.part("cintura", "bacia"))
     pelvis(model.part("bacia", "bacia"))
     for side, sfx in ((1, ".R"), (-1, ".L")):
