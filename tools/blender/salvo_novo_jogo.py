@@ -16,7 +16,7 @@ import broto_novo as br
 import salvo_novo as sn
 from mathutils import Matrix, Vector
 
-PREFIX = "salvon_"
+PREFIX = jogo.prefix("salvon_")
 FINE, FINE_HEAD = 0.50, 0.58
 HIP = Vector(sn.HIP)
 THIGH, SHIN = 0.259, 0.257            # as pernas direitas: a anca fica à mesma altura do chão
@@ -76,7 +76,7 @@ def pod_nodes():
 
 def rig():
     mouth = sn.pod_motion(1.0)["casulo"] @ sn.BODY @ (sn.POD + Vector((0, sn.POD_H / 2, -sn.POD_D / 2 - 0.05)))
-    entry, muzzle = ARM.rig(sn.FORE * (sn.PORT_V - sn.JACKET - sn.TUBE - sn.MUZZLE + 0.004), 3.0, 1.0, pod_mouth=bj.vec(mouth), viewmodel=[0.72, -0.16])
+    entry, muzzle = ARM.rig(sn.FORE * (sn.PORT_V - sn.JACKET - sn.TUBE - sn.MUZZLE + 0.004), 3.0, 1.0, pod_mouth=bj.vec(mouth), viewmodel=[0.72, -0.16], limbs=JOINTS)
     entry["nodes"] += pod_nodes()
     return entry, muzzle
 
@@ -94,28 +94,16 @@ def head_part(p):
 def torso_part(p):
     for build in (sn.torso, sn.back, sn.neck):
         build(body(p))
-    for build in (sn.waist, sn.pelvis):
-        build(sn.Through(jogo.Placed(p), sn.BASE))
 
 
-def shoulders_part(p):
-    for side in (-1, 1):
-        sn.shoulder(body(p), side)
-
-
-def arm_part(p):
-    """A junta Arm: os dois braços de cima, o antebraço esquerdo e a mão."""
-    sn.upper_arm(jogo.Placed(p), -1)
-    sn.upper_arm(jogo.Placed(p, ARM.upper), 1)
-    whole = jogo.Everything(p)
-    sn.forearm(whole, -1, "")
-    sn.hand(whole, -1, "")
+LIMBS, JOINTS = jogo.limbs(ARM, (0, 0.820, 0.015), (sn.waist, sn.pelvis), lambda p: sn.forearm(jogo.Everything(p), -1, ""),
+                           lambda p: sn.hand(jogo.Everything(p), -1, ""), lambda p, side: sn.shoulder(body(p), side), sn.BASE)
 
 
 if __name__ == "__main__":
     hand = [name for name in REST_HAND]
     ready = ["porta", "escudo0", "escudo1", "tambor", "mira", "alavanca"] + hand
-    parts = {"head": head_part, "torso": torso_part, "shoulders": shoulders_part, "arm": arm_part}
+    parts = {"head": head_part, "torso": torso_part, **LIMBS}
     parts.update(ARM.parts(ready + ["camisa", "cano"], ready))
     for side, sfx in ((-1, "l"), (1, "r")):
         parts["leg_" + sfx] = jogo.leg_part(sn, side, THIGH, SHIN, sn.TOE_HINGE)

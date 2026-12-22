@@ -15,7 +15,7 @@ import bit_novo_jogo as bj
 import orbita_novo as on
 from mathutils import Vector
 
-PREFIX = "orbitan_"
+PREFIX = jogo.prefix("orbitan_")
 FINE, FINE_HEAD, FINE_LOOSE = 0.50, 0.56, 0.42      # (as peças que só se veem a mexer levam menos)
 HIP = Vector(on.HIP)
 THIGH, SHIN = 0.3260, 0.3240          # as pernas direitas: a anca fica à mesma altura do chão
@@ -44,9 +44,9 @@ LOOSE = [entry[0].lower() for entry in ARM.moving]
 
 
 def rig():
-    entry, muzzle = ARM.rig(on.PORT_V - on.OUTS[2] + 0.0030, 3.4, 0.7, viewmodel=[0.74, -0.04])
+    entry, muzzle = ARM.rig(on.PORT_V - on.OUTS[2] + 0.0030, 3.4, 0.7, viewmodel=[0.74, -0.04], limbs=JOINTS)
     axis = on.RING_TILT.to_3x3() @ Vector((0, 1, 0))
-    entry["nodes"].append({"name": "RRing", "part": PREFIX + "ring", "parent": "Body", "pivot": bj.vec(on.RING_AT),
+    entry["nodes"].append({"name": "RRing", "part": PREFIX + "ring", "parent": "Pelvis", "pivot": bj.vec(on.RING_AT),
                            "keys": [[0.0, bj.ZERO, bj.IDENT]], "spin": [*bj.vec(axis), 0.7]})
     return entry, muzzle
 
@@ -60,27 +60,16 @@ def head_part(p):
 
 def torso_part(p):
     q = jogo.Placed(p)
-    for build in (on.torso, on.back, on.waist, on.pelvis):
+    for build in (on.torso, on.back):
         build(q)
 
 
-def shoulders_part(p):
-    for side in (-1, 1):
-        on.shoulder(jogo.Placed(p), side)
-
-
-def arm_part(p):
-    """A junta Arm: os dois braços de cima, a manga esquerda e a luva."""
-    on.upper_arm(jogo.Placed(p), -1)
-    on.upper_arm(jogo.Placed(p, ARM.upper), 1)
-    whole = jogo.Everything(p)
-    on.forearm(whole, -1, "")
-    on.hand(whole, -1, "")
+LIMBS, JOINTS = jogo.limbs(ARM, on.WAIST, (on.waist, on.pelvis), lambda p: on.forearm(jogo.Everything(p), -1, ""), lambda p: on.hand(jogo.Everything(p), -1, ""))
 
 
 if __name__ == "__main__":
     still = ["aba0", "aba1", "pulso", "mira", "foco"] + list(REST_HAND)
-    parts = {"head": head_part, "torso": torso_part, "shoulders": shoulders_part, "arm": arm_part, "ring": lambda p: on.ring(jogo.Placed(p))}
+    parts = {"head": head_part, "torso": torso_part, **LIMBS, "ring": lambda p: on.ring(jogo.Placed(p))}
     parts.update(ARM.parts(still + ["tubo0", "tubo1"], still))
     for side, sfx in ((-1, "l"), (1, "r")):
         parts["leg_" + sfx] = jogo.leg_part(on, side, THIGH, SHIN, on.TOE_HINGE)

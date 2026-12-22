@@ -7,6 +7,7 @@ extends SceneTree
 # (then run tools/glow_dark_portraits.py to bloom that neon).
 const View = preload("res://scripts/presentation/arena_view.gd")
 const Robots = preload("res://scripts/presentation/robots.gd")
+const Motion = preload("res://scripts/presentation/robot_motion.gd")
 const SIZE = 512
 const OUT = "res://art/robots/portraits/"
 
@@ -61,6 +62,9 @@ func run() -> void:
 		# Um braço que se transforma: a arma pronta e o cano no antebraço, como nos cartões.
 		Robots.pose_rig(body, 1.0)
 		Robots.carry_gun(body)
+		var mover = Motion.of(body)      # os robôs novos: de pé, como estão no jogo
+		if mover != null:
+			mover.pose_for_photo()
 		# A bust, not the whole robot: frame from the top of the head down about a metre, so
 		# the face fills the avatar disc whatever the robot's height (crowns and horns too).
 		var top = 0.0

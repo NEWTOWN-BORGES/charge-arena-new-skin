@@ -1,9 +1,9 @@
 # BIT novo: modelo 3D a partir da ficha
 
-O modelo do novo BIT, feito no Blender peça a peça a partir da ficha de personagem do Codex
-(`ficha.jpg`). No jogo só entra nas versões exportadas com a marca `bit_novo` (kit
-`art/robots/bitnovo.glb`, feito por `tools/blender/bit_novo_jogo.py` com as mesmas peças); o BIT
-de sempre não muda.
+O modelo do novo BIT. A primeira volta foi feita no Blender peça a peça a partir da ficha de personagem do Codex
+(`ficha.jpg`); a segunda, o estudante de engenharia, é a que está no jogo (kit `art/robots/bitnovo.glb`, feito por
+`tools/blender/bit_estudante_jogo.py`). Só entra nas versões exportadas com a marca `bit_novo`; nas outras, o BIT de sempre
+não muda.
 
 ## Ficheiros
 
@@ -17,10 +17,10 @@ de sempre não muda.
 | `perto.jpg` | Grandes planos dos pormenores: fios, fichas, braçadeiras, anilhas e porcas. |
 | `bit_novo.blend` | O modelo para abrir no Blender. Traz o esqueleto na pose da ficha e a mota ao lado. As mãos «aberta» e «guiador» e o canhão estão escondidos, prontos a mostrar. |
 
-## Segunda volta: o estudante de engenharia (proposta)
+## Segunda volta: o estudante de engenharia
 
 `estudante.jpg` mostra o antes e o depois. O BIT serviu de base aos outros robôs e ficou para trás; este é feito com o que
-eles lhe ensinaram, e ainda não está no jogo. Continua esguio, com a cara de ecrã, a câmara do lado direito, a antena do
+eles lhe ensinaram. Continua esguio, com a cara de ecrã, a câmara do lado direito, a antena do
 esquerdo, o núcleo, o «01» e os joelhos de cor.
 
 - **Cabeça pequena:** um ecrã de queixo estreito numa concha arredondada, com auscultadores e os óculos da mota na testa.
@@ -34,10 +34,10 @@ esquerdo, o núcleo, o «01» e os joelhos de cor.
 Refaz-se com `python3 tools/blender/bit_estudante.py estudio <pasta>` (e `perto`, `braco`, `acao`). O `bit_novo.py` continua a
 ser a caixa de ferramentas dos outros robôs.
 
-## BIT DE ELITE (proposta)
+## BIT DE ELITE
 
 `elite.jpg` mostra a versão da história difícil, feita sobre o estudante: o BIT depois de o HÉLIO lhe ensinar o RAIO DE
-ELITE. É da equipa Raio Solar e não traz coroa. Ainda não está no jogo.
+ELITE. É da equipa Raio Solar e não traz coroa. No jogo é `art/robots/bitelite.glb` (`versoes_jogo.py bit_elite`).
 
 - **Blusão azul-petróleo com néon dourado**, com duas abas compridas em cauda de cometa.
 - **O sol da equipa** ao peito, com os raios a correr pelo blusão, nas ombreiras, na fivela e nos joelhos.

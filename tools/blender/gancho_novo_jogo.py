@@ -17,7 +17,7 @@ import bit_novo_jogo as bj
 import gancho_novo as gn
 from mathutils import Matrix, Vector
 
-PREFIX = "ganchon_"
+PREFIX = jogo.prefix("ganchon_")
 FINE, FINE_HEAD = 0.50, 0.56
 FINE_LOOSE = 0.40                     # as peças da âncora que só se veem a mexer
 HIP = Vector(gn.HIP)
@@ -69,7 +69,7 @@ def rig():
     ring = gn.FROM_OLD @ Vector((0, gn.old.S_TOP - 0.055 - gn.SHANK_LONG, 0))
     spot = lambda v: bj.vec(ARM.fore @ Vector((0, v, 0)))
     entry, muzzle = ARM.rig(crown - gn.TIP, 3.4, 1.0, viewmodel=[0.62, -0.10], hawse=spot(gn.PORT_V), hawse_node="RForearm",
-                            ring=spot(ring.y - gn.OUT), ring_node="Gun", crown=gn.TIP)
+                            ring=spot(ring.y - gn.OUT), ring_node="Gun", crown=gn.TIP, limbs=JOINTS)
     pivot = next(node["pivot"] for node in entry["nodes"] if node["name"] == "Gun")
     winch = bj.vec(ARM.fore @ Vector((0, -0.0620, 0.0820)))
     entry["nodes"] += [
@@ -90,26 +90,14 @@ def torso_part(p):
     q = jogo.Placed(p)
     for build in (gn.torso, gn.back):
         build(q)
-    for build in (gn.waist, gn.pelvis):
-        build(gn.Through(q, gn.BASE))
 
 
-def shoulders_part(p):
-    for side in (-1, 1):
-        gn.shoulder(jogo.Placed(p), side)
-
-
-def arm_part(p):
-    """A junta Arm: os dois braços de cima, o antebraço esquerdo e a mão."""
-    gn.upper_arm(jogo.Placed(p), -1)
-    gn.upper_arm(jogo.Placed(p, ARM.upper), 1)
-    whole = jogo.Everything(p)
-    gn.forearm(whole, -1, "")
-    gn.hand(whole, -1, "")
+LIMBS, JOINTS = jogo.limbs(ARM, (0, 0.770, 0.004), (gn.waist, gn.pelvis), lambda p: gn.forearm(jogo.Everything(p), -1, ""),
+                           lambda p: gn.hand(jogo.Everything(p), -1, ""), low=gn.BASE)
 
 
 if __name__ == "__main__":
-    parts = {"head": head_part, "torso": torso_part, "shoulders": shoulders_part, "arm": arm_part,
+    parts = {"head": head_part, "torso": torso_part, **LIMBS,
              "rhelm": lambda p: gn.helm(jogo.Placed(p)),
              "rwinch": lambda p: ARM.place(p, ["molinete"], lambda n: ARM.a),
              "rwhole": lambda p: ARM.place(p, ANCHOR, ARM.posed(1.0))}

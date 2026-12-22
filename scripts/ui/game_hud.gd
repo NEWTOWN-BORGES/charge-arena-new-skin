@@ -547,6 +547,7 @@ func build_skins_menu() -> void:
 		zoom_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		zoom_button.pressed.connect(func(): zoom_viewer(item[1]))
 		zoom_controls.add_child(zoom_button)
+	build_moves()
 	# Name, weapon, palette, ultimate and the thumbnail grid: more than a phone screen
 	# holds, so the column scrolls inside the panel.
 	skins_scroll = ScrollContainer.new()
@@ -733,6 +734,112 @@ const PEDESTAL_TOP = Color("cfd4d9")
 const HANGAR_EXPOSURE = 0.85
 const HANGAR_SATURATION = 1.2
 
+# ---- os movimentos, no hangar ----
+const Motion = preload("res://scripts/presentation/robot_motion.gd")
+## Os movimentos que se podem ver: [chave, nome no botão]. Dos gestos em diante são os de robot_clips.gd.
+const MOVES := [["andar", "ANDAR"], ["correr", "CORRER"], ["lado", "DE LADO"], ["agachar", "AGACHAR"], ["saltar", "SALTO"],
+	["deslizar", "DESLIZAR"], ["rebolar", "CAMBALHOTA"], ["escalar", "ESCALAR"], ["disparar", "DISPARAR"], ["mirar", "MIRAR"],
+	["acenar", "ACENAR"], ["festejar", "FESTEJAR"], ["provocar", "PROVOCAR"], ["danca_robo", "DANÇA DO ROBÔ"], ["danca_passo", "DANÇA"],
+	["danca_gira", "PIRUETA"], ["sentar", "SENTAR"]]
+const HANDS_FREE := ["andar", "correr", "saltar", "deslizar", "rebolar", "escalar"]      # com a mão, para se verem os braços a bombear
+var viewer_moves: ScrollContainer
+var viewer_move_keys: Dictionary = {}
+var viewer_move := ""
+var viewer_move_t := 0.0
+var viewer_hop := 0.0            # a que altura vai o salto
+var viewer_hop_t := -1.0         # e há quanto tempo saltou (-1 = no chão)
+
+func build_moves() -> void:
+	# Uma fila de botões que se arrasta com o dedo: tocar num mostra esse movimento, tocar outra vez pára.
+	viewer_moves = ScrollContainer.new()
+	viewer_moves.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	viewer_moves.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	viewer_moves.custom_minimum_size.y = 48
+	viewer_column.add_child(viewer_moves)
+	var row = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	viewer_moves.add_child(row)
+	for item in MOVES:
+		var key = make_button(item[1], false)
+		key.custom_minimum_size.y = 44
+		key.add_theme_font_size_override("font_size", 15)
+		key.mouse_filter = Control.MOUSE_FILTER_PASS      # arrastar por cima de um botão também arrasta a fila
+		key.pressed.connect(func(): show_move("" if viewer_move == item[0] else String(item[0])))
+		row.add_child(key)
+		viewer_move_keys[item[0]] = key
+
+## Mostra um movimento no pedestal ("" = parado, com as manias dele).
+func show_move(move: String) -> void:
+	viewer_move = move
+	viewer_move_t = 0.0
+	viewer_hop = 0.0
+	viewer_hop_t = -1.0
+	for key in viewer_move_keys:
+		paint_button(viewer_move_keys[key], key == move)
+		(viewer_move_keys[key] as Button).add_theme_font_size_override("font_size", 15)
+	for brick in viewer_bricks:      # com o robô a correr, os tijolos da exposição saem do caminho
+		brick.visible = move == ""
+	var mover = Motion.of(viewer_pilot.get_node("Body")) if is_instance_valid(viewer_pilot) else null
+	if mover == null:
+		return
+	mover.mantle_t = -1.0
+	mover.roll_t = -1.0
+	mover.ads = 0.0
+	mover.play(move if Motion.Clips.EMOTES.has(move) else "", true)
+
+## Um robô novo no pedestal: o movimento escolhido, em cima de uma passadeira que não se vê.
+func drive_viewer(mover, body: Node3D, dt: float) -> void:
+	viewer_move_t += dt
+	var t: float = viewer_move_t
+	var flow := Vector3.ZERO
+	var crouch := 0.0
+	var slide := false
+	var pitch := 0.0
+	mover.roll_t = -1.0
+	mover.mantle_t = -1.0
+	mover.ads = move_toward(mover.ads, 1.0 if viewer_move == "mirar" else 0.0, dt * 4.0)
+	match viewer_move:
+		"andar": flow.z = -mover.speed_at(0.50)
+		"correr": flow.z = -mover.speed_at(lerpf(1.35, 2.6, smoothstep(1.6, 2.6, fposmod(t, 5.2)) - smoothstep(4.4, 5.2, fposmod(t, 5.2))))
+		"lado": flow.x = mover.speed_at(1.30) * (1.0 if fposmod(t, 4.4) < 2.2 else -1.0)
+		"agachar":
+			crouch = 1.0
+			if fposmod(t, 4.4) > 1.5:
+				flow.z = -mover.speed_at(0.62)
+		"saltar":
+			flow.z = -mover.speed_at(1.10)
+			if viewer_hop_t < 0.0 and fposmod(t, 1.6) < dt and t > 0.3:
+				viewer_hop_t = 0.0
+		"deslizar":
+			flow.z = -mover.speed_at(2.4)
+			slide = fposmod(t, 2.7) > 1.55
+		"rebolar":
+			flow.z = -mover.speed_at(1.5)
+			var roll: float = (fposmod(t, 2.2) - 1.2) / 0.72
+			mover.roll_t = roll if roll > 0.0 and roll < 1.0 else -1.0
+		"escalar":
+			var climb: float = (fposmod(t, 2.4) - 0.9) / 1.0
+			mover.mantle_t = climb if climb > 0.0 and climb < 1.0 else -1.0
+		"mirar": pitch = 0.22 * sin(t * 1.3)
+	if viewer_hop_t >= 0.0:
+		viewer_hop_t += dt
+		viewer_hop = 5.2 * viewer_hop_t - 9.0 * viewer_hop_t * viewer_hop_t
+		flow.y = 5.2 - 18.0 * viewer_hop_t
+		if viewer_hop <= 0.0:
+			viewer_hop = 0.0
+			viewer_hop_t = -1.0
+			flow.y = 0.0
+			mover.land(0.75)
+	if viewer_move != "" and not mover.playing() and Motion.Clips.EMOTES.has(viewer_move):
+		mover.play(viewer_move, true)
+	if viewer_move != "":            # a mão ou a arma, conforme o movimento
+		var open: bool = HANDS_FREE.has(viewer_move) or mover.wants_hand()
+		body.set_meta("deploy", move_toward(float(body.get_meta("deploy", 1.0)), 0.0 if open else 1.0, dt * 1.6))
+	elif mover.wants_hand():         # uma mania que pede a mão
+		body.set_meta("deploy", move_toward(float(body.get_meta("deploy", 1.0)), 0.0, dt * 1.6))
+	mover.update(dt, flow, viewer_hop_t < 0.0, crouch, slide, pitch)
+	body.position.y += viewer_hop
+
 func frame_viewer(tall: float) -> void:
 	# Pull the camera back until the whole pilot fits, however tall this one is. A crown, a
 	# lantern mast or a tricorne used to walk straight out of the top of the frame.
@@ -837,6 +944,9 @@ func build_viewer_pilot() -> void:
 			viewer_bricks[1].get_node("HP2b").hide()
 	viewer_skin = preview_index
 	viewer_locked = locked
+	if is_instance_valid(viewer_moves):      # só os robôs em juntas têm movimentos para mostrar
+		viewer_moves.visible = not locked and not showcase and Motion.can(viewer_pilot.get_node("Body"))
+		show_move("")
 	tint_backdrop()
 	viewer_fire_timer = 0.35
 	viewer_rig_t = 0.6
@@ -901,24 +1011,34 @@ func animate_viewer(dt: float) -> void:
 		viewer_yaw = lerp_angle(viewer_yaw, VIEWER_FRONT + viewer_rig_turn * smoothstep(0.0, 0.35, viewer_rig_k), minf(dt * 2.5, 1.0))
 	viewer_turntable.rotation.y = viewer_yaw
 	var body: Node3D = viewer_pilot.get_node("Body")
-	viewer_rig_k = animate_viewer_rig(body, dt)
-	body.position.y = sin(viewer_clock * 2.2) * 0.02
+	var mover = Motion.of(body)
+	if mover == null or (viewer_move == "" and not mover.wants_hand()):
+		viewer_rig_k = animate_viewer_rig(body, dt)
+	else:
+		viewer_rig_k = 1.0 - clampf(float(body.get_meta("deploy", 1.0)) * 1.02, 0.0, 1.0)
+		viewer_rig_turn = 0.0
 	arena_view.spin_parts(body, viewer_clock)
+	if mover != null:
+		drive_viewer(mover, body, dt)
+	else:
+		body.position.y = sin(viewer_clock * 2.2) * 0.02
 	# Alive on the turntable: the head looks about, the free arm breathes.
-	var head: Node3D = body.get_node_or_null("Head")
+	var head: Node3D = body.get_node_or_null("Head") if mover == null else null
 	if head != null:
 		head.rotation.y = sin(viewer_clock * 0.7) * 0.3
 		head.rotation.x = sin(viewer_clock * 1.3) * 0.05
-	var arm: Node3D = body.get_node_or_null("Arm")
+	var arm: Node3D = body.get_node_or_null("Arm") if mover == null else null
 	if arm != null:
 		arm.rotation.x = sin(viewer_clock * 1.1) * 0.12
 	var gun: Node3D = body.get_node("Gun")
 	var flash: Node3D = gun.get_node("Flash")
 	viewer_fire_timer -= dt
-	if viewer_fire_timer <= 0 and viewer_rig_k <= 0.0:
-		viewer_fire_timer = 1.6
+	if viewer_fire_timer <= 0 and viewer_rig_k <= 0.0 and (mover == null or not mover.playing()):
+		viewer_fire_timer = 0.36 if viewer_move == "disparar" else 1.6
 		# The barrel slides back into its housing (Robots.carry_gun).
 		gun.set_meta("kick", 0.13)
+		if mover != null:
+			mover.kick = 0.13
 		flash.scale = Vector3.ONE * 0.34
 		spawn_viewer_shot(flash.global_position, -body.global_transform.basis.z)
 		if viewer_sound_pending:
@@ -926,9 +1046,12 @@ func animate_viewer(dt: float) -> void:
 			viewer_sound_pending = false
 			viewer_audio.stream = load(Skins.SHOT_SOUND % Skins.base_of(viewer_skin))
 			viewer_audio.play()
-	gun.set_meta("kick", lerpf(float(gun.get_meta("kick", 0.0)), 0.0, minf(dt * 18, 1)))
-	# The arms breathe with the gun in the forearm: the barrel goes where they go.
-	Robots.carry_gun(body)
+	if mover != null:
+		mover.kick = lerpf(mover.kick, 0.0, minf(dt * 16.0, 1.0))
+	else:
+		gun.set_meta("kick", lerpf(float(gun.get_meta("kick", 0.0)), 0.0, minf(dt * 18, 1)))
+		# The arms breathe with the gun in the forearm: the barrel goes where they go.
+		Robots.carry_gun(body)
 	flash.scale = flash.scale.lerp(Vector3.ONE * 0.001, minf(dt * 22, 1))
 	var shot_color: Color = viewer_palette().shot
 	for shot in viewer_shots.duplicate():
@@ -4313,6 +4436,8 @@ func layout() -> void:
 	var body_room = maxf(180, skin_room - chrome)
 	var zoom_row: Control = viewer_column.get_child(1)
 	var zoom_room = zoom_row.get_combined_minimum_size().y + viewer_column.get_theme_constant("separation")
+	if is_instance_valid(viewer_moves):
+		zoom_room += viewer_moves.custom_minimum_size.y + viewer_column.get_theme_constant("separation")
 	var detail_room = clampf(body_room * 0.20, 110, 160) if skins_body.vertical else 120.0
 	if workshop_mode and skins_body.vertical:
 		# The workshop needs room for its rows of paints and shots; the model gives some up.

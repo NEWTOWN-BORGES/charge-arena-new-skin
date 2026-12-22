@@ -9,6 +9,8 @@ extends Node3D
 
 enum { REST, CALLED, THROWN }
 const VOID := "9b5cff"                    # a cor da anomalia do mapa: a singularidade dele é a mesma
+const BLOOD := "ff2447"                   # a do ECLIPSE RUBRO, o fim da corrupção
+const RUBRO := 16
 const SPAN := 1.08                        # do meio do robô à ponta das lâminas, vista de perto (para o enquadrar no hangar)
 const GUARD := 0.035                      # quanto as lâminas se afastam com a arma feita (m)
 const OUT := [0.0, 0.13, -0.09]           # e em cada ponto da ultimate: abre-se a chamar, aperta-se a puxar
@@ -79,7 +81,7 @@ func _drift(dt: float) -> void:
 	_seen = home * position
 
 func _orb() -> Node3D:
-	return get_parent().get_node_or_null("Arm/ROrb") as Node3D
+	return get_parent().get_node_or_null("Arm/UpperL/ForeL/HandL/ROrb") as Node3D
 
 static func of(robot: Node) -> Node:
 	if robot == null or not is_instance_valid(robot):
@@ -112,6 +114,10 @@ static func ride(view, robot: Node, at: Vector3, speed: float, life: float, size
 		var flat := Basis(wheel.axis, -blade[1])           # deitada ao longo do X, com a raiz na origem
 		copy.transform = Transform3D(flat, flat * (mesh.position - Vector3(cos(blade[1]), sin(blade[1]), 0.0) * blade[3]))
 		view.effects.append({"node": fin, "v": away * speed, "ttl": life, "life": life, "gravity": false, "base": fin.scale, "keep": true, "energy": []})
+
+## A cor do vazio deste robô: violeta no ECLIPSE, sangue no RUBRO.
+static func tone_of(robot: Node) -> Color:
+	return Color(BLOOD if robot != null and is_instance_valid(robot) and int(robot.get_meta("robot_skin", 0)) == RUBRO else VOID)
 
 static func stage_of(robot: Node) -> int:
 	var wheel := of(robot)

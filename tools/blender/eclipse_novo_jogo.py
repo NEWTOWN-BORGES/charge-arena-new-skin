@@ -27,7 +27,7 @@ import eclipse_novo as ec
 from broto_novo import lerp
 from mathutils import Vector
 
-PREFIX = "eclipsen_"
+PREFIX = jogo.prefix("eclipsen_")
 FINE, FINE_HEAD, FINE_LOOSE = 0.70, 0.85, 0.60      # (as peças que só se veem a mexer levam menos)
 HIP = Vector(ec.HIP)
 THIGH, SHIN = 0.4950, 0.5050          # as pernas direitas: a anca fica à mesma altura do chão
@@ -87,7 +87,7 @@ LOOSE = [entry[0].lower() for entry in ARM.moving]
 
 
 def rig():
-    entry, muzzle = ARM.rig(ec.TIP_V, 3.8, 0.5, viewmodel=[0.72, -0.04])
+    entry, muzzle = ARM.rig(ec.TIP_V, 3.8, 0.5, viewmodel=[0.72, -0.04], limbs=JOINTS)
     still = [[0.0, bj.ZERO, bj.IDENT]]
     add = lambda name, part, parent, pivot, **more: entry["nodes"].append({"name": name, "part": PREFIX + part if part else "", "parent": parent, "pivot": bj.vec(pivot), "keys": still, **more})
     add("RWheel", "", "Body", ec.WHEEL, shards=[0.0, 0.0, 1.0, 0.07])
@@ -98,7 +98,7 @@ def rig():
             add(f"RShard{i}{k}", f"shard{i}{k}", "RWheel", ec.WHEEL, shard=[round(rest, 5), round(crown, 5), shard[1]])
     add("RCrest", "crest", "Body", ec.CREST, spin=[*bj.vec(Vector((0, 0.12, 1)).normalized()), -0.45])
     add("RDisc", "disc", "Head", ec.MOON, float=[0.0070, 0.8, 0.0, 0.02])
-    add("ROrb", "orb", "Arm", ec.orb_at(), float=[0.0090, 1.3, 1.0, 0.05])
+    add("ROrb", "orb", "HandL", ec.orb_at(), float=[0.0090, 1.3, 1.0, 0.05])
     tilt = (Vector((0.16, 1.0, 0.10))).normalized()
     add("ROrbit", "orbit", "ROrb", ec.orb_at(), spin=[*bj.vec(tilt), 1.1])
     return entry, muzzle
@@ -111,27 +111,17 @@ def head_part(p):
 
 def torso_part(p):
     q = jogo.Placed(p)
-    for build in (ec.torso, ec.back, ec.collar, ec.cape, ec.neck, ec.waist, ec.pelvis):
+    for build in (ec.torso, ec.back, ec.collar, ec.cape, ec.neck):
         build(q)
 
 
-def shoulders_part(p):
-    for side in (-1, 1):
-        ec.shoulder(jogo.Placed(p), side)
-
-
-def arm_part(p):
-    """A junta Arm: os dois braços de cima, o antebraço esquerdo erguido e a garra aberta."""
-    ec.upper_arm(jogo.Placed(p), -1)
-    ec.upper_arm(jogo.Placed(p, ARM.upper), 1)
-    whole = jogo.Everything(p)
-    ec.forearm(whole, -1, "")
-    ec.hand(whole, -1, "")
+LIMBS, JOINTS = jogo.limbs(ARM, (0, 1.285, 0.016), (ec.waist, ec.pelvis), lambda p: ec.forearm(jogo.Everything(p), -1, ""), lambda p: ec.hand(jogo.Everything(p), -1, ""))
+JOINTS["wrist_l"] = bj.vec(Vector((-ec.HELD.x, ec.HELD.y, ec.HELD.z)))         # (o antebraço esquerdo dele está erguido)
 
 
 if __name__ == "__main__":
     loose = lambda fn: lambda p: fn(jogo.Placed(p))
-    parts = {"head": head_part, "torso": torso_part, "shoulders": shoulders_part, "arm": arm_part,
+    parts = {"head": head_part, "torso": torso_part, **LIMBS,
              "ring": loose(ec.light_ring), "crest": loose(ec.crest), "disc": loose(ec.black_moon), "orb": loose(ec.orb), "orbit": loose(ec.orb_ring)}
     for i, side in enumerate((1, -1)):
         for k in range(len(ec.SHARDS)):

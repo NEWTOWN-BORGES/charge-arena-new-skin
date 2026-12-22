@@ -68,11 +68,11 @@ func run() -> void:
 	check(String(pal_b.get("shell", "")) == "c4a66e" and pal_b.has("rust"), "o SALVO BLINDADO é camuflado de deserto")
 	var skin_s := _catalog("SALVO")
 	var skin_b := _catalog("SALVO BLINDADO")
-	check(String(skin_s.get("body", "")) == "76824a" and String(skin_b.get("body", "")) == "c4a66e", "as skins têm as cores novas (verde-tropa e deserto)")
+	check(String(skin_s.get("body", "")) == "76824a" and String(skin_b.get("body", "")) == "24271f", "as skins têm as cores dos robôs novos (verde-tropa e preto-azeitona)")
 	check(String(skin_s.get("weapon", "")) == "Metralhadora Pesada", "a arma do SALVO é a metralhadora pesada")
-	# O BLINDADO distingue-se: néon verde de visão noturna e a metralhadora rotativa no braço.
-	check(String(pal_b.get("glow", "")) == "4dff6a" and String(skin_b.get("shot", "")) == "4dff6a", "o néon e os tiros do BLINDADO são verdes de visão noturna")
-	check(String(skin_b.get("weapon", "")) == "Metralhadora Rotativa", "a arma do BLINDADO é a metralhadora rotativa")
+	# O BLINDADO distingue-se: o antigo, pelo néon verde e a metralhadora rotativa no braço; o corrompido novo, pelo vermelho.
+	check(String(pal_b.get("glow", "")) == "4dff6a", "o néon do BLINDADO antigo é verde de visão noturna")
+	check(String(skin_b.get("shot", "")) == "ff4a34" and String(skin_b.get("weapon", "")) == "Metralhadora Pesada", "o corrompido novo dispara a vermelho, com a metralhadora do SALVO")
 	var add_b: Dictionary = cast[blindado].get("parts_add", {})
 	check(String(add_b.get("gun", "")) == "salvox_gun" and String((add_b.get("rig_parts", {}) as Dictionary).get("salvo2_rjacket", "")) == "salvox_rjacket" and bool(add_b.get("gun_spin", false)),
 		"o BLINDADO troca o cano e a camisa pela metralhadora rotativa")

@@ -18,7 +18,7 @@ import bit_novo_jogo as bj
 import faisca_novo as fn
 from mathutils import Matrix, Vector
 
-PREFIX = "faiscan_"
+PREFIX = jogo.prefix("faiscan_")
 FINE = 1.0                            # tudo são planos: não há curvas a poupar
 HIP = Vector(fn.HIP)
 THIGH, SHIN = 0.4250, 0.5550          # as pernas direitas: a anca fica à mesma altura do chão
@@ -56,7 +56,7 @@ SWAY, PACE, TRAIL = 0.0130, 1.5, 0.09
 
 
 def rig():
-    entry, muzzle = ARM.rig(fn.PIVOT_V - (0.1160 + fn.NOSE + 0.0290) * fn.BOW, 3.4, 0.6, viewmodel=[1.00, 0.04])
+    entry, muzzle = ARM.rig(fn.PIVOT_V - (0.1160 + fn.NOSE + 0.0290) * fn.BOW, 3.4, 0.6, viewmodel=[1.00, 0.04], limbs=JOINTS)
     still = [[0.0, bj.ZERO, bj.IDENT]]
     entry["nodes"].append({"name": "RStorm", "part": PREFIX + "storm", "parent": "Body", "pivot": bj.vec(fn.STORM), "keys": still,
                            "float": [0.0, 1.0, 0.0, TRAIL]})
@@ -90,27 +90,16 @@ def head_part(p):
 
 def torso_part(p):
     q = jogo.Placed(p)
-    for build in (fn.torso, fn.back, fn.neck, fn.scarf, fn.waist, fn.pelvis):
+    for build in (fn.torso, fn.back, fn.neck, fn.scarf):
         build(q)
 
 
-def shoulders_part(p):
-    for side in (-1, 1):
-        fn.shoulder(jogo.Placed(p), side)
-
-
-def arm_part(p):
-    """A junta Arm: os dois braços de cima, o antebraço esquerdo e a mão."""
-    fn.upper_arm(jogo.Placed(p), -1)
-    fn.upper_arm(jogo.Placed(p, ARM.upper), 1)
-    whole = jogo.Everything(p)
-    fn.forearm(whole, -1, "")
-    fn.hand(whole, -1, "")
+LIMBS, JOINTS = jogo.limbs(ARM, (0, 1.300, -0.020), (fn.waist, fn.pelvis), lambda p: fn.forearm(jogo.Everything(p), -1, ""), lambda p: fn.hand(jogo.Everything(p), -1, ""))
 
 
 if __name__ == "__main__":
     hand = list(REST_HAND)
-    parts = {"head": head_part, "torso": torso_part, "shoulders": shoulders_part, "arm": arm_part, "storm": lambda p: fn.thunder(jogo.Placed(p))}
+    parts = {"head": head_part, "torso": torso_part, **LIMBS, "storm": lambda p: fn.thunder(jogo.Placed(p))}
     for n, (k, side) in enumerate(DRUMS):
         parts[f"drum{n}"] = drum_part(k, side)
     parts.update(ARM.parts(BOW_PIECES + ["seta", "corda"] + hand, BOW_PIECES + ["cano"] + hand))

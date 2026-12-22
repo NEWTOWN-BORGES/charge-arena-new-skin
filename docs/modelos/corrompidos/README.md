@@ -21,4 +21,15 @@ correntes, os tentáculos e o que troca as peças de um robô (`patch()` de cada
 
     python3 tools/blender/<modelo>.py estudio <pasta> [vistas]
 
-Para o jogo: `python3 tools/blender/versoes_jogo.py <modelo>`.
+## No jogo
+
+`python3 tools/blender/versoes_jogo.py <modelo>` faz o kit de um (`tudo`: os de todos), com o mesmo cozinheiro do robô de
+origem. Cada corrompido veste-se com a marca de exportação do seu robô (`Robots.WORN_WITH`), tem a mesma arma e o mesmo braço
+que se transforma, e:
+
+- **a cara é má:** os olhos fecham-se em cunha e o ecrã falha às tiras (`evil` em `shaders/robot_face.gdshader`);
+- **o corpo treme:** anda curvado e a cabeça dá esticões (`glitch` em `scripts/presentation/robot_clips.gd`);
+- **os acessórios mexem-se:** o que roda (`spin`), o que flutua (`float`) e o que baloiça (`swing`,
+  `scripts/presentation/swinger.gd`): os tentáculos, o papagaio, as plantas carnívoras, as labaredas, as serras.
+
+Os cartões e retratos estão em `art/<robô>_novo/`. O teste é `tests/regression/test_robos_novos.gd`.

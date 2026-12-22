@@ -65,7 +65,7 @@ HAND_NODES = ("RPalm", "RThumb", "RFingers0", "RFingers1", "RFingers2")
 
 
 def rig(prefix=PREFIX, arm=ARM):
-    entry, muzzle = arm.rig(hn.PIVOT.y - 0.0060 - 0.6000 - hn.TIP_OUT, 3.8, 0.5, viewmodel=[0.72, -0.04])
+    entry, muzzle = arm.rig(hn.PIVOT.y - 0.0060 - 0.6000 - hn.TIP_OUT, 3.8, 0.5, viewmodel=[0.72, -0.04], limbs=limbs_of(arm)[1])
     if prefix != PREFIX:
         for node in entry["nodes"]:                      # a mão é a mesma
             if node["name"] in HAND_NODES:
@@ -110,7 +110,7 @@ def head_part(name):
 
 def torso_part(p):
     q = jogo.Placed(p)
-    for build in (hn.torso, hn.back, hn.neck, hn.waist, hn.pelvis):
+    for build in (hn.torso, hn.back, hn.neck):
         build(q)
 
 
@@ -120,23 +120,14 @@ def dusk_torso(p):
     hp.black_sun(jogo.Placed(p))
 
 
-def shoulders_part(p):
-    for side in (-1, 1):
-        hn.shoulder(jogo.Placed(p), side)
-
-
-def arm_part(p):
-    """A junta Arm: os dois braços de cima, o antebraço esquerdo com o escudo, e a mão."""
-    hn.upper_arm(jogo.Placed(p), -1)
-    hn.upper_arm(jogo.Placed(p, ARM.upper), 1)
-    whole = jogo.Everything(p)
-    hn.forearm(whole, -1, "")
-    hn.hand(whole, -1, "")
+def limbs_of(arm):
+    """As juntas do corpo; o antebraço esquerdo leva o escudo."""
+    return jogo.limbs(arm, (0, 1.275, 0.008), (hn.waist, hn.pelvis), lambda p: hn.forearm(jogo.Everything(p), -1, ""), lambda p: hn.hand(jogo.Everything(p), -1, ""))
 
 
 def own_parts(prefix, arm):
     """O que cada versão tem de seu: {nome: função}."""
-    parts = {"head": head_part(prefix + "head"), "torso": torso_part if prefix == PREFIX else dusk_torso, "shoulders": shoulders_part, "arm": arm_part,
+    parts = {"head": head_part(prefix + "head"), "torso": torso_part if prefix == PREFIX else dusk_torso, **limbs_of(arm)[0],
              "halo": lambda p: hn.halo(jogo.Placed(p)), "hub": lambda p: hn.wheel(jogo.Placed(p))}
     for i, side in enumerate((1, -1)):
         parts[f"wing{i}"] = lambda p, side=side: hn.wing(jogo.Placed(p), side)

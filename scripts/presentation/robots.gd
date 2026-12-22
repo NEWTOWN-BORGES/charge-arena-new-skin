@@ -194,6 +194,10 @@ static func colors(skin: int, team: Color, tint: bool = false, override: Diction
 	if String(palette.get("eyes", "")) == "":
 		out.eyes = team.lightened(0.45)
 	out["team"] = team
+	# A cor da eletricidade e do vidro do capacete, em quem as tem diferentes (texto: não são tinta).
+	for extra in ["spark", "dome"]:
+		if palette.has(extra):
+			out[extra] = String(palette[extra])
 	if shadow_build:
 		# In the dark: the body black and drawn unlit (see _mount). Only a hard skin carries
 		# neon - its lights and colour accents burn and trace its shape; a standard pilot is
@@ -229,11 +233,11 @@ static func part(name: String) -> Array:
 	if _parts.is_empty():
 		for library in [KIT, HEROIC_KIT, ECLIPSE_KIT, BATIDA_KIT, ROSCA_KIT, BRICK_STYLES_KIT, MONSTER_KIT]:
 			_read_kit(library)
-	# Os kits dos robôs novos só se carregam nas versões que os vestem: as outras não gastam memória com eles.
-	for mark in NEW_KITS:
-		if not _new_read.has(mark) and use_new(mark):
-			_new_read[mark] = true
-			_read_kit(load(NEW_KITS[mark]))
+	# O kit de um robô novo só se carrega quando alguém o veste (o começo do nome da peça diz qual é).
+	var family: String = name.get_slice("_", 0)
+	if NEW_KITS.has(family) and not _new_read.has(family):
+		_new_read[family] = true
+		_read_kit(load("res://art/robots/" + String(NEW_KITS[family]) + ".glb"))
 	return _parts.get(name, [])
 
 static func _read_kit(library: PackedScene) -> void:
@@ -252,22 +256,26 @@ static func _read_kit(library: PackedScene) -> void:
 ## Os robôs redesenhados: o BIT, o SALVO, a ÓRBITA, o BROTO, o BIGORNA, o ECLIPSE, o ROSCA, o FAÍSCA, a BATIDA, o GANCHO, o HÉLIO e o MAGNUS
 ## (tools/blender/<robô>_novo_jogo.py), entradas "alt" do roster. Só se vestem nas versões exportadas
 ## com a sua marca; as ferramentas de render e os testes podem pedi-los com force_new_bit ou com as
-## marcas em force_new. As versões difíceis e o resto não mudam, menos o MAGNUS IMPERADOR (23), a forma
-## verdadeira do MAGNUS que abre a história difícil, e o HÉLIO POENTE (21), o corrompido: vestem-se com a marca deles.
+## marcas em force_new. As versões (os corrompidos da história difícil, o BIT DE ELITE, o ECLIPSE RUBRO e o MAGNUS IMPERADOR,
+## tools/blender/versoes_jogo.py) vestem-se com a marca do robô de que são feitas (WORN_WITH).
 const Spinner = preload("res://scripts/presentation/spinner.gd")
 const Floater = preload("res://scripts/presentation/floater.gd")
 const Wings = preload("res://scripts/presentation/wings.gd")
 const Shards = preload("res://scripts/presentation/shards.gd")
+const Swinger = preload("res://scripts/presentation/swinger.gd")
 const NEW_ROBOTS := {0: "bit_novo", 1: "salvo_novo", 2: "orbita_novo", 3: "broto_novo", 4: "bigorna_novo", 5: "eclipse_novo", 6: "rosca_novo", 7: "faisca_novo", 8: "batida_novo", 9: "gancho_novo",
-	10: "helio_novo", 11: "magnus_novo", 21: "helio_poente", 23: "magnus_solar"}
+	10: "helio_novo", 11: "magnus_novo", 12: "salvo_blindado", 13: "orbita_dourada", 14: "broto_selvagem", 15: "bigorna_forja", 16: "eclipse_rubro",
+	17: "rosca_turbo", 18: "faisca_tempestade", 19: "batida_neon", 20: "gancho_negro", 21: "helio_poente", 22: "bit_elite", 23: "magnus_solar"}
 const ECLIPSE := 5
-const WORN_WITH := {"magnus_solar": "magnus_novo", "helio_poente": "helio_novo"}
-const NEW_KITS := {"bit_novo": "res://art/robots/bitnovo.glb", "broto_novo": "res://art/robots/brotonovo.glb",
-	"rosca_novo": "res://art/robots/roscanovo.glb", "bigorna_novo": "res://art/robots/bigornanovo.glb",
-	"salvo_novo": "res://art/robots/salvonovo.glb", "batida_novo": "res://art/robots/batidanovo.glb",
-	"gancho_novo": "res://art/robots/ganchonovo.glb", "orbita_novo": "res://art/robots/orbitanovo.glb",
-	"faisca_novo": "res://art/robots/faiscanovo.glb", "magnus_novo": "res://art/robots/magnusnovo.glb",
-	"helio_novo": "res://art/robots/helionovo.glb", "eclipse_novo": "res://art/robots/eclipsenovo.glb"}
+# As versões vestem-se com a marca do robô de origem.
+const WORN_WITH := {"magnus_solar": "magnus_novo", "helio_poente": "helio_novo", "salvo_blindado": "salvo_novo", "orbita_dourada": "orbita_novo",
+	"broto_selvagem": "broto_novo", "bigorna_forja": "bigorna_novo", "eclipse_rubro": "eclipse_novo", "rosca_turbo": "rosca_novo",
+	"faisca_tempestade": "faisca_novo", "batida_neon": "batida_novo", "gancho_negro": "gancho_novo", "bit_elite": "bit_novo"}
+const NEW_KITS := {"bitn": "bitnovo", "broton": "brotonovo", "roscan": "roscanovo", "bigornan": "bigornanovo", "salvon": "salvonovo",
+	"batidan": "batidanovo", "ganchon": "ganchonovo", "orbitan": "orbitanovo", "faiscan": "faiscanovo", "magnusn": "magnusnovo", "magnuss": "magnusnovo",
+	"helion": "helionovo", "heliop": "helionovo", "eclipsen": "eclipsenovo", "bite": "bitelite", "eclipser": "eclipserubro",
+	"salvoz": "salvoblindado", "orbitad": "orbitadourada", "brotos": "brotoselvagem", "bigornaf": "bigornaforja", "roscat": "roscaturbo",
+	"faiscat": "faiscatempestade", "batidax": "batidaneon", "ganchoz": "ganchonegro"}
 static var force_new_bit := false
 static var force_new: Array = []
 static var _new_read: Dictionary = {}
@@ -444,7 +452,10 @@ static func build(view, body: Node3D, skin: int, team: Color, tint: bool = false
 		# Hard-mode pieces are modelled in place on their robot, like the head itself.
 		head_parts.append([parts.hat, Transform3D.IDENTITY])
 	var head_joint = _joint(view, body, "Head", plan.key + ":head", head_parts, paint, true, _vector(shape.get("pivot", []), Vector3.INF))
-	if String(parts.get("arm", "")) != "":
+	var limbs: Dictionary = RIGS.data.get(String(parts.get("arm", "")).trim_suffix("_arm"), {}).get("limbs", {})
+	if not limbs.is_empty():
+		_build_limbs(view, body, String(parts.arm).trim_suffix("arm"), limbs, plan, paint)
+	elif String(parts.get("arm", "")) != "":
 		_joint(view, body, "Arm", plan.key + ":arm", [[parts.arm, Transform3D.IDENTITY]], paint, false)
 	var hip: Vector3 = plan.hip
 	for side in [-1, 1]:
@@ -627,12 +638,12 @@ static func _mount(view, parent: Node3D, key: String, placed: Array, paint: Dict
 			node.visible = view.quality_level > 0 or ArtStyle.ink()
 		elif role == "glass":
 			# Transparente: não faz sombra, e na silhueta às escuras não se desenha.
-			node.material_override = _bubble_material()
+			node.material_override = _clear_material(preload("res://shaders/robot_bubble.gdshader"), "tint", String(paint.get("dome", "")))
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.visible = not shadow_build
 		elif role == "spark":
 			# Eletricidade: é luz, não faz sombra. Os tambores do FAÍSCA novo só a mostram quando lhes batem.
-			node.material_override = _spark_material()
+			node.material_override = _clear_material(preload("res://shaders/robot_spark.gdshader"), "color", String(paint.get("spark", "")))
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.visible = not shadow_build and not (parent is Floater and meshes.has("paint"))
 		elif shadow_build:
@@ -649,23 +660,21 @@ static func _mount(view, parent: Node3D, key: String, placed: Array, paint: Dict
 		nodes.append(node)
 	return nodes
 
-static var _bubble: ShaderMaterial
+static var _clear: Dictionary = {}
 
-## O vidro de um capacete (o da ÓRBITA nova): vê-se o que está lá dentro, e brilha nas bordas.
-static func _bubble_material() -> ShaderMaterial:
-	if _bubble == null:
-		_bubble = ShaderMaterial.new()
-		_bubble.shader = preload("res://shaders/robot_bubble.gdshader")
-	return _bubble
-
-static var _spark: ShaderMaterial
-
-## A eletricidade (a crista e os raios do FAÍSCA novo).
-static func _spark_material() -> ShaderMaterial:
-	if _spark == null:
-		_spark = ShaderMaterial.new()
-		_spark.shader = preload("res://shaders/robot_spark.gdshader")
-	return _spark
+## O que não é tinta nem ecrã, um material por cor: o vidro de um capacete (o da ÓRBITA nova: vê-se o que está lá dentro e
+## brilha nas bordas; "dome" na paleta) e a eletricidade (a crista e os raios do FAÍSCA novo; "spark").
+static func _clear_material(shader: Shader, field: String, tone: String) -> ShaderMaterial:
+	var key := field + tone
+	if not _clear.has(key):
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		if tone != "":
+			mat.set_shader_parameter(field, Color(tone))
+			if field == "color":
+				mat.set_shader_parameter("hot", Color(tone).lerp(Color.WHITE, 0.72))
+		_clear[key] = mat
+	return _clear[key]
 
 static var _shadow_materials: Dictionary = {}
 
@@ -704,6 +713,36 @@ static func _joint(view, body: Node3D, joint_name: String, key: String, placed: 
 		node.position -= pivot
 	return joint
 
+## O corpo em juntas dos robôs novos ("limbs" no rig): a bacia, as ombreiras, os braços, o antebraço e a mão esquerdos, cada
+## um no seu nó e no seu pivô, para o animador (robot_motion.gd) os mexer. O tronco continua a ser o próprio corpo:
+##   Pelvis · PadL · PadR · Arm/UpperR · Arm/UpperL/ForeL/HandL   (e, do rig, Arm/RForearm…)
+## Parados, ficam exatamente como modelados; quem não os conhece continua a rodar a junta Arm inteira.
+static func _build_limbs(view, body: Node3D, prefix: String, limbs: Dictionary, plan: Dictionary, paint: Dictionary) -> void:
+	var at := func(joint: String) -> Vector3: return _vector(limbs[joint], Vector3.ZERO)
+	var names: Dictionary = limbs.get("parts", {})
+	var piece := func(parent: Node3D, node_name: String, part_name: String, pivot: Vector3, from: Vector3) -> Node3D:
+		var node := Node3D.new()
+		node.name = node_name
+		parent.add_child(node)
+		node.position = pivot - from
+		if part_name != "":
+			var kit: String = String(names.get(part_name, prefix + part_name))
+			for mesh in _mount(view, node, plan.key + ":" + kit, [[kit, Transform3D.IDENTITY]], paint):
+				mesh.position -= pivot
+		return node
+	var left: Vector3 = at.call("shoulder_l")
+	var right: Vector3 = at.call("shoulder_r")
+	piece.call(body, "Pelvis", "pelvis", at.call("waist"), Vector3.ZERO)
+	piece.call(body, "PadL", "pad_l", left, Vector3.ZERO)
+	piece.call(body, "PadR", "pad_r", right, Vector3.ZERO)
+	var middle: Vector3 = (left + right) * 0.5
+	var arms: Node3D = piece.call(body, "Arm", "", middle, Vector3.ZERO)
+	piece.call(arms, "UpperR", "upper_r", right, middle)
+	var upper: Node3D = piece.call(arms, "UpperL", "upper_l", left, middle)
+	var fore: Node3D = piece.call(upper, "ForeL", "fore_l", at.call("elbow_l"), left)
+	piece.call(fore, "HandL", "hand_l", at.call("wrist_l"), at.call("elbow_l"))
+	body.set_meta("limbs", limbs)
+
 ## A transforming arm (rigs.json): one node per moving piece, on its pivot, under its parent (the
 ## Arm joint, another piece, the Gun or the Body itself: SALVO's missile pod sits on the shoulder,
 ## not on the arm); the barrel (Gun) rides on its piece through carry_gun. Posed at the rig's rest
@@ -715,6 +754,11 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 	if body.has_node("Head"):      # o disco do ECLIPSE novo paira entre os cornos e vira-se com a cabeça
 		holders["Head"] = body.get_node("Head")
 		pivots["Head"] = holders["Head"].position
+	var limbs: Dictionary = body.get_meta("limbs", {})
+	if not limbs.is_empty():       # o anel da ÓRBITA vai na bacia; a singularidade do ECLIPSE, por cima da mão esquerda
+		for item in [["Pelvis", "Pelvis", "waist"], ["HandL", "Arm/UpperL/ForeL/HandL", "wrist_l"]]:
+			holders[item[0]] = body.get_node(item[1])
+			pivots[item[0]] = _vector(limbs[item[2]], Vector3.ZERO)
 	var order: Array = []
 	# Each piece follows a track: "deploy" (BIT and SALVO: hand to cannon, rests as the cannon),
 	# "anchor" (GANCHO: cannon to anchor, rests as the cannon) or "volley" (SALVO's missile pod:
@@ -759,7 +803,7 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 			continue
 		# O anel da ÓRBITA nova gira sozinho; os tambores do FAÍSCA novo flutuam; as asas do HÉLIO novo abrem-se; as
 		# lâminas do ECLIPSE novo andam à volta de um anel de luz.
-		var node: Node3D = Spinner.new() if e.has("spin") else Floater.new() if e.has("float") else Wings.new() if e.has("wing") else Shards.new() if e.has("shards") else Node3D.new()
+		var node: Node3D = Spinner.new() if e.has("spin") else Floater.new() if e.has("float") else Wings.new() if e.has("wing") else Shards.new() if e.has("shards") else Swinger.new() if e.has("swing") else Node3D.new()
 		node.name = String(e.name)
 		if e.has("spin"):
 			node.axis = _vector(e.spin.slice(0, 3), Vector3.UP).normalized()
@@ -768,6 +812,8 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 		node.position = pivot - pivots[parent_name]
 		if e.has("float"):
 			node.setup(e.float)
+		if e.has("swing"):
+			node.setup(e.swing)
 		if e.has("wing"):
 			node.setup(e.wing)
 		if e.has("shards"):
@@ -791,7 +837,7 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 			node.set_meta("rig_show", e.show)
 		holders[node.name] = node
 		pivots[node.name] = pivot
-		if not ["spin", "float", "wing", "quill", "shards", "shard"].any(func(own): return e.has(own)):
+		if not ["spin", "float", "wing", "quill", "shards", "shard", "swing"].any(func(own): return e.has(own)):
 			order.append(node)
 	body.set_meta("rig", order)
 	body.set_meta(rest_track, float(rig.get("rest", 1.0)))

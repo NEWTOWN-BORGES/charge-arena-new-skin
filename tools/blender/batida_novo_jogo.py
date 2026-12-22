@@ -11,7 +11,7 @@ import robot_kit as kit
 import batida_novo as bt
 from mathutils import Matrix, Vector
 
-PREFIX = "batidan_"
+PREFIX = jogo.prefix("batidan_")
 FINE, FINE_HEAD = 0.80, 0.70
 HIP = Vector(bt.HIP)
 THIGH, SHIN = 0.3655, 0.3585          # as pernas direitas: a anca fica à mesma altura do chão
@@ -40,7 +40,7 @@ ARM.gun = ("Gun", "RForearm", ["agulha"], "agulha", PORT, (0.44, 0.82))
 
 
 def rig():
-    return ARM.rig(bt.PORT_V + bt.NEEDLE_IN - 0.092 - bt.VIAL - bt.NEEDLE, 3.0, 0.5, viewmodel=[0.92, 0.02])
+    return ARM.rig(bt.PORT_V + bt.NEEDLE_IN - 0.092 - bt.VIAL - bt.NEEDLE, 3.0, 0.5, viewmodel=[0.92, 0.02], limbs=JOINTS)
 
 
 def head_part(p):
@@ -50,28 +50,22 @@ def head_part(p):
 
 def torso_part(p):
     q = jogo.Placed(p)
-    for build in (bt.torso, bt.back, bt.neck, bt.waist, bt.pelvis):
+    for build in (bt.torso, bt.back, bt.neck):
         build(q)
 
 
-def shoulders_part(p):
-    for side in (-1, 1):
-        bt.shoulder(jogo.Placed(p), side)
-
-
-def arm_part(p):
-    """A junta Arm: os dois braços de cima, o antebraço esquerdo e a mão com a prancheta."""
-    bt.upper_arm(jogo.Placed(p), -1)
-    bt.upper_arm(jogo.Placed(p, ARM.upper), 1)
-    whole = jogo.Everything(p)
-    bt.forearm(whole, -1, "")
-    bt.hand(whole, -1, "", "prancha")
+def hand_part(p):
+    """A mão esquerda, com a prancheta."""
+    bt.hand(jogo.Everything(p), -1, "", "prancha")
     bt.clipboard(jogo.Placed(p))
+
+
+LIMBS, JOINTS = jogo.limbs(ARM, (0, 0.945, 0.012), (bt.waist, bt.pelvis), lambda p: bt.forearm(jogo.Everything(p), -1, ""), hand_part)
 
 
 if __name__ == "__main__":
     hand = ["meia0", "meia1"] + [name for name in REST_HAND if name != "palma"]
-    parts = {"head": head_part, "torso": torso_part, "shoulders": shoulders_part, "arm": arm_part}
+    parts = {"head": head_part, "torso": torso_part, **LIMBS}
     parts.update(ARM.parts(["aba0", "aba1", "ampola"] + hand, ["aba0", "aba1", "pulso"] + hand))
     for side, sfx in ((-1, "l"), (1, "r")):
         parts["leg_" + sfx] = jogo.leg_part(bt, side, THIGH, SHIN, bt.TOE_HINGE)

@@ -3,12 +3,12 @@ extends Node3D
 ## a arma), as pernas e o tronco saltam uns dos outros, rodam, caem e ressaltam no chão. Ao
 ## renascer, as mesmas peças voltam ao robô e encaixam no sítio, a voar de cima, uma a uma.
 ##
-## Trabalha sobre um corpo do Robots.build: as juntas (Head, Arm, Gun, LegL, LegR) e as malhas
+## Trabalha sobre um corpo do Robots.build: as juntas (Head, Arm, Gun, LegL, LegR e, nos robôs novos, a bacia e as ombreiras) e as malhas
 ## do tronco. As peças guardam o sítio de repouso (o do robô acabado de montar).
 
 const Robots = preload("res://scripts/presentation/robots.gd")
 
-const JOINTS := ["Head", "Arm", "Gun", "LegL", "LegR"]
+const JOINTS := ["Head", "Arm", "Gun", "LegL", "LegR", "Pelvis", "PadL", "PadR"]
 const GRAVITY := 16.0
 const ASSEMBLE_TIME := 0.75
 

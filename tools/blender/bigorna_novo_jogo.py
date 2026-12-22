@@ -15,7 +15,7 @@ import broto_novo as br
 import bigorna_novo as bg
 from mathutils import Vector
 
-PREFIX = "bigornan_"
+PREFIX = jogo.prefix("bigornan_")
 FINE, FINE_HEAD = 0.42, 0.50
 HIP = Vector(bg.HIP)
 THIGH, SHIN = 0.325, 0.307            # as pernas direitas: a anca fica à mesma altura do chão
@@ -45,7 +45,7 @@ ARM.gun = ("Gun", "RForearm", DRILL, "coroa", AXIS, (1.0,), {"show": [jogo.STILL
 
 
 def rig():
-    return ARM.rig(bg.HINGE_V - 0.030 - 0.338, 3.0, 0.34)
+    return ARM.rig(bg.HINGE_V - 0.030 - 0.338, 3.0, 0.34, limbs=JOINTS)
 
 
 def head_part(p):
@@ -56,29 +56,28 @@ def head_part(p):
 
 def torso_part(p):
     q = jogo.Placed(p)
-    for build in (bg.torso, bg.back, bg.neck, bg.pelvis):
+    for build in (bg.torso, bg.back, bg.neck):
         build(q)
 
 
-def shoulders_part(p):
-    for side in (-1, 1):
-        bg.shoulder(jogo.Placed(p), side)
-
-
-def arm_part(p):
-    """A junta Arm: os dois braços de cima, o antebraço esquerdo e a mão com a bigorna."""
-    bg.upper_arm(jogo.Placed(p), -1)
-    bg.upper_arm(jogo.Placed(p, ARM.upper), 1)
+def fore_part(p):
     whole = jogo.Everything(p, ("trado",))
     for build in (bg.forearm, bg.collar, bg.drill):
         build(whole, -1, "")
-    bg.hand(whole, -1, "", "cabo")
+
+
+def hand_part(p):
+    """A mão esquerda, com a bigorna."""
+    bg.hand(jogo.Everything(p), -1, "", "cabo")
     bg.anvil(jogo.Placed(p))
+
+
+LIMBS, JOINTS = jogo.limbs(ARM, (0, 0.940, 0.022), (bg.pelvis,), fore_part, hand_part)
 
 
 if __name__ == "__main__":
     loose = [name for _n, _p, names, *_ in ARM.moving for name in names if name != "trado"]
-    parts = {"head": head_part, "torso": torso_part, "shoulders": shoulders_part, "arm": arm_part}
+    parts = {"head": head_part, "torso": torso_part, **LIMBS}
     parts.update(ARM.parts(["colar"], loose))
     parts["gun"] = lambda p: ARM.place(p, DRILL, ARM.posed(1.0))
     for side, sfx in ((-1, "l"), (1, "r")):

@@ -587,7 +587,7 @@ func start_windup(caster, id: String, seconds: float) -> void:
 	Shards.summon(caster.robot, Shards.CALLED)     # as lâminas do ECLIPSE novo fazem-se coroa
 	if id == "singularity":
 		if Shards.of(caster.robot) != null:
-			Rules.color_overrides[id] = Color(Shards.VOID)
+			Rules.color_overrides[id] = Shards.tone_of(caster.robot)
 		else:
 			Rules.color_overrides.erase(id)
 		tint_vortex(_vortex, caster.robot)

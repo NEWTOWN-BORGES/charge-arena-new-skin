@@ -21,6 +21,7 @@ A pose do jogo:
   roda para baixo e leva-a.
 Coordenadas do Godot (Y para cima, frente em -Z, direita do robô em +X).
 """
+import fcntl
 import json
 import math
 import re
@@ -230,7 +231,9 @@ def build():
             count += len(child.data.loop_triangles)
         tris[name] = count
     rig_entry, muzzle = rig()
-    write_metrics(rig_entry)
+    with open(OUTPUT.parent / ".fila", "w") as queue:       # um de cada vez: há cozinheiros a correr ao mesmo tempo
+        fcntl.flock(queue, fcntl.LOCK_EX)
+        write_metrics(rig_entry)
     print(OUTPUT.name, OUTPUT.stat().st_size, "bytes")
     for name in sorted(tris):
         if not name.endswith(("_thigh", "_shin", "_foot", "_toe")):

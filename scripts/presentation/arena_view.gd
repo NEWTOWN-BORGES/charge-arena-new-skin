@@ -16,6 +16,7 @@ const Powers = preload("res://scripts/gameplay/powers.gd")
 const SOFT_DISC = preload("res://shaders/soft_disc.gdshader")
 const GameFeel = preload("res://scripts/settings/game_feel.gd")
 const Robots = preload("res://scripts/presentation/robots.gd")
+const Motion = preload("res://scripts/presentation/robot_motion.gd")
 const ArenaTheme = preload("res://scripts/presentation/arena_theme.gd")
 const ArenaDressing = preload("res://scripts/presentation/arena_dressing.gd")
 const ArenaStadium = preload("res://scripts/presentation/arena_stadium.gd")
@@ -1768,7 +1769,7 @@ func animate_showroom(dt: float) -> void:
 	for pilot in [showroom_pilot, showroom_boss]:
 		if not is_instance_valid(pilot):
 			continue
-		live_on_pedestal(pilot, 0.0 if pilot == showroom_pilot else 4.3)
+		live_on_pedestal(pilot, 0.0 if pilot == showroom_pilot else 4.3, dt)
 
 # The two robots in the lobby idle quietly: they breathe, look about slowly, shift their
 # weight a little and now and then raise the gun to check their aim. Nothing takes the feet
@@ -1776,8 +1777,16 @@ func animate_showroom(dt: float) -> void:
 # stands. The rival runs the same idle out of step.
 const LOBBY_ROUTINE = 12.0
 
-func live_on_pedestal(pilot: Node3D, offset: float) -> void:
+func live_on_pedestal(pilot: Node3D, offset: float, dt: float = 0.016) -> void:
 	var body: Node3D = pilot.get_node("Body")
+	var mover = Motion.of(body)
+	if mover != null:
+		# Um robô novo tem as suas manias (robot_clips.gd): respira, olha em volta, ajeita os óculos, faz continência.
+		body.set_meta("deploy", move_toward(float(body.get_meta("deploy", 1.0)), 0.0 if mover.wants_hand() else 1.0, dt * 1.6))
+		mover.update(dt, Vector3.ZERO, true, 0.0, false, 0.0)
+		body.get_node("Gun/Flash").scale = Vector3.ONE * 0.001
+		spin_parts(body, clock)
+		return
 	var legs = [body.get_node("LegL"), body.get_node("LegR")]
 	var gun: Node3D = body.get_node("Gun")
 	var t = fmod(clock + offset, LOBBY_ROUTINE)
@@ -2048,64 +2057,11 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 		var body: Node3D = node.get_node("Body")
 		body.rotation.y = atan2(-facing.x, -facing.y)
 		spin_parts(body, clock)
-		# The pilots run sideways along their rail, facing the field: a side-step gait. Which
-		# side of its own body it is heading to, and how hard, both eased so a tap on the stick
-		# does not flick the whole robot.
-		var right_of_body = Vector3(cos(body.rotation.y), 0, -sin(body.rotation.y))
-		var heading: float = signf(step_vector.dot(right_of_body)) if speed > 0.3 else 0.0
-		gait_side[pilot] = lerpf(gait_side[pilot], heading, minf(dt * 8.0, 1.0))
-		gait_speed[pilot] = lerpf(gait_speed[pilot], clampf(speed / 3.2, 0.0, 1.0), minf(dt * 9.0, 1.0))
-		var run: float = gait_speed[pilot]
-		var side: float = gait_side[pilot]
-		var still: float = 1.0 - run
-		# Steps come quicker the faster it goes; standing, the cycle slows to a sway of weight.
-		gait_phase[pilot] += dt * lerpf(1.6, 12.5, run)
-		var phase: float = gait_phase[pilot]
-		# The body: sinks into a runner's crouch, bounces once per step, leans into the run,
-		# rocks side to side over the planted foot and twists its hips with the stride.
-		var bounce = absf(cos(phase))
-		body.position.y = bounce * 0.05 * run - 0.035 * run + (0.5 + 0.5 * sin(clock * 1.8 + team * 1.3)) * 0.01 * still
-		var lean = -side * 0.12 * run + sin(phase) * 0.045 * run + sin(phase) * 0.02 * still
-		body.rotation.z = lerpf(body.rotation.z, sin(clock * 16) * 0.09 if data.stun > 0 else lean, minf(dt * 10, 1))
-		body.rotation.x = -0.06 * run
-		body.rotation.y += sin(phase) * 0.09 * run
-		# The legs, joint by joint: the lifting leg's hip swings out towards the run and forward,
-		# its knee folds to carry the foot up and under; the planted leg pushes off with a softly
-		# bent knee. Standing, the weight rolls from one foot to the other.
-		var legs = [body.get_node("LegL"), body.get_node("LegR")]
-		for i in range(2):
-			var leg: Node3D = legs[i]
-			if not leg.has_meta("rest"):
-				leg.set_meta("rest", leg.position)
-			var rest: Vector3 = leg.get_meta("rest")
-			var own = phase + (PI if i == 1 else 0.0)
-			var lift = maxf(0.0, sin(own))
-			var plant = maxf(0.0, -sin(own))
-			var out = -1.0 if i == 0 else 1.0
-			leg.position = rest + Vector3(0, lift * 0.035 * run, 0)
-			leg.rotation.z = (side * 0.16 + cos(own) * side * 0.2 + out * 0.05) * run + out * 0.03 * still
-			leg.rotation.x = (lift * 0.55 - plant * 0.12 + 0.1) * run + plant * 0.05 * still
-			leg.rotation.y = -body.rotation.y * 0.0 + sin(own) * 0.12 * run
-			var knee: Node3D = leg.get_node_or_null("Knee")
-			if knee != null:
-				knee.rotation.x = -(lift * 1.05 + 0.18 + plant * 0.1) * run - (0.12 * plant) * still
-			# The foot peels off: the heel rises and the toes bend as it lifts (toes-down while it
-			# rises, flattening as it comes down), and stays flat on the ground when planted.
-			var rising: float = 1.0 if cos(own) > 0.0 else 0.45
-			Robots.pose_foot(body, leg, -0.75 * lift * rising * run, 0.8 * lift * rising * run)
-		# The head keeps its eyes on the field (against the twist), looks the way it runs and
-		# wobbles when stunned.
-		var head: Node3D = body.get_node_or_null("Head")
-		if head != null:
-			head.rotation.y = sin(clock * 0.9 + team * 2.0) * 0.14 * still + side * 0.28 * run - sin(phase) * 0.07 * run + (sin(clock * 14.0) * 0.2 if data.stun > 0 else 0.0)
-			head.rotation.x = sin(clock * 2.2 + team) * 0.03 + bounce * 0.05 * run
-			head.rotation.z = -lean * 0.6
-		# The arms swing against the legs, pumping harder the faster it runs; they hold the gun
-		# too (its barrel rides in the forearm), so the swing stays small enough to keep it aimed.
-		var arm: Node3D = body.get_node_or_null("Arm")
-		if arm != null:
-			arm.rotation.x = -sin(phase) * 0.35 * run - 0.1 * run + sin(clock * 2.2) * 0.04 * still
-			arm.rotation.z = side * 0.2 * run + 0.05 * run
+		var mover = Motion.of(body)
+		if mover != null:
+			drive_pilot(mover, pilot, team, rules, data, body, step_vector, facing, dt)
+		else:
+			side_step(pilot, team, body, data, step_vector, speed, dt)
 		var overload: Node3D = node.get_node_or_null("Surge")
 		if overload != null:
 			overload.visible = rules.powers[team].surge_time > 0
@@ -2144,27 +2100,14 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 		# Visual recoil only, the simulation never moves: the gun snaps back in a frame,
 		# holds a hair, returns with a small overshoot; the body takes a little of the kick.
 		var recoil = recoil_curve(age)
-		# The barrel slides back into its housing on each shot (Robots.carry_gun).
-		gun.set_meta("kick", recoil * feel.get_value("fire_recoil_strength"))
-		# Aim, fire, recover, aim: the arms bring the gun up level while it keeps firing, kick up
-		# with each shot and settle back on the line; a second after the last shot they lower it
-		# to a ready carry. The barrel rides in the forearm, so it is the arms that move.
-		var ready_pose = smoothstep(0.9, 1.6, age)
-		if arm != null:
-			arm.rotation.x += recoil * 0.12 - ready_pose * 0.18 + sin(phase) * 0.03 * run * ready_pose
-			arm.rotation.z += -side * 0.04 * run * ready_pose
-		var kick = recoil * feel.get_value("fire_body_kick")
-		# The robot stands on its own spot, centred on its ring and aim line. The rules fire
-		# every round down that centre line; a fresh round leaves the muzzle and blends onto
-		# it over LAUNCH_BLEND (see projectile_launch), so nothing has to shift the body aside.
-		body.position.x = body.basis.z.x * kick
-		body.position.z = body.basis.z.z * kick
-		body.rotation.x += -recoil * 0.05
+		if mover == null:
+			raise_gun(pilot, body, recoil, age)
 		gun.get_node("Flash").scale = Vector3.ONE * maxf(0.001, 0.42 * (1.0 - age / feel.get_value("muzzle_flash_duration")))
-		emote(team, rules, body, legs, head, arm, gun)
-		# The transforming arms (BIT's hand-to-cannon, GANCHO's cannon-to-anchor) take their pose.
-		Robots.pose_rig(body, float(body.get_meta("deploy", 1.0)))
-		Robots.carry_gun(body)
+		if mover == null:
+			emote(team, rules, body, [body.get_node("LegL"), body.get_node("LegR")], body.get_node_or_null("Head"), body.get_node_or_null("Arm"), gun)
+			# The transforming arms (BIT's hand-to-cannon, GANCHO's cannon-to-anchor) take their pose.
+			Robots.pose_rig(body, float(body.get_meta("deploy", 1.0)))
+			Robots.carry_gun(body)
 		if pilot < 2:
 			goals[team].material_override.set_shader_parameter("unlocked", 1.0 if rules.brick_count(team) == 0 else 0.0)
 	for i in range(rules.bricks.size()):
@@ -2306,7 +2249,7 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 	aim_line.visible = rules.phase == "play" and player.stun <= 0 and not guide_enabled
 	update_aim_guide(rules, local_team, dt)
 	aim_line.position = units[local_team].position + Vector3.UP * 0.032
-	aim_line.rotation.y = units[local_team].get_node("Body").rotation.y
+	aim_line.rotation.y = body_yaw(units[local_team].get_node("Body"))
 	if rules.phase != phase_before and (rules.phase == "goal" or rules.phase == "finished"):
 		var end_z = -(Rules.HALF_LENGTH - 1.03) if rules.winner == 0 else Rules.HALF_LENGTH - 1.03
 		goal_scored(rules.winner, Vector3(0, 0.1, end_z))
@@ -2744,6 +2687,128 @@ func shake_offset(dt: float) -> Vector3:
 		total += push + wobble * item.strength * falloff * (0.35 if item.dir != Vector3.ZERO else 0.8)
 	return total
 
+## Os robôs novos (corpo em juntas): o animador recebe a velocidade no espaço do robô, os tiros, o atordoamento e o que se
+## festeja ou se lamenta, e o corpo inteiro responde (robot_motion.gd).
+func drive_pilot(mover, pilot: int, team: int, rules, data: Dictionary, body: Node3D, step_vector: Vector3, facing: Vector2, dt: float) -> void:
+	var yaw: float = atan2(-facing.x, -facing.y)
+	var before: float = float(body.get_meta("facing", yaw))
+	body.set_meta("facing", yaw)
+	var flow: Vector3 = (Basis(Vector3.UP, -yaw) * step_vector / maxf(dt, 0.001)).limit_length(7.0)
+	mover.turn_rate = clampf(wrapf(yaw - before, -PI, PI) / maxf(dt, 0.001), -6.0, 6.0)
+	mover.stun = move_toward(mover.stun, 1.0 if data.stun > 0 else 0.0, dt * 6.0)
+	mover.kick = maxf(recoil_curve(shot_age[pilot]), 0.0) * feel.get_value("fire_recoil_strength")
+	var over: bool = rules.phase == "goal" or rules.phase == "finished"
+	var won: bool = over and rules.winner == team
+	var last: bool = rules.phase == "finished"
+	mover.cheer = move_toward(mover.cheer, 1.0 if won and not last else 0.0, dt * 5.0)
+	mover.sag = move_toward(mover.sag, 1.0 if over and not won else 0.0, dt * 2.5)
+	mover.kneel = move_toward(mover.kneel, 1.0 if last and not won else 0.0, dt * 1.6)
+	if won:
+		Robots.set_mood(body, 1)
+		if last and not mover.playing():      # o vencedor festeja aos saltos e depois dança
+			mover.play("festejar" if emote_age < 1.0 else ["danca_passo", "danca_robo", "danca_gira"][(pilot + int(clock)) % 3], emote_age >= 1.0)
+	elif rules.phase == "countdown" and emote_age < 0.4 and not mover.playing():
+		mover.play(["arma", "pescoco", "olhar"][(pilot + int(clock)) % 3])
+	elif not over and mover.playing() and mover.clip.begins_with("danca"):
+		mover.play("")
+	# Um gesto que quer a mão livre recolhe a arma entretanto.
+	body.set_meta("deploy", move_toward(float(body.get_meta("deploy", 1.0)), 0.0 if mover.wants_hand() and shot_age[pilot] > 0.8 else 1.0, dt * 2.2))
+	mover.update(dt, flow, true, 0.0, false, 0.0)
+	body.transform = Transform3D(Basis(Vector3.UP, yaw), Vector3.ZERO) * body.transform
+
+## Para onde está virado um robô (o tronco dele torce-se e inclina-se: a mira não vai atrás disso).
+static func body_yaw(body: Node3D) -> float:
+	return float(body.get_meta("facing", body.rotation.y))
+
+## A frente de um piloto, a direito, no mundo.
+func ahead_of(unit: Node3D) -> Vector3:
+	return -(unit.global_basis.orthonormalized() * Basis(Vector3.UP, body_yaw(unit.get_node("Body")))).z
+
+## O passo de lado dos robôs de sempre.
+func side_step(pilot: int, team: int, body: Node3D, data: Dictionary, step_vector: Vector3, speed: float, dt: float) -> void:
+	# The pilots run sideways along their rail, facing the field: a side-step gait. Which
+	# side of its own body it is heading to, and how hard, both eased so a tap on the stick
+	# does not flick the whole robot.
+	var right_of_body = Vector3(cos(body.rotation.y), 0, -sin(body.rotation.y))
+	var heading: float = signf(step_vector.dot(right_of_body)) if speed > 0.3 else 0.0
+	gait_side[pilot] = lerpf(gait_side[pilot], heading, minf(dt * 8.0, 1.0))
+	gait_speed[pilot] = lerpf(gait_speed[pilot], clampf(speed / 3.2, 0.0, 1.0), minf(dt * 9.0, 1.0))
+	var run: float = gait_speed[pilot]
+	var side: float = gait_side[pilot]
+	var still: float = 1.0 - run
+	# Steps come quicker the faster it goes; standing, the cycle slows to a sway of weight.
+	gait_phase[pilot] += dt * lerpf(1.6, 12.5, run)
+	var phase: float = gait_phase[pilot]
+	# The body: sinks into a runner's crouch, bounces once per step, leans into the run,
+	# rocks side to side over the planted foot and twists its hips with the stride.
+	var bounce = absf(cos(phase))
+	body.position.y = bounce * 0.05 * run - 0.035 * run + (0.5 + 0.5 * sin(clock * 1.8 + team * 1.3)) * 0.01 * still
+	var lean = -side * 0.12 * run + sin(phase) * 0.045 * run + sin(phase) * 0.02 * still
+	body.rotation.z = lerpf(body.rotation.z, sin(clock * 16) * 0.09 if data.stun > 0 else lean, minf(dt * 10, 1))
+	body.rotation.x = -0.06 * run
+	body.rotation.y += sin(phase) * 0.09 * run
+	# The legs, joint by joint: the lifting leg's hip swings out towards the run and forward,
+	# its knee folds to carry the foot up and under; the planted leg pushes off with a softly
+	# bent knee. Standing, the weight rolls from one foot to the other.
+	var legs = [body.get_node("LegL"), body.get_node("LegR")]
+	for i in range(2):
+		var leg: Node3D = legs[i]
+		if not leg.has_meta("rest"):
+			leg.set_meta("rest", leg.position)
+		var rest: Vector3 = leg.get_meta("rest")
+		var own = phase + (PI if i == 1 else 0.0)
+		var lift = maxf(0.0, sin(own))
+		var plant = maxf(0.0, -sin(own))
+		var out = -1.0 if i == 0 else 1.0
+		leg.position = rest + Vector3(0, lift * 0.035 * run, 0)
+		leg.rotation.z = (side * 0.16 + cos(own) * side * 0.2 + out * 0.05) * run + out * 0.03 * still
+		leg.rotation.x = (lift * 0.55 - plant * 0.12 + 0.1) * run + plant * 0.05 * still
+		leg.rotation.y = -body.rotation.y * 0.0 + sin(own) * 0.12 * run
+		var knee: Node3D = leg.get_node_or_null("Knee")
+		if knee != null:
+			knee.rotation.x = -(lift * 1.05 + 0.18 + plant * 0.1) * run - (0.12 * plant) * still
+		# The foot peels off: the heel rises and the toes bend as it lifts (toes-down while it
+		# rises, flattening as it comes down), and stays flat on the ground when planted.
+		var rising: float = 1.0 if cos(own) > 0.0 else 0.45
+		Robots.pose_foot(body, leg, -0.75 * lift * rising * run, 0.8 * lift * rising * run)
+	# The head keeps its eyes on the field (against the twist), looks the way it runs and
+	# wobbles when stunned.
+	var head: Node3D = body.get_node_or_null("Head")
+	if head != null:
+		head.rotation.y = sin(clock * 0.9 + team * 2.0) * 0.14 * still + side * 0.28 * run - sin(phase) * 0.07 * run + (sin(clock * 14.0) * 0.2 if data.stun > 0 else 0.0)
+		head.rotation.x = sin(clock * 2.2 + team) * 0.03 + bounce * 0.05 * run
+		head.rotation.z = -lean * 0.6
+	# The arms swing against the legs, pumping harder the faster it runs; they hold the gun
+	# too (its barrel rides in the forearm), so the swing stays small enough to keep it aimed.
+	var arm: Node3D = body.get_node_or_null("Arm")
+	if arm != null:
+		arm.rotation.x = -sin(phase) * 0.35 * run - 0.1 * run + sin(clock * 2.2) * 0.04 * still
+		arm.rotation.z = side * 0.2 * run + 0.05 * run
+
+## O tiro dos robôs de sempre: o cano recua, os braços levantam-no e pousam-no.
+func raise_gun(pilot: int, body: Node3D, recoil: float, age: float) -> void:
+	var gun: Node3D = body.get_node("Gun")
+	var arm: Node3D = body.get_node_or_null("Arm")
+	var run: float = gait_speed[pilot]
+	var side: float = gait_side[pilot]
+	var phase: float = gait_phase[pilot]
+	# The barrel slides back into its housing on each shot (Robots.carry_gun).
+	gun.set_meta("kick", recoil * feel.get_value("fire_recoil_strength"))
+	# Aim, fire, recover, aim: the arms bring the gun up level while it keeps firing, kick up
+	# with each shot and settle back on the line; a second after the last shot they lower it
+	# to a ready carry. The barrel rides in the forearm, so it is the arms that move.
+	var ready_pose = smoothstep(0.9, 1.6, age)
+	if arm != null:
+		arm.rotation.x += recoil * 0.12 - ready_pose * 0.18 + sin(phase) * 0.03 * run * ready_pose
+		arm.rotation.z += -side * 0.04 * run * ready_pose
+	var kick = recoil * feel.get_value("fire_body_kick")
+	# The robot stands on its own spot, centred on its ring and aim line. The rules fire
+	# every round down that centre line; a fresh round leaves the muzzle and blends onto
+	# it over LAUNCH_BLEND (see projectile_launch), so nothing has to shift the body aside.
+	body.position.x = body.basis.z.x * kick
+	body.position.z = body.basis.z.z * kick
+	body.rotation.x += -recoil * 0.05
+
 func recoil_curve(age: float) -> float:
 	var peak = feel.get_value("fire_recoil_peak")
 	var back = feel.get_value("fire_return_duration")
@@ -2871,7 +2936,7 @@ func sniper_fire(team: int) -> void:
 	var color = deep(Rules.power_color("sniper"))
 	var body: Node3D = units[team].get_node("Body")
 	var muzzle: Vector3 = to_global(on_centre_line(units[team], to_local(body.get_node("Gun/Flash").global_position)))
-	var ahead: Vector3 = -body.global_basis.z
+	var ahead: Vector3 = ahead_of(units[team])
 	if fx != null:
 		fx.star(muzzle, Color("fffbe0"), 1.6, 0.18)
 		fx.glow(muzzle, color, 1.2, 0.2, 2.2)
@@ -3196,7 +3261,7 @@ func on_centre_line(unit: Node3D, point: Vector3) -> Vector3:
 	# ahead, none of the gun's offset to the side - beams and blasts leave straight ahead of
 	# the robot instead of from its flank.
 	var body: Node3D = unit.get_node_or_null("Body")
-	var facing: Vector3 = -(body.global_basis.z if body != null else unit.global_basis.z)
+	var facing: Vector3 = ahead_of(unit) if body != null else -unit.global_basis.z
 	var ahead = Vector3(facing.x, 0, facing.z).normalized()
 	var rel: Vector3 = point - unit.position
 	if ahead == Vector3.ZERO:
@@ -3281,23 +3346,24 @@ func spread_wings(team: int, robot: Node, on: bool, out: bool = false) -> void:
 		Wings.spread(robot, true)
 		Shards.summon(robot, Shards.THROWN if out else Shards.CALLED)
 
-## A singularidade do ECLIPSE novo é a anomalia do mapa: violeta, sem o ouro da de sempre.
+## A singularidade do ECLIPSE novo é a anomalia do mapa: violeta, sem o ouro da de sempre; a do RUBRO é cor de sangue.
 func tint_vortex(vortex: Node3D, robot: Node) -> void:
-	var violet: bool = Shards.of(robot) != null
-	if bool(vortex.get_meta("violet", false)) == violet:
+	var tone: String = Shards.tone_of(robot).to_html(false) if Shards.of(robot) != null else ""
+	if String(vortex.get_meta("tone", "")) == tone:
 		return
-	vortex.set_meta("violet", violet)
-	var tones := {"Rim": Color("eadcff"), "Halo": Color("8a3dff", 0.45)}
+	vortex.set_meta("tone", tone)
+	var void_color := Color(tone) if tone != "" else Color.WHITE
+	var tones := {"Rim": void_color.lerp(Color.WHITE, 0.78), "Halo": Color(void_color.darkened(0.08), 0.45)}
 	for i in range(4):
-		tones["Lance%d" % i] = Color("b98aff")
-		tones["Disc/Ring%d" % i] = Color(Color(Shards.VOID), 0.95 - i * 0.2)
+		tones["Lance%d" % i] = void_color.lerp(Color.WHITE, 0.32)
+		tones["Disc/Ring%d" % i] = Color(void_color, 0.95 - i * 0.2)
 	for path in tones:
 		var node: MeshInstance3D = vortex.get_node_or_null(path)
 		if node == null:
 			continue
 		if not node.has_meta("own"):
 			node.set_meta("own", node.material_override)
-		node.material_override = material(tones[path], true) if violet else node.get_meta("own")
+		node.material_override = material(tones[path], true) if tone != "" else node.get_meta("own")
 
 func beat_drum(rules, team: int) -> void:
 	var pilot := int(rules.caster[team])
@@ -3883,17 +3949,18 @@ func shock_wall_shape() -> ArrayMesh:
 ## chão a estalar por baixo e as lâminas dele a correr na frente. Corre `reach` metros em `life` segundos.
 func void_wave(caster: Node, centre: Vector3, reach: float, life: float, tall: float, size: float) -> void:
 	Shards.ride(self, caster, centre, reach * 1.04 / life, life, size)
+	var tone: Color = Shards.tone_of(caster)
 	var send := func(shape: Mesh, height: float, share: float, lift: float, ground: bool) -> void:
 		if effects.size() + 1 >= effect_limit:
 			return
 		var mat := ShaderMaterial.new()
 		mat.shader = VOID_WAVE
-		mat.set_shader_parameter("tint", Color(Shards.VOID))
+		mat.set_shader_parameter("tint", tone)
 		mat.set_shader_parameter("seed", randf() * 20.0)
 		mat.set_shader_parameter("ground", ground)
 		var node := mesh(self, shape, centre + Vector3.UP * lift, Color.WHITE)
 		node.material_override = mat
-		effects.append({"node": node, "v": Vector3.ZERO, "ttl": life, "life": life, "gravity": false, "base": Vector3.ONE, "expand": reach * share, "height": height, "grow": true, "tint": Color(Shards.VOID), "energy": [mat]})
+		effects.append({"node": node, "v": Vector3.ZERO, "ttl": life, "life": life, "gravity": false, "base": Vector3.ONE, "expand": reach * share, "height": height, "grow": true, "tint": tone, "energy": [mat]})
 	if not shapes.has("void_floor"):
 		var flat := PlaneMesh.new()
 		flat.size = Vector2(2.0, 2.0)
@@ -4865,7 +4932,7 @@ func shot_feedback(team: int, local: bool = false, pilot: int = -1) -> void:
 	var gun: Node3D = units[pilot].get_node("Body/Gun")
 	gun.get_node("Flash").scale = Vector3.ONE * 0.42
 	var origin = muzzle_of(pilot)
-	var direction = -units[pilot].get_node("Body").global_basis.z
+	var direction = ahead_of(units[pilot])
 	if fx != null:
 		var spark_count = int(feel.get_value("muzzle_spark_amount") * (1.0 if local else 0.6))
 		fx.muzzle(origin, direction, shot_colors[team], feel.get_value("muzzle_flash_duration"), spark_count, feel.get_value("muzzle_flash_size") * (1.0 if local else 0.8))

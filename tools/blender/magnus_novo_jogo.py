@@ -51,7 +51,7 @@ LOOSE = [entry[0].lower() for entry in ARM.moving]
 
 def rig():
     front = mg.CUFF_V - mg.SLIDE - mg.CUFF_H / 2 - mg.COLLAR_OUT
-    return ARM.rig(front - 0.0200, 3.6, 1.0, viewmodel=[0.66, -0.08])
+    return ARM.rig(front - 0.0200, 3.6, 1.0, viewmodel=[0.66, -0.08], limbs=JOINTS)
 
 
 def head_part(mod, name):
@@ -79,34 +79,23 @@ def dressed(mod, build):
 
 def torso_part(p):
     q = jogo.Placed(p)
-    for build in (mg.torso, mg.back, mg.neck, mg.pelvis):
+    for build in (mg.torso, mg.back, mg.neck):
         build(q)
 
 
-def shoulders_part(p):
-    for side in (-1, 1):
-        mg.shoulder(jogo.Placed(p), side)
-
-
-def arm_part(p):
-    """A junta Arm: os dois braços de cima, o antebraço esquerdo (com a grilheta ou a pulseira) e a mão."""
-    mg.upper_arm(jogo.Placed(p), -1)
-    mg.upper_arm(jogo.Placed(p, ARM.upper), 1)
-    whole = jogo.Everything(p)
-    mg.forearm(whole, -1, "")
-    mg.hand(whole, -1, "")
+LIMBS, JOINTS = jogo.limbs(ARM, (0, 0.930, 0.012), (mg.pelvis,), lambda p: mg.forearm(jogo.Everything(p), -1, ""), lambda p: mg.hand(jogo.Everything(p), -1, ""))
 
 
 if __name__ == "__main__":
     hand = list(REST_HAND)
     plates = [f"pilar{i}" for i in range(4)]
-    parts = {"head": head_part(mg, PREFIX + "head"), "torso": torso_part, "shoulders": shoulders_part, "arm": arm_part}
+    parts = {"head": head_part(mg, PREFIX + "head"), "torso": torso_part, **LIMBS}
     # Pronta, a arma é a boca (o Gun); em mão, a boca está recolhida e desenha-se com o resto.
     parts.update(ARM.parts(plates + ["escape0", "escape1", "mira"], plates + ["manga", "mira"] + hand))
     parts["gun"] = lambda p: ARM.place(p, MOUTH, ARM.posed(1.0))
     for side, sfx in ((-1, "l"), (1, "r")):
         parts["leg_" + sfx] = jogo.leg_part(mg, side, THIGH, SHIN, mg.TOE_HINGE)
-    own = {"head": head_part(ms, SOLAR + "head"), "torso": dressed(ms, torso_part), "shoulders": dressed(ms, shoulders_part), "arm": dressed(ms, arm_part)}
+    own = {"head": head_part(ms, SOLAR + "head"), "torso": dressed(ms, torso_part), **{name: dressed(ms, build) for name, build in LIMBS.items()}}
 
     def extra():
         """As peças só do solar, no mesmo ficheiro."""

@@ -10,8 +10,12 @@ extends RefCounted
 
 const Config = preload("res://scripts/castle_siege/siege_config.gd")
 const Robots = preload("res://scripts/presentation/robots.gd")
+const Motion = preload("res://scripts/presentation/robot_motion.gd")
 
 var body: Node3D
+## Os robôs novos têm o corpo em juntas e um animador só deles (robot_motion.gd): aqui só se lhe passa o que se passa com
+## o jogador. O resto deste ficheiro é o andar dos robôs de sempre (A15 e 15C).
+var motion
 var phase: float = 0.0      # ciclo da passada (2 passos por volta)
 var steps: int = 0          # passos dados: o pó e o balanço da câmara acertam por aqui
 ## Escritos pelo jogador antes de cada update:
@@ -51,6 +55,9 @@ var _hit_v := Vector2.ZERO
 
 func _init(p_body: Node3D) -> void:
 	body = p_body
+	motion = Motion.of(body)
+	if motion != null:
+		return
 	for side in ["LegL", "LegR"]:
 		var leg: Node3D = body.get_node_or_null(side)
 		_legs.append(leg)
@@ -73,11 +80,17 @@ func _init(p_body: Node3D) -> void:
 
 ## Pancada ao aterrar (0..1; mais de 1 numa aterragem pesada).
 func land(impact: float) -> void:
+	if motion != null:
+		motion.land(impact)
+		return
 	_land_v += clampf(impact, 0.0, 1.6) * 30.0
 
 ## Levou dano: `from` é de onde veio, no plano do robô (x = direita, y = frente). O corpo
 ## estremece para o lado oposto, a cabeça dá um esticão e os joelhos cedem um pouco.
 func hit(from: Vector2, strength: float) -> void:
+	if motion != null:
+		motion.hit(from, strength)
+		return
 	var push: Vector2 = from.normalized() if from.length() > 0.01 else Vector2(0, 1)
 	var s: float = clampf(strength, 0.0, 1.5)
 	_hit_v += Vector2(push.x, push.y) * s * 9.0
@@ -86,6 +99,16 @@ func hit(from: Vector2, strength: float) -> void:
 ## local_velocity: velocidade no espaço do jogador (x = direita, -z = frente, y = vertical).
 ## aim_pitch: para onde a câmara olha (rad, + = para cima): a arma e a cabeça seguem a mira.
 func update(dt: float, local_velocity: Vector3, grounded: bool, crouch: float, sliding: bool, aim_pitch: float) -> void:
+	if motion != null:
+		motion.turn_rate = turn_rate
+		motion.mantle_t = mantle_t
+		motion.roll_t = roll_t
+		motion.kick = kick
+		motion.ads = ads
+		motion.update(dt, local_velocity, grounded, crouch, sliding, aim_pitch)
+		phase = motion.phase
+		steps = motion.steps
+		return
 	_clock += dt
 	var flat := Vector2(local_velocity.x, -local_velocity.z)
 	var speed: float = flat.length()

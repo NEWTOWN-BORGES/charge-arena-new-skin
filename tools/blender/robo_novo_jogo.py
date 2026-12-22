@@ -28,6 +28,16 @@ ROLES = {"screen": "rubber", "face": "screen", "visor": "screen"}
 IDENTITY = Matrix.Identity(4)
 
 
+# A versão que está a ser feita (corrompidos_jogo.py): o mesmo robô, com o modelo já "vestido" (`dressed()` do módulo dela),
+# escrito noutro ficheiro, com outro prefixo e com as peças e os nós a mais que ela tiver.
+VERSION = {}
+
+
+def prefix(name):
+    """O prefixo das peças do kit: o do robô, ou o da versão que estiver a ser feita."""
+    return VERSION.get("prefix", name)
+
+
 def at_t(u):
     return START + (1.0 - START) * u
 
@@ -171,6 +181,38 @@ class Arm:
         return out
 
 
+def limbs(arm, waist, pelvis, fore, hand, pad=None, low=IDENTITY, names=None):
+    """O corpo em juntas, para o jogo o animar (scripts/presentation/robot_motion.gd): a bacia (com a cintura) à parte do
+    tronco, as duas ombreiras, os dois braços de cima, e o antebraço e a mão esquerdos.
+
+    `waist`: o ponto da coluna onde o tronco roda sobre a bacia; `pelvis`: as funções da cintura e da bacia, vistas por
+    `low`; `fore(peça)` e `hand(peça)`: o antebraço e a mão esquerdos (com o que ela segura); `pad(peça, lado)`: a
+    ombreira, se não for a do modelo. `names`: {peça: nome no kit} das que são de outro robô.
+    Devolve as peças {nome: função} e as juntas, que vão em "limbs" no rig."""
+    model = arm.model
+    pad = pad or (lambda p, side: model.shoulder(Placed(p), side))
+
+    def low_part(p):
+        for build in pelvis:
+            build(Placed(p, low))
+    parts = {
+        "pelvis": low_part,
+        "pad_l": lambda p: pad(p, -1), "pad_r": lambda p: pad(p, 1),
+        "upper_l": lambda p: model.upper_arm(Placed(p), -1), "upper_r": lambda p: model.upper_arm(Placed(p, arm.upper), 1),
+        "fore_l": fore, "hand_l": hand,
+    }
+    flip = lambda v: Vector((-v[0], v[1], v[2]))
+    joints = {
+        "waist": bj.vec(waist), "shoulder_l": bj.vec(flip(model.SHOULDER)), "shoulder_r": bj.vec(model.SHOULDER),
+        "elbow_l": bj.vec(flip(model.ELBOW)), "wrist_l": bj.vec(flip(model.WRIST)), "elbow_r": bj.vec(arm.elbow),
+    }
+    if names:
+        joints["parts"] = names
+        for name in names:
+            parts.pop(name, None)
+    return parts, joints
+
+
 def leg_part(model, side, thigh, shin, toe_hinge):
     """Uma perna no espaço da perna do jogo: a anca na origem, o joelho e o tornozelo por baixo dela."""
     def build(p):
@@ -190,6 +232,13 @@ def leg_part(model, side, thigh, shin, toe_hinge):
     return build
 
 
+def both(first, then):
+    def build(p):
+        first(p)
+        then(p)
+    return build
+
+
 def export(file_name, prefix, rig_name, hip, parts, rig, fine, extra=None):
     """Faz o kit. `parts`: {nome: função(peça)}; `fine(nome)`: os segmentos das curvas em relação ao
     modelo do Blender; `extra`: regista mais peças no mesmo ficheiro (as de outra versão do robô)."""
@@ -198,6 +247,18 @@ def export(file_name, prefix, rig_name, hip, parts, rig, fine, extra=None):
             kit.DETAIL *= k
             fn(p)
         return build
+
+    more, nodes = VERSION.get("parts", {}), VERSION.get("nodes")
+    if VERSION:
+        file_name, rig_name, inner = VERSION["file"], prefix.rstrip("_"), rig
+
+        def rig():
+            entry, muzzle = inner()
+            if nodes:
+                nodes(entry, prefix)
+            return entry, muzzle
+        for name, fn in more.items():               # uma peça que já existe leva mais isto; as outras são novas
+            parts[name] = both(parts[name], fn) if name in parts else fn
 
     def define():
         kit.PARTS.clear()

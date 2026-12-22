@@ -13,7 +13,7 @@ import broto_novo as br
 from mathutils import Vector
 from mech_kit import mtube, sub
 
-PREFIX = "broton_"
+PREFIX = jogo.prefix("broton_")
 FINE = 0.42             # os segmentos das curvas em relação ao modelo do Blender
 FINE_HEAD = 0.55        # (a cabeça vê-se de perto no hangar)
 INSIDE = ("rotor", "cano", "miolo")       # no braço esquerdo não se transformam: quase não se veem
@@ -49,7 +49,7 @@ ARM.spins = {"rotor": 1, "cano": 1}
 
 
 def rig():
-    return ARM.rig(2 * br.PIVOT - br.SLEEVE[1] - br.TUBE_OUT - 0.030, 2.8, 0.45)
+    return ARM.rig(2 * br.PIVOT - br.SLEEVE[1] - br.TUBE_OUT - 0.030, 2.8, 0.45, limbs=JOINTS)
 
 
 def head_part(p):
@@ -67,27 +67,20 @@ def torso_part(p):
     br.straps(q)
     br.pot(q, q)
     br.neck(q)
-    br.waist(q)
-    br.pelvis(q)
 
 
-def shoulders_part(p):
-    for side in (-1, 1):
-        br.shoulder(jogo.Placed(p), side)
-
-
-def arm_part(p):
-    """A junta Arm: os dois braços de cima, e o antebraço e a mão do lado esquerdo."""
-    br.upper_arm(jogo.Placed(p), -1)
-    br.upper_arm(jogo.Placed(p, ARM.upper), 1)
-    for build in ARM.builders:
+def fore_part(p):
+    for build in ARM.builders[:-1]:
         build(jogo.Everything(p, INSIDE), -1, "")
     mtube(jogo.Placed(p), "dark", sub(br.limb(br.ELBOW, br.WRIST, -1), 0, -0.112, 0), 0.0300, 0.130, 16)      # o miolo, à vista na janela
 
 
+LIMBS, JOINTS = jogo.limbs(ARM, (0, 0.655, 0.0), (br.waist, br.pelvis), fore_part, lambda p: br.hand(jogo.Everything(p, INSIDE), -1, ""))
+
+
 if __name__ == "__main__":
     solid = [name for _n, _p, names, *_ in ARM.moving for name in names]
-    parts = {"head": head_part, "torso": torso_part, "shoulders": shoulders_part, "arm": arm_part}
+    parts = {"head": head_part, "torso": torso_part, **LIMBS}
     parts.update(ARM.parts([n for n in solid if not n.startswith(("dedo", "polegar"))], solid))
     for side, sfx in ((-1, "l"), (1, "r")):
         parts["leg_" + sfx] = jogo.leg_part(br, side, THIGH, SHIN, br.TOE_HINGE)

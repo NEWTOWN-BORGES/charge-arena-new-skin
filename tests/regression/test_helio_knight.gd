@@ -84,6 +84,6 @@ func run() -> void:
 		if String(skin.name) == "HÉLIO":
 			check(String(skin.weapon) == "Espada Solar" and String(skin.about).contains("Espada Solar"), "o HÉLIO luta com a Espada Solar")
 		elif String(skin.name) == "HÉLIO POENTE":
-			check(String(skin.weapon) == "Lança do Poente" and String(skin.about).contains("auréola partida"), "o POENTE luta com a Lança do Poente")
+			check(String(skin.weapon) == "Lança do Poente" and String(skin.about).contains("auréola partiu-se"), "o POENTE luta com a Lança do Poente")
 	print("FAILURES: %d" % failures)
 	quit(1 if failures > 0 else 0)

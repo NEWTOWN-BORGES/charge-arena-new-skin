@@ -4,8 +4,8 @@ Foi ele que abriu a anomalia no mapa e que corrompeu os outros pilotos. É o riv
 tudo: tem a mesma altura, mas é negro, prata e violeta onde o outro é marfim, ouro e azul. Ninguém sabe o seu passado, e
 nunca sorri. Mede 2,15 m até ao alto do elmo e 2,52 m com os cornos.
 
-Veste-se com a marca de exportação `eclipse_novo` (hoje, a do S23). Nas outras versões fica o de sempre, e o ECLIPSE
-RUBRO, da história difícil, ainda não mudou.
+Veste-se com a marca de exportação `eclipse_novo` (hoje, a do S23), e o ECLIPSE RUBRO, da história difícil, também. Nas
+outras versões ficam os de sempre.
 
 ## Ficheiros
 
@@ -14,7 +14,7 @@ RUBRO, da história difícil, ainda não mudou.
 | `estudio.jpg` | O modelo no Blender: em guarda, a três quartos, de costas e a cara. |
 | `hangar.jpg` | No hangar do jogo: com a espada feita, com ela a sair do pulso e com a mão. |
 | `onda.jpg` | A onda de choque na arena, ao retardador. |
-| `rubro.jpg` | A proposta do ECLIPSE RUBRO: com a foice, a três quartos, de costas e a cara. |
+| `rubro.jpg` | O ECLIPSE RUBRO: com a foice, a três quartos, de costas e a cara. |
 
 ## O que ele conta
 
@@ -70,9 +70,9 @@ As lâminas são de `scripts/presentation/shards.gd` (os nós `shards` e `shard`
 Na Temporada 2 é ele que está por trás de tudo: na final da primeira Taça deixou o HÉLIO engolir a singularidade de
 propósito, porque ela precisava de uma casa.
 
-## O corrompido: ECLIPSE RUBRO (proposta)
+## O corrompido: ECLIPSE RUBRO
 
-`rubro.jpg` mostra o da história difícil, que ainda não está no jogo. É o mesmo esqueleto com mais corpo (ombros, peito, braços
+`rubro.jpg` mostra o da história difícil. É o mesmo esqueleto com mais corpo (ombros, peito, braços
 e coxas), em vermelho-sangue e osso, com os olhos em branco. A singularidade rebentou-lhe o peito e ficou lá dentro, os
 cornos têm espinhos e mais dois de touro, a lua é de sangue, a capa arde em cinco tiras e às costas leva um sol negro com
 labaredas.
@@ -81,7 +81,10 @@ labaredas.
 ela cá fora, abre-se na ponta a lâmina da foice, com 1,6 m: primeiro cresce a metade do meio, e a outra, dobrada por cima dela,
 abre-se como uma navalha. A ponta da espada fica de fora, como a de uma lança.
 
-Refaz-se com `python3 tools/blender/eclipse_rubro.py estudio <pasta>` (e `acao`, com a foice erguida).
+A singularidade e a onda de choque dele são cor de sangue, em vez de violeta (`Shards.tone_of`).
+
+Refaz-se com `python3 tools/blender/eclipse_rubro.py estudio <pasta>` (e `acao`, com a foice erguida). Para o jogo:
+`python3 tools/blender/versoes_jogo.py eclipse_rubro`.
 
 ## Como se refaz
 

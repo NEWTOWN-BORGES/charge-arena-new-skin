@@ -10,6 +10,7 @@ extends SceneTree
 # from the feet to the top of the head with the same margins for all, so the cards line up.
 const View = preload("res://scripts/presentation/arena_view.gd")
 const Robots = preload("res://scripts/presentation/robots.gd")
+const Motion = preload("res://scripts/presentation/robot_motion.gd")
 const SIZE := Vector2i(600, 800)
 const OUT := "res://art/ui/cards/robots/"
 
@@ -82,6 +83,9 @@ func run() -> void:
 		Robots.carry_gun(body)
 		await process_frame
 		Robots.carry_gun(body)
+		var mover = Motion.of(body)      # os robôs novos: de pé, como estão no jogo
+		if mover != null:
+			mover.pose_for_photo()
 		# The whole robot: from its lowest point to its highest, whatever it wears on top.
 		var low := INF
 		var high := -INF
@@ -102,6 +106,20 @@ func run() -> void:
 		var span: float = maxf(height / 0.84, wide * 2.0 * float(SIZE.y) / float(SIZE.x) / 0.9)
 		if not Robots.Wings.of(stage).is_empty():      # o HÉLIO novo, de asas: mais longe, para caberem
 			span *= 1.09
+		# O que vem para fora do cartão (a foice do ECLIPSE RUBRO): chega-se para o lado e afasta-se até caber.
+		var across: Vector3 = Vector3(-0.55, 0.0, -1.0).normalized().cross(Vector3.UP) * -1.0
+		var left := INF
+		var right := -INF
+		for node in body.find_children("Robot_*", "MeshInstance3D", true, false):
+			if (node as MeshInstance3D).is_visible_in_tree():
+				var box: AABB = node.global_transform * node.get_aabb()
+				for i in 8:
+					var x: float = (box.get_endpoint(i) - focus).dot(across)
+					left = minf(left, x)
+					right = maxf(right, x)
+		if maxf(-left, right) > span * 0.5 * float(SIZE.x) / float(SIZE.y):
+			focus += across * (left + right) * 0.5
+			span = maxf(span, (right - left) * float(SIZE.y) / float(SIZE.x) * 0.98)
 		var distance: float = span * 0.5 / tan(deg_to_rad(camera.fov * 0.5))
 		camera.position = focus + Vector3(-0.55, 0.16, -1.0).normalized() * distance
 		camera.look_at(focus + Vector3(0, height * 0.03, 0))

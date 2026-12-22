@@ -93,6 +93,8 @@ func run() -> void:
 	emperor()
 	wings()
 	shards()
+	corrupted()
+	rubro()
 	Robots.force_new = []
 	print("ROBOS_NOVOS OK" if failures == 0 else "ROBOS_NOVOS: %d falhas" % failures)
 	quit(failures)
@@ -397,8 +399,8 @@ func suit() -> void:
 						worst = maxf(worst, at.distance_to(centre))
 		head.rotation = Vector3.ZERO
 		check(worst < 0.19, "a cabeça mexe-se sem bater no vidro (%.3f de 0.192 m)" % worst)
-	var ring: Node3D = body.get_node_or_null("RRing")
-	check(ring != null and ring.has_method("_process"), "o anel de planeta gira sozinho")
+	var ring: Node3D = body.get_node_or_null("Pelvis/RRing")
+	check(ring != null and ring.has_method("_process"), "o anel de planeta gira sozinho, à volta da bacia")
 	if ring != null:
 		var before := ring.basis
 		ring._process(1.0)
@@ -580,10 +582,10 @@ func shards() -> void:
 	var body := Node3D.new()
 	view.add_child(body)
 	Robots.build(view, body, 5, Color("00caff"))
-	for path in ["RWheel", "RWheel/RRing", "Head/RDisc", "Arm/ROrb/ROrbit"]:
+	for path in ["RWheel", "RWheel/RRing", "Head/RDisc", "Arm/UpperL/ForeL/HandL/ROrb/ROrbit"]:
 		check(body.get_node_or_null(path) != null, "o ECLIPSE tem " + path)
 	var wheel: Node = Shards.of(body)
-	var orb: Node3D = body.get_node("Arm/ROrb")
+	var orb: Node3D = body.get_node("Arm/UpperL/ForeL/HandL/ROrb")
 	check(wheel.blades.size() == 10, "dez lâminas a flutuar")
 	for path in ["RWheel/RRing", "RCrest"]:
 		var ring: Node3D = body.get_node(path)
@@ -682,6 +684,74 @@ func sword(body: Node3D) -> void:
 	check(order == [4, 3, 2, 1, 0], "a ponta sai primeiro e a raiz no fim (%s)" % str(order))
 	check(gap < 0.025, "a lâmina sai sempre pegada ao braço (%.3f m de folga)" % gap)
 	check(retreat < 0.001 and pieces.all(func(n): return absf(n.scale.x - 1.0) < 0.001), "e cresce sem recuar, até ao tamanho da espada")
+
+## Os corrompidos que faltavam: cada um é o seu robô de origem, vestido com a marca dele, com as peças próprias, a mesma
+## arma, a cara má e os acessórios que mexem sozinhos.
+const CORRUPTED := [
+	{"skin": 12, "mark": "salvo_novo", "prefix": "salvoz_", "more": []},
+	{"skin": 13, "mark": "orbita_novo", "prefix": "orbitad_", "more": ["RHole", "Pelvis/RRing"]},
+	{"skin": 14, "mark": "broto_novo", "prefix": "brotos_", "more": ["RTrap0", "RTrap1", "RTrap2"]},
+	{"skin": 15, "mark": "bigorna_novo", "prefix": "bigornaf_", "more": ["RFire0", "RFire1", "RFire2"]},
+	{"skin": 17, "mark": "rosca_novo", "prefix": "roscat_", "more": ["RFan", "RSaw0", "RSaw1"]},
+	{"skin": 18, "mark": "faisca_novo", "prefix": "faiscat_", "more": ["RStorm/RDrum0", "RStorm/RDrum5"]},
+	{"skin": 19, "mark": "batida_novo", "prefix": "batidax_", "more": []},
+	{"skin": 20, "mark": "gancho_novo", "prefix": "ganchoz_", "more": ["RParrot", "RKraken0", "RKraken3", "RKraken5"]},
+]
+
+func corrupted() -> void:
+	for case in CORRUPTED:
+		var skin := int(case.skin)
+		var who := String(Robots.cast()[skin].name)
+		var origin := int(Robots.cast()[skin].base)
+		Robots.force_new = [case.mark]
+		var plan: Dictionary = Robots.recipe(skin)
+		var source: Dictionary = Robots.recipe(origin)
+		check(String(plan.key) == "cast%dn" % skin and String(plan.parts.head) == String(case.prefix) + "head" and bool(plan.hard), "com a marca do %s, o %s veste as peças dele" % [Robots.cast()[origin].name, who])
+		check(plan.muzzle == source.muzzle and plan.hip == source.hip and plan.eye_style == source.eye_style, "é o mesmo corpo por baixo")
+		var view := FakeView.new()
+		root.add_child(view)
+		var body := Node3D.new()
+		view.add_child(body)
+		Robots.build(view, body, skin, Color("00caff"))
+		var seen: Array = measure(body)
+		var box: AABB = seen[0]
+		check(absf(box.position.y) < 0.02 and int(seen[1]) < 150000, "%s: assenta no chão, %.2f m, %d triângulos" % [who, box.end.y, int(seen[1])])
+		check(float(Robots._face(body).get_shader_parameter("evil")) > 0.5, "a cara é a de um corrompido")
+		for path in case.more:
+			var node: Node3D = body.get_node_or_null(path)
+			if node == null:
+				check(false, "falta ao %s o nó %s" % [who, path])
+				continue
+			var was: Transform3D = node.transform
+			node._process(0.4)
+			check(not node.transform.is_equal_approx(was), "%s mexe-se sozinho" % path)
+		view.free()
+
+## O ECLIPSE RUBRO: a mesma coroa de lâminas, a foice montada na espada (sete lascas) e a ultimate cor de sangue.
+func rubro() -> void:
+	Robots.force_new = ["eclipse_novo"]
+	var plan: Dictionary = Robots.recipe(16)
+	check(String(plan.key) == "cast16n" and String(plan.parts.gun) == "eclipser_gun" and plan.muzzle.z < Robots.recipe(5).muzzle.z - 0.3, "o RUBRO veste as peças dele e chega mais longe com a foice")
+	var view := ArenaView.new()
+	root.add_child(view)
+	var body := Node3D.new()
+	view.add_child(body)
+	Robots.build(view, body, 16, Color("00caff"))
+	Robots.carry_gun(body)
+	var seen: Array = measure(body)
+	var box: AABB = seen[0]
+	check(absf(box.position.y) < 0.02 and box.end.y > 2.5 and box.size.x > 1.8 and int(seen[1]) < 90000, "é maior do que o ECLIPSE: %.2f m de alto e %.2f de largo, %d triângulos" % [box.end.y, box.size.x, int(seen[1])])
+	check(Shards.of(body) != null and Shards.of(body).blades.size() == 10 and body.has_node("Arm/RForearm/RDrill/RSplinter6"), "dez lâminas a flutuar e sete lascas para a foice")
+	view.build_power_effects()
+	var vortex: Node3D = view.power_nodes[0].get_node("Vortex")
+	view.tint_vortex(vortex, body)
+	var ring: Color = vortex.get_node("Disc/Ring0").material_override.albedo_color
+	check(ring.r > 0.9 and ring.b < 0.4, "a singularidade dele é cor de sangue (%s)" % ring.to_html(false))
+	view.effect_limit = 200
+	view.void_wave(body, Vector3.ZERO, 10.0, 0.5, 3.4, 3.2)
+	var walls: Array = view.effects.filter(func(e): return e.has("expand"))
+	check(walls.size() == 2 and walls.all(func(e): return (e.node.material_override.get_shader_parameter("tint") as Color).b < 0.4), "e a onda de choque também")
+	view.free()
 
 func one(case: Dictionary) -> void:
 	var skin := int(case.skin)

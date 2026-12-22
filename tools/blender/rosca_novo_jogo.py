@@ -15,7 +15,7 @@ import broto_novo as br
 import rosca_novo as rn
 from mathutils import Vector
 
-PREFIX = "roscan_"
+PREFIX = jogo.prefix("roscan_")
 FINE, FINE_HEAD, FINE_SENTRY = 0.42, 0.50, 0.40
 HIP = Vector(rn.HIP)
 THIGH, SHIN = 0.398, 0.390            # as pernas direitas: a anca fica à mesma altura do chão
@@ -46,7 +46,7 @@ ARM.gun = ("Gun", "RForearm", CLUSTER, "fuso", AXIS, (1.0,), {"show": [jogo.STIL
 
 
 def rig():
-    return ARM.rig(rn.BARREL[0] - rn.ADVANCE - rn.TELESCOPE - 0.024, 3.0, 0.30)
+    return ARM.rig(rn.BARREL[0] - rn.ADVANCE - rn.TELESCOPE - 0.024, 3.0, 0.30, limbs=JOINTS)
 
 
 def head_part(p):
@@ -56,29 +56,28 @@ def head_part(p):
 
 def torso_part(p):
     q = jogo.Placed(p)
-    for build in (rn.torso, rn.backpack, rn.neck, rn.waist, rn.pelvis):
+    for build in (rn.torso, rn.backpack, rn.neck):
         build(q)
 
 
-def shoulders_part(p):
-    for side in (-1, 1):
-        rn.shoulder(jogo.Placed(p), side)
-
-
-def arm_part(p):
-    """A junta Arm: os dois braços de cima, o antebraço esquerdo e a mão com a chave inglesa."""
-    rn.upper_arm(jogo.Placed(p), -1)
-    rn.upper_arm(jogo.Placed(p, ARM.upper), 1)
+def fore_part(p):
     whole = jogo.Everything(p, ("boca", "fuso"))
     rn.forearm(whole, -1, "")
     rn.barrels(whole, -1, "")
-    rn.hand(whole, -1, "", "cabo")
+
+
+def hand_part(p):
+    """A mão esquerda, com a chave inglesa."""
+    rn.hand(jogo.Everything(p), -1, "", "cabo")
     rn.wrench(jogo.Placed(p))
+
+
+LIMBS, JOINTS = jogo.limbs(ARM, (0, 1.000, 0.012), (rn.waist, rn.pelvis), fore_part, hand_part)
 
 
 if __name__ == "__main__":
     solid = [name for _n, _p, names, *_ in ARM.moving for name in names if name not in ("fuso", "boca")]
-    parts = {"head": head_part, "torso": torso_part, "shoulders": shoulders_part, "arm": arm_part}
+    parts = {"head": head_part, "torso": torso_part, **LIMBS}
     parts.update(ARM.parts(["casca0", "casca1", "casca2", "aro", "palma"], solid))
     parts["gun"] = lambda p: ARM.place(p, CLUSTER, ARM.posed(1.0))
     for side, sfx in ((-1, "l"), (1, "r")):

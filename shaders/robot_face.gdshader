@@ -519,6 +519,7 @@ vec3 accent_color() {
 	if (style == 23) return vec3(1.0, 0.24, 0.04);
 	if (style == 13 && mood < 4) return vec3(1.0, 0.3, 0.24);
 	if (style == 17 && mood < 4) return vec3(1.0, 0.26, 0.36);
+	if (evil > 0.5 && ((style >= 13 && style <= 19) || (style == 8 && eye_color.g > eye_color.r))) return eye_color.rgb;      // o néon dele
 	if (style == 8 && evil > 0.5) {
 		// Corrompido: tudo vermelho (sangue, brasa, carmim).
 		if (mood == 5 || mood == 15) return vec3(0.72, 0.0, 0.04);
@@ -879,8 +880,60 @@ vec2 void_face(vec2 p) {
 	return vec2(ember(q, a, b, open, rag), acc);
 }
 
+// Os corrompidos: o ECLIPSE apagou-lhes a memória e ficou-lhes a mesma cara má, desenhada nas medidas do ecrã de cada um:
+// olhos cortados a direito, com a pupila em fenda, e um sorriso de dentes (menos em quem tem a boca tapada).
+float wicked_eye(vec2 q, float slant, float open, float look) {
+	float d = (length(q / vec2(1.0, 0.72)) - 1.0) * 0.72;
+	d = max(d, (q.y - 0.08 * open - slant * q.x + (1.0 - open) * 0.55) * 0.9);
+	return max(d, -(length((q - vec2(look, -0.20)) / vec2(0.13, 0.46)) - 1.0) * 0.13);
+}
+
+vec2 wicked_face(vec2 p, float lid) {
+	// [meia distância entre os olhos, altura deles, tamanho, altura da boca], e a meia largura da boca (0 = não tem).
+	vec4 eyes = vec4(0.36, 0.045, 0.185, -0.235);
+	float wide = 0.30;
+	if (style == 14) { eyes = vec4(LENS, 0.0, 0.30, 0.0); wide = 0.0; }
+	else if (style == 15) { eyes = vec4(0.38, 0.055, 0.215, -0.275); wide = 0.27; }
+	else if (style == 16) { eyes = vec4(0.48, EYES_Y, 0.250, MOUTH_Y); wide = 0.25; }
+	else if (style == 17) { eyes = vec4(0.262, 0.175, 0.150, 0.0); wide = 0.0; }
+	else if (style == 18) { eyes = vec4(0.194, 0.055, 0.135, -0.205); wide = 0.185; }
+	else if (style == 19) { eyes = vec4(NINJA_GAP, -0.02, 0.440, 0.0); wide = 0.0; }
+	float side = sign(p.x);
+	float rage = mood == 3 ? 1.0 : 0.0;
+	vec2 shake = rage * 0.010 * vec2(sin(TIME * 47.0), cos(TIME * 39.0));
+	vec2 q = (vec2(abs(p.x) - eyes.x, p.y - eyes.y) + shake) / eyes.z;
+	float d;
+	if (mood == 2) {      // apagado: dois xis a tremer
+		q += 0.06 * vec2(sin(TIME * 21.0), 0.0);
+		d = min(sd_seg(q, vec2(-0.55, -0.5), vec2(0.55, 0.5), 0.13), sd_seg(q, vec2(-0.55, 0.5), vec2(0.55, -0.5), 0.13)) * eyes.z;
+	} else {
+		float look = 0.34 * smoothstep(0.5, 0.8, sin(TIME * 0.7 + seed)) - 0.34 * smoothstep(0.5, 0.8, sin(TIME * 0.7 + seed + 3.0));
+		d = wicked_eye(q, 0.46 + 0.16 * rage, mood == 1 ? 0.62 : lid * (1.0 + 0.2 * rage), look * side) * eyes.z;
+	}
+	if (wide > 0.0) {
+		vec2 m = p - vec2(0.0, eyes.w);
+		float bow = 0.30 * wide * (1.0 - (m.x * m.x) / (wide * wide)) - 0.12 * wide;      // os cantos para cima
+		float teeth = 0.145 * wide * (abs(fract(m.x / wide * 2.5) - 0.5) * 4.0 - 1.0);
+		float y = m.y + bow;
+		float jaw;
+		if (mood == 1) {      // ri-se: abre a boca, com dentes em cima e em baixo
+			float gape = wide * (0.26 + 0.10 * sin(TIME * 15.0)) * sqrt(max(0.0, 1.0 - (m.x * m.x) / (wide * wide)));
+			jaw = max(y - gape - teeth, -y - gape + teeth) * 0.5;
+		} else jaw = abs(y - teeth) * 0.52 - 0.060 * wide;
+		d = min(d, max(jaw, abs(m.x) - wide));
+	}
+	return vec2(d, 9.0);
+}
+
 void fragment() {
 	vec2 p = vec2((0.5 - UV.x) * aspect, 0.5 - UV.y);
+	bool wicked = evil > 0.5 && style >= 13 && style <= 19;
+	float torn = 0.0;
+	if (wicked) {      // a memória a falhar: de vez em quando a imagem rasga-se às tiras
+		float beat = floor(TIME * 2.6 + seed);
+		torn = step(0.80, dice(vec2(beat, seed))) * step(fract(TIME * 2.6 + seed), 0.42);
+		p.x += torn * (dice(vec2(floor(p.y * 11.0), floor(TIME * 22.0))) - 0.5) * 0.30;
+	}
 	float gap = style == 12 ? aspect * 0.2 : clamp(0.21 * aspect, 0.17, 0.33);
 	// A blink every few seconds, offset per robot so two never blink together.
 	float t = mod(TIME + seed, 3.7);
@@ -889,7 +942,11 @@ void fragment() {
 	at.y /= lid;
 	float d;
 	float acc = 9.0;
-	if (style == 8) {
+	if (wicked && mood < 4) {
+		vec2 e = wicked_face(p, lid);
+		d = e.x;
+		acc = e.y;
+	} else if (style == 8) {
 		// Um olho só (o GANCHO): as emoções todas com o olho e a sobrancelha.
 		vec2 e = single_face(p, lid);
 		d = e.x;
@@ -950,7 +1007,7 @@ void fragment() {
 	} else {
 		d = min(eye(at - vec2(-gap, 0.0), -1.0), eye(at - vec2(gap, 0.0), 1.0));
 	}
-	if (style == 13) {
+	if (style == 13 && !wicked) {
 		if (mood < 4) acc = cheeks(p);
 		if (mood == 1) d = min(d, open_mouth(p + vec2(0.0, 0.08), 0.13));
 	}
@@ -965,6 +1022,7 @@ void fragment() {
 	float fill = 1.0 - smoothstep(-aa, aa, d);
 	float halo = exp(-max(d, 0.0) * 26.0) * 0.4;
 	vec3 lit = eye_color.rgb * brightness;
+	if (torn > 0.5) lit *= 0.55 + 0.9 * dice(vec2(floor(p.y * 60.0), floor(TIME * 30.0)));
 	if (mood == 0 && style == 6) {
 		lit *= 1.0 + 0.8 * smoothstep(0.08, 0.0, abs(p.x - sin(TIME * 2.2 + seed) * gap));
 	}

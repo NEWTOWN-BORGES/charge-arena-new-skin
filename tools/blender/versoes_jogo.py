@@ -1,0 +1,152 @@
+"""As versões dos robôs novos no jogo (os corrompidos, o BIT DE ELITE e o ECLIPSE RUBRO): o mesmo cozinheiro do robô de
+origem (<robô>_novo_jogo.py), corrido com o modelo já "vestido" pela versão, noutro ficheiro e com outro prefixo.
+
+    python3 tools/blender/versoes_jogo.py <versão> [<versão>...]     (ou `tudo`)
+
+Cada entrada de VERSIONS diz o módulo do modelo, o cozinheiro, o prefixo das peças, o ficheiro, as peças a mais (`parts`: uma
+que já exista leva mais isso) e os nós a mais no rig (`nodes`): o que anda à roda ("spin"), o que flutua ("float") e o que
+baloiça ("swing": o eixo, quantos radianos, o passo e a fase).
+"""
+import importlib
+import runpy
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import bpy  # noqa: E402,F401
+from mathutils import Vector  # noqa: E402
+
+import bit_novo_jogo as bj  # noqa: E402
+import robo_novo_jogo as jogo  # noqa: E402
+import robot_kit as kit  # noqa: E402
+
+STILL = [[0.0, bj.ZERO, bj.IDENT]]
+
+
+def loose(build, *args):
+    return lambda p: build(jogo.Placed(p), *args)
+
+
+def light(build, k):
+    """A mesma peça com menos segmentos: os tentáculos têm dezenas de ventosas."""
+    def lighter(p):
+        was = kit.DETAIL
+        kit.DETAIL = was * k
+        build(p)
+        kit.DETAIL = was
+    return lighter
+
+
+def node(entry, prefix, name, part, pivot, parent="Body", **how):
+    entry["nodes"].append({"name": name, "part": prefix + part if part else "", "parent": parent, "pivot": bj.vec(Vector(pivot)), "keys": STILL, **how})
+
+
+def turn(axis, speed):
+    return [*bj.vec(Vector(axis).normalized()), speed]
+
+
+# ---- o que cada uma tem a mais ----
+def rosca_turbo(v):
+    parts = {"torso": lambda p: [v.saw_arm(jogo.Placed(p), s) for s in (1, -1)], "fan": loose(v.blower), "saw0": loose(v.saw, 1), "saw1": loose(v.saw, -1)}
+
+    def nodes(entry, prefix):
+        node(entry, prefix, "RFan", "fan", v.ENGINE.translation, spin=turn(v.ENGINE.to_3x3() @ Vector((0, 1, 0)), 8.0))
+        for i, s in enumerate((1, -1)):
+            node(entry, prefix, f"RSaw{i}", f"saw{i}", v.mirror(v.SAW_D, s), spin=turn((1, 0, 0), -13.0))
+    return parts, nodes
+
+
+def salvo_blindado(v):
+    """Os dentes do casulo da direita, que no jogo é um nó à parte."""
+    return {"podlift": lambda p: v.jaws(v.base.Through(jogo.Placed(p), v.base.BODY), v.T(*v.POD))}, None
+
+
+def orbita_dourada(v):
+    parts = {"torso": loose(v.horizon), "hole": loose(v.hole)}
+    return parts, lambda entry, prefix: node(entry, prefix, "RHole", "hole", v.HOLE, spin=turn(v.HOLE_M.to_3x3() @ Vector((0, 1, 0)), 0.55))
+
+
+def gancho_negro_novo(v):
+    v.APART = True
+    arms = [(k, s) for k in range(len(v.KRAKEN)) for s in (1, -1)]
+    parts = {"parrot": loose(v.parrot), **{f"kraken{i}": light(loose(v.arm_of_kraken, k, s), 0.55) for i, (k, s) in enumerate(arms)}}
+
+    def nodes(entry, prefix):
+        node(entry, prefix, "RParrot", "parrot", (-0.308, 1.176, -0.006), swing=[0.0, 1.0, 0.0, 0.22, 1.3, 0.0])
+        for i, (k, s) in enumerate(arms):
+            x, y, z = v.KRAKEN[k][0][0]
+            node(entry, prefix, f"RKraken{i}", f"kraken{i}", (s * x, y, z), swing=[*bj.vec(Vector((0.35, 0.25 * s, s * 1.0)).normalized()), 0.085, 1.05 + 0.13 * k, 1.7 * i])
+    return parts, nodes
+
+
+def broto_selvagem(v):
+    v.APART = True
+    parts = {f"trap{k}": loose(v.flytrap, k) for k in range(len(v.TRAPS))}
+
+    def nodes(entry, prefix):
+        for k, (way, *_more) in enumerate(v.TRAPS):
+            node(entry, prefix, f"RTrap{k}", f"trap{k}", way[0], swing=[*bj.vec(Vector((0.8, 0.0, 0.6 - 0.6 * k)).normalized()), 0.070, 1.5 + 0.35 * k, 2.1 * k])
+    return parts, nodes
+
+
+def bigorna_forja(v):
+    v.APART = True
+    parts = {f"fire{k}": loose(v.flames, k) for k in range(len(v.CHIMNEYS))}
+
+    def nodes(entry, prefix):
+        for k in range(len(v.CHIMNEYS)):
+            m, ln, _r = v.chimney(k)
+            node(entry, prefix, f"RFire{k}", f"fire{k}", m @ Vector((0, ln, 0)), spin=turn(m.to_3x3() @ Vector((0, 1, 0)), 2.6 + 0.7 * k))
+    return parts, nodes
+
+
+def bit_elite(v):
+    WING_LIFT = 0.08
+    parts = {"torso": loose(v.tails), "fore_l": loose(v.shield)}
+    for i, side in enumerate((1, -1)):
+        parts[f"wing{i}"] = loose(v.wing_arm, side)
+        for k in range(len(v.BLADES)):
+            parts[f"quill{i}{k}"] = lambda p, k=k, side=side: v.wing_blade(jogo.Placed(p), k, side)
+
+    def nodes(entry, prefix):
+        for i, side in enumerate((1, -1)):
+            plane = v.wing_plane(side)
+            out = plane.to_3x3() @ Vector((1, 0, 0))
+            lift = Vector((0, 1, 0)).cross(out).normalized()
+            node(entry, prefix, f"RWing{i}", f"wing{i}", plane.translation, wing=[*bj.vec(-lift), WING_LIFT])
+            for k in range(len(v.BLADES)):
+                rest, spread = (v.blade_frame(k, side, w) for w in (0.0, 1.0))
+                a, b = rest.to_3x3() @ Vector((0, 1, 0)), spread.to_3x3() @ Vector((0, 1, 0))
+                node(entry, prefix, f"RQuill{i}{k}", f"quill{i}{k}", rest.translation, f"RWing{i}", quill=[*bj.vec(a.cross(b).normalized()), round(a.angle(b) - WING_LIFT, 4)])
+    return parts, nodes
+
+
+VERSIONS = {        # módulo do modelo: (cozinheiro, prefixo, ficheiro, o que tem a mais)
+    "bit_elite": ("bit_estudante_jogo", "bite_", "bitelite.glb", bit_elite),
+    "eclipse_rubro": ("eclipse_novo_jogo", "eclipser_", "eclipserubro.glb", None),
+    "salvo_blindado": ("salvo_novo_jogo", "salvoz_", "salvoblindado.glb", salvo_blindado),
+    "orbita_dourada": ("orbita_novo_jogo", "orbitad_", "orbitadourada.glb", orbita_dourada),
+    "broto_selvagem": ("broto_novo_jogo", "brotos_", "brotoselvagem.glb", broto_selvagem),
+    "bigorna_forja": ("bigorna_novo_jogo", "bigornaf_", "bigornaforja.glb", bigorna_forja),
+    "rosca_turbo": ("rosca_novo_jogo", "roscat_", "roscaturbo.glb", rosca_turbo),
+    "faisca_tempestade": ("faisca_novo_jogo", "faiscat_", "faiscatempestade.glb", None),
+    "batida_neon": ("batida_novo_jogo", "batidax_", "batidaneon.glb", None),
+    "gancho_negro_novo": ("gancho_novo_jogo", "ganchoz_", "ganchonegro.glb", gancho_negro_novo),
+}
+
+
+def cook(name):
+    cook_file, prefix, file_name, more = VERSIONS[name]
+    v = importlib.import_module(name)
+    parts, nodes = more(v) if more else ({}, None)
+    jogo.VERSION.clear()
+    jogo.VERSION.update(prefix=prefix, file=file_name, parts=parts, nodes=nodes, model=v)
+    with v.dressed():
+        runpy.run_path(str(HERE / (cook_file + ".py")), run_name="__main__")
+    jogo.VERSION.clear()
+
+
+if __name__ == "__main__":
+    for wanted in list(VERSIONS) if sys.argv[1:] == ["tudo"] else sys.argv[1:]:
+        cook(wanted)
