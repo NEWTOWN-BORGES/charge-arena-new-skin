@@ -1,4 +1,4 @@
-# Charge Arena · Piloto aprovado
+# Charge Arena · Páginas da BD
 
 As 12 páginas do piloto foram aprovadas no [commit 6021c5a](https://github.com/NEWTOWN-BORGES/charge-arena-new-skin/commit/6021c5a). A derrota é um extra independente.
 
@@ -57,6 +57,12 @@ Depois de pagar a multa, o BIT faz as contas às propinas. Se não pagar até ao
 ### T1-C03-P06
 
 ![T1-C03-P06](T1-C03/T1-C03-P06.webp)
+
+## A TAÇA
+
+[Capítulo 4 para aprovação · 5 páginas e 14 quadros](T1-C04/README.md) · [PDF leve para telemóvel](T1-C04/A-Taca.pdf)
+
+Na noite seguinte, o VOLTZ abre a Taça no Estádio de Voltara e anuncia o primeiro adversário do BIT.
 
 ## Extra · Derrota no treino
 
