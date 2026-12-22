@@ -300,6 +300,88 @@
         576
       ],
       "baloes": []
+    },
+    {
+      "id": "T1-R01-P03-Q01",
+      "capitulo": "ROSCA",
+      "cena": "ROSCA_FIGHT",
+      "marcador": null,
+      "personagens": [
+        "ROSCA"
+      ],
+      "desfecho": "oficial",
+      "plano": "médio",
+      "acao": "O ROSCA dispara contra a muralha azul.",
+      "emocao": "ímpeto",
+      "desenho": "res://art/story/comic/T1-R01/T1-R01-P03-Q01.webp",
+      "altura": 700,
+      "imagem": [
+        -12,
+        0,
+        1049,
+        700
+      ],
+      "recorte": [
+        0,
+        0,
+        1024,
+        700
+      ],
+      "baloes": []
+    },
+    {
+      "id": "T1-R01-P03-Q02",
+      "capitulo": "ROSCA",
+      "cena": "ROSCA_FIGHT",
+      "marcador": null,
+      "personagens": [],
+      "desfecho": "oficial",
+      "plano": "rasante",
+      "acao": "As duas sentinelas do ROSCA sobem no centro da arena.",
+      "emocao": "ameaça",
+      "desenho": "res://art/story/comic/T1-R01/T1-R01-P03-Q02.webp",
+      "altura": 718,
+      "imagem": [
+        -26,
+        0,
+        1076,
+        718
+      ],
+      "recorte": [
+        0,
+        0,
+        1024,
+        718
+      ],
+      "baloes": []
+    },
+    {
+      "id": "T1-R01-P03-Q03",
+      "capitulo": "ROSCA",
+      "cena": "ROSCA_FIGHT",
+      "marcador": null,
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "lateral",
+      "acao": "O BIT lança um tiro para atrair as sentinelas.",
+      "emocao": "cálculo",
+      "desenho": "res://art/story/comic/T1-R01/T1-R01-P03-Q03.webp",
+      "altura": 712,
+      "imagem": [
+        -21,
+        0,
+        1067,
+        712
+      ],
+      "recorte": [
+        0,
+        0,
+        1024,
+        712
+      ],
+      "baloes": []
     }
   ],
   "saida": null
