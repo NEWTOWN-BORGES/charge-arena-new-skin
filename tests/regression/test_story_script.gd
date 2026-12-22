@@ -49,13 +49,37 @@ func translations() -> Dictionary:
 			rows[row[0]] = full
 	return rows
 
+func check_phone_call(book: Dictionary) -> void:
+	# Uma fala pode ocupar vários balões consecutivos. Mantemos a voz e o original
+	# em cada um, mas contamos apenas uma vez ao comparar com o guião.
+	var expected := []
+	var in_call := false
+	for line in Story.INTRO:
+		if line[0] == Story.SCENE:
+			if in_call:
+				break
+			in_call = line[1] == "UMA CHAMADA"
+		elif in_call:
+			var phone: bool = line.size() > 2 and bool(line[2].get("phone", false))
+			expected.append([line[0], line[1], phone])
+	var actual := []
+	var speakers := {"BIT": Story.BIT, "BATIDA": Story.BATIDA}
+	for panel in book.quadros:
+		for balloon in panel.baloes:
+			var speech := [speakers.get(balloon.quem), balloon.original, balloon.telefone]
+			if actual.is_empty() or actual.back() != speech:
+				actual.append(speech)
+	check(not expected.is_empty() and expected == actual, "UMA CHAMADA segue as falas do guião e mantém a BATIDA ao telefone")
+
 func check_comic(known: Dictionary) -> void:
-	for chapter in ["T1-C01", "T1-C03", "T1-C03-D"]:
+	for chapter in ["T1-C00", "T1-C01", "T1-C02", "T1-C03", "T1-C03-D"]:
 		var path := "res://scripts/story/comic/%s.json" % chapter
 		var book = JSON.parse_string(FileAccess.get_file_as_string(path))
 		check(book is Dictionary and not book.get("quadros", []).is_empty(), path)
 		if not book is Dictionary:
 			continue
+		if chapter == "T1-C02":
+			check_phone_call(book)
 		var ids := {}
 		for panel in book.quadros:
 			var id := str(panel.id)

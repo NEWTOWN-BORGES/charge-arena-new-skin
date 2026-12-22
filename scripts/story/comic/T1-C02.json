@@ -107,7 +107,7 @@
           "quem": "BIT",
           "texto": "Se não pagar, perco o curso. Três anos de engenharia… para nada.",
           "original": "Se não pagar, perco o curso. Três anos de engenharia… para nada.",
-          "chave": "Se não pagar, perco o curso. Três anos de engenharia… para nada.",
+          "chave": "BD_T1_C02_70",
           "posicao": [
             143,
             52,
@@ -270,22 +270,22 @@
         "BIT"
       ],
       "desfecho": "oficial",
-      "plano": "médio",
-      "acao": "Mostra a carteira vazia.",
+      "plano": "grande plano",
+      "acao": "O BIT tenta responder com humor.",
       "emocao": "vergonha",
       "desenho": "res://art/story/comic/T1-C02/T1-C02-P03-Q01.webp",
-      "altura": 676,
+      "altura": 653,
       "imagem": [
-        -8,
-        160,
-        1040,
-        516
+        0,
+        159,
+        1024,
+        500
       ],
       "recorte": [
         0,
-        160,
+        166,
         1024,
-        516
+        487
       ],
       "baloes": [
         {
@@ -297,11 +297,11 @@
             38,
             20,
             948,
-            120
+            126
           ],
           "cauda": [
-            440,
-            208
+            335,
+            224
           ],
           "tipo": "fala",
           "telefone": false
@@ -313,25 +313,26 @@
       "capitulo": "UMA CHAMADA",
       "cena": "INTRO",
       "personagens": [
+        "BIT",
         "BATIDA"
       ],
       "desfecho": "oficial",
-      "plano": "médio",
-      "acao": "Na enfermaria, BATIDA inclina o monitor para o telefone.",
-      "emocao": "preocupação",
+      "plano": "pormenor",
+      "acao": "A voz da BATIDA chega pelo telemóvel.",
+      "emocao": "sobressalto",
       "desenho": "res://art/story/comic/T1-C02/T1-C02-P03-Q02.webp",
-      "altura": 662,
+      "altura": 592,
       "imagem": [
         0,
-        157,
+        -17,
         1024,
-        508
+        502
       ],
       "recorte": [
         0,
-        160,
+        0,
         1024,
-        502
+        468
       ],
       "baloes": [
         {
@@ -341,13 +342,13 @@
           "chave": "Ai, BIT… Espera. Tens o noticiário ligado?",
           "posicao": [
             38,
-            20,
+            488,
             948,
-            120
+            84
           ],
           "cauda": [
-            670,
-            208
+            685,
+            410
           ],
           "tipo": "fala",
           "telefone": true
@@ -359,25 +360,26 @@
       "capitulo": "UMA CHAMADA",
       "cena": "INTRO",
       "personagens": [
+        "BIT",
         "BATIDA"
       ],
       "desfecho": "oficial",
-      "plano": "contrapicado",
-      "acao": "Levanta um dedo ao lembrar-se da Taça.",
-      "emocao": "entusiasmo",
+      "plano": "médio",
+      "acao": "O BIT endireita-se ao ouvir a notícia da Taça.",
+      "emocao": "surpresa",
       "desenho": "res://art/story/comic/T1-C02/T1-C02-P03-Q03.webp",
-      "altura": 792,
+      "altura": 885,
       "imagem": [
+        -97,
         0,
-        142,
-        1024,
-        508
+        1217,
+        599
       ],
       "recorte": [
         0,
-        160,
+        0,
         1024,
-        472
+        599
       ],
       "baloes": [
         {
@@ -386,14 +388,14 @@
           "original": "Abriram as inscrições da TAÇA CHARGE ARENA. O prémio deste ano paga o curso inteiro. E sobra.",
           "chave": "BD_T1_C02_75A",
           "posicao": [
-            38,
-            20,
+            26,
+            619,
             948,
-            120
+            118
           ],
           "cauda": [
-            590,
-            208
+            760,
+            541
           ],
           "tipo": "fala",
           "telefone": true
@@ -404,15 +406,12 @@
           "original": "Abriram as inscrições da TAÇA CHARGE ARENA. O prémio deste ano paga o curso inteiro. E sobra.",
           "chave": "BD_T1_C02_75B",
           "posicao": [
-            38,
-            652,
+            50,
+            747,
             948,
-            120
+            118
           ],
-          "cauda": [
-            590,
-            584
-          ],
+          "cauda": null,
           "tipo": "fala",
           "telefone": true
         }
@@ -427,21 +426,21 @@
       ],
       "desfecho": "oficial",
       "plano": "grande plano",
-      "acao": "BIT arregala os olhos.",
-      "emocao": "surpresa",
+      "acao": "O BIT olha para a direita.",
+      "emocao": "incredulidade",
       "desenho": "res://art/story/comic/T1-C02/T1-C02-P04-Q01.webp",
-      "altura": 730,
+      "altura": 746,
       "imagem": [
-        -70,
-        160,
-        1165,
-        570
+        -89,
+        158,
+        1202,
+        588
       ],
       "recorte": [
         0,
-        160,
+        158,
         1024,
-        570
+        588
       ],
       "baloes": [
         {
@@ -453,11 +452,11 @@
             38,
             20,
             948,
-            120
+            118
           ],
           "cauda": [
-            340,
-            208
+            351,
+            216
           ],
           "tipo": "fala",
           "telefone": false
@@ -472,22 +471,22 @@
         "BIT"
       ],
       "desfecho": "oficial",
-      "plano": "pormenor",
-      "acao": "Abre a mão entre o portátil e o telefone.",
+      "plano": "subjetivo",
+      "acao": "Examina a própria mão. A arma continua recolhida.",
       "emocao": "insegurança",
       "desenho": "res://art/story/comic/T1-C02/T1-C02-P04-Q02.webp",
-      "altura": 670,
+      "altura": 612,
       "imagem": [
-        -51,
-        118,
-        1126,
-        552
+        0,
+        117,
+        1024,
+        502
       ],
       "recorte": [
         0,
-        118,
+        124,
         1024,
-        552
+        488
       ],
       "baloes": [
         {
@@ -496,14 +495,14 @@
           "original": "A Taça? Eu sou um robô de série, BATIDA. Não tenho blindagem nem ultimate. Tenho um canhão de fábrica e um portátil.",
           "chave": "BD_T1_C02_76B",
           "posicao": [
-            126,
+            139,
             20,
-            772,
-            78
+            746,
+            84
           ],
           "cauda": [
-            320,
-            166
+            60,
+            182
           ],
           "tipo": "fala",
           "telefone": false
@@ -519,21 +518,21 @@
       ],
       "desfecho": "oficial",
       "plano": "médio",
-      "acao": "Baixa os olhos e enumera o que tem.",
-      "emocao": "desânimo",
+      "acao": "O BIT confronta a mão aberta com o portátil.",
+      "emocao": "receio",
       "desenho": "res://art/story/comic/T1-C02/T1-C02-P04-Q03.webp",
-      "altura": 730,
+      "altura": 772,
       "imagem": [
-        -68,
-        160,
-        1160,
-        570
+        -105,
+        166,
+        1234,
+        606
       ],
       "recorte": [
         0,
-        160,
+        166,
         1024,
-        570
+        606
       ],
       "baloes": [
         {
@@ -545,11 +544,11 @@
             38,
             20,
             948,
-            120
+            126
           ],
           "cauda": [
-            310,
-            208
+            364,
+            224
           ],
           "tipo": "fala",
           "telefone": false
@@ -561,25 +560,26 @@
       "capitulo": "UMA CHAMADA",
       "cena": "INTRO",
       "personagens": [
+        "BIT",
         "BATIDA"
       ],
       "desfecho": "oficial",
-      "plano": "grande plano",
-      "acao": "BATIDA fixa o olhar.",
-      "emocao": "convicção",
+      "plano": "rasante à bancada",
+      "acao": "O BIT ouve a BATIDA falar dos campeões.",
+      "emocao": "confiança da BATIDA",
       "desenho": "res://art/story/comic/T1-C02/T1-C02-P05-Q01.webp",
-      "altura": 754,
+      "altura": 750,
       "imagem": [
         0,
-        102,
+        -4,
         1024,
-        508
+        499
       ],
       "recorte": [
         0,
-        118,
+        0,
         1024,
-        476
+        491
       ],
       "baloes": [
         {
@@ -588,14 +588,14 @@
           "original": "Tens cabeça. Trabalho na enfermaria do circuito: já vi campeões a perder por pura teimosia.",
           "chave": "BD_T1_C02_77A",
           "posicao": [
-            318,
-            20,
-            388,
-            78
+            26,
+            511,
+            359,
+            83
           ],
           "cauda": [
-            460,
-            166
+            730,
+            433
           ],
           "tipo": "fala",
           "telefone": true
@@ -606,15 +606,12 @@
           "original": "Tens cabeça. Trabalho na enfermaria do circuito: já vi campeões a perder por pura teimosia.",
           "chave": "BD_T1_C02_77B",
           "posicao": [
-            38,
-            614,
+            50,
+            604,
             948,
-            120
+            126
           ],
-          "cauda": [
-            460,
-            546
-          ],
+          "cauda": null,
           "tipo": "fala",
           "telefone": true
         }
@@ -625,25 +622,26 @@
       "capitulo": "UMA CHAMADA",
       "cena": "INTRO",
       "personagens": [
+        "BIT",
         "BATIDA"
       ],
       "desfecho": "oficial",
-      "plano": "médio",
-      "acao": "Explica a troca de créditos por habilidades.",
-      "emocao": "confiança",
+      "plano": "pormenor",
+      "acao": "A BATIDA explica para que servem os tijolos.",
+      "emocao": "encorajamento",
       "desenho": "res://art/story/comic/T1-C02/T1-C02-P05-Q02.webp",
-      "altura": 770,
+      "altura": 700,
       "imagem": [
         0,
-        131,
+        -45,
         1024,
-        508
+        503
       ],
       "recorte": [
         0,
-        160,
+        0,
         1024,
-        450
+        414
       ],
       "baloes": [
         {
@@ -652,14 +650,14 @@
           "original": "E cada tijolo que partes na arena vale créditos. Trocas-os por habilidades na LOJA DE PODERES e vais crescendo.",
           "chave": "BD_T1_C02_78A",
           "posicao": [
-            38,
-            20,
+            26,
+            434,
             948,
-            120
+            118
           ],
           "cauda": [
-            300,
-            208
+            855,
+            356
           ],
           "tipo": "fala",
           "telefone": true
@@ -670,15 +668,12 @@
           "original": "E cada tijolo que partes na arena vale créditos. Trocas-os por habilidades na LOJA DE PODERES e vais crescendo.",
           "chave": "BD_T1_C02_78B",
           "posicao": [
-            38,
-            630,
+            50,
+            562,
             948,
-            120
+            118
           ],
-          "cauda": [
-            300,
-            562
-          ],
+          "cauda": null,
           "tipo": "fala",
           "telefone": true
         }
@@ -692,22 +687,22 @@
         "BIT"
       ],
       "desfecho": "oficial",
-      "plano": "médio",
-      "acao": "BIT aperta as mãos junto do telefone.",
-      "emocao": "receio",
+      "plano": "grande plano",
+      "acao": "O BIT admite o medo de se expor.",
+      "emocao": "vulnerabilidade",
       "desenho": "res://art/story/comic/T1-C02/T1-C02-P05-Q03.webp",
-      "altura": 606,
+      "altura": 680,
       "imagem": [
-        0,
-        129,
-        1024,
-        508
+        -19,
+        158,
+        1061,
+        522
       ],
       "recorte": [
         0,
-        160,
+        158,
         1024,
-        446
+        522
       ],
       "baloes": [
         {
@@ -719,11 +714,11 @@
             38,
             20,
             948,
-            120
+            118
           ],
           "cauda": [
-            430,
-            208
+            398,
+            216
           ],
           "tipo": "fala",
           "telefone": false
@@ -735,25 +730,26 @@
       "capitulo": "UMA CHAMADA",
       "cena": "INTRO",
       "personagens": [
-        "BIT"
+        "BIT",
+        "BATIDA"
       ],
       "desfecho": "oficial",
       "plano": "médio",
-      "acao": "BIT escuta a resposta e sorri.",
-      "emocao": "alívio",
+      "acao": "A BATIDA devolve a pergunta com humor.",
+      "emocao": "cumplicidade",
       "desenho": "res://art/story/comic/T1-C02/T1-C02-P06-Q01.webp",
-      "altura": 724,
+      "altura": 666,
       "imagem": [
-        -34,
         0,
-        1092,
-        564
+        -15,
+        1024,
+        529
       ],
       "recorte": [
         0,
         0,
         1024,
-        564
+        500
       ],
       "baloes": [
         {
@@ -763,13 +759,13 @@
           "chave": "BD_T1_C02_80A",
           "posicao": [
             38,
-            584,
+            520,
             948,
-            120
+            126
           ],
           "cauda": [
-            800,
-            516
+            770,
+            442
           ],
           "tipo": "fala",
           "telefone": true
@@ -781,25 +777,26 @@
       "capitulo": "UMA CHAMADA",
       "cena": "INTRO",
       "personagens": [
-        "BIT"
+        "BIT",
+        "BATIDA"
       ],
       "desfecho": "oficial",
-      "plano": "geral",
-      "acao": "De costas para a porta, ouve o convite para Aurora.",
-      "emocao": "atenção",
+      "plano": "da porta",
+      "acao": "O BIT volta a erguer os ombros quando ouve o convite.",
+      "emocao": "alívio",
       "desenho": "res://art/story/comic/T1-C02/T1-C02-P06-Q02.webp",
-      "altura": 668,
+      "altura": 686,
       "imagem": [
-        -41,
-        160,
-        1107,
-        508
+        -55,
+        0,
+        1133,
+        520
       ],
       "recorte": [
         0,
-        160,
+        0,
         1024,
-        508
+        520
       ],
       "baloes": [
         {
@@ -809,13 +806,13 @@
           "chave": "BD_T1_C02_80B",
           "posicao": [
             38,
-            20,
+            540,
             948,
-            120
+            126
           ],
           "cauda": [
-            670,
-            208
+            643,
+            462
           ],
           "tipo": "fala",
           "telefone": true
@@ -831,21 +828,21 @@
       ],
       "desfecho": "oficial",
       "plano": "grande plano",
-      "acao": "BIT fecha os olhos e aceita.",
-      "emocao": "serenidade",
+      "acao": "O BIT ergue a cabeça e aceita o treino.",
+      "emocao": "determinação",
       "desenho": "res://art/story/comic/T1-C02/T1-C02-P06-Q03.webp",
-      "altura": 738,
+      "altura": 778,
       "imagem": [
-        -114,
-        0,
-        1252,
-        620
+        -106,
+        166,
+        1236,
+        612
       ],
       "recorte": [
         0,
-        0,
+        166,
         1024,
-        620
+        612
       ],
       "baloes": [
         {
@@ -854,14 +851,14 @@
           "original": "…Está bem. Às nove.",
           "chave": "…Está bem. Às nove.",
           "posicao": [
-            234,
-            640,
-            556,
-            78
+            245,
+            45,
+            533,
+            76
           ],
           "cauda": [
-            430,
-            572
+            452,
+            224
           ],
           "tipo": "fala",
           "telefone": false

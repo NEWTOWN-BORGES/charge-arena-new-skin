@@ -1,12 +1,12 @@
-# Uma Chamada
+# UMA CHAMADA
 
-Capítulo 2 · Temporada 1 · [Versão aprovada (7003c89)](https://github.com/NEWTOWN-BORGES/charge-arena-new-skin/tree/7003c89c4affac8f461c95dd71ae50af5cd25799/docs/bd/paginas/T1-C02)
+Temporada 1 · Capítulo 2 · 6 páginas · 18 quadros
 
-Os números de 01 a 18 identificam os quadros neste índice. Em cada página, a numeração impressa recomeça em 01.
+[Ler em PDF](Uma-Chamada.pdf) · [Falas e planos](../../../../scripts/story/comic/T1-C02.json) · [Desenhos limpos](../../../../art/story/comic/T1-C02) · [Índice](../README.md)
 
 ## Página 1
 
-![Página 1](T1-C02-P01.webp)
+![UMA CHAMADA · Página 1](T1-C02-P01.webp)
 
 - [Quadro 01](T1-C02-P01-Q01.webp) · A luz azul distingue o quarto do BIT na Praia Oeste.
 - [Quadro 02](T1-C02-P01-Q02.webp) · O BIT fica imóvel diante do portátil. O telemóvel está à direita.
@@ -14,40 +14,40 @@ Os números de 01 a 18 identificam os quadros neste índice. Em cada página, a 
 
 ## Página 2
 
-![Página 2](T1-C02-P02.webp)
+![UMA CHAMADA · Página 2](T1-C02-P02.webp)
 
-- [Quadro 04](T1-C02-P02-Q01.webp) · Desvia o olhar para o telemóvel e hesita.
-- [Quadro 05](T1-C02-P02-Q02.webp) · O indicador aproxima-se do ecrã.
-- [Quadro 06](T1-C02-P02-Q03.webp) · A BATIDA atende em alta-voz. O BIT inclina-se para a ouvir.
+- [Quadro 01](T1-C02-P02-Q01.webp) · Desvia o olhar para o telemóvel e hesita.
+- [Quadro 02](T1-C02-P02-Q02.webp) · O indicador aproxima-se do ecrã.
+- [Quadro 03](T1-C02-P02-Q03.webp) · A BATIDA atende em alta-voz. O BIT inclina-se para a ouvir.
 
 ## Página 3
 
-![Página 3](T1-C02-P03.webp)
+![UMA CHAMADA · Página 3](T1-C02-P03.webp)
 
-- [Quadro 07](T1-C02-P03-Q01.webp) · Mostra a carteira vazia.
-- [Quadro 08](T1-C02-P03-Q02.webp) · Na enfermaria, BATIDA inclina o monitor para o telefone.
-- [Quadro 09](T1-C02-P03-Q03.webp) · Levanta um dedo ao lembrar-se da Taça.
+- [Quadro 01](T1-C02-P03-Q01.webp) · O BIT tenta responder com humor.
+- [Quadro 02](T1-C02-P03-Q02.webp) · A voz da BATIDA chega pelo telemóvel.
+- [Quadro 03](T1-C02-P03-Q03.webp) · O BIT endireita-se ao ouvir a notícia da Taça.
 
 ## Página 4
 
-![Página 4](T1-C02-P04.webp)
+![UMA CHAMADA · Página 4](T1-C02-P04.webp)
 
-- [Quadro 10](T1-C02-P04-Q01.webp) · BIT arregala os olhos.
-- [Quadro 11](T1-C02-P04-Q02.webp) · Abre a mão entre o portátil e o telefone.
-- [Quadro 12](T1-C02-P04-Q03.webp) · Baixa os olhos e enumera o que tem.
+- [Quadro 01](T1-C02-P04-Q01.webp) · O BIT olha para a direita.
+- [Quadro 02](T1-C02-P04-Q02.webp) · Examina a própria mão. A arma continua recolhida.
+- [Quadro 03](T1-C02-P04-Q03.webp) · O BIT confronta a mão aberta com o portátil.
 
 ## Página 5
 
-![Página 5](T1-C02-P05.webp)
+![UMA CHAMADA · Página 5](T1-C02-P05.webp)
 
-- [Quadro 13](T1-C02-P05-Q01.webp) · BATIDA fixa o olhar.
-- [Quadro 14](T1-C02-P05-Q02.webp) · Explica a troca de créditos por habilidades.
-- [Quadro 15](T1-C02-P05-Q03.webp) · BIT aperta as mãos junto do telefone.
+- [Quadro 01](T1-C02-P05-Q01.webp) · O BIT ouve a BATIDA falar dos campeões.
+- [Quadro 02](T1-C02-P05-Q02.webp) · A BATIDA explica para que servem os tijolos.
+- [Quadro 03](T1-C02-P05-Q03.webp) · O BIT admite o medo de se expor.
 
 ## Página 6
 
-![Página 6](T1-C02-P06.webp)
+![UMA CHAMADA · Página 6](T1-C02-P06.webp)
 
-- [Quadro 16](T1-C02-P06-Q01.webp) · BIT escuta a resposta e sorri.
-- [Quadro 17](T1-C02-P06-Q02.webp) · De costas para a porta, ouve o convite para Aurora.
-- [Quadro 18](T1-C02-P06-Q03.webp) · BIT fecha os olhos e aceita.
+- [Quadro 01](T1-C02-P06-Q01.webp) · A BATIDA devolve a pergunta com humor.
+- [Quadro 02](T1-C02-P06-Q02.webp) · O BIT volta a erguer os ombros quando ouve o convite.
+- [Quadro 03](T1-C02-P06-Q03.webp) · O BIT ergue a cabeça e aceita o treino.

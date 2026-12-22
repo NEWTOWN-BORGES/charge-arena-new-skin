@@ -1,0 +1,434 @@
+{
+  "titulo": "NAS SOMBRAS",
+  "lugar": "Posto Eclipse · uma semana antes da Taça",
+  "formato": [
+    1024,
+    710
+  ],
+  "quadros": [
+    {
+      "id": "T1-C00-P01-Q01",
+      "capitulo": "NAS SOMBRAS",
+      "cena": "INTRO",
+      "personagens": [],
+      "desfecho": "oficial",
+      "plano": "geral aéreo",
+      "acao": "O posto abandonado recorta-se na serra.",
+      "emocao": "isolamento",
+      "desenho": "res://art/story/comic/T1-C00/T1-C00-P01-Q01.webp",
+      "altura": 716,
+      "imagem": [
+        -5,
+        213,
+        1034,
+        503
+      ],
+      "recorte": [
+        0,
+        213,
+        1024,
+        503
+      ],
+      "baloes": [
+        {
+          "quem": "NARRADOR",
+          "texto": "Nos arredores de Voltara, uma única luz acesa num posto abandonado.",
+          "original": "Uma semana antes da Taça. Num posto abandonado nos arredores de Voltara, há uma única luz acesa.",
+          "chave": "BD_T1_C00_01",
+          "posicao": [
+            38,
+            45,
+            948,
+            122
+          ],
+          "cauda": null,
+          "tipo": "legenda",
+          "sombra": false
+        }
+      ]
+    },
+    {
+      "id": "T1-C00-P01-Q02",
+      "capitulo": "NAS SOMBRAS",
+      "cena": "INTRO",
+      "personagens": [
+        "MAGNUS",
+        "ECLIPSE"
+      ],
+      "desfecho": "oficial",
+      "plano": "geral da entrada",
+      "acao": "As duas silhuetas ficam frente a frente.",
+      "emocao": "vigilância",
+      "desenho": "res://art/story/comic/T1-C00/T1-C00-P01-Q02.webp",
+      "altura": 692,
+      "imagem": [
+        -4,
+        184,
+        1032,
+        508
+      ],
+      "recorte": [
+        0,
+        184,
+        1024,
+        508
+      ],
+      "baloes": [
+        {
+          "quem": "ECLIPSE",
+          "texto": "As inscrições fecham na sexta-feira.",
+          "original": "As inscrições fecham na sexta-feira. Quero a lista de todos os pilotos antes disso.",
+          "chave": "BD_T1_C00_02",
+          "posicao": [
+            75,
+            52,
+            873,
+            79
+          ],
+          "cauda": [
+            632,
+            248
+          ],
+          "tipo": "fala",
+          "sombra": true
+        }
+      ]
+    },
+    {
+      "id": "T1-C00-P01-Q03",
+      "capitulo": "NAS SOMBRAS",
+      "cena": "INTRO",
+      "personagens": [
+        "ECLIPSE"
+      ],
+      "desfecho": "oficial",
+      "plano": "grande plano de perfil",
+      "acao": "A voz da direita exige a lista antes do prazo.",
+      "emocao": "autoridade",
+      "desenho": "res://art/story/comic/T1-C00/T1-C00-P01-Q03.webp",
+      "altura": 722,
+      "imagem": [
+        -10,
+        0,
+        1044,
+        510
+      ],
+      "recorte": [
+        0,
+        0,
+        1024,
+        510
+      ],
+      "baloes": [
+        {
+          "quem": "ECLIPSE",
+          "texto": "Antes disso, quero a lista de todos os pilotos.",
+          "original": "As inscrições fecham na sexta-feira. Quero a lista de todos os pilotos antes disso.",
+          "chave": "BD_T1_C00_03",
+          "posicao": [
+            38,
+            555,
+            948,
+            122
+          ],
+          "cauda": [
+            662,
+            446
+          ],
+          "tipo": "fala",
+          "sombra": true
+        }
+      ]
+    },
+    {
+      "id": "T1-C00-P02-Q01",
+      "capitulo": "NAS SOMBRAS",
+      "cena": "INTRO",
+      "personagens": [
+        "MAGNUS",
+        "ECLIPSE"
+      ],
+      "desfecho": "oficial",
+      "plano": "contracampo sobre o ombro",
+      "acao": "À esquerda, o vulto confirma a entrega.",
+      "emocao": "cautela",
+      "desenho": "res://art/story/comic/T1-C00/T1-C00-P02-Q01.webp",
+      "altura": 730,
+      "imagem": [
+        -50,
+        180,
+        1124,
+        550
+      ],
+      "recorte": [
+        0,
+        180,
+        1024,
+        550
+      ],
+      "baloes": [
+        {
+          "quem": "MAGNUS",
+          "texto": "O dirigente aceitou os créditos. A lista chega amanhã.",
+          "original": "O dirigente aceitou os créditos. A lista chega amanhã.",
+          "chave": "O dirigente aceitou os créditos. A lista chega amanhã.",
+          "posicao": [
+            38,
+            29,
+            948,
+            122
+          ],
+          "cauda": [
+            248,
+            244
+          ],
+          "tipo": "fala",
+          "sombra": true
+        }
+      ]
+    },
+    {
+      "id": "T1-C00-P02-Q02",
+      "capitulo": "NAS SOMBRAS",
+      "cena": "INTRO",
+      "personagens": [
+        "MAGNUS",
+        "ECLIPSE"
+      ],
+      "desfecho": "oficial",
+      "plano": "contracampo sobre o ombro",
+      "acao": "O vulto de capa enumera o que quer saber.",
+      "emocao": "pressão",
+      "desenho": "res://art/story/comic/T1-C00/T1-C00-P02-Q02.webp",
+      "altura": 698,
+      "imagem": [
+        -3,
+        0,
+        1030,
+        505
+      ],
+      "recorte": [
+        0,
+        0,
+        1024,
+        505
+      ],
+      "baloes": [
+        {
+          "quem": "ECLIPSE",
+          "texto": "Quem entra. Quem treina. Onde guardam as peças.",
+          "original": "Quem entra, quem treina, onde guarda as peças. Quero saber tudo.",
+          "chave": "BD_T1_C00_05",
+          "posicao": [
+            38,
+            540,
+            948,
+            122
+          ],
+          "cauda": [
+            668,
+            441
+          ],
+          "tipo": "fala",
+          "sombra": true
+        }
+      ]
+    },
+    {
+      "id": "T1-C00-P02-Q03",
+      "capitulo": "NAS SOMBRAS",
+      "cena": "INTRO",
+      "personagens": [
+        "ECLIPSE"
+      ],
+      "desfecho": "oficial",
+      "plano": "pormenor",
+      "acao": "Os dedos fecham-se junto à capa.",
+      "emocao": "controlo",
+      "desenho": "res://art/story/comic/T1-C00/T1-C00-P02-Q03.webp",
+      "altura": 702,
+      "imagem": [
+        -32,
+        168,
+        1087,
+        534
+      ],
+      "recorte": [
+        0,
+        168,
+        1024,
+        534
+      ],
+      "baloes": [
+        {
+          "quem": "ECLIPSE",
+          "texto": "Quero saber tudo.",
+          "original": "Quem entra, quem treina, onde guarda as peças. Quero saber tudo.",
+          "chave": "BD_T1_C00_06",
+          "posicao": [
+            370,
+            45,
+            487,
+            78
+          ],
+          "cauda": [
+            761,
+            232
+          ],
+          "tipo": "fala",
+          "sombra": true
+        }
+      ]
+    },
+    {
+      "id": "T1-C00-P03-Q01",
+      "capitulo": "NAS SOMBRAS",
+      "cena": "INTRO",
+      "personagens": [
+        "MAGNUS"
+      ],
+      "desfecho": "oficial",
+      "plano": "grande plano",
+      "acao": "A figura de ombros largos ergue o elmo.",
+      "emocao": "dúvida",
+      "desenho": "res://art/story/comic/T1-C00/T1-C00-P03-Q01.webp",
+      "altura": 657,
+      "imagem": [
+        0,
+        159,
+        1024,
+        498
+      ],
+      "recorte": [
+        0,
+        159,
+        1024,
+        498
+      ],
+      "baloes": [
+        {
+          "quem": "MAGNUS",
+          "texto": "E os pilotos que não aceitarem perder?",
+          "original": "E os pilotos que não aceitarem perder?",
+          "chave": "E os pilotos que não aceitarem perder?",
+          "posicao": [
+            43,
+            39,
+            937,
+            80
+          ],
+          "cauda": [
+            381,
+            223
+          ],
+          "tipo": "fala",
+          "sombra": true
+        }
+      ]
+    },
+    {
+      "id": "T1-C00-P03-Q02",
+      "capitulo": "NAS SOMBRAS",
+      "cena": "INTRO",
+      "personagens": [
+        "MAGNUS",
+        "ECLIPSE"
+      ],
+      "desfecho": "oficial",
+      "plano": "contrapicado",
+      "acao": "O vulto da direita inclina a cabeça para o interlocutor.",
+      "emocao": "ameaça",
+      "desenho": "res://art/story/comic/T1-C00/T1-C00-P03-Q02.webp",
+      "altura": 753,
+      "imagem": [
+        -120,
+        0,
+        1263,
+        619
+      ],
+      "recorte": [
+        0,
+        0,
+        1024,
+        619
+      ],
+      "baloes": [
+        {
+          "quem": "ECLIPSE",
+          "texto": "Todos perdem.",
+          "original": "Todos perdem. Uns na arena… outros antes de lá chegarem.",
+          "chave": "BD_T1_C00_08",
+          "posicao": [
+            18,
+            625,
+            338,
+            122
+          ],
+          "cauda": null,
+          "tipo": "fala",
+          "sombra": true
+        },
+        {
+          "quem": "ECLIPSE",
+          "texto": "Uns na arena… Outros antes de lá chegarem.",
+          "original": "Todos perdem. Uns na arena… outros antes de lá chegarem.",
+          "chave": "BD_T1_C00_08B",
+          "posicao": [
+            380,
+            625,
+            628,
+            122
+          ],
+          "cauda": [
+            646,
+            555
+          ],
+          "tipo": "fala",
+          "sombra": true
+        }
+      ]
+    },
+    {
+      "id": "T1-C00-P03-Q03",
+      "capitulo": "NAS SOMBRAS",
+      "cena": "INTRO",
+      "personagens": [],
+      "desfecho": "oficial",
+      "plano": "geral da serra",
+      "acao": "A cidade estende-se até ao mar.",
+      "emocao": "presságio",
+      "desenho": "res://art/story/comic/T1-C00/T1-C00-P03-Q03.webp",
+      "altura": 720,
+      "imagem": [
+        0,
+        -11,
+        1024,
+        503
+      ],
+      "recorte": [
+        0,
+        0,
+        1024,
+        482
+      ],
+      "baloes": [
+        {
+          "quem": "NARRADOR",
+          "texto": "Do outro lado da cidade, alguém nem sonhava com o que aí vinha. E ia chegar atrasado.",
+          "original": "Do outro lado da cidade, alguém não fazia ideia do que estava para vir. E ia chegar atrasado.",
+          "chave": "BD_T1_C00_09",
+          "posicao": [
+            38,
+            523,
+            948,
+            156
+          ],
+          "cauda": null,
+          "tipo": "legenda",
+          "sombra": false
+        }
+      ]
+    }
+  ],
+  "saida": null
+}

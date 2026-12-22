@@ -4,6 +4,10 @@ As 12 páginas do piloto foram aprovadas no [commit 6021c5a](https://github.com/
 
 Leitura de cima para baixo. Cada página mede 1080 × 2340. A numeração dos quadros indica a ordem de leitura.
 
+## NAS SOMBRAS
+
+[Ler o prólogo · 3 páginas e 9 quadros](T1-C00/README.md) · [PDF para telemóvel](T1-C00/Nas-Sombras.pdf)
+
 ## A MULTA
 
 [Falas e planos](../../../scripts/story/comic/T1-C01.json) · [Desenhos limpos](../../../art/story/comic/T1-C01)
@@ -26,9 +30,9 @@ Leitura de cima para baixo. Cada página mede 1080 × 2340. A numeração dos qu
 
 ## UMA CHAMADA
 
-[Ler o capítulo 2 aprovado · 6 páginas e 18 quadros](T1-C02/README.md) · [Casa do BIT, 21h15](../cenarios/casa-do-bit/ficha.webp)
+[Ler o capítulo 2 · 6 páginas e 18 quadros](T1-C02/README.md) · [PDF para telemóvel](T1-C02/Uma-Chamada.pdf)
 
-Depois de pagar a multa, o BIT faz as contas às propinas. Se não pagar até ao dia 30, perde o curso. Pensa nos três anos de engenharia, pega no telemóvel e liga à BATIDA. É nessa chamada que combinam o treino das nove.
+São 21h15. Em casa, o BIT faz as contas às propinas. Se não pagar até ao dia 30, perde o curso.
 
 ## O TREINO
 
