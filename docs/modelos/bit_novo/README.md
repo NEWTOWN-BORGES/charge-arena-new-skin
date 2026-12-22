@@ -17,6 +17,23 @@ de sempre não muda.
 | `perto.jpg` | Grandes planos dos pormenores: fios, fichas, braçadeiras, anilhas e porcas. |
 | `bit_novo.blend` | O modelo para abrir no Blender. Traz o esqueleto na pose da ficha e a mota ao lado. As mãos «aberta» e «guiador» e o canhão estão escondidos, prontos a mostrar. |
 
+## Segunda volta: o estudante de engenharia (proposta)
+
+`estudante.jpg` mostra o antes e o depois. O BIT serviu de base aos outros robôs e ficou para trás; este é feito com o que
+eles lhe ensinaram, e ainda não está no jogo. Continua esguio, com a cara de ecrã, a câmara do lado direito, a antena do
+esquerdo, o núcleo, o «01» e os joelhos de cor.
+
+- **Cabeça pequena:** um ecrã de queixo estreito numa concha arredondada, com auscultadores e os óculos da mota na testa.
+- **Blusão da universidade:** aberto, com capuz, cordões, punhos canelados e o emblema.
+- **Mochila-jato** que ele montou: duas turbinas, os tubos com as plantas e um compasso.
+- **Ancas só dele:** dois transferidores, com o ponteiro preso à coxa a marcar o ângulo da perna.
+- **Computador de pulso** com a trajetória calculada; ao cinto, as ferramentas e a fita métrica.
+- **Canhão de bobinas:** o punho recolhe, as quatro chapas do antebraço abrem-se, o cano sai em dois andares, três bobinas
+  correm por ele fora a rodar, a boca abre as quatro aletas e levanta-se a mira, um transferidor de luz.
+
+Refaz-se com `python3 tools/blender/bit_estudante.py estudio <pasta>` (e `perto`, `braco`, `acao`). O `bit_novo.py` continua a
+ser a caixa de ferramentas dos outros robôs.
+
 ## Como se refaz
 
 Tudo sai do script `tools/blender/bit_novo.py` (Python com o módulo `bpy`):
