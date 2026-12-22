@@ -1,6 +1,6 @@
 # Charge Arena · Robôs de Voltara
 
-**Fase 1 · 74 modelos em revisão.** O BIT segue a versão esguia escolhida para a BD. O AGENTE conserva o desenho inicial. Cada modelo inclui quatro vistas, seis expressões, mãos, arma, paleta e comparação à escala. O [registo da História](../faltas.md) inclui os modelos das duas temporadas, dos fillers e dos bairros.
+**74 modelos de referência e [uma ficha adicional](elenco/75-bit-velho.webp) aprovada.** O BIT segue a versão esguia escolhida para a BD. O AGENTE conserva o desenho inicial. Cada modelo inclui quatro vistas, seis expressões, mãos, arma, paleta e comparação à escala. O [registo da História](../faltas.md) inclui os modelos das duas temporadas, dos fillers e dos bairros.
 
 As fichas do piloto servem de referência de estilo. Os outros 71 desenhos foram criados com o gerador de imagens do ChatGPT. Os cartões do hangar serviram de referência para identificar cada robô. O VOLTZ e o AGENTE partilham a família de estrada do jogo. O VOLTZ usa a configuração 106, com cabeça redonda, parabólica e olhos em anel.
 

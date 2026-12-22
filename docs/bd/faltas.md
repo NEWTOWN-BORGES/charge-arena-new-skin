@@ -1,8 +1,8 @@
 # História em BD · Fichas e cenas em falta
 
-**Referências do piloto aprovadas** — [Cenários](cenarios/README.md) da multa e do treino e [ficha 75 do BIT velho](fichas/elenco/75-bit-velho.webp). Páginas por aprovar. O piloto usa o BIT da ficha 01.
+**Referências do piloto aprovadas** — [Cenários](cenarios/README.md) da multa e do treino e [ficha 75 do BIT velho](fichas/elenco/75-bit-velho.webp). As [12 páginas do piloto](paginas/README.md) estão aprovadas. O piloto usa o BIT da ficha 01.
 
-**Fase 1 · 74 fichas em revisão e nenhuma aprovada.** O [índice ilustrado](fichas/README.md#elenco-completo) reúne 62 personagens e 12 variantes. Os nove robôs dos fillers e os 39 dos bairros têm ficha própria. Cada estado corrompido também precisa de aprovação na ficha correspondente.
+**Elenco de referência · 74 fichas.** O [índice ilustrado](fichas/README.md#elenco-completo) reúne 62 personagens e 12 variantes. Os nove robôs dos fillers e os 39 dos bairros têm ficha própria. Cada estado corrompido também precisa de aprovação na ficha correspondente.
 
 Os números de 0 a 71 identificam a mesma entrada no [catálogo](../../scripts/progression/skins.gd) e no [elenco](../../art/robots/roster.json). Usar a paleta dessa entrada e o cartão do hangar apenas como referência. Se faltar uma ficha aprovada, a cena fica pendente. Os pontos de continuidade que faltam confirmar estão na [lista de revisão](fichas/README.md#pontos-para-revisão).
 
@@ -10,9 +10,9 @@ Os números de 0 a 71 identificam a mesma entrada no [catálogo](../../scripts/p
 
 | Ficha | ID no [guião](../../scripts/story/story_script.gd) | Presença | Estado |
 | --- | --- | --- | --- |
-| BIT | 0 | T1 até à lição do HÉLIO, fillers e bairros. Inclui a mota voadora de «A MULTA». | [Em revisão](fichas/bit.png) |
-| AGENTE | -2 | «A MULTA», confronto com MAGNUS em T2 e missões dos bairros | [Em revisão](fichas/agente.png) |
-| BATIDA | 8 | Telefonema, treino e restantes cenas da T1, incluindo a ronda 4 | [Em revisão](fichas/batida.png) |
+| BIT | 0 | T1 até à lição do HÉLIO, fillers e bairros. Inclui a mota voadora de «A MULTA». | [Usado no piloto aprovado](fichas/bit.png) |
+| AGENTE | -2 | «A MULTA», confronto com MAGNUS em T2 e missões dos bairros | [Usado no piloto aprovado](fichas/agente.png) |
+| BATIDA | 8 | Telefonema, treino e restantes cenas da T1, incluindo a ronda 4 | [Usado no piloto aprovado](fichas/batida.png) |
 | VOLTZ | -4 (`LOCUTOR`) | Cerimónias e relatos nas duas temporadas | [Em revisão](fichas/elenco/04-voltz.webp) |
 
 O AGENTE e o VOLTZ têm [identificadores de estrada](../../tools/blender/story_portraits.py#L35) fora do catálogo. A [receita de cada modelo](../../scripts/presentation/robots.gd#L85) dá ao AGENTE 109 a pala inclinada e o pirilampo, e ao VOLTZ 106 a cabeça redonda, a parabólica e os olhos em anel. O narrador só tem caixas de texto.
@@ -73,8 +73,8 @@ Cada missão de `city_episodes()` junta o BIT 0 e o AGENTE -2 ao rival indicado.
 
 ## Cenas por ilustrar e aprovar
 
-- [ ] **[Piloto para aprovação](paginas/README.md)** — Capítulo 1 «A MULTA» completo. No capítulo 3, regras, treino com a BATIDA, `TRAINING_WON` e `TRAINING_AFTER`. O extra usa `TRAINING_LOST`.
-- [ ] **Início da T1** — Prólogo «NAS SOMBRAS», capítulo 2 «UMA CHAMADA», restante capítulo 3 «O TREINO» e capítulo 4 «A TAÇA».
+- [x] **[Piloto aprovado](paginas/README.md)** — Capítulo 1 «A MULTA» completo. No capítulo 3, regras, treino com a BATIDA, `TRAINING_WON` e `TRAINING_AFTER`. O extra usa `TRAINING_LOST`.
+- [ ] **Início da T1** — Prólogo «NAS SOMBRAS», capítulo 2 «UMA CHAMADA» e capítulo 4 «A TAÇA».
 - [ ] **Rondas da T1** — Antes, luta e vitória das 11 rondas. «A OFICINA» após a ronda 3, «ENTRETANTO» após a 5, «A PROVA» após a 7 e a lição do HÉLIO (`teach`) após a 10. Epílogos «O CAMPEÃO» e «MAIS TARDE».
 - [ ] **T2** — «O REGRESSO» inclui a primeira luta, com MAGNUS. Seguem-se `S2_AFTER_MAGNUS`, «SEM SINAL», «A SEGUNDA TEMPORADA» e as restantes dez rondas. «MEMÓRIAS» após a ronda 4 e «A TORRE DO SOL» após a 7. A ronda 11 inclui «A FINAL» e o epílogo «A LUZ DE VOLTA».
 - [ ] **Episódios de Voltara** — Os seis fillers e as 39 missões acima, com a introdução, a sequência de ação e o desfecho de cada episódio. Nas missões, manter a condição e o valor definidos no guião.

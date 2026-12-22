@@ -1,4 +1,6 @@
-# Charge Arena · Piloto para revisão
+# Charge Arena · Piloto aprovado
+
+As 12 páginas do piloto foram aprovadas no [commit 6021c5a](https://github.com/NEWTOWN-BORGES/charge-arena-new-skin/commit/6021c5a). A derrota é um extra independente.
 
 Leitura de cima para baixo. Cada página mede 1080 × 2340. A numeração dos quadros indica a ordem de leitura.
 
