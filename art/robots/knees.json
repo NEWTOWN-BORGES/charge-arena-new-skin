@@ -64,6 +64,8 @@
  "rosca13_leg_r": -0.2,
  "rosca2_leg_l": -0.24,
  "rosca2_leg_r": -0.24,
+ "roscan_leg_l": -0.39800000190734863,
+ "roscan_leg_r": -0.39800000190734863,
  "salvo2_leg_l": -0.25,
  "salvo2_leg_r": -0.25
 }

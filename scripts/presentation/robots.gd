@@ -43,7 +43,7 @@ const STATION_SKIN = 100
 const BRICKS = ["brick_bit_mech", "brick_salvo_mech", "brick_orbita_mech", "brick_broto", "brick_bigorna_mech",
 	"brick_eclipse_mech", "brick_rosca_mech", "brick_faisca_mech", "batida13_brick", "brick_gancho_mech",
 	"brick_helio_mech", "brick_magnus_mech"]
-const EYES = ["capsule", "dots", "bars", "square", "slant", "monocle", "visor", "equalizer", "single", "rings", "stars", "arcs", "slits", "sweet"]
+const EYES = ["capsule", "dots", "bars", "square", "slant", "monocle", "visor", "equalizer", "single", "rings", "stars", "arcs", "slits", "sweet", "grandpa"]
 # Tops and crests are modelled for a head whose top is at HEAD_TOP and centre at HEAD_CENTER;
 # the roster's "heads" table says where each real head sits, and the parts follow it.
 const HEAD_TOP = 1.8
@@ -249,12 +249,13 @@ static func _read_kit(library: PackedScene) -> void:
 			_parts["leg_wheel"] = items
 	scene.free()
 
-## Os robôs redesenhados: o BIT novo (tools/blender/bit_novo_jogo.py) e o BROTO novo
-## (tools/blender/broto_novo_jogo.py), entradas "alt" do roster. Só se vestem nas versões exportadas
+## Os robôs redesenhados: o BIT, o BROTO e o ROSCA novos (tools/blender/<robô>_novo_jogo.py), entradas
+## "alt" do roster. Só se vestem nas versões exportadas
 ## com a sua marca; as ferramentas de render e os testes podem pedi-los com force_new_bit ou com as
 ## marcas em force_new. As versões difíceis (o BIT DE ELITE e as outras) e o resto não mudam.
-const NEW_ROBOTS := {0: "bit_novo", 3: "broto_novo"}
-const NEW_KITS := {"bit_novo": "res://art/robots/bitnovo.glb", "broto_novo": "res://art/robots/brotonovo.glb"}
+const NEW_ROBOTS := {0: "bit_novo", 3: "broto_novo", 6: "rosca_novo"}
+const NEW_KITS := {"bit_novo": "res://art/robots/bitnovo.glb", "broto_novo": "res://art/robots/brotonovo.glb",
+	"rosca_novo": "res://art/robots/roscanovo.glb"}
 static var force_new_bit := false
 static var force_new: Array = []
 static var _new_read: Dictionary = {}
@@ -699,6 +700,8 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 			gun.set_meta("rig_parent", "Arm/" + parent_name)
 			gun.set_meta("rig_axis", _vector(rig.get("barrel_dir", []), Vector3(0, 0, -1)))
 			gun.set_meta("rig_kick", float(rig.get("kick", 1.0)))      # um cano curto recua menos
+			if e.has("show"):
+				gun.set_meta("rig_show", e.show)      # a minigun do ROSCA: a meio veem-se os canos soltos
 			pivots["Gun"] = pivot
 			continue
 		var holder: Node3D = holders.get(parent_name)
@@ -855,11 +858,23 @@ static func carry_gun(body: Node3D) -> void:
 			var oq: Array = sample_rig(gun.get_meta("rig_keys"), float(body.get_meta(track, 1.0 if track == "deploy" else 0.0)))
 			var kick := Transform3D(Basis.IDENTITY, -(gun.get_meta("rig_axis") as Vector3) * float(gun.get_meta("kick", 0.0)) * float(gun.get_meta("rig_kick", 1.0)))
 			gun.transform = arms.transform * piece.transform * Transform3D(Basis(oq[1]), (gun.get_meta("rig_rest") as Vector3) + oq[0]) * kick
+			show_gun(gun, track_t(body, gun))
 			return
 	if arms != null and gun.has_meta("arm_rest"):
 		gun.transform = arms.transform * (gun.get_meta("arm_rest") as Transform3D) * slide
 	else:
 		gun.transform = Transform3D(Basis.IDENTITY, gun.get_meta("rest", gun.position)) * slide
+
+## A barrel drawn only while the arm is ready (ROSCA's cluster; its loose barrels show the rest of
+## the way): its meshes on or off, the flash left alone.
+static func show_gun(gun: Node3D, t: float) -> void:
+	if not gun.has_meta("rig_show"):
+		return
+	var show: Array = gun.get_meta("rig_show")
+	var on: bool = t >= float(show[0]) and t < float(show[1])
+	for child in gun.get_children():
+		if child is Node3D and child.name != "Flash":
+			(child as Node3D).visible = on
 
 ## The rotary gun's barrels (SALVO BLINDADO's "Rotor"): they spin up on every shot (the "kick"
 ## meta) and run down about a second after the last one, around the barrel's axis. The time step

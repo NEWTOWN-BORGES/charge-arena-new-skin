@@ -2,7 +2,8 @@ shader_type spatial;
 // The robot's face: a dark glass screen with glowing eyes drawn as distance fields, so every
 // style stays crisp from the gallery close-up down to a few pixels in the arena.
 // style: 0 capsule, 1 dots, 2 bars, 3 square, 4 slant, 5 monocle, 6 visor, 7 equalizer,
-//        8 single, 9 rings, 10 stars, 11 arcs, 12 slits, 13 sweet.  mood: 0 calm, 1 happy, 2 dizzy,
+//        8 single, 9 rings, 10 stars, 11 arcs, 12 slits, 13 sweet,
+//        14 grandpa.  mood: 0 calm, 1 happy, 2 dizzy,
 //        3 angry (season two's corrupted friends: brows slanting down to the middle).
 // Moods 4+ are the screen's emotions (BIT's face is a real screen): 4 laugh, 5 sad, 6 surprised,
 // 7 in love, 8 star-struck, 9 KO, 10 focus (crosshair), 11 sleepy, 12 wink, 13 confused,
@@ -12,6 +13,7 @@ shader_type spatial;
 // (single_face): a V when angry, a Λ when sad, cocked when confused… with a pirate's eye patch for
 // "cool" and a gold doubloon for the trophy.
 // "sweet" (the new BROTO) has big round eyes with two glints, a wide smile and blushing cheeks.
+// "grandpa" (the new ROSCA) is not one screen but the two round lenses of his glasses.
 // "slits" fills a narrow eye slit cut into a hull, not a screen: two bars nearly its height.
 render_mode unshaded, shadows_disabled;
 
@@ -542,6 +544,27 @@ float eye(vec2 q, float side) {
 	return length(q) - 0.095;
 }
 
+// The new ROSCA: his screen is the two lenses of a pair of glasses (radius 0.5, centres at ±0.66), so
+// every mood draws inside each lens: the eyes bigger, half shut under a heavy lid when calm, and what
+// the others show in the middle of the face (crosshair, "!", battery, cup) once in each lens.
+const float LENS = 0.66;
+
+vec2 grandpa_face(vec2 p, float lid) {
+	float side = sign(p.x);
+	vec2 q = vec2(p.x - side * LENS, p.y);
+	if (mood == 0) {
+		vec2 e = vec2(q.x, (q.y + 0.04) / lid);
+		float d = max(length(e) - 0.225, e.y - 0.075);
+		d = max(d, 0.075 - length(e - vec2(0.035, -0.035)));
+		d = min(d, sd_box(q - vec2(0.0, 0.03 + 0.115 * lid), vec2(0.3, 0.032), 0.032));
+		return vec2(d, 9.0);
+	}
+	if (mood < 4) return vec2(eye(vec2(q.x, q.y / lid) / 1.9, side) * 1.9, 9.0);
+	if (mood == 10 || mood == 16 || mood == 17 || mood == 18) return emote(q, vec2(50.0), 0.0);
+	vec2 e = emote(p / 1.7, vec2(p.x, (p.y - 0.03) / lid) / 1.7, LENS / 1.7) * 1.7;
+	return abs(p.x) < 0.26 ? vec2(9.0, e.y) : e;      // the mouth would show at the inner rims
+}
+
 void fragment() {
 	vec2 p = vec2((0.5 - UV.x) * aspect, 0.5 - UV.y);
 	float gap = style == 12 ? aspect * 0.2 : clamp(0.21 * aspect, 0.17, 0.33);
@@ -555,6 +578,10 @@ void fragment() {
 	if (style == 8) {
 		// Um olho só (o GANCHO): as emoções todas com o olho e a sobrancelha.
 		vec2 e = single_face(p, lid);
+		d = e.x;
+		acc = e.y;
+	} else if (style == 14) {
+		vec2 e = grandpa_face(p, lid);
 		d = e.x;
 		acc = e.y;
 	} else if (mood >= 4) {
