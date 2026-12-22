@@ -187,9 +187,9 @@ def leg_part(model, side, thigh, shin, toe_hinge):
     return build
 
 
-def export(file_name, prefix, rig_name, hip, parts, rig, fine):
+def export(file_name, prefix, rig_name, hip, parts, rig, fine, extra=None):
     """Faz o kit. `parts`: {nome: função(peça)}; `fine(nome)`: os segmentos das curvas em relação ao
-    modelo do Blender."""
+    modelo do Blender; `extra`: regista mais peças no mesmo ficheiro (as de outra versão do robô)."""
     def scaled(fn, k):
         def build(p):
             kit.DETAIL *= k
@@ -201,6 +201,8 @@ def export(file_name, prefix, rig_name, hip, parts, rig, fine):
         kit.LOW_DETAIL[:] = []
         for name, fn in parts.items():
             kit.part(prefix + name)(scaled(fn, fine(name)))
+        if extra:
+            extra()
     bj.OUTPUT, bj.PREFIX, bj.RIG_NAME, bj.HIP = kit.ROOT / "art" / "robots" / file_name, prefix, rig_name, hip
     bj.define, bj.rig = define, rig
     bj.build()

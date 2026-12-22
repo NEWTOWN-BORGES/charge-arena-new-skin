@@ -299,8 +299,8 @@ def rag(p):
         t = v / 0.32
         fold = 0.0070 * math.sin(math.tau * 2.4 * s + 0.8) * (0.35 + t)
         return Vector((ox + (s - 0.5) * wide * (1 - 0.06 * t), top - v, oz - 0.034 * t - fold - lift))
-    skin(p, "label", ID, lambda s, t: cloth(s, length(s) * t), (0, 0, -1), 0.0050, 0.0008, 40, 10)
-    skin(p, "rust", ID, lambda s, t: cloth(s, length(s) * lerp(0.93, 1.0, t), 0.0012), (0, 0, -1), 0.0026, 0.0005, 40, 1)
+    skin(p, "label", ID, lambda s, t: cloth(s, length(s) * t), (0, 0, -1), 0.0050, 0.0008, 60, 10)
+    skin(p, "rust", ID, lambda s, t: cloth(s, length(s) * lerp(0.93, 1.0, t), 0.0012), (0, 0, -1), 0.0026, 0.0005, 60, 1)
     skin(p, "hazard", ID, lambda s, t: cloth(s, lerp(0.0340, 0.0430, t), 0.0012), (0, 0, -1), 0.0026, 0.0005, 24, 1)
     polar = lambda r_, a: cloth(0.5 + r_ * math.cos(a) / wide, 0.1420 - r_ * math.sin(a), 0.0012)
     skin(p, "hazard", ID, lambda s, t: polar(lerp(0.0020, 0.0300, t), math.pi * s), (0, 0, -1), 0.0026, 0.0004, 14, 2)

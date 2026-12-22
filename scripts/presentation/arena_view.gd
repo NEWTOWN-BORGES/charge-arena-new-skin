@@ -3366,6 +3366,43 @@ func missile_launch(team: int, at: Vector2, seconds: float) -> void:
 	var target = torus(self, Vector3(at.x, 0.08, at.y), 0.9, 0.05, Color("ff8a2a", 0.9), true)
 	effects.append({"node": target, "v": Vector3.ZERO, "ttl": seconds, "life": seconds, "gravity": false, "base": Vector3.ONE, "keep": true})
 
+## A BAZUCA do MAGNUS novo (e do IMPERADOR): o braço dele já é a bazuca. Os dois escapes por baixo do cotovelo
+## acendem-se enquanto carrega; no tiro sai o foguete que se via na boca e o fogo sai por trás.
+func solar_bazooka(team: int, gun: Node3D, muzzle: Vector3, vents: Array, to: Vector3, seconds: float, windup: float) -> void:
+	var pilot: int = casters[team]
+	var paint := rocket_paint(team)
+	var fire := Color(paint.glow).lerp(Color("ff8a2a"), 0.35)
+	var back := func() -> Vector3: return (gun.global_basis.z).normalized()
+	for step in 3:
+		schedule(windup * step / 3.0, func():
+			for vent in vents:
+				if is_instance_valid(vent) and is_instance_valid(gun):
+					emitter(vent.global_position + back.call() * 0.1, fire, 5 + 3 * step, 0.25, 2.0 + step, 24.0, 0.16, 0.5, back.call()))
+	schedule(windup, func():
+		if not is_instance_valid(gun):
+			return
+		var mouth: Vector3 = gun.global_transform * muzzle
+		var rocket := Node3D.new()
+		add_child(rocket)
+		var middle := AABB()
+		var meshes: Array = Robots.prop(self, rocket, "magnusn_rrocket", ["magnusn_rrocket"], paint)
+		for mesh in meshes:
+			middle = mesh.mesh.get_aabb() if middle.size == Vector3.ZERO else middle.merge(mesh.mesh.get_aabb())
+		for mesh in meshes:
+			mesh.position -= middle.get_center()
+		rocket.scale = Vector3.ONE * 2.1
+		fly(rocket, mouth, mouth.lerp(to, 0.5) + Vector3.UP * 0.5, to, maxf(seconds - windup, 0.08), fire, true)
+		flash(mouth, fire.lightened(0.4), 6.5, 0.25, 8.0)
+		emitter(mouth, Color("fff0c8"), 18, 0.3, 6.0, 30.0, 0.24, -1.0, (to - mouth).normalized())
+		dust(mouth, Color("8a8580"), 6, 1.0, 1.6, 0.7)
+		for vent in vents:
+			if is_instance_valid(vent):
+				emitter(vent.global_position + back.call() * 0.1, fire, 16, 0.4, 7.0, 20.0, 0.26, 0.5, back.call())
+				dust(vent.global_position + back.call() * 0.3, Color("6d6761"), 4, 0.9, 1.4, 0.6)
+		shake_event(0.55, 0.3, 18.0, (to - mouth).normalized())
+		if pilot < shot_age.size():
+			shot_age[pilot] = 0.0)      # o coice do braço
+
 func bazooka_fire(team: int, at: Vector2, seconds: float, windup: float) -> void:
 	# The arm becomes a rocket tube, kicks back as it fires, then folds away.
 	var gun: Node3D = units[casters[team]].get_node_or_null("Body/Gun")
@@ -3373,6 +3410,10 @@ func bazooka_fire(team: int, at: Vector2, seconds: float, windup: float) -> void
 		return
 	var flash_node: Node3D = gun.get_node_or_null("Flash")
 	var muzzle: Vector3 = flash_node.position if flash_node != null else Vector3(0.44, 0.9, -1.1)
+	var vents: Array = ["RVent0", "RVent1"].map(func(n): return units[casters[team]].find_child(n, true, false))
+	if vents[0] != null and vents[1] != null:
+		solar_bazooka(team, gun, muzzle, vents, Vector3(at.x, 0.4, at.y), seconds, windup)
+		return
 	var tube = Node3D.new()
 	tube.name = "Bazooka"
 	gun.add_child(tube)

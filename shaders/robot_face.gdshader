@@ -3,7 +3,7 @@ shader_type spatial;
 // style stays crisp from the gallery close-up down to a few pixels in the arena.
 // style: 0 capsule, 1 dots, 2 bars, 3 square, 4 slant, 5 monocle, 6 visor, 7 equalizer,
 //        8 single, 9 rings, 10 stars, 11 arcs, 12 slits, 13 sweet,
-//        14 grandpa, 15 cabin, 16 veteran, 17 doctor, 18 astro, 19 ninja.  mood: 0 calm, 1 happy, 2 dizzy,
+//        14 grandpa, 15 cabin, 16 veteran, 17 doctor, 18 astro, 19 ninja, 20 broken, 21 noble.  mood: 0 calm, 1 happy, 2 dizzy,
 //        3 angry (season two's corrupted friends: brows slanting down to the middle).
 // Moods 4+ are the screen's emotions (BIT's face is a real screen): 4 laugh, 5 sad, 6 surprised,
 // 7 in love, 8 star-struck, 9 KO, 10 focus (crosshair), 11 sleepy, 12 wink, 13 confused,
@@ -21,6 +21,9 @@ shader_type spatial;
 // reticle, a raised brow and the small smile of someone who has already done the sums.
 // "ninja" (the new FAÍSCA) is a folded band between hood and mask: two straight slanted eyes and no mouth, so the
 // eyes say it all; now and then a spark jumps from one to the other.
+// "broken" (the new MAGNUS) is a cracked visor under a heavy brow: one eye burns, the other keeps losing the signal, and
+// once in a while, for a blink, a golden sun shows up that he cannot place. "noble" (MAGNUS IMPERADOR) is the same
+// visor, whole: two calm eyes of light. Neither has a mouth on the screen.
 // "slits" fills a narrow eye slit cut into a hull, not a screen: two bars nearly its height.
 render_mode unshaded, shadows_disabled;
 
@@ -506,6 +509,8 @@ float cheeks(vec2 p) {
 }
 
 vec3 accent_color() {
+	if (style >= 20 && mood < 4) return vec3(1.0, 0.7, 0.16);      // the sun he forgot
+	if (style == 20 && mood != 5 && mood != 15) return vec3(1.0, 0.16, 0.12);
 	if (style == 13 && mood < 4) return vec3(1.0, 0.3, 0.24);
 	if (style == 17 && mood < 4) return vec3(1.0, 0.26, 0.36);
 	if (style == 8 && evil > 0.5) {
@@ -735,6 +740,69 @@ vec2 ninja_face(vec2 p, float lid) {
 	return vec2(max(e.x, -sd_box(p + vec2(0.0, 0.42), vec2(0.46, 0.30), 0.0)), e.y);      // the mask hides the mouth
 }
 
+const float KNIGHT_GAP = 0.73;
+
+float slab4(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d) {
+	// A convex quad, corners counterclockwise.
+	vec2 v[4] = { a, b, c, d };
+	float far = -9.0;
+	for (int i = 0; i < 4; i++) {
+		vec2 e = normalize(v[(i + 1) % 4] - v[i]);
+		far = max(far, dot(p - v[i], vec2(e.y, -e.x)));
+	}
+	return far;
+}
+
+float dice(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+// The crack in MAGNUS's visor, over his left eye.
+float crack(vec2 p) {
+	float d = min(sd_seg(p, vec2(-1.40, 0.36), vec2(-1.07, 0.19), 0.0), sd_seg(p, vec2(-1.07, 0.19), vec2(-1.14, 0.0), 0.0));
+	d = min(d, min(sd_seg(p, vec2(-1.14, 0.0), vec2(-0.72, -0.14), 0.0), sd_seg(p, vec2(-0.72, -0.14), vec2(-0.79, -0.33), 0.0)));
+	d = min(d, min(sd_seg(p, vec2(-0.79, -0.33), vec2(-0.51, -0.49), 0.0), sd_seg(p, vec2(-1.14, 0.0), vec2(-1.42, -0.09), 0.0)));
+	return min(d, min(sd_seg(p, vec2(-0.72, -0.14), vec2(-0.35, -0.05), 0.0), sd_seg(p, vec2(-0.35, -0.05), vec2(-0.14, -0.12), 0.0)));
+}
+
+// 1 while the forgotten sun flashes across the broken screen.
+float memory_flash() {
+	float t = mod(TIME + seed * 3.0, 13.0);
+	return mood == 0 && style == 20 && t < 0.42 ? step(0.3, dice(vec2(floor(TIME * 26.0), 7.0))) : 0.0;
+}
+
+vec2 knight_face(vec2 p, float lid) {
+	float side = sign(p.x);
+	bool broken = style == 20;
+	if (memory_flash() > 0.5) {
+		// A half-remembered sun, torn in strips.
+		vec2 q = p - vec2(0.05 * (dice(vec2(floor(p.y * 9.0), floor(TIME * 20.0))) - 0.5), 0.0);
+		float a = atan(q.y, q.x);
+		float ray = abs(mod(a, 0.5236) - 0.2618) - 0.11 * (1.0 - clamp((length(q) - 0.2) / 0.2, 0.0, 1.0));
+		return vec2(9.0, min(length(q) - 0.15, max(ray * length(q), max(0.2 - length(q), length(q) - 0.41))));
+	}
+	if (broken && side < 0.0) {
+		// This eye keeps losing the signal: its strips slide apart and some drop out.
+		float tick = floor(TIME * 7.0);
+		float row = floor(p.y * 9.0);
+		float bad = step(0.35, dice(vec2(floor(TIME * 0.7), 3.0)));
+		p.x += bad * 0.26 * (dice(vec2(row, tick)) - 0.5);
+		if (bad > 0.5 && (dice(vec2(row, tick + 0.5)) < 0.2 || abs(fract(p.y * 9.0) - 0.5) > 0.40)) return vec2(9.0);
+	}
+	vec2 q = vec2(abs(p.x) - KNIGHT_GAP, p.y + 0.06);
+	if (mood == 0 || (mood == 3 && broken)) {
+		if (broken) return vec2(slab4(vec2(q.x, mood == 0 ? q.y / lid : q.y), vec2(-0.47, -0.29), vec2(0.48, -0.20), vec2(0.48, 0.34), vec2(-0.47, mood == 0 ? 0.02 : -0.10)), 9.0);
+		vec2 e = turn(0.18) * vec2(q.x, (q.y + 0.03) / lid);
+		return vec2(sd_box(e, vec2(0.40, 0.165), 0.13), 9.0);
+	}
+	if (mood == 1) return vec2(sd_arch(turn(broken ? 0.32 : 0.0) * (q + vec2(0.0, 0.07)), 0.24, 0.062), 9.0);
+	if (mood < 4) return vec2(eye(vec2(p.x - side * KNIGHT_GAP, q.y) / 2.2, side) * 2.2, 9.0);
+	if (mood == 10 || mood == 16 || mood == 17 || mood == 18) return emote(p / 1.6, vec2(50.0), 0.0) * 1.6;
+	const float K = 1.95;
+	vec2 e = emote(p / K, vec2(p.x, q.y / lid) / K, KNIGHT_GAP / K) * K;
+	return vec2(max(e.x, -sd_box(p + vec2(0.0, 0.42), vec2(0.42, 0.28), 0.0)), e.y);
+}
+
 void fragment() {
 	vec2 p = vec2((0.5 - UV.x) * aspect, 0.5 - UV.y);
 	float gap = style == 12 ? aspect * 0.2 : clamp(0.21 * aspect, 0.17, 0.33);
@@ -772,6 +840,10 @@ void fragment() {
 		acc = e.y;
 	} else if (style == 19) {
 		vec2 e = ninja_face(p, lid);
+		d = e.x;
+		acc = e.y;
+	} else if (style >= 20) {
+		vec2 e = knight_face(p, lid);
 		d = e.x;
 		acc = e.y;
 	} else if (mood >= 4) {
@@ -822,6 +894,12 @@ void fragment() {
 		float f2 = 1.0 - smoothstep(-aa2, aa2, acc);
 		vec3 ac = accent_color();
 		col = mix(col, ac * brightness, f2) + ac * exp(-max(acc, 0.0) * 26.0) * 0.4 * (1.0 - f2);
+	}
+	if (style == 20) {
+		float line = crack(p);
+		float wide = max(fwidth(p.y), 0.004);
+		col = mix(col, vec3(0.02), 0.75 * (1.0 - smoothstep(0.012, 0.012 + 2.0 * wide, line)));
+		col = mix(col, vec3(0.42, 0.46, 0.52), 1.0 - smoothstep(0.004, 0.004 + wide, abs(line - 0.004)));
 	}
 	ALBEDO = col;
 }

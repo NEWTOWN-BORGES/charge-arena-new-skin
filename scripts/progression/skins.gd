@@ -32,7 +32,7 @@ const CATALOG = [
 		"body": "c2472e", "light": "ffcf5a", "shot": "ffc84a"},
 	{"name": "HÉLIO", "ultimate": "sun_ray", "weapon": "Espada Solar", "bricks": "Obeliscos solares", "about": "O cavaleiro do sol, líder da equipa Raio Solar: alto, de armadura de marfim e ouro, asas de penas, escudo com o sol e a mão direita que se transforma na Espada Solar.", "level": 11,
 		"body": "f0b429", "light": "ffe36a", "shot": "fff06a"},
-	{"name": "MAGNUS", "ultimate": "b_forge", "weapon": "Manopla Imperial", "bricks": "Bastiões imperiais", "about": "Quatro títulos, um nome nas capas: armadura azul-real e ouro, louros a girar e capa de campeão.", "level": 0,
+	{"name": "MAGNUS", "ultimate": "b_forge", "weapon": "Bazuca do Eclipse", "bricks": "Bastiões imperiais", "about": "O braço armado do ECLIPSE, o mais forte e robusto de todos: armadura preta fechada a cadeado, visor rachado e um eclipse cravado no peito. Não se lembra de quem era; só não larga o farrapo que traz à cintura. O braço engole o punho e faz-se bazuca.", "level": 0,
 		"body": "27387c", "light": "ffd477", "shot": "ffd477"},
 	# Modo difícil da história: o mesmo chefe, outra cor e alguns adereços. "hard_of" é o
 	# chefe; vencê-lo no difícil desbloqueia esta skin.
@@ -56,9 +56,9 @@ const CATALOG = [
 		"body": "23262e", "light": "ffcf5a", "shot": "ffcf5a"},
 	{"name": "HÉLIO POENTE", "ult_color": "ff6a2a", "ultimate": "sun_ray", "weapon": "Lança do Poente", "bricks": "Obeliscos solares", "hard_of": 10, "level": -1, "about": "O sol a pôr-se: o cavaleiro em vermelho-poente e ouro, com a couraça rachada pela luz, a auréola partida, a coroa de chamas, a rodela do poente, a Lança do Poente e um sol inteiro de raios atrás das asas.",
 		"body": "c8452a", "light": "ff8a2a", "shot": "ff8a2a"},
-	{"name": "BIT DE ELITE", "ult_color": "ffe45c", "ultimate": "sun_beam", "weapon": "Canhão de Braço", "bricks": "Monitores retro", "hard_of": 0, "level": -1, "about": "O robô de série, afinado para a equipa Raio Solar do HÉLIO, ao lado do MAGNUS IMPERADOR: marfim e ouro, asas de luz em lâminas douradas e acesas, um propulsor às costas, uma crista de ouro com néon e o sol da equipa no peito.",
+	{"name": "BIT DE ELITE", "ult_color": "ffe45c", "ultimate": "sun_beam", "weapon": "Canhão de Braço", "bricks": "Monitores retro", "hard_of": 0, "level": -1, "about": "O robô de série, afinado para a equipa Raio Solar do HÉLIO: marfim e ouro, asas de luz em lâminas douradas e acesas, um propulsor às costas, uma crista de ouro com néon e o sol da equipa no peito.",
 		"body": "fff1d0", "light": "ffcf4a", "shot": "ffcf4a"},
-	{"name": "MAGNUS IMPERADOR", "ult_color": "ffcf4a", "ultimate": "b_forge", "weapon": "Manopla Imperial", "bricks": "Bastiões imperiais", "hard_of": 11, "level": -1, "about": "O campeão coroado: marfim e ouro, coroa com gemas acesas, dois estandartes e a estrela do Penta acesa às costas.",
+	{"name": "MAGNUS IMPERADOR", "ult_color": "ffcf4a", "ultimate": "b_forge", "weapon": "Bazuca Solar", "bricks": "Bastiões imperiais", "hard_of": 11, "secret": true, "level": -1, "about": "A forma verdadeira do MAGNUS, o antigo braço direito do HÉLIO na equipa Raio Solar: marfim e ouro, o sol aceso no peito, a auréola inteira, a coroa de raios e a capa da equipa. Livre do ECLIPSE, luta ao lado do BIT.",
 		"body": "ece6d8", "light": "ffcf4a", "shot": "ffcf4a"},
 	{"name": "NOVILÚNIO", "relic_of": 5, "band": "eclipse", "boost": "ghost", "ultimate": "relic_24", "ult_color": "7f6bff", "weapon": "Espada do Eclipse", "bricks": "Monólitos do eclipse", "level": -1, "about": "Aprendeu a andar sem acender os olhos. Foi o primeiro a entrar na oficina na noite da sabotagem.", "body": "1d1b26", "light": "7f6bff", "shot": "7f6bff"},
 	{"name": "PENUMBRA", "relic_of": 5, "band": "eclipse", "boost": "emp", "ultimate": "relic_25", "ult_color": "c04dff", "weapon": "Espada do Eclipse", "bricks": "Monólitos do eclipse", "level": -1, "about": "Apaga as câmaras com um pulso violeta. Guarda o único segundo de vídeo que escapou ao corte.", "body": "1d1b26", "light": "c04dff", "shot": "c04dff"},

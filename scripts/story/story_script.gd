@@ -402,12 +402,14 @@ const S2_INTRO = [
 
 const S2_AFTER_MAGNUS = [
 	[MAGNUS, "Argh… a minha cabeça… que luz é esta…?", {"face": "dark", "mood": "hit"}],
+	[NARRADOR, "Um a um, os cadeados rebentam. O disco negro cai-lhe do peito… e por baixo acende-se um sol.", {"fx": "shake"}],
 	[NARRADOR, "A armadura do MAGNUS estala e cai aos pedaços. Por baixo, marfim e ouro: MAGNUS IMPERADOR, a sua forma verdadeira.", {"fx": "shake"}],
 	[BIT_ELITE, "Espera… o MAGNUS que todos conhecíamos era só uma carapaça?"],
 	[MAGNUS_IMP, "Onde… onde estou? Tu és o BIT? O campeão da Taça?"],
 	[BIT_ELITE, "Estavas a destruir a cidade. O que te aconteceu?"],
 	[MAGNUS_IMP, "Aquela carapaça nunca fui eu. Antes do ECLIPSE, eu era o braço direito do HÉLIO. Treinávamos ao nascer do sol."],
 	[MAGNUS_IMP, "Um dia, o ECLIPSE prendeu-me naquela armadura e fez de mim o seu cão de guarda. Desde então, vivo aos pedaços."],
+	[MAGNUS_IMP, "Nem sabia porque trazia este farrapo à cintura. É a bandeira da minha equipa."],
 	[MAGNUS_IMP, "E desta noite não me lembro de nada. Só de uma luz. Quente demais."],
 	[BIT_ELITE, "Senhor agente! Onde estão os outros pilotos de arena?"],
 	[AGENTE, "Ninguém sabe. Desapareceram todos na mesma semana. E a segunda temporada da Taça começa dentro de dias."],

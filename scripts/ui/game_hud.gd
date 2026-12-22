@@ -1296,12 +1296,13 @@ func refresh_skins() -> void:
 	var open: bool = skins_progress.is_unlocked(preview_index)
 	var bosses = Skins.CATALOG.size() - 1
 	skins_total.text = tr("COLEÇÃO: %d / %d") % [skins_progress.unlocked_count(), Skins.CATALOG.size()]
-	skin_name.text = entry.name
+	var secret: bool = not open and entry.has("secret")      # o MAGNUS IMPERADOR, até a história o mostrar
+	skin_name.text = "???" if secret else String(entry.name)
 	skin_weapon.text = tr("ARMA  ·  ") + tr(String(entry.weapon)).to_upper()
 	# The wall this pilot defends: its own themed brick (a hard skin's with neon).
 	var brick_name = tr(String(Skins.CATALOG[preview_index].get("bricks", ""))).to_upper()
 	skin_bricks.text = tr("TIJOLOS  ·  ") + brick_name + (tr("  ·  COM NÉON") if Skins.CATALOG[preview_index].has("hard_of") else "")
-	skin_about.text = tr(String(entry.about))
+	skin_about.text = tr("Só se sabe quem é depois da primeira batalha da história difícil.") if secret else tr(String(entry.about))
 	# The bar tracks the whole boss collection.
 	skin_progress.visible = level > 0
 	skin_progress.max_value = bosses
@@ -1310,7 +1311,7 @@ func refresh_skins() -> void:
 		skin_state.text = tr("RELÍQUIA DESBLOQUEADA") if open else tr("RELÍQUIA · MODO HISTÓRIA")
 	elif entry.has("hard_of"):
 		var base_name = String(Skins.CATALOG[int(entry.hard_of)].name)
-		skin_state.text = (tr("DESBLOQUEADA  ·  SKIN DIFÍCIL DE ") + base_name) if open else (tr("BLOQUEADA  ·  VENCE ") + base_name + tr(" NO MODO HISTÓRIA DIFÍCIL"))
+		skin_state.text = tr("POR VENCER · HISTÓRIA DIFÍCIL") if secret else (tr("DESBLOQUEADA  ·  SKIN DIFÍCIL DE ") + base_name) if open else (tr("BLOQUEADA  ·  VENCE ") + base_name + tr(" NO MODO HISTÓRIA DIFÍCIL"))
 	elif level == 0:
 		skin_state.text = "DE SÉRIE"
 	elif open:
@@ -1367,7 +1368,7 @@ func draw_thumb(canvas: Control, index: int) -> void:
 	portrait(Vector2(canvas.size.x * 0.5, 56), CORAL if locked else CYAN, false, index, canvas, locked)
 	if skins_progress == null:
 		return
-	var short_name = String(Skins.CATALOG[index].name).replace("PILOTO ", "")
+	var short_name = "???" if locked and Skins.CATALOG[index].has("secret") else String(Skins.CATALOG[index].name).replace("PILOTO ", "")
 	canvas.draw_string(font_bold, Vector2(5, 113), tr(short_name), HORIZONTAL_ALIGNMENT_CENTER, canvas.size.x - 10, 12, WHITE)
 	var caption = ""
 	var color = MUTED
@@ -1624,7 +1625,7 @@ func draw_robot_card(card: Button, index: int) -> void:
 	card.draw_polygon(PackedVector2Array([Vector2(face.position.x + 2, band_top), Vector2(face.end.x - 2, band_top), Vector2(face.end.x - 2, face.end.y - 14), Vector2(face.position.x + 2, face.end.y - 14)]),
 		PackedColorArray([clear, clear, shade, shade]))
 	UiKit.flat(shade, Color.TRANSPARENT, 20).draw(card.get_canvas_item(), Rect2(Vector2(face.position.x, face.end.y - 30), Vector2(face.size.x, 30)))
-	var name := tr(String(entry.name))
+	var name := "???" if locked and entry.has("secret") else tr(String(entry.name))
 	var size: int = fit_font_size(name, face.size.x - 24.0, 21, 14)
 	card.draw_string(UiKit.title_font(), Vector2(12, face.end.y - 30), name, HORIZONTAL_ALIGNMENT_LEFT, face.size.x - 24.0, size, MUTED if locked else WHITE)
 	var line: String
@@ -1656,7 +1657,7 @@ func draw_robot_card(card: Button, index: int) -> void:
 		card.draw_circle(c, 17, Color(UiKit.NIGHT, 0.85))
 		card.draw_arc(c + Vector2(0, -3), 6.0, PI, TAU, 16, MUTED, 2.5, true)
 		UiKit.flat(MUTED, Color.TRANSPARENT, 3).draw(card.get_canvas_item(), Rect2(c + Vector2(-8, -2), Vector2(16, 12)))
-	elif entry.has("hard_of"):
+	elif entry.has("hard_of") and not entry.has("secret"):      # (o IMPERADOR é o que se livrou da corrupção)
 		var word := tr("CORROMPIDO")
 		var w: float = UiKit.strong_font().get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 18.0
 		var tag := Rect2(Vector2(face.end.x - w - 10, face.position.y + 10), Vector2(w, 22))

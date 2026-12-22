@@ -4,7 +4,8 @@ extends SceneTree
 ## ROSCA (rosca_novo_jogo.py), velho e quase da altura do BIT, o BIGORNA (bigorna_novo_jogo.py), forte e
 ## robusto, o SALVO (salvo_novo_jogo.py), o sargento baixo e largo, a BATIDA (batida_novo_jogo.py), a médica
 ## atenciosa, o GANCHO (gancho_novo_jogo.py), o rapaz que sonha ser capitão, a ÓRBITA (orbita_novo_jogo.py), um
-## fato espacial com um robozinho lá dentro, e o FAÍSCA (faisca_novo_jogo.py), o caçador ninja. Assentam os pés no
+## fato espacial com um robozinho lá dentro, o FAÍSCA (faisca_novo_jogo.py), o caçador ninja, e o MAGNUS
+## (magnus_novo_jogo.py), o vilão que já foi herói, com a sua forma verdadeira, o IMPERADOR. Assentam os pés no
 ## chão, têm a cara deles no ecrã, e a mão direita transforma-se em arma peça a peça; parado, o braço é uma malha só.
 ## (O BIT novo tem o seu teste: test_bit_novo.)
 const Robots = preload("res://scripts/presentation/robots.gd")
@@ -36,6 +37,9 @@ const CASES := [
 	{"skin": 7, "mark": "faisca_novo", "prefix": "faiscan_", "old": "faisca9_head", "face": "ninja", "tall": [2.05, 2.3],
 		"loose": ["RFlip"],
 		"paths": ["RFlip/RNose", "RFlip/RLimb0/RTip0", "RFlip/RLimb1/RTip1", "RFlip/RPalm/RFingers0/RFingers1/RFingers2", "RFlip/RPalm/RThumb"]},
+	{"skin": 11, "mark": "magnus_novo", "prefix": "magnusn_", "old": "", "face": "broken", "tall": [1.85, 2.05],
+		"loose": ["RSleeve", "RTube", "RRocket", "RVent0", "RVent1", "RSight", "RPalm", "RPlate0", "RPlate3"],
+		"paths": ["RSleeve/RCollar", "RPalm/RFingers0/RFingers1/RFingers2", "RPalm/RThumb"]},
 	{"skin": 9, "mark": "gancho_novo", "prefix": "ganchon_", "old": "", "face": "single", "tall": [1.35, 1.6],
 		"loose": ["RCuff0", "RCuff3", "RPalm"],
 		"paths": ["RPalm/RFingers0/RFingers1/RFingers2", "RPalm/RThumb"]},
@@ -77,6 +81,7 @@ func run() -> void:
 	anchor()
 	await suit()
 	await storm()
+	emperor()
 	Robots.force_new = []
 	print("ROBOS_NOVOS OK" if failures == 0 else "ROBOS_NOVOS: %d falhas" % failures)
 	quit(failures)
@@ -461,6 +466,35 @@ func storm() -> void:
 	check(drums.filter(func(d): return d.get_node("Robot_spark").visible).size() == 1, "cada raio é uma batida, num tambor de cada vez")
 	view.free()
 
+## O MAGNUS IMPERADOR, a surpresa que abre a história difícil: a forma verdadeira do MAGNUS veste-se com a marca dele,
+## é o mesmo corpo (as mesmas pernas e o mesmo braço que se faz bazuca) e tem a cara, a cabeça e o tronco próprios.
+func emperor() -> void:
+	Robots.force_new = []
+	check(String(Robots.recipe(23).key) == "cast23" and String(Robots.recipe(23).parts.legs) == "magnus10_leg", "sem a marca, o IMPERADOR é o de sempre")
+	Robots.force_new = ["magnus_novo"]
+	var dark: Dictionary = Robots.recipe(11)
+	var sun: Dictionary = Robots.recipe(23)
+	check(String(sun.key) == "cast23n" and String(sun.parts.head) == "magnuss_head" and String(sun.parts.torso) == "magnuss_torso", "com a marca, veste a versão solar")
+	check(String(sun.parts.legs) == String(dark.parts.legs) and String(sun.parts.gun) == String(dark.parts.gun), "as pernas e a bazuca são as do MAGNUS: é o mesmo corpo")
+	check(not bool(sun.get("hard", false)), "livre da corrupção, não tem emoções malévolas")
+	var view := ArenaView.new()
+	root.add_child(view)
+	var tall: Array = []
+	for skin in [11, 23]:
+		var body := Node3D.new()
+		view.add_child(body)
+		Robots.build(view, body, skin, Color("00caff"))
+		var seen: Array = measure(body)
+		var box: AABB = seen[0]
+		tall.append(box.end.y)
+		check(absf(box.position.y) < 0.02 and int(seen[1]) < 90000 and box.size.x > 1.4, "%s: %.2f m de altura, %.2f de largura, %d triângulos" % [Robots.cast()[skin].name, box.end.y, box.size.x, int(seen[1])])
+		check(int(Robots._face(body).get_shader_parameter("style")) == Robots.EYES.find("broken" if skin == 11 else "noble"), "e a cara é a dele")
+		check(body.get_node_or_null("Arm/RForearm/RVent0") != null, "o braço que se faz bazuca vai com ele")
+	check(absf(tall[0] - tall[1]) < 0.06, "são da mesma altura")
+	var skins = load("res://scripts/progression/skins.gd").CATALOG
+	check(skins[23].has("secret") and not String(skins[11].about).contains("Raio Solar") and not String(skins[22].about).contains("MAGNUS"), "e o hangar não estraga a surpresa")
+	view.free()
+
 func one(case: Dictionary) -> void:
 	var skin := int(case.skin)
 	var who := String(Robots.cast()[skin].name)
@@ -472,7 +506,7 @@ func one(case: Dictionary) -> void:
 		"com a marca, o %s veste as peças novas com uma chave própria" % who)
 	check(String(Robots.recipe(0).parts.head) == "bit2_head", "a marca do %s não mexe no BIT" % who)
 	for i in range(Robots.cast().size()):
-		if int(Robots.cast()[i].get("base", -1)) == skin:
+		if int(Robots.cast()[i].get("base", -1)) == skin and not Robots.NEW_ROBOTS.has(i):
 			check(String(Robots.recipe(i).parts.head) == String(case.old), "a versão difícil (%d) não muda" % i)
 	var screens := 0
 	for item in Robots.part(String(case.prefix) + "head"):
