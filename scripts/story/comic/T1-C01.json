@@ -1,0 +1,463 @@
+{
+  "titulo": "A MULTA",
+  "lugar": "Avenida de Voltara · 19:42",
+  "formato": [
+    1024,
+    710
+  ],
+  "quadros": [
+    {
+      "id": "T1-C01-P01-Q01",
+      "capitulo": "A MULTA",
+      "cena": "INTRO",
+      "personagens": [],
+      "desfecho": "oficial",
+      "plano": "geral",
+      "acao": "Trânsito na Avenida",
+      "emocao": "pressa",
+      "desenho": "res://art/story/comic/T1-C01/T1-C01-P01-Q01.webp",
+      "imagem": [
+        0,
+        211,
+        1024,
+        499
+      ],
+      "baloes": [
+        {
+          "quem": "NARRADOR",
+          "texto": "Voltara. Cidade dos robôs. Fim de tarde, hora de ponta.",
+          "original": "Voltara, a cidade dos robôs. Fim de tarde, hora de ponta.",
+          "chave": "BD_57",
+          "posicao": [
+            27,
+            47,
+            970,
+            116
+          ],
+          "cauda": null,
+          "tipo": "legenda"
+        }
+      ]
+    },
+    {
+      "id": "T1-C01-P01-Q02",
+      "capitulo": "A MULTA",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "travelling",
+      "acao": "Mota voadora em movimento",
+      "emocao": "concentração",
+      "desenho": "res://art/story/comic/T1-C01/T1-C01-P01-Q02.webp",
+      "imagem": [
+        0,
+        210,
+        1024,
+        500
+      ],
+      "baloes": [
+        {
+          "quem": "NARRADOR",
+          "texto": "19:40. O BIT estuda engenharia na Universidade de Voltara. O projeto é para as oito.",
+          "original": "O BIT estuda engenharia na Universidade de Voltara. Tem um projeto para entregar às oito. São sete e quarenta.",
+          "chave": "BD_58",
+          "posicao": [
+            27,
+            31,
+            970,
+            148
+          ],
+          "cauda": null,
+          "tipo": "legenda"
+        }
+      ]
+    },
+    {
+      "id": "T1-C01-P01-Q03",
+      "capitulo": "A MULTA",
+      "cena": "INTRO",
+      "personagens": [],
+      "desfecho": "oficial",
+      "plano": "pormenor",
+      "acao": "O sinal fecha",
+      "emocao": "tensão",
+      "desenho": "res://art/story/comic/T1-C01/T1-C01-P01-Q03.webp",
+      "imagem": [
+        0,
+        180,
+        1024,
+        530
+      ],
+      "baloes": [
+        {
+          "quem": "NARRADOR",
+          "texto": "Faltam vinte minutos.",
+          "original": "Faltam vinte minutos.",
+          "chave": "Faltam vinte minutos.",
+          "posicao": [
+            18,
+            36,
+            470,
+            108
+          ],
+          "cauda": null,
+          "tipo": "legenda"
+        },
+        {
+          "quem": "NARRADOR",
+          "texto": "E um sinal vermelho.",
+          "original": "E um sinal vermelho.",
+          "chave": "E um sinal vermelho.",
+          "posicao": [
+            536,
+            36,
+            470,
+            108
+          ],
+          "cauda": null,
+          "tipo": "legenda"
+        }
+      ]
+    },
+    {
+      "id": "T1-C01-P02-Q01",
+      "capitulo": "A MULTA",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "lateral",
+      "acao": "Inclina-se e acelera",
+      "emocao": "urgência",
+      "desenho": "res://art/story/comic/T1-C01/T1-C01-P02-Q01.webp",
+      "imagem": [
+        0,
+        210,
+        1024,
+        500
+      ],
+      "baloes": [
+        {
+          "quem": "BIT",
+          "texto": "Doze minutos de avenida. Oito com os verdes. Só mais um bocadinho…",
+          "original": "Doze minutos de avenida. Oito, se apanhar os verdes. Só um bocadinho mais depressa…",
+          "chave": "BD_60",
+          "posicao": [
+            27,
+            51,
+            970,
+            108
+          ],
+          "cauda": [
+            425,
+            265
+          ],
+          "tipo": "fala"
+        }
+      ]
+    },
+    {
+      "id": "T1-C01-P02-Q02",
+      "capitulo": "A MULTA",
+      "cena": "INTRO",
+      "personagens": [
+        "AGENTE"
+      ],
+      "desfecho": "oficial",
+      "plano": "pormenor",
+      "acao": "Acende-se o pirilampo",
+      "emocao": "alarme",
+      "desenho": "res://art/story/comic/T1-C01/T1-C01-P02-Q02.webp",
+      "imagem": [
+        0,
+        210,
+        1024,
+        500
+      ],
+      "baloes": [
+        {
+          "quem": "NARRADOR",
+          "texto": "UIII-UUU! UIII-UUU!",
+          "original": "UIII-UUU! UIII-UUU!",
+          "chave": "UIII-UUU! UIII-UUU!",
+          "posicao": [
+            27,
+            62,
+            970,
+            86
+          ],
+          "cauda": null,
+          "tipo": "som"
+        }
+      ]
+    },
+    {
+      "id": "T1-C01-P02-Q03",
+      "capitulo": "A MULTA",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT",
+        "AGENTE"
+      ],
+      "desfecho": "oficial",
+      "plano": "geral",
+      "acao": "O AGENTE manda parar",
+      "emocao": "autoridade",
+      "desenho": "res://art/story/comic/T1-C01/T1-C01-P02-Q03.webp",
+      "imagem": [
+        0,
+        210,
+        1024,
+        500
+      ],
+      "baloes": [
+        {
+          "quem": "AGENTE",
+          "texto": "Modelo BIT, encoste à direita. Desligue os propulsores.",
+          "original": "Robô modelo BIT, encoste à direita e desligue os propulsores.",
+          "chave": "BD_62",
+          "posicao": [
+            27,
+            47,
+            970,
+            116
+          ],
+          "cauda": [
+            840,
+            265
+          ],
+          "tipo": "fala"
+        }
+      ]
+    },
+    {
+      "id": "T1-C01-P03-Q01",
+      "capitulo": "A MULTA",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT",
+        "AGENTE"
+      ],
+      "desfecho": "oficial",
+      "plano": "médio",
+      "acao": "O BIT tenta explicar-se",
+      "emocao": "aflição",
+      "desenho": "res://art/story/comic/T1-C01/T1-C01-P03-Q01.webp",
+      "imagem": [
+        0,
+        210,
+        1024,
+        500
+      ],
+      "baloes": [
+        {
+          "quem": "BIT",
+          "texto": "Eu sei que ia depressa, senhor agente. Mas às oito tenho de entregar…",
+          "original": "Senhor agente, eu sei que ia rápido. Tenho uma entrega às oito e…",
+          "chave": "BD_63",
+          "posicao": [
+            27,
+            47,
+            970,
+            116
+          ],
+          "cauda": [
+            265,
+            265
+          ],
+          "tipo": "fala"
+        }
+      ]
+    },
+    {
+      "id": "T1-C01-P03-Q02",
+      "capitulo": "A MULTA",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT",
+        "AGENTE"
+      ],
+      "desfecho": "oficial",
+      "plano": "contrapicado",
+      "acao": "O AGENTE lê a multa",
+      "emocao": "rigor",
+      "desenho": "res://art/story/comic/T1-C01/T1-C01-P03-Q02.webp",
+      "imagem": [
+        0,
+        210,
+        1024,
+        500
+      ],
+      "baloes": [
+        {
+          "quem": "AGENTE",
+          "texto": "Ia a 92. O limite é 50. São 800 créditos. A pagar já.",
+          "original": "Noventa e dois quilómetros por hora numa zona de cinquenta. São oitocentos créditos, a pagar já.",
+          "chave": "BD_64",
+          "posicao": [
+            27,
+            47,
+            970,
+            116
+          ],
+          "cauda": [
+            675,
+            265
+          ],
+          "tipo": "fala"
+        }
+      ]
+    },
+    {
+      "id": "T1-C01-P03-Q03",
+      "capitulo": "A MULTA",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "grande plano",
+      "acao": "Os olhos abrem-se",
+      "emocao": "choque",
+      "desenho": "res://art/story/comic/T1-C01/T1-C01-P03-Q03.webp",
+      "imagem": [
+        0,
+        210,
+        1024,
+        500
+      ],
+      "baloes": [
+        {
+          "quem": "BIT",
+          "texto": "Oitocentos? É… é tudo o que tenho para as propinas.",
+          "original": "Oitocentos? Isso… é exatamente o que tenho para as propinas.",
+          "chave": "BD_65",
+          "posicao": [
+            27,
+            47,
+            970,
+            116
+          ],
+          "cauda": [
+            490,
+            265
+          ],
+          "tipo": "fala"
+        }
+      ]
+    },
+    {
+      "id": "T1-C01-P04-Q01",
+      "capitulo": "A MULTA",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT",
+        "AGENTE"
+      ],
+      "desfecho": "oficial",
+      "plano": "médio",
+      "acao": "O AGENTE estende o terminal",
+      "emocao": "compaixão",
+      "desenho": "res://art/story/comic/T1-C01/T1-C01-P04-Q01.webp",
+      "imagem": [
+        0,
+        210,
+        1024,
+        500
+      ],
+      "baloes": [
+        {
+          "quem": "AGENTE",
+          "texto": "Lamento, rapaz. A lei não sabe de propinas. Tenha cuidado na estrada.",
+          "original": "Lamento, rapaz. A lei não sabe de propinas. Conduza com cuidado.",
+          "chave": "BD_66",
+          "posicao": [
+            27,
+            51,
+            970,
+            108
+          ],
+          "cauda": [
+            660,
+            265
+          ],
+          "tipo": "fala"
+        }
+      ]
+    },
+    {
+      "id": "T1-C01-P04-Q02",
+      "capitulo": "A MULTA",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "pormenor",
+      "acao": "O BIT paga",
+      "emocao": "resignação",
+      "desenho": "res://art/story/comic/T1-C01/T1-C01-P04-Q02.webp",
+      "imagem": [
+        0,
+        94,
+        1024,
+        616
+      ],
+      "baloes": [
+        {
+          "quem": "NARRADOR",
+          "texto": "O BIT pagou.",
+          "original": "O BIT pagou. Chegou à universidade às oito e cinco: sem projeto entregue e sem dinheiro para o semestre.",
+          "chave": "BD_67",
+          "posicao": [
+            27,
+            9,
+            970,
+            76
+          ],
+          "cauda": null,
+          "tipo": "legenda"
+        }
+      ]
+    },
+    {
+      "id": "T1-C01-P04-Q03",
+      "capitulo": "A MULTA",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "geral",
+      "acao": "Chega à Universidade",
+      "emocao": "desalento",
+      "desenho": "res://art/story/comic/T1-C01/T1-C01-P04-Q03.webp",
+      "imagem": [
+        0,
+        226,
+        1024,
+        484
+      ],
+      "baloes": [
+        {
+          "quem": "NARRADOR",
+          "texto": "Universidade, 20:05. O projeto ficou por entregar. Para o semestre, não sobrou nada.",
+          "original": "O BIT pagou. Chegou à universidade às oito e cinco: sem projeto entregue e sem dinheiro para o semestre.",
+          "chave": "BD_167",
+          "posicao": [
+            27,
+            55,
+            970,
+            116
+          ],
+          "cauda": null,
+          "tipo": "legenda"
+        }
+      ]
+    }
+  ],
+  "saida": null
+}
