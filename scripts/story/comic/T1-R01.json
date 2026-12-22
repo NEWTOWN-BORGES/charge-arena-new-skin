@@ -382,6 +382,86 @@
         712
       ],
       "baloes": []
+    },
+    {
+      "id": "T1-R01-P04-Q01",
+      "capitulo": "ROSCA",
+      "cena": "ROSCA_FIGHT",
+      "marcador": null,
+      "personagens": [],
+      "desfecho": "oficial",
+      "plano": "pormenor",
+      "acao": "As sentinelas rodam para o ponto de onde saiu o disparo.",
+      "emocao": "tensão",
+      "desenho": "res://art/story/comic/T1-R01/T1-R01-P04-Q01.webp",
+      "altura": 662,
+      "imagem": [
+        0,
+        -10,
+        1024,
+        683
+      ],
+      "recorte": [
+        0,
+        0,
+        1024,
+        662
+      ],
+      "baloes": []
+    },
+    {
+      "id": "T1-R01-P04-Q02",
+      "capitulo": "ROSCA",
+      "cena": "ROSCA_FIGHT",
+      "marcador": null,
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "ação",
+      "acao": "O BIT já mudou de posição quando abre uma brecha na muralha vermelha.",
+      "emocao": "precisão",
+      "desenho": "res://art/story/comic/T1-R01/T1-R01-P04-Q02.webp",
+      "altura": 720,
+      "imagem": [
+        -27,
+        0,
+        1079,
+        720
+      ],
+      "recorte": [
+        0,
+        0,
+        1024,
+        720
+      ],
+      "baloes": []
+    },
+    {
+      "id": "T1-R01-P04-Q03",
+      "capitulo": "ROSCA",
+      "cena": "ROSCA_FIGHT",
+      "marcador": "1 / 2",
+      "personagens": [],
+      "desfecho": "oficial",
+      "plano": "rasante",
+      "acao": "A bola atravessa a baliza do ROSCA.",
+      "emocao": "primeiro golo",
+      "desenho": "res://art/story/comic/T1-R01/T1-R01-P04-Q03.webp",
+      "altura": 748,
+      "imagem": [
+        -48,
+        0,
+        1121,
+        748
+      ],
+      "recorte": [
+        0,
+        0,
+        1024,
+        748
+      ],
+      "baloes": []
     }
   ],
   "saida": null
