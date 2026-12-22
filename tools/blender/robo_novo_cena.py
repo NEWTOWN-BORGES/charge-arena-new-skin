@@ -32,6 +32,8 @@ def scene(mod, rig=True):
         bsdf = mats[role].node_tree.nodes["Principled BSDF"]
         bsdf.inputs["Roughness"].default_value, bsdf.inputs["Metallic"].default_value = rough, metal
     mats["face"] = mats["screen"]
+    if hasattr(mod, "finish"):
+        mod.finish(mats)
     arm = bn.make_rig(mod.bones()) if rig else None
     if arm is not None:
         arm.name = arm.data.name = mod.NAME + "_esqueleto"
@@ -107,6 +109,8 @@ def escala(mod, outdir):
             br.set_mood(mats, "calmo")
         elif other is not bn:
             mats["face"] = mats["screen"]
+        if hasattr(other, "finish"):
+            other.finish(mats)
         objs = bn.make_objects(model, mats)
         if other is bn:
             bn.set_state(objs)
