@@ -75,7 +75,7 @@ Cada missão de `city_episodes()` junta o BIT 0 e o AGENTE -2 ao rival indicado.
 
 - [x] **[Piloto aprovado](paginas/README.md)** — Capítulo 1 «A MULTA» completo. No capítulo 3, regras, treino com a BATIDA, `TRAINING_WON` e `TRAINING_AFTER`. O extra usa `TRAINING_LOST`.
 - [x] **[UMA CHAMADA](paginas/T1-C02/README.md)** — Montagem aprovada, com 6 páginas e 18 quadros. O BIT liga à BATIDA em alta-voz. A cena passa-se inteiramente em [casa do BIT](cenarios/casa-do-bit/ficha.webp).
-- [ ] **[A TAÇA](paginas/T1-C04/README.md)** — Rever a tribuna, o anúncio do VOLTZ e a passagem direta à ronda 1 no [Estádio de Voltara](cenarios/estadio/ficha.webp).
+- [ ] **[A TAÇA](paginas/T1-C04/README.md)** — 5 páginas e 15 quadros em revisão. O VOLTZ apresenta os dois rivais no [Estádio de Voltara](cenarios/estadio/ficha.webp). Na tribuna, o HÉLIO saúda a pista e o vulto fica na sombra.
 - [x] **[NAS SOMBRAS](paginas/T1-C00/README.md)** — 3 páginas e 9 quadros aprovados. No [Posto Eclipse](cenarios/posto-eclipse/ficha.webp), as duas figuras permanecem em sombra.
 - [ ] **Rondas da T1** — Antes, luta e vitória das 11 rondas. «A OFICINA» após a ronda 3, «ENTRETANTO» após a 5, «A PROVA» após a 7 e a lição do HÉLIO (`teach`) após a 10. Epílogos «O CAMPEÃO» e «MAIS TARDE».
 - [ ] **T2** — «O REGRESSO» inclui a primeira luta, com MAGNUS. Seguem-se `S2_AFTER_MAGNUS`, «SEM SINAL», «A SEGUNDA TEMPORADA» e as restantes dez rondas. «MEMÓRIAS» após a ronda 4 e «A TORRE DO SOL» após a 7. A ronda 11 inclui «A FINAL» e o epílogo «A LUZ DE VOLTA».

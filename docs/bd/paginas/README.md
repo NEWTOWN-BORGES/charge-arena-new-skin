@@ -73,9 +73,9 @@ São 21h15. Em casa, o BIT faz as contas às propinas. Se não pagar até ao dia
 
 ## A TAÇA
 
-[Capítulo 4 aprovado · 5 páginas e 14 quadros](T1-C04/README.md) · [PDF leve para telemóvel](T1-C04/A-Taca.pdf)
+[Capítulo 4 em revisão · 5 páginas e 15 quadros](T1-C04/README.md) · [PDF leve para telemóvel](T1-C04/A-Taca.pdf)
 
-Na noite seguinte, o VOLTZ abre a Taça no Estádio de Voltara e anuncia o primeiro adversário do BIT.
+Na noite seguinte, o VOLTZ abre a Taça no Estádio de Voltara e apresenta o ROSCA e o BIT. O combate decorre no mesmo recinto da cerimónia.
 
 ## Extra · Derrota no treino
 

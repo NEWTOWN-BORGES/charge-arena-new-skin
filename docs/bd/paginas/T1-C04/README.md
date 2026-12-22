@@ -1,46 +1,45 @@
-# A Taça
+# A TAÇA
 
-Temporada 1 · Capítulo 4 · [Versão aprovada (1ec23b7)](https://github.com/NEWTOWN-BORGES/charge-arena-new-skin/tree/1ec23b7c7b35c6cedf6f2af73e85199bed92b872/docs/bd/paginas/T1-C04)
+Temporada 1 · Capítulo 4 · 5 páginas · 15 quadros
 
-[Versão leve para telemóvel (PDF)](A-Taca.pdf) · [Quadros sem texto](../../../../art/story/comic/T1-C04) · [Falas e planos](../../../../scripts/story/comic/T1-C04.json)
+[Ler em PDF](A-Taca.pdf) · [Falas e planos](../../../../scripts/story/comic/T1-C04.json) · [Desenhos limpos](../../../../art/story/comic/T1-C04) · [Índice](../README.md)
 
-Na noite seguinte ao [treino](../README.md#o-treino), o Estádio de Voltara recebe a cerimónia de abertura. Para indicar uma alteração, basta o número do quadro, de 01 a 14.
+## Página 1
 
-## Página 1 · A abertura
+![A TAÇA · Página 1](T1-C04-P01.webp)
 
-![Página 1 · A abertura](T1-C04-P01.webp)
+- [Quadro 01](T1-C04-P01-Q01.webp) · Os quatro projetores iluminam o Estádio de Voltara.
+- [Quadro 02](T1-C04-P01-Q02.webp) · No centro do recinto, o VOLTZ aguarda sob um feixe de luz.
+- [Quadro 03](T1-C04-P01-Q03.webp) · O VOLTZ abre os braços e dá as boas-vindas à Taça.
 
-- [Quadro 01](T1-C04-P01-Q01.webp) · O Estádio de Voltara acende-se entre as montanhas.
-- [Quadro 02](T1-C04-P01-Q02.webp) · No centro da arena, o VOLTZ abre os braços para as bancadas cheias.
-- [Quadro 03](T1-C04-P01-Q03.webp) · Leva a mão ao peito e apresenta-se.
+## Página 2
 
-## Página 2 · As regras
+![A TAÇA · Página 2](T1-C04-P02.webp)
 
-![Página 2 · As regras](T1-C04-P02.webp)
+- [Quadro 01](T1-C04-P02-Q01.webp) · O VOLTZ apresenta-se e anuncia o prémio.
+- [Quadro 02](T1-C04-P02-Q02.webp) · Ergue dois dedos mecânicos ao explicar a passagem à ronda seguinte.
+- [Quadro 03](T1-C04-P02-Q03.webp) · Mostra a arena enquanto explica o valor dos tijolos.
 
-- [Quadro 04](T1-C04-P02-Q01.webp) · O VOLTZ apresenta a Taça sob os holofotes.
-- [Quadro 05](T1-C04-P02-Q02.webp) · Na demonstração, a bola atravessa a brecha na muralha rumo à baliza.
-- [Quadro 06](T1-C04-P02-Q03.webp) · O VOLTZ mostra como trocar os tijolos por habilidades.
+## Página 3
 
-## Página 3 · A tribuna de honra
+![A TAÇA · Página 3](T1-C04-P03.webp)
 
-![Página 3 · A tribuna de honra](T1-C04-P03.webp)
+- [Quadro 01](T1-C04-P03-Q01.webp) · Um projetor recorta o campeão no extremo iluminado da tribuna.
+- [Quadro 02](T1-C04-P03-Q02.webp) · O brilho percorre o sol no peito do campeão.
+- [Quadro 03](T1-C04-P03-Q03.webp) · O HÉLIO saúda os concorrentes com a mão no peito.
 
-- [Quadro 07](T1-C04-P03-Q01.webp) · Um foco de luz encontra o HÉLIO na tribuna de honra.
-- [Quadro 08](T1-C04-P03-Q02.webp) · O campeão saúda os participantes.
-- [Quadro 09](T1-C04-P03-Q03.webp) · Para lá dos aplausos, um vulto permanece imóvel na sombra.
+## Página 4
 
-## Página 4 · O estreante
+![A TAÇA · Página 4](T1-C04-P04.webp)
 
-![Página 4 · O estreante](T1-C04-P04.webp)
+- [Quadro 01](T1-C04-P04-Q01.webp) · Na outra ponta da mesma tribuna, um vulto permanece imóvel.
+- [Quadro 02](T1-C04-P04-Q02.webp) · A luz recorta apenas o contorno do elmo.
+- [Quadro 03](T1-C04-P04-Q03.webp) · De volta à pista, o VOLTZ chama a atenção para um estreante.
 
-- [Quadro 10](T1-C04-P04-Q01.webp) · Na penumbra, o vulto reage às palavras do campeão.
-- [Quadro 11](T1-C04-P04-Q02.webp) · O VOLTZ anuncia os combates da noite e faz uma pausa antes do primeiro nome.
-- [Quadro 12](T1-C04-P04-Q03.webp) · O BIT percebe de quem o VOLTZ está a falar.
+## Página 5
 
-## Página 5 · A chamada para o primeiro combate
+![A TAÇA · Página 5](T1-C04-P05.webp)
 
-![Página 5 · A chamada para o primeiro combate](T1-C04-P05.webp)
-
-- [Quadro 13](T1-C04-P05-Q01.webp) · O ROSCA leva dois dedos ao capacete quando o VOLTZ o apresenta.
-- [Quadro 14](T1-C04-P05-Q02.webp) · O BIT ouve a chamada para o seu primeiro combate.
+- [Quadro 01](T1-C04-P05-Q01.webp) · O BIT percebe de quem o VOLTZ está a falar.
+- [Quadro 02](T1-C04-P05-Q02.webp) · O VOLTZ apresenta o ROSCA no Estádio de Voltara.
+- [Quadro 03](T1-C04-P05-Q03.webp) · A luz encontra o BIT junto à pista. O VOLTZ dá início ao combate.

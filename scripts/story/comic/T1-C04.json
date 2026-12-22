@@ -10,24 +10,26 @@
       "id": "T1-C04-P01-Q01",
       "capitulo": "A TAÇA",
       "cena": "OPENING",
+      "cenario": "estadio",
       "personagens": [],
       "desfecho": "oficial",
       "plano": "geral aéreo",
-      "acao": "O Estádio de Voltara acende-se entre as montanhas.",
+      "acao": "Os quatro projetores iluminam o Estádio de Voltara.",
       "emocao": "expectativa",
       "desenho": "res://art/story/comic/T1-C04/T1-C04-P01-Q01.webp",
-      "altura": 766,
+      "altura": 640,
+      "marcador": null,
       "imagem": [
-        0,
-        148,
-        1024,
-        512
+        -54,
+        122,
+        1131,
+        518
       ],
       "recorte": [
         0,
-        156,
+        122,
         1024,
-        496
+        518
       ],
       "baloes": [
         {
@@ -35,30 +37,16 @@
           "texto": "Na noite seguinte, o Estádio de Voltara enche.",
           "original": "Na noite seguinte, o Estádio de Voltara enche. Cem mil lugares, e nem um vazio.",
           "chave": "BD_T1_C04_112A",
+          "posicao": [
+            26,
+            0,
+            970,
+            122
+          ],
+          "cauda": null,
           "tipo": "legenda",
           "telefone": false,
-          "posicao": [
-            30,
-            19,
-            964,
-            118
-          ],
-          "cauda": null
-        },
-        {
-          "quem": "NARRADOR",
-          "texto": "Cem mil lugares, e nem um vazio.",
-          "original": "Na noite seguinte, o Estádio de Voltara enche. Cem mil lugares, e nem um vazio.",
-          "chave": "BD_T1_C04_112B",
-          "tipo": "legenda",
-          "telefone": false,
-          "posicao": [
-            30,
-            671,
-            964,
-            76
-          ],
-          "cauda": null
+          "sombra": false
         }
       ]
     },
@@ -66,45 +54,45 @@
       "id": "T1-C04-P01-Q02",
       "capitulo": "A TAÇA",
       "cena": "OPENING",
+      "cenario": "estadio",
       "personagens": [
-        "VOLTZ"
+        "LOCUTOR"
       ],
       "desfecho": "oficial",
-      "plano": "geral",
-      "acao": "No centro da arena, o VOLTZ abre os braços para as bancadas cheias.",
+      "plano": "geral, das bancadas",
+      "acao": "No centro do recinto, o VOLTZ aguarda sob um feixe de luz.",
       "emocao": "euforia",
       "desenho": "res://art/story/comic/T1-C04/T1-C04-P01-Q02.webp",
-      "altura": 742,
+      "altura": 660,
+      "marcador": null,
       "imagem": [
+        -39,
         0,
-        163,
-        1024,
-        582
+        1102,
+        538
       ],
       "recorte": [
         0,
-        166,
+        0,
         1024,
-        576
+        538
       ],
       "baloes": [
         {
-          "quem": "VOLTZ",
-          "texto": "SENHORAS E SENHORES, ROBÔS DE TODAS AS IDADES…",
-          "original": "SENHORAS E SENHORES, ROBÔS DE TODAS AS IDADES… BEM-VINDOS À TAÇA CHARGE ARENA!",
-          "chave": "BD_T1_C04_113A",
-          "tipo": "fala",
-          "telefone": false,
+          "quem": "NARRADOR",
+          "texto": "Cem mil lugares, e nem um vazio.",
+          "original": "Na noite seguinte, o Estádio de Voltara enche. Cem mil lugares, e nem um vazio.",
+          "chave": "BD_T1_C04_112B",
           "posicao": [
-            102,
-            19,
-            820,
-            128
+            26,
+            538,
+            970,
+            122
           ],
-          "cauda": [
-            565,
-            212
-          ]
+          "cauda": null,
+          "tipo": "legenda",
+          "telefone": false,
+          "sombra": false
         }
       ]
     },
@@ -112,63 +100,64 @@
       "id": "T1-C04-P01-Q03",
       "capitulo": "A TAÇA",
       "cena": "OPENING",
+      "cenario": "estadio",
       "personagens": [
-        "VOLTZ"
+        "LOCUTOR"
       ],
       "desfecho": "oficial",
-      "plano": "grande plano",
-      "acao": "Leva a mão ao peito e apresenta-se.",
-      "emocao": "alegria",
+      "plano": "contrapicado",
+      "acao": "O VOLTZ abre os braços e dá as boas-vindas à Taça.",
+      "emocao": "entusiasmo",
       "desenho": "res://art/story/comic/T1-C04/T1-C04-P01-Q03.webp",
-      "altura": 622,
+      "altura": 830,
+      "marcador": null,
       "imagem": [
-        0,
-        58,
-        1024,
-        512
+        -92,
+        239,
+        1208,
+        591
       ],
       "recorte": [
         0,
-        119,
+        239,
         1024,
-        389
+        591
       ],
       "baloes": [
         {
-          "quem": "VOLTZ",
+          "quem": "LOCUTOR",
+          "texto": "SENHORAS E SENHORES, ROBÔS DE TODAS AS IDADES…",
+          "original": "SENHORAS E SENHORES, ROBÔS DE TODAS AS IDADES… BEM-VINDOS À TAÇA CHARGE ARENA!",
+          "chave": "BD_T1_C04_113A",
+          "posicao": [
+            22,
+            13,
+            728,
+            125
+          ],
+          "cauda": null,
+          "tipo": "fala",
+          "telefone": false,
+          "sombra": false
+        },
+        {
+          "quem": "LOCUTOR",
           "texto": "BEM-VINDOS À TAÇA CHARGE ARENA!",
           "original": "SENHORAS E SENHORES, ROBÔS DE TODAS AS IDADES… BEM-VINDOS À TAÇA CHARGE ARENA!",
           "chave": "BD_T1_C04_113B",
-          "tipo": "fala",
-          "telefone": false,
           "posicao": [
-            30,
-            19,
-            964,
-            81
+            120,
+            146,
+            882,
+            80
           ],
           "cauda": [
-            481,
-            165
-          ]
-        },
-        {
-          "quem": "VOLTZ",
-          "texto": "Eu sou o VOLTZ, a vossa voz na arena.",
-          "original": "Eu sou o VOLTZ, a vossa voz na arena. Este ano há arenas novas, poderes novos e o maior prémio de sempre.",
-          "chave": "BD_T1_C04_114A",
+            553,
+            300
+          ],
           "tipo": "fala",
           "telefone": false,
-          "posicao": [
-            73,
-            527,
-            878,
-            76
-          ],
-          "cauda": [
-            406,
-            462
-          ]
+          "sombra": false
         }
       ]
     },
@@ -176,45 +165,64 @@
       "id": "T1-C04-P02-Q01",
       "capitulo": "A TAÇA",
       "cena": "OPENING",
+      "cenario": "estadio",
       "personagens": [
-        "VOLTZ"
+        "LOCUTOR"
       ],
       "desfecho": "oficial",
-      "plano": "médio",
-      "acao": "O VOLTZ apresenta a Taça sob os holofotes.",
+      "plano": "médio a três quartos",
+      "acao": "O VOLTZ apresenta-se e anuncia o prémio.",
       "emocao": "orgulho",
       "desenho": "res://art/story/comic/T1-C04/T1-C04-P02-Q01.webp",
-      "altura": 664,
+      "altura": 705,
+      "marcador": null,
       "imagem": [
         0,
-        154,
+        223,
         1024,
-        512
+        499
       ],
       "recorte": [
         0,
-        156,
+        239,
         1024,
-        508
+        466
       ],
       "baloes": [
         {
-          "quem": "VOLTZ",
+          "quem": "LOCUTOR",
+          "texto": "Eu sou o VOLTZ, a vossa voz na arena.",
+          "original": "Eu sou o VOLTZ, a vossa voz na arena. Este ano há arenas novas, poderes novos e o maior prémio de sempre.",
+          "chave": "BD_T1_C04_114A",
+          "posicao": [
+            22,
+            13,
+            897,
+            80
+          ],
+          "cauda": null,
+          "tipo": "fala",
+          "telefone": false,
+          "sombra": false
+        },
+        {
+          "quem": "LOCUTOR",
           "texto": "Este ano há arenas novas, poderes novos e o maior prémio de sempre.",
           "original": "Eu sou o VOLTZ, a vossa voz na arena. Este ano há arenas novas, poderes novos e o maior prémio de sempre.",
           "chave": "BD_T1_C04_114B",
-          "tipo": "fala",
-          "telefone": false,
           "posicao": [
-            102,
-            19,
-            820,
-            118
+            178,
+            101,
+            824,
+            125
           ],
           "cauda": [
-            194,
-            202
-          ]
+            771,
+            300
+          ],
+          "tipo": "fala",
+          "telefone": false,
+          "sombra": false
         }
       ]
     },
@@ -222,61 +230,64 @@
       "id": "T1-C04-P02-Q02",
       "capitulo": "A TAÇA",
       "cena": "OPENING",
-      "personagens": [],
+      "cenario": "estadio",
+      "personagens": [
+        "LOCUTOR"
+      ],
       "desfecho": "oficial",
-      "plano": "pormenor",
-      "acao": "Na demonstração, a bola atravessa a brecha na muralha rumo à baliza.",
-      "emocao": "tensão",
+      "plano": "grande plano lateral",
+      "acao": "Ergue dois dedos mecânicos ao explicar a passagem à ronda seguinte.",
+      "emocao": "clareza",
       "desenho": "res://art/story/comic/T1-C04/T1-C04-P02-Q02.webp",
-      "altura": 714,
+      "altura": 728,
+      "marcador": null,
       "imagem": [
         0,
-        122,
+        -6,
         1024,
-        512
+        501
       ],
       "recorte": [
         0,
-        156,
+        0,
         1024,
-        444
+        489
       ],
       "baloes": [
         {
-          "quem": "VOLTZ",
+          "quem": "LOCUTOR",
           "texto": "As regras não mudam. Parte a muralha do rival e mete-lhe a bola na baliza.",
           "original": "As regras não mudam: parte a muralha do adversário e mete-lhe a bola na baliza. Dois golos e passas à ronda seguinte.",
           "chave": "BD_T1_C04_115A",
-          "tipo": "fala",
-          "telefone": false,
           "posicao": [
-            59,
-            19,
-            906,
-            118
+            22,
+            502,
+            908,
+            125
           ],
           "cauda": [
-            15,
-            202
-          ]
+            690,
+            428
+          ],
+          "tipo": "fala",
+          "telefone": false,
+          "sombra": false
         },
         {
-          "quem": "VOLTZ",
+          "quem": "LOCUTOR",
           "texto": "Dois golos e passas à ronda seguinte.",
           "original": "As regras não mudam: parte a muralha do adversário e mete-lhe a bola na baliza. Dois golos e passas à ronda seguinte.",
           "chave": "BD_T1_C04_115B",
+          "posicao": [
+            111,
+            635,
+            891,
+            80
+          ],
+          "cauda": null,
           "tipo": "fala",
           "telefone": false,
-          "posicao": [
-            76,
-            619,
-            872,
-            76
-          ],
-          "cauda": [
-            1005,
-            554
-          ]
+          "sombra": false
         }
       ]
     },
@@ -284,63 +295,64 @@
       "id": "T1-C04-P02-Q03",
       "capitulo": "A TAÇA",
       "cena": "OPENING",
+      "cenario": "estadio",
       "personagens": [
-        "VOLTZ"
+        "LOCUTOR"
       ],
       "desfecho": "oficial",
-      "plano": "médio",
-      "acao": "O VOLTZ mostra como trocar os tijolos por habilidades.",
-      "emocao": "entusiasmo",
+      "plano": "por cima do ombro",
+      "acao": "Mostra a arena enquanto explica o valor dos tijolos.",
+      "emocao": "cumplicidade",
       "desenho": "res://art/story/comic/T1-C04/T1-C04-P02-Q03.webp",
-      "altura": 752,
+      "altura": 697,
+      "marcador": null,
       "imagem": [
         0,
-        99,
+        218,
         1024,
-        512
+        500
       ],
       "recorte": [
         0,
-        114,
+        239,
         1024,
-        482
+        458
       ],
       "baloes": [
         {
-          "quem": "VOLTZ",
+          "quem": "LOCUTOR",
           "texto": "Os tijolos que partires são teus.",
           "original": "Os tijolos que partires são teus. Entre combates, troca-os por habilidades na LOJA DE PODERES.",
           "chave": "BD_T1_C04_116A",
+          "posicao": [
+            22,
+            13,
+            765,
+            80
+          ],
+          "cauda": null,
           "tipo": "fala",
           "telefone": false,
-          "posicao": [
-            136,
-            19,
-            752,
-            76
-          ],
-          "cauda": [
-            665,
-            160
-          ]
+          "sombra": false
         },
         {
-          "quem": "VOLTZ",
+          "quem": "LOCUTOR",
           "texto": "Entre combates, troca-os por habilidades na LOJA DE PODERES.",
           "original": "Os tijolos que partires são teus. Entre combates, troca-os por habilidades na LOJA DE PODERES.",
           "chave": "BD_T1_C04_116B",
-          "tipo": "fala",
-          "telefone": false,
           "posicao": [
-            118,
-            615,
+            214,
+            101,
             788,
-            118
+            125
           ],
           "cauda": [
-            700,
-            550
-          ]
+            848,
+            300
+          ],
+          "tipo": "fala",
+          "telefone": false,
+          "sombra": false
         }
       ]
     },
@@ -348,45 +360,49 @@
       "id": "T1-C04-P03-Q01",
       "capitulo": "A TAÇA",
       "cena": "OPENING",
+      "cenario": "estadio",
       "personagens": [
-        "HÉLIO"
+        "HELIO",
+        "LOCUTOR"
       ],
       "desfecho": "oficial",
-      "plano": "contrapicado",
-      "acao": "Um foco de luz encontra o HÉLIO na tribuna de honra.",
-      "emocao": "admiração",
+      "plano": "geral da tribuna",
+      "acao": "Um projetor recorta o campeão no extremo iluminado da tribuna.",
+      "emocao": "solenidade",
       "desenho": "res://art/story/comic/T1-C04/T1-C04-P03-Q01.webp",
-      "altura": 670,
+      "altura": 788,
+      "marcador": null,
       "imagem": [
-        -2,
-        156,
-        1028,
-        514
+        -128,
+        164,
+        1281,
+        624
       ],
       "recorte": [
         0,
-        156,
+        164,
         1024,
-        514
+        624
       ],
       "baloes": [
         {
-          "quem": "VOLTZ",
-          "texto": "E na tribuna de honra, o campeão em título. O cavaleiro do sol… o HÉLIO!",
+          "quem": "LOCUTOR",
+          "texto": "Na tribuna de honra, o campeão em título…",
           "original": "E na tribuna de honra, o campeão em título. O cavaleiro do sol… o HÉLIO!",
-          "chave": "BD_T1_C04_117",
-          "tipo": "fala",
-          "telefone": false,
+          "chave": "BD_T1_C04_117A",
           "posicao": [
-            30,
+            202,
             19,
-            964,
-            118
+            620,
+            125
           ],
           "cauda": [
-            15,
-            202
-          ]
+            1016,
+            190
+          ],
+          "tipo": "fala",
+          "telefone": false,
+          "sombra": false
         }
       ]
     },
@@ -394,45 +410,49 @@
       "id": "T1-C04-P03-Q02",
       "capitulo": "A TAÇA",
       "cena": "OPENING",
+      "cenario": "estadio",
       "personagens": [
-        "HÉLIO"
+        "HELIO",
+        "LOCUTOR"
       ],
       "desfecho": "oficial",
-      "plano": "médio",
-      "acao": "O campeão saúda os participantes.",
-      "emocao": "respeito",
+      "plano": "pormenor",
+      "acao": "O brilho percorre o sol no peito do campeão.",
+      "emocao": "reconhecimento",
       "desenho": "res://art/story/comic/T1-C04/T1-C04-P03-Q02.webp",
-      "altura": 726,
+      "altura": 570,
+      "marcador": null,
       "imagem": [
-        -58,
         0,
-        1140,
-        570
+        -18,
+        1024,
+        501
       ],
       "recorte": [
         0,
         0,
         1024,
-        570
+        464
       ],
       "baloes": [
         {
-          "quem": "HÉLIO",
-          "texto": "Boa sorte a todos. Que vença quem lutar com honra.",
-          "original": "Boa sorte a todos. Que vença quem lutar com honra.",
-          "chave": "Boa sorte a todos. Que vença quem lutar com honra.",
-          "tipo": "fala",
-          "telefone": false,
+          "quem": "LOCUTOR",
+          "texto": "O cavaleiro do sol… HÉLIO!",
+          "original": "E na tribuna de honra, o campeão em título. O cavaleiro do sol… o HÉLIO!",
+          "chave": "BD_T1_C04_117B",
           "posicao": [
-            116,
-            589,
-            792,
-            118
+            182,
+            477,
+            659,
+            80
           ],
           "cauda": [
-            443,
-            524
-          ]
+            1016,
+            438
+          ],
+          "tipo": "fala",
+          "telefone": false,
+          "sombra": false
         }
       ]
     },
@@ -440,43 +460,48 @@
       "id": "T1-C04-P03-Q03",
       "capitulo": "A TAÇA",
       "cena": "OPENING",
+      "cenario": "estadio",
       "personagens": [
-        "ECLIPSE"
+        "HELIO"
       ],
       "desfecho": "oficial",
-      "sombra": true,
-      "plano": "geral",
-      "acao": "Para lá dos aplausos, um vulto permanece imóvel na sombra.",
-      "emocao": "inquietação",
+      "plano": "médio aproximado",
+      "acao": "O HÉLIO saúda os concorrentes com a mão no peito.",
+      "emocao": "respeito",
       "desenho": "res://art/story/comic/T1-C04/T1-C04-P03-Q03.webp",
-      "altura": 734,
+      "altura": 772,
+      "marcador": null,
       "imagem": [
-        -66,
-        156,
-        1156,
-        578
+        -124,
+        151,
+        1272,
+        621
       ],
       "recorte": [
         0,
-        156,
+        151,
         1024,
-        578
+        621
       ],
       "baloes": [
         {
-          "quem": "NARRADOR",
-          "texto": "Na outra ponta da tribuna, um vulto escuro não aplaude.",
-          "original": "Na outra ponta da tribuna, um vulto escuro não aplaude.",
-          "chave": "Na outra ponta da tribuna, um vulto escuro não aplaude.",
-          "tipo": "legenda",
-          "telefone": false,
+          "quem": "HELIO",
+          "texto": "Boa sorte a todos. Que vença quem lutar com honra.",
+          "original": "Boa sorte a todos. Que vença quem lutar com honra.",
+          "chave": "Boa sorte a todos. Que vença quem lutar com honra.",
           "posicao": [
-            30,
-            19,
-            964,
-            118
+            160,
+            13,
+            704,
+            125
           ],
-          "cauda": null
+          "cauda": [
+            342,
+            212
+          ],
+          "tipo": "fala",
+          "telefone": false,
+          "sombra": false
         }
       ]
     },
@@ -484,46 +509,45 @@
       "id": "T1-C04-P04-Q01",
       "capitulo": "A TAÇA",
       "cena": "OPENING",
+      "cenario": "estadio",
       "personagens": [
         "ECLIPSE"
       ],
       "desfecho": "oficial",
-      "sombra": true,
-      "plano": "grande plano",
-      "acao": "Na penumbra, o vulto reage às palavras do campeão.",
-      "emocao": "rancor",
+      "plano": "geral em perspetiva",
+      "acao": "Na outra ponta da mesma tribuna, um vulto permanece imóvel.",
+      "emocao": "estranheza",
       "desenho": "res://art/story/comic/T1-C04/T1-C04-P04-Q01.webp",
-      "altura": 586,
+      "altura": 663,
+      "marcador": null,
       "imagem": [
-        0,
-        115,
-        1024,
-        512
+        -1,
+        160,
+        1026,
+        503
       ],
       "recorte": [
         0,
-        156,
+        160,
         1024,
-        430
+        503
       ],
       "baloes": [
         {
-          "quem": "ECLIPSE",
-          "texto": "Honra. Uma palavra bonita para quem nunca teve de lutar por nada.",
-          "original": "Honra. Uma palavra bonita para quem nunca teve de lutar por nada.",
-          "chave": "BD_T1_C04_120",
-          "tipo": "fala",
-          "telefone": false,
+          "quem": "NARRADOR",
+          "texto": "Na outra ponta da tribuna, um vulto escuro não aplaude.",
+          "original": "Na outra ponta da tribuna, um vulto escuro não aplaude.",
+          "chave": "Na outra ponta da tribuna, um vulto escuro não aplaude.",
           "posicao": [
-            71,
-            19,
-            882,
-            118
+            26,
+            0,
+            970,
+            160
           ],
-          "cauda": [
-            667,
-            202
-          ]
+          "cauda": null,
+          "tipo": "legenda",
+          "telefone": false,
+          "sombra": false
         }
       ]
     },
@@ -531,63 +555,64 @@
       "id": "T1-C04-P04-Q02",
       "capitulo": "A TAÇA",
       "cena": "OPENING",
+      "cenario": "estadio",
       "personagens": [
-        "VOLTZ"
+        "ECLIPSE"
       ],
       "desfecho": "oficial",
-      "plano": "médio",
-      "acao": "O VOLTZ anuncia os combates da noite e faz uma pausa antes do primeiro nome.",
-      "emocao": "suspense",
+      "plano": "grande plano de perfil",
+      "acao": "A luz recorta apenas o contorno do elmo.",
+      "emocao": "amargura",
       "desenho": "res://art/story/comic/T1-C04/T1-C04-P04-Q02.webp",
-      "altura": 776,
+      "altura": 703,
+      "marcador": null,
       "imagem": [
         0,
-        156,
+        -16,
         1024,
-        512
+        496
       ],
       "recorte": [
         0,
-        156,
+        0,
         1024,
         464
       ],
       "baloes": [
         {
-          "quem": "VOLTZ",
-          "texto": "Hoje há combates em todas as arenas da cidade.",
-          "original": "Hoje há combates em todas as arenas da cidade. E há um estreante de quem toda a gente já fala…",
-          "chave": "BD_T1_C04_121A",
-          "tipo": "fala",
-          "telefone": false,
+          "quem": "ECLIPSE",
+          "texto": "Honra.",
+          "original": "Honra. Uma palavra bonita para quem nunca teve de lutar por nada.",
+          "chave": "BD_T1_C04_120A",
           "posicao": [
-            179,
-            19,
-            666,
-            118
+            50,
+            477,
+            223,
+            80
           ],
           "cauda": [
-            324,
-            202
-          ]
+            561,
+            403
+          ],
+          "tipo": "fala",
+          "telefone": false,
+          "sombra": true
         },
         {
-          "quem": "VOLTZ",
-          "texto": "E há um estreante de quem toda a gente já fala…",
-          "original": "Hoje há combates em todas as arenas da cidade. E há um estreante de quem toda a gente já fala…",
-          "chave": "BD_T1_C04_121B",
+          "quem": "ECLIPSE",
+          "texto": "Que palavra tão bonita. Para quem nunca teve de lutar por nada.",
+          "original": "Honra. Uma palavra bonita para quem nunca teve de lutar por nada.",
+          "chave": "BD_T1_C04_120B",
+          "posicao": [
+            178,
+            565,
+            824,
+            125
+          ],
+          "cauda": null,
           "tipo": "fala",
           "telefone": false,
-          "posicao": [
-            182,
-            639,
-            660,
-            118
-          ],
-          "cauda": [
-            247,
-            574
-          ]
+          "sombra": true
         }
       ]
     },
@@ -595,63 +620,64 @@
       "id": "T1-C04-P04-Q03",
       "capitulo": "A TAÇA",
       "cena": "OPENING",
+      "cenario": "estadio",
       "personagens": [
-        "BIT"
+        "LOCUTOR"
       ],
       "desfecho": "oficial",
-      "plano": "reação",
-      "acao": "O BIT percebe de quem o VOLTZ está a falar.",
-      "emocao": "surpresa",
+      "plano": "contrapicado",
+      "acao": "De volta à pista, o VOLTZ chama a atenção para um estreante.",
+      "emocao": "suspense",
       "desenho": "res://art/story/comic/T1-C04/T1-C04-P04-Q03.webp",
-      "altura": 768,
+      "altura": 764,
+      "marcador": null,
       "imagem": [
         0,
-        156,
+        273,
         1024,
-        512
+        502
       ],
       "recorte": [
         0,
-        156,
+        284,
         1024,
-        498
+        480
       ],
       "baloes": [
         {
-          "quem": "BIT",
-          "texto": "Um estreante de quem toda a gente fala?",
-          "original": "Um estreante de quem toda a gente fala? …Ai. Sou eu.",
-          "chave": "BD_T1_C04_122A",
+          "quem": "LOCUTOR",
+          "texto": "Hoje há combates em todas as arenas da cidade.",
+          "original": "Hoje há combates em todas as arenas da cidade. E há um estreante de quem toda a gente já fala…",
+          "chave": "BD_T1_C04_121A",
+          "posicao": [
+            22,
+            13,
+            644,
+            125
+          ],
+          "cauda": null,
           "tipo": "fala",
           "telefone": false,
-          "posicao": [
-            231,
-            19,
-            562,
-            118
-          ],
-          "cauda": [
-            514,
-            202
-          ]
+          "sombra": false
         },
         {
-          "quem": "BIT",
-          "texto": "…Ai. Sou eu.",
-          "original": "Um estreante de quem toda a gente fala? …Ai. Sou eu.",
-          "chave": "BD_T1_C04_122B",
-          "tipo": "fala",
-          "telefone": false,
+          "quem": "LOCUTOR",
+          "texto": "E há um estreante de quem toda a gente já fala…",
+          "original": "Hoje há combates em todas as arenas da cidade. E há um estreante de quem toda a gente já fala…",
+          "chave": "BD_T1_C04_121B",
           "posicao": [
-            333,
-            673,
-            358,
-            76
+            346,
+            146,
+            656,
+            125
           ],
           "cauda": [
-            395,
-            608
-          ]
+            556,
+            345
+          ],
+          "tipo": "fala",
+          "telefone": false,
+          "sombra": false
         }
       ]
     },
@@ -659,45 +685,64 @@
       "id": "T1-C04-P05-Q01",
       "capitulo": "A TAÇA",
       "cena": "OPENING",
+      "cenario": "estadio",
       "personagens": [
-        "ROSCA"
+        "BIT"
       ],
       "desfecho": "oficial",
-      "plano": "contrapicado",
-      "acao": "O ROSCA leva dois dedos ao capacete quando o VOLTZ o apresenta.",
-      "emocao": "confiança",
+      "plano": "grande plano",
+      "acao": "O BIT percebe de quem o VOLTZ está a falar.",
+      "emocao": "espanto",
       "desenho": "res://art/story/comic/T1-C04/T1-C04-P05-Q01.webp",
-      "altura": 1010,
+      "altura": 680,
+      "marcador": null,
       "imagem": [
         0,
-        156,
-        1025,
-        854
+        188,
+        1024,
+        499
       ],
       "recorte": [
         0,
-        156,
+        194,
         1024,
-        854
+        486
       ],
       "baloes": [
         {
-          "quem": "VOLTZ",
-          "texto": "Na Oficina do Relógio: o mecânico mais rápido do circuito, ROSCA…",
-          "original": "Na Oficina do Relógio: o mecânico mais rápido do circuito, ROSCA… contra o estudante de engenharia, BIT! QUE COMECE O COMBATE!",
-          "chave": "BD_T1_C04_123A",
+          "quem": "BIT",
+          "texto": "Um estreante de quem toda a gente fala?",
+          "original": "Um estreante de quem toda a gente fala? …Ai. Sou eu.",
+          "chave": "BD_T1_C04_122A",
+          "posicao": [
+            22,
+            13,
+            958,
+            80
+          ],
+          "cauda": null,
           "tipo": "fala",
           "telefone": false,
+          "sombra": false
+        },
+        {
+          "quem": "BIT",
+          "texto": "…Ai. Sou eu.",
+          "original": "Um estreante de quem toda a gente fala? …Ai. Sou eu.",
+          "chave": "BD_T1_C04_122B",
           "posicao": [
-            115,
-            19,
-            794,
-            118
+            372,
+            101,
+            349,
+            80
           ],
           "cauda": [
-            15,
-            202
-          ]
+            355,
+            255
+          ],
+          "tipo": "fala",
+          "telefone": false,
+          "sombra": false
         }
       ]
     },
@@ -705,63 +750,114 @@
       "id": "T1-C04-P05-Q02",
       "capitulo": "A TAÇA",
       "cena": "OPENING",
+      "cenario": "estadio",
       "personagens": [
-        "BIT"
+        "LOCUTOR"
       ],
       "desfecho": "oficial",
-      "plano": "contrapicado",
-      "acao": "O BIT ouve a chamada para o seu primeiro combate.",
-      "emocao": "determinação",
+      "plano": "médio em contrapicado",
+      "acao": "O VOLTZ apresenta o ROSCA no Estádio de Voltara.",
+      "emocao": "entusiasmo",
       "desenho": "res://art/story/comic/T1-C04/T1-C04-P05-Q02.webp",
-      "altura": 1134,
+      "altura": 701,
+      "marcador": null,
       "imagem": [
+        -51,
         0,
-        156,
-        1024,
-        853
+        1126,
+        550
       ],
       "recorte": [
         0,
-        156,
+        0,
         1024,
-        847
+        550
       ],
       "baloes": [
         {
-          "quem": "VOLTZ",
+          "quem": "LOCUTOR",
+          "texto": "Aqui, no Estádio de Voltara… o mecânico mais rápido do circuito, ROSCA…",
+          "original": "Na Oficina do Relógio: o mecânico mais rápido do circuito, ROSCA… contra o estudante de engenharia, BIT! QUE COMECE O COMBATE!",
+          "chave": "BD_T1_C04_123A",
+          "posicao": [
+            40,
+            563,
+            944,
+            125
+          ],
+          "cauda": [
+            760,
+            489
+          ],
+          "tipo": "fala",
+          "telefone": false,
+          "sombra": false
+        }
+      ]
+    },
+    {
+      "id": "T1-C04-P05-Q03",
+      "capitulo": "A TAÇA",
+      "cena": "OPENING",
+      "cenario": "estadio",
+      "personagens": [
+        "BIT",
+        "LOCUTOR"
+      ],
+      "desfecho": "oficial",
+      "plano": "picado",
+      "acao": "A luz encontra o BIT junto à pista. O VOLTZ dá início ao combate.",
+      "emocao": "vertigem",
+      "desenho": "res://art/story/comic/T1-C04/T1-C04-P05-Q03.webp",
+      "altura": 749,
+      "marcador": null,
+      "imagem": [
+        -55,
+        194,
+        1134,
+        555
+      ],
+      "recorte": [
+        0,
+        194,
+        1024,
+        555
+      ],
+      "baloes": [
+        {
+          "quem": "LOCUTOR",
           "texto": "contra o estudante de engenharia, BIT!",
           "original": "Na Oficina do Relógio: o mecânico mais rápido do circuito, ROSCA… contra o estudante de engenharia, BIT! QUE COMECE O COMBATE!",
           "chave": "BD_T1_C04_123B",
+          "posicao": [
+            22,
+            13,
+            924,
+            80
+          ],
+          "cauda": null,
           "tipo": "fala",
           "telefone": false,
-          "posicao": [
-            265,
-            19,
-            494,
-            118
-          ],
-          "cauda": [
-            15,
-            202
-          ]
+          "sombra": false
         },
         {
-          "quem": "VOLTZ",
+          "quem": "LOCUTOR",
           "texto": "QUE COMECE O COMBATE!",
           "original": "Na Oficina do Relógio: o mecânico mais rápido do circuito, ROSCA… contra o estudante de engenharia, BIT! QUE COMECE O COMBATE!",
           "chave": "BD_T1_C04_123C",
-          "tipo": "fala",
-          "telefone": false,
           "posicao": [
-            70,
-            1022,
-            884,
-            93
+            361,
+            101,
+            641,
+            80
           ],
           "cauda": [
-            1005,
-            957
-          ]
+            1016,
+            220
+          ],
+          "tipo": "fala",
+          "telefone": false,
+          "sombra": false
         }
       ]
     }
