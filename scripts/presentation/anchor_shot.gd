@@ -4,14 +4,16 @@ extends Node3D
 ## amarra até ao alvo, crava-se, e o molinete puxa-a de volta com o que apanhou; já no braço,
 ## volta a ser canhão. Quem a usa diz onde é o alvo e o que acontece ao cravar-se e ao chegar.
 ##
-## O que voa é uma cópia do cano ("Gun", com todas as peças da âncora penduradas nele); o
-## original fica escondido até a âncora voltar. A amarra é uma corrente de elos (MultiMesh) do
-## escovém do antebraço ao arganéu da âncora: bamba a ir, esticada a vir.
+## O que voa é uma cópia do cano ("Gun", com todas as peças da âncora penduradas nele) ou, no GANCHO
+## novo, só da âncora que saiu dele ("flyer" do rig); o original fica escondido até a âncora voltar.
+## A amarra é uma corrente de elos (MultiMesh) do escovém do antebraço ao arganéu da âncora: bamba a
+## ir, esticada a vir.
 
 const Robots = preload("res://scripts/presentation/robots.gd")
 
 const LINK := 0.11           # comprimento de um elo
 const MAX_LINKS := 900
+const FLIGHT_GROW := 2.7     # a âncora do GANCHO novo cresce a voar: no alvo tem dois metros e meio
 
 var body: Node3D
 var form_time := 0.7         # canhão → âncora
@@ -28,7 +30,10 @@ var chain := false           # a amarra (desligada: a âncora voa solta)
 var phase := "form"          # form, wait, out, hold, back, unform
 var _t := 0.0
 var _fire_at := -1.0         # dispara sozinha quando acabar de se formar (jogo original)
-var _gun: Node3D
+var _gun: Node3D             # o que voa
+var _size := Vector3.ONE     # e o tamanho a que cresceu
+var _big := false            # a âncora grande, de corrente dourada (o GANCHO novo)
+var _grown := 1.0            # quanto cresceu a voar, neste instante
 var _hawse: Node3D
 var _flyer: Node3D
 var _ring: Node3D
@@ -73,22 +78,27 @@ func carry(node: Node3D) -> void:
 	_carry_offsets.append(node.global_position - _tip())
 
 func _ready() -> void:
-	_gun = body.get_node_or_null("Gun")
+	_gun = body.get_node_or_null(String(body.get_meta("rig_flyer", "Gun")))
 	_hawse = body.get_node_or_null(String(body.get_meta("rig_hawse")))
 	# Do pivô do cano à ponta da coroa: a âncora crava-se aí.
 	_crown = float(body.get_meta("rig_crown", 0.35))
+	_big = body.has_meta("rig_flyer")
+	var link_size: float = LINK * (1.5 if _big else 1.0)
 	_chain = MultiMeshInstance3D.new()
 	_chain.name = "Amarra"
 	_chain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	var link := TorusMesh.new()
-	link.inner_radius = LINK * 0.2
-	link.outer_radius = LINK * 0.36
+	link.inner_radius = link_size * 0.2
+	link.outer_radius = link_size * 0.36
 	link.rings = 8
 	link.ring_segments = 6
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.2, 0.18, 0.17)
+	mat.albedo_color = Color(0.93, 0.7, 0.32) if _big else Color(0.2, 0.18, 0.17)
+	if _big:
+		mat.emission_enabled = true      # vê-se bem sobre o chão escuro
+		mat.emission = Color(0.55, 0.34, 0.08)
 	mat.metallic = 0.8
 	mat.roughness = 0.38
 	link.material = mat
@@ -96,6 +106,7 @@ func _ready() -> void:
 	mm.instance_count = MAX_LINKS
 	mm.visible_instance_count = 0
 	_chain.multimesh = mm
+	_chain.custom_aabb = AABB(Vector3(-120, -40, -120), Vector3(240, 80, 240))      # nasce vazia: sem isto não se via no primeiro instante
 	add_child(_chain)
 
 func _process(dt: float) -> void:
@@ -156,6 +167,8 @@ func _launch() -> void:
 		flash.visible = false
 	_gun.visible = false
 	_start = _gun.global_transform
+	if _big:
+		_size = _start.basis.get_scale()
 	_start.basis = _start.basis.orthonormalized()
 	# A âncora vai de coroa para a frente: a haste aponta para o alvo.
 	var axis: Vector3 = (_gun.global_transform.basis * (body.get_meta("rig_axis_local", Vector3(0, 0, -1)) as Vector3)).normalized()
@@ -176,17 +189,18 @@ func _place(x: float, arc: float) -> void:
 	var home: Transform3D = _gun.global_transform if _gun != null and is_instance_valid(_gun) else _start
 	home.basis = home.basis.orthonormalized()
 	var dir: Vector3 = (_aim * (body.get_meta("rig_axis_local", Vector3(0, 0, -1)) as Vector3)).normalized()
-	var end: Vector3 = target - dir * _crown
+	_grown = lerpf(1.0, FLIGHT_GROW, smoothstep(0.0, 0.5, x)) if _big else 1.0
+	var end: Vector3 = target - dir * _crown * _grown
 	var p: Vector3 = home.origin.lerp(end, x)
 	p.y += sin(PI * x) * home.origin.distance_to(end) * arc
 	var basis: Basis = home.basis.slerp(_aim, clampf(x * 4.0, 0.0, 1.0)) if phase == "out" else _aim.slerp(home.basis, clampf((1.0 - x) * 4.0 - 3.0, 0.0, 1.0))
-	_flyer.global_transform = Transform3D(basis.orthonormalized(), p)
+	_flyer.global_transform = Transform3D(basis.orthonormalized().scaled(_size * _grown), p)
 
 func _tip() -> Vector3:
 	if _flyer == null:
 		return target
 	var dir: Vector3 = (_flyer.global_transform.basis * (body.get_meta("rig_axis_local", Vector3(0, 0, -1)) as Vector3)).normalized()
-	return _flyer.global_position + dir * _crown
+	return _flyer.global_position + dir * _crown * _grown
 
 func _dock() -> void:
 	for n in carried:
@@ -222,12 +236,12 @@ func _draw_chain() -> void:
 	var a: Vector3 = _hawse.global_position
 	var b: Vector3 = _ring.global_position if _ring != null else _flyer.global_position
 	var d: float = a.distance_to(b)
-	var n: int = clampi(int(d / (LINK * 0.78)), 1, MAX_LINKS)
+	var n: int = clampi(int(d / (LINK * (1.5 if _big else 1.0) * 0.78)), 1, MAX_LINKS)
 	var slack: float = 0.0
 	if phase == "out":
-		slack = 0.14
+		slack = 0.05 if _big else 0.14
 	elif phase == "hold":
-		slack = 0.06
+		slack = 0.02 if _big else 0.06
 	var sag := Vector3(0, -d * slack, 0)
 	var inv := global_transform.affine_inverse()
 	var prev: Vector3 = a

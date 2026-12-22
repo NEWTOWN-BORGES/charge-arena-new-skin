@@ -67,8 +67,8 @@ class Arm:
     """O braço direito que se transforma. `model`: o módulo do modelo (ELBOW, WRIST, SHOULDER, limb,
     arm_motion); `builders`: as funções que fazem as peças do antebraço e da mão; `elbow`: o cotovelo
     na pose do jogo; `moving`: os nós (nome, pai, peças, peça que dá o movimento, charneira no modelo
-    em repouso, instantes); `gun`: o nó do cano, com a mesma forma; `spins`: {peça: sentido} das que
-    dão meia volta certa."""
+    em repouso, instantes); `gun`: o nó do cano, com a mesma forma; `on_gun`: os nós presos ao cano;
+    `spins`: {peça: sentido} das que dão meia volta certa."""
 
     def __init__(self, prefix, model, builders, elbow, aim=(0.0, -0.05, -1.0)):
         self.prefix, self.model, self.builders = prefix, model, builders
@@ -81,7 +81,7 @@ class Arm:
         self.a = self.fore @ self.rest.inverted()           # do antebraço do modelo para o do jogo
         self.down = self.a.to_3x3().inverted()              # o antebraço pendurado, como no modelo em repouso
         self.upper = model.limb(model.SHOULDER, self.elbow, 1) @ model.limb(model.SHOULDER, model.ELBOW, 1).inverted()
-        self.moving, self.gun, self.spins = [], None, {}
+        self.moving, self.gun, self.on_gun, self.spins = [], None, [], {}
         self._cache, self._motion = {}, {}
 
     def spot(self, u=0.0, v=0.0, w=0.0):
@@ -133,7 +133,7 @@ class Arm:
             out.append({"name": "R" + part.capitalize(), "part": self.prefix + part, "parent": "RForearm",
                         "pivot": bj.vec(self.elbow), "keys": [[0.0, bj.ZERO, bj.IDENT]], "show": show})
         refs = {"RForearm": None}
-        for name, parent, _names, ref, hinge, times, *extra in self.moving + [self.gun]:
+        for name, parent, _names, ref, hinge, times, *extra in self.moving + [self.gun] + self.on_gun:
             refs[name] = ref
             up = refs[parent]
             pivot = self.a @ self.moved(1.0, ref) @ hinge
@@ -163,7 +163,7 @@ class Arm:
         out = {"rforearm": lambda p: self.place(p, ["antebraco"], lambda n: self.a),
                "armed": lambda p: self.place(p, armed, self.posed(1.0)),
                "relaxed": lambda p: self.place(p, relaxed, self.posed(0.0))}
-        for name, _parent, names, ref, *_ in self.moving + [self.gun]:
+        for name, _parent, names, ref, *_ in self.moving + [self.gun] + self.on_gun:
             out[name.lower()] = lambda p, names=names, ref=ref: self.place(p, names, self.rest_place(ref))
         return out
 

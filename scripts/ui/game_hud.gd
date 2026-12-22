@@ -948,23 +948,30 @@ func animate_viewer_rig(body: Node3D, dt: float) -> float:
 	# a passo certo: cada peça já tem a sua entrada e a sua chegada suaves.
 	var slow: bool = body.has_meta("rig_show_seconds")
 	var span: float = float(body.get_meta("rig_show_seconds", VIEWER_RIG_SPAN))
-	viewer_rig_t = fmod(viewer_rig_t + dt, VIEWER_RIG_CYCLE + 2.0 * (span - VIEWER_RIG_SPAN))
-	var phase: float = viewer_rig_t
+	var tracks: Array = body.get_meta("rig_tracks", [])
+	# O GANCHO novo mostra primeiro a âncora a sair do bacamarte; só depois é que o braço volta a ser mão.
+	var both: bool = tracks.has("deploy") and tracks.has("anchor")
+	var lead: float = 2.2 if both else 0.0
+	viewer_rig_t = fmod(viewer_rig_t + dt, VIEWER_RIG_CYCLE + lead + 2.0 * (span - VIEWER_RIG_SPAN))
+	var phase: float = viewer_rig_t - lead
 	var out: float = clampf((phase - 2.4) / span, 0.0, 1.0)
 	var back: float = clampf((phase - 4.0 - span) / span, 0.0, 1.0)
 	var k: float = out - back if slow else smoothstep(0.0, 1.0, out) - smoothstep(0.0, 1.0, back)
-	var tracks: Array = body.get_meta("rig_tracks", [])
+	var anchor: float = 0.0
+	if both:
+		anchor = clampf((viewer_rig_t - 0.4) / 1.4, 0.0, 1.0) - clampf((viewer_rig_t - 2.6) / 1.2, 0.0, 1.0)
+		body.set_meta("anchor", anchor)
 	if tracks.has("volley"):
 		body.set_meta("volley", smoothstep(0.3, 0.9, phase) - smoothstep(1.6, 2.2, phase))
 	if tracks.has("deploy"):
 		body.set_meta("deploy", 1.0 - k)
 		Robots.pose_rig(body, 1.0 - k)
-		viewer_rig_turn = float(VIEWER_RIG_TURN.deploy)
+		viewer_rig_turn = float(VIEWER_RIG_TURN.anchor) + 0.15 if anchor > 0.0 else float(VIEWER_RIG_TURN.deploy)
 	elif tracks.has("anchor"):
 		body.set_meta("anchor", k)
 		Robots.pose_rig(body, 1.0)
 		viewer_rig_turn = float(VIEWER_RIG_TURN.anchor)
-	return k
+	return maxf(k, anchor)
 
 func spawn_viewer_shot(origin: Vector3, direction: Vector3) -> void:
 	var shot_color: Color = viewer_palette().shot

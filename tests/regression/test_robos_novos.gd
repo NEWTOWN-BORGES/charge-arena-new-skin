@@ -2,14 +2,15 @@ extends SceneTree
 ## Os robôs redesenhados que só se vestem com a sua marca de exportação (Robots.NEW_ROBOTS; aqui
 ## pedidas com Robots.force_new): o BROTO (tools/blender/broto_novo_jogo.py), baixinho e simpático, o
 ## ROSCA (rosca_novo_jogo.py), velho e quase da altura do BIT, o BIGORNA (bigorna_novo_jogo.py), forte e
-## robusto, o SALVO (salvo_novo_jogo.py), o sargento baixo e largo, e a BATIDA (batida_novo_jogo.py), a médica
-## atenciosa. Assentam os pés no chão, têm a cara deles no ecrã, e a mão direita transforma-se em arma peça a
-## peça; parado, o braço é uma malha só.
+## robusto, o SALVO (salvo_novo_jogo.py), o sargento baixo e largo, a BATIDA (batida_novo_jogo.py), a médica
+## atenciosa, e o GANCHO (gancho_novo_jogo.py), o rapaz que sonha ser capitão. Assentam os pés no chão, têm a
+## cara deles no ecrã, e a mão direita transforma-se em arma peça a peça; parado, o braço é uma malha só.
 ## (O BIT novo tem o seu teste: test_bit_novo.)
 const Robots = preload("res://scripts/presentation/robots.gd")
 const FakeView = preload("res://tests/support/fake_view.gd")
 const ArenaView = preload("res://scripts/presentation/arena_view.gd")
 const SiegeFx = preload("res://scripts/castle_siege/siege_game_fx.gd")
+const AnchorShot = preload("res://scripts/presentation/anchor_shot.gd")
 const CASES := [
 	{"skin": 3, "mark": "broto_novo", "prefix": "broton_", "old": "broto2_head", "face": "sweet", "tall": [1.4, 1.7],
 		"loose": ["RShellF", "RShellT", "RRingF", "RRingT", "RRotor"],
@@ -26,6 +27,9 @@ const CASES := [
 	{"skin": 8, "mark": "batida_novo", "prefix": "batidan_", "old": "batida13_head", "face": "doctor", "tall": [1.6, 1.85],
 		"loose": ["RDoor0", "RDoor1", "RWrist", "RVial", "RHalf0", "RHalf1"],
 		"paths": ["RHalf0/RFingersA0/RFingersA1/RFingersA2", "RHalf1/RFingersB0/RFingersB1/RFingersB2", "RHalf0/RThumb"]},
+	{"skin": 9, "mark": "gancho_novo", "prefix": "ganchon_", "old": "", "face": "single", "tall": [1.35, 1.6],
+		"loose": ["RTube", "RCock", "RPalm"],
+		"paths": ["RPalm/RFingers0/RFingers1/RFingers2", "RPalm/RThumb"]},
 ]
 
 var failures := 0
@@ -60,6 +64,8 @@ func run() -> void:
 	pods()
 	hands()
 	overload()
+	cuff()
+	anchor()
 	Robots.force_new = []
 	print("ROBOS_NOVOS OK" if failures == 0 else "ROBOS_NOVOS: %d falhas" % failures)
 	quit(failures)
@@ -238,6 +244,96 @@ func overload() -> void:
 	view.heart_aura(pilot)
 	check(pilot.get_child_count() == 5, "enquanto dura, leva a fita, o aro menta e três cruzes")
 	view.free()
+
+func gancho(mark: bool) -> Node3D:
+	Robots.force_new = ["gancho_novo"] if mark else []
+	var view := FakeView.new()
+	root.add_child(view)
+	var body := Node3D.new()
+	view.add_child(body)
+	Robots.build(view, body, 9, Color("00caff"))
+	return body
+
+func pose(body: Node3D, deploy: float, anchor_at: float) -> void:
+	body.set_meta("deploy", deploy)
+	body.set_meta("anchor", anchor_at)
+	Robots.pose_rig(body, deploy)
+	Robots.carry_gun(body)
+
+## A caixa das malhas à vista por baixo de `node`, em coordenadas do corpo.
+func spread(body: Node3D, node: Node3D) -> AABB:
+	var out := AABB()
+	var first := true
+	for m in node.find_children("Robot_*", "MeshInstance3D", true, false):
+		if m.is_visible_in_tree():
+			var one: AABB = body.global_transform.affine_inverse() * m.global_transform * m.mesh.get_aabb()
+			out = one if first else out.merge(one)
+			first = false
+	return out
+
+## O canhão da manga do GANCHO: em mão está dobrado para trás, à volta do pulso; a meio vira-se chapa a chapa e
+## faz a boca do bacamarte.
+func cuff() -> void:
+	var body: Node3D = gancho(true)
+	var plates: Array = range(6).map(func(k): return body.get_node("Gun/RCuff%d" % k))
+	var bell: Node3D = body.get_node("Gun/RBell")
+	var ring := func() -> float: return body.get_node("Gun").position.z
+	pose(body, 1.0, 0.0)
+	check(bell.visible and plates.all(func(p): return not p.visible), "pronto, a boca do bacamarte é uma malha só")
+	check(spread(body, bell).get_center().z < ring.call() - 0.03, "e abre para a frente do cano")
+	pose(body, 0.55, 0.0)
+	check(not bell.visible and plates.all(func(p): return p.visible), "a meio, as seis chapas mexem-se uma a uma")
+	check(plates.all(func(p): return spread(body, p).get_center().z > ring.call()), "e ainda estão dobradas para trás")
+	pose(body, 0.97, 0.0)
+	check(plates.all(func(p): return spread(body, p).get_center().z < ring.call()), "no fim estão todas viradas")
+	body.get_parent().free()
+
+## A ultimate do GANCHO: a âncora sai do bacamarte maior do que o tronco dele, voa sozinha (o bacamarte fica no
+## braço), cresce pelo caminho e volta.
+func anchor() -> void:
+	var old: Node3D = gancho(false)
+	check(AnchorShot.supports(old) and not old.has_meta("rig_flyer"), "o GANCHO de sempre continua a lançar o cano inteiro")
+	old.get_parent().free()
+	var body: Node3D = gancho(true)
+	check(AnchorShot.supports(body) and String(body.get_meta("rig_flyer")) == "Gun/RAnchor", "o GANCHO novo lança só a âncora")
+	var node: Node3D = body.get_node("Gun/RAnchor")
+	var gun: Node3D = body.get_node("Gun")
+	pose(body, 1.0, 0.0)
+	var shut: AABB = spread(body, node)
+	check(not node.get_node("RCrown").visible and not node.get_node("RShank").visible and node.get_node("RArmA").visible, "recolhida, só se veem os braços, ao longo da manga")
+	pose(body, 1.0, 1.0)
+	var open: AABB = spread(body, node)
+	check(open.size.x > 0.9 and open.size.x > shut.size.x * 3.0, "aberta, tem quase um metro de largura (%.2f m)" % open.size.x)
+	check(open.position.z < body.get_node("Gun/Flash").position.z + gun.position.z - 0.3, "à frente da boca do bacamarte")
+	pose(body, 1.0, 0.0)
+	var world := Node3D.new()
+	root.add_child(world)
+	var shot = AnchorShot.new()
+	shot.chain = true
+	shot.start(world, body, 0.3)
+	shot.set_process(false)
+	var goal := Vector3(0.0, 0.8, -8.0)
+	var hits := [0, 0]
+	shot.fire(goal, 0.4, 0.1, 0.4, func() -> void: hits[0] += 1, func() -> void: hits[1] += 1)
+	var step := func(seconds: float) -> void:
+		for i in int(round(seconds * 60.0)):
+			Robots.pose_rig(body, 1.0)
+			shot._process(1.0 / 60.0)
+	step.call(0.5)
+	check(shot.phase == "out" and not node.visible and gun.visible and is_instance_valid(shot._flyer), "a voar: a âncora vai sozinha e o bacamarte fica no braço")
+	step.call(0.3)
+	check(shot.phase == "hold" and hits[0] == 1 and shot._tip().distance_to(goal) < 0.02, "crava-se com o esporão no alvo")
+	check(spread(world, shot._flyer).size.x > 2.3, "e no alvo tem mais de dois metros (%.2f m)" % spread(world, shot._flyer).size.x)
+	step.call(0.6)
+	check(shot.phase == "unform" and hits[1] == 1 and node.visible, "volta ao braço")
+	for i in 60:
+		if not is_instance_valid(shot) or shot.is_queued_for_deletion():
+			break
+		Robots.pose_rig(body, 1.0)
+		shot._process(1.0 / 60.0)
+	check(float(body.get_meta("anchor")) == 0.0 and not bool(body.get_meta("anchor_busy")), "e recolhe-se para dentro do cano")
+	world.free()
+	body.get_parent().free()
 
 func one(case: Dictionary) -> void:
 	var skin := int(case.skin)

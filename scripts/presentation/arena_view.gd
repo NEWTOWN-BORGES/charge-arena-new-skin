@@ -3966,7 +3966,7 @@ func plunder_anchor(rules, team: int, pilot: int) -> void:
 	if count == 0:
 		return
 	far /= count
-	far.y = 0.45
+	far.y = 0.8 if body.has_meta("rig_flyer") else 0.45      # a âncora grande fica por cima dos tijolos
 	var color = Rules.power_color("plunder")
 	var shot = AnchorShot.new()
 	shot.chain = true

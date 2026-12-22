@@ -249,14 +249,15 @@ static func _read_kit(library: PackedScene) -> void:
 			_parts["leg_wheel"] = items
 	scene.free()
 
-## Os robôs redesenhados: o BIT, o SALVO, o BROTO, o BIGORNA, o ROSCA e a BATIDA (tools/blender/<robô>_novo_jogo.py), entradas
-## "alt" do roster. Só se vestem nas versões exportadas
+## Os robôs redesenhados: o BIT, o SALVO, o BROTO, o BIGORNA, o ROSCA, a BATIDA e o GANCHO
+## (tools/blender/<robô>_novo_jogo.py), entradas "alt" do roster. Só se vestem nas versões exportadas
 ## com a sua marca; as ferramentas de render e os testes podem pedi-los com force_new_bit ou com as
 ## marcas em force_new. As versões difíceis (o BIT DE ELITE e as outras) e o resto não mudam.
-const NEW_ROBOTS := {0: "bit_novo", 1: "salvo_novo", 3: "broto_novo", 4: "bigorna_novo", 6: "rosca_novo", 8: "batida_novo"}
+const NEW_ROBOTS := {0: "bit_novo", 1: "salvo_novo", 3: "broto_novo", 4: "bigorna_novo", 6: "rosca_novo", 8: "batida_novo", 9: "gancho_novo"}
 const NEW_KITS := {"bit_novo": "res://art/robots/bitnovo.glb", "broto_novo": "res://art/robots/brotonovo.glb",
 	"rosca_novo": "res://art/robots/roscanovo.glb", "bigorna_novo": "res://art/robots/bigornanovo.glb",
-	"salvo_novo": "res://art/robots/salvonovo.glb", "batida_novo": "res://art/robots/batidanovo.glb"}
+	"salvo_novo": "res://art/robots/salvonovo.glb", "batida_novo": "res://art/robots/batidanovo.glb",
+	"gancho_novo": "res://art/robots/ganchonovo.glb"}
 static var force_new_bit := false
 static var force_new: Array = []
 static var _new_read: Dictionary = {}
@@ -715,13 +716,16 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 		# Um corrompido pode trocar uma peça do braço por outra no mesmo sítio ("rig_parts" no
 		# parts_add do roster: o GANCHO NEGRO tem uma ponta de espada em vez do arpéu da boca).
 		var piece_part: String = String(plan.parts.get("rig_parts", {}).get(String(e.part), String(e.part)))
-		for mesh in _mount(view, node, plan.key + ":" + piece_part, [[piece_part, Transform3D.IDENTITY]], paint):
-			mesh.position -= pivot
+		if piece_part != "":      # sem peça: só um nó, que leva outros atrás de si (a âncora do GANCHO novo)
+			for mesh in _mount(view, node, plan.key + ":" + piece_part, [[piece_part, Transform3D.IDENTITY]], paint):
+				mesh.position -= pivot
 		node.set_meta("rig_rest", node.position)
 		node.set_meta("rig_keys", e.keys)
 		node.set_meta("rig_track", String(e.get("track", "deploy")))
 		if e.has("show"):
 			node.set_meta("rig_show", e.show)
+		if e.has("grow"):
+			node.set_meta("rig_grow", e.grow)      # a âncora do GANCHO novo cresce ao sair do cano
 		holders[node.name] = node
 		pivots[node.name] = pivot
 		order.append(node)
@@ -753,6 +757,11 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 		body.set_meta("rig_hawse", String(body.get_path_to(hawse)))
 		body.set_meta("rig_axis_local", _vector(rig.get("barrel_dir", []), Vector3(0, 0, -1)))
 		body.set_meta("rig_crown", float(rig.get("crown", 0.35)))
+	if tracks.has("anchor") and rest_track != "anchor":
+		# O GANCHO novo tem as duas pistas: a mão que se faz bacamarte e a âncora, que é o que voa.
+		body.set_meta("anchor", 0.0)
+	if rig.has("flyer"):
+		body.set_meta("rig_flyer", String(rig.flyer))
 	pose_rig(body, float(rig.get("rest", 1.0)))
 
 ## SALVO's missile pod (the rig's "volley" track): the lid swings open and the rack rises for a
@@ -786,7 +795,11 @@ static func pose_rig(body: Node3D, t: float, nodes = null) -> void:
 		var track := String(n.get_meta("rig_track", "deploy"))
 		var at: float = t if track == "deploy" else float(body.get_meta(track, 0.0))
 		var oq: Array = sample_rig(n.get_meta("rig_keys"), at)
-		n.transform = Transform3D(Basis(oq[1]), (n.get_meta("rig_rest") as Vector3) + oq[0])
+		var turn := Basis(oq[1])
+		if n.has_meta("rig_grow"):
+			var grow: Array = n.get_meta("rig_grow")
+			turn = turn.scaled(Vector3.ONE * lerpf(1.0, float(grow[2]), smoothstep(float(grow[0]), float(grow[1]), at)))
+		n.transform = Transform3D(turn, (n.get_meta("rig_rest") as Vector3) + oq[0])
 		if n.has_meta("rig_show"):
 			var show: Array = n.get_meta("rig_show")
 			n.visible = at >= float(show[0]) and at < float(show[1])
