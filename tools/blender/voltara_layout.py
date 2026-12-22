@@ -35,7 +35,7 @@ RIVER = [
 # ---------------------------------------------------------------------------------------
 HILLS = [
     ("Bairro Alto", -120, 70, 30, 95),
-    ("Cidadela", -350, 70, 14, 55),
+    ("Cidadela", -374, 62, 14, 55),
     ("Cabo do Farol", -478, -372, 30, 80),
     ("Colinas de Leste", 560, 210, 26, 120),
     ("Colina da Universidade", -30, 180, 6, 70),
@@ -48,7 +48,7 @@ PEAKS = [
     ("Cume do Nexus", 600, 470, 170, 150),
     ("Serra do Poente", -620, 420, 160, 160),
 ]
-SNOW_LINE = 118.0
+SNOW_LINE = 138.0
 
 # A anomalia de gravidade: uma cratera entre os picos, com o chão rachado a brilhar.
 ANOMALY = {"x": 165, "y": 455, "r": 115, "floor": 58.0}
@@ -81,24 +81,26 @@ DISTRICTS = [
 # árvores), estrada, rua, montanha (com rails), trilho (terra batida).
 # ---------------------------------------------------------------------------------------
 ROADS = [
-    ("Avenida de Voltara", 26, "avenida", [(40, -178), (40, -60), (40, 60), (40, 150), (40, 232)]),
+    # A Marginal primeiro: a Avenida acaba nela e acerta com a altura dela.
     ("Marginal", 14, "estrada", [(-262, -186), (-160, -175), (-40, -170), (90, -172), (200, -182), (250, -196), (330, -200), (600, -200)]),
+    ("Avenida de Voltara", 26, "avenida", [(40, -178), (40, -60), (40, 60), (40, 150), (40, 232)]),
     ("Estrada do Farol", 10, "estrada", [(-262, -186), (-300, -205), (-346, -236), (-385, -258), (-418, -290), (-445, -340), (-470, -385)]),
     ("Avenida do Rio", 16, "estrada", [(40, 150), (-60, 135), (-150, 140), (-230, 140), (-300, 132), (-380, 120), (-470, 110), (-600, 100)]),
     ("Avenida do Porto", 16, "estrada", [(40, 60), (150, 60), (240, 50), (330, 30), (430, 20), (600, 15)]),
-    ("Rua da Estação", 12, "estrada", [(40, 100), (120, 105), (200, 118), (250, 140), (270, 160)]),
-    ("Estrada do Estádio", 14, "estrada", [(40, 232), (0, 236), (-60, 232), (-140, 232), (-200, 240)]),
-    ("Estrada do Norte", 12, "estrada", [(40, 232), (110, 200), (180, 200), (250, 230), (330, 268), (400, 280), (460, 290)]),
-    ("Estrada do Observatório", 9, "montanha", [(-200, 240), (-210, 300), (-196, 352), (-130, 368), (-60, 362), (-18, 388), (-80, 408), (-110, 430), (-90, 452), (-62, 462)]),
+    ("Rua da Estação", 12, "estrada", [(40, 100), (105, 97), (150, 86), (178, 70), (184, 57)]),
+    ("Estrada do Estádio", 14, "estrada", [(40, 232), (0, 233), (-60, 231), (-140, 231), (-200, 240)]),
+    ("Estrada do Norte", 12, "estrada", [(40, 232), (110, 200), (180, 200), (250, 230), (330, 268), (400, 280), (470, 290)]),
+    ("Estrada do Observatório", 9, "montanha", [(-200, 240), (-210, 300), (-196, 352), (-130, 368), (-60, 362), (-18, 388), (-80, 408), (-110, 430), (-102, 444), (-86, 450)]),
     ("Estrada da Anomalia", 9, "montanha", [(180, 200), (202, 262), (192, 318), (178, 355), (210, 365)]),
     ("Estrada da Mina", 9, "montanha", [(-380, 120), (-400, 200), (-372, 265), (-410, 320), (-395, 345)]),
     ("Estrada Velha", 7, "montanha", [(-410, 320), (-470, 380), (-520, 430), (-540, 470)]),
-    ("Estrada dos Campos", 10, "estrada", [(-300, 132), (-330, 40), (-370, -40), (-420, -110), (-470, -160), (-505, -198)]),
-    ("Caminho do Posto", 7, "trilho", [(-420, -110), (-470, -120)]),
+    ("Estrada dos Campos", 10, "estrada", [(-300, 132), (-309, 95), (-311, 55), (-319, 15), (-372, -45), (-420, -110), (-470, -160), (-484, -174)]),
+    ("Caminho do Posto", 7, "trilho", [(-420, -110), (-466, -111)]),
     ("Estrada da Praia", 9, "rua", [(-150, 140), (-160, 60), (-165, -20), (-180, -100), (-190, -170)]),
-    ("Rua do Mercado", 10, "rua", [(40, -110), (120, -120), (200, -125), (260, -150), (330, -170)]),
+    ("Rua do Mercado", 10, "rua", [(40, -110), (120, -120), (200, -125), (260, -150), (318, -172), (330, -200)]),
     ("Estrada do Ferro-Velho", 10, "estrada", [(430, 20), (480, 60), (520, 120), (540, 200), (520, 280), (470, 290)]),
-    ("Trilho da Floresta", 6, "trilho", [(-470, 110), (-470, 180), (-440, 225), (-500, 290), (-560, 330)]),
+    ("Entrada do Ferro-Velho", 8, "rua", [(528, 143), (492, 150), (456, 178)]),
+    ("Trilho da Floresta", 6, "trilho", [(-470, 110), (-470, 180), (-440, 225), (-500, 290), (-556, 330), (-545, 375), (-496, 406)]),
     ("Trilho do Glaciar", 5, "trilho", [(-196, 352), (-200, 400), (-218, 450)]),
 ]
 
@@ -129,7 +131,7 @@ ARENAS = [
     {"id": "estufa", "nome": "Estufa Suspensa", "peca": "terra", "noite": "vale_corrompido", "x": 105, "y": 425, "z": 120, "corte": (20, 24), "escala": 1.3, "rot": -15, "boss": 3, "hard": 14},
     {"id": "recife", "nome": "Recife dos Ganchos", "peca": "oceano", "noite": "abismo_neon", "x": 430, "y": -345, "z": -7, "corte": (22, 30), "escala": 1.4, "rot": -25, "boss": 9, "hard": 20},
     {"id": "observatorio", "nome": "Observatório Lunar", "peca": "orbita", "noite": "eclipse_orbital", "x": -30, "y": 455, "z": "chao", "corte": (28, 22), "escala": 1.2, "rot": 0, "boss": 2, "hard": 13},
-    {"id": "tempestade", "nome": "Torre da Tempestade", "peca": "cidade", "noite": "cidade_negra", "x": 300, "y": 40, "z": "torre:105", "corte": (12, 16), "escala": 1.5, "rot": 0, "boss": 7, "hard": 18},
+    {"id": "tempestade", "nome": "Torre da Tempestade", "peca": "cidade", "noite": "cidade_negra", "x": 321, "y": 3, "z": "torre:105", "corte": (12, 16), "escala": 1.5, "rot": 0, "boss": 7, "hard": 18},
     # A Coroa Solar é a coroa da Torre do Sol, a casa do campeão (como na História).
     {"id": "coroa", "nome": "Coroa Solar", "peca": "orbita", "noite": "eclipse_orbital", "x": 275, "y": 195, "z": "torre:122", "corte": (28, 22), "escala": 0.9, "rot": 0, "boss": 11, "hard": 23, "boss2": 10, "hard2": 21},
     # O espaço não se vê: fica lá em cima, fora do mapa. Chega-se pelo Porto Espacial, e cada
@@ -138,32 +140,32 @@ ARENAS = [
     {"id": "orbita", "nome": "Estação Orbital", "peca": "orbita", "noite": "eclipse_orbital", "x": -562, "y": -262, "z": "espaco", "corte": (28, 22), "escala": 1.0, "rot": 0},
     # Os mundos com nome próprio
     {"id": "aurora", "nome": "Arena Aurora", "peca": "aurora", "noite": "aurora_sombria", "x": -90, "y": 300, "z": 150, "corte": (22, 16), "escala": 2.0, "rot": 0},
-    {"id": "cidade", "nome": "Cidade Alta", "peca": "cidade", "noite": "cidade_negra", "x": 115, "y": 80, "z": "torre:158", "corte": (12, 16), "escala": 1.5, "rot": 0},
-    {"id": "terra", "nome": "Posto Terrestre", "peca": "terra", "noite": "vale_corrompido", "x": -480, "y": -120, "z": "chao", "corte": (20, 24), "escala": 1.3, "rot": 30},
-    {"id": "jardim", "nome": "Ilha Jardim", "peca": "art:jardim", "noite": "art:jardim", "x": 40, "y": 530, "z": 150, "corte": (12, 15), "escala": 1.6, "rot": 0},
+    {"id": "cidade", "nome": "Cidade Alta", "peca": "cidade", "noite": "cidade_negra", "x": 124, "y": 18, "z": "torre:158", "corte": (12, 16), "escala": 1.5, "rot": 0},
+    {"id": "terra", "nome": "Posto Terrestre", "peca": "terra", "noite": "vale_corrompido", "x": -502, "y": -110, "z": "chao", "corte": (20, 24), "escala": 1.3, "rot": 30},
+    {"id": "jardim", "nome": "Ilha Jardim", "peca": "art:jardim", "noite": "art:jardim", "x": 40, "y": 530, "z": 150, "corte": (12, 15), "escala": 1.6, "rot": 0, "clarear": 0.55},
     # O Castle Siege e o MATA-MATA
-    {"id": "ferro_velho", "nome": "Ferro-Velho (MATA-MATA)", "peca": "art:brawl_scrapyard", "noite": "art:brawl_scrapyard", "x": 480, "y": 60, "z": "chao", "corte": (74, 74), "escala": 0.55, "rot": 0},
+    {"id": "ferro_velho", "nome": "Ferro-Velho (MATA-MATA)", "peca": "art:brawl_scrapyard", "noite": "art:brawl_scrapyard", "x": 412, "y": 196, "z": "chao", "corte": (74, 74), "escala": 0.55, "rot": 0},
     {"id": "siege_floresta", "nome": "Floresta (Castle Siege)", "peca": "art:siege_floresta", "noite": "art:siege_floresta", "x": -525, "y": 170, "z": "chao", "corte": (85, 45), "escala": 0.45, "rot": 0},
     {"id": "siege_ilhas", "nome": "Ilhas (Castle Siege)", "peca": "art:siege_ilhas", "noite": "art:siege_ilhas", "x": 265, "y": 430, "z": 92, "corte": (82, 62), "escala": 0.5, "rot": -10},
     {"id": "siege_submarina", "nome": "Submarina (Castle Siege)", "peca": "art:siege_submarina", "noite": "art:siege_submarina", "x": 190, "y": -450, "z": -11, "corte": (71, 43), "escala": 0.55, "rot": 0},
     {"id": "siege_espaco", "nome": "Espaço (Castle Siege)", "peca": "art:siege_espaco", "noite": "art:siege_espaco", "x": -448, "y": -262, "z": "espaco", "corte": (130, 185), "escala": 0.3, "rot": 90},
-    {"id": "nexus", "nome": "NEXUS (Castle Siege)", "peca": "nexus", "noite": "nexus", "x": 470, "y": 335, "z": "chao", "corte": (91, 66), "escala": 0.6, "rot": 0},
-    {"id": "siege_treino", "nome": "Treino (Castle Siege)", "peca": "art:siege_treino", "noite": "art:siege_treino", "x": 525, "y": 205, "z": "chao", "corte": (46, 18), "escala": 0.7, "rot": 90},
+    {"id": "nexus", "nome": "NEXUS (Castle Siege)", "peca": "nexus", "noite": "nexus", "x": 470, "y": 341, "z": "chao", "corte": (91, 66), "escala": 0.6, "rot": 0},
+    {"id": "siege_treino", "nome": "Treino (Castle Siege)", "peca": "art:siege_treino", "noite": "art:siege_treino", "x": 505, "y": 207, "z": "chao", "corte": (46, 18), "escala": 0.7, "rot": 90},
     {"id": "tatico", "nome": "Posto Tático (Castle Siege)", "peca": "proc:tatico", "noite": "proc:tatico", "x": 335, "y": 335, "z": "chao", "corte": (100, 70), "escala": 0.5, "rot": 0},
-    {"id": "siege_arena", "nome": "Cidadela (Castle Siege)", "peca": "proc:cidadela", "noite": "proc:cidadela", "x": -350, "y": 70, "z": "chao", "corte": (60, 40), "escala": 0.8, "rot": 0},
+    {"id": "siege_arena", "nome": "Cidadela (Castle Siege)", "peca": "proc:cidadela", "noite": "proc:cidadela", "x": -374, "y": 62, "z": "chao", "corte": (60, 40), "escala": 0.8, "rot": 0},
 ]
 
 # ---------------------------------------------------------------------------------------
 # Lugares da História e dos bairros das missões (o centro de cada um).
 # ---------------------------------------------------------------------------------------
 PLACES = [
-    ("Casa do BIT", -150, -118, "A casa do BIT: uma moradia com garagem, perto da praia."),
+    ("Casa do BIT", -152, -118, "A casa do BIT: uma moradia com garagem, perto da praia."),
     ("Universidade de Voltara", -40, 178, "O campus onde o BIT estuda engenharia."),
     ("Avenida de Voltara", 40, 0, "A avenida da multa, de norte a sul, da praia ao estádio."),
     ("Esquadra", 72, 12, "A esquadra do AGENTE, na Avenida."),
     ("Circuito Aurora", -90, 298, "A pista onde os pilotos treinam; a Arena Aurora flutua por cima."),
-    ("Oficinas do Circuito", -110, 247, "As boxes e as oficinas dos pilotos, na reta da meta."),
-    ("Enfermaria do Circuito", -32, 247, "A enfermaria onde a BATIDA trabalha."),
+    ("Oficinas do Circuito", -110, 245, "As boxes e as oficinas dos pilotos, na reta da meta."),
+    ("Enfermaria do Circuito", -32, 246, "A enfermaria onde a BATIDA trabalha."),
     ("Estádio de Voltara", 105, 280, "O estádio da Taça Charge Arena."),
     ("Torre do Sol", 275, 195, "A casa do campeão: a torre solar com a Coroa Solar no topo."),
     ("Porto Espacial", -505, -228, "As rampas dos foguetes: daqui parte-se para o espaço (Estação Orbital, Santuário Eclipse e o Espaço do Castle Siege)."),
@@ -175,10 +177,10 @@ PLACES = [
     ("Praia de Voltara", -20, -210, "A praia grande, com a Marginal."),
     # Os bairros das missões (bando → bairro)
     ("Mercado", 150, -120, "Bairro das missões dos DESAFINADOS."),
-    ("Observatório", -62, 470, "Bairro das missões dos SATÉLITES PERDIDOS, no cume."),
+    ("Observatório", -76, 472, "Bairro das missões dos SATÉLITES PERDIDOS, no cume."),
     ("Central Elétrica", 360, -40, "Bairro das missões dos LADRÕES DE CORRENTE."),
     ("Bairro Alto", -120, 75, "Bairro das missões dos COBRADORES, na colina."),
-    ("Ferro-Velho", 480, 60, "Bairro das missões dos DESERTORES, no depósito de sucata."),
+    ("Ferro-Velho", 412, 196, "Bairro das missões dos DESERTORES, no depósito de sucata."),
     ("Docas", 400, -165, "Bairro das missões do DESMANCHE."),
     ("Praça do Sol", 275, 195, "Bairro das missões dos ALVORADAS, à volta da Torre do Sol."),
     ("Estufa", -210, -35, "Bairro das missões dos ENXERTOS: as estufas e o jardim botânico."),

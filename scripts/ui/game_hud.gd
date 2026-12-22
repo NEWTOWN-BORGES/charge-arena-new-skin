@@ -66,6 +66,7 @@ signal privacy_chosen(analytics: bool, errors: bool, source: String)
 signal language_chosen(code: String)
 signal notice_shown(kind: String)
 signal story_boss_chosen(step: int, hard: bool)
+signal story_skip_chosen(step, hard)
 signal story_recap_requested(hard: bool)
 var camera_choice: OptionButton
 var effects_choice: OptionButton
@@ -113,6 +114,7 @@ signal map_picker_closed
 signal map_orbited(dx: float, dy: float)
 signal map_zoomed(factor: float)
 const MapGuard = preload("res://scripts/ui/map_guard.gd")
+const MapKey = preload("res://scripts/ui/map_key.gd")
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
 # Every menu comes in like the training room's: rising out of the dark (scripts/ui/ui_motion.gd).
 const UiMotion = preload("res://scripts/ui/ui_motion.gd")
@@ -5686,6 +5688,10 @@ var bosses_panel: Control
 var city_map: Control
 var hub_bar: HBoxContainer
 var hub_wallet: Control
+var hub_side: VBoxContainer
+var hub_views: HBoxContainer
+var hub_view_keys: Array = []
+var hub_arrows: Array = []
 var hub_seasons: HBoxContainer
 var bosses_tabs: Array = []
 const RelicBook = preload("res://scripts/ui/relic_book.gd")
@@ -5722,76 +5728,114 @@ func build_bosses_menu() -> void:
 	city_map = (map_3d if map_3d != null and map_3d.wanted() else load("res://scripts/ui/voltara.gd")).new()
 	city_map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bosses_panel.add_child(city_map)
+	# Em cima: voltar, o seletor MODOS | HISTÓRIA ao meio e os tijolos à direita.
 	hub_bar = HBoxContainer.new()
-	hub_bar.add_theme_constant_override("separation", 8)
 	bosses_panel.add_child(hub_bar)
-	var back_key = hub_key("‹", 30)
-	back_key.custom_minimum_size.x = 56
+	var back_key = MapKey.make("round", "voltar")
 	back_key.tooltip_text = "Voltar ao menu"
 	back_key.pressed.connect(close_bosses)
 	hub_bar.add_child(back_key)
+	hub_views = segment_box(hub_bar, 52)
+	hub_views.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER
+	hub_view_keys.clear()
+	for lens in ["modos", "historia"]:
+		var key = MapKey.make("segment", lens, "MODOS" if lens == "modos" else "HISTÓRIA")
+		key.custom_minimum_size = Vector2(138, 52)
+		key.pressed.connect(set_hub_lens.bind(lens))
+		hub_views.add_child(key)
+		hub_view_keys.append(key)
 	hub_wallet = Control.new()
-	hub_wallet.custom_minimum_size = Vector2(104, 52)
+	hub_wallet.custom_minimum_size = Vector2(112, 64)
 	hub_wallet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hub_wallet.draw.connect(draw_hub_wallet)
 	hub_bar.add_child(hub_wallet)
-	var spacer = Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hub_bar.add_child(spacer)
-	var shop = hub_key("LOJA", 15)
+	# À direita, por baixo dos tijolos: a loja, a caderneta e os capítulos, em ícones.
+	hub_side = VBoxContainer.new()
+	hub_side.add_theme_constant_override("separation", 4)
+	bosses_panel.add_child(hub_side)
+	var shop = MapKey.make("round", "loja", "LOJA")
 	shop.pressed.connect(open_powers)
-	hub_bar.add_child(shop)
-	var book = hub_key("CADERNETA", 15)
+	hub_side.add_child(shop)
+	var book = MapKey.make("round", "caderneta", "CADERNETA")
 	book.pressed.connect(show_relics)
-	hub_bar.add_child(book)
+	hub_side.add_child(book)
 	# Toda a história em conversas, sem combates (no LAB, por capítulos).
-	var recap = hub_key("CAPÍTULOS", 15)
+	var recap = MapKey.make("round", "capitulos", "CAPÍTULOS")
 	if story_lab:
 		recap.pressed.connect(city_map.list_chapters)
 	else:
 		recap.pressed.connect(func(): story_recap_requested.emit(bosses_hard))
-	hub_bar.add_child(recap)
+	hub_side.add_child(recap)
+	# As setas nas bordas: o sítio (ou a batalha) anterior e o seguinte.
+	hub_arrows.clear()
+	for dir in [-1, 1]:
+		var arrow = MapKey.make("arrow", "esquerda" if dir < 0 else "direita")
+		arrow.pressed.connect(func(): city_map.step_by(dir))
+		bosses_panel.add_child(arrow)
+		hub_arrows.append(arrow)
+	for part in [hub_views] + hub_arrows:
+		part.visible = city_map.has_method("set_lens")
 	# A temporada: NORMAL é de dia, DIFÍCIL (a Temporada 2) é à noite.
-	hub_seasons = HBoxContainer.new()
-	hub_seasons.add_theme_constant_override("separation", 6)
-	bosses_panel.add_child(hub_seasons)
+	hub_seasons = segment_box(bosses_panel, 44)
 	bosses_tabs.clear()
 	for hard in [false, true]:
-		var tab = hub_key(tr("DIFÍCIL") if hard else "NORMAL", 14)
+		var words: String = "DIFÍCIL" if hard else "NORMAL"
 		if story_lab:
-			tab.text = tr("TEMPORADA %d") % (2 if hard else 1)
+			words = tr("TEMPORADA %d") % (2 if hard else 1)
+		var tab = MapKey.make("segment", "lua" if hard else "sol", words)
+		tab.custom_minimum_size = Vector2(118, 44)
 		tab.pressed.connect(func(): show_bosses_tab(hard))
 		hub_seasons.add_child(tab)
 		bosses_tabs.append(tab)
-	bosses_note = label("", 13, WHITE)
+	bosses_note = label("", 15, WHITE, true)
 	bosses_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bosses_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bosses_note.add_theme_color_override("font_outline_color", Color(UiKit.NIGHT, 0.85))
 	bosses_note.add_theme_constant_override("outline_size", 6)
 	bosses_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bosses_panel.add_child(bosses_note)
 	bosses_overlay.hide()
 
-## Uma tecla pequena da barra do mapa, escura e meio transparente por cima do mapa.
-func hub_key(text: String, font_size: int) -> Button:
-	var key = make_button(text, false)
-	key.custom_minimum_size = Vector2(0, 52)
-	key.focus_mode = Control.FOCUS_NONE
-	key.add_theme_font_size_override("font_size", font_size)
-	for state in ["normal", "hover", "pressed"]:
-		var style: StyleBoxFlat = UiKit.panel_style(Color(UiKit.PANEL, 0.82 if state == "normal" else 0.95), Color(UiKit.CYAN, 0.3 if state == "normal" else 0.6), 14)
-		style.content_margin_left = 12
-		style.content_margin_right = 12
-		key.add_theme_stylebox_override(state, style)
-	return key
+## O que o mapa mostra: "modos" ou "historia". Fica guardado para a próxima vez.
+const HUB_FILE := "user://voltara.cfg"
+var hub_lens := "modos"
+# Só no LAB: o cartão de uma batalha da História tem SALTAR BATALHA.
+var story_can_skip := false
+
+func set_hub_lens(lens: String) -> void:
+	hub_lens = lens
+	var file := ConfigFile.new()
+	file.set_value("mapa", "vista", lens)
+	file.save(HUB_FILE)
+	show_hub_lens()
+
+func show_hub_lens() -> void:
+	for i in hub_view_keys.size():
+		hub_view_keys[i].chosen = (i == 1) == (hub_lens == "historia")
+	bosses_note.visible = hub_lens == "historia" or not city_map.has_method("set_lens")
+	if city_map.has_method("set_lens"):
+		city_map.set_lens(hub_lens)
+	layout_bosses()
+
+## Um seletor de duas opções numa só pílula de vidro.
+func segment_box(parent: Control, height: float) -> HBoxContainer:
+	var row = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 0)
+	row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.custom_minimum_size.y = height
+	row.draw.connect(func(): MapKey.pill(row, Rect2(Vector2.ZERO, row.size)))
+	row.resized.connect(row.queue_redraw)
+	parent.add_child(row)
+	return row
 
 func draw_hub_wallet() -> void:
 	var c: Control = hub_wallet
-	UiKit.box(c, Rect2(Vector2.ZERO, c.size), Color(UiKit.PANEL, 0.82), Color(UiKit.SUN, 0.35))
+	var area := Rect2(0, 8, c.size.x, 48)
+	MapKey.pill(c, area)
 	var bricks: int = int(power_shop.bricks) if power_shop != null else 0
 	if lobby != null:
-		lobby.brick_glyph(c, Vector2(22, c.size.y * 0.5), 1.0)
-	c.draw_string(font_bold, Vector2(40, c.size.y * 0.5 + 7), str(bricks), HORIZONTAL_ALIGNMENT_LEFT, c.size.x - 46, 19, SUN)
+		lobby.brick_glyph(c, Vector2(26, 33), 1.05)
+	c.draw_string(font_bold, Vector2(43, 39), str(bricks), HORIZONTAL_ALIGNMENT_LEFT, area.size.x - 52, 19, WHITE)
 
 ## Um sítio do mapa joga o seu modo. Fica guardado de onde se partiu: no fim da partida
 ## (e ao voltar do Castle Siege ou do MATA-MATA) o jogo regressa ao mapa, não ao menu.
@@ -5837,7 +5881,7 @@ func jump_to_scene(path: String) -> void:
 
 ## Guarda a câmara e a temporada do mapa para o regresso (main.gd volta a abri-lo).
 func remember_world() -> void:
-	var at := {"hard": bosses_hard}
+	var at := {"hard": bosses_hard, "lens": hub_lens}
 	if city_map != null and "focus" in city_map:
 		at.zoom = city_map.zoom
 		at.focus = city_map.focus
@@ -5909,6 +5953,16 @@ func open_bosses(entries: Dictionary) -> void:
 		city_map.zoom = float(back.zoom)
 		city_map.focus = back.focus
 		city_map.sync()
+	if back.has("lens"):
+		hub_lens = String(back.lens)
+	else:
+		var file := ConfigFile.new()
+		if file.load(HUB_FILE) == OK:
+			hub_lens = String(file.get_value("mapa", "vista", "modos"))
+	show_hub_lens()
+	# De volta de uma batalha: a câmara segue a linha do tempo até à próxima e abre o cartão.
+	if back.has("step") and city_map.has_method("arrive"):
+		city_map.arrive(int(back.step), bool(back.get("retry", false)))
 	if hub_wallet != null:
 		hub_wallet.queue_redraw()
 
@@ -5919,7 +5973,7 @@ func close_bosses() -> void:
 func show_bosses_tab(hard: bool) -> void:
 	bosses_hard = hard
 	for i in range(bosses_tabs.size()):
-		UiKit.paint_key(bosses_tabs[i], "primary" if (i == 1) == hard else "secondary")
+		bosses_tabs[i].chosen = (i == 1) == hard
 	var list: Array = bosses_entries.get("hard" if hard else "normal", [])
 	var official = list.filter(func(e): return not e.get("filler", false) and not e.get("city", false))
 	var won = official.filter(func(e): return e.beaten).size()
@@ -5927,8 +5981,6 @@ func show_bosses_tab(hard: bool) -> void:
 	bosses_note.text = tr("HISTÓRIA · %d/%d") % [won, official.size()]
 	if hard and not bool(bosses_entries.get("hard_open", true)):
 		bosses_note.text = tr("DIFÍCIL · BLOQUEADO · acaba primeiro a história no NORMAL")
-	if story_lab:
-		bosses_note.text = tr("LAB · sem combates")
 	city_map.setup(self, list, hard)
 
 func layout_bosses() -> void:
@@ -5936,23 +5988,23 @@ func layout_bosses() -> void:
 		return
 	# O mapa no ecrã todo; a barra e a temporada dentro da zona segura (o entalhe, a barra de
 	# navegação do Android).
-	hub_bar.position = Vector2(10, safe_top + 8)
-	hub_bar.size = Vector2(size.x - 20, maxf(52.0, hub_bar.get_combined_minimum_size().y))
-	# A temporada e a nota por baixo da barra, pela altura real dos botões (mais o relevo deles).
-	var under: float = hub_bar.position.y + hub_bar.size.y + 14.0
+	hub_bar.position = Vector2(8, safe_top + 8)
+	hub_bar.size = Vector2(size.x - 20, hub_bar.get_combined_minimum_size().y)
+	# Ao meio, por baixo do seletor: a temporada e, na História, a conta dos passos.
+	var under: float = hub_bar.position.y + hub_bar.size.y + 8.0
 	hub_seasons.size = hub_seasons.get_combined_minimum_size()
-	# Presa à direita, cresce para a esquerda (a tecla escolhida é mais larga).
-	hub_seasons.anchor_left = 1.0
-	hub_seasons.anchor_right = 1.0
-	hub_seasons.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	hub_seasons.offset_right = -16.0
-	hub_seasons.offset_left = -16.0 - hub_seasons.size.x
-	hub_seasons.offset_top = under
-	hub_seasons.offset_bottom = under + hub_seasons.size.y
-	bosses_note.position = Vector2(14, under)
-	bosses_note.size = Vector2(maxf(120.0, size.x - hub_seasons.size.x - 40), 0)
+	hub_seasons.position = Vector2((size.x - hub_seasons.size.x) * 0.5, under)
+	bosses_note.position = Vector2(84, under + hub_seasons.size.y + 6.0)
+	bosses_note.size = Vector2(size.x - 168, 0)
+	hub_side.size = hub_side.get_combined_minimum_size()
+	hub_side.position = Vector2(size.x - hub_side.size.x - 8, under)
+	for i in hub_arrows.size():
+		hub_arrows[i].size = hub_arrows[i].get_combined_minimum_size()
+		hub_arrows[i].position = Vector2(4.0 if i == 0 else size.x - hub_arrows[i].size.x - 4.0, size.y * 0.54 - hub_arrows[i].size.y * 0.5)
 	if "safe_top" in city_map:
-		city_map.safe_top = under + hub_seasons.size.y + 8.0
+		city_map.safe_top = under + hub_seasons.size.y + (30.0 if bosses_note.visible else 6.0)
+		# As placas do mapa não passam por baixo dos ícones nem das setas.
+		city_map.reserved.assign([Rect2(hub_side.position, hub_side.size)] + hub_arrows.map(func(a): return Rect2(a.position, a.size)))
 		city_map.safe_bottom = safe_bottom
 	city_map.sync()
 
@@ -5986,8 +6038,6 @@ func play_story_talk(lines: Array, done: Callable = Callable()) -> void:
 		add_child(layer)
 		story_talk = preload("res://scripts/story/story_talk.gd").new()
 		layer.add_child(story_talk)
-		if story_lab:
-			story_talk.skip_button.text = "VOLTAR AO MAPA"
 		story_talk.finished.connect(func(_skipped):
 			var next = story_talk_done
 			story_talk_done = Callable()

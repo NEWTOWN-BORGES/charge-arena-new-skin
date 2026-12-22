@@ -211,7 +211,7 @@ class Land:
         n2 = V.fbm(x / 23.0, y / 23.0, 9, 3)
         land = 0.6 + 4.0 * smooth(0, 60, dco) + 5.0 * smooth(40, 420, dco) + 4.0 * (n1 - 0.5) * smooth(10, 80, dco)
         depth = np.clip(0.4 + 0.075 * (-dco) + 6.0 * (n1 - 0.5) * smooth(15, 90, -dco) + 0.8 * (n2 - 0.5), 0.3, 30.0 + 28.0 * far)
-        h = np.where(dco >= 0, land, -depth)
+        h = V.shore(np.where(dco >= 0, land, -depth), dco)
         for hill in list(L.HILLS) + [(None,) + w for w in WORLD_HILLS]:
             _, hx, hy, ha, hr = hill
             g = np.exp(-((x - hx) ** 2 + (y - hy) ** 2) / (hr * hr))
@@ -292,9 +292,9 @@ def ground_color(x, y, h, dco, slope):
     sea_col = sea_col * (1 - abyss) + C("2a5a66") * abyss
     col = col * (1 - seab[:, None]) + sea_col * seab[:, None]
     rock = smooth(28, 42, slope) * (h > 3)
-    col = col * (1 - rock[:, None]) + (C("8a8378") * (0.85 + 0.3 * n2)[:, None]) * rock[:, None]
+    col = col * (1 - rock[:, None]) + (C(V.ROCHA) * (0.85 + 0.3 * n2)[:, None]) * rock[:, None]
     alpine = smooth(60, 110, h) * (1 - rock)
-    col = col * (1 - alpine[:, None]) + (C("8f8a6f") * (0.85 + 0.3 * n)[:, None]) * alpine[:, None]
+    col = col * (1 - alpine[:, None]) + (C(V.PRADO) * (0.85 + 0.3 * n)[:, None]) * alpine[:, None]
     snow = smooth(L.SNOW_LINE - 12, L.SNOW_LINE + 10, h + 25 * (n - 0.5)) * (1 - smooth(38, 52, slope))
     col = col * (1 - snow[:, None]) + C("f2f5fa") * snow[:, None]
     return col

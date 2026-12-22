@@ -12,10 +12,12 @@ const mat3 AGX_IN = mat3(vec3(0.842479, 0.0423282, 0.0423757), vec3(0.0784336, 0
 const mat3 AGX_OUT = mat3(vec3(1.196879, -0.0528969, -0.0529716), vec3(-0.0980209, 1.151903, -0.0980435), vec3(-0.0990297, -0.0989612, 1.151074));
 uniform float exposure = 1.0;
 // O look "Medium High Contrast": contraste no logaritmo, em volta do cinzento médio.
-uniform float contrast = 1.2;
+uniform float contrast = 1.3;
+// Mais cor onde ela falta (paredes, telhados, rocha); a relva, já saturada, quase não sobe.
+uniform float vibrance = 0.55;
 uniform float soften = 1.0;
 uniform float night = 0.0;
-uniform vec3 night_tint = vec3(0.30, 0.36, 0.58);
+uniform vec3 night_tint = vec3(0.22, 0.28, 0.50);
 // As sombras das nuvens a passar: cada uma no chão, para o lado contrário ao sol (x, z do
 // centro e o raio; o voltara_3d.gd mexe-as com as nuvens).
 uniform float cloud_shadow = 0.0;
@@ -51,6 +53,16 @@ vec3 agx(vec3 v) {
 	v = clamp((v - 0.606) * contrast + 0.606, 0.0, 1.0);
 	v = agx_curve(v);
 	return clamp(AGX_OUT * v, 0.0, 1.0);
+}
+
+vec3 vivid(vec3 c) {
+	float hi = max(c.r, max(c.g, c.b));
+	float lo = min(c.r, min(c.g, c.b));
+	float have = (hi - lo) / max(hi, 0.001);
+	float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
+	// O que é mesmo neutro (o asfalto) fica neutro: não ganha um tom que não tem.
+	float need = smoothstep(0.04, 0.14, have) * (1.0 - smoothstep(0.2, 0.65, have));
+	return clamp(mix(vec3(grey), c, 1.0 + vibrance * need), 0.0, 1.0);
 }
 
 float hash(vec3 p) {
@@ -95,13 +107,28 @@ void fragment() {
 			vec3 pane = mix(col, vec3(0.10, 0.15, 0.22), 0.55) + vec3(0.05, 0.07, 0.10) * smoothstep(0.0, 1.0, f.y);
 			col = mix(pane, col * 1.05, frame);
 			if (night > 0.5 && frame < 0.5 && lit_seed > 0.8) {
-				emit = vec3(0.75, 0.85, 1.0) * 1.3;
+				// Escritórios: uns com luz quente, outros com luz fria.
+				emit = mix(vec3(1.0, 0.56, 0.20), vec3(0.42, 0.66, 1.0), step(0.93, lit_seed)) * 0.8;
 			}
 		} else {
-			float win = step(0.22, f.x) * step(f.x, 0.78) * step(0.3, f.y) * step(f.y, 0.84) * step(0.9, h);
-			col = mix(col, col * 0.28 + vec3(0.02, 0.03, 0.05), win);
+			// De longe, quando uma janela já não chega a um par de píxeis, fica a cor média.
+			float near = 1.0 - smoothstep(0.9, 2.4, max(fwidth(u), fwidth(h)));
+			float up = step(0.3, h);
+			float frame = step(0.17, f.x) * step(f.x, 0.83) * step(0.24, f.y) * step(f.y, 0.88) * up;
+			float win = step(0.23, f.x) * step(f.x, 0.77) * step(0.30, f.y) * step(f.y, 0.82) * up;
+			float bar = 1.0 - step(abs(f.x - 0.5), 0.025);
+			// No rés do chão, uma porta de vez em quando.
+			float door = up * step(h, 3.5) * step(0.72, hash(vec3(floor(cell.x), floor(world_pos.xz / 9.0))));
+			vec3 glass_col = mix(vec3(0.07, 0.15, 0.26), vec3(0.24, 0.42, 0.60), f.y);
+			vec3 wall_col = col;
+			col = mix(col, vec3(1.15, 1.10, 1.0), (frame - win) * 0.8 * (1.0 - door));
+			col = mix(col, glass_col, win * bar * (1.0 - door));
+			float leaf = door * step(0.28, f.x) * step(f.x, 0.72) * step(f.y, 0.74);
+			col = mix(col, vec3(0.20, 0.09, 0.04) + 0.25 * vec3(lit_seed, 0.3 * lit_seed, 0.6 - 0.5 * lit_seed), leaf);
+			win *= 1.0 - door;
+			col = mix(mix(wall_col, glass_col, 0.22 * up), col, near);
 			if (night > 0.5 && win > 0.5 && lit_seed > 0.66) {
-				emit = vec3(1.0, 0.66, 0.34) * 1.6;
+				emit = vec3(1.0, 0.50, 0.15) * mix(0.7, 1.15, fract(lit_seed * 7.3));
 			}
 		}
 	}
@@ -120,7 +147,9 @@ void fragment() {
 	}
 	// A noite: luar azul, mais claro nos telhados e no chão (lê-se bem o mapa).
 	vec3 moon = night_tint * (1.0 + 0.35 * smoothstep(0.5, 0.95, abs(face.y)));
-	col = mix(col, col * moon, night);
+	// (De noite as cores também se apagam um pouco: a relva não brilha como de dia.)
+	float dim = dot(col, vec3(0.2126, 0.7152, 0.0722));
+	col = mix(col, mix(vec3(dim), col, 0.72) * moon, night);
 	if (kind > 0.9) {
 		emit += light * mix(0.15, 2.2, night);
 	}
@@ -130,7 +159,7 @@ void fragment() {
 	// O Compatibility (o renderizador dos telemóveis) lê o ALBEDO como sRGB e passa-o ele próprio
 	// a luz linear (como na tinta dos robôs, robot_paint.gdshader): entrega-se a cor do ecrã. Em
 	// luz linear, cada cor era convertida duas vezes: relva saturada e sombras esmagadas.
-	vec3 shown = agx(col + emit);
+	vec3 shown = vivid(agx(col + emit));
 	float haze = smoothstep(haze_near, haze_far, length(world_pos - CAMERA_POSITION_WORLD));
 	// Mais neblina nos vales do que nos cumes: as cristas das serras saem dela.
 	haze *= mix(1.0, 0.45, smoothstep(40.0, 330.0, world_pos.y));

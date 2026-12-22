@@ -241,6 +241,7 @@ func _ready() -> void:
 			maybe_lobby_tutorial())
 	hud.notice_shown.connect(func(_kind): play_tone("notify", 2.0))
 	hud.story_boss_chosen.connect(start_story)
+	hud.story_skip_chosen.connect(skip_story)
 	hud.story_recap_requested.connect(func(hard): hud.play_story_talk(story_recap(hard)))
 	hud.story_voice_db = linear_to_db(maxf(game_settings.sfx_volume, 0.0001))
 	campaign.load_preferences()
@@ -851,6 +852,7 @@ func open_bosses() -> void:
 		return
 	if hud.map_needs_loading():
 		await hud.load_map()
+	hud.story_can_skip = skins.unlock_all
 	var entries = {"normal": story_entries(false), "hard": story_entries(true), "hard_open": story_hard_open()}
 	if hud.story_lab:
 		entries.chapters = [reading_chapters(false), reading_chapters(true)]
@@ -966,19 +968,8 @@ func step_filler() -> void:
 func finish_filler() -> void:
 	var e: Dictionary = story_run.episode
 	var won: bool = rules.winner == local_team
-	var key = "f" + String(e.id)
-	var unlocked: Array = []
-	if won:
-		if not skins.story_won.has(key):
-			skins.story_won.append(key)
-		for skin in e.members:
-			if skins.defeat(skin):
-				unlocked.append(Skins.CATALOG[skin].name)
-		save_skins()
-		hud.sync_skins(skins)
+	var unlocked: Array = award_episode(e) if won else []
 	hud.level_skin = " + ".join(unlocked)
-	if not unlocked.is_empty():
-		hud.announce_unlock(unlocked)
 	hud.level_result = "won" if won else "lost"
 	hud.level_opened = false
 	var next = int(story_run.step) + 1 - story_bosses().size()
@@ -989,8 +980,24 @@ func finish_filler() -> void:
 	get_tree().create_timer(1.6).timeout.connect(func():
 		if mode == "pve" and is_same(story_run, run):
 			hud.play_story_talk(StoryScript.episode_lines(e, "won" if won else "lost"), func():
+				story_to_map(int(run.step), false, not won)
 				if not prizes.is_empty():
-					hud.show_relics(prizes)))
+					hud.show_relics.call_deferred(prizes)))
+
+## Regista a vitória numa missão e devolve os robôs que se ganharam.
+func award_episode(e: Dictionary) -> Array:
+	var key = "f" + String(e.id)
+	var unlocked: Array = []
+	if not skins.story_won.has(key):
+		skins.story_won.append(key)
+	for skin in e.members:
+		if skins.defeat(skin):
+			unlocked.append(Skins.CATALOG[skin].name)
+	save_skins()
+	hud.sync_skins(skins)
+	if not unlocked.is_empty():
+		hud.announce_unlock(unlocked)
+	return unlocked
 
 func start_story(step: int, hard: bool, talk: bool = true) -> void:
 	var order = story_bosses(hard)
@@ -1008,33 +1015,101 @@ func start_story(step: int, hard: bool, talk: bool = true) -> void:
 		# training match with BATIDA, which is the game's tutorial.
 		hud.play_story_talk(StoryScript.INTRO + [StoryScript.versus(StoryScript.BIT, StoryScript.BATIDA, -1, 0, "Circuito Aurora")], begin_training)
 		return
-	if talk and not hard:
-		# The story is told in NORMAL: each round opens on its card and the rival's lines; the
-		# first also on the opening ceremony. The match begins when the talk ends (or is skipped).
-		var lines: Array = []
-		if step == 0 and not story_beaten(boss, false):
-			lines += StoryScript.OPENING
-		else:
-			lines.append(StoryScript.round_card(step, boss, story_arena_name(boss)))
-		lines += StoryScript.lines(boss, "before")
-		lines.append(StoryScript.versus(story_pilot(boss, false), boss, step, order.size(), story_arena_name(boss)))
-		hud.play_story_talk(lines, func(): begin_story(step, hard))
-		return
-	if talk and hard:
-		# Season two: the city under attack before MAGNUS, then a round card and the words of
-		# each corrupted friend; the fight card closes every talk.
-		var lines: Array = []
-		var wear = story_rival(boss, true)
-		var place = story_place(boss, true)
-		if step == 0 and not story_beaten(boss, true):
-			lines += StoryScript.S2_INTRO
-		else:
-			lines.append(StoryScript.round_card(step, boss, place, "arena_s2_%d" % boss))
-		lines += StoryScript.hard_lines(boss, "before")
-		lines.append(StoryScript.versus(story_pilot(boss, true), wear, step, order.size(), place, true))
-		hud.play_story_talk(lines, func(): begin_story(step, hard))
+	if talk:
+		# The fight card closes every talk; the match begins when the talk ends (or is skipped).
+		var card = StoryScript.versus(story_pilot(boss, true), story_rival(boss, true), step, order.size(), story_place(boss, true), true) if hard \
+			else StoryScript.versus(story_pilot(boss, false), boss, step, order.size(), story_arena_name(boss))
+		hud.play_story_talk(story_before(step, hard) + [card], func(): begin_story(step, hard))
 		return
 	begin_story(step, hard)
+
+## A BD de antes da batalha: na Temporada 1, o cartão da ronda (ou a abertura da taça) e as falas
+## do rival; na Temporada 2, a cidade atacada antes do MAGNUS e as falas de cada amigo corrompido.
+func story_before(step: int, hard: bool) -> Array:
+	var boss: int = story_bosses(hard)[step]
+	var first: bool = step == 0 and not story_beaten(boss, hard)
+	var lines: Array = []
+	if hard:
+		lines += StoryScript.S2_INTRO if first else [StoryScript.round_card(step, boss, story_place(boss, true), "arena_s2_%d" % boss)]
+		return lines + StoryScript.hard_lines(boss, "before")
+	lines += StoryScript.OPENING if first else [StoryScript.round_card(step, boss, story_arena_name(boss))]
+	return lines + StoryScript.lines(boss, "before")
+
+## A BD de depois da batalha: a luta e o que se segue (ou as falas da derrota).
+func story_after(step: int, hard: bool, won: bool) -> Array:
+	var boss: int = story_bosses(hard)[step]
+	var card = StoryScript.round_card(step, boss, story_place(boss, true), "arena_s2_%d" % boss) if hard else StoryScript.round_card(step, boss, story_arena_name(boss))
+	card[2]["quiet"] = true
+	var lines: Array = [card]
+	if hard:
+		return lines + (StoryScript.S2_AFTER_MAGNUS if won and boss == StoryScript.MAGNUS else StoryScript.hard_lines(boss, "won" if won else "lost"))
+	lines += StoryScript.lines(boss, "won" if won else "lost")
+	if boss == StoryScript.TEACHER:
+		lines += StoryScript.lines(boss, "teach")
+	return lines
+
+## Regista o resultado de uma batalha da História e devolve os robôs que se ganharam.
+func story_award(boss: int, hard: bool, won: bool) -> Array:
+	var unlocked: Array = []
+	var prize = story_prize(boss, hard)
+	if won:
+		if not skins.story_won.has(story_key(boss, hard)):
+			skins.story_won.append(story_key(boss, hard))
+			save_skins()
+		if skins.defeat(prize):
+			unlocked.append(Skins.CATALOG[prize].name)
+	if boss == StoryScript.TEACHER and not hard:
+		# Win or lose, HÉLIO teaches BIT the RAIO DE ELITE: BIT DE ELITE is his from now on.
+		if not skins.story_won.has("p%d" % boss):
+			skins.story_won.append("p%d" % boss)
+		if skins.defeat(StoryScript.BIT_ELITE):
+			unlocked.append(Skins.CATALOG[StoryScript.BIT_ELITE].name)
+		save_skins()
+	if not unlocked.is_empty():
+		save_skins()
+		hud.sync_skins(skins)
+		hud.announce_unlock(unlocked)
+	return unlocked
+
+## Depois da batalha: a BD e, no fim dela, de volta ao mapa, no passo seguinte da linha do tempo
+## (ou no mesmo, para tentar outra vez).
+func story_outro(lines: Array, step: int, hard: bool, moved: bool) -> void:
+	var next: int = mini(step + int(moved), story_bosses(hard).size() - 1)
+	if lines.size() > 1:
+		hud.play_story_talk(lines, story_to_map.bind(next, hard, not moved))
+	else:
+		story_to_map(next, hard, not moved)
+
+func story_to_map(step: int, hard: bool, retry: bool = false) -> void:
+	var at: Dictionary = Engine.get_meta("voltara_volta", {})
+	at.merge({"hard": hard, "lens": "historia", "step": step, "retry": retry}, true)
+	Engine.set_meta("voltara_volta", at)
+	if mode == "menu":
+		open_bosses()
+	else:
+		return_to_menu()
+
+## No LAB pode saltar-se a batalha: conta como vitória e a BD corre inteira (o antes, a luta e o
+## depois).
+func skip_story(step: int, hard: bool) -> void:
+	if not skins.unlock_all:
+		return
+	var order = story_bosses(hard)
+	if step >= order.size():
+		var e: Dictionary = side_episodes()[step - order.size()]
+		hud.play_story_talk(StoryScript.episode_lines(e, "intro") + StoryScript.episode_lines(e, "won"), func():
+			award_episode(e)
+			story_to_map(step, false))
+		return
+	var lines: Array = []
+	if not hard and step == 0 and not story_trained():
+		lines += StoryScript.INTRO + StoryScript.TRAINING_WON + StoryScript.TRAINING_AFTER
+	lines += story_before(step, hard) + story_after(step, hard, true)
+	hud.play_story_talk(lines, func():
+		if not story_trained():
+			skins.story_won.append("treino")
+		story_award(order[step], hard, true)
+		story_to_map(mini(step + 1, order.size() - 1), hard))
 
 func begin_training() -> void:
 	# Chapter 3: a friendly match with BATIDA at the training arena, the written tutorial
@@ -1079,10 +1154,11 @@ func finish_training() -> void:
 	hud.level_result = "won" if won else "lost"
 	hud.level_opened = false
 	hud.level_info["has_next"] = true
-	var lines: Array = (StoryScript.TRAINING_WON if won else StoryScript.TRAINING_LOST) + StoryScript.TRAINING_AFTER + StoryScript.OPENING + StoryScript.lines(StoryScript.ORDER[0], "before") + [StoryScript.versus(StoryScript.BIT, StoryScript.ORDER[0], 0, StoryScript.ORDER.size(), story_arena_name(StoryScript.ORDER[0]))]
+	# Treino feito: a BD do treino e de volta ao mapa, na primeira batalha da taça.
+	var lines: Array = (StoryScript.TRAINING_WON if won else StoryScript.TRAINING_LOST) + StoryScript.TRAINING_AFTER
 	get_tree().create_timer(1.6).timeout.connect(func():
 		if mode == "pve" and bool(story_run.get("training", false)):
-			hud.play_story_talk(lines, func(): begin_story(0, false)))
+			hud.play_story_talk(lines, story_to_map.bind(0, false)))
 
 func begin_story(step: int, hard: bool) -> void:
 	var order = story_bosses(hard)
@@ -1140,53 +1216,20 @@ func finish_story() -> void:
 	var won = rules.winner == local_team
 	var boss: int = int(story_run.boss)
 	var hard: bool = bool(story_run.hard)
-	var prize = story_prize(boss, hard)
-	var teacher = boss == StoryScript.TEACHER and not hard
-	var unlocked: Array = []
-	hud.level_skin = ""
-	if won:
-		if not skins.story_won.has(story_key(boss, hard)):
-			skins.story_won.append(story_key(boss, hard))
-			save_skins()
-		if skins.defeat(prize):
-			unlocked.append(Skins.CATALOG[prize].name)
-	if teacher:
-		# Win or lose, HÉLIO teaches BIT the RAIO DE ELITE: BIT DE ELITE is his from now on.
-		if not skins.story_won.has("p%d" % boss):
-			skins.story_won.append("p%d" % boss)
-		if skins.defeat(StoryScript.BIT_ELITE):
-			unlocked.append(Skins.CATALOG[StoryScript.BIT_ELITE].name)
-		save_skins()
-	if not unlocked.is_empty():
-		save_skins()
-		hud.sync_skins(skins)
-		hud.level_skin = unlocked[0]
-		hud.announce_unlock(unlocked)
+	var step: int = int(story_run.step)
+	var unlocked = story_award(boss, hard, won)
+	hud.level_skin = unlocked[0] if not unlocked.is_empty() else ""
 	hud.level_result = "won" if won else "lost"
 	hud.level_opened = false
 	# The next boss only opens once this one has fallen (HÉLIO: once his match is over).
-	hud.level_info["has_next"] = (won or teacher) and int(story_run.step) + 1 < story_bosses(hard).size()
-	if hard:
-		var place = story_place(boss, true)
-		var s2: Array = [StoryScript.round_card(int(story_run.step), boss, place, "arena_s2_%d" % boss)]
-		s2[0][2]["quiet"] = true
-		if won and boss == StoryScript.MAGNUS:
-			s2 += StoryScript.S2_AFTER_MAGNUS
-		else:
-			s2 += StoryScript.hard_lines(boss, "won" if won else "lost")
-		get_tree().create_timer(1.6).timeout.connect(func():
-			if s2.size() > 1 and mode == "pve" and not story_run.is_empty():
-				hud.play_story_talk(s2))
-	if not hard:
-		var lines: Array = [StoryScript.round_card(int(story_run.step), boss, story_arena_name(boss))]
-		lines[0][2]["quiet"] = true
-		lines += StoryScript.lines(boss, "won" if won else "lost")
-		if teacher:
-			lines += StoryScript.lines(boss, "teach")
-		# Let the last goal land before the conversation opens.
-		get_tree().create_timer(1.6).timeout.connect(func():
-			if not lines.is_empty() and mode == "pve" and not story_run.is_empty():
-				hud.play_story_talk(lines))
+	var moved: bool = won or (boss == StoryScript.TEACHER and not hard)
+	hud.level_info["has_next"] = moved and step + 1 < story_bosses(hard).size()
+	var lines = story_after(step, hard, won)
+	# Let the last goal land before the conversation opens.
+	var run = story_run
+	get_tree().create_timer(1.6).timeout.connect(func():
+		if mode == "pve" and is_same(story_run, run):
+			story_outro(lines, step, hard, moved))
 
 func finish_level() -> void:
 	if not story_run.is_empty():

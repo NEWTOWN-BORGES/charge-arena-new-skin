@@ -1,9 +1,10 @@
 """Voltara no jogo (fase 2): o mapa 3D exportado para o Godot, com a luz cozida nas cores.
 
-    python3 tools/blender/voltara_mapa.py -- jogo [amostras] [instancias]
+    python3 tools/blender/voltara_mapa.py -- jogo [amostras] [instancias|cidade|mundo]
 
 Com "instancias" no fim só refaz as árvores, os carros, os candeeiros e as nuvens
-(instancias.glb e nuvens.glb), sem cozer o mapa outra vez.
+(instancias.glb e nuvens.glb), sem cozer o mapa outra vez; com "cidade" refaz o mapa, os
+sítios e o mundo à volta (sem os robôs nem os protótipos); com "mundo" só o mundo à volta.
 
 Segue o caminho dos mundos do jogo (tools/blender/bake_world.py): a luz do Cycles (sol, céu,
 oclusão) fica nas cores dos vértices e o jogo desenha tudo sem luz
@@ -30,6 +31,7 @@ import numpy as np
 import bpy
 import bmesh
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
 import bake_world as bw
@@ -103,7 +105,7 @@ def join(objs, name):
     return ob
 
 
-def decimate(ob, target):
+def decimate(ob, target, group=""):
     # Em várias passagens: o Decimate não desce abaixo de 2% de uma vez (uma casca fina do
     # Remesh tem dezenas de milhares de faces).
     n = tris(ob)
@@ -112,11 +114,79 @@ def decimate(ob, target):
             break
         mod = ob.modifiers.new("Decimate", "DECIMATE")
         mod.ratio = max(0.02, target / n)
+        if group:
+            mod.vertex_group = group
+            mod.vertex_group_factor = 0.0
         bpy.context.view_layer.objects.active = ob
         bpy.ops.object.modifier_apply(modifier=mod.name)
         clean(ob.data)
         n = tris(ob)
     return n
+
+
+def sink_ground(V, ob):
+    """O chão desce 1,2 m debaixo das estradas, ruas e passeios, e as bordas ficam por simplificar
+    (fora do grupo "solto"). As estradas vão só 16 cm acima do chão: ao simplificar o terreno,
+    os triângulos furavam-nas e pareciam estradas cortadas aos dentes. Já com a luz nas cores,
+    por isso o tom do chão não muda."""
+    me = ob.data
+    co = np.zeros(len(me.vertices) * 3, np.float32)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    ix = np.rint((co[:, 0] + L.HALF) / V.CELL).astype(int)
+    iy = np.rint((co[:, 1] + L.HALF) / V.CELL).astype(int)
+    vert = np.zeros((V.N, V.N), int)
+    vert[iy, ix] = np.arange(len(co))
+    old = co[vert, 2].astype(float)
+    z = old.copy()
+    edge = np.zeros((V.N, V.N), bool)
+    for line, zs, half in V.MB.FITAS:
+        lo, hi = line.min(0) - half - 4, line.max(0) + half + 4
+        i0, i1 = np.searchsorted(V.XS, [lo[0], hi[0]])
+        j0, j1 = np.searchsorted(V.XS, [lo[1], hi[1]])
+        if i1 <= i0 or j1 <= j0:
+            continue
+        d, k, t = V.poly_dist(V.GX[j0:j1, i0:i1], V.GY[j0:j1, i0:i1], line)
+        zt = zs[k] * (1 - t) + zs[np.minimum(k + 1, len(zs) - 1)] * t
+        # Fora das pontes (o chão muito abaixo). A borda fica rente e o chão só sobe depois dela.
+        near = old[j0:j1, i0:i1] > zt - 2.5
+        mid = near & (d < half - 0.3)
+        rim = near & ~mid & (d < half + 2.6)
+        sub = z[j0:j1, i0:i1]
+        sub[mid] = np.minimum(sub[mid], zt[mid] - 1.2)
+        top = zt - 0.12 + 0.3 * np.maximum(d - half - 0.6, 0.0)
+        sub[rim] = np.minimum(sub[rim], top[rim])
+        edge[j0:j1, i0:i1] |= rim
+    # A borda do mapa não desce: o mundo de fora encosta-se a ela.
+    border = np.zeros((V.N, V.N), bool)
+    border[[0, -1], :] = border[:, [0, -1]] = True
+    z[border] = old[border]
+    co[vert, 2] = z
+    me.vertices.foreach_set("co", co.reshape(-1))
+    me.update()
+    group = ob.vertex_groups.new(name="solto")
+    group.add([int(v) for v in vert[~edge]], 1.0, "REPLACE")
+    V.log("chão afundado sob", len(V.MB.FITAS), "fitas; bordas guardadas:", int(edge.sum()), "vértices")
+
+
+def ground_over(V, ob):
+    """Quantos pontos das estradas ficam debaixo do chão (de quantos), e o pior, em metros."""
+    me = ob.data
+    tree = BVHTree.FromPolygons([v.co[:] for v in me.vertices], [p.vertices[:] for p in me.polygons])
+    bad, total, worst = 0, 0, 0.0
+    for line, zs, half in V.MB.FITAS:
+        _, nrm = V.polyline_frames(line)
+        for i in range(len(line)):
+            for side in (-(half - 0.25), 0.0, half - 0.25):
+                x, y = line[i] + nrm[i] * side
+                if max(abs(x), abs(y)) > L.HALF - 4:
+                    continue
+                hit = tree.ray_cast((x, y, zs[i] + 2.5), (0, 0, -1), 2.5)[0]
+                total += 1
+                if hit is not None and hit.z > zs[i] + 0.01:
+                    bad += 1
+                    worst = max(worst, hit.z - zs[i])
+    return bad, total, worst
 
 
 def clean(me):
@@ -152,6 +222,22 @@ def to_point(objs):
         me.color_attributes.remove(me.color_attributes["bake"])
         me.color_attributes.active_color_name = "luz"
         me.color_attributes.render_color_index = me.color_attributes.active_color_index
+
+
+def lighten(objs):
+    """As arenas com "clarear" no layout (o chão do jogo quase preto era uma mancha no mapa): a
+    cor cozida, já em sRGB, elevada a esse número. O alfa (o tipo de superfície) não muda."""
+    power = {"arena_" + a["id"]: a["clarear"] for a in L.ARENAS if a.get("clarear")}
+    for ob in objs:
+        p = power.get(ob.name.replace("_noite", ""))
+        attr = ob.data.color_attributes.get("luz")
+        if p is None or attr is None:
+            continue
+        vals = np.zeros(len(attr.data) * 4, np.float32)
+        attr.data.foreach_get("color", vals)
+        vals = vals.reshape(-1, 4)
+        vals[:, :3] = np.clip(vals[:, :3], 0.0, 1.0) ** p
+        attr.data.foreach_set("color", vals.reshape(-1))
 
 
 # --------------------------------------------------------------------------------------
@@ -375,6 +461,10 @@ def import_arena(V, T, a, piece, suffix, coll):
 def build_map(V, samples):
     T = V.build_scene({"estradas", "bairros", "marcos"})
     V.nature(T)
+    assert V.tidy_scatter(T, T.ex) == 0, "há peças sobrepostas no mapa"
+    # (Um ponto ou outro no portão das ruínas do Posto Eclipse, onde a estrada entra.)
+    over = V.covered(T)
+    assert sum(len(v) for v in over.values()) <= 4, "há edifícios em cima de estradas: %s" % over
     coll = bpy.data.collections.new("arenas")
     bpy.context.scene.collection.children.link(coll)
     day, night = [], []
@@ -417,14 +507,26 @@ def build_map(V, samples):
     V.LUZ_TERRENO = flatten_floors(bakeable).get("terreno")
     finish_colors(bakeable)
     terrain = bpy.data.objects["terreno"]
-    V.log("terreno", tris(terrain), "->", decimate(terrain, int(tris(terrain) * TERRAIN_RATIO)))
+    sink_ground(V, terrain)
+    V.log("terreno", tris(terrain), "->", decimate(terrain, int(tris(terrain) * TERRAIN_RATIO), "solto"))
+    terrain.vertex_groups.clear()
+    bad, total, worst = ground_over(V, terrain)
+    V.log("chão por cima das estradas:", bad, "de", total, "pontos, pior %.2f m" % worst)
+    assert bad <= total * 0.002, "o chão fura as estradas"
+    # Todas as peças com a camada de UV antes de juntar: o terreno não a tem e, ao juntar, a
+    # cidade ficava sem ela (e o jogo sem janelas nas casas).
+    for ob in static:
+        if ob.data.uv_layers.get("UVMap") is None:
+            ob.data.uv_layers.new(name="UVMap")
+        ob.data.uv_layers.active = ob.data.uv_layers["UVMap"]
     city = join(static, "cidade_toda")
     to_point([city] + day + night)
+    lighten(day + night)
     chunks = split_chunks(city)
     for o in water:
         apply_world(o)
-        for attr in list(o.data.color_attributes):
-            o.data.color_attributes.remove(attr)
+        for name in [a.name for a in o.data.color_attributes]:
+            o.data.color_attributes.remove(o.data.color_attributes[name])
     OUT.mkdir(parents=True, exist_ok=True)
     export(chunks + day + night + water, OUT / "mapa.glb")
     total = sum(tris(o) for o in chunks + day + night + water)
@@ -469,8 +571,10 @@ def export(objs, path):
     # luz (e as janelas vêem a parede pela derivada).
     for ob in objs:
         me = ob.data
-        for attr in [a for a in me.color_attributes if a.name != "luz"]:
-            me.color_attributes.remove(attr)
+        # Pelo nome, uma a uma: ao apagar uma camada as referências das outras deslizam, e a
+        # última apagava a das UV (a cidade ficava sem janelas).
+        for name in [a.name for a in me.color_attributes if a.name != "luz"]:
+            me.color_attributes.remove(me.color_attributes[name])
         if me.color_attributes.get("luz") is not None:
             me.color_attributes.active_color_name = "luz"
             me.color_attributes.render_color_index = me.color_attributes.active_color_index
@@ -750,6 +854,10 @@ def run(V, samples=32, only=None):
     T = build_map(V, samples)
     scatter = {k: list(v) for k, v in V.SCATTER.items()}
     write_json(V, T, scatter)
+    if only == "cidade":
+        # A cidade e o mundo à volta, sem refazer os robôs nem os protótipos das árvores.
+        voltara_mundo.build(V, getattr(V, "LUZ_TERRENO", None), V.log)
+        return
     build_robots(V, samples)
     build_instances(V, samples)
     voltara_mundo.build(V, getattr(V, "LUZ_TERRENO", None), V.log)

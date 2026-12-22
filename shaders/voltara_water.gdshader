@@ -3,8 +3,8 @@ shader_type spatial;
 // fundo do mar), com reflexos que se mexem devagar. À noite fica escura e azulada.
 render_mode unshaded, blend_mix, depth_draw_never, cull_back;
 uniform float night = 0.0;
-uniform vec3 shallow : source_color = vec3(0.36, 0.78, 0.80);
-uniform vec3 deep : source_color = vec3(0.07, 0.33, 0.47);
+uniform vec3 shallow : source_color = vec3(0.22, 0.76, 0.84);
+uniform vec3 deep : source_color = vec3(0.03, 0.34, 0.58);
 uniform float clarity = 0.5;
 // As paredes do corte da maquete (o lado do bloco de água): 0 com o mundo à volta da ilha,
 // onde o mar continua para lá do mapa.

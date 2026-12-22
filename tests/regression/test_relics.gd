@@ -42,6 +42,7 @@ func run():
 	game.open_bosses()
 	var city = game.hud.city_map
 	check(city.active.has("eclipse") and not city.active.has("gancho"), "Voltara districts")
+	game.hud.set_hub_lens("historia")
 	city.choose(city.point(city.BRANCHES.eclipse))
 	check(is_instance_valid(city.menu), "district list")
 	city.close_list()

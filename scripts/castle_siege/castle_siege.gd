@@ -869,6 +869,12 @@ func _setup_environment() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("aab4cc")
 	env.ambient_light_energy = 0.75
+	# A cor de todos os mapas: um pouco mais viva e com mais contraste (um mapa pode pedir a sua,
+	# e a versão sombria traz a dela).
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.15
+	env.adjustment_contrast = 1.06
+	env.adjustment_brightness = 1.04
 	if map != null and bool(map.get_script_constant_map().get("SKY", false)):
 		map.environment(env, sky_mat)
 	# O brilho do que brilha (os néons, os cristais, os motores, as pontes de luz, as janelas),
@@ -943,8 +949,8 @@ func _twin_mood(env: Environment, sky: ProceduralSkyMaterial, t: Dictionary) -> 
 	env.ambient_light_color = t.ambient
 	env.ambient_light_energy = float(t.ambient_energy)
 	env.adjustment_enabled = true
-	env.adjustment_saturation = float(t.saturation)
-	env.adjustment_contrast = float(t.contrast)
+	env.adjustment_saturation = float(t.saturation) * 1.15
+	env.adjustment_contrast = float(t.contrast) * 1.05
 	key_light.light_color = t.key
 	key_light.light_energy = float(t.key_energy)
 	key_light.rotation_degrees = t.key_angle

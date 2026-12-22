@@ -19,8 +19,8 @@ static var lean := false
 # The Blender grade: the colours of the design renders (AgX with "Medium High Contrast"), no extra
 # saturation; a touch of contrast stands in for the "Medium High Contrast" look Godot's AgX lacks.
 const EXPOSURE = 1.12
-const VIVID_SATURATION = 1.0
-const VIVID_CONTRAST = 1.08
+const VIVID_SATURATION = 1.2
+const VIVID_CONTRAST = 1.14
 static var blender_lut: ImageTexture3D
 
 static func blender_colors() -> ImageTexture3D:

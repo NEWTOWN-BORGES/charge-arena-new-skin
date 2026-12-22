@@ -171,3 +171,6 @@ static func environment(env: Environment, sky: ProceduralSkyMaterial) -> void:
 	sky.ground_bottom_color = Color("3a4a32")
 	env.ambient_light_color = Color("b4c4c8")
 	env.ambient_light_energy = 0.8
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.12
+	env.adjustment_contrast = 1.08

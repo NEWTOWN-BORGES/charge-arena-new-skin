@@ -40,14 +40,16 @@ func run():
 		check(map.rival_at.has(i), "o episódio %d tem sítio" % i)
 	for band in map.pins:
 		check(map.BRANCHES.has(band), "o bando %s tem sítio" % band)
-	# Tocar num bando abre a lista; tocar num passo abre os capítulos (sem combates no LAB).
+	# Tocar num bando abre a lista; tocar num passo abre o cartão da batalha.
+	map.set_lens("historia")
 	for band in map.active:
 		map.choose(map.point(map.BRANCHES[band]))
 		check(is_instance_valid(map.menu), "lista do bando " + band)
 		map.close_list()
 		break
 	map.choose(map.point(map.head(map.ROAD[0])))
-	check(is_instance_valid(map.menu) or hud.story_talk_running(), "tocar no primeiro passo")
+	check(map.spot_open.get("step", -1) == 0 and map.spot_card.visible, "tocar no primeiro passo abre o cartão dele")
+	map.close_spot()
 	map.close_list()
 	if hud.story_talk_running():
 		hud.story_talk.close(true)

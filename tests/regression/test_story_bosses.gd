@@ -71,8 +71,14 @@ func run() -> void:
 	game.finish_level()
 	await create_timer(1.8).timeout
 	var after: Array = game.hud.story_talk.lines
-	check(game.hud.story_talk_running() and String(after[0][1]) == String(Story.TRAINING_LOST[0][1]) and after.any(func(l): return int(l[0]) == Story.LOCUTOR), "Win or lose, BATIDA signs him up and VOLTZ opens the Taça")
+	check(game.hud.story_talk_running() and String(after[0][1]) == String(Story.TRAINING_LOST[0][1]), "Win or lose, BATIDA signs him up")
 	check(game.skins.story_won.has("treino"), "The training is remembered")
+	game.hud.story_talk.close(true)
+	await create_timer(0.3).timeout
+	var map = game.hud.city_map
+	check(game.hud.bosses_overlay.visible and map.lens == "historia" and int(map.spot_open.step) == 0, "Then back to the map, on the first round's card")
+	map.play(0)
+	check(game.hud.story_talk.lines.any(func(l): return int(l[0]) == Story.LOCUTOR), "VOLTZ opens the Taça")
 	game.hud.story_talk.close(true)
 	await create_timer(0.3).timeout
 	check(not game.story_run.is_empty() and int(game.story_run.boss) == order[0] and not bool(game.story_run.get("training", false)), "Then comes the first round, against ROSCA")
@@ -86,6 +92,18 @@ func run() -> void:
 	check(game.hud.story_talk_running() and int(talk_after[0][0]) == Story.SCENE and String(talk_after[0][2].bg) == "arena_%d" % order[0] and String(talk_after[1][1]) == String(Story.lines(order[0], "won")[0][1]), "After the match the rival has its word, in its own arena")
 	game.hud.story_talk.close(true)
 	check(game.skins.is_unlocked(order[0]), "Beating the boss in NORMAL unlocks its skin")
+	await create_timer(0.3).timeout
+	check(game.hud.bosses_overlay.visible and game.mode == "menu" and int(map.spot_open.step) == 1, "After a win the map moves on to the next round")
+	# A defeat: the same rival again, on the map.
+	map.play(1)
+	game.hud.story_talk.close(true)
+	await create_timer(0.3).timeout
+	game.rules.winner = 1
+	game.finish_level()
+	await create_timer(1.8).timeout
+	game.hud.story_talk.close(true)
+	await create_timer(0.3).timeout
+	check(int(map.spot_open.step) == 1 and bool(map.spot_open.retry) and not game.story_beaten(order[1], false), "After a defeat the same rival waits on the map")
 	check(game.story_entries(false)[1].open, "The next boss opens")
 	check(not game.skins.is_unlocked(Skins.hard_of_boss(order[0])), "The hard skin is not won in NORMAL")
 	# HÉLIO: he wins with his ultimate charged, then teaches BIT the RAIO DE ELITE anyway.

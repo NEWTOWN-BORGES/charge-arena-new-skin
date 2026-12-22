@@ -13,6 +13,9 @@ func grab(path: String) -> void:
 	await RenderingServer.frame_post_draw
 	var error = root.get_texture().get_image().save_png(path)
 	assert(error == OK, "Could not save " + path)
+	# Cada ponto do caminho da História já foi uma chamada de desenho: 5000 por imagem.
+	if Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME) > 900:
+		push_error("Chamadas de desenho a mais em " + path)
 	print("CAPTURE ", path, " draw=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 		" prims=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 
@@ -42,6 +45,18 @@ func run() -> void:
 	map.focus = Vector2(0, 0)
 	map.sync()
 	await grab(prefix + "-geral.png")
+	# A HISTÓRIA: a linha do tempo de longe e de perto, e o cartão de uma batalha.
+	game.hud.set_hub_lens("historia")
+	await grab(prefix + "-historia.png")
+	map.zoom = 0.3
+	map.focus = Vector2(0, -60)
+	map.sync()
+	await grab(prefix + "-historia-perto.png")
+	map.pick(map.current)
+	await create_timer(0.8).timeout
+	await grab(prefix + "-batalha.png")
+	map.close_spot()
+	game.hud.set_hub_lens("modos")
 	# O cartão de um sítio de jogo (o Ferro-Velho: o MATA-MATA).
 	for spot in map.spots:
 		if spot.modo == "matamata":

@@ -95,6 +95,44 @@ func run() -> void:
 		for node in ring.find_children("*", "MeshInstance3D", true, false):
 			tallest = maxf(tallest, node.mesh.get_aabb().end.y)
 		check(tallest > 100.0 and tallest <= Array(map.heights).max() + 15.0, "Os picos de fora têm a altura dos do mapa (%.0f m)" % tallest)
+	# MODOS e HISTÓRIA à parte, com as setas nas bordas.
+	check(hud.hub_view_keys.size() == 2 and hud.hub_arrows.size() == 2, "O mapa tem MODOS, HISTÓRIA e as duas setas")
+	hud.set_hub_lens("modos")
+	check(not map.pin_root.visible, "Em MODOS não se veem os rivais da História")
+	var seen := {}
+	for k in map.spots.size():
+		hud.hub_arrows[1].pressed.emit()
+		seen[map.spot_open.nome] = true
+	check(seen.size() == map.spots.size(), "A seta da direita passa por todos os sítios de jogo")
+	var last: String = map.spot_open.nome
+	hud.hub_arrows[1].pressed.emit()
+	hud.hub_arrows[0].pressed.emit()
+	check(map.spot_open.nome == last, "A seta da esquerda volta atrás")
+	hud.set_hub_lens("historia")
+	check(map.pin_root.visible and map.stops().size() >= 1, "Em HISTÓRIA estão as batalhas abertas")
+	hud.hub_arrows[1].pressed.emit()
+	check(map.spot_open.modo == "story_step" and int(map.spot_open.step) == map.current, "A primeira seta da História abre a batalha em que se vai")
+	for lab in [false, true]:
+		hud.story_can_skip = lab
+		map.pick(map.current)
+		check(map.spot_skip.visible == lab, "SALTAR BATALHA só no LAB")
+	# As placas nunca se tapam, em nenhuma das vistas nem zooms.
+	for lens in ["modos", "historia"]:
+		hud.set_hub_lens(lens)
+		for z in [0.0, 0.22, 0.5, 0.7]:
+			map.zoom = z
+			map.focus = Vector2(60, -100)
+			map.sync()
+			await process_frame
+			await process_frame
+			var clash := 0
+			for a in map.taken.size():
+				for b in range(a + 1, map.taken.size()):
+					# Só as placas (24 de altura): as insígnias já se afastam entre si.
+					if map.taken[a].size.y == 24.0 and map.taken[b].size.y == 24.0 and map.taken[a].intersects(map.taken[b]):
+						clash += 1
+			check(clash == 0, "%s, zoom %.2f: nenhuma placa tapa outra (%d)" % [lens, z, clash])
+	hud.set_hub_lens("modos")
 	# Um sítio para cada modo.
 	var modes := {}
 	for spot in map.spots:

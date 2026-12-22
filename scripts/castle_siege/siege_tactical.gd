@@ -16,7 +16,7 @@ const TWIN := {"name": "POSTO TÁTICO", "sub": "blockout",
 	"sky_top": Color("303943"), "sky_horizon": Color("73818b"), "ground_bottom": Color("333a42"),
 	"fog": Color("67727a"), "fog_density": 0.002, "key": Color("e1e6e9"), "key_energy": 0.8,
 	"key_angle": Vector3(-62, 30, 0), "ambient": Color("86939b"), "ambient_energy": 0.8,
-	"saturation": 0.75, "contrast": 1.05}
+	"saturation": 0.92, "contrast": 1.05}
 
 # Coberturas reservadas para o sistema de demolição. Nunca selam a única saída.
 const COVER_POSITIONS := [

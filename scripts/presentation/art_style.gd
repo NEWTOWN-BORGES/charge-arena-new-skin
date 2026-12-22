@@ -128,8 +128,8 @@ static func environment(env: Environment) -> void:
 	if grade.has("ambient"):
 		env.ambient_light_energy = grade.ambient
 		env.ambient_light_color = grade.ambient_color
-	env.adjustment_contrast = grade.contrast
-	env.adjustment_saturation = grade.saturation
+	env.adjustment_contrast = grade.contrast * 1.04
+	env.adjustment_saturation = grade.saturation * 1.12
 	if grade.get("glow", false):
 		env.glow_enabled = true
 		env.glow_intensity = grade.glow_intensity

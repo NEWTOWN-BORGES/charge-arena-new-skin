@@ -33,20 +33,21 @@ func gather_bands() -> void:
 
 func play(index: int):
 	close_list()
-	if hud.story_lab:
-		# The map stays underneath the talk, preserving season, position and zoom.
-		# No match callback or progression writes, even on Skip or Android Back.
-		if index < Story.ORDER.size():
-			list_chapters(index)
-		else:
-			var episode = hud.bosses_entries.episodes[index - Story.ORDER.size()]
-			hud.play_story_talk(Story.episode_lines(episode, "intro") + Story.episode_lines(episode, "won"))
-		return
 	# No fim da partida o jogo volta ao mapa, ao sítio de onde se partiu.
 	if hud.has_method("remember_world"):
 		hud.remember_world()
 	hud.close_bosses()
 	hud.story_boss_chosen.emit(index,hard)
+
+## Escolhe um passo ou uma missão: no 3D abre o seu cartão, no 2D joga logo.
+func pick(index: int) -> void:
+	play(index)
+
+## Salta a batalha (só no LAB): a BD corre por cima do mapa e a história segue.
+func skip(index: int) -> void:
+	close_list()
+	hud.remember_world()
+	hud.story_skip_chosen.emit(index, hard)
 
 func close_list():
 	if is_instance_valid(menu):
@@ -123,5 +124,5 @@ func list_band(band: String):
 		button.add_theme_constant_override("icon_max_width",42)
 		button.add_theme_font_size_override("font_size",18)
 		button.disabled = not entry.open
-		button.pressed.connect(play.bind(index))
+		button.pressed.connect(pick.bind(index))
 		stack.add_child(button)
