@@ -417,6 +417,144 @@
           "telefone": true
         }
       ]
+    },
+    {
+      "id": "T1-C02-P04-Q01",
+      "capitulo": "UMA CHAMADA",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "grande plano",
+      "acao": "BIT arregala os olhos.",
+      "emocao": "surpresa",
+      "desenho": "res://art/story/comic/T1-C02/T1-C02-P04-Q01.webp",
+      "altura": 730,
+      "imagem": [
+        -70,
+        160,
+        1165,
+        570
+      ],
+      "recorte": [
+        0,
+        160,
+        1024,
+        570
+      ],
+      "baloes": [
+        {
+          "quem": "BIT",
+          "texto": "A Taça? BATIDA, eu sou um robô de série.",
+          "original": "A Taça? Eu sou um robô de série, BATIDA. Não tenho blindagem nem ultimate. Tenho um canhão de fábrica e um portátil.",
+          "chave": "BD_T1_C02_76A",
+          "posicao": [
+            38,
+            20,
+            948,
+            120
+          ],
+          "cauda": [
+            340,
+            208
+          ],
+          "tipo": "fala",
+          "telefone": false
+        }
+      ]
+    },
+    {
+      "id": "T1-C02-P04-Q02",
+      "capitulo": "UMA CHAMADA",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "pormenor",
+      "acao": "Abre a mão entre o portátil e o telefone.",
+      "emocao": "insegurança",
+      "desenho": "res://art/story/comic/T1-C02/T1-C02-P04-Q02.webp",
+      "altura": 670,
+      "imagem": [
+        -51,
+        118,
+        1126,
+        552
+      ],
+      "recorte": [
+        0,
+        118,
+        1024,
+        552
+      ],
+      "baloes": [
+        {
+          "quem": "BIT",
+          "texto": "Sem blindagem. Sem ultimate.",
+          "original": "A Taça? Eu sou um robô de série, BATIDA. Não tenho blindagem nem ultimate. Tenho um canhão de fábrica e um portátil.",
+          "chave": "BD_T1_C02_76B",
+          "posicao": [
+            126,
+            20,
+            772,
+            78
+          ],
+          "cauda": [
+            320,
+            166
+          ],
+          "tipo": "fala",
+          "telefone": false
+        }
+      ]
+    },
+    {
+      "id": "T1-C02-P04-Q03",
+      "capitulo": "UMA CHAMADA",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "médio",
+      "acao": "Baixa os olhos e enumera o que tem.",
+      "emocao": "desânimo",
+      "desenho": "res://art/story/comic/T1-C02/T1-C02-P04-Q03.webp",
+      "altura": 730,
+      "imagem": [
+        -68,
+        160,
+        1160,
+        570
+      ],
+      "recorte": [
+        0,
+        160,
+        1024,
+        570
+      ],
+      "baloes": [
+        {
+          "quem": "BIT",
+          "texto": "Só tenho um canhão de fábrica e um portátil.",
+          "original": "A Taça? Eu sou um robô de série, BATIDA. Não tenho blindagem nem ultimate. Tenho um canhão de fábrica e um portátil.",
+          "chave": "BD_T1_C02_76C",
+          "posicao": [
+            38,
+            20,
+            948,
+            120
+          ],
+          "cauda": [
+            310,
+            208
+          ],
+          "tipo": "fala",
+          "telefone": false
+        }
+      ]
     }
   ],
   "saida": null
