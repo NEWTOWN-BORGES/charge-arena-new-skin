@@ -703,9 +703,9 @@ func _weapon(p: Pose, dt: float, aim_pitch: float, sprint: float) -> void:
 	var shoot: float = maxf(_fight, sight)
 	var two: float = float(style.get("brace", 0.0))      # 1 = dispara a duas mãos
 	# O braço da arma: em descanso, ao lado do peito; a disparar, esticado em frente à altura do ombro; a mirar, à dos olhos.
-	# Cada tiro empurra-o para trás.
+	# Cada tiro empurra-o um pouco para trás, sem o deixar cair: quem recua a sério é o cano (carry_gun).
 	var ready_arm := Vector3(0.10, 0.16, 0.14).lerp(Vector3(1.38, 0.02, 0.03 - 0.60 * two), _fight).lerp(Vector3(1.46, 0.0, -0.60 * two), sight)
-	p.arm_r = p.arm_r.lerp(ready_arm + Vector3(p.arm_r.x * 0.16 * (1.0 - shoot) - kick * 3.4, 0, 0), armed)
+	p.arm_r = p.arm_r.lerp(ready_arm + Vector3(p.arm_r.x * 0.16 * (1.0 - shoot) - minf(kick, 0.10) * 2.2, 0, 0), armed)
 	p.bend_r = lerpf(p.bend_r, lerpf(1.30, 0.20, shoot), armed)
 	# A outra mão vai amparar a arma por baixo (_brace); quem a traz ocupada, ou é largo demais, leva-a à frente do peito.
 	_hold = armed * shoot * two * (1.0 - _slide) * (1.0 - _air * 0.5) * (1.0 - _roll)

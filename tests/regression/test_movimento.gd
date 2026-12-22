@@ -240,15 +240,15 @@ func pointing() -> void:
 		var apart := 0.0
 		for i in 120:
 			var since: int = i % 24
-			mover.kick = maxf(0.0, 0.10 - since * 0.02)
+			mover.kick = maxf(0.0, 0.19 - since * 0.02)      # o recuo do jogo original
 			mover.update(DT, Vector3(3.2, 0, 0), true, 0.0, false, 0.0)
-			if i > 40 and since > 12:
+			if i > 40:                                        # também no instante do tiro
 				far = minf(far, shoulder.global_position.z - fore.global_position.z)
 				low = minf(low, fore.global_position.y - shoulder.global_position.y)
 				var barrel: Vector3 = fore.global_transform.basis * mover._barrel
 				var along: float = clampf((free.global_position - fore.global_position).dot(barrel), 0.0, 0.5)
 				apart = maxf(apart, free.global_position.distance_to(fore.global_position + barrel * along))
-		check(far > 0.80 * arm and low > -0.50 * arm, "%s: a disparar, estica o braço em frente à altura do ombro (cotovelo %.2f m à frente e %.2f abaixo, num braço de %.2f)" % [who, far, -low, arm])
+		check(far > 0.74 * arm and low > -0.60 * arm, "%s: a disparar, estica o braço em frente à altura do ombro (cotovelo %.2f m à frente e %.2f abaixo, num braço de %.2f)" % [who, far, -low, arm])
 		if float(mover.style.get("brace", 0.0)) > 0.0:
 			check(apart < 0.16, "%s: e a outra mão ampara a arma (%.2f m)" % [who, apart])
 			braced.append(skin)
