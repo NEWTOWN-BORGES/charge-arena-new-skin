@@ -177,7 +177,7 @@ const LINES = {
 			[BIT, "Talvez eu seja só um estudante a brincar aos pilotos. Um robô de série no sítio errado."],
 			[BIT, "Vou ligar à BATIDA. Ela sabe sempre o que dizer."],
 			[NARRADOR, "« O número para que ligou não está disponível. »"],
-			[NARRADOR, "Na rádio, o boletim da noite: « Ronda quatro: o estudante BIT contra a enfermeira do circuito… a BATIDA! »"],
+			[NARRADOR, "Na rádio, o boletim da noite: « Ronda quatro: o estudante BIT contra a médica do circuito… a BATIDA! »"],
 			[BIT, "A BATIDA? Ela inscreveu-se… e não me disse nada.", {"mood": "hit", "fx": "shake"}],
 		],
 		"lost": [

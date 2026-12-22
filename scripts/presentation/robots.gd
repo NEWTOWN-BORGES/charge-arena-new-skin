@@ -43,7 +43,7 @@ const STATION_SKIN = 100
 const BRICKS = ["brick_bit_mech", "brick_salvo_mech", "brick_orbita_mech", "brick_broto", "brick_bigorna_mech",
 	"brick_eclipse_mech", "brick_rosca_mech", "brick_faisca_mech", "batida13_brick", "brick_gancho_mech",
 	"brick_helio_mech", "brick_magnus_mech"]
-const EYES = ["capsule", "dots", "bars", "square", "slant", "monocle", "visor", "equalizer", "single", "rings", "stars", "arcs", "slits", "sweet", "grandpa", "cabin", "veteran"]
+const EYES = ["capsule", "dots", "bars", "square", "slant", "monocle", "visor", "equalizer", "single", "rings", "stars", "arcs", "slits", "sweet", "grandpa", "cabin", "veteran", "doctor"]
 # Tops and crests are modelled for a head whose top is at HEAD_TOP and centre at HEAD_CENTER;
 # the roster's "heads" table says where each real head sits, and the parts follow it.
 const HEAD_TOP = 1.8
@@ -249,14 +249,14 @@ static func _read_kit(library: PackedScene) -> void:
 			_parts["leg_wheel"] = items
 	scene.free()
 
-## Os robôs redesenhados: o BIT, o SALVO, o BROTO, o BIGORNA e o ROSCA novos (tools/blender/<robô>_novo_jogo.py), entradas
+## Os robôs redesenhados: o BIT, o SALVO, o BROTO, o BIGORNA, o ROSCA e a BATIDA (tools/blender/<robô>_novo_jogo.py), entradas
 ## "alt" do roster. Só se vestem nas versões exportadas
 ## com a sua marca; as ferramentas de render e os testes podem pedi-los com force_new_bit ou com as
 ## marcas em force_new. As versões difíceis (o BIT DE ELITE e as outras) e o resto não mudam.
-const NEW_ROBOTS := {0: "bit_novo", 1: "salvo_novo", 3: "broto_novo", 4: "bigorna_novo", 6: "rosca_novo"}
+const NEW_ROBOTS := {0: "bit_novo", 1: "salvo_novo", 3: "broto_novo", 4: "bigorna_novo", 6: "rosca_novo", 8: "batida_novo"}
 const NEW_KITS := {"bit_novo": "res://art/robots/bitnovo.glb", "broto_novo": "res://art/robots/brotonovo.glb",
 	"rosca_novo": "res://art/robots/roscanovo.glb", "bigorna_novo": "res://art/robots/bigornanovo.glb",
-	"salvo_novo": "res://art/robots/salvonovo.glb"}
+	"salvo_novo": "res://art/robots/salvonovo.glb", "batida_novo": "res://art/robots/batidanovo.glb"}
 static var force_new_bit := false
 static var force_new: Array = []
 static var _new_read: Dictionary = {}

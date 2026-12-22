@@ -1330,11 +1330,14 @@ func build_player(color: Color, team: int, skin: int = 0, parent: Node3D = null,
 	var surge = Node3D.new()
 	surge.name = "Surge"
 	root.add_child(surge)
-	torus(surge, Vector3(0, 0.06, 0), 0.72, 0.03, Color(GOLD, 0.9))
-	torus(surge, Vector3(0, 0.5, 0), 0.46, 0.022, Color(GOLD, 0.6))
-	for i in range(6):
-		var spark_angle = i * TAU / 6.0
-		sphere(surge, Vector3(cos(spark_angle) * 0.66, 0.2 + 0.08 * (i % 3), sin(spark_angle) * 0.66), Vector3.ONE * (0.1 + 0.04 * (i % 2)), GOLD, true)
+	if Robots.use_new("batida_novo"):
+		heart_aura(surge)
+	else:
+		torus(surge, Vector3(0, 0.06, 0), 0.72, 0.03, Color(GOLD, 0.9))
+		torus(surge, Vector3(0, 0.5, 0), 0.46, 0.022, Color(GOLD, 0.6))
+		for i in range(6):
+			var spark_angle = i * TAU / 6.0
+			sphere(surge, Vector3(cos(spark_angle) * 0.66, 0.2 + 0.08 * (i % 3), sin(spark_angle) * 0.66), Vector3.ONE * (0.1 + 0.04 * (i % 2)), GOLD, true)
 	surge.hide()
 	var stun = Node3D.new()
 	stun.name = "Stun"
@@ -3483,7 +3486,89 @@ func bloom_flash(positions: Array, heal: int) -> void:
 		if index % 2 == 0:
 			gain_mark(at, heal, color)
 
+## The new BATIDA's overload, a dose of adrenaline: her heartbeat runs round the pilot as a ribbon of light,
+## over a mint ring, with three crosses turning along.
+const HEART := Color("ff4d6d")
+const HEART_MINT := Color("4ff2c8")
+
+func heart_aura(parent: Node3D) -> void:
+	mesh(parent, heart_ribbon(0.7, 0.42, 3, 0.02), Vector3(0, 0.82, 0), Color(HEART, 0.95), true)
+	torus(parent, Vector3(0, 0.06, 0), 0.74, 0.03, Color(HEART_MINT, 0.9))
+	for i in 3:
+		var a := (i + 0.5) * TAU / 3.0
+		heart_cross(parent, Vector3(cos(a) * 0.7, 1.34, sin(a) * 0.7), 0.09, HEART_MINT).rotation.y = -a + PI * 0.5
+
+func heart_cross(parent: Node3D, at: Vector3, size: float, color: Color) -> Node3D:
+	var cross := Node3D.new()
+	parent.add_child(cross)
+	cross.position = at
+	box(cross, Vector3.ZERO, Vector3(size * 2.0, size * 0.7, size * 0.4), color, true, 0.0)
+	box(cross, Vector3.ZERO, Vector3(size * 0.7, size * 2.0, size * 0.4), color, true, 0.0)
+	return cross
+
+## One heartbeat, from 0 to 1 along `x` (the P wave, the spike and the T wave), as on her screen.
+static func heart_beat(x: float) -> float:
+	var out := 0.0
+	for wave in [[0.22, 0.045, 0.16], [0.36, 0.018, -0.22], [0.42, 0.022, 1.0], [0.48, 0.02, -0.42], [0.68, 0.06, 0.26]]:
+		out += float(wave[2]) * exp(-pow((x - float(wave[0])) / float(wave[1]), 2.0))
+	return out
+
+## A ring of light that beats: `beats` heartbeats round a circle, `tall` high, a square wire `thick` wide.
+func heart_ribbon(radius: float, tall: float, beats: int, thick: float) -> Mesh:
+	var key := "heart%s,%s,%d,%s" % [radius, tall, beats, thick]
+	if not shapes.has(key):
+		var count := beats * 56
+		var rings: Array = []
+		for i in count:
+			var a := TAU * i / count
+			var out := Vector3(cos(a), 0, sin(a))
+			var along := Vector3(-sin(a), 0, cos(a))
+			var here := heart_beat(fposmod(float(i) * beats / count, 1.0))
+			var next := heart_beat(fposmod((float(i) + 0.25) * beats / count, 1.0))
+			var before := heart_beat(fposmod((float(i) - 0.25) * beats / count, 1.0))
+			var way := (along * (TAU * radius * 0.5 / count) + Vector3.UP * tall * (next - before)).normalized()
+			var up := out.cross(way).normalized() * thick
+			var c := out * radius + Vector3.UP * tall * here
+			rings.append([c + up + out * thick, c + up - out * thick, c - up - out * thick, c - up + out * thick])
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in count:
+			var a: Array = rings[i]
+			var b: Array = rings[(i + 1) % count]
+			for k in 4:
+				triangle(st, a[k], b[(k + 1) % 4], b[k])
+				triangle(st, a[k], a[(k + 1) % 4], b[(k + 1) % 4])
+		shapes[key] = st.commit()
+	return shapes[key]
+
+## The new BATIDA's overload going off: two beats close together (the rings), her heartbeat opening round the
+## pilot and crosses rising out of it.
+func heart_flash(at: Vector2) -> void:
+	var here := Vector3(at.x, 0, at.y)
+	for step in 2:
+		if effects.size() >= effect_limit:
+			break
+		var life := 0.46 + step * 0.3
+		var ring = torus(self, here + Vector3(0, 0.3 + step * 0.12, 0), 0.5, 0.07, Color(HEART if step == 0 else HEART_MINT, 0.95), true)
+		ring.scale = Vector3.ONE * 0.25
+		effects.append({"node": ring, "v": Vector3(0, 0.4, 0), "ttl": life, "life": life, "gravity": false, "base": Vector3.ONE * (3.0 + step), "grow": true, "tint": HEART if step == 0 else HEART_MINT})
+	if effects.size() < effect_limit:
+		var trace = mesh(self, heart_ribbon(0.7, 0.42, 3, 0.02), here + Vector3(0, 0.82, 0), Color(HEART, 0.95), true)
+		effects.append({"node": trace, "v": Vector3.ZERO, "ttl": 0.8, "life": 0.8, "gravity": false, "base": Vector3.ONE * 2.2, "grow": true, "tint": HEART})
+	for i in 6:
+		if effects.size() >= effect_limit:
+			break
+		var a := i * TAU / 6.0
+		var cross := heart_cross(self, here + Vector3(cos(a) * 0.8, 0.4 + 0.12 * (i % 3), sin(a) * 0.8), 0.08 + 0.03 * (i % 2), HEART_MINT if i % 2 else HEART)
+		effects.append({"node": cross, "v": Vector3(cos(a) * 0.3, 1.5 + 0.3 * (i % 3), sin(a) * 0.3), "ttl": 1.0, "life": 1.0, "gravity": false, "base": Vector3.ONE, "keep": true, "spin_y": true})
+	emitter(here + Vector3(0, 0.7, 0), HEART, 22, 0.9, 3.2, 70.0, 0.28, -1.6, Vector3.UP)
+	flash(here + Vector3(0, 1.3, 0), HEART, 5.0, 0.6, 12.0)
+	shake(0.35)
+
 func surge_flash(at: Vector2) -> void:
+	if Robots.use_new("batida_novo"):
+		heart_flash(at)
+		return
 	# The gauntlet overloads: rings open off the pilot and sparks come with them. The rest
 	# of the reading is the rounds themselves, which come out gold like a boosted shot.
 	var color = Rules.power_color("surge")

@@ -3,7 +3,7 @@ shader_type spatial;
 // style stays crisp from the gallery close-up down to a few pixels in the arena.
 // style: 0 capsule, 1 dots, 2 bars, 3 square, 4 slant, 5 monocle, 6 visor, 7 equalizer,
 //        8 single, 9 rings, 10 stars, 11 arcs, 12 slits, 13 sweet,
-//        14 grandpa, 15 cabin, 16 veteran.  mood: 0 calm, 1 happy, 2 dizzy,
+//        14 grandpa, 15 cabin, 16 veteran, 17 doctor.  mood: 0 calm, 1 happy, 2 dizzy,
 //        3 angry (season two's corrupted friends: brows slanting down to the middle).
 // Moods 4+ are the screen's emotions (BIT's face is a real screen): 4 laugh, 5 sad, 6 surprised,
 // 7 in love, 8 star-struck, 9 KO, 10 focus (crosshair), 11 sleepy, 12 wink, 13 confused,
@@ -16,6 +16,7 @@ shader_type spatial;
 // "grandpa" (the new ROSCA) is not one screen but the two round lenses of his glasses.
 // "cabin" (the new BIGORNA) is an excavator's windscreen: two heavy square eyes under slanted lids.
 // "veteran" (the new SALVO) is a slit in the armour with two tired eyes; his mouth is the loudspeaker below.
+// "doctor" (the new BATIDA) is a heart-shaped visor with a kind face: lashes, soft brows and blushing cheeks.
 // "slits" fills a narrow eye slit cut into a hull, not a screen: two bars nearly its height.
 render_mode unshaded, shadows_disabled;
 
@@ -502,6 +503,7 @@ float cheeks(vec2 p) {
 
 vec3 accent_color() {
 	if (style == 13 && mood < 4) return vec3(1.0, 0.3, 0.24);
+	if (style == 17 && mood < 4) return vec3(1.0, 0.26, 0.36);
 	if (style == 8 && evil > 0.5) {
 		// Corrompido: tudo vermelho (sangue, brasa, carmim).
 		if (mood == 5 || mood == 15) return vec3(0.72, 0.0, 0.04);
@@ -619,6 +621,44 @@ vec2 veteran_face(vec2 p, float lid) {
 	return vec2(max(e.x, -sd_box(vec2(p.x, q.y + 0.27), vec2(0.24, 0.27), 0.0)), e.y);      // the mouth is the loudspeaker's
 }
 
+// The new BATIDA: a heart-shaped visor with a kind face: big eyes with lashes under soft brows, blushing
+// cheeks and a small smile. When she is out, or scared, the mouth is her heartbeat instead.
+float heart_beat(float x) {
+	vec4 a = (vec4(x) - vec4(0.22, 0.36, 0.42, 0.48)) / vec4(0.045, 0.018, 0.022, 0.02);
+	vec4 b = exp(-a * a);
+	float t = (x - 0.68) / 0.06;
+	return 0.16 * b.x - 0.22 * b.y + b.z - 0.42 * b.w + 0.26 * exp(-t * t);
+}
+
+float heart_trace(vec2 p, float w, float tall) {
+	float x = p.x / (2.0 * w) + 0.5 - TIME * 0.9;
+	float slope = tall * (heart_beat(fract(x + 0.004)) - heart_beat(fract(x - 0.004))) / (0.016 * w);
+	return max(abs(p.y - tall * heart_beat(fract(x))) / sqrt(1.0 + slope * slope) - 0.012, abs(p.x) - w);
+}
+
+vec2 doctor_face(vec2 p, float lid) {
+	const float GAP = 0.262;
+	float side = sign(p.x);
+	vec2 q = vec2(abs(p.x) - GAP, p.y - 0.045);
+	float blush = (length((q - vec2(0.125, -0.19)) / vec2(0.06, 0.034)) - 1.0) * 0.034;
+	vec2 b = turn(0.2) * (q - vec2(0.012, 0.0));      // the inner ends a little up: a caring look
+	float brow = max(abs(length(b - vec2(0.0, 0.04)) - 0.165) - 0.0125, 0.163 - b.y);
+	float lash = min(sd_seg(q, vec2(0.092, 0.075), vec2(0.152, 0.115), 0.0105), sd_seg(q, vec2(0.104, 0.03), vec2(0.166, 0.05), 0.0105));
+	if (mood == 0) {
+		vec2 e = vec2(q.x, q.y / lid);
+		float d = max((length(e / vec2(0.096, 0.15)) - 1.0) * 0.096, e.y - 0.104);
+		d = max(d, 0.032 - length(e - vec2(-0.028, 0.042)));
+		return vec2(min(min(d, min(lash, brow)), smile(p + vec2(0.0, 0.145), 0.075, 0.013)), blush);
+	}
+	if (mood == 1) return vec2(min(min(sd_arch(q + vec2(0.0, 0.035), 0.1, 0.027), min(brow, sd_seg(q, vec2(0.105, -0.02), vec2(0.16, 0.02), 0.0115))), open_mouth(p + vec2(0.0, 0.16), 0.09)), blush);
+	vec2 e = mood < 4 ? vec2(eye(vec2(p.x - side * GAP, q.y / lid), side), 9.0) : emote((p - vec2(0.0, 0.03)) / 0.9, vec2(p.x, q.y / lid) / 0.9, GAP / 0.9) * 0.9;
+	if (mood == 9 || mood == 15) {      // her heartbeat: flat, or racing
+		e.x = max(e.x, -sd_box(p + vec2(0.0, 0.24), vec2(0.2, 0.1), 0.0));
+		e.x = min(e.x, heart_trace(p + vec2(0.0, 0.25), 0.2, mood == 9 ? 0.0 : 0.085));
+	}
+	return e;
+}
+
 void fragment() {
 	vec2 p = vec2((0.5 - UV.x) * aspect, 0.5 - UV.y);
 	float gap = style == 12 ? aspect * 0.2 : clamp(0.21 * aspect, 0.17, 0.33);
@@ -644,6 +684,10 @@ void fragment() {
 		acc = e.y;
 	} else if (style == 16) {
 		vec2 e = veteran_face(p, lid);
+		d = e.x;
+		acc = e.y;
+	} else if (style == 17) {
+		vec2 e = doctor_face(p, lid);
 		d = e.x;
 		acc = e.y;
 	} else if (mood >= 4) {

@@ -2,8 +2,9 @@ extends SceneTree
 ## Os robôs redesenhados que só se vestem com a sua marca de exportação (Robots.NEW_ROBOTS; aqui
 ## pedidas com Robots.force_new): o BROTO (tools/blender/broto_novo_jogo.py), baixinho e simpático, o
 ## ROSCA (rosca_novo_jogo.py), velho e quase da altura do BIT, o BIGORNA (bigorna_novo_jogo.py), forte e
-## robusto, e o SALVO (salvo_novo_jogo.py), o sargento baixo e largo. Assentam os pés no chão, têm a cara
-## deles no ecrã, e a mão direita transforma-se em arma peça a peça; parado, o braço é uma malha só.
+## robusto, o SALVO (salvo_novo_jogo.py), o sargento baixo e largo, e a BATIDA (batida_novo_jogo.py), a médica
+## atenciosa. Assentam os pés no chão, têm a cara deles no ecrã, e a mão direita transforma-se em arma peça a
+## peça; parado, o braço é uma malha só.
 ## (O BIT novo tem o seu teste: test_bit_novo.)
 const Robots = preload("res://scripts/presentation/robots.gd")
 const FakeView = preload("res://tests/support/fake_view.gd")
@@ -22,6 +23,9 @@ const CASES := [
 	{"skin": 1, "mark": "salvo_novo", "prefix": "salvon_", "old": "", "face": "veteran", "tall": [1.6, 1.85],
 		"loose": ["RDoor", "RJacket", "RShield0", "RShield1", "RPan", "RSight", "RCharge", "RPalm"],
 		"paths": ["RJacket/RTube", "RPalm/RFingers0/RFingers1/RFingers2", "RPalm/RThumb"]},
+	{"skin": 8, "mark": "batida_novo", "prefix": "batidan_", "old": "batida13_head", "face": "doctor", "tall": [1.6, 1.85],
+		"loose": ["RDoor0", "RDoor1", "RWrist", "RVial", "RHalf0", "RHalf1"],
+		"paths": ["RHalf0/RFingersA0/RFingersA1/RFingersA2", "RHalf1/RFingersB0/RFingersB1/RFingersB2", "RHalf0/RThumb"]},
 ]
 
 var failures := 0
@@ -54,6 +58,8 @@ func run() -> void:
 	plating()
 	siege_plating()
 	pods()
+	hands()
+	overload()
 	Robots.force_new = []
 	print("ROBOS_NOVOS OK" if failures == 0 else "ROBOS_NOVOS: %d falhas" % failures)
 	quit(failures)
@@ -183,6 +189,54 @@ func pods() -> void:
 	check(open[2].z < open[1].z - 0.05, "e os mísseis saem para a frente")
 	var mouth: Vector3 = body.get_meta("pod_mouth")
 	check(mouth.z < open[0].z - 0.1 and mouth.y > open[0].y and mouth.y < open[1].y, "a rajada parte das bocas dos casulos (%s)" % str(mouth))
+	view.free()
+
+## A mão direita da BATIDA está do lado certo (o polegar para a frente e para dentro) e parte-se ao meio: na
+## seringa, cada metade abre para o seu lado do antebraço.
+func hands() -> void:
+	Robots.force_new = ["batida_novo"]
+	var view := FakeView.new()
+	root.add_child(view)
+	var body := Node3D.new()
+	view.add_child(body)
+	Robots.build(view, body, 8, Color("00caff"))
+	var where := func(path: String) -> Vector3:
+		for node in body.get_node("Arm/RForearm/" + path).get_children():
+			if node is MeshInstance3D:
+				return body.global_transform.affine_inverse() * node.global_transform * node.mesh.get_aabb().get_center()
+		return Vector3.ZERO
+	Robots.pose_rig(body, 0.0)
+	var thumb: Vector3 = where.call("RHalf0/RThumb")
+	var palm: Vector3 = (where.call("RHalf0") + where.call("RHalf1")) * 0.5
+	check(thumb.z < palm.z - 0.02 and thumb.x < palm.x, "o polegar da BATIDA fica à frente e para dentro (%s)" % str(thumb - palm))
+	check((where.call("RHalf0") as Vector3).distance_to(where.call("RHalf1")) < 0.06, "em mão, as duas metades estão juntas")
+	Robots.pose_rig(body, 1.0)
+	check((where.call("RHalf0") as Vector3).distance_to(where.call("RHalf1")) > 0.1, "na seringa, abrem para os lados e fazem as asas")
+	view.free()
+
+## A ultimate da BATIDA: o batimento do coração corre à volta dela, numa fita que fecha, com cruzes a subir.
+func overload() -> void:
+	var view := ArenaView.new()
+	root.add_child(view)
+	view.effect_limit = 200
+	Robots.force_new = []
+	view.surge_flash(Vector2.ZERO)
+	var ribbon := func() -> Array: return view.shapes.keys().filter(func(k): return String(k).begins_with("heart"))
+	check(not view.effects.is_empty() and ribbon.call().is_empty(), "sem a marca, a SOBRECARGA é a de sempre")
+	var before: int = view.effects.size()
+	Robots.force_new = ["batida_novo"]
+	view.surge_flash(Vector2(1.0, 2.0))
+	var born: Array = view.effects.slice(before)
+	check(ribbon.call().size() == 1 and born.size() == 9, "com a marca, dois anéis, o batimento e seis cruzes (%d)" % born.size())
+	check(born.all(func(e): return Vector2(e.node.position.x - 1.0, e.node.position.z - 2.0).length() < 1.0), "à volta dela")
+	var lace: Mesh = view.shapes[ribbon.call()[0]]
+	var box: AABB = lace.get_aabb()
+	check(box.size.y > 0.5 and box.size.y < 0.75 and absf(box.get_center().x) < 0.1 and absf(box.get_center().z) < 0.1, "a fita tem um batimento bem marcado (%s)" % str(box.size))
+	check(ArenaView.heart_beat(0.42) > 0.7 and absf(ArenaView.heart_beat(0.0) - ArenaView.heart_beat(1.0)) < 0.01, "e as pontas da linha juntam-se")
+	var pilot := Node3D.new()
+	view.add_child(pilot)
+	view.heart_aura(pilot)
+	check(pilot.get_child_count() == 5, "enquanto dura, leva a fita, o aro menta e três cruzes")
 	view.free()
 
 func one(case: Dictionary) -> void:

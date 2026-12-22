@@ -81,8 +81,9 @@ def escala(mod, outdir):
     import rosca_novo as rn
     import salvo_novo as sn
     import bigorna_novo as bg
+    import batida_novo as bt
     out = folder(outdir)
-    row = [other for other in (br, sn, rn, bg, bn) if other.__file__ != mod.__file__]      # do mais baixo ao mais alto
+    row = [other for other in (br, sn, bt, rn, bg, bn) if other.__file__ != mod.__file__]      # do mais baixo ao mais alto
     scene(mod, False)
     place = {other.__file__: 1.10 * (len(row) // 2 - k + (0 if k < len(row) // 2 else -1)) for k, other in enumerate(row)}
     for other in row:
@@ -100,7 +101,8 @@ def escala(mod, outdir):
         for ob in objs:
             ob.location += Vector((x, 0, 0))
     cam = br.stage(1900, 900)
-    bn.aim(cam, (0.0, 1.02, 0), (-0.10, 0.07, -0.99), dist=12.4)
+    mid = (max(place.values()) + min(place.values())) / 2
+    bn.aim(cam, (mid, 1.02, 0), (-0.10, 0.07, -0.99), dist=12.4)
     bn.shot(out / "escala.png")
 
 
