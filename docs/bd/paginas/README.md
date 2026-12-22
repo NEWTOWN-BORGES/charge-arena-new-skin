@@ -1,0 +1,63 @@
+# Charge Arena · Piloto para revisão
+
+Leitura de cima para baixo. Cada página mede 1080 × 2340. A numeração dos quadros indica a ordem de leitura.
+
+## A MULTA
+
+[Falas e planos](../../../scripts/story/comic/T1-C01.json) · [Desenhos limpos](../../../art/story/comic/T1-C01)
+
+### T1-C01-P01
+
+![T1-C01-P01](T1-C01/T1-C01-P01.webp)
+
+### T1-C01-P02
+
+![T1-C01-P02](T1-C01/T1-C01-P02.webp)
+
+### T1-C01-P03
+
+![T1-C01-P03](T1-C01/T1-C01-P03.webp)
+
+### T1-C01-P04
+
+![T1-C01-P04](T1-C01/T1-C01-P04.webp)
+
+## O TREINO
+
+[Falas e planos](../../../scripts/story/comic/T1-C03.json) · [Desenhos limpos](../../../art/story/comic/T1-C03)
+
+### T1-C03-P01
+
+![T1-C03-P01](T1-C03/T1-C03-P01.webp)
+
+### T1-C03-P02
+
+![T1-C03-P02](T1-C03/T1-C03-P02.webp)
+
+### T1-C03-P03
+
+![T1-C03-P03](T1-C03/T1-C03-P03.webp)
+
+### T1-C03-P04
+
+![T1-C03-P04](T1-C03/T1-C03-P04.webp)
+
+### T1-C03-P05
+
+![T1-C03-P05](T1-C03/T1-C03-P05.webp)
+
+### T1-C03-P06
+
+![T1-C03-P06](T1-C03/T1-C03-P06.webp)
+
+## Extra · Derrota no treino
+
+[Falas e planos](../../../scripts/story/comic/T1-C03-D.json) · [Desenhos limpos](../../../art/story/comic/T1-C03-D)
+
+### T1-C03-D-P01
+
+![T1-C03-D-P01](T1-C03-D/T1-C03-D-P01.webp)
+
+### T1-C03-D-P02
+
+![T1-C03-D-P02](T1-C03-D/T1-C03-D-P02.webp)

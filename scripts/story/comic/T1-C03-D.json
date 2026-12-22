@@ -1,0 +1,198 @@
+{
+  "titulo": "O TREINO",
+  "lugar": "Circuito Aurora · 09:00 do dia seguinte",
+  "formato": [
+    1024,
+    710
+  ],
+  "quadros": [
+    {
+      "id": "T1-C03-D-P01-Q01",
+      "capitulo": "O TREINO",
+      "cena": "TRAINING_LOST",
+      "personagens": [
+        "BIT",
+        "BATIDA"
+      ],
+      "desfecho": "derrota",
+      "plano": "geral",
+      "acao": "A BATIDA ataca a baliza do BIT",
+      "emocao": "determinação",
+      "desenho": "res://art/story/comic/T1-C03-D/T1-C03-D-P01-Q01.webp",
+      "altura": 690,
+      "marcador": null,
+      "imagem": [
+        0,
+        85,
+        1024,
+        605
+      ],
+      "baloes": []
+    },
+    {
+      "id": "T1-C03-D-P01-Q02",
+      "capitulo": "O TREINO",
+      "cena": "TRAINING_LOST",
+      "personagens": [
+        "BATIDA"
+      ],
+      "desfecho": "derrota",
+      "plano": "médio",
+      "acao": "A BATIDA dispara a seringa",
+      "emocao": "decisão",
+      "desenho": "res://art/story/comic/T1-C03-D/T1-C03-D-P01-Q02.webp",
+      "altura": 640,
+      "marcador": null,
+      "imagem": [
+        0,
+        202,
+        1024,
+        438
+      ],
+      "baloes": []
+    },
+    {
+      "id": "T1-C03-D-P01-Q03",
+      "capitulo": "O TREINO",
+      "cena": "TRAINING_LOST",
+      "personagens": [],
+      "desfecho": "derrota",
+      "plano": "pormenor",
+      "acao": "A esfera atravessa a defesa do BIT",
+      "emocao": "derrota",
+      "desenho": "res://art/story/comic/T1-C03-D/T1-C03-D-P01-Q03.webp",
+      "altura": 800,
+      "marcador": null,
+      "imagem": [
+        0,
+        0,
+        1024,
+        800
+      ],
+      "baloes": []
+    },
+    {
+      "id": "T1-C03-D-P02-Q01",
+      "capitulo": "O TREINO",
+      "cena": "TRAINING_LOST",
+      "personagens": [
+        "BIT",
+        "BATIDA"
+      ],
+      "desfecho": "derrota",
+      "plano": "médio",
+      "acao": "A BATIDA elogia os ressaltos",
+      "emocao": "respeito",
+      "desenho": "res://art/story/comic/T1-C03-D/T1-C03-D-P02-Q01.webp",
+      "altura": 710,
+      "marcador": null,
+      "imagem": [
+        0,
+        206,
+        1024,
+        504
+      ],
+      "baloes": [
+        {
+          "quem": "BATIDA",
+          "texto": "Para uma estreia… Leste os ressaltos melhor do que muitos profissionais.",
+          "original": "Nada mal para a primeira vez. Leste os ressaltos melhor do que muitos profissionais.",
+          "chave": "BD_97",
+          "posicao": [
+            27,
+            45,
+            970,
+            116
+          ],
+          "cauda": [
+            621,
+            261
+          ],
+          "tipo": "fala"
+        }
+      ]
+    },
+    {
+      "id": "T1-C03-D-P02-Q02",
+      "capitulo": "O TREINO",
+      "cena": "TRAINING_LOST",
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "derrota",
+      "plano": "grande plano",
+      "acao": "Admite a derrota",
+      "emocao": "desânimo",
+      "desenho": "res://art/story/comic/T1-C03-D/T1-C03-D-P02-Q02.webp",
+      "altura": 710,
+      "marcador": null,
+      "imagem": [
+        0,
+        216,
+        1024,
+        494
+      ],
+      "baloes": [
+        {
+          "quem": "BIT",
+          "texto": "Perdi.",
+          "original": "Perdi.",
+          "chave": "Perdi.",
+          "posicao": [
+            27,
+            74,
+            970,
+            68
+          ],
+          "cauda": [
+            400,
+            271
+          ],
+          "tipo": "fala"
+        }
+      ]
+    },
+    {
+      "id": "T1-C03-D-P02-Q03",
+      "capitulo": "O TREINO",
+      "cena": "TRAINING_LOST",
+      "personagens": [
+        "BIT",
+        "BATIDA"
+      ],
+      "desfecho": "derrota",
+      "plano": "geral",
+      "acao": "A BATIDA consola o BIT",
+      "emocao": "cumplicidade",
+      "desenho": "res://art/story/comic/T1-C03-D/T1-C03-D-P02-Q03.webp",
+      "altura": 710,
+      "marcador": null,
+      "imagem": [
+        0,
+        208,
+        1024,
+        502
+      ],
+      "baloes": [
+        {
+          "quem": "BATIDA",
+          "texto": "Perdeste contra mim, e isso não conta. Tens jeito, BIT.",
+          "original": "Perdeste contra mim, e isso não conta. Tens jeito, BIT.",
+          "chave": "Perdeste contra mim, e isso não conta. Tens jeito, BIT.",
+          "posicao": [
+            27,
+            46,
+            970,
+            116
+          ],
+          "cauda": [
+            500,
+            263
+          ],
+          "tipo": "fala"
+        }
+      ]
+    }
+  ],
+  "saida": "VOLTAR AO MAPA"
+}

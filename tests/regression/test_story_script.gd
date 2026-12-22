@@ -49,6 +49,24 @@ func translations() -> Dictionary:
 			rows[row[0]] = full
 	return rows
 
+func check_comic(known: Dictionary) -> void:
+	for chapter in ["T1-C01", "T1-C03", "T1-C03-D"]:
+		var path := "res://scripts/story/comic/%s.json" % chapter
+		var book = JSON.parse_string(FileAccess.get_file_as_string(path))
+		check(book is Dictionary and not book.get("quadros", []).is_empty(), path)
+		if not book is Dictionary:
+			continue
+		var ids := {}
+		for panel in book.quadros:
+			var id := str(panel.id)
+			check(not ids.has(id) and id.begins_with(chapter + "-P"), id)
+			ids[id] = true
+			var art := "res://art/story/comic/%s/%s.webp" % [chapter, id]
+			var image := Image.new()
+			check(panel.desenho == art and image.load_webp_from_buffer(FileAccess.get_file_as_bytes(art)) == OK, art)
+			for balloon in panel.baloes:
+				check(known.get(balloon.chave, false) and not balloon.original.is_empty(), id + " · " + balloon.chave)
+
 func run() -> void:
 	var lines := every_line()
 	check(lines.size() > 300, "o guião tem as duas temporadas inteiras (%d falas)" % lines.size())
@@ -58,6 +76,7 @@ func run() -> void:
 	var untranslated := []
 	var no_scene := []
 	var known := translations()
+	check_comic(known)
 	var pages = []
 	var panels := {}
 	var page_issues := []

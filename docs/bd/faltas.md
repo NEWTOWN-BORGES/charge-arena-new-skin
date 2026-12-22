@@ -73,7 +73,7 @@ Cada missão de `city_episodes()` junta o BIT 0 e o AGENTE -2 ao rival indicado.
 
 ## Cenas por ilustrar e aprovar
 
-- [ ] **Piloto** — Capítulo 1 «A MULTA» completo. No capítulo 3, regras, treino com a BATIDA, `TRAINING_WON` e `TRAINING_AFTER`. O extra usa `TRAINING_LOST`.
+- [ ] **[Piloto para aprovação](paginas/README.md)** — Capítulo 1 «A MULTA» completo. No capítulo 3, regras, treino com a BATIDA, `TRAINING_WON` e `TRAINING_AFTER`. O extra usa `TRAINING_LOST`.
 - [ ] **Início da T1** — Prólogo «NAS SOMBRAS», capítulo 2 «UMA CHAMADA», restante capítulo 3 «O TREINO» e capítulo 4 «A TAÇA».
 - [ ] **Rondas da T1** — Antes, luta e vitória das 11 rondas. «A OFICINA» após a ronda 3, «ENTRETANTO» após a 5, «A PROVA» após a 7 e a lição do HÉLIO (`teach`) após a 10. Epílogos «O CAMPEÃO» e «MAIS TARDE».
 - [ ] **T2** — «O REGRESSO» inclui a primeira luta, com MAGNUS. Seguem-se `S2_AFTER_MAGNUS`, «SEM SINAL», «A SEGUNDA TEMPORADA» e as restantes dez rondas. «MEMÓRIAS» após a ronda 4 e «A TORRE DO SOL» após a 7. A ronda 11 inclui «A FINAL» e o epílogo «A LUZ DE VOLTA».

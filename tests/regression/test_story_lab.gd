@@ -37,6 +37,7 @@ func run():
 				if line[0] == Story.PAGE:
 					pages.append(line[2].panels[0])
 			while talk.visible:
+				assert(game.story_run.is_empty(), "A leitura de capítulos não inicia uma partida")
 				talk.next_entry()
 			assert(hud.bosses_overlay.visible and map.hard == (season == 1) and map.menu == null)
 			assert(map.read_chapters[season].has(i) and game.story_run.is_empty())
@@ -54,6 +55,7 @@ func run():
 		var talk = hud.story_talk
 		assert(talk.lines == Story.episode_lines(episodes[i], "intro") + Story.episode_lines(episodes[i], "won"))
 		while talk.visible:
+			assert(game.story_run.is_empty(), "A leitura de capítulos não inicia uma partida")
 			if talk.who() == Story.PAGE:
 				pages.append(talk.options().panels[0])
 			talk.next_entry()

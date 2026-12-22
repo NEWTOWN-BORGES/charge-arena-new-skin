@@ -19,6 +19,8 @@
       "acao": "Encontram-se na meta",
       "emocao": "ironia",
       "desenho": "res://art/story/comic/T1-C03/T1-C03-P01-Q01.webp",
+      "altura": 710,
+      "marcador": null,
       "imagem": [
         0,
         210,
@@ -74,6 +76,8 @@
       "acao": "Aponta para a muralha",
       "emocao": "confiança",
       "desenho": "res://art/story/comic/T1-C03/T1-C03-P01-Q02.webp",
+      "altura": 710,
+      "marcador": null,
       "imagem": [
         0,
         166,
@@ -112,6 +116,8 @@
       "acao": "O BIT escuta a BATIDA fora de campo",
       "emocao": "determinação",
       "desenho": "res://art/story/comic/T1-C03/T1-C03-P01-Q03.webp",
+      "altura": 710,
+      "marcador": null,
       "imagem": [
         0,
         301,
@@ -151,6 +157,8 @@
       "acao": "Tomam posição diante das balizas",
       "emocao": "concentração",
       "desenho": "res://art/story/comic/T1-C03/T1-C03-P02-Q01.webp",
+      "altura": 710,
+      "marcador": null,
       "imagem": [
         0,
         224,
@@ -189,6 +197,8 @@
       "acao": "Dispara contra a muralha",
       "emocao": "decisão",
       "desenho": "res://art/story/comic/T1-C03/T1-C03-P02-Q02.webp",
+      "altura": 710,
+      "marcador": null,
       "imagem": [
         0,
         0,
@@ -207,6 +217,8 @@
       "acao": "O tiro abre uma brecha",
       "emocao": "tensão",
       "desenho": "res://art/story/comic/T1-C03/T1-C03-P02-Q03.webp",
+      "altura": 710,
+      "marcador": null,
       "imagem": [
         0,
         0,
@@ -214,6 +226,374 @@
         710
       ],
       "baloes": []
+    },
+    {
+      "id": "T1-C03-P03-Q01",
+      "capitulo": "O TREINO",
+      "cena": "INTRO",
+      "personagens": [],
+      "desfecho": "oficial",
+      "plano": "pormenor",
+      "acao": "A bola ressalta",
+      "emocao": "suspense",
+      "desenho": "res://art/story/comic/T1-C03/T1-C03-P03-Q01.webp",
+      "altura": 540,
+      "marcador": null,
+      "imagem": [
+        0,
+        40,
+        1024,
+        500
+      ],
+      "baloes": []
+    },
+    {
+      "id": "T1-C03-P03-Q02",
+      "capitulo": "O TREINO",
+      "cena": "INTRO",
+      "personagens": [],
+      "desfecho": "oficial",
+      "plano": "grande plano",
+      "acao": "Primeiro golo do BIT",
+      "emocao": "surpresa",
+      "desenho": "res://art/story/comic/T1-C03/T1-C03-P03-Q02.webp",
+      "altura": 1010,
+      "marcador": "1 / 2",
+      "imagem": [
+        0,
+        0,
+        1024,
+        1010
+      ],
+      "baloes": []
+    },
+    {
+      "id": "T1-C03-P03-Q03",
+      "capitulo": "O TREINO",
+      "cena": "INTRO",
+      "personagens": [
+        "BATIDA"
+      ],
+      "desfecho": "oficial",
+      "plano": "médio",
+      "acao": "Reage ao golo",
+      "emocao": "tensão",
+      "desenho": "res://art/story/comic/T1-C03/T1-C03-P03-Q03.webp",
+      "altura": 580,
+      "marcador": null,
+      "imagem": [
+        0,
+        78,
+        1024,
+        502
+      ],
+      "baloes": []
+    },
+    {
+      "id": "T1-C03-P04-Q01",
+      "capitulo": "O TREINO",
+      "cena": "INTRO",
+      "personagens": [
+        "BIT",
+        "BATIDA"
+      ],
+      "desfecho": "oficial",
+      "plano": "sobre o ombro",
+      "acao": "Dispara para o segundo golo",
+      "emocao": "precisão",
+      "desenho": "res://art/story/comic/T1-C03/T1-C03-P04-Q01.webp",
+      "altura": 620,
+      "marcador": null,
+      "imagem": [
+        0,
+        0,
+        1024,
+        620
+      ],
+      "baloes": []
+    },
+    {
+      "id": "T1-C03-P04-Q02",
+      "capitulo": "O TREINO",
+      "cena": "INTRO",
+      "personagens": [],
+      "desfecho": "oficial",
+      "plano": "pormenor",
+      "acao": "O impacto abre uma passagem",
+      "emocao": "vitória",
+      "desenho": "res://art/story/comic/T1-C03/T1-C03-P04-Q02.webp",
+      "altura": 910,
+      "marcador": null,
+      "imagem": [
+        0,
+        0,
+        1024,
+        910
+      ],
+      "baloes": []
+    },
+    {
+      "id": "T1-C03-P04-Q03",
+      "capitulo": "O TREINO",
+      "cena": "INTRO",
+      "personagens": [],
+      "desfecho": "oficial",
+      "plano": "grande plano",
+      "acao": "Segundo golo do BIT",
+      "emocao": "espanto",
+      "desenho": "res://art/story/comic/T1-C03/T1-C03-P04-Q03.webp",
+      "altura": 600,
+      "marcador": "2 / 2",
+      "imagem": [
+        0,
+        100,
+        1024,
+        500
+      ],
+      "baloes": []
+    },
+    {
+      "id": "T1-C03-P05-Q01",
+      "capitulo": "O TREINO",
+      "cena": "TRAINING_WON",
+      "personagens": [
+        "BIT",
+        "BATIDA"
+      ],
+      "desfecho": "oficial",
+      "plano": "geral",
+      "acao": "Voltam às boxes",
+      "emocao": "surpresa",
+      "desenho": "res://art/story/comic/T1-C03/T1-C03-P05-Q01.webp",
+      "altura": 710,
+      "marcador": null,
+      "imagem": [
+        0,
+        211,
+        1024,
+        499
+      ],
+      "baloes": [
+        {
+          "quem": "BATIDA",
+          "texto": "À primeira… Ganhaste-me à primeira. Sabes há quanto tempo jogo aqui?",
+          "original": "Ganhaste-me à primeira. Sabes há quanto tempo eu jogo nesta arena?",
+          "chave": "BD_92",
+          "posicao": [
+            27,
+            47,
+            970,
+            116
+          ],
+          "cauda": [
+            708,
+            266
+          ],
+          "tipo": "fala"
+        }
+      ]
+    },
+    {
+      "id": "T1-C03-P05-Q02",
+      "capitulo": "O TREINO",
+      "cena": "TRAINING_WON",
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "grande plano",
+      "acao": "Inclina a cabeça",
+      "emocao": "naturalidade",
+      "desenho": "res://art/story/comic/T1-C03/T1-C03-P05-Q02.webp",
+      "altura": 710,
+      "marcador": null,
+      "imagem": [
+        0,
+        210,
+        1024,
+        500
+      ],
+      "baloes": [
+        {
+          "quem": "BIT",
+          "texto": "Calculei os ressaltos. É só geometria.",
+          "original": "Calculei os ressaltos. É só geometria.",
+          "chave": "Calculei os ressaltos. É só geometria.",
+          "posicao": [
+            27,
+            67,
+            970,
+            76
+          ],
+          "cauda": [
+            315,
+            265
+          ],
+          "tipo": "fala"
+        }
+      ]
+    },
+    {
+      "id": "T1-C03-P05-Q03",
+      "capitulo": "O TREINO",
+      "cena": "TRAINING_WON",
+      "personagens": [
+        "BATIDA"
+      ],
+      "desfecho": "oficial",
+      "plano": "médio",
+      "acao": "Sorri com os olhos",
+      "emocao": "admiração",
+      "desenho": "res://art/story/comic/T1-C03/T1-C03-P05-Q03.webp",
+      "altura": 710,
+      "marcador": null,
+      "imagem": [
+        0,
+        209,
+        1024,
+        501
+      ],
+      "baloes": [
+        {
+          "quem": "BATIDA",
+          "texto": "«Só geometria.» Tens jeito, BIT. Muito jeito.",
+          "original": "É só geometria, diz ele. Tens jeito, BIT. Muito jeito.",
+          "chave": "BD_94",
+          "posicao": [
+            27,
+            66,
+            970,
+            76
+          ],
+          "cauda": [
+            675,
+            264
+          ],
+          "tipo": "fala"
+        }
+      ]
+    },
+    {
+      "id": "T1-C03-P06-Q01",
+      "capitulo": "O TREINO",
+      "cena": "TRAINING_AFTER",
+      "personagens": [
+        "BIT",
+        "BATIDA"
+      ],
+      "desfecho": "oficial",
+      "plano": "médio",
+      "acao": "Decide inscrever o BIT",
+      "emocao": "convicção",
+      "desenho": "res://art/story/comic/T1-C03/T1-C03-P06-Q01.webp",
+      "altura": 710,
+      "marcador": null,
+      "imagem": [
+        0,
+        174,
+        1024,
+        536
+      ],
+      "baloes": [
+        {
+          "quem": "BATIDA",
+          "texto": "Está decidido. Inscrevo-te hoje. Amanhã à noite é a abertura.",
+          "original": "Está decidido: inscrevo-te hoje. A cerimónia de abertura é amanhã à noite.",
+          "chave": "BD_102",
+          "posicao": [
+            27,
+            33,
+            970,
+            108
+          ],
+          "cauda": [
+            720,
+            229
+          ],
+          "tipo": "fala"
+        }
+      ]
+    },
+    {
+      "id": "T1-C03-P06-Q02",
+      "capitulo": "O TREINO",
+      "cena": "TRAINING_AFTER",
+      "personagens": [
+        "BIT"
+      ],
+      "desfecho": "oficial",
+      "plano": "grande plano",
+      "acao": "Pensa nas propinas",
+      "emocao": "hesitação",
+      "desenho": "res://art/story/comic/T1-C03/T1-C03-P06-Q02.webp",
+      "altura": 710,
+      "marcador": null,
+      "imagem": [
+        0,
+        236,
+        1024,
+        474
+      ],
+      "baloes": [
+        {
+          "quem": "BIT",
+          "texto": "Amanhã? …Está bem. Pelas propinas.",
+          "original": "Amanhã? …Está bem. Pelas propinas.",
+          "chave": "Amanhã? …Está bem. Pelas propinas.",
+          "posicao": [
+            27,
+            80,
+            970,
+            76
+          ],
+          "cauda": [
+            330,
+            291
+          ],
+          "tipo": "fala"
+        }
+      ]
+    },
+    {
+      "id": "T1-C03-P06-Q03",
+      "capitulo": "O TREINO",
+      "cena": "TRAINING_AFTER",
+      "personagens": [
+        "BIT",
+        "BATIDA"
+      ],
+      "desfecho": "oficial",
+      "plano": "geral",
+      "acao": "A BATIDA apoia o BIT",
+      "emocao": "afeto",
+      "desenho": "res://art/story/comic/T1-C03/T1-C03-P06-Q03.webp",
+      "altura": 710,
+      "marcador": null,
+      "imagem": [
+        0,
+        220,
+        1024,
+        490
+      ],
+      "baloes": [
+        {
+          "quem": "BATIDA",
+          "texto": "Pelas propinas. E porque mereces uma oportunidade.",
+          "original": "Pelas propinas. E porque mereces uma oportunidade.",
+          "chave": "Pelas propinas. E porque mereces uma oportunidade.",
+          "posicao": [
+            27,
+            52,
+            970,
+            116
+          ],
+          "cauda": [
+            720,
+            275
+          ],
+          "tipo": "fala"
+        }
+      ]
     }
   ],
   "saida": null
