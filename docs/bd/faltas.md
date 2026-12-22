@@ -1,5 +1,7 @@
 # História em BD · Fichas e cenas em falta
 
+**Piloto em revisão** — [Cenários](cenarios/README.md) da multa e do treino e [ficha 75 do BIT velho](fichas/elenco/75-bit-velho.webp). Aprovações independentes. O piloto usa o BIT da ficha 01.
+
 **Fase 1 · 74 fichas em revisão e nenhuma aprovada.** O [índice ilustrado](fichas/README.md#elenco-completo) reúne 62 personagens e 12 variantes. Os nove robôs dos fillers e os 39 dos bairros têm ficha própria. Cada estado corrompido também precisa de aprovação na ficha correspondente.
 
 Os números de 0 a 71 identificam a mesma entrada no [catálogo](../../scripts/progression/skins.gd) e no [elenco](../../art/robots/roster.json). Usar a paleta dessa entrada e o cartão do hangar apenas como referência. Se faltar uma ficha aprovada, a cena fica pendente. Os pontos de continuidade que faltam confirmar estão na [lista de revisão](fichas/README.md#pontos-para-revisão).
