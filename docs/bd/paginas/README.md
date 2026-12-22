@@ -24,6 +24,12 @@ Leitura de cima para baixo. Cada página mede 1080 × 2340. A numeração dos qu
 
 ![T1-C01-P04](T1-C01/T1-C01-P04.webp)
 
+## UMA CHAMADA
+
+*Capítulo 2 em preparação · [Casa do BIT, 21h15](../cenarios/casa-do-bit/ficha.webp)*
+
+Depois de pagar a multa, o BIT faz as contas às propinas. Se não pagar até ao dia 30, perde o curso. Pensa nos três anos de engenharia, pega no telemóvel e liga à BATIDA. É nessa chamada que combinam o treino das nove.
+
 ## O TREINO
 
 [Falas e planos](../../../scripts/story/comic/T1-C03.json) · [Desenhos limpos](../../../art/story/comic/T1-C03)
