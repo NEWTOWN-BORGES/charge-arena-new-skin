@@ -24,7 +24,7 @@ Vestem-se os dois com a marca de exportação `helio_novo` (hoje, a do S23). Nas
 |---|---|---|
 | Elmo | Diadema com a gema do sol, louros de campeão, penacho azul de comandante | Coroa de labaredas, penacho de fogo, dois chifres de cada lado |
 | Cara (`hero` / `dusk`) | Os olhos de sempre, dois sóis com o seu aro, debaixo do sobrolho em V | O sol a pôr-se: meios discos cortados pelo sobrolho, com a pupila em fenda |
-| Auréola | Um aro de luz e raios de ouro, a flutuar atrás da cabeça | Partida, torta por cima da cabeça, com um bocado caído |
+| Auréola | Um aro de luz com raios de ouro a toda a volta, a flutuar e a rodar atrás da cabeça | Partida, torta por cima da cabeça, com um bocado caído |
 | Peito | O sol da equipa e os raios de ouro no esmalte azul | Um buraco negro, e a luz a sair pelas rachas |
 | Asas | De anjo: ouro, marfim e penas azuis debruadas | Queimadas, com a nervura em brasa |
 | Costas | A roda do sol e duas reservas de luz | O sol negro, com 1,5 m de ponta a ponta |
@@ -47,7 +47,8 @@ No POENTE é a Lança do Poente: a mesma mecânica, com a lâmina em chama.
 
 As asas são nós do rig (`wing` e `quill`), que `scripts/presentation/wings.gd` anima: respiram em repouso, levantam-se
 em guarda e abrem-se em leque, pena a pena, enquanto o RAIO SOLAR carrega e dispara. No POENTE, as labaredas do sol negro
-andam sempre à roda (`spin`) e disparam a girar com a ultimate.
+andam sempre à roda (`spin`) e disparam a girar com a ultimate. No HÉLIO rodam a auréola e a roda do sol das costas, e é a
+roda que dispara. A auréola partida do POENTE não roda.
 
 ## Como se refaz
 

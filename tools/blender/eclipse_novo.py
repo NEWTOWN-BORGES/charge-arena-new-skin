@@ -263,20 +263,25 @@ def cape(p):
         return Vector((u * half, y - 0.0300 * u * u, z + lift))
     skin(p, "label", ID, lambda s, t: cloth(s, t, 0.0060), (0, 0, 1), 0.0040, 0.0006, 72, 14)
     skin(p, "rust", ID, lambda s, t: cloth(s, t, 0.0), (0, 0, -1), 0.0030, 0.0006, 72, 14)
-    big = lambda x, y, h: cloth(0.5 + x / 0.80, 0.34 - y / 1.42, 0.0066 + h)             # o eclipse, a prata e violeta
-    for r0, r1, role in ((0.1500, 0.1700, "trim"), (0.1300, 0.1420, "glow")):
-        skin(p, role, ID, lambda a, b, r0=r0, r1=r1: big(lerp(r0, r1, b) * math.cos(math.tau * a), lerp(r0, r1, b) * math.sin(math.tau * a), 0.0), (0, 0, 1), 0.0030, 0.0006, 56, 1)
-    for k in range(12):
-        a, far = math.tau * k / 12, 0.2500 if k % 3 == 0 else 0.2080
-        skin(p, "trim", ID, lambda u, v, a=a, far=far: big(lerp(0.1760, far, v) * math.cos(a + (u - 0.5) * 0.24 * (1 - 0.94 * v)), lerp(0.1760, far, v) * math.sin(a + (u - 0.5) * 0.24 * (1 - 0.94 * v)), 0.0), (0, 0, 1), 0.0030, 0.0004, 2, 4)
-    arcs = crescent(0.0980, 0.42, 0.80, 22)
-    half = len(arcs) // 2
-    skin(p, "trim", ID, lambda u, v: big(*[lerp(arcs[min(half, int(u * half))][i], arcs[-max(1, min(half - 1, int(u * half)))][i], v) if 0 < int(u * half) < half else arcs[0 if u < 0.5 else half][i] for i in (0, 1)], 0.0), (0, 0, 1), 0.0030, 0.0006, half, 1)
+    moon(p, "trim", facing(CREST - Vector((0, 0, 0.0140)), (0, 0.12, 1)), 0.0980, 0.0050)          # a lua, à frente do pano
     hem = [cloth(k / 90, 1.0, 0.0034) for k in range(91)]
     hose(p, hem, 0.0034, "glow", 5, 0.05)
     for s in (-1, 1):                                   # presa aos ombros por duas luas
         q = Vector((s * 0.2760, 1.7260, 0.1240))
         moon(p, "trim", facing(q + Vector((0, 0, 0.0200)), (s * 0.3, 0.2, 1)), 0.0420, 0.0160, turn=90)
+
+
+CREST = Vector((0, 1.2610, 0.3040))                    # o meio da coroa que paira por cima da capa
+
+
+def crest(p):
+    """A coroa do eclipse bordado na capa: um aro de prata com doze raios, que paira à frente do pano. No jogo anda à roda."""
+    m = facing(CREST, (0, 0.12, 1))
+    lathe(p, "trim", m @ FLAT, [(0.1500, -0.0030), (0.1700, -0.0030), (0.1700, 0.0030), (0.1600, 0.0070), (0.1500, 0.0030), (0.1500, -0.0030)], 56)
+    mring(p, "glow", m @ FLAT, 0.1370, 0.0056, 56, 8)
+    for k in range(12):
+        q, far, w = m @ Matrix.Rotation(math.tau * k / 12, 4, "Z"), 0.2500 if k % 3 == 0 else 0.2080, 0.0200
+        gem(p, "trim", q, [(-w, 0.1730, 0), (w, 0.1730, 0), (0, 0.1780, 0.0060), (0, 0.1780, -0.0060), (0, far, 0)], 0.0)
 
 
 # As lâminas: (graus a partir do cimo, distância ao meio, comprimento, largura, torção)
@@ -297,13 +302,17 @@ def floating(p, k, side):
 
 
 def light_ring(p):
-    """O anel de luz da anomalia, a passar pela raiz das lâminas: aberto em baixo, com três pedras presas nele."""
+    """O anel de luz da anomalia, a passar pela raiz das lâminas: aberto, com três pedras presas nele. No jogo anda à roda."""
     m = facing(WHEEL, (0, 0, -1))
     r_ = 0.3700
     arc = [at(m, r_ * math.cos(math.radians(a)), r_ * math.sin(math.radians(a)), 0) for a in range(-38, 219, 8)]
     stem(p, "glow", arc, 0.0056, 0.0056, 7, 0.03)
     arc = [at(m, (r_ + 0.0260) * math.cos(math.radians(a)), (r_ + 0.0260) * math.sin(math.radians(a)), 0) for a in range(10, 171, 8)]
     stem(p, "trim", arc, 0.0040, 0.0040, 6, 0.03)
+    dice = random.Random(8)
+    for a, size in ((-38, 0.0300), (90, 0.0230), (219, 0.0340)):                      # as pedras: é por elas que se vê que anda à roda
+        q = at(m, r_ * math.cos(math.radians(a)), r_ * math.sin(math.radians(a)), 0)
+        gem(p, "shell", T(*q), [(dice.uniform(-1, 1) * size, dice.uniform(-1, 1) * size, dice.uniform(-0.6, 0.6) * size) for _ in range(9)], 0.0)
 
 
 # ======================================================================================
@@ -897,6 +906,7 @@ def build_body(model, face_role="face"):
     back(model.part("costas", "peito"))
     collar(model.part("gola", "peito"))
     cape(model.part("capa", "peito"))
+    crest(model.part("coroa", "peito"))
     light_ring(model.part("anel", "peito"))
     waist(model.part("cintura", "bacia"))
     pelvis(model.part("bacia", "bacia"))
@@ -950,11 +960,12 @@ def acao(outdir, me=None):
         joint = bn.two_bone(hip, ankle, (HIP - KNEE).length, (KNEE - ANKLE).length, Vector((yaw, 0, -1)))
         aims["coxa" + sfx], aims["canela" + sfx] = joint - hip, ankle - joint
         aims["pe" + sfx], aims["dedos" + sfx] = Vector((yaw, TOE_HINGE[0] / -TOE_HINGE[1], -1)), Vector((yaw, -0.076, -1))
-    aims["braco.R"], aims["antebraco.R"] = Vector((0.60, -0.80, 0.02)), Vector((0.30, -0.86, -0.42))
+    guard = {"braco.R": Vector((0.60, -0.80, 0.02)), "antebraco.R": Vector((0.30, -0.86, -0.42)), "roll": 74.0, "look": (0.06, 1.23, 0.0), "dist": 9.2, **getattr(me, "GUARD", {})}
+    aims["braco.R"], aims["antebraco.R"] = guard["braco.R"], guard["antebraco.R"]
     aims["braco.L"], aims["antebraco.L"] = Vector((-0.46, -0.84, -0.28)), Vector((-0.22, 0.62, -0.75))
-    bn.pose(arm, rots, aims, rolls={"antebraco.R": 74.0})
+    bn.pose(arm, rots, aims, rolls={"antebraco.R": guard["roll"]})
     cam = br.stage(900, 1200)
-    bn.aim(cam, (0.06, 1.23, 0.0), (-0.26, 0.03, -0.96), dist=9.2)
+    bn.aim(cam, guard["look"], (-0.26, 0.03, -0.96), dist=guard["dist"])
     bn.shot(out / "estudio-acao.png")
 
 

@@ -8,6 +8,8 @@ var sway := 0.0               # quanto sobe e desce (m)
 var pace := 1.0               # radianos por segundo
 var phase := 0.0
 var trail := 0.0              # quanto se pode atrasar (m)
+var axis := Vector3.ZERO      # e se também anda à roda (a auréola do HÉLIO novo): à volta de quê
+var turn := 0.0               # e a que passo (radianos por segundo)
 var lit := false              # aceso, à espera do trovão
 var _clock := 0.0
 var _seen := Vector3.INF      # onde ficou, no mundo
@@ -19,6 +21,9 @@ func setup(values: Array) -> void:
 	pace = float(values[1])
 	phase = float(values[2])
 	trail = float(values[3])
+	if values.size() > 7:
+		axis = Vector3(values[4], values[5], values[6]).normalized()
+		turn = float(values[7])
 
 func _process(dt: float) -> void:
 	_clock += dt
@@ -30,6 +35,8 @@ func _process(dt: float) -> void:
 		at += (home.affine_inverse() * _seen - at).limit_length(trail)
 		_seen = home * at
 	position = at
+	if turn != 0.0:
+		basis = basis * Basis(axis, turn * dt)
 
 ## Uma batida: as peles acendem-se e o tambor salta. Com `lit` fica aceso; senão, apaga-se.
 func strike() -> void:

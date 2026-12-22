@@ -10,7 +10,8 @@ com a marca "helio_novo".
 São o mesmo corpo: as pernas e a mão fazem-se uma vez (prefixo helion_); o que muda de cara tem peças de cada um
 (heliop_ no corrompido). As asas são nós à parte: a asa ("wing" no rig: o eixo e quanto se levanta) e, presas a ela, sete
 penas compridas ("quill": o eixo e quanto cada uma roda até abrir), que scripts/presentation/wings.gd abre quando ele
-carrega a luz. A auréola flutua ("float") e, no corrompido, as labaredas do sol negro andam à roda ("spin").
+carrega a luz. Os círculos das costas andam sempre à roda: a auréola, que também flutua ("float"), a roda do sol e, no
+corrompido, as labaredas do sol negro ("spin").
 """
 import json
 import re
@@ -80,9 +81,12 @@ def rig(prefix=PREFIX, arm=ARM):
             rest, spread = (hn.long_quill(k, side, w) for w in (0.0, 1.0))
             a, b = rest.to_3x3() @ Vector((0, 1, 0)), spread.to_3x3() @ Vector((0, 1, 0))
             add(f"RQuill{i}{k}", f"quill{i}{k}", f"RWing{i}", rest.translation, quill=[*bj.vec(a.cross(b).normalized()), round(a.angle(b) - WING_LIFT, 4)])
-    add("RHalo", "halo", "Body", hn.HALO, float=[0.0110, 0.9, 0.0, 0.03])
+    # Os círculos das costas andam sempre à roda: a auréola (a partida do corrompido, não), a roda do sol e as labaredas.
+    turn = [*bj.vec(Vector((0, 0.06, -1)).normalized()), 0.40] if prefix == PREFIX else []
+    add("RHalo", "halo", "Body", hn.HALO, float=[0.0110, 0.9, 0.0, 0.03, *turn])
+    add("RHub", "hub", "Body", hn.HUB, spin=[*bj.vec(Vector((0, 0.02, 1)).normalized()), 0.90])
     if prefix != PREFIX:
-        add("RFlames", "flames", "Body", hp.SUNSET, spin=[0.0, 0.0, 1.0, 0.16])
+        add("RFlames", "flames", "Body", hp.SUNSET, spin=[0.0, 0.0, 1.0, 0.45])
     return entry, muzzle
 
 
@@ -133,7 +137,7 @@ def arm_part(p):
 def own_parts(prefix, arm):
     """O que cada versão tem de seu: {nome: função}."""
     parts = {"head": head_part(prefix + "head"), "torso": torso_part if prefix == PREFIX else dusk_torso, "shoulders": shoulders_part, "arm": arm_part,
-             "halo": lambda p: hn.halo(jogo.Placed(p))}
+             "halo": lambda p: hn.halo(jogo.Placed(p)), "hub": lambda p: hn.wheel(jogo.Placed(p))}
     for i, side in enumerate((1, -1)):
         parts[f"wing{i}"] = lambda p, side=side: hn.wing(jogo.Placed(p), side)
         for k in range(len(hn.LONG)):

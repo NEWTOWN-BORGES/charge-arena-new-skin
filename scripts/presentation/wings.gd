@@ -31,11 +31,14 @@ static func of(robot: Node) -> Array:
 		return []
 	return ["RWing0", "RWing1"].map(func(wing): return robot.find_child(wing, true, false)).filter(func(wing): return wing != null and wing.has_method("hold"))
 
-## Abre ou fecha as asas do robô, se as tiver; no corrompido, as labaredas do sol negro disparam a girar.
+## Abre ou fecha as asas do robô, se as tiver; a roda do sol e, no corrompido, as labaredas do sol negro disparam a girar.
 static func spread(robot: Node, on: bool, seconds: float = 2.0) -> void:
 	var pair := of(robot)
 	for wing in pair:
 		wing.called = on
-	var flames: Node = robot.find_child("RFlames", true, false) if on and not pair.is_empty() else null
-	if flames != null and flames.has_method("whirl"):
-		flames.whirl(9.0, seconds)
+	if not on or pair.is_empty():
+		return
+	for part in ["RHub", "RFlames"]:
+		var wheel: Node = robot.find_child(part, true, false)
+		if wheel != null and wheel.has_method("whirl"):
+			wheel.whirl(5.0, seconds)

@@ -779,8 +779,9 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 		# Um corrompido pode trocar uma peça do braço por outra no mesmo sítio ("rig_parts" no
 		# parts_add do roster: o GANCHO NEGRO tem uma ponta de espada em vez do arpéu da boca).
 		var piece_part: String = String(plan.parts.get("rig_parts", {}).get(String(e.part), String(e.part)))
-		for mesh in _mount(view, node, plan.key + ":" + piece_part, [[piece_part, Transform3D.IDENTITY]], paint):
-			mesh.position -= pivot
+		if piece_part != "":      # (um nó sem peça só leva os outros atrás: o meio das lâminas do ECLIPSE novo)
+			for mesh in _mount(view, node, plan.key + ":" + piece_part, [[piece_part, Transform3D.IDENTITY]], paint):
+				mesh.position -= pivot
 		node.set_meta("rig_rest", node.position)
 		node.set_meta("rig_keys", e.keys)
 		node.set_meta("rig_track", String(e.get("track", "deploy")))

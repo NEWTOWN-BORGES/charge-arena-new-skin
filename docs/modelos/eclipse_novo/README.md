@@ -14,6 +14,7 @@ RUBRO, da história difícil, ainda não mudou.
 | `estudio.jpg` | O modelo no Blender: em guarda, a três quartos, de costas e a cara. |
 | `hangar.jpg` | No hangar do jogo: com a espada feita, com as lascas a voar e com a mão. |
 | `onda.jpg` | A onda de choque na arena, ao retardador. |
+| `rubro.jpg` | A proposta do ECLIPSE RUBRO: com a foice, a três quartos, de costas e a cara. |
 
 ## O que ele conta
 
@@ -21,6 +22,7 @@ RUBRO, da história difícil, ainda não mudou.
 |---|---|
 | Singularidade a pairar na garra esquerda | É a anomalia do mapa em ponto pequeno, com os seus anéis e as suas pedras |
 | Dez lâminas de obsidiana a flutuar atrás dos ombros, num anel de luz | À volta dele nada pesa, como na cratera |
+| Coroa de prata com a lua, a pairar à frente do pano da capa | O sinal dele, onde o HÉLIO tem a roda do sol |
 | Cornos em lua à volta de um disco negro | O sol do HÉLIO, apagado |
 | Buraco no peito, com dentes para dentro | O sítio de onde a singularidade saiu |
 | Só a espinha por baixo das costelas, com luz entre as vértebras | O que resta de quem ele era |
@@ -28,6 +30,9 @@ RUBRO, da história difícil, ainda não mudou.
 | Três chaves ao cinto | As dos cadeados do MAGNUS |
 
 **Ancas (só dele):** uma esfera negra a pairar dentro de uma lua de prata, sem lhe tocar.
+
+**Os círculos das costas rodam sempre:** o anel de luz das lâminas, com as suas três pedras, anda para um lado, e a coroa da
+capa para o outro (`spin` no rig).
 
 **Cara (`void`):** uma fresta em V numa máscara fechada, com duas lascas de luz vermelha. Em todas as emoções os olhos só
 se estreitam, se acendem, falham ou se apagam; onde os outros mostram um coração ou uma estrela, ele mostra um sol negro.
@@ -58,6 +63,14 @@ As lâminas são de `scripts/presentation/shards.gd` (os nós `shards` e `shard`
 
 Na Temporada 2 é ele que está por trás de tudo: na final da primeira Taça deixou o HÉLIO engolir a singularidade de
 propósito, porque ela precisava de uma casa.
+
+## O corrompido: ECLIPSE RUBRO (proposta)
+
+`rubro.jpg` mostra o da história difícil, que ainda não está no jogo. É o mesmo esqueleto com mais corpo (ombros, peito, braços
+e coxas), em vermelho-sangue e osso, com os olhos em branco. A singularidade rebentou-lhe o peito e ficou lá dentro, os
+cornos têm espinhos e mais dois de touro, a lua é de sangue, a capa arde em cinco tiras e às costas leva um sol negro com
+labaredas. A espada é a Foice do Eclipse: três lascas fazem o cabo em espiral e duas a lâmina curva. Refaz-se com
+`python3 tools/blender/eclipse_rubro.py estudio <pasta>`.
 
 ## Como se refaz
 

@@ -554,6 +554,11 @@ func wings() -> void:
 		var seen: Array = measure(body)
 		var box: AABB = seen[0]
 		check(int(seen[1]) < 90000, "%s: %.2f m até ao cimo, %d triângulos" % [who, box.end.y, int(seen[1])])
+		for turning in ["RHalo", "RHub"]:
+			var circle: Node3D = body.get_node(turning)
+			var was: Basis = circle.basis
+			circle._process(1.0)
+			check(circle.basis.is_equal_approx(was) == (turning == "RHalo" and skin == 21), "%s: %s" % [who, "a auréola partida não gira" if turning == "RHalo" and skin == 21 else "o círculo %s das costas anda à roda" % turning])
 		var flames: Node3D = body.get_node_or_null("RFlames")
 		check((flames != null) == (skin == 21), "o sol negro é só do corrompido")
 		if flames != null:
@@ -575,11 +580,16 @@ func shards() -> void:
 	var body := Node3D.new()
 	view.add_child(body)
 	Robots.build(view, body, 5, Color("00caff"))
-	for path in ["RWheel", "Head/RDisc", "Arm/ROrb/ROrbit"]:
+	for path in ["RWheel", "RWheel/RRing", "Head/RDisc", "Arm/ROrb/ROrbit"]:
 		check(body.get_node_or_null(path) != null, "o ECLIPSE tem " + path)
 	var wheel: Node = Shards.of(body)
 	var orb: Node3D = body.get_node("Arm/ROrb")
 	check(wheel.blades.size() == 10, "dez lâminas a flutuar")
+	for path in ["RWheel/RRing", "RCrest"]:
+		var ring: Node3D = body.get_node(path)
+		var was: Basis = ring.basis
+		ring._process(1.0)
+		check(not ring.basis.is_equal_approx(was) and ring.position.is_equal_approx(ring.get_meta("rig_rest")), "nas costas, %s anda sempre à roda no mesmo sítio" % path)
 	var run := func(steps: int) -> void:
 		for i in steps:
 			wheel._process(0.05)

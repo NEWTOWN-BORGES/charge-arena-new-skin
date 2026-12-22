@@ -7,9 +7,11 @@ Escreve art/robots/eclipsenovo.glb e atualiza a cabeça no roster, as juntas das
 estas peças na entrada "alt"."eclipse_novo".
 
 O que nele não pesa são nós à parte, que scripts/presentation/shards.gd e floater.gd mexem:
-- o anel de luz ("shards" no rig: o eixo e quanto se atrasa) e, presas a ele, as dez lâminas ("shard": o ângulo dela no
+- o meio das costas ("shards" no rig: o eixo e quanto se atrasa), com o anel de luz, que anda sempre à roda ("spin"), e as
+  dez lâminas ("shard": o ângulo dela no
   anel em repouso e o ângulo na coroa que fazem quando ele chama a singularidade, em radianos, e a distância da raiz ao
   meio), todas com o pivô no meio do anel;
+- a coroa do eclipse que paira por cima da capa, também sempre à roda;
 - o disco negro entre os cornos, preso à cabeça;
 - a singularidade por cima da garra esquerda, presa ao braço, com os anéis e as pedras a andar à roda dela ("spin").
 
@@ -58,12 +60,14 @@ LOOSE = [entry[0].lower() for entry in ARM.moving]
 def rig():
     entry, muzzle = ARM.rig(ec.TIP_V, 3.8, 0.5, viewmodel=[0.72, -0.04])
     still = [[0.0, bj.ZERO, bj.IDENT]]
-    add = lambda name, part, parent, pivot, **more: entry["nodes"].append({"name": name, "part": PREFIX + part, "parent": parent, "pivot": bj.vec(pivot), "keys": still, **more})
-    add("RWheel", "wheel", "Body", ec.WHEEL, shards=[0.0, 0.0, 1.0, 0.07])
+    add = lambda name, part, parent, pivot, **more: entry["nodes"].append({"name": name, "part": PREFIX + part if part else "", "parent": parent, "pivot": bj.vec(pivot), "keys": still, **more})
+    add("RWheel", "", "Body", ec.WHEEL, shards=[0.0, 0.0, 1.0, 0.07])
+    add("RRing", "ring", "RWheel", ec.WHEEL, spin=[0.0, 0.0, 1.0, 0.50])
     for i, side in enumerate((1, -1)):
         for k, shard in enumerate(ec.SHARDS):
             rest, crown = (math.radians(90 - side * deg) for deg in (shard[0], CROWN * (k + 0.5)))
             add(f"RShard{i}{k}", f"shard{i}{k}", "RWheel", ec.WHEEL, shard=[round(rest, 5), round(crown, 5), shard[1]])
+    add("RCrest", "crest", "Body", ec.CREST, spin=[*bj.vec(Vector((0, 0.12, 1)).normalized()), -0.45])
     add("RDisc", "disc", "Head", ec.MOON, float=[0.0070, 0.8, 0.0, 0.02])
     add("ROrb", "orb", "Arm", ec.orb_at(), float=[0.0090, 1.3, 1.0, 0.05])
     tilt = (Vector((0.16, 1.0, 0.10))).normalized()
@@ -99,7 +103,7 @@ def arm_part(p):
 if __name__ == "__main__":
     loose = lambda fn: lambda p: fn(jogo.Placed(p))
     parts = {"head": head_part, "torso": torso_part, "shoulders": shoulders_part, "arm": arm_part,
-             "wheel": loose(ec.light_ring), "disc": loose(ec.black_moon), "orb": loose(ec.orb), "orbit": loose(ec.orb_ring)}
+             "ring": loose(ec.light_ring), "crest": loose(ec.crest), "disc": loose(ec.black_moon), "orb": loose(ec.orb), "orbit": loose(ec.orb_ring)}
     for i, side in enumerate((1, -1)):
         for k in range(len(ec.SHARDS)):
             parts[f"shard{i}{k}"] = lambda p, k=k, side=side: ec.floating(jogo.Placed(p), k, side)

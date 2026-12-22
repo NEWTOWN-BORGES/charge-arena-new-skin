@@ -316,11 +316,7 @@ HUB = Vector((0, 1.5800, 0.1800))
 def back(p):
     gem(p, "shell", ID, both([(0.1200, 1.4600, 0.1300), (0.1700, 1.5600, 0.1350), (0.1500, 1.7000, 0.1350), (0.0600, 1.7460, 0.1300), (0.0800, 1.4400, 0.1300),
                               (0.0900, 1.4900, 0.1780), (0.1240, 1.5700, 0.1840), (0.1040, 1.6700, 0.1820), (0.0500, 1.7100, 0.1700)]), 0.0070)
-    m = facing(HUB, (0, 0.02, 1))
-    mtube(p, "dark", sub(m, 0, 0, 0.0060) @ FLAT, 0.0800, 0.0400, 40, bevel=0.005)
-    br.gear(p, "trim", sub(m, 0, 0, 0.0220) @ FLAT, 0.0860, 24, 0.0160)
-    mtube(p, "hazard", sub(m, 0, 0, 0.0320) @ FLAT, 0.0700, 0.0100, 36, bevel=0.003)
-    sun(p, sub(m, 0, 0, 0.0350), 0.0340, 16, 0.86, 0.54, depth=0.0090)
+    mtube(p, "dark", sub(facing(HUB, (0, 0.02, 1)), 0, 0, 0.0060) @ FLAT, 0.0800, 0.0400, 40, bevel=0.005)
     for s in (-1, 1):                    # os encaixes das asas e, por baixo, as duas reservas de luz
         q = WING_AT(s)
         mtube(p, "dark", facing(q, (s * 0.35, 0, 1)) @ FLAT, 0.0460, 0.0560, 28, bevel=0.006)
@@ -333,6 +329,14 @@ def back(p):
             slab(p, "glow", sub(c, 0, -0.0300 + 0.0300 * k, 0.0300), (0.0130, 0.0220, 0.0080), 0.0030)
         hose(p, [at(c, 0, 0.0760, 0), at(c, 0, 0.0960, 0.0040), Vector((s * 0.0560, 1.5000, 0.1860)), Vector((s * 0.0460, 1.5200, 0.1960))], 0.0070, "rubber", 8)
         hose(p, [at(c, 0, -0.0760, 0), at(c, 0, -0.0960, 0.0020), Vector((s * 0.0380, 1.2860, 0.1240)), Vector((s * 0.0300, 1.2560, 0.1000))], 0.0070, "rubber", 8)
+
+
+def wheel(p):
+    """A roda do sol, ao meio das costas: no jogo anda à roda."""
+    m = facing(HUB, (0, 0.02, 1))
+    br.gear(p, "trim", sub(m, 0, 0, 0.0220) @ FLAT, 0.0860, 24, 0.0160)
+    mtube(p, "hazard", sub(m, 0, 0, 0.0320) @ FLAT, 0.0700, 0.0100, 36, bevel=0.003)
+    sun(p, sub(m, 0, 0, 0.0350), 0.0340, 16, 0.86, 0.54, depth=0.0090)
 
 
 WING_AT = lambda s: Vector((s * 0.1150, 1.6250, 0.1720))
@@ -397,18 +401,16 @@ def wing(p, side):
         feather(p, quill(M, ELBOW_A.lerp(WRIST_A, lerp(0.34, 0.02, k / 2)), lerp(lerp(166, 172, k / 2), lerp(134, 142, k / 2), OPEN), -0.0010), 0.1300, 0.0700, "trim", 0.0220, 0.0, spine=False)
 
 
-HALO, HALO_R = Vector((0, 2.0400, 0.1150)), 0.2150
+HALO, HALO_R = Vector((0, 2.0400, 0.2150)), 0.2150
 
 
 def halo(p):
-    """A auréola: um aro de luz e, à volta, raios de ouro que flutuam sem nada que os segure."""
+    """A auréola: um aro de luz e, à volta, raios de ouro que flutuam sem nada que os segure. No jogo anda à roda."""
     m = facing(HALO, (0, 0.06, -1))
     lathe(p, "trim", m @ FLAT, [(HALO_R - 0.0080, -0.0070), (HALO_R + 0.0080, -0.0070), (HALO_R + 0.0110, 0.0), (HALO_R + 0.0080, 0.0070), (HALO_R - 0.0080, 0.0070), (HALO_R - 0.0110, 0.0), (HALO_R - 0.0080, -0.0070)], 72)
     mring(p, "glow", m @ FLAT, HALO_R - 0.0150, 0.0052, 72, 8)
     for k in range(20):
         a = 18 * k
-        if 180 < a < 360:                               # por baixo ficam os ombros
-            continue
         long = k % 2 == 1
         q, r0, ln, w = m @ Matrix.Rotation(math.radians(a - 90), 4, "Z"), HALO_R + 0.0260, 0.1360 if long else 0.0760, 0.0165 if long else 0.0120
         gem(p, "trim", q, [(0, r0, 0), (-w, r0 + ln * 0.30, 0), (w, r0 + ln * 0.30, 0), (0, r0 + ln * 0.30, -0.0080), (0, r0 + ln * 0.30, 0.0080), (0, r0 + ln, 0)], 0.0008)
@@ -962,6 +964,7 @@ def build_body(model, face_role="face"):
     torso(model.part("peito", "peito"))
     back(model.part("costas", "peito"))
     halo(model.part("aureola", "peito"))
+    wheel(model.part("roda", "peito"))
     waist(model.part("cintura", "bacia"))
     pelvis(model.part("bacia", "bacia"))
     for side, sfx in ((1, ".R"), (-1, ".L")):
