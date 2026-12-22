@@ -49,3 +49,16 @@ Na BD, a primeira ronda decorre no mesmo recinto da cerimónia. As duas filas de
 A ficha mostra a cobertura da torre. Cada engrenagem desliza num dos dois carris laterais. O corredor central fica livre. O episódio «Um segundo em falta» passa-se na oficina. O interior fica para a revisão desse episódio.
 
 A versão da noite segue a [bíblia](../../voltara/cidade.md). A localização da segunda ronda da T2 está [por confirmar](../faltas.md#localizações-por-confirmar).
+
+## Baía do Farol · Para aprovação
+
+[Dia](baia-do-farol/dia.webp) · [Abismo Néon](baia-do-farol/noite.webp) · [Ficha completa](baia-do-farol/ficha.webp)
+
+![Baía do Farol, vista do cabo e dois ângulos submersos](baia-do-farol/ficha.webp)
+
+A foz do rio Volta fica a norte da arena. O farol às riscas e a casa do faroleiro ficam na ponta do cabo, a sudoeste. A plataforma assenta no fundo da baía, a seis metros de profundidade.
+
+| Temporada | Ronda | Cenas previstas |
+| --- | --- | --- |
+| 1 | 2 · SALVO | Apresentação dos dois rivais, quatro mísseis, vitória e derrota alternativa. |
+| 2 | 3 · SALVO BLINDADO | Regresso à arena submersa, agora no Abismo Néon. |

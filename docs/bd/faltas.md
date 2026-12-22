@@ -82,6 +82,10 @@ Cada missão de `city_episodes()` junta o BIT 0 e o AGENTE -2 ao rival indicado.
 - [ ] **Episódios de Voltara** — Os seis fillers e as 39 missões acima, com a introdução, a sequência de ação e o desfecho de cada episódio. Nas missões, manter a condição e o valor definidos no guião.
 - [ ] **Extras do mapa** — 68 finais alternativos, contando o treino, 22 rondas, seis fillers e 39 missões. Cada derrota ilustrada respeita as falas de `lost` e termina em «Voltar ao mapa».
 
+## Fichas de cenário por aprovar
+
+- [ ] **[Baía do Farol](cenarios/baia-do-farol/ficha.webp)** — Dia para a ronda 2 do SALVO e Abismo Néon para a ronda 3 do SALVO BLINDADO. Rever os ângulos antes de desenhar a primeira página.
+
 ## Localizações por confirmar
 
 - [ ] **Oficina do Relógio** — [Ficha da cobertura aprovada](cenarios/oficina-do-relogio/ficha.webp). A [bíblia de Voltara](../voltara/cidade.md) identifica a versão noturna como Cidade Negra e associa-lhe o ROSCA TURBO. Na ronda 2 da T2, o [guião](../../scripts/story/story_script.gd) atribui o Vale Corrompido ao ROSCA em `S2_WORLD`. Confirmar o local dessa luta antes de a desenhar. Na BD, o combate da T1 decorre no Estádio de Voltara por decisão de continuidade. A fala original do VOLTZ em `OPENING` fica preservada no JSON.
