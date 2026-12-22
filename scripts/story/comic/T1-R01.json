@@ -1,0 +1,165 @@
+{
+  "titulo": "ROSCA",
+  "lugar": "Oficina do Relógio · Ronda 1",
+  "formato": [
+    1024,
+    710
+  ],
+  "quadros": [
+    {
+      "id": "T1-R01-P01-Q01",
+      "capitulo": "ROSCA",
+      "cena": "ROSCA_BEFORE",
+      "marcador": null,
+      "personagens": [
+        "BIT",
+        "ROSCA"
+      ],
+      "desfecho": "oficial",
+      "plano": "geral aéreo",
+      "acao": "No alto da torre do relógio, o BIT e o ROSCA ocupam extremos opostos da arena.",
+      "emocao": "expectativa",
+      "desenho": "res://art/story/comic/T1-R01/T1-R01-P01-Q01.webp",
+      "altura": 690,
+      "imagem": [
+        0,
+        114,
+        1024,
+        576
+      ],
+      "recorte": [
+        0,
+        114,
+        1024,
+        576
+      ],
+      "baloes": [
+        {
+          "quem": "NARRADOR",
+          "texto": "Um estreante na grelha.",
+          "original": "Um estreante na grelha.",
+          "chave": "Um estreante na grelha.",
+          "tipo": "legenda",
+          "telefone": false,
+          "posicao": [
+            30,
+            19,
+            964,
+            76
+          ],
+          "cauda": null
+        }
+      ]
+    },
+    {
+      "id": "T1-R01-P01-Q02",
+      "capitulo": "ROSCA",
+      "cena": "ROSCA_BEFORE",
+      "marcador": null,
+      "personagens": [
+        "ROSCA"
+      ],
+      "desfecho": "oficial",
+      "plano": "pormenor",
+      "acao": "O motor faz vibrar a chapa sob a bota do ROSCA.",
+      "emocao": "tensão",
+      "desenho": "res://art/story/comic/T1-R01/T1-R01-P01-Q02.webp",
+      "altura": 650,
+      "imagem": [
+        -24,
+        0,
+        1072,
+        536
+      ],
+      "recorte": [
+        0,
+        0,
+        1024,
+        536
+      ],
+      "baloes": [
+        {
+          "quem": "NARRADOR",
+          "texto": "O motor já ruge.",
+          "original": "O motor já ruge.",
+          "chave": "O motor já ruge.",
+          "tipo": "legenda",
+          "telefone": false,
+          "posicao": [
+            30,
+            555,
+            964,
+            76
+          ],
+          "cauda": null
+        }
+      ]
+    },
+    {
+      "id": "T1-R01-P01-Q03",
+      "capitulo": "ROSCA",
+      "cena": "ROSCA_BEFORE",
+      "marcador": null,
+      "personagens": [
+        "ROSCA"
+      ],
+      "desfecho": "oficial",
+      "plano": "contrapicado",
+      "acao": "O mecânico mede o estreante de alto a baixo.",
+      "emocao": "provocação",
+      "desenho": "res://art/story/comic/T1-R01/T1-R01-P01-Q03.webp",
+      "altura": 790,
+      "imagem": [
+        -8,
+        114,
+        1040,
+        520
+      ],
+      "recorte": [
+        0,
+        114,
+        1024,
+        520
+      ],
+      "baloes": [
+        {
+          "quem": "ROSCA",
+          "texto": "Então tu é que és o estudante?",
+          "original": "Então tu é que és o estudante? Um BIT de série na Taça. Isto vai ser rápido.",
+          "chave": "BD_T1_R01_133A",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            145,
+            19,
+            734,
+            76
+          ],
+          "cauda": [
+            523,
+            160
+          ]
+        },
+        {
+          "quem": "ROSCA",
+          "texto": "Um BIT de série na Taça. Isto vai ser rápido.",
+          "original": "Então tu é que és o estudante? Um BIT de série na Taça. Isto vai ser rápido.",
+          "chave": "BD_T1_R01_133B",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            214,
+            653,
+            596,
+            118
+          ],
+          "cauda": [
+            674,
+            588
+          ]
+        }
+      ]
+    }
+  ],
+  "saida": null
+}
