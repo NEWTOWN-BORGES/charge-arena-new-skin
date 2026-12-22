@@ -74,9 +74,9 @@ Cada missão de `city_episodes()` junta o BIT 0 e o AGENTE -2 ao rival indicado.
 ## Cenas por ilustrar e aprovar
 
 - [x] **[Piloto aprovado](paginas/README.md)** — Capítulo 1 «A MULTA» completo. No capítulo 3, regras, treino com a BATIDA, `TRAINING_WON` e `TRAINING_AFTER`. O extra usa `TRAINING_LOST`.
-- [ ] **[UMA CHAMADA](paginas/T1-C02/README.md)** — Nova montagem para revisão, com 6 páginas e 18 quadros. O BIT liga à BATIDA em alta-voz. A cena passa-se inteiramente em [casa do BIT](cenarios/casa-do-bit/ficha.webp).
+- [x] **[UMA CHAMADA](paginas/T1-C02/README.md)** — Montagem aprovada, com 6 páginas e 18 quadros. O BIT liga à BATIDA em alta-voz. A cena passa-se inteiramente em [casa do BIT](cenarios/casa-do-bit/ficha.webp).
 - [x] **[A TAÇA](paginas/T1-C04/README.md)** — Capítulo 4 aprovado. As 5 páginas e os 14 quadros cobrem `OPENING`, desde a abertura no [Estádio de Voltara](cenarios/estadio/ficha.webp) até à chamada de ROSCA e BIT. O primeiro combate pertence à ronda 1.
-- [ ] **[NAS SOMBRAS](paginas/T1-C00/README.md)** — 3 páginas e 9 quadros para revisão. No [Posto Eclipse](cenarios/posto-eclipse/ficha.webp), as duas figuras permanecem em sombra.
+- [x] **[NAS SOMBRAS](paginas/T1-C00/README.md)** — 3 páginas e 9 quadros aprovados. No [Posto Eclipse](cenarios/posto-eclipse/ficha.webp), as duas figuras permanecem em sombra.
 - [ ] **Rondas da T1** — Antes, luta e vitória das 11 rondas. «A OFICINA» após a ronda 3, «ENTRETANTO» após a 5, «A PROVA» após a 7 e a lição do HÉLIO (`teach`) após a 10. Epílogos «O CAMPEÃO» e «MAIS TARDE».
 - [ ] **T2** — «O REGRESSO» inclui a primeira luta, com MAGNUS. Seguem-se `S2_AFTER_MAGNUS`, «SEM SINAL», «A SEGUNDA TEMPORADA» e as restantes dez rondas. «MEMÓRIAS» após a ronda 4 e «A TORRE DO SOL» após a 7. A ronda 11 inclui «A FINAL» e o epílogo «A LUZ DE VOLTA».
 - [ ] **Episódios de Voltara** — Os seis fillers e as 39 missões acima, com a introdução, a sequência de ação e o desfecho de cada episódio. Nas missões, manter a condição e o valor definidos no guião.
@@ -84,4 +84,4 @@ Cada missão de `city_episodes()` junta o BIT 0 e o AGENTE -2 ao rival indicado.
 
 ## Localizações por confirmar
 
-- [ ] **Oficina do Relógio** — [Ficha da cobertura para aprovação](cenarios/oficina-do-relogio/ficha.webp). A [bíblia de Voltara](../voltara/cidade.md) identifica a versão noturna como Cidade Negra e associa-lhe o ROSCA TURBO. Na ronda 2 da T2, o [guião](../../scripts/story/story_script.gd) atribui o Vale Corrompido ao ROSCA em `S2_WORLD`. Confirmar o local dessa luta antes de a desenhar. A ronda 1 da T1 passa-se na Oficina do Relógio.
+- [ ] **Oficina do Relógio** — [Ficha da cobertura aprovada](cenarios/oficina-do-relogio/ficha.webp). A [bíblia de Voltara](../voltara/cidade.md) identifica a versão noturna como Cidade Negra e associa-lhe o ROSCA TURBO. Na ronda 2 da T2, o [guião](../../scripts/story/story_script.gd) atribui o Vale Corrompido ao ROSCA em `S2_WORLD`. Confirmar o local dessa luta antes de a desenhar. A ronda 1 da T1 passa-se na Oficina do Relógio.

@@ -38,7 +38,7 @@ Da porta, vemos o candeeiro e o rádio à esquerda do portátil e o telemóvel �
 
 A ficha mostra o espaço vazio para fixar os ângulos. Em «A TAÇA», a cerimónia decorre à noite, com os cem mil lugares ocupados. O HÉLIO está iluminado numa ponta da tribuna de honra. A outra ponta fica em sombra.
 
-## Oficina do Relógio · Para aprovação
+## Oficina do Relógio · Ficha aprovada
 
 [Dia](oficina-do-relogio/dia.webp) · [Cidade Negra](oficina-do-relogio/noite.webp) · [Ficha completa](oficina-do-relogio/ficha.webp)
 
