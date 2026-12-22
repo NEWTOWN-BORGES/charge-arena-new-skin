@@ -343,6 +343,142 @@
           ]
         }
       ]
+    },
+    {
+      "id": "T1-C04-P03-Q01",
+      "capitulo": "A TAÇA",
+      "cena": "OPENING",
+      "personagens": [
+        "HÉLIO"
+      ],
+      "desfecho": "oficial",
+      "plano": "contrapicado",
+      "acao": "Um foco de luz encontra o HÉLIO na tribuna de honra.",
+      "emocao": "admiração",
+      "desenho": "res://art/story/comic/T1-C04/T1-C04-P03-Q01.webp",
+      "altura": 670,
+      "imagem": [
+        -2,
+        156,
+        1028,
+        514
+      ],
+      "recorte": [
+        0,
+        156,
+        1024,
+        514
+      ],
+      "baloes": [
+        {
+          "quem": "VOLTZ",
+          "texto": "E na tribuna de honra, o campeão em título. O cavaleiro do sol… o HÉLIO!",
+          "original": "E na tribuna de honra, o campeão em título. O cavaleiro do sol… o HÉLIO!",
+          "chave": "BD_T1_C04_117",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            30,
+            19,
+            964,
+            118
+          ],
+          "cauda": [
+            15,
+            202
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-C04-P03-Q02",
+      "capitulo": "A TAÇA",
+      "cena": "OPENING",
+      "personagens": [
+        "HÉLIO"
+      ],
+      "desfecho": "oficial",
+      "plano": "médio",
+      "acao": "O campeão saúda os participantes.",
+      "emocao": "respeito",
+      "desenho": "res://art/story/comic/T1-C04/T1-C04-P03-Q02.webp",
+      "altura": 726,
+      "imagem": [
+        -58,
+        0,
+        1140,
+        570
+      ],
+      "recorte": [
+        0,
+        0,
+        1024,
+        570
+      ],
+      "baloes": [
+        {
+          "quem": "HÉLIO",
+          "texto": "Boa sorte a todos. Que vença quem lutar com honra.",
+          "original": "Boa sorte a todos. Que vença quem lutar com honra.",
+          "chave": "Boa sorte a todos. Que vença quem lutar com honra.",
+          "tipo": "fala",
+          "telefone": false,
+          "posicao": [
+            116,
+            589,
+            792,
+            118
+          ],
+          "cauda": [
+            443,
+            524
+          ]
+        }
+      ]
+    },
+    {
+      "id": "T1-C04-P03-Q03",
+      "capitulo": "A TAÇA",
+      "cena": "OPENING",
+      "personagens": [
+        "ECLIPSE"
+      ],
+      "desfecho": "oficial",
+      "sombra": true,
+      "plano": "geral",
+      "acao": "Para lá dos aplausos, um vulto permanece imóvel na sombra.",
+      "emocao": "inquietação",
+      "desenho": "res://art/story/comic/T1-C04/T1-C04-P03-Q03.webp",
+      "altura": 734,
+      "imagem": [
+        -66,
+        156,
+        1156,
+        578
+      ],
+      "recorte": [
+        0,
+        156,
+        1024,
+        578
+      ],
+      "baloes": [
+        {
+          "quem": "NARRADOR",
+          "texto": "Na outra ponta da tribuna, um vulto escuro não aplaude.",
+          "original": "Na outra ponta da tribuna, um vulto escuro não aplaude.",
+          "chave": "Na outra ponta da tribuna, um vulto escuro não aplaude.",
+          "tipo": "legenda",
+          "telefone": false,
+          "posicao": [
+            30,
+            19,
+            964,
+            118
+          ],
+          "cauda": null
+        }
+      ]
     }
   ],
   "saida": null
