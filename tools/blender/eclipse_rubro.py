@@ -11,7 +11,8 @@ pesado: ombros mais afastados, braços, mãos e pernas mais grossos. É um eclip
 - atrás da cabeça, o sol negro, com lâminas em foice à volta;
 - o ombro e o braço esquerdos cobertos de cristais da singularidade; a capa feita em tiras queimadas;
 - ao cinto, um cadeado do MAGNUS, partido: já não o prende;
-- a Foice do Eclipse: as três primeiras lascas enrolam-se e fazem o cabo, as duas últimas a lâmina.
+- a Foice do Eclipse: a espada em espiral, maior do que a do ECLIPSE, sai do pulso e serve de cabo; na ponta dela abre-se a
+  lâmina da foice, com mais de um metro e meio.
 """
 import math
 import random
@@ -64,7 +65,7 @@ SHOULDER, ELBOW, WRIST, HELD = (q + Vector((OUT, 0, 0)) for q in (ec.SHOULDER, e
 HAND = 1.52
 FOOT = 1.18
 TOE_HINGE = (ec.TOE_HINGE[0], ec.TOE_HINGE[1] * FOOT)
-OLD = {name: getattr(ec, name) for name in ("upper_arm", "block", "cuff", "shoulder", "thigh", "shin", "foot", "toe", "waist", "neck", "pelvis", "torso", "blade_piece", "blade_done", "arm_motion", "bones", "build_body")}
+OLD = {name: getattr(ec, name) for name in ("upper_arm", "block", "cuff", "shoulder", "thigh", "shin", "foot", "toe", "waist", "neck", "pelvis", "torso", "blade_piece", "blade_done", "born", "blade_out", "arm_motion", "bones", "build_body")}
 
 
 def grown(body, side, front, back):
@@ -339,18 +340,23 @@ def keys(p):
 
 
 # ======================================================================================
-# A Foice do Eclipse
+# A Foice do Eclipse: a espada em espiral, maior do que a do ECLIPSE, serve de cabo; na ponta abre-se a lâmina da foice
 # ======================================================================================
-PARTS = ((0.1040, 0.1900), (0.0980, 0.1800), (0.0920, 0.1700), (0.0, 0.0), (0.0, 0.0))       # o cabo enrolado; e as duas da lâmina
+HILT = 5                                                # as lascas da espada; as outras duas são as metades da foice
+PARTS = ((0.2240, 0.2700), (0.2200, 0.2300), (0.2100, 0.2200), (0.1940, 0.2100), (0.1660, 0.3600), (0.0, 0.0), (0.0, 0.0))
+CORE_T = 0.0430
 OUTLINE, _v = [], ec.SWORD_V
-for _w, _l in PARTS[:3]:
+for _w, _l in PARTS[:HILT]:
     OUTLINE.append((_v, _w, _l))
     _v -= _l + ec.FISSURE
-NECK_V = _v                                             # onde a lâmina se prende ao cabo
-CENTRE, ROUND = Vector((0, NECK_V + 0.4200, 0.1300)), 0.5600             # o arco da foice, no plano v-w do antebraço (w fica para baixo com ela em riste)
-ARCS = ((-40.0, 16.0), (18.5, 84.0))                    # os graus de cada metade
-TIP_V = NECK_V - 0.2700
-BLADES = ((-58, -0.2050), (62, -0.1900), (178, -0.2150), (-122, -0.1750), (118, -0.2000))
+TIP_V = _v + ec.FISSURE
+CROSS_V = TIP_V + 0.3300                                # onde a lâmina atravessa a espada: a ponta dela fica de fora, como a de uma lança
+ROUND, WIDE = 0.9000, 0.1340                            # o raio da foice e a meia largura da lâmina
+LEAN = 14.0                                             # os graus do arco onde a espada passa
+CENTRE = Vector((0, CROSS_V + math.cos(math.radians(LEAN)) * ROUND, math.sin(math.radians(LEAN)) * ROUND))    # no plano v-w do antebraço (w fica para baixo com ela em riste)
+ARCS = ((-42.0, 14.0), (14.9, 86.0))                    # os graus de cada metade
+BLADES = ((-58, -0.2050), (62, -0.1900), (178, -0.2150), (-122, -0.1750), (118, -0.2000), (26, -0.1700), (-22, -0.1500))
+OUT_AT, SPIN_AT, OPEN_AT = (0.27, 0.80), (0.05, 0.82), ((0.70, 0.88), (0.78, 0.99))         # sai a espada; depois abre-se a foice, uma metade a seguir à outra
 
 
 def arc_point(deg, off=0.0, u=0.0):
@@ -359,10 +365,10 @@ def arc_point(deg, off=0.0, u=0.0):
 
 
 def blade_done(k):
-    if k < 3:
+    if k < HILT:
         v0, _w, ln = OUTLINE[k]
         return T(0, v0 - ln / 2, 0) @ Matrix.Rotation(math.radians(90) + ec.TWIST * (ec.SWORD_V - v0 + ln / 2), 4, "Y")
-    a0, a1 = ARCS[k - 3]
+    a0, a1 = ARCS[k - HILT]
     mid = (a0 + a1) / 2
     y = (arc_point(mid - 1) - arc_point(mid + 1)).normalized()             # Y para o lado do calcanhar
     m = Matrix((y.cross(X), y, X)).transposed().to_4x4()
@@ -370,36 +376,68 @@ def blade_done(k):
     return m
 
 
+def born(k):
+    return OLD["born"](k) if k < HILT else CROSS_V - TIP_V
+
+
+def blade_out(k, t):
+    """O cabo sai do pulso como a espada. A foice vem com ele, encolhida no sítio onde o atravessa; com a espada quase toda
+    cá fora, cresce a metade do meio, e a outra, dobrada por cima dela, abre-se como uma navalha."""
+    if k < HILT:
+        return OLD["blade_out"](k, t)
+    grown, opened = (ec.ease(t, *at_) for at_ in OPEN_AT)
+    turn = lambda point, deg: T(*point) @ Matrix.Rotation(math.radians(deg), 4, "X") @ T(*-point)
+    cross = Vector((0, CROSS_V, 0))
+    m = T(0, ec.SWORD_V - TIP_V - ec.gone(t), 0) @ T(*cross) @ Matrix.Scale(lerp(ec.SEED, 1.0, grown), 4) @ T(*-cross)
+    if k > HILT:
+        m = m @ T(0.0420 * math.sin(math.pi * min(1.0, 0.5 + opened / 2)), 0, 0) @ turn(arc_point((ARCS[0][1] + ARCS[1][0]) / 2), 156 * (1.0 - opened))
+    return m @ blade_done(k)
+
+
 def blade_rest(k):
     a, v = BLADES[k]
     q, n = ec.FORE.point(a, v, 0.0760), ec.FORE.normal(a, v)
-    return frame(q, Y, n) @ Matrix.Scale(0.62 if k < 3 else 0.52, 4)
+    if k < HILT:
+        return frame(q, Y, n) @ Matrix.Scale(0.56, 4)
+    m = Matrix((n, Y, n.cross(Y))).transposed().to_4x4()                      # as metades da foice, de quilha, como barbatanas
+    m.translation = q
+    return m @ Matrix.Scale(0.34, 4)
 
 
 def blade_piece(p, k):
-    if k < 3:
+    if k < HILT:
         OLD["blade_piece"](p, k)
         return
     here = ec.MOVED[0] @ blade_done(k).inverted()
-    a0, a1 = ARCS[k - 3]
+    a0, a1 = ARCS[k - HILT]
     whole = (ARCS[0][0], ARCS[1][1])
 
     def ring(deg, grow, thickness):
         """O corte da foice: o gume por dentro da curva, as costas grossas por fora."""
         t = (deg - whole[0]) / (whole[1] - whole[0])
-        w = 0.0860 * math.sin(math.pi * min(1.0, max(0.0, t)) ** 0.72) ** 0.80 + 0.0020 + grow
-        d = thickness * min(1.0, w / 0.045)
-        return [arc_point(deg, off, u) for off, u in ((-w, 0.0014), (w * 0.30, d), (w, d * 0.45), (w, -d * 0.45), (w * 0.30, -d), (-w, -0.0014))]
-    steps = [lerp(a0, a1, i / 9) for i in range(10)]
-    loft(p, "hazard", here, [ring(a, 0.0, 0.0240) for a in steps])
-    loft(p, "glow", here, [ring(a, 0.0060, 0.0016) for a in steps])
-    if k == 3:                                          # o colar da lâmina e a ponta de lança por cima dele
-        for v, r_ in ((NECK_V + 0.0100, 0.0420), (NECK_V - 0.0500, 0.0360)):
-            mring(p, "trim", here @ T(0, v, 0), r_, 0.0080, 22, 6)
-        gem(p, "trim", here, [(x, NECK_V - 0.0700, z) for x, z in ((0.0200, 0), (-0.0200, 0), (0, 0.0460), (0, -0.0460))] + [(0, TIP_V, 0), (0, NECK_V - 0.0200, 0.0260), (0, NECK_V - 0.0200, -0.0260)], 0.0)
-        for deg in (-14, 6):                            # os dentes das costas
-            q, d = arc_point(deg, 0.0600), (arc_point(deg, 1.0) - arc_point(deg)).normalized()
-            fang(p, "hazard", here @ q, here.to_3x3() @ (d + Vector((0, 0.35, 0))), 0.0900, 0.0200, here.to_3x3() @ X, 0.5)
+        w = WIDE * math.sin(math.pi * min(1.0, max(0.0, t)) ** 0.72) ** 0.80 + 0.0020 + grow
+        d = thickness * min(1.0, w / 0.060)
+        return [arc_point(deg, off, u) for off, u in ((-w, 0.0016), (w * 0.30, d), (w, d * 0.45), (w, -d * 0.45), (w * 0.30, -d), (-w, -0.0016))]
+    steps = [lerp(a0, a1, i / 11) for i in range(12)]
+    loft(p, "hazard", here, [ring(a, 0.0, 0.0330) for a in steps])
+    bright = [lerp(a0 - (0.5 if k > HILT else 0), a1 + (0.5 if k == HILT else 0), i / 11) for i in range(12)]
+    loft(p, "glow", here, [ring(a, 0.0070, 0.0018) for a in bright])               # o gume aceso, e a luz na fenda entre as duas
+    # Uma racha acesa ao longo das costas, e os dentes.
+    spine = [lerp(a0 + (12 if k == HILT else 3), a1 - (3 if k == HILT else 18), i / 7) for i in range(8)]
+    for s in (-1, 1):
+        stem(p, "glow", [here @ arc_point(a, WIDE * (0.05 + 0.16 * (i % 2)), s * 0.0285) for i, a in enumerate(spine)], *((0.0030, 0.0056) if k == HILT else (0.0056, 0.0016)), 5)
+    for deg, long_ in ((-20, 0.1250), (2, 0.1500)) if k == HILT else ((24, 0.1350), (46, 0.1050), (64, 0.0750)):
+        q, d = arc_point(deg, WIDE * 0.70), (arc_point(deg, 1.0) - arc_point(deg)).normalized()
+        along = (arc_point(deg - 1) - arc_point(deg)).normalized()
+        fang(p, "hazard", here @ q, here.to_3x3() @ (d + along * 0.45), long_, long_ * 0.22, here.to_3x3() @ X, 0.5)
+    if k == HILT:                                       # o colar que a prende à espada: dois anéis com espinhos, um de cada lado da lâmina
+        for v, r_, way in ((CROSS_V + WIDE + 0.0200, 0.1120, 1), (CROSS_V - WIDE - 0.0060, 0.0900, -1)):
+            mring(p, "trim", here @ T(0, v, 0), r_, 0.0130, 30, 8)
+            mring(p, "glow", here @ T(0, v + 0.0160 * way, 0), r_ - 0.0060, 0.0050, 30, 6)
+            for i in range(6):
+                a = math.radians(30 + 60 * i)
+                out = Vector((math.cos(a), 0, math.sin(a)))
+                fang(p, "trim", here @ (out * r_ + Vector((0, v, 0))), here.to_3x3() @ (out + Vector((0, 0.8 * way, 0))), 0.0620 if way > 0 else 0.0440, 0.0130, here.to_3x3() @ Y, 0.7)
 
 
 def preview_face(p):
@@ -413,8 +451,8 @@ def preview_face(p):
         skin(p, "eye", ID, f, (0, 0, -1), 0.0030, 0.0004, 12, 2)
 
 
-CHANGED = ("SHOULDER", "ELBOW", "WRIST", "HELD", "HAND", "TRUNK", "CORE_R", "SHARDS", "PARTS", "OUTLINE", "TIP_V", "BLADES", "TOE_HINGE", "chest", "upper_arm", "block", "cuff", "shoulder", "thigh", "shin", "foot", "toe",
-           "waist", "neck", "pelvis", "core", "horns", "black_moon", "floating", "light_ring", "cape", "crest", "keys", "blade_done", "blade_rest", "blade_piece", "preview_face")
+CHANGED = ("SHOULDER", "ELBOW", "WRIST", "HELD", "HAND", "TRUNK", "CORE_R", "SHARDS", "PARTS", "OUTLINE", "TIP_V", "BLADES", "CORE_T", "OUT_AT", "SPIN_AT", "TOE_HINGE", "chest", "upper_arm", "block", "cuff", "shoulder", "thigh", "shin", "foot", "toe",
+           "waist", "neck", "pelvis", "core", "horns", "black_moon", "floating", "light_ring", "cape", "crest", "keys", "blade_done", "blade_rest", "blade_piece", "born", "blade_out", "preview_face")
 
 
 @contextmanager
@@ -450,12 +488,12 @@ def acao(outdir):
         ec.acao(outdir, sys.modules[__name__])
 
 
-# Em guarda: a foice em baixo, com a lâmina virada para fora.
-GUARD = {"braco.R": Vector((0.50, -0.86, 0.02)), "antebraco.R": Vector((0.10, -0.92, -0.38)), "roll": -96.0, "look": (0.17, 1.27, 0.0), "dist": 9.9}
+# Em guarda: a foice erguida ao lado, com a lâmina para fora.
+GUARD = {"braco.R": Vector((0.74, -0.62, -0.10)), "antebraco.R": Vector((0.26, 0.92, -0.20)), "roll": 0.0, "look": (0.44, 1.52, 0.0), "dist": 11.6, "frame": (1200, 1200)}
 
 
 COMMANDS = {"acao": acao}
-ARM_FAR = 16.0
+ARM_FAR, ARM_LOOK = 27.0, 2.1
 CLOSE_UPS = tuple((name, (q[0] * (1.10 if name in ("ombro", "garra", "maod") else 1.0), *q[1:]), d, dist * 1.06) for name, q, d, dist in ec.CLOSE_UPS)
 
 if __name__ == "__main__":

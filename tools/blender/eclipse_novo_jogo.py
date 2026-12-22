@@ -8,15 +8,15 @@ estas peças na entrada "alt"."eclipse_novo".
 
 O que nele não pesa são nós à parte, que scripts/presentation/shards.gd e floater.gd mexem:
 - o meio das costas ("shards" no rig: o eixo e quanto se atrasa), com o anel de luz, que anda sempre à roda ("spin"), e as
-  dez lâminas ("shard": o ângulo dela no
-  anel em repouso e o ângulo na coroa que fazem quando ele chama a singularidade, em radianos, e a distância da raiz ao
-  meio), todas com o pivô no meio do anel;
+  dez lâminas ("shard": o ângulo dela no anel em repouso e o ângulo na coroa que fazem quando ele chama a singularidade, em
+  radianos, e a distância da raiz ao meio), todas com o pivô no meio do anel;
 - a coroa do eclipse que paira por cima da capa, também sempre à roda;
 - o disco negro entre os cornos, preso à cabeça;
 - a singularidade por cima da garra esquerda, presa ao braço, com os anéis e as pedras a andar à roda dela ("spin").
 
-As cinco lascas da espada crescem enquanto voam do antebraço para o sítio delas: as chaves levam o tamanho, e "flow" diz
-que passam pelo meio do caminho sem parar.
+A espada sai do pulso a enroscar-se. Um nó sem peça, "RDrill", anda à roda do eixo do braço e leva atrás as cinco lascas: as
+que ainda giram à volta do antebraço e as que já fazem a lâmina. Cada uma cresce à boca do pulso (as chaves levam o tamanho),
+e "flow" diz que passam pelo meio do caminho sem parar.
 """
 import math
 
@@ -24,6 +24,7 @@ import robo_novo_jogo as jogo
 import robot_kit as kit
 import bit_novo_jogo as bj
 import eclipse_novo as ec
+from broto_novo import lerp
 from mathutils import Vector
 
 PREFIX = "eclipsen_"
@@ -38,21 +39,49 @@ CUFFS = ["lua0", "lua1"]
 SPLINTERS = [f"lasca{k}" for k in range(len(ec.PARTS))]
 SWORD = SPLINTERS + ["feixe", "no"]
 
+
+
+def reached(fn, value, a, b):
+    """O instante em que `fn`, que só cresce entre `a` e `b`, chega a `value`."""
+    for _ in range(40):
+        mid = (a + b) / 2
+        a, b = (mid, b) if fn(mid) < value else (a, mid)
+    return round(b, 4)
+
+
+def out_times():
+    """Os instantes da saída da lâmina, os mesmos para todas as lascas e para o feixe, que assim nunca se desencontram:
+    quando cada uma acaba de sair e, entre eles, os que fizerem falta para o jogo não se afastar mais de 5 mm."""
+    ends = [ec.OUT_AT[0]] + [reached(ec.gone, ec.born(k) + ec.OUTLINE[k][2] - 1e-6, *ec.OUT_AT) for k in range(3, 0, -1)] + [ec.OUT_AT[1]]
+    ends.insert(1, reached(ec.gone, ec.OUTLINE[4][2], *ec.OUT_AT))
+    out = [ends[0]]
+    for a, b in zip(ends, ends[1:]):
+        n = 1
+        while any(abs(ec.gone(lerp(a, b, (i + x) / n)) - lerp(ec.gone(lerp(a, b, i / n)), ec.gone(lerp(a, b, (i + 1) / n)), x)) > 0.005 for i in range(n) for x in (0.25, 0.5, 0.75)):
+            n += 1
+        out += [round(lerp(a, b, (i + 1) / n), 4) for i in range(n)]
+    return out
+
+
+OUT = out_times()
+SPINS = [reached(ec.spin, lerp(ec.spin(0.0), 0.0, i / 12), *ec.SPIN_AT) for i in range(13)]         # uma chave por cada sexto de volta
+
 ARM = jogo.Arm(PREFIX, ec, (ec.forearm, ec.sword, ec.hand), (0.420, 1.320, 0.044))
 ARM.moving += [(f"RMoon{i}", "RForearm", [name], name, ARM.spot(v=ec.CUFF_V), ec.CUFF_AT) for i, name in enumerate(CUFFS)]
 ARM.moving += [
     ("RKnot", "RForearm", ["no"], "no", ARM.spot(v=ec.CUFF_V), (0.0,), {"show": [jogo.at_t(ec.SHOW["no"]), jogo.STILL[1]]}),
-    ("RBeam", "RForearm", ["feixe"], "feixe", ARM.spot(v=ec.CUFF_V), ec.BEAM_AT, {"show": [jogo.at_t(ec.SHOW["feixe"]), jogo.STILL[1]]}),
+    ("RBeam", "RForearm", ["feixe"], "feixe", ARM.spot(v=ec.CUFF_V), OUT, {"flow": True, "show": [jogo.at_t(ec.SHOW["feixe"]), jogo.STILL[1]]}),
     ("RPalm", "RForearm", ["palma"], "palma", ARM.spot(v=-ec.LN), (*ec.FIST_AT, ec.SWALLOW_AT[1]), {"show": [jogo.STILL[0], jogo.at_t(ec.HIDE["dedo"])]}),
     ("RThumb", "RPalm", ["polegar0", "polegar1", "polegar2"], "polegar0", REST_HAND["polegar0"].translation, ec.FIST_AT),
 ]
 for k in range(3):
     ARM.moving.append((f"RFingers{k}", f"RFingers{k - 1}" if k else "RPalm", [f"dedo{i}{k}" for i in range(4)], f"dedo1{k}",
                        REST_HAND[f"dedo1{k}"].translation, ec.FIST_AT))
+ARM.moving.append(("RDrill", "RForearm", [], "broca", ARM.spot(v=ec.CUFF_V), SPINS, {"flow": True, "part": ""}))
 for k, name in enumerate(SPLINTERS):
-    a, b = ec.FLY_AT[k]
-    ARM.moving.append((f"RSplinter{k}", "RForearm", [name], name, (ARM.rest @ ec.blade_rest(k)).translation, (a, (a + b) / 2, b), {"flow": True}))
-# A espada pronta recua a cada tiro; a meio veem-se as lascas soltas.
+    away = ec.when(ec.born(k))
+    dive = [reached(lambda t: ec.ease(t, away - ec.DIVE, away), i / 7, away - ec.DIVE, away) for i in range(7)]
+    ARM.moving.append((f"RSplinter{k}", "RDrill", [name], name, (ARM.rest @ ec.blade_rest(k)).translation, (*dive, away, *(t for t in OUT if t > away + 0.004)), {"flow": True}))
 ARM.gun = ("Gun", "RForearm", SWORD, "no", ARM.spot(v=ec.CUFF_V), (1.0,), {"show": [jogo.STILL[1], 1.01]})
 LOOSE = [entry[0].lower() for entry in ARM.moving]
 
@@ -108,6 +137,7 @@ if __name__ == "__main__":
         for k in range(len(ec.SHARDS)):
             parts[f"shard{i}{k}"] = lambda p, k=k, side=side: ec.floating(jogo.Placed(p), k, side)
     parts.update(ARM.parts(CUFFS, CUFFS + SPLINTERS + HAND))
+    del parts["rdrill"]                                 # (a broca é só um eixo)
     parts["gun"] = lambda p: ARM.place(p, SWORD, ARM.posed(1.0))
     for side, sfx in ((-1, "l"), (1, "r")):
         parts["leg_" + sfx] = jogo.leg_part(ec, side, THIGH, SHIN, ec.TOE_HINGE)

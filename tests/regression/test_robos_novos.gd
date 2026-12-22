@@ -47,8 +47,8 @@ const CASES := [
 		"loose": ["RHinge", "RRay0", "RRay7"],
 		"paths": ["RHinge/RBlade0", "RHinge/RBlade1", "RHinge/RSpike", "RPalm/RFingers0/RFingers1/RFingers2", "RPalm/RThumb"]},
 	{"skin": 5, "mark": "eclipse_novo", "prefix": "eclipsen_", "old": "eclipse7_head", "face": "void", "tall": [2.4, 2.75],
-		"loose": ["RMoon0", "RMoon1", "RKnot", "RBeam", "RSplinter0", "RSplinter4"],
-		"paths": ["RPalm/RFingers0/RFingers1/RFingers2", "RPalm/RThumb", "RSplinter2", "RSplinter3"]},
+		"loose": ["RMoon0", "RMoon1", "RKnot", "RBeam", "RDrill/RSplinter0", "RDrill/RSplinter4"],
+		"paths": ["RPalm/RFingers0/RFingers1/RFingers2", "RPalm/RThumb", "RDrill/RSplinter2", "RDrill/RSplinter3"]},
 	{"skin": 9, "mark": "gancho_novo", "prefix": "ganchon_", "old": "", "face": "single", "tall": [1.35, 1.6],
 		"loose": ["RCuff0", "RCuff3", "RPalm"],
 		"paths": ["RPalm/RFingers0/RFingers1/RFingers2", "RPalm/RThumb"]},
@@ -636,22 +636,52 @@ func shards() -> void:
 	check(wheel.blades.all(func(b): return b[0].visible and absf(b[0].scale.x - 1.0) < 0.01), "depois voltam a formar-se")
 	check(wheel.stage == Shards.REST and wheel.turned == 0.0 and wheel.crown < 0.02 and orb.visible and absf(orb.scale.x - 1.0) < 0.02 and widest.call() > 100.0,
 		"no fim, volta tudo ao sítio")
-	var splinter: Node3D = body.get_node("Arm/RForearm/RSplinter0")
-	var keys: Array = splinter.get_meta("rig_keys")
-	var at := func(t: float) -> Vector3:
-		Robots.pose_rig(body, t)
-		return splinter.position
-	at.call(0.0)
-	check(absf(splinter.scale.x - 0.62) < 0.01, "no antebraço, as lascas são pequenas (%.2f)" % splinter.scale.x)
-	at.call(1.0)
-	check(absf(splinter.scale.x - 1.0) < 0.01, "e crescem até ao tamanho da espada")
-	var mid := float(keys[1][0])
-	check((at.call(mid + 0.004) as Vector3).distance_to(at.call(mid - 0.004)) > 0.004, "passam pelo meio do caminho sem parar")
-	var tips: Array = range(5).map(func(k):
-		Robots.pose_rig(body, 1.0)
-		return -(body.get_node("Arm/RForearm/RSplinter%d" % k) as Node3D).position.z)
-	check(range(4).all(func(k): return tips[k + 1] > tips[k] + 0.1), "e formam a lâmina em fila, da raiz para a ponta")
+	sword(body)
 	view.free()
+
+## A espada do ECLIPSE sai do pulso a enroscar-se: as lascas giram à volta do antebraço, sempre para o mesmo lado, e a lâmina
+## cresce da boca do pulso com a ponta primeiro, sem nunca se separar do braço.
+func sword(body: Node3D) -> void:
+	const LENGTHS := [0.200, 0.150, 0.146, 0.142, 0.230]
+	const MOUTH := 0.026                 # a boca do pulso, à frente do pivô da broca
+	var drill: Node3D = body.get_node("Arm/RForearm/RDrill")
+	var pieces: Array = range(5).map(func(k): return drill.get_node("RSplinter%d" % k))
+	Robots.pose_rig(body, 0.0)
+	check(pieces.all(func(n): return absf(n.scale.x - 0.62) < 0.01), "no antebraço, as lascas são pequenas")
+	check(drill.get_children().all(func(n): return n in pieces), "a broca não é uma peça: só leva as lascas")
+	var turned := 0.0
+	var backwards := 0.0
+	var order: Array = []
+	var gap := 0.0
+	var tip := -INF
+	var retreat := 0.0
+	var was: Basis = drill.basis
+	for i in 401:
+		Robots.pose_rig(body, i / 400.0)
+		var step: Quaternion = (was.inverse() * drill.basis).get_rotation_quaternion()
+		var angle: float = wrapf(step.get_angle(), -PI, PI) * signf(step.get_axis().dot(Vector3(0, 0.05, 1)))
+		turned += angle
+		backwards = maxf(backwards, -angle)
+		was = drill.basis
+		# Cada lasca que já saiu começa onde acaba a de trás; a última, na boca do pulso.
+		var out: Array = range(5).filter(func(k): return -(pieces[k] as Node3D).position.z > MOUTH + 0.001)
+		for k in range(4, -1, -1):
+			if k in out and not k in order:
+				order.append(k)
+		for k in out:
+			var half: float = LENGTHS[k] * (pieces[k] as Node3D).scale.x / 2.0
+			var root: float = -(pieces[k] as Node3D).position.z - half
+			var before: float = MOUTH
+			if (k - 1) in out:
+				before = -(pieces[k - 1] as Node3D).position.z + LENGTHS[k - 1] * (pieces[k - 1] as Node3D).scale.x / 2.0
+			gap = maxf(gap, absf(root - before))
+		var now: float = -(pieces[4] as Node3D).position.z
+		retreat = maxf(retreat, tip - now)
+		tip = now
+	check(absf(turned - 2.0 * TAU) < 0.02 and backwards < 0.001, "as lascas e a lâmina dão duas voltas, sempre para o mesmo lado (%.2f)" % (turned / TAU))
+	check(order == [4, 3, 2, 1, 0], "a ponta sai primeiro e a raiz no fim (%s)" % str(order))
+	check(gap < 0.025, "a lâmina sai sempre pegada ao braço (%.3f m de folga)" % gap)
+	check(retreat < 0.001 and pieces.all(func(n): return absf(n.scale.x - 1.0) < 0.001), "e cresce sem recuar, até ao tamanho da espada")
 
 func one(case: Dictionary) -> void:
 	var skin := int(case.skin)

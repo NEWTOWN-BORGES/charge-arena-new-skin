@@ -12,7 +12,7 @@ RUBRO, da história difícil, ainda não mudou.
 | Ficheiro | O que é |
 |---|---|
 | `estudio.jpg` | O modelo no Blender: em guarda, a três quartos, de costas e a cara. |
-| `hangar.jpg` | No hangar do jogo: com a espada feita, com as lascas a voar e com a mão. |
+| `hangar.jpg` | No hangar do jogo: com a espada feita, com ela a sair do pulso e com a mão. |
 | `onda.jpg` | A onda de choque na arena, ao retardador. |
 | `rubro.jpg` | A proposta do ECLIPSE RUBRO: com a foice, a três quartos, de costas e a cara. |
 
@@ -39,11 +39,17 @@ se estreitam, se acendem, falham ou se apagam; onde os outros mostram um coraç�
 
 ## A mão que vira espada
 
+A espada sai do braço já em espiral.
+
 1. O punho fecha-se e recolhe para dentro do antebraço.
-2. A manga abre-se em duas luas de prata, que fazem a guarda.
-3. As cinco lascas de obsidiana, que andavam agarradas ao antebraço sem lhe tocar, voam para a frente uma a uma, a crescer.
-4. Encaixam-se em espiral, como se a singularidade tivesse torcido a lâmina, e um feixe violeta prende-as umas às outras:
-   a Espada do Eclipse, partida, com a luz nas fendas e a correr pelos dois gumes.
+2. A manga abre-se em duas luas de prata, que fazem a guarda, e fica à vista a boca negra do pulso, com o seu anel aceso.
+3. As cinco lascas de obsidiana, que andavam agarradas ao antebraço sem lhe tocar, põem-se a girar à volta dele como uma
+   turbina, e a boca engole-as uma a uma.
+4. A lâmina sai de lá a enroscar-se, com a ponta primeiro, como um saca-rolhas: cresce sempre pegada ao braço e dá duas voltas
+   até ficar inteira. É a Espada do Eclipse, partida, com a luz violeta nas fendas e a correr pelos dois gumes.
+
+Volta a ser mão pelo caminho contrário. No rig, um nó sem peça (`RDrill`) anda à roda do eixo do braço e leva as lascas
+(`RSplinter0`–`4`) consigo.
 
 ## A ultimate: a onda de choque
 
@@ -69,8 +75,13 @@ propósito, porque ela precisava de uma casa.
 `rubro.jpg` mostra o da história difícil, que ainda não está no jogo. É o mesmo esqueleto com mais corpo (ombros, peito, braços
 e coxas), em vermelho-sangue e osso, com os olhos em branco. A singularidade rebentou-lhe o peito e ficou lá dentro, os
 cornos têm espinhos e mais dois de touro, a lua é de sangue, a capa arde em cinco tiras e às costas leva um sol negro com
-labaredas. A espada é a Foice do Eclipse: três lascas fazem o cabo em espiral e duas a lâmina curva. Refaz-se com
-`python3 tools/blender/eclipse_rubro.py estudio <pasta>`.
+labaredas.
+
+**A Foice do Eclipse:** a espada em espiral, com 1,3 m (a do ECLIPSE tem 0,9), sai do pulso a enroscar-se e serve de cabo. Com
+ela cá fora, abre-se na ponta a lâmina da foice, com 1,6 m: primeiro cresce a metade do meio, e a outra, dobrada por cima dela,
+abre-se como uma navalha. A ponta da espada fica de fora, como a de uma lança.
+
+Refaz-se com `python3 tools/blender/eclipse_rubro.py estudio <pasta>` (e `acao`, com a foice erguida).
 
 ## Como se refaz
 

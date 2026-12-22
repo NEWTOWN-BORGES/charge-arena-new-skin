@@ -873,6 +873,9 @@ static func sample_rig(keys: Array, t: float, flow: bool = false) -> Array:
 	var first: Array = keys[0]
 	if t <= float(first[0]):
 		return [_v3(first[1]), _quat(first[2]), _size(first)]
+	var last: Array = keys[keys.size() - 1]
+	if t >= float(last[0]):             # (quase sempre: a arma pronta)
+		return [_v3(last[1]), _quat(last[2]), _size(last)]
 	for i in range(keys.size() - 1):
 		var a: Array = keys[i]
 		var b: Array = keys[i + 1]
@@ -887,7 +890,6 @@ static func sample_rig(keys: Array, t: float, flow: bool = false) -> Array:
 			if qa.dot(qb) < 0.0:
 				qb = -qb
 			return [_v3(a[1]).lerp(_v3(b[1]), x), qa.slerp(qb, x), lerpf(_size(a), _size(b), x)]
-	var last: Array = keys[keys.size() - 1]
 	return [_v3(last[1]), _quat(last[2]), _size(last)]
 
 static func _size(k: Array) -> float:

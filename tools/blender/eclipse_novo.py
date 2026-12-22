@@ -15,9 +15,10 @@ ouro e azul. Foi ele que abriu a anomalia no mapa e que corrompeu os outros. Nin
 - ao cinto, as três chaves dos cadeados do MAGNUS; na bacia, a chapa do número, raspada;
 - as ancas são só dele: uma esfera negra a pairar dentro de uma lua de prata, sem lhe tocar.
 
-A Espada do Eclipse: cinco lascas de obsidiana andam agarradas ao antebraço sem o tocar. O punho recolhe, a manga abre-se
-em duas luas, que fazem a guarda, e as lascas voam para a frente, uma a uma, até formarem uma lâmina enorme em espiral,
-torcida pela singularidade, partida, com a luz violeta a passar nas fendas e a correr-lhe pelos dois gumes.
+A Espada do Eclipse sai do braço já em espiral. Cinco lascas de obsidiana andam agarradas ao antebraço sem o tocar. O punho
+recolhe, a manga abre-se em duas luas, que fazem a guarda, e fica à vista a boca negra do pulso. As lascas põem-se a girar à
+volta do braço, como uma turbina, e ela engole-as; e a lâmina sai de lá a enroscar-se, com a ponta primeiro, sempre pegada
+ao braço: torcida pela singularidade, partida, com a luz violeta a passar nas fendas e a correr-lhe pelos dois gumes.
 
 Coordenadas do Godot, como no kit: Y para cima, frente em -Z, direita do robô em +X.
 """
@@ -580,8 +581,9 @@ def cuff(p, F, s):
 
 # As lascas da espada: em repouso, à volta do antebraço (ângulo, altura do meio); feita, em fila à frente do punho.
 BLADES = ((-58, -0.2050), (62, -0.1900), (178, -0.2150), (-120, -0.1750), (120, -0.2300))
-PARTS = ((0.1760, 0.1560), (0.1740, 0.1500), (0.1660, 0.1460), (0.1500, 0.1420), (0.1260, 0.2300))            # (largura, comprimento) da raiz para a ponta
-FISSURE, SWORD_V = 0.0120, -0.4000
+PARTS = ((0.1760, 0.2000), (0.1740, 0.1500), (0.1660, 0.1460), (0.1500, 0.1420), (0.1260, 0.2300))            # (largura, comprimento) da raiz para a ponta
+FISSURE, SWORD_V = 0.0120, -0.3560                      # (a raiz está mesmo à boca do pulso)
+ROOT = 0.40                                             # e é estreita, para caber lá dentro
 OUTLINE = []
 _v = SWORD_V
 for _w, _l in PARTS:
@@ -590,7 +592,7 @@ for _w, _l in PARTS:
 TIP_V = _v + FISSURE
 
 
-TWIST = math.radians(330)                               # quanto a lâmina se enrola por metro: a singularidade torceu-a em espiral
+TWIST = math.radians(450)                               # quanto a lâmina se enrola por metro: a singularidade torceu-a em espiral
 
 CORE_T = 0.0330                                         # e a grossura do meio, para não parecer uma fita quando se vê de lado
 
@@ -623,17 +625,20 @@ def blade_piece(p, k):
     def ring(t, profile, grow=0.0):
         """O corte a `t` (0 = raiz, 1 = ponta): `profile(meia largura)` dá os pontos (x, z)."""
         w = lerp(a, b * barb, t) if nxt else a * (1 - 0.40 * t if t < 0.5 else 1.60 * (1 - t)) + 0.0016
+        if k == 0:
+            w *= lerp(ROOT, 1.0, ease(t, 0.0, 0.42))
         out = []
         for x, z in profile(w + grow):
             y = lerp(ln / 2 - j0 * x / a, -ln / 2 + j1 * x / max(b, 0.01), t)
             out.append(Matrix.Rotation(-TWIST * y, 3, "Y") @ Vector((x, y, z)))
         return out
-    steps = [i / 7 for i in range(8)]
+    n = math.ceil(TWIST * ln / math.radians(10))        # um corte por cada 10 graus de torção; na raiz, que alarga, mais juntos
+    steps = [(i / n) ** (1.0 if k else 1.35) for i in range(n + 1)]
     body = lambda w: [(-w, 0.0024), (-w * 0.36, CORE_T * min(1.0, w / 0.040)), (w * 0.36, CORE_T * min(1.0, w / 0.040)), (w, 0.0024), (w, -0.0024), (w * 0.36, -CORE_T * min(1.0, w / 0.040)), (-w * 0.36, -CORE_T * min(1.0, w / 0.040)), (-w, -0.0024)]
     fine = lambda w: [(-w, 0.0013), (w, 0.0013), (w, -0.0013), (-w, -0.0013)]
     line = lambda w: [(x, z * (CORE_T * min(1.0, w / 0.040) + 0.0020)) for x, z in ((-0.0046, 1), (0.0046, 1), (0.0046, -1), (-0.0046, -1))]
     loft(p, "hazard", MOVED[0], [ring(t, body) for t in steps])
-    loft(p, "glow", MOVED[0], [ring(lerp(-0.02, 1.02 if nxt else 1.0, t), fine, 0.0042) for t in steps])
+    loft(p, "glow", MOVED[0], [ring(t, fine, 0.0042) for t in [-0.02] + steps + ([1.02] if nxt else [])])      # (os mesmos cortes, para a luz não furar as faces)
     loft(p, "trim", MOVED[0], [ring(lerp(0.06, 0.94, t), line) for t in steps])
 
 
@@ -758,17 +763,73 @@ def orb_ring(p):
 
 
 # Os instantes da transformação (0 = mão, 1 = espada).
-FIST_AT, SWALLOW_AT, CUFF_AT = (0.0, 0.10), (0.10, 0.26), (0.20, 0.42)
-FLY_AT = [(0.30 + 0.09 * k, 0.56 + 0.09 * k) for k in range(5)]
-BEAM_AT = (0.26, 0.90)
+FIST_AT, SWALLOW_AT, CUFF_AT = (0.0, 0.10), (0.08, 0.22), (0.14, 0.32)
+SPIN_AT, TURNS = (0.05, 0.97), 2                        # as voltas que as lascas e a lâmina dão, sempre para o mesmo lado (voltas inteiras)
+OUT_AT = (0.27, 0.95)                                   # a lâmina a sair do pulso
+DIVE, SEED = 0.22, 0.0600                               # quanto antes disso cada lasca deixa o antebraço, e o tamanho com que chega à boca
 SWALLOW = 0.1900
-SHOW = {"feixe": 0.28, "no": 0.24}
-HIDE = {"palma.R": 0.25, "dedo": 0.25, "polegar": 0.25}
+SHOW = {"feixe": 0.32, "no": 0.20}
+HIDE = {"palma.R": 0.21, "dedo": 0.21, "polegar": 0.21}
 
 
 def cuff_open(s, a):
     """A meia-lua a abrir para o seu lado: afasta-se e vira as pontas para a frente."""
     return T(0, -0.0240 * a, s * 0.0300 * a) @ T(0, CUFF_V, 0) @ Matrix.Rotation(math.radians(-s * 62 * a), 4, "X") @ T(0, -CUFF_V, 0)
+
+
+def spin(t):
+    """Quanto falta rodar à broca: as lascas e a lâmina andam à roda do eixo do braço, e param com a espada feita."""
+    return -math.tau * TURNS * (1.0 - ease(t, *SPIN_AT))
+
+
+def gone(t):
+    """Quantos metros de lâmina já saíram do pulso: a ponta salta logo cá para fora, e o fim vem devagar."""
+    a, b = OUT_AT
+    return (SWORD_V - TIP_V) * ease(min(1.0, max(0.0, (t - a) / (b - a))) ** 0.8, 0.0, 1.0)
+
+
+def when(length):
+    """O instante em que já saíram `length` metros."""
+    a, b = OUT_AT
+    for _ in range(40):
+        mid = (a + b) / 2
+        a, b = (mid, b) if gone(mid) < length else (a, mid)
+    return b
+
+
+def born(k):
+    """Quanta lâmina sai antes da lasca `k`: a ponta é a primeira."""
+    v0, _w, ln = OUTLINE[k]
+    return v0 - ln - TIP_V
+
+
+def blade_out(k, t):
+    """A lasca `k`, no referencial da broca, depois de começar a sair: cresce à boca do pulso, sempre pegada a ela, e segue
+    com o resto da espada. (Todas já no seu ângulo da espiral.)"""
+    ln = OUTLINE[k][2]
+    ahead = gone(t) - born(k)
+    size = min(1.0, max(SEED, ahead / ln))
+    turn = blade_done(k)
+    turn.translation = (0, SWORD_V - ahead + size * ln / 2, 0)
+    return turn @ Matrix.Scale(size, 4)
+
+
+def blade_path(k, t):
+    """A lasca `k` no referencial da broca: à volta do antebraço; a escorregar por cima dele até à boca do pulso, a encolher; e
+    a sair de lá na espada."""
+    away = when(born(k))
+    if t >= away:
+        return blade_out(k, t)
+    c = ease(t, away - DIVE, away)
+    rest, end = blade_rest(k), blade_out(k, away)
+    a0, a1 = (math.atan2(m.col[2][0], m.col[2][2]) for m in (rest, end))
+    lag = math.degrees(a0 - a1) % 360.0                 # o que lhe falta para o seu ângulo: vai-o ganhando, sem nunca andar para trás
+    lag = math.radians(lag - 360.0 if lag > 90.0 else lag)
+    own = Matrix.Rotation(-a0, 4, "Y") @ rest
+    place, still = own.translation, own.to_quaternion().slerp(Matrix.Identity(3).to_quaternion(), c)
+    spot = (place.x * (1 - c), lerp(place.y, end.translation.y, c), place.z * (1 - c ** 7))
+    lean = Matrix.Rotation(math.radians(30) * math.sin(math.pi * c), 4, "Z")   # inclina-se para onde vai
+    return Matrix.Rotation(a1 + lag * (1 - c), 4, "Y") @ T(*spot) @ still.to_matrix().to_4x4() @ lean @ Matrix.Scale(lerp(rest.to_scale().x, SEED, c ** 1.2), 4)
 
 
 def arm_motion(t, side=1, pose="solta", fire=0.0):
@@ -778,17 +839,11 @@ def arm_motion(t, side=1, pose="solta", fire=0.0):
     out = {}
     for s, name in ((1, "lua0"), (-1, "lua1")):
         out[name] = F @ cuff_open(s, ease(t, *CUFF_AT, 0.06)) @ Fi
+    out["broca"] = F @ Matrix.Rotation(spin(t), 4, "Y") @ Fi                   # (não é uma peça: é o eixo que leva as lascas à roda)
     for k in range(len(PARTS)):
-        a = ease(t, *FLY_AT[k], 0.02)
-        r, e = blade_rest(k), blade_done(k)
-        q = r.translation.lerp(e.translation, a)
-        away = Vector((r.translation.x, 0, r.translation.z)).normalized()
-        q += away * 0.1300 * math.sin(math.pi * min(1.0, max(0.0, a)))
-        turn = r.to_quaternion().slerp(e.to_quaternion(), min(1.0, max(0.0, a)))
-        size = lerp(r.to_scale().x, 1.0, a)
-        now = T(*q) @ turn.to_matrix().to_4x4() @ Matrix.Scale(size, 4)
-        out[f"lasca{k}"] = F @ now @ r.inverted() @ Fi
-    grow = max(0.02, ease(t, *BEAM_AT))
+        out[f"lasca{k}"] = F @ Matrix.Rotation(spin(t), 4, "Y") @ blade_path(k, t) @ blade_rest(k).inverted() @ Fi
+    reach = CUFF_V - TIP_V - 0.0800                     # o feixe vai sempre um palmo atrás da ponta
+    grow = max(0.02, 1.0 - (SWORD_V - TIP_V - gone(t)) / reach)
     out["feixe"] = F @ T(0, CUFF_V, 0) @ Matrix.Scale(grow, 4) @ T(0, -CUFF_V, 0) @ Fi
     out["no"] = F @ Fi
     fist = ease(t, *FIST_AT)
@@ -960,12 +1015,12 @@ def acao(outdir, me=None):
         joint = bn.two_bone(hip, ankle, (HIP - KNEE).length, (KNEE - ANKLE).length, Vector((yaw, 0, -1)))
         aims["coxa" + sfx], aims["canela" + sfx] = joint - hip, ankle - joint
         aims["pe" + sfx], aims["dedos" + sfx] = Vector((yaw, TOE_HINGE[0] / -TOE_HINGE[1], -1)), Vector((yaw, -0.076, -1))
-    guard = {"braco.R": Vector((0.60, -0.80, 0.02)), "antebraco.R": Vector((0.30, -0.86, -0.42)), "roll": 74.0, "look": (0.06, 1.23, 0.0), "dist": 9.2, **getattr(me, "GUARD", {})}
+    guard = {"braco.R": Vector((0.60, -0.80, 0.02)), "antebraco.R": Vector((0.30, -0.86, -0.42)), "roll": 74.0, "look": (0.06, 1.23, 0.0), "from": (-0.26, 0.03, -0.96), "dist": 9.2, "frame": (900, 1200), **getattr(me, "GUARD", {})}
     aims["braco.R"], aims["antebraco.R"] = guard["braco.R"], guard["antebraco.R"]
     aims["braco.L"], aims["antebraco.L"] = Vector((-0.46, -0.84, -0.28)), Vector((-0.22, 0.62, -0.75))
     bn.pose(arm, rots, aims, rolls={"antebraco.R": guard["roll"]})
-    cam = br.stage(900, 1200)
-    bn.aim(cam, guard["look"], (-0.26, 0.03, -0.96), dist=guard["dist"])
+    cam = br.stage(*guard["frame"])
+    bn.aim(cam, guard["look"], guard["from"], dist=guard["dist"])
     bn.shot(out / "estudio-acao.png")
 
 
