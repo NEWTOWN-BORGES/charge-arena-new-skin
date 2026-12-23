@@ -127,6 +127,8 @@ func run() -> void:
 		check(tallest > 100.0 and tallest <= Array(map.heights).max() + 15.0, "Os picos de fora têm a altura dos do mapa (%.0f m)" % tallest)
 	# MODOS e HISTÓRIA à parte, com as setas nas bordas.
 	check(hud.hub_view_keys.size() == 2 and hud.hub_arrows.size() == 2, "O mapa tem MODOS, HISTÓRIA e as duas setas")
+	var arrows: Array = hud.hub_arrows.map(func(a): return Rect2(a.position, a.size))
+	check(hud.hub_arrows.all(func(a): return a.look == "edge") and arrows.all(func(r): return r.size.x >= 60.0 and r.size.y >= 100.0) and arrows[0].position.x == 0.0 and is_equal_approx(arrows[1].end.x, hud.size.x), "As setas são placas presas às duas bordas do ecrã (%s)" % str(arrows))
 	hud.set_hub_lens("modos")
 	check(not map.pin_root.visible, "Em MODOS não se veem os rivais da História")
 	var seen := {}
@@ -142,6 +144,27 @@ func run() -> void:
 	check(map.pin_root.visible and map.stops().size() >= 1, "Em HISTÓRIA estão as batalhas abertas")
 	hud.hub_arrows[1].pressed.emit()
 	check(map.spot_open.modo == "story_step" and int(map.spot_open.step) == map.current, "A primeira seta da História abre a batalha em que se vai")
+	# O cartão: o rival à frente da arena dele, por cima do nome; as setas ficam livres por cima do cartão.
+	for i in 240:
+		await process_frame
+		if map.rival_stage.fighter != null and map.rival_stage.scene != null: break
+	check(map.rival_stage.visible and not map.spot_picture.visible and not map.spot_title.visible, "Na História manda a imagem do rival, com as palavras por cima")
+	check(map.rival_stage.fighter != null and map.rival_stage.fighter.resource_path.ends_with("cast_%d.png" % int(map.entries[map.current].skin)) and map.rival_stage.scene != null, "O cartão tem o rival e a arena dele")
+	check(map.rival_stage.beaten.size() == map.ROAD.size() and map.rival_stage.number == map.current + 1, "e a linha das onze batalhas")
+	check(hud.hub_arrows.all(func(a): return a.position.y + a.size.y < map.spot_card.position.y), "O cartão não tapa as setas")
+	map.close_spot()
+	check(map.rival_stage.fighter == null and map.rival_stage.scene == null, "Fechado, larga as imagens")
+	# As marcas das batalhas: do alto veem-se as onze; tocar numa aberta abre o cartão dela.
+	map.overview()
+	for i in 12: await process_frame
+	check(map.face_box.size() == map.ROAD.size() and map.face_box.values().all(func(b): return Rect2(Vector2.ZERO, map.size).encloses(b)), "Do alto veem-se as onze batalhas (%d)" % map.face_box.size())
+	map.choose((map.face_box[map.current] as Rect2).get_center())
+	check(map.spot_open.get("step", -1) == map.current and map.lit_face() == map.current, "Tocar na cara de um rival abre o cartão dele, e a marca acende-se")
+	var shut: Array = range(map.ROAD.size()).filter(func(i): return not map.entries[i].open)
+	if not shut.is_empty():
+		map.close_spot()
+		map.choose((map.face_box[shut.back()] as Rect2).get_center())
+		check(map.spot_open.is_empty(), "Uma batalha fechada não se abre")
 	for lab in [false, true]:
 		hud.story_can_skip = lab
 		map.pick(map.current)

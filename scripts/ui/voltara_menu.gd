@@ -5,6 +5,9 @@ extends Control
 const Story = preload("res://scripts/story/story_script.gd")
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
 const Book = preload("res://scripts/ui/relic_book.gd")
+const StoryRow = preload("res://scripts/ui/story_row.gd")
+# As caras dos rivais (tools/art/rival_badges.py): quadrados de 192, seis por linha, pela ordem de Skins.CATALOG.
+const FACES := preload("res://art/ui/icones/rivais.png")
 
 var hud
 var entries: Array
@@ -113,11 +116,10 @@ func list_chapters(step: int = -1):
 		var chapter = chapters[i]
 		var title = tr(chapter.lines[0][1])
 		var seen = read_chapters[int(hard)].has(i)
-		var button = hud.make_button("%02d   %s%s" % [i + 1, title, "   ✓" if seen else ""], false)
-		button.custom_minimum_size.y = 62
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.clip_text = true
-		button.add_theme_font_size_override("font_size", 19)
+		# A cara de quem é o capítulo: o rival do passo dele.
+		var who := int(entries[clampi(int(chapter.step), 0, entries.size() - 1)].skin) if not entries.is_empty() else 0
+		var button = StoryRow.make({"tag": tr("CAPÍTULO %d") % (i + 1), "title": title, "mark": "visto" if seen else "direita",
+			"tone": Color(UiKit.ROBOT_SUNS[who]), "picture": FACES, "region": Rect2(who % 6 * 192, who / 6 * 192, 192, 192)})
 		button.pressed.connect(read_chapter.bind(i))
 		stack.add_child(button)
 

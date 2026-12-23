@@ -5004,7 +5004,8 @@ func build_bosses_menu() -> void:
 	# As setas nas bordas: o sítio (ou a batalha) anterior e o seguinte.
 	hub_arrows.clear()
 	for dir in [-1, 1]:
-		var arrow = MapKey.make("chevron", "esquerda" if dir < 0 else "direita")
+		var arrow = MapKey.make("edge", "esquerda" if dir < 0 else "direita")
+		arrow.tooltip_text = "Sítio anterior" if dir < 0 else "Sítio seguinte"
 		arrow.pressed.connect(func(): city_map.step_by(dir))
 		bosses_panel.add_child(arrow)
 		hub_arrows.append(arrow)
@@ -5226,6 +5227,8 @@ func open_bosses(entries: Dictionary) -> void:
 		city_map.arrive(int(back.step), bool(back.get("retry", false)))
 	if hub_shop != null:
 		hub_shop.queue_redraw()
+	for arrow in hub_arrows:
+		arrow.tug(2)
 
 func close_bosses() -> void:
 	if bosses_overlay != null:
@@ -5261,7 +5264,7 @@ func layout_bosses() -> void:
 	bosses_note.size = Vector2(size.x - 120, 0)
 	for i in hub_arrows.size():
 		hub_arrows[i].size = hub_arrows[i].get_combined_minimum_size()
-		hub_arrows[i].position = Vector2(0.0 if i == 0 else size.x - hub_arrows[i].size.x, size.y * 0.48 - hub_arrows[i].size.y * 0.5)
+		hub_arrows[i].position = Vector2(0.0 if i == 0 else size.x - hub_arrows[i].size.x, size.y * 0.455 - hub_arrows[i].size.y * 0.5)
 	if "safe_top" in city_map:
 		city_map.safe_top = safe_top + (52.0 if bosses_note.visible else 12.0)
 		# As placas do mapa não passam por baixo da barra nem das setas; o cartão de um sítio assenta nela.
