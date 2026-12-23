@@ -21,6 +21,15 @@ LINEAR = """vec3 pc_linear(vec3 c) {
 """
 
 
+# A luz dos tiros, das abilidades e dos aceleradores: num ecrã de PC é mais forte do que o branco, e o brilho do ecrã
+# (pc_look.gd, glow) apanha-a. Só o miolo: um halo fraco fica como está.
+LIGHT = {
+    "laser": 2.6, "fx_particle": 2.0, "light_beam": 1.8, "fx_light": 1.8, "fx_energy": 1.6, "fx_orb": 1.6, "fx_floor": 1.4,
+    "fx_holo": 1.5, "fx_shield": 1.4, "fx_acid": 1.3, "combat_front": 1.8, "void_wave": 1.5, "energy_gate": 1.6,
+    "acelerador": 1.5, "robot_spark": 2.0, "robot_smear": 1.4, "cenario_chama": 1.6,
+}
+
+
 def without_hint(text: str) -> str:
     """Nenhuma cor é convertida à entrada: sai o «source_color» e, nas uniformes que recebem cores, entra a dica que o proíbe («source_color, color_conversion_disabled»)
     (sem ela, o motor do PC converte na mesma tudo o que lhe chega como Color)."""
@@ -42,7 +51,7 @@ def body_end(text: str, start: int) -> int:
     raise ValueError("chavetas")
 
 
-def ported(text: str, kind: str) -> str:
+def ported(text: str, kind: str, light: float = 0.0) -> str:
     text = without_hint(text)
     # Os poucos que já distinguiam os motores fazem as contas dos telemóveis, e a conversão é a de todos, no fim. (O traço da
     # banda desenhada pergunta-o por causa da profundidade, não da cor: esse fica.)
@@ -56,7 +65,10 @@ def ported(text: str, kind: str) -> str:
     end = body_end(text, at)
     ceiling = "2.2"
     # (Num computador sem Vulkan, o jogo abre no motor dos telemóveis, com este mesmo ficheiro: aí não se converte nada.)
-    tail = "#if CURRENT_RENDERER != RENDERER_COMPATIBILITY\n" + "".join(f"\t{name} = pc_linear({name});\n" for name in outputs) + "#endif\n"
+    tail = "#if CURRENT_RENDERER != RENDERER_COMPATIBILITY\n" + "".join(f"\t{name} = pc_linear({name});\n" for name in outputs)
+    if light and "ALBEDO" in outputs:
+        tail += f"\tALBEDO *= mix(1.0, {light:.2f}, smoothstep(0.10, 0.80, max(ALBEDO.r, max(ALBEDO.g, ALBEDO.b))));\n"
+    tail += "#endif\n"
     return text[:at] + LINEAR.replace("PC_TETO", ceiling) + text[at:end].rstrip() + "\n" + tail + text[end:]
 
 
@@ -72,7 +84,7 @@ def main() -> None:
             continue
         for name in re.findall(r'#include "res://shaders/([^"]+)"', text):
             includes[name] = kind
-        path.write_text(ported(text, kind), encoding="utf-8")
+        path.write_text(ported(text, kind, LIGHT.get(path.stem, 0.0)), encoding="utf-8")
         done += 1
     for name, kind in includes.items():
         path = shaders / name

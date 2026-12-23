@@ -21,6 +21,7 @@ var info: Control
 var emblem: RankEmblem
 var icons: Dictionary = {}
 var ladder: GridContainer
+var two := false                      # em duas colunas (num ecrã deitado)
 var busy := false
 var change_shown: Dictionary = {}      # a subida (ou a descida) que se está a ver
 var peek_left := 0.0
@@ -32,14 +33,19 @@ func setup(hud_ref, ranked_ref) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var page: Dictionary = hud.make_page(self, "RANQUEADA", "1 contra 1 no jogo original · de Ferro a Soberano", func(): close())
 	panel = page.panel
-	var list: VBoxContainer = page.body
-	list.add_theme_constant_override("separation", 10)
+	page.body.add_theme_constant_override("separation", 10)
+	# Num ecrã deitado: à esquerda o emblema, a encher a página; à direita o resto.
+	var sides: Array = hud.halves(page.body, 1.0)
+	var list: VBoxContainer = sides[1]
+	two = sides[0] != sides[1]
+	if two:
+		list.alignment = BoxContainer.ALIGNMENT_CENTER
 	emblem = RankEmblem.new()
 	emblem.custom_minimum_size = Vector2(0, 300)
 	emblem.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	emblem.turned.connect(_turned)
 	emblem.settled.connect(_settled)
-	list.add_child(emblem)
+	sides[0].add_child(emblem)
 	title_label = hud.label("", 32, UiKit.WHITE, true)
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	list.add_child(title_label)
@@ -83,14 +89,12 @@ func setup(hud_ref, ranked_ref) -> void:
 func _layout() -> void:
 	if panel == null or hud == null:
 		return
-	hud.layout_pages()
-	# Num ecrã deitado, a escada cabe numa fila só e o emblema encolhe, para o JOGAR ficar à vista.
-	var low: bool = hud.size.x > hud.size.y
-	ladder.columns = ladder.get_child_count() if low else 6
-	emblem.custom_minimum_size.y = 150.0 if low else 300.0
-	var rung_w := floorf(minf(84.0 if low else 128.0, hud.page_rect().size.x / float(ladder.columns)))
+	var room: float = hud.page_rect().size.x * (0.5 if two else 1.0)
+	var rung_w := floorf(minf(84.0 if two else 128.0, room / float(ladder.columns)))
 	for rung in ladder.get_children():
 		rung.custom_minimum_size = Vector2(rung_w, rung_w + 22.0)
+	# No fim: a página só encolhe depois de o que está dentro dela encolher.
+	hud.layout_pages()
 
 # ======================================================================================
 # Abrir, fechar e atualizar

@@ -20,6 +20,8 @@ uniform vec4 shade_box = vec4(-8.0, -12.0, 16.0, 24.0);
 uniform sampler2D surface_grain : filter_linear_mipmap_anisotropic, repeat_enable;
 // The field seen from its long side (the PC build): the crest turns to whoever looks, 1 from one side and -1 from the other.
 uniform float deitado = 0.0;
+// The wax of the PC build, whichever way the field is seen.
+uniform float encerado = 0.0;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -107,9 +109,23 @@ void fragment() {
 		METALLIC = max(METALLIC, seam * 0.75);
 		ROUGHNESS = mix(0.24, 0.34, seam);
 	}
-	if (abs(deitado) > 0.5) {
+	if (abs(deitado) > 0.5 || encerado > 0.5) {
 		// On a computer the stone is waxed: it mirrors the walls, the robots and the lights (pc_look.gd).
 		ROUGHNESS = mix(ROUGHNESS * 0.42, ROUGHNESS, paint * 0.5) + pick * 0.05;
 		SPECULAR = 0.95;
 	}
 }
+
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
+// Seen from low down the wax would throw the whole sun into the camera: its mirror stays a soft sheen.
+void light() {
+	float facing = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	DIFFUSE_LIGHT += facing * ATTENUATION * LIGHT_COLOR / PI;
+	float rough = max(ROUGHNESS, 0.24);
+	rough *= rough;
+	float half_way = clamp(dot(NORMAL, normalize(VIEW + LIGHT)), 0.0, 1.0);
+	float spread = half_way * half_way * (rough * rough - 1.0) + 1.0;
+	float lobe = rough * rough / (PI * spread * spread) * facing * 0.06;
+	SPECULAR_LIGHT += lobe / (1.0 + lobe * 4.5) * ATTENUATION * LIGHT_COLOR / PI * SPECULAR_AMOUNT;
+}
+#endif

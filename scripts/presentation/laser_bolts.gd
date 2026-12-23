@@ -45,6 +45,8 @@ class Stroke:
 const MAX_STROKES := 40
 const BEAT := 0.045
 var strokes: Array[Stroke] = []
+## Seen from behind the pilot (the build for computers) the bolts are bigger: they fly away from the camera.
+var bulk := 1.0
 ## How high the floor under them is (0 in the arenas; the castle siege has terraces).
 var lift := 0.0
 var bolts: Dictionary = {}                 # id da bola -> Bolt
@@ -99,8 +101,8 @@ func fly(id: int, head: Vector3, velocity: Vector3, bounces: int, style: int, co
 	bolt.team = team
 	bolt.charged = charged
 	bolt.ghost = ghost
-	bolt.length = LOOKS[bolt.style][0] * (CHARGED.x if charged else 1.0)
-	bolt.radius = LOOKS[bolt.style][1] * (CHARGED.y if charged else 1.0)
+	bolt.length = LOOKS[bolt.style][0] * (CHARGED.x if charged else 1.0) * lerpf(1.0, bulk, 0.5)
+	bolt.radius = LOOKS[bolt.style][1] * (CHARGED.y if charged else 1.0) * bulk
 	bolt.age += dt
 	_seen[id] = true
 

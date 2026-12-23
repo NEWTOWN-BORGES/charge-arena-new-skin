@@ -1723,7 +1723,20 @@ var mouse_at := Vector2.ZERO
 func computer_input(event: InputEvent) -> bool:
 	if not PcLook.build() or mode == "menu":
 		return false
-	if event is InputEventMouseMotion:
+	if event is InputEventMouseMotion and on_pilot():
+		# From behind the pilot the mouse turns the aim, as in any shooter: the pilot runs along its arc to where it points.
+		# Up and down it tilts the view.
+		if pointer_held():
+			var move: Vector2 = event.screen_relative * game_settings.sensitivity_scale()
+			if move.x != 0.0:
+				mouse_leads = true
+				mouse_goal += move.x * MOUSE_TURN * (-1.0 if arena.view_team == 1 else 1.0)
+			if arena.chase_seat == arena.Seat.EYES:
+				arena.eyes_tilt = clampf(arena.eyes_tilt + move.y * MOUSE_TILT, arena.EYES_TILT_RANGE.x, arena.EYES_TILT_RANGE.y)
+			else:
+				arena.chase_tilt = clampf(arena.chase_tilt - move.y * MOUSE_TILT * 0.6, arena.TILT_RANGE.x, arena.TILT_RANGE.y)
+				game_settings.pc_tilt = arena.chase_tilt
+	elif event is InputEventMouseMotion:
 		mouse_at = event.position
 		mouse_travel += event.relative.length()
 		if mouse_travel > 14.0:
@@ -1740,12 +1753,57 @@ func computer_input(event: InputEvent) -> bool:
 			MOUSE_BUTTON_MIDDLE:
 				hud.camera_reset = true
 				return true
-			MOUSE_BUTTON_LEFT:
+			MOUSE_BUTTON_LEFT when not on_pilot():
 				var slot: int = hud.power_at(event.position)
 				if slot >= 0:
 					hud.request_power(slot)
 					return true
 	return false
+
+## On a computer the camera sits on the pilot (arena_view.gd, sit): over its shoulder or behind its eyes. V changes the seat.
+const PC_VIEWS := ["3.ª PESSOA", "1.ª PESSOA", "CAMPO TODO"]
+const MOUSE_TURN := 0.0017
+const MOUSE_TILT := 0.0014
+# The mouse never gets more than this ahead of the pilot along the arc: it is a runner, not a turret.
+const MOUSE_AHEAD := 0.42
+var mouse_goal := 0.0
+
+func on_pilot() -> bool:
+	return arena.chase and arena.chase_seat != arena.Seat.BEHIND
+
+func change_pc_view(kind: int) -> void:
+	game_settings.pc_view = posmod(kind, PC_VIEWS.size())
+	save_game_settings()
+	if mode != "menu":
+		frame_arena()
+		hud.say_view(PC_VIEWS[game_settings.pc_view])
+
+## Where the mouse has pointed, seen from where the pilot is: how hard it runs that way.
+func goal_pull() -> float:
+	var now: float = rules.players[local_team].angle
+	mouse_goal = clampf(clampf(mouse_goal, now - MOUSE_AHEAD, now + MOUSE_AHEAD), -rules.track_limit, rules.track_limit)
+	return clampf((mouse_goal - now) * 14.0, -1.0, 1.0)
+
+## The mouse belongs to the match while there is one to play, and to the keys on the screen the rest of the time.
+func wants_pointer() -> bool:
+	return mode != "menu" and on_pilot() and not pve_paused and rules != null and rules.phase in ["countdown", "play", "goal"] \
+		and not hud.keys_wanted() and get_window().has_focus()
+
+func pointer_held() -> bool:
+	return DisplayServer.get_name() == "headless" or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+
+func hold_pointer() -> void:
+	if not PcLook.build():
+		return
+	arena.chase_lead = 0.0
+	if on_pilot() and mouse_leads:
+		arena.chase_lead = clampf(mouse_goal - rules.players[local_team].angle, -MOUSE_AHEAD, MOUSE_AHEAD)
+	hud.aim_at(arena.sight(rules, local_team) if on_pilot() and mode != "menu" and rules.phase in ["countdown", "play"] and not hud.keys_wanted() else Vector2.INF)
+	if DisplayServer.get_name() == "headless":
+		return
+	var wanted := Input.MOUSE_MODE_CAPTURED if wants_pointer() else Input.MOUSE_MODE_VISIBLE
+	if Input.mouse_mode != wanted:
+		Input.mouse_mode = wanted
 
 ## Which way, and how fast, the pilot has to run to stand under the mouse.
 func mouse_pull() -> float:
@@ -1787,6 +1845,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_pressed() and not event.is_echo() and event is InputEventKey and mode != "menu":
 		if event.keycode == KEY_SPACE:
 			pending_clicks += 1
+			return
+		if PcLook.build() and event.keycode == KEY_V:
+			change_pc_view(game_settings.pc_view + 1)
 			return
 		# On a PC the three powers are on the number keys; phones use the HUD buttons.
 		var slot = [KEY_1, KEY_2, KEY_3].find(event.keycode)
@@ -2204,11 +2265,14 @@ func frame_arena() -> void:
 	else:
 		arena.frame_landscape(-4.5 if hud.mode == "menu" else 0.0)
 	arena.match_seat = hud.mode != "menu"
-	if PcLook.build():
-		PcLook.reticle(arena.match_seat)
 	arena.remember_seat()
 	arena.steer_view(game_settings.view_yaw, game_settings.view_zoom)
-	if game_settings.view_chase and arena.match_seat and not arena.chase:
+	if PcLook.build():
+		PcLook.reticle(arena.match_seat)
+		arena.chase_tilt = clampf(game_settings.pc_tilt, arena.TILT_RANGE.x, arena.TILT_RANGE.y) if game_settings.pc_tilt > 0.0 else arena.TILT
+		arena.chase_reach = clampf(game_settings.pc_reach, 0.6, 1.8)
+		arena.sit([arena.Seat.SHOULDER, arena.Seat.EYES, arena.Seat.BEHIND][game_settings.pc_view] if arena.match_seat and hud.desk() else arena.Seat.BEHIND)
+	elif game_settings.view_chase and arena.match_seat and not arena.chase:
 		arena.set_chase(true)
 
 # How far the player keeps pulling in past the closest zoom before the camera drops behind
@@ -2223,6 +2287,17 @@ func steer_camera(dt: float) -> void:
 	# camera behind the pilot, following it and looking where it aims; pulling back out
 	# leaves. The turn and zoom are kept for the next match; a double tap puts them back.
 	if mode == "menu":
+		return
+	if on_pilot():
+		# The wheel brings the camera nearer or takes it further; the middle button puts it back.
+		arena.chase_reach = 1.0 if hud.camera_reset else clampf(arena.chase_reach / hud.camera_zoom, 0.6, 1.8)
+		if hud.camera_reset:
+			arena.chase_tilt = arena.TILT
+		game_settings.pc_tilt = arena.chase_tilt
+		game_settings.pc_reach = arena.chase_reach
+		hud.camera_reset = false
+		hud.camera_zoom = 1.0
+		hud.camera_drag = Vector2.ZERO
 		return
 	if hud.camera_reset:
 		hud.camera_reset = false
@@ -2769,8 +2844,9 @@ func local_command() -> Dictionary:
 			if keys.x != 0.0:
 				mouse_leads = false
 				mouse_travel = 0.0
+				mouse_goal = rules.players[local_team].angle
 			elif mouse_leads and is_zero_approx(stick):
-				move = Vector2(mouse_pull(), 0)
+				move = Vector2(goal_pull() if on_pilot() else mouse_pull(), 0)
 		move += keys * screen_side
 	# Manual fire: every tap is one shot, from the button, the joystick, the mouse or the
 	# space bar.
@@ -3253,6 +3329,7 @@ func _process(dt: float) -> void:
 	# Two pilots, or six on the 3 v 3 arena; none before the first match is set up.
 	if not is_instance_valid(arena) or rules.players.size() < 2:
 		return
+	hold_pointer()
 	if mode == "pve" and (pve_paused or hud.video_overlay.visible):
 		return
 	visual_packet_age += dt

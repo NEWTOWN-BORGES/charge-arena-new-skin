@@ -32,6 +32,83 @@ static func fill(light: Light3D) -> void:
 	if on():
 		light.light_cull_mask = 0xFFFFF & ~SCENERY_LAYER
 
+## Em 3.ª pessoa vê-se o horizonte. Os mundos das arenas foram feitos para se verem de cima: aqui ganham à volta o que lhes falta,
+## um céu que se vira com a câmara e, conforme o sítio, mar, campo e serras até se perderem na névoa.
+## "mar"/"chao": a que altura; "serra"/"monte": a cor e a altura no céu. As cores do céu são as do tema.
+const AROUND := {
+	"treino": {"chao": [-0.07, "63ad42", "4f9a3a"], "serra": ["86aecb", 0.12], "monte": ["6aa45c", 0.060], "nuvens": 0.9},
+	"farol": {"mar": -0.6, "agua": ["177c9e", "62d3cc"], "serra": ["7ba6c6", 0.050], "nuvens": 0.85},
+	"recife": {"mar": -3.0, "agua": ["0c7a8c", "45cfc0"], "serra": ["7f9fb4", 0.055], "nuvens": 0.8},
+	"estufa": {"chao": [-0.07, "5da84a", "4a9440"], "serra": ["8fb4c4", 0.10], "nuvens": 0.8},
+	"coroa": {"chao": [-7.05, "9cc97e", "84b86c"], "serra": ["8fb0d0", 0.13], "monte": ["93c084", 0.050], "nuvens": 0.85},
+	"posto_05": {"chao": [-0.86, "39406a", "2f3560"], "serra": ["3c4478", 0.085], "monte": ["262b50", 0.060], "nuvens": 0.35, "estrelas": 0.5, "sol": 0.0},
+	"tempestade": {"serra": ["1b2154", 0.090], "nuvens": 0.55, "estrelas": 0.25, "sol": 0.0},
+	"observatorio": {"nuvens": 0.0, "estrelas": 1.5, "sol": 0.0},
+	"santuario": {"nuvens": 0.0, "estrelas": 1.3, "sol": 0.0},
+}
+
+static func _paint(shader: String, colors: Dictionary) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/pc/%s.gdshader" % shader)
+	mat.set_shader_parameter("ruido", load("res://art/voltara/ruido.png"))
+	for key in colors:
+		mat.set_shader_parameter(key, colors[key])
+	return mat
+
+static func _spread(world: Node3D, mat: ShaderMaterial, level: float) -> void:
+	var plane := MeshInstance3D.new()
+	var flat := PlaneMesh.new()
+	flat.size = Vector2(1000, 1000)
+	plane.mesh = flat
+	plane.material_override = mat
+	plane.position.y = level
+	plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(plane)
+
+## Devolve o céu, que anda com a câmara (arena_view.gd, update_state).
+static func world_around(world: Node3D, id: String, theme: Dictionary, sun_way: Vector3) -> MeshInstance3D:
+	if not on() or not theme.has("sky_low"):
+		return null
+	var spec: Dictionary = AROUND.get(id, {"nuvens": 0.0, "sol": 0.0})
+	# Os sítios que o ECLIPSE corrompeu são de noite, na cor do néon dele.
+	var night: bool = theme.has("corrupted")
+	var dim := func(c: String) -> Color:
+		var tone := Color(c)
+		return tone.darkened(0.72).lerp(theme.sky_low, 0.25) if night else tone
+	var sky := {"alto": theme.sky_top, "meio": theme.sky_mid, "baixo": theme.sky_low, "sol": sun_way,
+		"nuvens": float(spec.get("nuvens", 0.0)) * (0.5 if night else 1.0), "estrelas": maxf(float(spec.get("estrelas", 0.0)), float(theme.get("stars", 0.0)) if night else 0.0),
+		"sol_forca": 0.0 if night else float(spec.get("sol", 1.0))}
+	if night or float(spec.get("sol", 1.0)) == 0.0:
+		sky["nuvem"] = (theme.sky_low as Color).lightened(0.10)
+		sky["nuvem_sombra"] = (theme.sky_mid as Color).darkened(0.25)
+	for ridge in [["serra", "serra_alta"], ["monte", "monte_alto"]]:
+		if spec.has(ridge[0]):
+			sky[ridge[0]] = dim.call(spec[ridge[0]][0])
+			sky[ridge[1]] = spec[ridge[0]][1]
+	if spec.has("mar"):
+		var level: float = spec.mar
+		_spread(world, _paint("mar", {"fundo": dim.call(spec.agua[0]), "raso": dim.call(spec.agua[1]), "alto": theme.sky_mid, "ar": theme.sky_low, "sol": sun_way, "brilho": 0.0 if night else 1.0}), level)
+		world.get_child(world.get_child_count() - 1).material_override.render_priority = -20
+		# O mar pintado do cenário sai: fica este.
+		for piece in world.find_children("*", "MeshInstance3D", true, false):
+			if piece.material_override is ShaderMaterial:
+				piece.material_override.set_shader_parameter("seco", level + 0.04)
+	if spec.has("chao"):
+		_spread(world, _paint("longe", {"cor_a": dim.call(spec.chao[1]), "cor_b": dim.call(spec.chao[2]), "ar": theme.sky_low}), float(spec.chao[0]))
+	var dome := SphereMesh.new()
+	dome.radius = 900.0
+	dome.height = 1800.0
+	dome.radial_segments = 48
+	dome.rings = 24
+	var far := MeshInstance3D.new()
+	far.name = "Ceu"
+	far.mesh = dome
+	far.material_override = _paint("ceu", sky)
+	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	far.custom_aabb = AABB(Vector3.ONE * -900.0, Vector3.ONE * 1800.0)
+	world.add_child(far)
+	return far
+
 ## O que se pede ao motor uma vez, ao abrir.
 static func start(root: Viewport) -> void:
 	if not on():
@@ -64,9 +141,12 @@ static var _aim: ImageTexture
 static func reticle(on_match: bool) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	if not on_match:
+	if on_match:
+		Input.set_custom_mouse_cursor(sight_art(), Input.CURSOR_ARROW, Vector2(24, 24))
+	else:
 		Input.set_custom_mouse_cursor(null)
-		return
+
+static func sight_art() -> ImageTexture:
 	if _aim == null:
 		var art := Image.create(48, 48, false, Image.FORMAT_RGBA8)
 		for y in 48:
@@ -81,7 +161,7 @@ static func reticle(on_match: bool) -> void:
 				var tone := Color(0.02, 0.03, 0.06, edge).blend(Color(0.55, 0.92, 1.0, ink))
 				art.set_pixel(x, y, tone)
 		_aim = ImageTexture.create_from_image(art)
-	Input.set_custom_mouse_cursor(_aim, Input.CURSOR_ARROW, Vector2(24, 24))
+	return _aim
 
 ## Uma janela 3D (o ecrã, a do hangar, a do mapa): sombras das luzes pequenas e a malha sempre inteira.
 static func window(view: Viewport) -> void:

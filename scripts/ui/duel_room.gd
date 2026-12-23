@@ -100,7 +100,7 @@ func again(p_rival: Dictionary) -> void:
 # --- 1. O robô ---------------------------------------------------------------------------------
 func build_robots() -> void:
 	var frame := page("robo", "O TEU ROBÔ", "O rival não vê a tua escolha", func(): left.emit())
-	var side := halves(frame.body, 0.82)
+	var side: Array = hud.halves(frame.body, 0.82)
 	robot_stage = canvas(side[0], draw_robot_stage)
 	robot_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var grid := grid_in(side[1], 6)
@@ -144,7 +144,7 @@ func draw_robot_tile(tile: Button) -> void:
 # --- 2. As abilidades --------------------------------------------------------------------------
 func build_powers() -> void:
 	var frame := page("poderes", "AS TUAS ABILIDADES", "Escolhe duas; o rival não as vê", func(): go("robo"))
-	var side := halves(frame.body, 0.82)
+	var side: Array = hud.halves(frame.body, 0.82)
 	power_stage = canvas(side[0], draw_power_stage)
 	power_stage.custom_minimum_size.y = 262
 	if side[0] != side[1]:
@@ -276,7 +276,12 @@ func build_duel() -> void:
 	above.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.body.add_child(above)
 	duel_card = canvas(frame.body, draw_duel)
-	duel_card.custom_minimum_size.y = 720 if not hud.desk() else 560
+	duel_card.custom_minimum_size.y = 720
+	if hud.desk():
+		# Num ecrã deitado o cartão enche a página toda.
+		duel_card.custom_minimum_size.y = 400
+		duel_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		duel_card.size_flags_stretch_ratio = 40.0
 	var below: Control = above.duplicate()
 	below.size_flags_stretch_ratio = 1.0
 	frame.body.add_child(below)
@@ -332,7 +337,7 @@ func build_maps() -> void:
 	var frame := page("mapa", "O MAPA", "", func(): left.emit())
 	map_words = hud.caption("")
 	frame.head.get_child(0).add_child(map_words)
-	var side := halves(frame.body, 1.35)
+	var side: Array = hud.halves(frame.body, 1.35)
 	map_card = canvas(side[0], draw_map)
 	map_card.custom_minimum_size.y = 430
 	map_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -504,25 +509,6 @@ func canvas(into: Control, painter: Callable) -> Control:
 	sheet.draw.connect(painter.bind(sheet))
 	into.add_child(sheet)
 	return sheet
-
-## Num ecrã deitado (a versão para PC), a página fica em duas colunas: à esquerda o que se está a ver, à direita a escolha.
-func halves(body: Control, ratio: float) -> Array:
-	if not hud.desk():
-		return [body, body]
-	var row := HBoxContainer.new()
-	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	row.add_theme_constant_override("separation", 18)
-	body.add_child(row)
-	var out: Array = []
-	for k in 2:
-		var side := VBoxContainer.new()
-		side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		side.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		side.size_flags_stretch_ratio = ratio if k == 0 else 1.0
-		side.add_theme_constant_override("separation", 10)
-		row.add_child(side)
-		out.append(side)
-	return out
 
 func grid_in(into: Control, columns: int) -> GridContainer:
 	var grid := GridContainer.new()

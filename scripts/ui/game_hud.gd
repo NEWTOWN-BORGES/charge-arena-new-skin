@@ -519,6 +519,26 @@ func make_page(overlay: Control, title: String, line: String, close: Callable) -
 	column.add_child(dock)
 	return {"panel": panel, "head": head, "body": body, "dock": dock}
 
+## On a wide screen (the build for computers) a page stands in two columns: what is being looked at on the left, the choosing on
+## the right. On a phone both are the page itself.
+func halves(body: Control, ratio: float) -> Array:
+	if not desk():
+		return [body, body]
+	var row := HBoxContainer.new()
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 18)
+	body.add_child(row)
+	var out: Array = []
+	for k in 2:
+		var side := VBoxContainer.new()
+		side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		side.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		side.size_flags_stretch_ratio = ratio if k == 0 else 1.0
+		side.add_theme_constant_override("separation", 10)
+		row.add_child(side)
+		out.append(side)
+	return out
+
 ## The bar of keys at the bottom of a screen, with "voltar" in it. The screen's own keys go after it.
 func make_dock(close: Callable) -> HBoxContainer:
 	var dock = HBoxContainer.new()
@@ -3781,7 +3801,7 @@ func build_video_menu() -> void:
 		fire_preview.hide()
 		for slider in [fire_size_slider, fire_x_slider, fire_y_slider]:
 			(slider.get_parent() as Control).hide()
-		var keys = label("Mover: rato, W e S ou setas. Disparar: clique ou espaço. Abilidades: 1, 2, 3 ou Q, E, R. Câmara: roda do rato. Pausa: Esc. Ecrã inteiro: F11.", 20, WHITE)
+		var keys = label("Mover: rato, W e S ou setas. Disparar: clique ou espaço. Abilidades: 1, 2, 3 ou Q, E, R. Câmara: V muda a vista; a roda do rato aproxima. Pausa: Esc. Ecrã inteiro: F11.", 20, WHITE)
 		keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		controls.add_child(keys)
 	fire_control_choice.item_selected.connect(select_fire_mode)
@@ -5163,10 +5183,52 @@ func draw_stick() -> void:
 		small_centered("TIRO", fire_center + Vector2(0, 8), 23, UiKit.ON_SUN)
 
 ## The keys, said until the first power is used.
+## A computer's match has nothing to click on while it is played (main.gd keeps the mouse for the aim): these are the moments it has.
+func keys_wanted() -> bool:
+	return network_status != "" or tutorial_running() or in_room() or pause_overlay.visible or menu_overlay_open() or privacy_prompt_open() \
+		or next_button.visible or replay.visible or levels_button.visible
+
+## The sight, where the pilot's fire goes; Vector2.INF puts it away.
+var sight: TextureRect
+
+func aim_at(at: Vector2) -> void:
+	if sight == null:
+		if at == Vector2.INF:
+			return
+		sight = TextureRect.new()
+		sight.texture = VideoSettings.PcLook.sight_art()
+		sight.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(sight)
+		move_child(sight, 0)
+	sight.visible = at != Vector2.INF
+	if sight.visible:
+		sight.position = (at - Vector2(24, 24)).round()
+
+## The name of the view that has just been chosen, for a moment.
+var view_note: Label
+
+func say_view(text: String) -> void:
+	if view_note == null:
+		view_note = label("", 26, WHITE, true)
+		view_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		view_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		view_note.add_theme_constant_override("outline_size", 8)
+		view_note.add_theme_color_override("font_outline_color", Color(UiKit.NIGHT, 0.85))
+		add_child(view_note)
+	view_note.text = text
+	view_note.size.x = size.x
+	view_note.position = Vector2(0, size.y - 120.0)
+	view_note.modulate.a = 1.0
+	view_note.show()
+	var fade := view_note.create_tween()
+	fade.tween_interval(0.9)
+	fade.tween_property(view_note, "modulate:a", 0.0, 0.35)
+
 func draw_desk_keys() -> void:
 	var y: float = size.y - 26.0
 	var x := 28.0
-	for item in [["W  S", "MOVER"], ["CLIQUE", "DISPARAR"], ["1  2  3", "ABILIDADES"]]:
+	var on_pilot: bool = arena_view != null and is_instance_valid(arena_view) and arena_view.chase
+	for item in [["RATO", "MIRAR"] if on_pilot else ["W  S", "MOVER"], ["CLIQUE", "DISPARAR"], ["1  2  3", "ABILIDADES"], ["V", "CÂMARA"]]:
 		if item[1] == "DISPARAR" and auto_fire:
 			continue
 		var cap: String = tr(item[0])

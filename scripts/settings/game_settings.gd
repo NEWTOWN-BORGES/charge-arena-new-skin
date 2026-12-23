@@ -27,6 +27,11 @@ var view_yaw = 0.0
 var view_zoom = 1.0
 # The player ended in third person last time: the next match starts there too.
 var view_chase = false
+# The build for computers has seats of its own: 0 over the pilot's shoulder, 1 through its eyes, 2 the whole field.
+var pc_view = 0
+# How steeply (0: as it comes) and from how far the first of them looks.
+var pc_tilt = 0.0
+var pc_reach = 1.0
 # Tutorials already seen on this device: the lobby tour and the first quick match.
 var tutorial_lobby = false
 var tutorial_match = false
@@ -63,6 +68,9 @@ func load_preferences() -> void:
 	view_yaw = 0.0
 	view_zoom = clampf(float(config.get_value("game", "view_zoom_v2", 1.0)), 0.8, 2.4)
 	view_chase = bool(config.get_value("game", "view_chase", false))
+	pc_view = clampi(int(config.get_value("game", "pc_view", 0)), 0, 2)
+	pc_tilt = float(config.get_value("game", "pc_tilt", 0.0))
+	pc_reach = float(config.get_value("game", "pc_reach", 1.0))
 	tutorial_lobby = bool(config.get_value("game", "tutorial_lobby", false))
 	tutorial_match = bool(config.get_value("game", "tutorial_match", false))
 	tutorial_shop = bool(config.get_value("game", "tutorial_shop", false))
@@ -82,6 +90,9 @@ func save_preferences() -> Error:
 	config.set_value("game", "place_volume", place_volume)
 	config.set_value("game", "view_zoom_v2", view_zoom)
 	config.set_value("game", "view_chase", view_chase)
+	config.set_value("game", "pc_view", pc_view)
+	config.set_value("game", "pc_tilt", pc_tilt)
+	config.set_value("game", "pc_reach", pc_reach)
 	config.set_value("game", "tutorial_lobby", tutorial_lobby)
 	config.set_value("game", "tutorial_match", tutorial_match)
 	config.set_value("game", "tutorial_shop", tutorial_shop)

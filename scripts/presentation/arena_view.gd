@@ -683,6 +683,8 @@ func build(new_map: Dictionary = {}) -> void:
 			ArenaDiorama.build(self, theme, baked_world)
 		"cozida":
 			ArenaDiorama.stage(self, ArenaTheme.id_for(map), theme)
+			if PcLook.on() and has_node("BakedWorld"):
+				far_sky = PcLook.world_around(get_node("BakedWorld"), ArenaTheme.id_for(map), theme, key_light.basis.z)
 		"sky":
 			# The floating sky arena: deck, hull, armoured walls and deck furniture from the kit.
 			ArenaSky.build(self, theme)
@@ -1716,6 +1718,111 @@ func set_chase(on: bool) -> void:
 	if not on:
 		camera_home = Vector3.ZERO
 		view_bounds = Rect2()
+		lasers.bulk = 1.0
+		chase_seat = Seat.BEHIND
+		show_own_head()
+
+# The build for computers sits closer (main.gd, seat_pilot): over the pilot's shoulder, or behind its eyes.
+enum Seat {BEHIND, SHOULDER, EYES}
+var chase_seat := Seat.BEHIND
+# The mouse is already this far along the arc, ahead of the pilot that runs after it; and how near the wheel brought the camera.
+var chase_lead := 0.0
+var chase_reach := 1.0
+# How steeply it looks down (radians), over the shoulder and through the eyes: the mouse, up and down.
+const TILT := 0.66
+const TILT_RANGE := Vector2(0.24, 1.08)
+var chase_tilt := TILT
+const EYES_TILT_RANGE := Vector2(-0.30, 0.55)
+var eyes_tilt := 0.13
+# 0 when the camera has just been called, 1 when it is in its place: from then on it holds on tight.
+var chase_settled := 0.0
+# What was hidden of the pilot to look through its eyes: its shadow stays.
+var unseen: Array = []
+
+## Takes a seat on the pilot, or gives the field back (Seat.BEHIND). frame_desk() lays the field along the screen: from behind the
+## pilot it stands.
+func sit(seat: int) -> void:
+	if seat == Seat.BEHIND:
+		if chase:
+			set_chase(false)
+		return
+	lie_down(false)
+	if chase and chase_seat == seat:
+		return
+	chase = true
+	chase_seat = seat
+	lasers.bulk = 1.4
+	chase_settled = 0.0
+	show_own_head()
+
+## Through its eyes the pilot's own head would be in the way.
+func show_own_head() -> void:
+	for piece in unseen:
+		if is_instance_valid(piece):
+			piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	unseen.clear()
+
+func hide_own_head(unit: Node3D) -> void:
+	var head: Node = unit.find_child("Head", true, false)
+	for piece in (head if head != null else unit).find_children("*", "GeometryInstance3D", true, false):
+		if piece.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			unseen.append(piece)
+
+func place_seat(rules, team: int, forward: Vector3, dt: float) -> void:
+	var pilot: Vector3 = units[team].global_position
+	# The view turns with the mouse at once; the pilot is on its way.
+	var now := Rules.forward_direction(team, rules.players[team].angle)
+	var soon := Rules.forward_direction(team, clampf(rules.players[team].angle + chase_lead * 0.75, -Rules.TRACK_LIMIT, Rules.TRACK_LIMIT))
+	forward = forward.rotated(Vector3.UP, now.angle_to(soon) * -1.0)
+	# But only part of the way: at the ends of the arc the gun points at the wall beside it, and the rival's half has to stay in
+	# sight. The sight says where the fire goes.
+	var ahead := Vector3(0, 0, 1.0 if team == 1 else -1.0)
+	forward = ahead.rotated(Vector3.UP, ahead.signed_angle_to(forward, Vector3.UP) * (0.62 if chase_seat == Seat.EYES else 0.34))
+	sight_age -= dt
+	if sight_age <= 0.0:
+		sight_age = 0.05
+		var path: PackedVector2Array = rules.predict_path(team, rules.players[team].angle).points
+		# The path comes as a row of points: its first bend is the first wall, its end what it breaks.
+		var bend := path.size() - 1
+		for k in range(1, path.size() - 1):
+			if (path[k] - path[0]).normalized().dot((path[k + 1] - path[k]).normalized()) < 0.999:
+				bend = k
+				break
+		sight_reach = clampf(path[0].distance_to(path[bend]) + 0.6, 1.5, 24.0)
+	var right := forward.cross(Vector3.UP)
+	var eye: Vector3
+	var look: Vector3
+	if chase_seat == Seat.EYES:
+		if unseen.is_empty():
+			hide_own_head(units[team])
+		eye = pilot + Vector3.UP * EYE_HEIGHT + forward * 0.30
+		look = eye + forward * cos(eyes_tilt) - Vector3.UP * sin(eyes_tilt)
+		camera.fov = 70.0
+	else:
+		# Behind and above, turned a little less steeply than that: the pilot stands low in the picture and the field fills it.
+		var down := chase_tilt * 0.66
+		eye = pilot + Vector3.UP * 1.1 + right * 0.75 - (forward * cos(chase_tilt) - Vector3.UP * sin(chase_tilt)) * 7.0 * chase_reach
+		look = eye + forward * cos(down) - Vector3.UP * sin(down)
+		camera.fov = 56.0
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	camera.h_offset = 0.0
+	camera.v_offset = 0.0
+	chase_settled = minf(chase_settled + dt * 1.3, 1.0)
+	var hold := lerpf(5.0, 40.0 if chase_seat == Seat.EYES else 17.0, chase_settled * chase_settled)
+	camera.global_transform = camera.global_transform.interpolate_with(Transform3D(Basis.looking_at(look - eye, Vector3.UP), eye), 1.0 - exp(-dt * hold))
+
+const EYE_HEIGHT := 1.72
+
+# How far off is the first thing its fire meets.
+var sight_reach := 15.0
+var sight_age := 0.0
+
+## Where the pilot's fire goes, on the screen: the sight of the seats on the pilot.
+func sight(rules, team: int) -> Vector2:
+	var aim: Vector2 = rules.players[team].aim
+	var at: Vector3 = units[team].global_position + Vector3(aim.x, 0.0, aim.y).normalized() * sight_reach
+	return camera.unproject_position(Vector3(at.x, SHOT_HEIGHT, at.z))
 
 func place_chase_camera(rules, team: int, dt: float) -> void:
 	if team >= units.size() or not is_instance_valid(units[team]):
@@ -1723,6 +1830,9 @@ func place_chase_camera(rules, team: int, dt: float) -> void:
 	var aim: Vector2 = rules.players[team].aim
 	var forward = Vector3(aim.x, 0.0, aim.y)
 	forward = forward.normalized() if forward.length() > 0.01 else Vector3.FORWARD
+	if chase_seat != Seat.BEHIND:
+		place_seat(rules, team, forward, dt)
+		return
 	if not chase_held:
 		chase_look = lerpf(chase_look, 0.0, 1.0 - exp(-dt * 5.0))
 	forward = forward.rotated(Vector3.UP, chase_look)
@@ -1818,6 +1928,7 @@ func lie_down(on: bool) -> void:
 	var side := (-1.0 if view_team == 1 else 1.0) if on else 0.0
 	if court_material != null:
 		court_material.set_shader_parameter("deitado", side)
+		court_material.set_shader_parameter("encerado", 1.0 if PcLook.on() else 0.0)
 	var baked: Node3D = get_node_or_null("BakedWorld")
 	if baked != null and PcLook.on():
 		for piece in baked.find_children("*", "MeshInstance3D", true, false):
@@ -2157,9 +2268,14 @@ func rest_sky() -> void:
 		presentation_environment.background_mode = Environment.BG_CANVAS if seen else Environment.BG_COLOR
 		presentation_environment.background_color = theme.get("sky_low", Color.BLACK)
 
+# The sky all round the arena, on a computer (pc_look.gd, world_around): it goes wherever the camera goes.
+var far_sky: MeshInstance3D
+
 func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) -> void:
 	clock += dt
 	rest_sky()
+	if is_instance_valid(far_sky):
+		far_sky.global_position = camera.global_position
 	# A rainbow shot colour turns through the hues as the match goes on.
 	for side in range(2):
 		if String(unit_shots[side]) == "rainbow" and not bool(unit_tints[side]):
@@ -2952,6 +3068,8 @@ func drive_pilot(mover, pilot: int, team: int, rules, data: Dictionary, body: No
 	mover.turn_rate = clampf(wrapf(yaw - before, -PI, PI) / maxf(dt, 0.001), -6.0, 6.0)
 	mover.stun = move_toward(mover.stun, 1.0 if data.stun > 0 else 0.0, dt * 6.0)
 	mover.kick = maxf(recoil_curve(shot_age[pilot]), 0.0) * feel.get_value("fire_recoil_strength")
+	# Seen from this close, whoever plays keeps the gun up and pointed, between shots too.
+	mover.ads = move_toward(mover.ads, 0.36 if chase_seat != Seat.BEHIND and rules.phase == "play" and data.stun <= 0 else 0.0, dt * 2.5)
 	var over: bool = rules.phase == "goal" or rules.phase == "finished"
 	var won: bool = over and rules.winner == team
 	var last: bool = rules.phase == "finished"

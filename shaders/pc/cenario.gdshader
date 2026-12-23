@@ -22,6 +22,8 @@ uniform float corte = 0.0;
 uniform vec2 faixa = vec2(-999.0, 999.0);
 // Até que altura: a Terra, no céu da Lua, é só uma.
 uniform float teto = 999.0;
+// E a partir de que altura: o mar pintado dá lugar ao verdadeiro (mar.gdshader).
+uniform float seco = -999.0;
 
 varying vec3 at;
 varying float do_sol;
@@ -40,7 +42,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (at.x < faixa.x || at.x > faixa.y || altura > teto) {
+	if (at.x < faixa.x || at.x > faixa.y || altura > teto || altura < seco) {
 		discard;
 	}
 	if (corte > 0.5 && at.y > 0.25) {
