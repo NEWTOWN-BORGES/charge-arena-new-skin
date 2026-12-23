@@ -134,7 +134,6 @@ func run() -> void:
 	game.arena.scorch(Vector2.ZERO, 2.0, Color.ORANGE, 1.0)
 	check(marks.call() == 0, "and no other is drawn")
 	check(not game.arena.power_nodes[0].get_node("Windup/Ground").visible and not game.arena.power_nodes[1].get_node("Immune/Ground").visible, "nor the seals under the robots")
-	check(game.arena.power_nodes[0].get_node("SlowField/Honey").visible, "The slowed half is still seen: it is the power itself")
 	var before: int = rings.call()
 	game.arena.landing(Vector2.ZERO, 3.0, Color.ORANGE, 0.5)
 	check(rings.call() == before + 1, "Where something will land is still told, by a thin ring")

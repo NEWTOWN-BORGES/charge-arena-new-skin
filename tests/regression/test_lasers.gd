@@ -84,7 +84,7 @@ func run() -> void:
 	var lit: int = game.arena.effects.filter(func(e): return e.has("mark")).size()
 	check(lit > 0 and lit <= 14, "Forty marks on the floor leave at most fourteen burning (%d)" % lit)
 	# Every piece of a power carries a light material the effect can fade.
-	check(Light.is_light(game.arena.power_nodes[0].get_node("Vortex/Rim").material_override) and Light.is_light(game.arena.power_nodes[0].get_node("SlowField/Honey").material_override), "The standing powers are made of light")
+	check(Light.is_light(game.arena.power_nodes[0].get_node("Vortex/Rim").material_override) and Light.is_light(game.arena.power_nodes[0].get_node("Immune/Ground").material_override), "The standing powers are made of light")
 	game.queue_free()
 	for i in 3: await process_frame
 	print("LASERS_RESULT failures=%d" % failures)

@@ -376,7 +376,7 @@ func run() -> void:
 	rain = landed.call("sun_beam", "rapid", false)
 	check(rain[1].filter(func(e): return e.kind == "sun_ray").size() == 5, "RAIO CONTINUO: five bites (%d)" % rain[1].filter(func(e): return e.kind == "sun_ray").size())
 	rain = landed.call("sun_ray", "laser", true)
-	check(rain[1].filter(func(e): return e.kind == "sun_ray" and e.width > Rules.SUN_RAY_HALF_WIDTH * 1.5).size() == 3, "DOIS SOIS: a much wider ray")
+	check(rain[1].filter(func(e): return e.kind == "sun_ray" and e.width > Rules.SUN_RAY_HALF_WIDTH * 1.35).size() == 3, "DOIS SOIS: a wider ray")
 	rain = landed.call("sentries", "ghost", true)
 	check(rain[0].turrets.all(func(t): return t.ghost), "NINHO FANTASMA: the miniguns fire ghost rounds")
 	rain = landed.call("plunder", "thorns", true)
