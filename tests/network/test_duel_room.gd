@@ -83,13 +83,27 @@ func as_host() -> void:
 	check(String(game.rules.map.id) == place, "In the arena that was picked")
 	check(int(game.arena.unit_skins[0]) == 3 and int(game.arena.unit_skins[1]) == 6, "With the two robots")
 	check(game.rules.loadouts[1].slice(0, 2) == ["freeze", "ghost"] and game.rules.loadouts[0].slice(0, 2) == ["laser", "blast"], "And the abilities of each")
+	await create_timer(1.0).timeout      # (a slow guest has to see the match before it ends)
 	game.rules.scores[0] = game.Rules.WIN_SCORE
 	game.rules.winner = 0
 	game.rules.phase = "finished"
-	check(await until(func(): return game.hud.in_room(), 12.0), "The guest wants another: back to the room")
+	await create_timer(0.2).timeout
+	check(game.duel_wins == [1, 0] and game.hud.duel_score == [1, 0], "The duel counts for the host")
+	check(game.hud.replay.visible and game.hud.levels_button.visible and game.hud.home_button.visible, "Three ways out: again, other robots, home")
+	check(await until(func(): return game.hud.in_room(), 12.0), "The guest wants a rematch")
+	check(game.hud.room().step == "mapa" and int(game.hud.room().rival.skin) == 6 and game.hud.room().score == [1, 0], "Straight to the map, with the same two and the count on show")
+	game.hud.room().map_go.pressed.emit()
+	check(await until(duel_is_on, 25.0), "And it starts")
+	check(int(game.arena.unit_skins[0]) == 3 and int(game.arena.unit_skins[1]) == 6 and game.rules.loadouts[1].slice(0, 2) == ["freeze", "ghost"], "With the same robots and abilities")
+	game.rules.scores[1] = game.Rules.WIN_SCORE
+	game.rules.winner = 1
+	game.rules.phase = "finished"
+	await create_timer(0.3).timeout
+	check(game.duel_wins == [1, 1], "One each")
+	check(await until(func(): return game.hud.in_room(), 12.0) and game.hud.room().step == "robo", "The guest wants other robots: back to the first window")
 	pick(4, ["mirror", "walls"])
 	check(await until(func(): return game.hud.room().step == "mapa", 20.0), "Both choose again")
-	check(int(game.hud.room().rival.skin) == 7, "The guest came with another robot")
+	check(int(game.hud.room().rival.skin) == 7 and game.hud.room().score == [1, 1], "The guest came with another robot, and the count goes on")
 	game.hud.room().map_go.pressed.emit()
 	check(await until(duel_is_on, 25.0), "And play again")
 	check(await until(func(): return game.mode == "menu", 15.0), "The guest leaves")
@@ -98,6 +112,7 @@ func as_host() -> void:
 	game.hud.host_requested.emit()
 	check(await until(func(): return game.connected, 40.0), "An older guest comes in")
 	check(await until(func(): return game.rival_known, 5.0) and not game.rival_has_room, "It says at once who it is")
+	check(game.duel_wins == [0, 0], "With another rival the count starts over")
 	pick(1, ["laser", "blast"])
 	check(await until(func(): return game.hud.room().step == "mapa", 8.0), "The host chooses as ever")
 	game.hud.room().map_go.pressed.emit()
@@ -138,12 +153,19 @@ func as_guest() -> void:
 	check(game.rules.loadouts[0].slice(0, 2) == ["laser", "blast"] and game.rules.loadouts[1].slice(0, 2) == ["freeze", "ghost"], "With the abilities of each")
 	check(await until(func(): return game.rules.phase == "finished", 20.0), "It ends")
 	await create_timer(0.5).timeout
-	game.ask_rematch.rpc_id(1)
-	check(await until(func(): return game.hud.in_room(), 10.0), "Another: the room again")
+	check(game.duel_wins == [1, 0] and game.hud.duel_score == [0, 1], "The guest's phone counts it for the rival")
+	game.hud.replay.pressed.emit()
+	check(await until(func(): return game.hud.in_room(), 10.0) and game.hud.room().step == "mapa", "A rematch: the room, at the map")
+	check(await until(duel_is_on, 40.0), "The same two again")
+	check(await until(func(): return game.rules.phase == "finished", 20.0), "This one is the guest's")
+	await create_timer(0.5).timeout
+	check(game.hud.duel_score == [1, 1], "One each")
+	game.hud.levels_button.pressed.emit()
+	check(await until(func(): return game.hud.in_room(), 10.0) and game.hud.room().step == "robo", "Other robots: the room, from the start")
 	pick(7, ["laser", "freeze"])
 	check(await until(duel_is_on, 40.0), "And another duel")
 	await create_timer(1.0).timeout
-	game.return_to_menu()
+	game.hud.home_button.pressed.emit()
 	# 2. As a phone from before the room.
 	game.force_duel_room = false
 	game.skins.selected = 6

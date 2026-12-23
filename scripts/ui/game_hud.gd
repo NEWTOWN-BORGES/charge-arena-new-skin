@@ -264,6 +264,11 @@ var options_key: Button
 var shop_key: Button
 var next_button: Button
 var levels_button: Button
+var home_button: Button
+## Um duelo por Wi-Fi: as vitórias (as minhas, as do rival) e se o rival também pode voltar a escolher.
+var duel_score: Array = []
+var can_choose_again := false
+signal home_requested
 var pvp_overlay: ColorRect
 var pvp_panel: PanelContainer
 var levels_overlay: ColorRect
@@ -456,6 +461,10 @@ func _ready() -> void:
 	add_child(levels_button)
 	levels_button.pressed.connect(func(): levels_requested.emit())
 	levels_button.hide()
+	home_button = make_button("INÍCIO", false)
+	add_child(home_button)
+	home_button.pressed.connect(func(): home_requested.emit())
+	home_button.hide()
 	host_ai_button = make_button("JOGAR COM IA AGORA", true)
 	add_child(host_ai_button)
 	host_ai_button.pressed.connect(func(): pvp_ai_requested.emit())
@@ -4353,7 +4362,7 @@ func safe_insets() -> Vector2:
 func place_result_buttons() -> void:
 	# The end-of-match keys at the bottom, where the thumb is: the full width of the bar, one above the
 	# other in their order (next, replay, levels), over a shade so they read on the arena.
-	var shown: Array = [next_button, replay, levels_button].filter(func(b): return b.visible)
+	var shown: Array = [next_button, replay, levels_button, home_button].filter(func(b): return b.visible)
 	var dock := dock_rect()
 	var width: float = dock.size.x if vertical else minf(dock.size.x, 560.0)
 	var gap := 10.0
@@ -4371,7 +4380,24 @@ var result_bar_top := -1.0
 func draw_result_shade() -> void:
 	if result_bar_top < 0.0 or not (next_button.visible or replay.visible or levels_button.visible):
 		return
-	draw_foot_shade(self, result_bar_top - 20.0)
+	var counted: bool = home_button.visible and duel_score.size() == 2
+	draw_foot_shade(self, result_bar_top - (190.0 if counted else 20.0))
+	if counted:
+		# Quantos duelos ganhou cada um, desde que se encontraram.
+		var y: float = result_bar_top - 34.0
+		for side in 2:
+			var ink: Color = [Color("22c8ff"), Color("ff5a6c")][side]
+			var x: float = size.x * 0.5 + (-1.0 if side == 0 else 1.0) * 118.0
+			var number := str(int(duel_score[side]))
+			var wide: float = UiKit.title_font().get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, 96).x
+			draw_string_outline(UiKit.title_font(), Vector2(x - wide * 0.5, y), number, HORIZONTAL_ALIGNMENT_LEFT, -1, 96, 10, Color(UiKit.NIGHT, 0.8))
+			draw_string(UiKit.title_font(), Vector2(x - wide * 0.5, y), number, HORIZONTAL_ALIGNMENT_LEFT, -1, 96, ink)
+			var who := tr("TU") if side == 0 else tr("RIVAL")
+			var span: float = UiKit.label_font().get_string_size(who, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+			draw_string(UiKit.label_font(), Vector2(x - span * 0.5, y - 92.0), who, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(UiKit.WHITE, 0.85))
+		var line: String = tr("VITÓRIAS")
+		var room: float = UiKit.label_font().get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		draw_string(UiKit.label_font(), Vector2(size.x * 0.5 - room * 0.5, y - 30.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(UiKit.WHITE, 0.7))
 
 func show_menu(message: String = "") -> void:
 	if platinum_pending:
@@ -4388,6 +4414,7 @@ func show_menu(message: String = "") -> void:
 	replay.hide()
 	next_button.hide()
 	levels_button.hide()
+	home_button.hide()
 	host_ai_button.hide()
 	mode = "menu"
 	reset_touch()
@@ -4668,6 +4695,11 @@ func update_match(rules, status: String) -> void:
 	levels_button.visible = finished and in_campaign and not marathon and not ranked_match
 	# In the story the second button is the shop: lost to a boss, buy the powers to beat it.
 	levels_button.text = tr("LOJA DE PODERES") if level_info.get("story", false) else tr("NÍVEIS")
+	home_button.visible = finished and not duel_score.is_empty()
+	if home_button.visible:
+		replay.text = tr("DESFORRA")
+		levels_button.visible = can_choose_again
+		levels_button.text = tr("ESCOLHER ROBÔS")
 	place_result_buttons()
 	ask_redraw()
 

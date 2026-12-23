@@ -90,7 +90,11 @@ func run() -> void:
 	# Behind the hangar nothing is drawn.
 	stage.show_arena(false)
 	check(stage.window.render_target_update_mode == SubViewport.UPDATE_DISABLED, "Covered, the window rests")
-	stage.show_arena(true)
+	game.pve_paused = true
+	await process_frame
+	await process_frame
+	check(stage.sheet.visible and stage.window.render_target_update_mode == SubViewport.UPDATE_ALWAYS, "Paused, or in the tutorial, the arena is still shown")
+	game.pve_paused = false
 	# The screen's rate.
 	ScreenRate.over = false
 	check(ScreenRate.limit(30) == 30, "A resting screen keeps its limit")

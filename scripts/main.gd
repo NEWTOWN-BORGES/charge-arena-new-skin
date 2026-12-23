@@ -294,8 +294,11 @@ func _ready() -> void:
 		else:
 			var next: int = Campaign.menu_level(level_index + 1)
 			with_intro(func(): return level_intro(next), func(): start_level(next)))
+	hud.home_requested.connect(func(): return_to_menu())
 	hud.levels_requested.connect(func():
-		if not story_run.is_empty():
+		if lan_duel():
+			choose_again()
+		elif not story_run.is_empty():
 			hud.open_powers()
 		else:
 			show_levels())
@@ -1623,8 +1626,7 @@ func peer_connected(id: int) -> void:
 		duel_open = false
 		duel_ready = [false, false]
 		duel_patience = DUEL_PATIENCE
-		rival_has_room = false
-		rival_known = false
+		new_rival()
 		if room_allowed():
 			open_room()
 		else:
@@ -1642,8 +1644,7 @@ func joined_server() -> void:
 	if mode == "client":
 		connected = true
 		network_status = ""
-		rival_has_room = false
-		rival_known = false
+		new_rival()
 		if room_allowed():
 			# "I have the room": an older host does not hear it (it only listens to this after a match) and says who it is
 			# at once; one of today answers by opening the room on both sides (hear_room).
@@ -1860,6 +1861,10 @@ func share_kit(first: String, second: String) -> void:
 		return
 	if mode == "host" and multiplayer.get_remote_sender_id() != remote_id:
 		return
+	if first == ROOM_WORD:
+		if mode == "host" and second == "choose" and rules.phase == "finished":
+			rematch(true)
+		return
 	var kit: Array = [first, second]
 	for id in kit:
 		if PowerShop.index_of(id) < 0:
@@ -1888,6 +1893,35 @@ func share_kit(first: String, second: String) -> void:
 var force_duel_room := false
 ## The other phone has the room too, and has said what it brings.
 var rival_has_room := false
+## The duels won since the two phones met: the host's and the guest's.
+var duel_wins := [0, 0]
+var duel_counted := false
+
+func lan_duel() -> bool:
+	return (mode == "host" or mode == "client") and online_state == "" and connected
+
+## A duel is over: it counts, once.
+func count_duel() -> void:
+	if not lan_duel() or duel_counted or int(rules.winner) < 0:
+		return
+	duel_counted = true
+	duel_wins[int(rules.winner)] += 1
+	show_duel_score()
+
+## Mine and the rival's, in the room and over the keys at the end of a match.
+func show_duel_score() -> void:
+	hud.duel_score = [duel_wins[local_team], duel_wins[1 - local_team]] if lan_duel() else []
+	hud.can_choose_again = lan_duel() and rival_has_room
+	hud.queue_redraw()
+	if hud.in_room():
+		hud.room().show_score(hud.duel_score)
+
+func new_rival() -> void:
+	duel_wins = [0, 0]
+	duel_counted = false
+	rival_has_room = false
+	rival_known = false
+	show_duel_score()
 var rival_known := false
 var rival_skin := 0
 
@@ -1901,7 +1935,7 @@ func tell_who_i_am() -> void:
 	share_skin.rpc_id(rival_id(), skins.selected)
 	share_kit.rpc_id(rival_id(), String(power_shop.kit[0]), String(power_shop.kit[1]))
 
-func open_room() -> void:
+func open_room(first := "robo") -> void:
 	var room = hud.room()
 	if not room.ready_with.is_connected(chosen_in_room):
 		room.ready_with.connect(chosen_in_room)
@@ -1910,17 +1944,30 @@ func open_room() -> void:
 		room.left.connect(func(): return_to_menu())
 	clear_session_input()
 	room.open(mode == "host", int(skins.selected), power_shop.kit, duel_arena if mode == "host" else "")
+	show_duel_score()
+	if first == "mapa":
+		# A rematch: the same two, straight to the map.
+		room.again({"skin": rival_skin, "kit": rules.loadouts[1 - local_team].slice(0, 2)})
 	if mode == "host":
-		tell_room({"step": "choose"})
+		tell_room({"step": "choose" if first == "robo" else "again", "place": room.place})
 
 ## What the host's room is doing, to the guest's (only to a phone that has one).
 func tell_room(news: Dictionary) -> void:
 	if mode == "host" and connected and rival_has_room:
 		news["kind"] = "room"
+		news["wins"] = duel_wins
 		receive_events.rpc_id(remote_id, [news])
 
 func hear_room(news: Dictionary) -> void:
+	var said = news.get("wins")
+	if typeof(said) == TYPE_ARRAY and said.size() == 2:
+		duel_wins = [int(said[0]), int(said[1])]
+		show_duel_score()
 	match String(news.get("step", "")):
+		"again":
+			rival_has_room = true
+			open_room("mapa")
+			hud.room().show_place(String(news.get("place", "")))
 		"choose":
 			rival_has_room = true
 			if not hud.in_room():
@@ -1947,6 +1994,15 @@ func chosen_in_room(skin: int, kit: Array) -> void:
 func meet() -> void:
 	if hud.in_room() and hud.room().sent and rival_known:
 		hud.room().reveal({"skin": rival_skin, "kit": rules.loadouts[1 - local_team].slice(0, 2)})
+
+## Back to the robots, asked at the end of a match. The guest says it with a kit that no phone has: an older host lets it pass.
+const ROOM_WORD := "room"
+
+func choose_again() -> void:
+	if mode == "host":
+		rematch(true)
+	elif rival_has_room:
+		share_kit.rpc_id(1, ROOM_WORD, "choose")
 
 func start_from_room(place: String) -> void:
 	if mode != "host" or not connected or duel_open:
@@ -2018,8 +2074,8 @@ func begin_duel() -> void:
 		# with dead ultimate keys.
 		charge_ultimates()
 
-## Another duel: either side may ask for it once a match is over, and it is drawn another arena.
-func rematch() -> void:
+## Another duel: either side may ask for it once a match is over, with the same robots or back to choosing them.
+func rematch(choose := false) -> void:
 	if duel_mounting or not connected:
 		return
 	if Campaign.ARENAS.has(duel_arena):
@@ -2029,9 +2085,9 @@ func rematch() -> void:
 	duel_ready = [false, false]
 	duel_patience = DUEL_PATIENCE
 	if room_allowed():
-		# Back to the room, to change robot or abilities; an older phone keeps what it had.
-		rival_known = not rival_has_room
-		open_room()
+		# Back to the room: to its map, or to its robots (an older phone keeps the one it had).
+		rival_known = not choose or not rival_has_room
+		open_room("robo" if choose else "mapa")
 		return
 	open_duel()
 
@@ -3079,6 +3135,9 @@ func receive_peer_suspension(away: bool) -> void:
 	idle_frame_rate()
 
 func _process(dt: float) -> void:
+	# (Before anything that can stop here: a paused match, or the tutorial, still shows its arena.)
+	if palco != null and is_instance_valid(arena) and palco.sheet.visible != arena.visible:
+		palco.show_arena(arena.visible)
 	if backgrounded:
 		return
 	idle_frame_rate()
@@ -3097,8 +3156,6 @@ func _process(dt: float) -> void:
 		return
 	if mode == "pve" and (pve_paused or hud.video_overlay.visible):
 		return
-	if palco != null and palco.sheet.visible != arena.visible:
-		palco.show_arena(arena.visible)
 	visual_packet_age += dt
 	var alpha = clampf(visual_packet_age * (LAN_SNAPSHOTS if online_state == "" else ONLINE_SNAPSHOTS), 0, 1) if mode == "client" else Engine.get_physics_interpolation_fraction()
 	if mode == "menu" or (mode == "pve" and hud.video_overlay.visible):
@@ -3125,6 +3182,10 @@ func _process(dt: float) -> void:
 				hud.video_note.text = tr("Ajuste automático ativo: limite %d FPS.") % video.runtime_fps
 			hud.fps_label.text = tr("%d FPS  /  alvo %d") % [measured, video.runtime_fps]
 	if rules.phase != last_phase:
+		if rules.phase == "finished":
+			count_duel()
+		elif rules.phase == "countdown" or rules.phase == "play":
+			duel_counted = false
 		if rules.phase == "countdown" and mode != "menu":
 			hud.prepare_ultimates(arena.unit_skins)
 		if rules.phase == "finished" and mode == "pve" and level_index >= 0:

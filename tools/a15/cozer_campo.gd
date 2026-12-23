@@ -97,6 +97,11 @@ func measure(map: Dictionary, path: String) -> void:
 		if node.material_override == arena.court_material: court = node
 		else: node.layers = 0
 	assert(arena.court_painted)
+	# A pintura em cru: o acerto que já lá estivesse não entra na conta do novo.
+	arena.court_material.set_shader_parameter("ganho", Vector3.ONE)
+	for level in ["brilho", "brilho_1", "brilho_2"]:
+		arena.court_material.set_shader_parameter(level, Vector3.ZERO)
+	arena.court_material.set_shader_parameter("luz", Vector3.ONE)
 	for which in ["leve", "certo"]:
 		if which == "certo":
 			var real: ShaderMaterial = arena.court_paint("cozida")

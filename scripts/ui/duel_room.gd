@@ -9,6 +9,8 @@ const MapKey = preload("res://scripts/ui/map_key.gd")
 const Skins = preload("res://scripts/progression/skins.gd")
 const Powers = preload("res://scripts/gameplay/powers.gd")
 const Campaign = preload("res://scripts/progression/campaign.gd")
+const Combos = preload("res://scripts/gameplay/combos.gd")
+const ComboBook = preload("res://scripts/ui/combo_book.gd")
 const ART := "res://art/ui/cards/vs/cast_%d.png"
 const FILM := "res://art/ui/mapas/%s.ogv"
 const YOURS := Color("22c8ff")
@@ -33,12 +35,17 @@ var clock := 0.0
 var shown := 0.0                   # há quanto tempo os dois estão frente a frente
 var pages := {}
 var pictures := {}
+var score: Array = [0, 0]          # os duelos ganhos: os meus, os do rival
+var tags: Array = []
 
 var robot_stage: Control
 var robot_tiles: Array = []
 var power_stage: Control
 var power_tiles: Array = []
 var power_ready: Button
+var power_tabs: Array = []
+var power_scroll: ScrollContainer
+var combo_book: ComboBook
 var duel_card: Control
 var map_card: Control
 var map_grid: GridContainer
@@ -63,7 +70,30 @@ func page(id: String, title: String, line: String, back: Callable) -> Dictionary
 	var frame: Dictionary = hud.make_page(self, title, line, back)
 	pages[id] = frame.panel
 	frame.panel.hide()
+	if id != "duelo":
+		var tag := canvas(frame.head, draw_score)
+		tag.custom_minimum_size = Vector2(196, 62)
+		tags.append(tag)
 	return frame
+
+## O contador de vitórias, ao canto: as tuas à esquerda, as do rival à direita.
+func draw_score(on: Control) -> void:
+	var half := on.size.x * 0.5
+	for side in 2:
+		UiKit.slab(on, Rect2(half * side + 2.0, 0, half - 4.0, on.size.y), [YOURS, RIVAL][side].darkened(0.45), 13.0)
+		write(on, UiKit.title_font(), Vector2(half * (side + 0.5), on.size.y * 0.5 + 15.0), str(int(score[side])), half - 16.0, 42, UiKit.WHITE, true)
+
+func show_score(p_score: Array) -> void:
+	if p_score.size() == 2:
+		score = p_score
+	refresh()
+
+## Uma desforra: os mesmos dois, com o que já traziam, direitos ao mapa.
+func again(p_rival: Dictionary) -> void:
+	rival = p_rival
+	sent = true
+	shown = SHOWDOWN
+	go("mapa")
 
 # --- 1. O robô ---------------------------------------------------------------------------------
 func build_robots() -> void:
@@ -112,8 +142,11 @@ func draw_robot_tile(tile: Button) -> void:
 func build_powers() -> void:
 	var frame := page("poderes", "AS TUAS ABILIDADES", "Escolhe duas; o rival não as vê", func(): go("robo"))
 	power_stage = canvas(frame.body, draw_power_stage)
-	power_stage.custom_minimum_size.y = 236
+	power_stage.custom_minimum_size.y = 262
+	# Os separadores da LOJA, com o livro dos combos.
+	power_tabs = hud.make_tabs(frame.body, ["TODOS", "ATAQUE", "DEFESA", "COMBOS"], filter_powers)
 	var scroll := ScrollContainer.new()
+	power_scroll = scroll
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	frame.body.add_child(scroll)
@@ -124,8 +157,54 @@ func build_powers() -> void:
 		tile.set_meta("id", id)
 		tile.pressed.connect(func(): toggle(id))
 		power_tiles.append(tile)
+	var bag := Bag.new()
+	bag.room = self
+	bag.power_shop = Shelf.new()
+	bag.power_shop.room = self
+	combo_book = ComboBook.new(bag)
+	combo_book.hide()
+	frame.body.add_child(combo_book)
+	combo_book.carry.connect(carry_combo)
 	power_ready = hud.dock_key(frame.dock, "PRONTO")
 	power_ready.pressed.connect(send)
+
+func filter_powers(index: int) -> void:
+	hud.choose_tab(power_tabs, index)
+	power_scroll.visible = index < 3
+	combo_book.visible = index == 3
+	for k in power_tiles.size():
+		power_tiles[k].visible = index == 0 or String(Powers.CATALOG[k].kind) == ["", "ataque", "defesa"][index % 3]
+	refresh()
+
+## Um toque num combo leva as abilidades dele: as duas, ou a que faz par com a ultimate deste robô.
+func carry_combo(ids: Array) -> void:
+	if ids.size() == 2:
+		kit = ids.duplicate()
+	elif ids.size() == 1 and not kit.has(ids[0]):
+		kit = [ids[0], kit[0] if kit[0] != "" else kit[1]]
+	refresh()
+
+## Para o livro dos combos, a sala faz de loja: as abilidades que se têm, com a mochila e o robô que aqui se estão a escolher.
+class Bag extends RefCounted:
+	var room
+	var power_shop
+	func own_ultimate() -> String:
+		return String(Skins.CATALOG[room.skin].ultimate)
+	func robot_portrait(index: int, big: bool) -> Texture2D:
+		return room.hud.robot_portrait(index, big)
+
+class Shelf extends RefCounted:
+	var room
+	var kit: Array:
+		get: return room.kit
+	var bricks:
+		get: return room.hud.power_shop.bricks
+	var combos_done:
+		get: return room.hud.power_shop.combos_done
+	var combos_perfect:
+		get: return room.hud.power_shop.combos_perfect
+	func is_owned(id: String) -> bool:
+		return room.hud.power_shop.is_owned(id)
 
 func toggle(id: String) -> void:
 	if not hud.power_shop.is_owned(id):
@@ -153,6 +232,10 @@ func draw_power_stage(on: Control) -> void:
 		write(on, UiKit.label_font(), Vector2(at.x, on.size.y * 0.44 + 74.0), words, gap - 8.0, 18, UiKit.WHITE, true)
 		if k == 2:
 			write(on, UiKit.label_font(), Vector2(at.x, on.size.y * 0.44 + 98.0), tr("ULTIMATE"), gap - 8.0, 15, hue, true)
+	# Os combos que dá o que se leva.
+	var found: Array = Combos.in_kit([kit[0], kit[1], String(Skins.CATALOG[skin].ultimate)].filter(func(id): return String(id) != ""))
+	if not found.is_empty():
+		write(on, UiKit.label_font(), Vector2(from + 6.0, on.size.y - 16.0), tr("COMBOS") + ":  " + "  ·  ".join(found.map(func(entry): return tr(String(entry.name)))), on.size.x - from - 40.0, 17, UiKit.SUN)
 
 func draw_power_tile(tile: Button) -> void:
 	var id := String(tile.get_meta("id"))
@@ -219,6 +302,8 @@ func draw_pair(on: Control, area: Rect2, big: float) -> void:
 			for piece in band:
 				shape_in(on, piece, Color(UiKit.NIGHT, 0.72))
 			write(on, UiKit.key_font(), Vector2(middle.call(foot), foot + 24.0 * big), String(Skins.CATALOG[who].name), half - 56.0, int(38 * big), Color(UiKit.WHITE, seen), true)
+			var won := str(int(score[side]))
+			write(on, UiKit.title_font(), Vector2(area.position.x + 52.0 * big if mine else area.end.x - 52.0 * big, area.position.y + 92.0 * big), won, 160.0, int(84 * big), UiKit.WHITE, true, 7)
 			for k in 3:
 				var y := foot + 82.0 * big
 				var at := Vector2(middle.call(y) + (k - 1) * 98.0 * big, y)
@@ -348,10 +433,11 @@ func reveal(p_rival: Dictionary) -> void:
 
 func refresh() -> void:
 	power_ready.disabled = kit.has("")
+	combo_book.refresh()
 	for list in [robot_tiles, power_tiles, map_tiles]:
 		for tile in list:
 			tile.queue_redraw()
-	for sheet in [robot_stage, power_stage, duel_card, map_card]:
+	for sheet in [robot_stage, power_stage, duel_card, map_card] + tags:
 		sheet.queue_redraw()
 
 ## Há coisas a mexer: a cadência do ecrã sobe (main.gd, idle_frame_rate).
