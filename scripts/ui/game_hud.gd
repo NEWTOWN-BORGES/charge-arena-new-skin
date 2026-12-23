@@ -2431,7 +2431,7 @@ func open_ranked() -> void:
 func emblem_turning() -> bool:
 	if ranked_screen != null and ranked_screen.visible and ranked_screen.emblem.busy():
 		return true
-	var stage = city_map.rank_stage if city_map != null else null
+	var stage = city_map.get("rank_stage") if city_map != null else null
 	return stage != null and stage.is_visible_in_tree() and stage.emblem.busy()
 
 ## O que uma ranqueada mudou, numa linha (para o ecrã dos resultados).

@@ -53,6 +53,11 @@ if "treino" in features.split(","):
     siege = "scenes/castle_siege/*,scripts/castle_siege/*,art/castle_siege/*,art/worlds/siege_*,assets/nexus/*,audio/sfx/siege/*,audio/sfx/kenney/*,art/ui/treino/sala_siege.jpg,scripts/ui/training_menu.gd,shaders/siege_*,"
     assert siege in head, "exclude_filter"
     head = head.replace(siege, "", 1).replace('include_filter="', 'include_filter="assets/nexus/nexus_layout.json,', 1)
+# A demonstração do duelo em 1.ª pessoa (marca "fps_demo") abre logo nele e só leva o que é dele.
+if "fps_demo" in features.split(","):
+    fora = "art/story/*,art/arenas/*,art/cenarios/*,art/voltara/*,art/worlds/*,art/ui/mapas/*,art/ui/maps/*,art/ui/entrada/*,art/ui/ranked/*,art/bd/*,audio/music*,audio/polished/*,audio/bots/*,audio/arenas/*,scenes/main.tscn,"
+    head, n = re.subn(r'exclude_filter="', 'exclude_filter="' + fora, head, count=1)
+    assert n == 1, "exclude_filter"
 put("custom_features", f'"{features}"')
 put("package/unique_name", f'"{package}"')
 put("package/name", f'"{label}"')
@@ -73,6 +78,9 @@ project = os.path.join(os.path.dirname(path), "project.godot")
 settings = open(project).read()
 settings, count = re.subn(r"^\[application\]\n", lambda m: m.group(0) + f'\nconfig/version="{version}"\n', settings, count=1, flags=re.M)
 assert count == 1, "project.godot"
+if "fps_demo" in features.split(","):
+    settings, count = re.subn(r'^run/main_scene=.*$', 'run/main_scene="res://scenes/fps_duel.tscn"', settings, count=1, flags=re.M)
+    assert count == 1, "main_scene"
 open(project, "w").write(settings)
 put("launcher_icons/main_192x192", f'"res://art/icon/{icon}_icon.png"')
 put("launcher_icons/adaptive_foreground_432x432", f'"res://art/icon/{icon}_foreground.png"')

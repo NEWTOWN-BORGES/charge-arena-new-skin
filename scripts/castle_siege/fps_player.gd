@@ -26,7 +26,7 @@ const Config = preload("res://scripts/castle_siege/siege_config.gd")
 const Robots = preload("res://scripts/presentation/robots.gd")
 const Gait = preload("res://scripts/castle_siege/robot_gait.gd")
 const Intent = preload("res://scripts/castle_siege/siege_input.gd")
-const Wreck = preload("res://scripts/castle_siege/robot_wreck.gd")
+const Wreck = preload("res://scripts/presentation/robot_wreck.gd")
 
 const PITCH_LIMIT := 1.45
 const VIEWMODEL_SCALE := 0.3                       # pequena e colada à câmara: não atravessa paredes

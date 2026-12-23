@@ -28,6 +28,12 @@ func until(ready: Callable, seconds: float) -> bool:
 
 func run() -> void:
 	role = "host" if OS.get_cmdline_user_args().has("--host") else "client"
+	# DUEL_PC=host ou client: esse lado é a versão para PC (a câmara, o rato e a sala em ecrã largo são outros; o duelo é o mesmo).
+	if OS.get_environment("DUEL_PC") == role:
+		load("res://scripts/presentation/pc_look.gd").force = 1
+		root.size = Vector2i(1280, 720)
+	elif OS.has_environment("DUEL_PC"):
+		root.size = Vector2i(540, 1170)
 	game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
