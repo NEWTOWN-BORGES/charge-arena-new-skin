@@ -51,6 +51,7 @@ signal difficulty_changed(level: int)
 signal guide_changed(on: bool)
 signal sensitivity_changed(level: int)
 signal feedback_changed(camera: int, haptics: bool, automatic: bool, volume: float)
+signal place_volume_changed(volume: float)
 signal effects_changed(full: bool)
 signal feel_tuning_requested
 # JOGAR in the story mode: straight to the next round's versus card.
@@ -72,6 +73,7 @@ var effects_choice: OptionButton
 var haptic_choice: CheckButton
 var automatic_choice: CheckButton
 var sfx_slider: HSlider
+var place_slider: HSlider
 signal fire_layout_changed(control: int, radius_scale: float, x: float, y: float)
 var fire_preview: Control
 var fire_control_choice: OptionButton
@@ -3616,6 +3618,8 @@ func build_video_menu() -> void:
 	picture.add_child(comic_note)
 	sound = option_section(option_pages[2], "SOM")
 	sfx_slider = volume_slider(sound, "Efeitos sonoros")
+	place_slider = volume_slider(sound, "Som das arenas")
+	place_slider.value_changed.connect(func(value): place_volume_changed.emit(value / 100.0))
 	music_choice = big_toggle(sound, "Música")
 	music_volume = volume_slider(sound, "Volume da música")
 	video_note = label("", 17, MUTED)
@@ -3857,6 +3861,7 @@ func sync_game(settings) -> void:
 	haptic_choice.set_pressed_no_signal(settings.haptics)
 	automatic_choice.set_pressed_no_signal(settings.auto_fire)
 	set_slider(sfx_slider, settings.sfx_volume * 100.0)
+	set_slider(place_slider, settings.place_volume * 100.0)
 	auto_fire = settings.auto_fire
 	fire_control = settings.fire_control
 	fire_size = settings.fire_size

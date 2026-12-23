@@ -2,6 +2,7 @@
 
     python3 tools/compose_power_sfx.py            # rewrites audio/sfx/premium/<name>.wav
     python3 tools/compose_power_sfx.py vs shot_7  # only the names that start like this
+    python3 tools/compose_power_sfx.py --levels   # only puts the ones already made at their level
 
 The shots are blasters: a wire struck at one end, whose high notes run ahead of the low ones, with
 a snap in front, a thump under it and its own echo; every robot has its own wire. The powers are
@@ -204,6 +205,22 @@ def stereo(x, width=0.25, delay_ms=9):
     return np.vstack([left, right])
 
 
+def heard(x):
+    """How loud it is on a phone, at its loudest moment (400 ms) and on average, in LUFS: without what the phone cannot play
+    (under 400 Hz) and with the ear's own curve on top. The energy alone (rms) says nothing about it: a hiss and a boom of
+    the same energy are 20 dB apart there."""
+    w = int(SR * 0.4)
+    if x.shape[1] < w:
+        x = np.pad(x, ((0, 0), (0, w - x.shape[1])))
+    sos = np.vstack([signal.butter(4, 400, "highpass", fs=SR, output="sos"), signal.butter(2, 38, "highpass", fs=SR, output="sos")])
+    y = signal.sosfilt(sos, x, axis=1)
+    y = y + 0.585 * signal.sosfilt(signal.butter(1, 1500, "highpass", fs=SR, output="sos"), y, axis=1)
+    power = (y ** 2).sum(0)
+    total = np.concatenate([[0.0], np.cumsum(power)])
+    moments = (total[w:] - total[:-w])[::w // 4] / w
+    return -0.691 + 10 * np.log10(np.array([moments.max(), power.mean()]) + 1e-12)
+
+
 def finish(name, x, width=0.25, tail=0.02, rms=None):
     x = highpass(x, 35)
     # A phone's speaker has no bass: the low end gets harmonics it can play, and at least three tenths of the
@@ -234,14 +251,36 @@ def finish(name, x, width=0.25, tail=0.02, rms=None):
     x[-fade:] *= np.linspace(1, 0, fade)
     s = stereo(x, width)
     s *= level * PEAK / max(np.abs(s).max(), 1e-9)
-    data = (s.T * 32767).astype("<i2")
-    path = os.path.join(OUT, name + ".wav")
-    with wave.open(path, "wb") as w:
+    save(name, s)
+
+
+def loudness(name):
+    """How loud a sound is to be on a phone, at its loudest moment (LUFS): the shots and what they hit, heard all match
+    long, under the powers, and the ultimates over everything - all of it where it was before these were made."""
+    for start, target in LOUD.items():
+        if name.startswith(start):
+            return target
+    return -17.0
+
+
+def save(name, s):
+    """Written at its level (see `loudness`), never over the ceiling."""
+    s = s * 10 ** ((loudness(name) - heard(s)[0]) / 20)
+    s *= min(1.0, PEAK / max(np.abs(s).max(), 1e-9))
+    with wave.open(os.path.join(OUT, name + ".wav"), "wb") as w:
         w.setnchannels(2)
         w.setsampwidth(2)
         w.setframerate(SR)
-        w.writeframes(data.tobytes())
-    print(f"{name}: {len(x) / SR:.2f}s rms {20 * np.log10(np.sqrt((s ** 2).mean())):.1f} dBFS")
+        w.writeframes((s.T * 32767).astype("<i2").tobytes())
+    print(f"{name}: {s.shape[1] / SR:.2f}s {heard(s)[0]:.1f} LUFS, peak {20 * np.log10(np.abs(s).max()):.1f} dBFS")
+
+
+def relevel():
+    """Puts the sounds already made at their level without making them again."""
+    for name in SOUNDS:
+        with wave.open(os.path.join(OUT, name + ".wav")) as w:
+            s = np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(float).reshape(-1, 2).T / 32767
+        save(name, s)
 
 
 # --- the ultimate: charge and release -------------------------------------------------------
@@ -728,6 +767,11 @@ def vs():
                at(1.7, crackle(1.2, 170, 1100, 6500, 2.8) * 0.75, 0.20))
 
 
+LOUD = {
+    "shot_": -20.5, "hit_": -25.0, "break_": -21.0, "ricochet": -21.0, "metal": -22.0, "shield": -24.0, "sentry": -23.0,
+    "ability_": -18.0, "laser_tick": -19.5, "sun_tick": -19.0, "meteors": -17.0, "meteor": -19.0, "charging": -22.0, "blast": -19.0, "stun": -19.0,
+    "boost": -16.0, "ready": -17.0, "bloom": -15.5, "volley": -15.5, "plunder": -15.0,
+}
 # name: (what makes it, how full it is in dBFS rms, how wide). The levels keep the old balance: the shots, heard all match
 # long, sit under the powers, and the ultimates over everything.
 SOUNDS = {
@@ -775,8 +819,11 @@ def refresh_audit():
 
 
 if __name__ == "__main__":
-    for name in SOUNDS:
-        if not sys.argv[1:] or any(name.startswith(want) for want in sys.argv[1:]):
-            make, rms, width = SOUNDS[name]
-            finish(name, make(), width, rms=rms)
+    if sys.argv[1:] == ["--levels"]:
+        relevel()
+    else:
+        for name in SOUNDS:
+            if not sys.argv[1:] or any(name.startswith(want) for want in sys.argv[1:]):
+                make, rms, width = SOUNDS[name]
+                finish(name, make(), width, rms=rms)
     refresh_audit()

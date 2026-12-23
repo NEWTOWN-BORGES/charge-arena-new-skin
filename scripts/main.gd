@@ -228,6 +228,7 @@ func _ready() -> void:
 	hud.guide_changed.connect(change_guide)
 	hud.sensitivity_changed.connect(change_sensitivity)
 	hud.feedback_changed.connect(change_feedback)
+	hud.place_volume_changed.connect(change_place_volume)
 	hud.effects_changed.connect(change_effects)
 	hud.feel_tuning_requested.connect(open_feel_tuning)
 	hud.fire_layout_changed.connect(change_fire_layout)
@@ -1894,6 +1895,13 @@ func change_feedback(camera: int, haptics: bool, automatic: bool, volume: float)
 	clear_shots()
 	save_game_settings()
 
+func change_place_volume(volume: float) -> void:
+	game_settings.place_volume = volume
+	place.volume = volume
+	place.alone = not music.enabled or music.volume < 0.05
+	place.sample()
+	save_game_settings()
+
 func change_effects(full: bool) -> void:
 	game_settings.effects_full = full
 	feel.intensity = 1.0 if full else 0.6
@@ -1967,16 +1975,16 @@ func update_feedback_mix(dt: float) -> void:
 		if voice.playing:
 			voice.volume_db = float(voice.get_meta("mix_gain", -18.0)) + volume + (arena_duck_db if voice.get_meta("secondary", false) else 0.0)
 
-## The sound of the arena: there while the match is, a breath of it in a pause.
+## The sound of the arena: there while the match is, a breath of it in a pause (in the options, as it is: that is where its
+## volume is chosen).
 func follow_place() -> void:
 	if mode == "menu" or not is_instance_valid(arena) or rules.players.size() < 2:
 		place.leave()
 		return
-	place.visit(ArenaTheme.id_for(arena.map), arena.map.has("corrupted"), arena.quality_level > 0)
-	place.volume = game_settings.sfx_volume
+	place.visit(ArenaTheme.id_for(arena.map), arena.map.has("corrupted"))
+	place.volume = game_settings.place_volume
 	place.alone = not music.enabled or music.volume < 0.05
-	place.hushed = pve_paused or hud.video_overlay.visible or network_status != ""
-	place.phase = rules.phase
+	place.hushed = (pve_paused and not hud.video_overlay.visible) or network_status != ""
 
 func change_sensitivity(level: int) -> void:
 	game_settings.configure(game_settings.difficulty, game_settings.aim_guide, level)
@@ -2103,7 +2111,7 @@ func play_events() -> void:
 			var hard_skin = Skins.CATALOG[clampi(int(arena.unit_skins[int(event.team)]), 0, Skins.CATALOG.size() - 1)].has("hard_of") if int(arena.unit_skins[int(event.team)]) < Skins.CATALOG.size() else false
 			var pitch = 0.8 if hard_skin else 1.0
 			play_tone("unleash", 0.0, false, pitch)
-			place.stir()
+			place.hold(6.0)
 			if tones.has(String(event.get("id", ""))):
 				play_tone(String(event.id), 1.5 if hard_skin else 0.0, false, pitch)
 		elif event.kind == "sun_ray":

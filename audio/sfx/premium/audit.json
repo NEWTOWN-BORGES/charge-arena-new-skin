@@ -9,121 +9,121 @@
     {
       "name": "ability_air.wav",
       "seconds": 0.66,
-      "peak_dbfs": -3.1,
-      "rms_dbfs": -18.35,
-      "sha256": "497eb410021f4bb30d21b878b484697079136c292335e2f68ccad9b081269c49"
+      "peak_dbfs": -6.6,
+      "rms_dbfs": -21.86,
+      "sha256": "3fabc7e71ef11f383553c933e8404f0a7415c0fa482cc4435b69c30f31af9d72"
     },
     {
       "name": "ability_blast.wav",
       "seconds": 0.55,
-      "peak_dbfs": -2.84,
-      "rms_dbfs": -17.65,
-      "sha256": "81fceaf067fbfcb5681c1a9cedaea074154e1d7ee125363529d51b71b802a593"
+      "peak_dbfs": -3.73,
+      "rms_dbfs": -18.54,
+      "sha256": "df55bcbe5671a32b4680000c713f9517feb3bb42bf564c18a62190f4d182e3c7"
     },
     {
       "name": "ability_freeze.wav",
       "seconds": 1.16,
-      "peak_dbfs": -3.01,
-      "rms_dbfs": -18.37,
-      "sha256": "33d601942c827aa964085f5d16cfdd38a1cfb4ae14fb0fc609747e9fa1710b53"
+      "peak_dbfs": -10.31,
+      "rms_dbfs": -25.67,
+      "sha256": "b3ddbfb9cbfe1cf4eb38dd6e7b9a189d7a4ff6c8ea707c05b821479bbdb04a13"
     },
     {
       "name": "ability_ghost.wav",
       "seconds": 1.51,
-      "peak_dbfs": -2.5,
-      "rms_dbfs": -18.27,
-      "sha256": "34ba55a2d4a041217939e28b78933c72e4f4c059d4b2918d7745cc47aa3d67ad"
+      "peak_dbfs": -5.98,
+      "rms_dbfs": -21.75,
+      "sha256": "a45c5e0c95ca12b0dce273b4865a8a605f1aeb2af257ee1f99a54c3e3ca680dc"
     },
     {
       "name": "ability_laser.wav",
       "seconds": 1.03,
-      "peak_dbfs": -2.83,
-      "rms_dbfs": -17.49,
-      "sha256": "7cf89781088d4da36c8e0282fa8eba95c9baa44fee4c40362fa99da1790fd0db"
+      "peak_dbfs": -6.47,
+      "rms_dbfs": -21.13,
+      "sha256": "eca808219aae6757a12e37dc24e1d733b87a3c4579d7804309807315066c1e12"
     },
     {
       "name": "ability_magnet.wav",
       "seconds": 0.93,
-      "peak_dbfs": -3.23,
-      "rms_dbfs": -18.04,
-      "sha256": "0d40b57821515a1b21d2a257fb5ec436e1fdd3c01ea23e8d801ee0da171aedc7"
+      "peak_dbfs": -4.31,
+      "rms_dbfs": -19.12,
+      "sha256": "769cfffdc1af5ac9deb2c5abaec853cf1121b0bf23c9cfe667d1df8ce7e9a572"
     },
     {
       "name": "ability_mirror.wav",
       "seconds": 1.12,
-      "peak_dbfs": -2.83,
-      "rms_dbfs": -18.32,
-      "sha256": "b8686c1d708456a0db5454aa386e0fefac9ff7472366fd99e2d094270ee02432"
+      "peak_dbfs": -9.51,
+      "rms_dbfs": -25.0,
+      "sha256": "d1a07f5757a76ff01767f1c49e22e99ede965b17954f11d24fb9cfbad4e63fb7"
     },
     {
       "name": "ability_pierce.wav",
       "seconds": 0.47,
-      "peak_dbfs": -2.72,
-      "rms_dbfs": -17.66,
-      "sha256": "9bc647f20063a96c858b5e01bd366952f31408f1083ddaf5cbe1d3945a6fd660"
+      "peak_dbfs": -5.96,
+      "rms_dbfs": -20.89,
+      "sha256": "4b11ae323d017621170af657b7748dde0936ccc3cebb072a718c3f6c59583f92"
     },
     {
       "name": "ability_rapid.wav",
       "seconds": 0.65,
-      "peak_dbfs": -5.02,
-      "rms_dbfs": -17.5,
-      "sha256": "84922383daf823c62cd70635f5f530997a012c33d1c85fee2e88dee3c0599fa4"
+      "peak_dbfs": -8.39,
+      "rms_dbfs": -20.86,
+      "sha256": "0bfa01e3172471465e136dbda6b7d30e91368e5a47be6b37cd028c25cf683723"
     },
     {
       "name": "ability_rebuild.wav",
       "seconds": 1.25,
-      "peak_dbfs": -3.12,
-      "rms_dbfs": -17.02,
-      "sha256": "67ac85cfa87f2df7abff0d8333ec37b707ec7e1df8a4d867d6d70840af5b63fe"
+      "peak_dbfs": -6.49,
+      "rms_dbfs": -20.38,
+      "sha256": "385444da4b0a41f0a34fe2b0bd1dbf745c6dbfacd2b2e36506c32e276954ee75"
     },
     {
       "name": "ability_stun.wav",
       "seconds": 0.85,
-      "peak_dbfs": -2.65,
-      "rms_dbfs": -18.38,
-      "sha256": "7b8333bfa4a36894383e7facecd5fb512c2fba2354b3cf42b8f03ccabcf2dd67"
+      "peak_dbfs": -4.74,
+      "rms_dbfs": -20.47,
+      "sha256": "87097793a33aba0abd94cc1bc14472a2a649440a9f65b0ffbe717447cddf196b"
     },
     {
       "name": "ability_thorns.wav",
       "seconds": 0.77,
-      "peak_dbfs": -2.54,
-      "rms_dbfs": -17.88,
-      "sha256": "afb881a755b56f58b19a62421e6104849d751379697794626671d98fe7a3eec9"
+      "peak_dbfs": -9.23,
+      "rms_dbfs": -24.57,
+      "sha256": "8161201e322aee839abc7435f75c793e5a8fe55a6d15e0799fa0403e9a10f0bb"
     },
     {
       "name": "ability_walls.wav",
       "seconds": 0.96,
-      "peak_dbfs": -2.54,
-      "rms_dbfs": -18.08,
-      "sha256": "94df25898866537a4049cc8b66a3207e2df24466e8fc860854e3e39fd04fe742"
+      "peak_dbfs": -3.04,
+      "rms_dbfs": -18.58,
+      "sha256": "059dd907cd7222a653f3c58dcdb083126f0a419465d168c1528e1861bddcc98a"
     },
     {
       "name": "ability_weld.wav",
       "seconds": 0.85,
-      "peak_dbfs": -2.93,
-      "rms_dbfs": -17.85,
-      "sha256": "8597bf5ea0853f584ff3afbbf6f0da05646d9a333a9b37fa2196285cb2c56b60"
+      "peak_dbfs": -8.54,
+      "rms_dbfs": -23.46,
+      "sha256": "ea011ab2763f3f374e36964d62ab8629fdde4b96da373d2a15561a5d68d8a576"
     },
     {
       "name": "blast.wav",
       "seconds": 1.04,
-      "peak_dbfs": -2.79,
-      "rms_dbfs": -18.32,
-      "sha256": "36985d8d7e8b57aef1a47081a0b2083b8f9629495d5b40691eb74564c2097156"
+      "peak_dbfs": -6.02,
+      "rms_dbfs": -21.55,
+      "sha256": "9040fd3096e300717d942c51e4016495691b087e721f5c41d33609f526e33280"
     },
     {
       "name": "bloom.wav",
       "seconds": 2.12,
-      "peak_dbfs": -3.0,
-      "rms_dbfs": -16.92,
-      "sha256": "f25fddebf121ff41a9ffeb160151eec4b62674df8c798c19547904c928432422"
+      "peak_dbfs": -8.0,
+      "rms_dbfs": -21.92,
+      "sha256": "794a6dbbe043ef8242d27c5313077a2a6b12edc71a965d2b28fae802c7396eb9"
     },
     {
       "name": "boost.wav",
       "seconds": 0.43,
-      "peak_dbfs": -3.37,
-      "rms_dbfs": -15.37,
-      "sha256": "5890e7b7beccbbda4de7635e19db33ea40de5136440e0126f6f8670df2ec92b5"
+      "peak_dbfs": -5.0,
+      "rms_dbfs": -17.0,
+      "sha256": "a13110dadb609c2ed4d40338b68fd2909d7215c7ef9dc81c468d525677466e2d"
     },
     {
       "name": "bounce.wav",
@@ -135,30 +135,30 @@
     {
       "name": "break_0.wav",
       "seconds": 0.57,
-      "peak_dbfs": -2.7,
-      "rms_dbfs": -18.22,
-      "sha256": "6a7ad11f9684b0172d75c3d3721d50d291c41ed37d9d25266fd68bb8be71e785"
+      "peak_dbfs": -6.22,
+      "rms_dbfs": -21.75,
+      "sha256": "afcb4a71f5a9405e4561e392a4173d07204895c28616cd22adc1b503b66fcf1a"
     },
     {
       "name": "break_1.wav",
       "seconds": 0.54,
-      "peak_dbfs": -3.1,
-      "rms_dbfs": -17.71,
-      "sha256": "d35dd39e5a71fb4bd7b474137b925e2f9fc5e17c3e92879972d12c37fb61b30f"
+      "peak_dbfs": -7.05,
+      "rms_dbfs": -21.67,
+      "sha256": "003d348114291f32daf78819a9d5d3aef41a6dc3e2137fed69d5f467987558ea"
     },
     {
       "name": "break_2.wav",
       "seconds": 0.58,
-      "peak_dbfs": -2.86,
-      "rms_dbfs": -18.3,
-      "sha256": "9be11e102e74b97a5ea6b632b51868ed21d77201247533b16458c0f157aa13c4"
+      "peak_dbfs": -6.1,
+      "rms_dbfs": -21.55,
+      "sha256": "4a5722efce7263c8af914f6cf1becf1fc6521ddd44ae19018860f18ae3eace33"
     },
     {
       "name": "charging.wav",
       "seconds": 2.02,
-      "peak_dbfs": -2.45,
-      "rms_dbfs": -15.99,
-      "sha256": "156afc106c727542bd2b27693329030bc4e0d02905ada6924dd15c2b1fae56ae"
+      "peak_dbfs": -8.71,
+      "rms_dbfs": -22.25,
+      "sha256": "4b322aed52a7c8c24ee6c31bcd2d17d51e5beb4232bd04866c67c5110ce9698b"
     },
     {
       "name": "defense.wav",
@@ -177,520 +177,520 @@
     {
       "name": "hit_0.wav",
       "seconds": 0.3,
-      "peak_dbfs": -3.67,
-      "rms_dbfs": -20.43,
-      "sha256": "f7a799af1496c044b693dc32ce1a04bb9f8a25bbd0dea959e7bc0aa4fb5cb597"
+      "peak_dbfs": -8.33,
+      "rms_dbfs": -25.08,
+      "sha256": "ca6cc1fd3e09d6a33ceda81475eb4cbcb839de33f618815a73279d0830dd2332"
     },
     {
       "name": "hit_1.wav",
       "seconds": 0.3,
-      "peak_dbfs": -4.6,
-      "rms_dbfs": -21.06,
-      "sha256": "4f739871ad9374ff6b333b6a6bfafd5ce122c7d8e7016e0a023966ab83a5dcdf"
+      "peak_dbfs": -7.83,
+      "rms_dbfs": -24.29,
+      "sha256": "1f37794006109bd43bc8df6506a7939ec9b1d159c19bbea0ce47978bbd177b77"
     },
     {
       "name": "hit_2.wav",
       "seconds": 0.29,
-      "peak_dbfs": -2.92,
-      "rms_dbfs": -20.73,
-      "sha256": "7f50209978d1cd154d31d206dcafd08748795b2e7774d9ce44b34ea93517fe36"
+      "peak_dbfs": -8.23,
+      "rms_dbfs": -26.04,
+      "sha256": "1e495248c5c6090371b592f5d8bbdb2cc940ad2ef22c85c4f4845be5cb31ffdd"
     },
     {
       "name": "laser_tick.wav",
       "seconds": 0.41,
-      "peak_dbfs": -2.67,
-      "rms_dbfs": -17.04,
-      "sha256": "8005cd3ee10234b67cef7997e27331bf29573f32e9912d1b4ddf803e94cd01a1"
+      "peak_dbfs": -8.98,
+      "rms_dbfs": -23.35,
+      "sha256": "428aeef9498b8c053b464aac0c53f6d98db91e1ca703e27d04d002695757ca38"
     },
     {
       "name": "metal.wav",
       "seconds": 0.39,
-      "peak_dbfs": -2.68,
-      "rms_dbfs": -21.14,
-      "sha256": "5036cbca8d46f383733ef4ad3c9fe8bb61c129ad626e20de88ddd0d283b61a06"
+      "peak_dbfs": -8.03,
+      "rms_dbfs": -26.49,
+      "sha256": "3b31e3383172d576d68bc6cf832c9ef6a53f262207503c321460191d1888f2b9"
     },
     {
       "name": "meteor.wav",
       "seconds": 1.15,
-      "peak_dbfs": -2.62,
-      "rms_dbfs": -17.66,
-      "sha256": "07c19477b6b94e17cf9bb2fc07449af22875e60d944216ee1b8296fc53d76618"
+      "peak_dbfs": -7.92,
+      "rms_dbfs": -22.96,
+      "sha256": "644d8a28209530dd22e0f073181573d837cc0307b162874930e3f9351ffe21d5"
     },
     {
       "name": "plating.wav",
       "seconds": 1.27,
-      "peak_dbfs": -3.12,
-      "rms_dbfs": -17.4,
-      "sha256": "2f800b60382b03c71e9a60a926ff3b4c8fe354dba0cd8c5810a504cc5cc64597"
+      "peak_dbfs": -3.54,
+      "rms_dbfs": -17.82,
+      "sha256": "ce0b7c967c57be04ca7bfb604c60505921c8523bf94ddd1c4065e51a25207067"
     },
     {
       "name": "plunder.wav",
       "seconds": 1.46,
-      "peak_dbfs": -2.42,
-      "rms_dbfs": -17.85,
-      "sha256": "7ecd1f19677c5fcf6fb805612183b34db5449f69b5fc54bde82bf92583fa62cf"
+      "peak_dbfs": -4.18,
+      "rms_dbfs": -19.6,
+      "sha256": "a67306f22135feb35e729ee68a7d7a6cc00c2da0f0f0ff19e3369e65e7d20ac8"
     },
     {
       "name": "power.wav",
       "seconds": 0.68,
-      "peak_dbfs": -3.16,
-      "rms_dbfs": -17.53,
-      "sha256": "b7c1a01afc1b3b4b9d7b98efeec7b352932554a38472ed444d7b7c09e586f095"
+      "peak_dbfs": -6.65,
+      "rms_dbfs": -21.02,
+      "sha256": "d9e92dc6fb456fea54be1de85c4de0e6659022b34efd8aefe47bcc00ecb1af30"
     },
     {
       "name": "ready.wav",
       "seconds": 0.61,
-      "peak_dbfs": -2.4,
-      "rms_dbfs": -14.87,
-      "sha256": "b9440f219df3f878fe5f439304d626d7dfb773b761ab45071ed17ca3536428a9"
+      "peak_dbfs": -4.69,
+      "rms_dbfs": -17.16,
+      "sha256": "a02bf8d0c403ca5964909dd36a458f2504f551ffb4ec5d8072ad9e3ff266ac41"
     },
     {
       "name": "ricochet.wav",
       "seconds": 0.36,
-      "peak_dbfs": -3.6,
-      "rms_dbfs": -21.29,
-      "sha256": "c56100a99ff3f9213409915c92858701b561c3b2e71aa6ce60517cb3eb1c0578"
+      "peak_dbfs": -8.47,
+      "rms_dbfs": -26.16,
+      "sha256": "56c1018ef9d9a1c6a49c2b026faeb9b23ae79ff2db868c93b7ff9be8a94228f7"
     },
     {
       "name": "sentries.wav",
       "seconds": 1.06,
-      "peak_dbfs": -3.05,
-      "rms_dbfs": -17.65,
-      "sha256": "39677174f2b096a4b80cc7cd0e5f6fc60e27917460ac1b223e1d4b7cf2f51f35"
+      "peak_dbfs": -3.81,
+      "rms_dbfs": -18.42,
+      "sha256": "6d92d648774896ceda7d05efdcd4d8c2fc892d848e1c48014afdd72c785d3004"
     },
     {
       "name": "sentry.wav",
       "seconds": 0.25,
-      "peak_dbfs": -5.41,
-      "rms_dbfs": -19.44,
-      "sha256": "792da1106fde47184c23959d9ed4548e4775c17fc7b5d30b0178a7d7493d144d"
+      "peak_dbfs": -7.31,
+      "rms_dbfs": -21.34,
+      "sha256": "c4013a981df7ebff157c64e8e825829aca23b5b71536953c94c9bcbb66b971fb"
     },
     {
       "name": "shield.wav",
       "seconds": 0.61,
-      "peak_dbfs": -3.04,
-      "rms_dbfs": -18.17,
-      "sha256": "f5050435c5e46f18c092e5deabaf28609b0899468e234570aa44517f80a1dd86"
+      "peak_dbfs": -5.13,
+      "rms_dbfs": -20.26,
+      "sha256": "c3f2b31c209e80ac35e6752ac7390592a246a7f796fb024a31a086e9b624fc2c"
     },
     {
       "name": "shot_0_0.wav",
       "seconds": 0.44,
-      "peak_dbfs": -4.65,
-      "rms_dbfs": -18.29,
-      "sha256": "5485096d00668fc81f9198d7af662da56cd792540fe1d9ccac1a6ffc078cb670"
+      "peak_dbfs": -11.03,
+      "rms_dbfs": -24.67,
+      "sha256": "d8aba946dcb62ac99378ffaac85c515f87d052218e671977e63c5d657a0921bf"
     },
     {
       "name": "shot_0_1.wav",
       "seconds": 0.44,
-      "peak_dbfs": -5.42,
-      "rms_dbfs": -19.27,
-      "sha256": "dad0cc7b58ac6ded4e782f3b775aa4f786d7903a0b8f4a0d085bb753db188267"
+      "peak_dbfs": -10.81,
+      "rms_dbfs": -24.66,
+      "sha256": "4ab5b943d3055a681804b70854df365004b3cce1f0edee7d901014dea727f212"
     },
     {
       "name": "shot_0_2.wav",
       "seconds": 0.44,
-      "peak_dbfs": -4.43,
-      "rms_dbfs": -18.56,
-      "sha256": "35190b69aadf124e0233299b0fdb726cc2fdbcefaf4f40472d3cb74659176756"
+      "peak_dbfs": -10.57,
+      "rms_dbfs": -24.7,
+      "sha256": "804b6bc01be54f23e092d5c293a913cd3a8182fb632022d7e3f72e9636feaa75"
     },
     {
       "name": "shot_10_0.wav",
       "seconds": 0.5,
-      "peak_dbfs": -4.06,
-      "rms_dbfs": -19.03,
-      "sha256": "5af40430e2eb8ecbd8287cf2c182797e61af3a4c1ed08ca3e8a85dbedfd9c018"
+      "peak_dbfs": -10.35,
+      "rms_dbfs": -25.33,
+      "sha256": "f4f9d73403e2fc288833190a3e0d572654129777993ab9c9882bf184831b2da3"
     },
     {
       "name": "shot_10_1.wav",
       "seconds": 0.51,
-      "peak_dbfs": -3.78,
-      "rms_dbfs": -18.8,
-      "sha256": "8a2408e23fc23a447e4c1ca4d3f6330b86b25c00cce50168f9d83611f380b063"
+      "peak_dbfs": -10.38,
+      "rms_dbfs": -25.39,
+      "sha256": "d6e5342d85c80e4e859fe5faea50703c2fc9a01249f1664438b8e076c665c3b8"
     },
     {
       "name": "shot_10_2.wav",
       "seconds": 0.5,
-      "peak_dbfs": -4.0,
-      "rms_dbfs": -18.85,
-      "sha256": "e3b43520f35a066260c6bd36ce42aa8769036fab3abf74bdf786d4e3aec8f469"
+      "peak_dbfs": -10.43,
+      "rms_dbfs": -25.28,
+      "sha256": "cdacc2f9d3125e354f439375b9011064b7423f767cbb84d596b21d7c7d10ba8f"
     },
     {
       "name": "shot_11_0.wav",
       "seconds": 0.49,
-      "peak_dbfs": -3.9,
-      "rms_dbfs": -19.47,
-      "sha256": "318c729f7f6bd4845c2bf96972a0fca4072a364b71c5e07e0e1e80780d317c47"
+      "peak_dbfs": -3.6,
+      "rms_dbfs": -19.16,
+      "sha256": "51d2d07ad11b825091bbed1bdeeaea483afbbc91f8a73f19418cc1d3f13cd9b8"
     },
     {
       "name": "shot_11_1.wav",
       "seconds": 0.5,
-      "peak_dbfs": -4.76,
-      "rms_dbfs": -19.78,
-      "sha256": "4921a9e2e68468f446591779821f50deafc0862a9d5b8d880e08246b0af6bf3c"
+      "peak_dbfs": -4.23,
+      "rms_dbfs": -19.25,
+      "sha256": "57b57fe588bedb2ab08c8cae1ad7932a5095e1006a6f62a2cdec5c55938fffbd"
     },
     {
       "name": "shot_11_2.wav",
       "seconds": 0.51,
-      "peak_dbfs": -3.71,
-      "rms_dbfs": -19.02,
-      "sha256": "040656b1df8a3faf7d2fcee7508857372e3bcc8963fb431062c8cf94ca71056e"
+      "peak_dbfs": -3.85,
+      "rms_dbfs": -19.15,
+      "sha256": "196332a0ed1fb574c0d05e4c67803f1aca64eaa9936cb5091667819f96cd836b"
     },
     {
       "name": "shot_1_0.wav",
       "seconds": 0.42,
-      "peak_dbfs": -4.37,
-      "rms_dbfs": -18.7,
-      "sha256": "7cd95e566980846a82bc0d251dfb9d937d80bf4a730d1704cc8c1771ee6467da"
+      "peak_dbfs": -6.27,
+      "rms_dbfs": -20.59,
+      "sha256": "d89cdb5d407a8488a678969dee5a87e9a1f8ae845008be1c933ffb14b1345efe"
     },
     {
       "name": "shot_1_1.wav",
       "seconds": 0.42,
-      "peak_dbfs": -3.89,
-      "rms_dbfs": -19.11,
-      "sha256": "6e53066f5470a001e09ad932a20598e485bc262a68f6cc9161b5e26f0da7e24b"
+      "peak_dbfs": -5.4,
+      "rms_dbfs": -20.62,
+      "sha256": "bba08c355614fc327e955cccadc120435c1464ed489f0f92cd50e3b7b243b92e"
     },
     {
       "name": "shot_1_2.wav",
       "seconds": 0.42,
-      "peak_dbfs": -3.99,
-      "rms_dbfs": -18.53,
-      "sha256": "de52b1d9f52008cfe316861a15a02e67e8230afc6f5b7b233ce2baebd8f7318c"
+      "peak_dbfs": -6.25,
+      "rms_dbfs": -20.79,
+      "sha256": "0aaae50b8dd1914dffed1720cdf35d1db169c08c8e21634f262d398f8efcd017"
     },
     {
       "name": "shot_2_0.wav",
       "seconds": 0.49,
-      "peak_dbfs": -3.94,
-      "rms_dbfs": -18.82,
-      "sha256": "2409be31d54e624dd81073519123d93a811c18768150350fe823139c28b8b5a5"
+      "peak_dbfs": -11.47,
+      "rms_dbfs": -26.36,
+      "sha256": "e3f5b22310db16fc3222a971b9ec6399f71726e98cfa84fae209256ba0d77163"
     },
     {
       "name": "shot_2_1.wav",
       "seconds": 0.49,
-      "peak_dbfs": -3.39,
-      "rms_dbfs": -18.31,
-      "sha256": "b9fc0a9aa893682b66be167e273abd12b8d9323eabc90e835e2e90ee68c4f441"
+      "peak_dbfs": -11.43,
+      "rms_dbfs": -26.35,
+      "sha256": "2b55e2298924e6e3af8121fce970f2c20ee1be89afe39d40aca102eda8e1d1b6"
     },
     {
       "name": "shot_2_2.wav",
       "seconds": 0.49,
-      "peak_dbfs": -4.83,
-      "rms_dbfs": -19.22,
-      "sha256": "4e5d580843d72bb8ef890d460f4d6dfba9f194789d71dd7c74ea99bae158ab95"
+      "peak_dbfs": -11.93,
+      "rms_dbfs": -26.32,
+      "sha256": "3e6408b68d3aff912f899762f34f3a5d80f7f33bc2b7f74f4f8543d728fc2137"
     },
     {
       "name": "shot_3_0.wav",
       "seconds": 0.42,
-      "peak_dbfs": -5.85,
-      "rms_dbfs": -18.97,
-      "sha256": "5d4c5701ebf24a363333d73c520220b8bf30aae498cf33c3c2bc5e7c896e8565"
+      "peak_dbfs": -10.77,
+      "rms_dbfs": -23.89,
+      "sha256": "508312daa442f373f94a355de10cc73e6596e887d7b982e325b8b90def98cb68"
     },
     {
       "name": "shot_3_1.wav",
       "seconds": 0.42,
-      "peak_dbfs": -5.93,
-      "rms_dbfs": -18.91,
-      "sha256": "df697727a129f2b42b09246935f6a5b1afcf223101288a88ddd21d042e69176a"
+      "peak_dbfs": -11.02,
+      "rms_dbfs": -24.0,
+      "sha256": "718b0c22eaefc03a41c19ef62ac6c81607f9e2a35580ca65c0ed4f591bbc5800"
     },
     {
       "name": "shot_3_2.wav",
       "seconds": 0.42,
-      "peak_dbfs": -5.36,
-      "rms_dbfs": -19.41,
-      "sha256": "15aedfbfd2acf3af168d3f78c024169ce204fa73117dc3c18b4d58ad92b6b550"
+      "peak_dbfs": -9.84,
+      "rms_dbfs": -23.89,
+      "sha256": "caf114e234395ed0a42f2b46d7b7ccd33101f1dd0dee1fc0315960db107c7f24"
     },
     {
       "name": "shot_4_0.wav",
       "seconds": 0.46,
-      "peak_dbfs": -3.64,
-      "rms_dbfs": -19.44,
-      "sha256": "bf99bc2ca1d58be78e79dbad58f01131bb79c2c8d186a10080df038405bbd457"
+      "peak_dbfs": -4.44,
+      "rms_dbfs": -20.23,
+      "sha256": "30770b96c818bb2b0c354b7b3d3a9ff947202bcf1fe576c5e78bbec65535cd1c"
     },
     {
       "name": "shot_4_1.wav",
       "seconds": 0.46,
-      "peak_dbfs": -4.31,
-      "rms_dbfs": -18.71,
-      "sha256": "8eb579fe12dd1e798dfeec3472ad821f5a1fccf40d8ab1d551b5c25398504d91"
+      "peak_dbfs": -5.33,
+      "rms_dbfs": -19.73,
+      "sha256": "8e869da458b1322c1b2d6e844394986327c83ede845327c05e0ea7d1b3f38de8"
     },
     {
       "name": "shot_4_2.wav",
       "seconds": 0.45,
-      "peak_dbfs": -2.99,
-      "rms_dbfs": -18.65,
-      "sha256": "de67705198e84882ced79e08fe56c98ce2ccc9a8f0c702f07d804d5534398a32"
+      "peak_dbfs": -4.35,
+      "rms_dbfs": -20.02,
+      "sha256": "80bf0b63d5811f6a4e0c80cc277e5ee5cb0b68b17ac508f6d354b84640a242c0"
     },
     {
       "name": "shot_5_0.wav",
       "seconds": 0.54,
-      "peak_dbfs": -4.0,
-      "rms_dbfs": -18.41,
-      "sha256": "6dfd00ea924e1886562eb19bd4b3a1cf6d9827e2a3f9815d0353bc7b8f9b5d37"
+      "peak_dbfs": -6.28,
+      "rms_dbfs": -20.69,
+      "sha256": "5fb5ea66fe6e5eb6b7b9327537d054767efa63e4ccf19d2881ed14ad3aac5781"
     },
     {
       "name": "shot_5_1.wav",
       "seconds": 0.55,
-      "peak_dbfs": -4.49,
-      "rms_dbfs": -19.34,
-      "sha256": "cefedf2e08d264541b1f740b59ab834db862d9a864c28ac4226d3e2bd5c88eb2"
+      "peak_dbfs": -5.95,
+      "rms_dbfs": -20.8,
+      "sha256": "fef586e7d16b4478747c1fd5e334ce9ae033d000fd18705b605ac2093a6494f4"
     },
     {
       "name": "shot_5_2.wav",
       "seconds": 0.54,
-      "peak_dbfs": -5.18,
-      "rms_dbfs": -18.83,
-      "sha256": "9fa18669be7b1c3bffa1ef233bbfd886710a60f0cfa4be7efcf7f01daedc7d8d"
+      "peak_dbfs": -6.87,
+      "rms_dbfs": -20.51,
+      "sha256": "14127cf7ccffed5bc79a9b6f57bcc94b4dd0d7ae9a8650414c995954520471b7"
     },
     {
       "name": "shot_6_0.wav",
       "seconds": 0.43,
-      "peak_dbfs": -6.67,
-      "rms_dbfs": -19.74,
-      "sha256": "a8f2a239cf0034694a2253b08de1aa5e2935289ba81c9a0bff43b4c1f3b0bddf"
+      "peak_dbfs": -8.78,
+      "rms_dbfs": -21.84,
+      "sha256": "59d00cf2c1365cef41900339c0df60a8002cdb2a720fcee2234aa952eda26e79"
     },
     {
       "name": "shot_6_1.wav",
       "seconds": 0.43,
-      "peak_dbfs": -6.09,
-      "rms_dbfs": -19.53,
-      "sha256": "c3985fbb4e4d4f83b100dc33d3ca107d03899b56285055a3bfcc507be76400dd"
+      "peak_dbfs": -8.54,
+      "rms_dbfs": -21.98,
+      "sha256": "5a64a828c34707819c1418767e8fa4e5c9ba1c39da3645bf5f4e82b994b3f00d"
     },
     {
       "name": "shot_6_2.wav",
       "seconds": 0.43,
-      "peak_dbfs": -6.24,
-      "rms_dbfs": -19.45,
-      "sha256": "421ba8f2d34e9c66350d55a718619869b4c6e885ee303c3360c5f13d3e67f059"
+      "peak_dbfs": -8.62,
+      "rms_dbfs": -21.83,
+      "sha256": "ee511b82dff57ce44e630ecab874d7dcd635c316ccd8d1a65b23a5dc6c05b730"
     },
     {
       "name": "shot_7_0.wav",
       "seconds": 0.43,
-      "peak_dbfs": -3.15,
-      "rms_dbfs": -18.74,
-      "sha256": "d41cd6b93fcc919f712fdf19f163e621c3d7d62923bf6531ac78cb883b498c4d"
+      "peak_dbfs": -9.58,
+      "rms_dbfs": -25.16,
+      "sha256": "1af696d85922d65399ccbed76bcd01a56658364f85a35c8b1ee29aacb7ad7f38"
     },
     {
       "name": "shot_7_1.wav",
       "seconds": 0.44,
-      "peak_dbfs": -2.65,
-      "rms_dbfs": -19.23,
-      "sha256": "bc48df9843da060457883676f33c798bf2939a6fa34777c228d1d9a2d3cd8c74"
+      "peak_dbfs": -8.54,
+      "rms_dbfs": -25.13,
+      "sha256": "f1e0b15307472c0bc8dcb83b8d74092b006032dc09e911f60fc5a1ca7af89e83"
     },
     {
       "name": "shot_7_2.wav",
       "seconds": 0.44,
-      "peak_dbfs": -3.04,
-      "rms_dbfs": -19.13,
-      "sha256": "960725b4815e67c642095d226788ce8eb67c8edb9b1e59781f9ac7b30088ea92"
+      "peak_dbfs": -9.16,
+      "rms_dbfs": -25.26,
+      "sha256": "b047994f52dd57f1179d0af2757f90ce30fa88373813eb457e66260ac17684a0"
     },
     {
       "name": "shot_8_0.wav",
       "seconds": 0.43,
-      "peak_dbfs": -4.58,
-      "rms_dbfs": -18.25,
-      "sha256": "306fb14d84b6376ed4e182602861d83a27c7a389fa14470c3e84c9c284df89a1"
+      "peak_dbfs": -9.81,
+      "rms_dbfs": -23.48,
+      "sha256": "732f3e7a2645986171f56c74993c79ce0ed1f0bd46bc8f5301b5f664ad1c7508"
     },
     {
       "name": "shot_8_1.wav",
       "seconds": 0.43,
-      "peak_dbfs": -5.4,
-      "rms_dbfs": -18.75,
-      "sha256": "64a9dce104d15067678185b8677ea8abac9ca4e213d8506155b4aa7e7cefe834"
+      "peak_dbfs": -10.23,
+      "rms_dbfs": -23.57,
+      "sha256": "3448a7b8eb65d1e485a0d46498fc6c5fee236ac55e86a4d34e65efae5003c3d2"
     },
     {
       "name": "shot_8_2.wav",
       "seconds": 0.42,
-      "peak_dbfs": -4.73,
-      "rms_dbfs": -18.54,
-      "sha256": "3be70a375a27f8952fc2b4ee09077dcab17dbd653cbf4e634931c4073dea2adc"
+      "peak_dbfs": -9.68,
+      "rms_dbfs": -23.48,
+      "sha256": "48c7e7ef0ccad32f87181b7fdb6458ed2854aae979b64ec68b9e39ed0e354ee2"
     },
     {
       "name": "shot_9_0.wav",
       "seconds": 0.5,
-      "peak_dbfs": -4.16,
-      "rms_dbfs": -19.66,
-      "sha256": "2057e6564ffed6423fdc2d90e54dfd6bb9a823e9bea4972f1716689b4893903d"
+      "peak_dbfs": -4.91,
+      "rms_dbfs": -20.41,
+      "sha256": "080aa160edd39929790cfc1ebde02c08dd1c5248e96a5c90b3321e499f6a76b2"
     },
     {
       "name": "shot_9_1.wav",
       "seconds": 0.5,
-      "peak_dbfs": -3.34,
-      "rms_dbfs": -18.75,
-      "sha256": "22ea73b5214e5c98f866d1ac51cda2d9a8f808a43a123d41c8410fa4e25eaf8e"
+      "peak_dbfs": -5.24,
+      "rms_dbfs": -20.65,
+      "sha256": "5e2bb5f499f7fb0397d6b67c846ae662d10ab0490f8dd14b4f291a6fe8a37f21"
     },
     {
       "name": "shot_9_2.wav",
       "seconds": 0.49,
-      "peak_dbfs": -4.1,
-      "rms_dbfs": -19.59,
-      "sha256": "e14d88fec711d9e04221dd647f948fa50fb37466afbb3b08a9548b5dff3174e5"
+      "peak_dbfs": -5.14,
+      "rms_dbfs": -20.63,
+      "sha256": "7e007bbbc31a1eccd4e49d52c4b175558cca6a5cc3adfb3de923dd67cc097ec1"
     },
     {
       "name": "singularity.wav",
       "seconds": 1.97,
-      "peak_dbfs": -3.01,
-      "rms_dbfs": -15.78,
-      "sha256": "f884ae6f615957f3777cc9ebf7482a94cc83ab14b17ef7474416378334fea2b7"
+      "peak_dbfs": -6.39,
+      "rms_dbfs": -19.16,
+      "sha256": "4cc38ea7a478e6e4266bc6324aa7d34487bb581c904ed27e887b6f14e7df7622"
     },
     {
       "name": "stun.wav",
       "seconds": 0.69,
-      "peak_dbfs": -2.5,
-      "rms_dbfs": -16.71,
-      "sha256": "ccb81d07c9143b0be28917678c84b3aa1186fc9384920e834ac0e17ace2e65a2"
+      "peak_dbfs": -8.11,
+      "rms_dbfs": -22.33,
+      "sha256": "4e657dfa7218c754d8a2ea6e5d71909c74577cf7bbf40a7025cead58f626b107"
     },
     {
       "name": "sun_ray.wav",
       "seconds": 2.07,
-      "peak_dbfs": -2.47,
-      "rms_dbfs": -16.49,
-      "sha256": "296204738f138ad70dbf8f6a7efe7532ee52ebc6f066e7fd590f6fd30985f576"
+      "peak_dbfs": -5.99,
+      "rms_dbfs": -20.02,
+      "sha256": "6ee49e261f92e087790c471b2304ee2d1a4e82c981d1e9c8bc8741ef6be964bd"
     },
     {
       "name": "surge.wav",
       "seconds": 1.39,
-      "peak_dbfs": -2.64,
-      "rms_dbfs": -15.79,
-      "sha256": "459a27b8de4b1a6ffa80d70a6f51511e1683a9baca633b03871f24c1d0ffe84c"
+      "peak_dbfs": -7.12,
+      "rms_dbfs": -20.27,
+      "sha256": "59e902be0e917d1b7359a1fa784b6ff5f8f8dd411c3ae6da7f368e21d565988c"
     },
     {
       "name": "thunder.wav",
       "seconds": 1.27,
-      "peak_dbfs": -2.44,
-      "rms_dbfs": -19.29,
-      "sha256": "2b07c95edd21113ce748b5e53990fbf2012a4065776bab6b74d942465bd275fe"
+      "peak_dbfs": -6.86,
+      "rms_dbfs": -23.71,
+      "sha256": "8fe2a4354d615c6cbc5e68d7c463c641c69b9c03f16b1f2c99ed32267042d782"
     },
     {
       "name": "unleash.wav",
       "seconds": 1.1,
-      "peak_dbfs": -2.42,
-      "rms_dbfs": -17.09,
-      "sha256": "5aa3fa6775d9db4f69371d5f9f0be888c8ba463ffcfd651b4f57ca4b0f333d98"
+      "peak_dbfs": -6.72,
+      "rms_dbfs": -21.38,
+      "sha256": "26b3682583554fef0319bf6852356fd63b62ff76ec1e4ded9f231e8dff8d32bc"
     },
     {
       "name": "void_burst.wav",
       "seconds": 1.89,
-      "peak_dbfs": -2.61,
-      "rms_dbfs": -17.04,
-      "sha256": "01b11f141e16cba00def1519b1fcd6c7ebddb125564adf59521a2731dbf5ecbc"
+      "peak_dbfs": -7.34,
+      "rms_dbfs": -21.77,
+      "sha256": "2d6eb6c24bf0da3bf3b6fc66256e9fa11bc82722bb650fe3a675b2f279637491"
     },
     {
       "name": "void_wave.wav",
       "seconds": 1.37,
-      "peak_dbfs": -2.86,
-      "rms_dbfs": -16.47,
-      "sha256": "e9896fde710f79ca4439a74b47804e0241f5b2eae4ca71a7d26c956c030f4719"
+      "peak_dbfs": -7.36,
+      "rms_dbfs": -20.97,
+      "sha256": "f118a1eb773b5fd14c4a5f56ae86bde66a9f2ea9c65235a53d85cf1b122b023f"
     },
     {
       "name": "volley.wav",
       "seconds": 0.84,
-      "peak_dbfs": -2.49,
-      "rms_dbfs": -16.68,
-      "sha256": "733c86adc315096be806655e2b15183d71d042b4baff2d6ce581e352cc859aa5"
+      "peak_dbfs": -5.08,
+      "rms_dbfs": -19.27,
+      "sha256": "4846602d39a22a991cda84e9ca884b96aeb26c9126064592472bfc43a9d74678"
     },
     {
       "name": "ability_sniper.wav",
       "seconds": 1.03,
-      "peak_dbfs": -2.93,
-      "rms_dbfs": -18.54,
-      "sha256": "c56df630d3eb150f31439d6ea99e4364b95f752c1b217c0c4499a91ec0d2b4b7"
+      "peak_dbfs": -4.9,
+      "rms_dbfs": -20.51,
+      "sha256": "dcba3b66fa55e39cff9d2b5d6c7a28117c58a59fde64abf133e561ddd877c7fc"
     },
     {
       "name": "ability_cluster.wav",
       "seconds": 0.53,
-      "peak_dbfs": -2.81,
-      "rms_dbfs": -17.77,
-      "sha256": "a8560a84aa2db4c6b4a385a8e4fbc37a961c8a95a641517c4b3a9a921d01dd99"
+      "peak_dbfs": -2.4,
+      "rms_dbfs": -17.36,
+      "sha256": "994d0b880a6df659398951d7dd6e11e3a4fc6b99439428e77898ba3b09dc71e6"
     },
     {
       "name": "ability_drain.wav",
       "seconds": 1.33,
-      "peak_dbfs": -2.91,
-      "rms_dbfs": -17.14,
-      "sha256": "fc5a83654a302e263429f7fa74ca649c224f0409d36205f80bf88c910ae9b31c"
+      "peak_dbfs": -9.74,
+      "rms_dbfs": -23.97,
+      "sha256": "eba7a88e0989899798a1eec3f189e9bf6958815c7eedf0f55b69404e3ae3452f"
     },
     {
       "name": "ability_ricochet.wav",
       "seconds": 0.64,
-      "peak_dbfs": -3.07,
-      "rms_dbfs": -16.67,
-      "sha256": "e466a2e358efc4f1c054295af3ca093560a40c864bfe413b5ec62bdeddfd9252"
+      "peak_dbfs": -11.17,
+      "rms_dbfs": -24.77,
+      "sha256": "ecf24824556b6eb142385b0f59a4958f006096d600924d69b287c0b365994ce1"
     },
     {
       "name": "ability_emp.wav",
       "seconds": 1.24,
-      "peak_dbfs": -2.61,
-      "rms_dbfs": -18.26,
-      "sha256": "308885d23b4beb8646c188104043ae15b7a9df43aef497fe007a2b98cea623a9"
+      "peak_dbfs": -5.71,
+      "rms_dbfs": -21.36,
+      "sha256": "9503749dfae10691f7084342e74edc1388c718a466fb1ad764fcf417b677cd3c"
     },
     {
       "name": "ability_mortar.wav",
       "seconds": 1.08,
-      "peak_dbfs": -2.55,
-      "rms_dbfs": -18.3,
-      "sha256": "ad2032050f7486a5d2574353d4a96b3455fad155b1031b5eb578f218148e645a"
+      "peak_dbfs": -4.7,
+      "rms_dbfs": -20.46,
+      "sha256": "f7ee26603aadc144e9b049ef39187102e049da901446c529ba2ad5016621a128"
     },
     {
       "name": "ability_dome.wav",
       "seconds": 1.65,
-      "peak_dbfs": -3.06,
-      "rms_dbfs": -17.3,
-      "sha256": "eb39b07edff851bed5f239e0b75a36476dcb7ec387e76e2ab1a8e7b270633e88"
+      "peak_dbfs": -6.57,
+      "rms_dbfs": -20.81,
+      "sha256": "481b4ca1e984344a5c7c176af102ee5a9a836df013d5a4d81c5204a87eae6ca2"
     },
     {
       "name": "ability_slow.wav",
       "seconds": 1.5,
-      "peak_dbfs": -4.04,
-      "rms_dbfs": -18.54,
-      "sha256": "fe79772c419c3291d68c5141928c482aee191d3378f091ca0e1bc91ac03166ca"
+      "peak_dbfs": -3.54,
+      "rms_dbfs": -18.04,
+      "sha256": "756d1ccc8bc3b8c950327385a621b2e6cf4bfb5a75afc55a4141dab66a4fd703"
     },
     {
       "name": "ability_sponge.wav",
       "seconds": 0.72,
-      "peak_dbfs": -3.07,
-      "rms_dbfs": -18.56,
-      "sha256": "d66347a9b05b2b54af7d528803ba0705e293618e5ca2122dbd9b8652d0091731"
+      "peak_dbfs": -2.4,
+      "rms_dbfs": -17.89,
+      "sha256": "0614d3cf03cf03a2add45a3a767f4eb697103bc0d93aee33ebeeb3b01028deb1"
     },
     {
       "name": "ability_immune.wav",
       "seconds": 1.64,
-      "peak_dbfs": -2.47,
-      "rms_dbfs": -17.6,
-      "sha256": "09303f5f94c6a656bd749711f8d4639b2a698690c37bd819990152072205983e"
+      "peak_dbfs": -7.47,
+      "rms_dbfs": -22.61,
+      "sha256": "b28a2a969bd82e3551dd3eb1151408a7089fc8c225a6c9f04bd64fb24c9265be"
     },
     {
       "name": "vs.wav",
       "seconds": 1.35,
-      "peak_dbfs": -2.58,
-      "rms_dbfs": -19.82,
-      "sha256": "d41a8843d6b8f98ebb2c511f4999773d22c49db938f074dd15821d8734e647d8"
+      "peak_dbfs": -4.4,
+      "rms_dbfs": -21.64,
+      "sha256": "99aec389ad16bb6a4d58ec038b53be1074c6d55a1de99f382ce612e971ddcbb0"
     },
     {
       "name": "sun_beam.wav",
       "seconds": 1.89,
-      "peak_dbfs": -2.47,
-      "rms_dbfs": -15.97,
-      "sha256": "f4789a5b5c85be440aac6bdbec0df3dd0de0f8e87852dd8ec5f33d23e5d2c106"
+      "peak_dbfs": -6.64,
+      "rms_dbfs": -20.14,
+      "sha256": "efb3824a77d4477c40afacfb9ca0a3a3c8241dad80d53ea53ea67ee77573b0ec"
     },
     {
       "name": "sun_tick.wav",
       "seconds": 0.59,
-      "peak_dbfs": -3.06,
-      "rms_dbfs": -18.61,
-      "sha256": "6cdd46e8c1c951d84bc65d23394c4eca3f20608d072fd55daac351b347e40957"
+      "peak_dbfs": -7.37,
+      "rms_dbfs": -22.92,
+      "sha256": "9ae6a8b7c60fc084688109308ca758c0bccdda9a8f12d4b87bc932e659a44bfa"
     },
     {
       "name": "meteors.wav",
       "seconds": 2.2,
-      "peak_dbfs": -3.03,
-      "rms_dbfs": -16.72,
-      "sha256": "0b02a90a04b1c89627301db498c68cb8d023b554d54b91f8539d7a925bcca5c4"
+      "peak_dbfs": -6.55,
+      "rms_dbfs": -20.24,
+      "sha256": "28f9e8c435f626b40a19f1e3025b6be5eb7ec60f33155b900f0a50e94df99af7"
     },
     {
       "name": "b_forge.wav",
       "seconds": 1.49,
-      "peak_dbfs": -2.64,
-      "rms_dbfs": -17.35,
-      "sha256": "9509aa47cd0f414000bfea3dc531485dccb854c4ead885b102e5839128402c49"
+      "peak_dbfs": -5.71,
+      "rms_dbfs": -20.42,
+      "sha256": "b374f6f9edb95f33af228ccdcb5da92890e9674ccaf6201c79c7966fca002cbf"
     }
   ]
 }
