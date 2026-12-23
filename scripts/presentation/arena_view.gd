@@ -431,8 +431,12 @@ func set_shadows(on: bool) -> void:
 
 func set_quality(level: int) -> void:
 	quality_level = clampi(level, 0, 2)
-	if presentation_environment != null: ArenaFinish.environment(presentation_environment, quality_level)
+	if presentation_environment != null:
+		settle_mood()
+		ArenaFinish.environment(presentation_environment, quality_level)
+		world_ambient()
 	capture_mood_base()
+	renew_sky()
 	if court_material != null: court_material.set_shader_parameter("finish_quality", float(quality_level))
 	Robots.set_quality(self, quality_level)
 	if fx != null: fx.quality = quality_level
@@ -452,6 +456,40 @@ func set_quality(level: int) -> void:
 		if mat is StandardMaterial3D:
 			# Leve lights per vertex: the studio's soft volume without per-pixel light.
 			ArenaFinish.surface(mat, quality_level)
+
+## The season-two worlds bring their own night light (dawn, dusk or midnight).
+func world_ambient() -> void:
+	if not theme.has("ambient"):
+		return
+	presentation_environment.ambient_light_color = theme.ambient
+	presentation_environment.ambient_light_energy *= float(theme.get("ambient_energy", 1.0))
+	# No bright studio dome in the reflections: the night stays dark.
+	presentation_environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+
+## Puts the lights back to the world's own before anything measures them: an ultimate dims the room, and a quality changed in
+## the middle of one (from the pause) took the dimmed light for the real one and kept it for good.
+func settle_mood() -> void:
+	if mood_base.is_empty() or not is_instance_valid(key_light):
+		return
+	key_light.light_energy = mood_base.key
+	key_light.light_color = mood_base.key_color
+	if is_instance_valid(secondary_light):
+		secondary_light.light_energy = mood_base.fill
+
+## The studio dome baked again once the screen has its new buffers (see ArenaFinish.bake_sky), here and in the pilot's own
+## world: a few frames later, and once more in case the phone was still changing over.
+func renew_sky() -> void:
+	if not is_inside_tree() or presentation_environment == null:
+		return
+	for wait in [0.12, 0.7]:
+		get_tree().create_timer(wait).timeout.connect(func() -> void:
+			if presentation_environment == null:
+				return
+			ArenaFinish.bake_sky()
+			presentation_environment.sky = ArenaFinish.studio_sky
+			if is_instance_valid(home) and home.env != null:
+				home.env.sky = ArenaFinish.studio_sky
+			sky_renewed.emit())
 
 func world_label(text: String, pos: Vector3, color: Color, font_size: int = 48, horizontal: bool = true) -> Label3D:
 	var label = Label3D.new()
@@ -500,12 +538,7 @@ func build(new_map: Dictionary = {}) -> void:
 	air_node = environment
 	ArenaFinish.environment(presentation_environment, quality_level)
 	ArenaFinish.fog(presentation_environment, theme.get("fog", {}))
-	# The season-two worlds bring their own night light (dawn, dusk or midnight).
-	if theme.has("ambient"):
-		presentation_environment.ambient_light_color = theme.ambient
-		presentation_environment.ambient_light_energy *= float(theme.get("ambient_energy", 1.0))
-		# No bright studio dome in the reflections: the night stays dark.
-		presentation_environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	world_ambient()
 	add_child(environment)
 	var background_layer = CanvasLayer.new()
 	background_layer.layer = -1
@@ -1693,6 +1726,7 @@ const BOSS_SPOT = Vector3(1.55, 0, -5.2)
 var lobby_view = false
 var lobby_rect = Rect2()
 var lobby_screen = Vector2.ZERO
+signal sky_renewed
 var showroom: Node3D
 var showroom_pilot: Node3D
 var showroom_boss: Node3D

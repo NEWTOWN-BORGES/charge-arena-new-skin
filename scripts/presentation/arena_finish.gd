@@ -37,19 +37,22 @@ static func blender_colors() -> ImageTexture3D:
 		blender_lut.create(Image.FORMAT_RGB8, size, size, size, false, slices)
 	return blender_lut
 
+## The studio dome, made anew: the engine bakes a sky's light into a small picture once, and every robot takes its ambient
+## light and its reflections from it. On some phones a change of the screen's buffers (antialiasing, resolution) lost that
+## picture and everything went dark until the game was opened again: after such a change it is baked again (arena_view.gd,
+## set_quality). The dome's own shader asks for nothing that changes (no sun, no clock), so nothing else redoes it.
+static func bake_sky() -> void:
+	var dome := ShaderMaterial.new()
+	dome.shader = preload("res://shaders/studio_sky.gdshader")
+	studio_sky = Sky.new()
+	studio_sky.radiance_size = Sky.RADIANCE_SIZE_128
+	studio_sky.sky_material = dome
+
 static func environment(env: Environment, quality: int) -> void:
 	# The studio: a neutral grey dome that lights every side softly and gives the paint and the
 	# metal something quiet to reflect, as in the Blender renders the look was designed in.
 	if studio_sky == null:
-		studio_sky = Sky.new()
-		studio_sky.radiance_size = Sky.RADIANCE_SIZE_128
-		var sky = ProceduralSkyMaterial.new()
-		sky.sky_top_color = Color("729dd4")
-		sky.sky_horizon_color = Color("b9d5ef")
-		sky.ground_bottom_color = Color("273e5b")
-		sky.ground_horizon_color = Color("708aad")
-		sky.sun_angle_max = 0.0
-		studio_sky.sky_material = sky
+		bake_sky()
 	env.sky = studio_sky
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
