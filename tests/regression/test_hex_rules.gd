@@ -43,7 +43,7 @@ func _init() -> void:
 	var r = active()
 	check(Rules.WALLS.size() == 6, "Map has six polygon walls")
 	check(r.bricks.size() == Rules.BRICK_COUNT * 2 and r.brick_count(0) == Rules.BRICK_COUNT and r.brick_count(1) == Rules.BRICK_COUNT, "Five-row triangular banks, 25 bricks each")
-	check(r.bricks.all(func(b): return b.hp == 3), "Every brick starts with 3 lives")
+	check(r.bricks.all(func(b): return b.hp == Rules.BRICK_LIVES), "Every brick starts with all its lives")
 	check(Rules.PLAYER_LIVES == 5 and Rules.STUN_SECONDS == 0.5 and r.players.all(func(p): return p.hp == 5), "Pilots start with five lives and use a half-second stun")
 	var valid_layout = true
 	for brick in r.bricks:
@@ -94,16 +94,21 @@ func _init() -> void:
 	r.advance_ball(b, 0.07)
 	check(not b.boosted and b.bounces == 1, "Just past the end of a booster it is plain wall again")
 	r = active()
+	var full: int = Rules.BRICK_LIVES
 	hit_brick(r, Rules.BRICK_COUNT, 1)
-	check(r.bricks[Rules.BRICK_COUNT].hp == 2 and r.bricks[Rules.BRICK_COUNT].alive and r.balls.is_empty(), "Normal hit removes one life without destroying a healthy brick")
-	check(Rules.brick_scale(2) < Rules.brick_scale(3), "First lost life shrinks the brick")
+	check(r.bricks[Rules.BRICK_COUNT].hp == full - 1 and r.bricks[Rules.BRICK_COUNT].alive and r.balls.is_empty(), "Normal hit removes one life without destroying a healthy brick")
+	check(Rules.brick_scale(full - 1) < Rules.brick_scale(full), "First lost life shrinks the brick")
 	hit_brick(r, Rules.BRICK_COUNT, 1)
-	check(r.bricks[Rules.BRICK_COUNT].hp == 1 and Rules.brick_scale(1) < Rules.brick_scale(2), "Second hit leaves a smaller brick with one life")
+	check(r.bricks[Rules.BRICK_COUNT].hp == full - 2 and Rules.brick_scale(full - 2) < Rules.brick_scale(full - 1), "Second hit leaves a smaller brick with one life less")
+	for hit in full - 3:
+		hit_brick(r, Rules.BRICK_COUNT, 1)
+	check(r.bricks[Rules.BRICK_COUNT].hp == 1 and r.bricks[Rules.BRICK_COUNT].alive, "With one life left it still stands")
 	hit_brick(r, Rules.BRICK_COUNT, 1)
-	check(r.bricks[Rules.BRICK_COUNT].hp == 0 and not r.bricks[Rules.BRICK_COUNT].alive, "Third normal hit destroys the brick")
+	check(r.bricks[Rules.BRICK_COUNT].hp == 0 and not r.bricks[Rules.BRICK_COUNT].alive, "The fifth normal hit destroys the brick")
 	r = active()
 	hit_brick(r, Rules.BRICK_COUNT, 2)
-	check(r.bricks[Rules.BRICK_COUNT].hp == 1 and r.bricks[Rules.BRICK_COUNT].alive, "Boosted hit removes two of three lives")
+	check(r.bricks[Rules.BRICK_COUNT].hp == full - 2 and r.bricks[Rules.BRICK_COUNT].alive, "Boosted hit removes two lives")
+	r.bricks[Rules.BRICK_COUNT].hp = 1
 	hit_brick(r, Rules.BRICK_COUNT, 1)
 	check(not r.bricks[Rules.BRICK_COUNT].alive and r.scores == [0, 0], "One normal hit finishes a damaged brick without awarding a goal")
 	r = active()
@@ -115,9 +120,9 @@ func _init() -> void:
 	var direction = Vector2(0, 1).rotated(target.rotation)
 	b = ball(r, target.p - direction * 1.0, direction * 100, 1, 2)
 	r.advance_ball(b, 0.03)
-	check(target.hp == 1 and r.balls.is_empty(), "Swept collision catches a fast boosted shot on a rotated brick")
+	check(target.hp == full - 2 and r.balls.is_empty(), "Swept collision catches a fast boosted shot on a rotated brick")
 	var local_graze = Rules.BRICK_EXTENT.x * 0.76 + Rules.BALL_RADIUS + 0.015
-	for hp in [3, 1]:
+	for hp in [full, 1]:
 		r = active()
 		clear_defense(r, 0)
 		clear_defense(r, 1)
@@ -126,7 +131,7 @@ func _init() -> void:
 		target.alive = true
 		b = ball(r, target.p + Vector2(local_graze, -0.5).rotated(target.rotation), Vector2(0, 10).rotated(target.rotation))
 		r.advance_ball(b, 0.1)
-		check(target.hp == 2 if hp == 3 else target.hp == 1, "Collision shape follows the shrinking width at HP=" + str(hp))
+		check(target.hp == full - 1 if hp == full else target.hp == 1, "Collision shape follows the shrinking width at HP=" + str(hp))
 	r = active()
 	for hit in range(4):
 		b = ball(r, r.players[1].p + Vector2(0, 1), Vector2(0, -Rules.BALL_SPEED), 1, 2)
@@ -157,7 +162,7 @@ func _init() -> void:
 	r.advance_ball(b, 0.04)
 	check(r.scores == [1, 0] and r.phase == "goal" and r.balls.is_empty(), "Clearing both banks unlocks the curved scoring zone")
 	r.step(3.0, IDLE)
-	check(r.phase == "countdown" and r.brick_count(1) == Rules.BRICK_COUNT and r.bricks.all(func(brick): return brick.hp == 3) and r.scores == [1, 0], "New round restores every brick's size/health and preserves the score")
+	check(r.phase == "countdown" and r.brick_count(1) == Rules.BRICK_COUNT and r.bricks.all(func(brick): return brick.hp == Rules.BRICK_LIVES) and r.scores == [1, 0], "New round restores every brick's size/health and preserves the score")
 	r.phase = "play"
 	r.scores[0] = Rules.WIN_SCORE - 1
 	clear_defense(r, 1)

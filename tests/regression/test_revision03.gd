@@ -41,11 +41,11 @@ func run() -> void:
 	var brick = r.bricks[0]
 	# Between two bumpers of the side rail, so the wall behind really is bare wall.
 	brick.p = Vector2(Rules.side_x(r.map.outline) - 0.7, 2.5)
-	brick.hp = 3
+	brick.hp = Rules.BRICK_LIVES
 	brick.alive = true
 	var shot = ball(r, 0, brick.p - Vector2(0.8, 0), Vector2(10, 0))
 	r.advance_ball(shot, 0.2)
-	check(brick.hp == 3 and r.balls.has(shot) and shot.v.x < 0 and shot.bounces == 3, "Friendly brick passes shot through to a real wall ricochet")
+	check(brick.hp == Rules.BRICK_LIVES and r.balls.has(shot) and shot.v.x < 0 and shot.bounces == 3, "Friendly brick passes shot through to a real wall ricochet")
 	var replica = Rules.new()
 	r.players[0].hp = 2
 	r.players[0].stun = 0.4

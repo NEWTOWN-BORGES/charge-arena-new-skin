@@ -478,7 +478,7 @@ func run() -> void:
 		var tier: Array = ranks.keys().filter(func(i): return int(ranks[i]) == rank)
 		if tier.is_empty():
 			continue
-		var bitten: int = tier.filter(func(i): return vortex.bricks[i].hp < 3).size()
+		var bitten: int = tier.filter(func(i): return vortex.bricks[i].hp < front_hp).size()
 		check(bitten == tier.size(), "Onda: row %d is taken whole, not sampled (%d de %d)" % [rank, bitten, tier.size()])
 	check(third_hp - vortex.bricks[third].hp == Rules.SHOCK_REST, "Onda: and one off the rows further back")
 	print("ONDA: %d de vida na muralha" % (vortex_before - team_health(vortex, 1)))

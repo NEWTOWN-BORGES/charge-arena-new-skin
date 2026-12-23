@@ -62,7 +62,7 @@ const WIN_SCORE = 2
 # lane opened in the front of one still has four more behind it.
 const BRICK_ROWS = [5, 5, 5, 5, 5]
 const BRICK_COUNT = 50
-const BRICK_LIVES = 3
+const BRICK_LIVES = 5
 const BRICK_EXTENT = Vector2(0.27, 0.14)
 const BOOST_SPEED = 1.65
 const BOOST_DAMAGE = 2
@@ -197,7 +197,7 @@ const ULTIMATE_HALF = 7
 const STORM_ROUNDS = 8
 const MASTER_BRICKS = 14
 const NURSE_EVERY = 2.0
-const BRICK_MAX_LIVES = 5
+const BRICK_MAX_LIVES = 7
 const EXPLOSION_RADIUS = 1.2
 const EXPLOSION_DAMAGE = 2
 # The full blow only near the middle; out at the rim it takes one life less.
@@ -317,6 +317,13 @@ var obstacle_time = 0.0
 var obstacle_stun = 0.0
 # The match clock on the scoreboard: it runs only while the ball is in play.
 var match_clock = 0.0
+# With `cinematic` (the game and its server turn it on), an ultimate stops the match for its card (ui/ultimate_card.gd): it goes
+# on at CARD_PACE for CARD_HOLD seconds and picks its speed up again in CARD_EASE.
+const CARD_HOLD = 1.14
+const CARD_EASE = 0.24
+const CARD_PACE = 0.05
+var cinematic := false
+var card_time := 0.0
 var scores: Array = [0, 0]
 var phase = "countdown"
 var timer = 2.5
@@ -838,6 +845,7 @@ func reset_match() -> void:
 	winner = -1
 	elapsed = 0.0
 	match_clock = 0.0
+	card_time = 0.0
 	powers = [new_power_state(), new_power_state()]
 	shield_carry = [0.0, 0.0]
 	rockets = []
@@ -1001,8 +1009,8 @@ static func spec_position(spec: Dictionary, time: float) -> Vector2:
 	return center
 
 static func brick_scale(hp: int) -> float:
-	# Past the usual three lives a brick stands taller and wider, from the bloom ultimate.
-	return [0.0, 0.52, 0.76, 1.0, 1.1, 1.18][clampi(hp, 0, BRICK_MAX_LIVES)]
+	# Whole at its five lives; past them a brick stands taller and wider, from the bloom ultimate.
+	return [0.0, 0.52, 0.64, 0.76, 0.88, 1.0, 1.1, 1.18][clampi(hp, 0, BRICK_MAX_LIVES)]
 
 static func make_bricks(layout: String = "banks", lives: int = BRICK_LIVES) -> Array:
 	# Team 0 first, mirrored for team 1. Most layouts carry forty bricks a side; the two
@@ -1097,6 +1105,10 @@ static func add_brick(result: Array, team: int, group: int, pos: Vector2, rotati
 
 func step(dt: float, commands: Array) -> void:
 	events.clear()
+	if card_time > 0.0:
+		# The card of an ultimate is up: the match all but stands still, and eases back as it leaves.
+		card_time = maxf(0.0, card_time - dt)
+		dt *= lerpf(1.0, CARD_PACE, minf(card_time / CARD_EASE, 1.0))
 	elapsed += dt
 	if phase == "play":
 		match_clock += dt
@@ -1711,7 +1723,9 @@ func cast_power(team: int, id: String, strength: float) -> void:
 				powers[team].ultimate_id = id
 				powers[team].ultimate_strength = minf(strength, CHAIN_STRENGTH)
 				powers[team].ultimate_windup = ULTIMATE_WINDUP * minf(strength, 1.0)
-			events.append({"kind": "ultimate_charge", "id": id, "team": team, "p": p.p, "pilot": acting if acting >= 0 else team})
+			events.append({"kind": "ultimate_charge", "id": id, "team": team, "p": p.p, "pilot": acting if acting >= 0 else team, "echo": strength < 1.0})
+			if cinematic and strength >= 1.0:
+				card_time = CARD_HOLD + CARD_EASE
 			drone_waits = false
 			return
 	drone_waits = false

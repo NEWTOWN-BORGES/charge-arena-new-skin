@@ -5117,6 +5117,11 @@ func build_icon_layer() -> void:
 	combo_splash = ComboSplash.new()
 	add_child(combo_splash)
 	move_child(combo_splash, 1)
+	for whose in 2:
+		var card := UltimateCard.new()
+		ultimate_cards.append(card)
+		add_child(card)
+		move_child(card, 2 + whose)
 
 # --- combos (gameplay/combos.gd) ---------------------------------------------------------------
 const Combos = preload("res://scripts/gameplay/combos.gd")
@@ -5128,6 +5133,26 @@ signal combo_tick
 # What the last press on each key was worth (CEDO, TARDE, BOM, PERFEITO): [words, good or not, age].
 var timing_marks: Array = [[], [], []]
 const TIMING_SHOWN := 0.75
+
+# --- the card of an ultimate (ui/ultimate_card.gd): the rival's and yours ------------------------
+const UltimateCard = preload("res://scripts/ui/ultimate_card.gd")
+var ultimate_cards: Array = []
+
+func prepare_ultimates(skins: Array) -> void:
+	for card in ultimate_cards:
+		card.prepare(skins.slice(0, 2))
+
+func announce_ultimate(skin: int, id: String, by: int) -> bool:
+	if mode == "menu" or skin < 0 or ultimate_cards.is_empty():
+		return false
+	var own: bool = by == team and not spectating
+	var card: UltimateCard = ultimate_cards[1 if own else 0]
+	card.cast(skin, id, own, Vector2(size.x * 0.5, arena_rect.position.y + arena_rect.size.y * (0.58 if own else 0.30)))
+	return card.busy()
+
+func hide_ultimates() -> void:
+	for card in ultimate_cards:
+		card.quiet()
 
 func splash_spot(own: bool) -> Vector2:
 	return Vector2(size.x * 0.5, arena_rect.position.y + arena_rect.size.y * (0.60 if own else 0.34))

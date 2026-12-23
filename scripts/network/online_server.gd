@@ -282,6 +282,7 @@ func step_match(game: Match, dt: float) -> void:
 		var held: Dictionary = game.commands[team]
 		var tap = false if (not stale and held.fire) else take_shot(game, team)
 		commands.append({"move": Vector2.ZERO if stale else held.move, "fire": (false if stale else held.fire) or tap, "manual": tap, "power": slot})
+	game.rules.cinematic = true
 	game.rules.step(dt, commands)
 	var room = MAX_PENDING_EVENTS - game.events.size()
 	if room > 0:

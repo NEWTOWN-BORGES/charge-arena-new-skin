@@ -6,7 +6,7 @@ extends RefCounted
 
 # Bumped whenever the messages between game and server change: an older game is told
 # to update instead of playing a match it would misread.
-const PROTOCOL = 2
+const PROTOCOL = 3
 const DEFAULT_PORT = 27941
 # The address of the public server. Empty until it is deployed: the PvP menu then says
 # online play is coming instead of offering a button that cannot work.

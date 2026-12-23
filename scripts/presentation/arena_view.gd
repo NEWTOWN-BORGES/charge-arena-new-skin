@@ -1083,7 +1083,7 @@ func brick_skin(skin: int) -> int:
 	return -1 if map.get("squad", false) else skin
 
 func make_brick(parent: Node3D, data: Dictionary, skin: int, tint: bool = false, style = null) -> Node3D:
-	# Every theme keeps the same footprint, the soft shadow and three team-coloured life lights.
+	# Every theme keeps the same footprint, the soft shadow and a team-coloured light for each life.
 	var team_color = CYAN if data.team == 0 else CORAL
 	var brick = Node3D.new()
 	parent.add_child(brick)
@@ -1110,15 +1110,15 @@ func make_brick(parent: Node3D, data: Dictionary, skin: int, tint: bool = false,
 	# Its side's OFICINA style unless the caller names one (the hangar previews them).
 	var worn_style: String = String(style) if style != null else (String(unit_bricks[data.team]) if int(data.team) < unit_bricks.size() else "")
 	if Robots.brick(self, brick, brick_skin(skin), team_color, tint, worn_style):
-		# A themed brick is tall and busy on top: its three life lights sit on the plinth,
-		# front and back, where they are always in sight.
-		for i in range(3):
+		# A themed brick is tall and busy on top: its life lights sit on the plinth, front and
+		# back, where they are always in sight.
+		for i in range(Rules.BRICK_LIVES):
 			for face in [-1, 1]:
-				var pip = box(brick, Vector3((i - 1) * 0.1, 0.05, face * 0.151), Vector3(0.07, 0.035, 0.008), team_color.lightened(0.2), true, 0.004)
+				var pip = box(brick, Vector3((i - (Rules.BRICK_LIVES - 1) * 0.5) * 0.066, 0.05, face * 0.151), Vector3(0.044, 0.035, 0.008), team_color.lightened(0.2), true, 0.004)
 				pip.name = "HP" + str(i) + ("b" if face > 0 else "")
 	else:
-		for i in range(3):
-			var pip = box(brick, Vector3((i - 1) * 0.13, 0.426, 0), Vector3(0.078, 0.012, 0.095), team_color.darkened(0.45), true, 0.006)
+		for i in range(Rules.BRICK_LIVES):
+			var pip = box(brick, Vector3((i - (Rules.BRICK_LIVES - 1) * 0.5) * 0.084, 0.426, 0), Vector3(0.056, 0.012, 0.095), team_color.darkened(0.45), true, 0.006)
 			pip.name = "HP" + str(i)
 	return brick
 
@@ -2130,7 +2130,7 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 		if id < brick_nodes.size():
 			var brick: Node3D = brick_nodes[id]
 			# A brick near the end jumps harder: its lives are read from how it takes a hit.
-			var worn = clampf(3.0 - float(brick.get_meta("hp", 3)), 0.0, 2.0)
+			var worn = clampf((Rules.BRICK_LIVES - float(brick.get_meta("hp", Rules.BRICK_LIVES))) * 2.0 / (Rules.BRICK_LIVES - 1), 0.0, 2.0)
 			brick.position.y = sin(maxf(0.0, brick_reactions[id]) / 0.14 * PI) * 0.065 * (1.0 + worn * 0.45)
 			update_brick_batch(id)
 		if brick_reactions[id] <= 0.0:
@@ -2265,7 +2265,7 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 		# Narrowed along the arena's own axis on a tall map, so the bank reads as separate
 		# bricks instead of one bar.
 		brick.scale = Vector3(Rules.narrow_of(map), 1.0, 1.0) * maxf(0.001, Rules.brick_scale(data.hp))
-		for n in range(3):
+		for n in range(Rules.BRICK_LIVES):
 			brick.get_node("HP" + str(n)).visible = n < data.hp
 			var back = brick.get_node_or_null("HP" + str(n) + "b")
 			if back != null:

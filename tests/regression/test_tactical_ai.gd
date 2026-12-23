@@ -105,7 +105,7 @@ func _init() -> void:
 	print("AI_METRICS shots=", shots, " productive_hits=", hits, " goals=", r.scores[1], " enemy_bricks=", r.brick_count(0), " simulation_ms=", (Time.get_ticks_usec() - start) / 1000)
 	check(invalid_fires == 0 and shots > 10, "Every AI shot has a predicted enemy-brick or scoring objective and a held firing angle")
 	check(hits >= 10 and hits >= shots * 0.65, "AI consistently converts planned shots into enemy-brick hits")
-	check(r.bricks.all(func(brick): return brick.team == 0 or brick.hp == 3), "AI leaves all its own bricks intact during extended play")
+	check(r.bricks.all(func(brick): return brick.team == 0 or brick.hp == Rules.BRICK_LIVES), "AI leaves all its own bricks intact during extended play")
 	check(r.scores[1] > 0, "AI clears all 40 enemy bricks and scores during extended play")
 	r = active()
 	r.players[1].angle = Rules.TRACK_LIMIT

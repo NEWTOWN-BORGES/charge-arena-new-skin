@@ -824,6 +824,23 @@ def combo_perfect():
     return room(mix(at(total, combo(), 0.0), *bells, at(total, shimmer(1.5, [79, 84, 88, 91], 1.1, 1.9), 0.36), at(total, whoosh(0.8, 900, 7200) * 0.5, 0.10)), 1.1, 0.30)
 
 
+def ult_card():
+    """The card of an ultimate: air cut from side to side, paper torn open, and the robot landing in the gap with a hit."""
+    total = 1.35
+    n = int(SR * 0.27)
+    t = np.arange(n) / SR
+    # Paper tears in little jerks: noise whose level jumps every few milliseconds, brighter as it opens.
+    steps = np.repeat(rng.random(n // 190 + 1) ** 1.7, 190)[:n]
+    steps = lowpass(steps, 900)
+    fibre = band(noise(n / SR), 1100, 6800)[:n] * np.clip(steps, 0, None)
+    snaps = crackle(n / SR, 420, 1800, 7600, 3.0)[:n]
+    tear = (fibre * 1.5 + snaps * 0.8) * np.clip(t / 0.03, 0, 1) * np.exp(-np.maximum(t - 0.17, 0) * 26)
+    slash = whoosh(0.20, 900, 6400) * 0.8
+    land = mix(boom(0.75, 135, 44, 6.0) * 1.1, snap(0.03) * 0.8, clank(520, 0.30) * 0.30)
+    glow = shimmer(0.95, [62, 69, 74, 81], 0.7, 3.2)
+    return room(mix(at(total, slash, 0.0), at(total, tear, 0.055), at(total, land, 0.215), at(total, glow, 0.24)), 0.8, 0.22)
+
+
 def blast():
     return room(explosion(1.05, 1.0), 0.6, 0.18)
 
@@ -850,7 +867,7 @@ def vs():
 LOUD = {
     "shot_": -20.5, "hit_": -25.0, "break_": -21.0, "ricochet": -21.0, "metal": -22.0, "shield": -24.0, "sentry": -23.0,
     "ability_": -18.0, "laser_tick": -19.5, "sun_tick": -19.0, "meteors": -17.0, "meteor": -19.0, "charging": -22.0, "blast": -19.0, "stun": -19.0,
-    "boost": -16.0, "ready": -17.0, "combo_perfect": -13.0, "combo": -14.5, "corrode": -25.0, "beat_miss": -23.0, "beat": -25.0, "bloom": -15.5, "volley": -15.5, "plunder": -15.0,
+    "boost": -16.0, "ready": -17.0, "combo_perfect": -13.0, "combo": -14.5, "ult_card": -13.5, "corrode": -25.0, "beat_miss": -23.0, "beat": -25.0, "bloom": -15.5, "volley": -15.5, "plunder": -15.0,
 }
 # name: (what makes it, how full it is in dBFS rms, how wide). The levels keep the old balance: the shots, heard all match
 # long, sit under the powers, and the ultimates over everything.
@@ -866,7 +883,8 @@ SOUNDS = {
     "bloom": (bloom, -16.0, 0.45), "plunder": (plunder, -15.5, 0.4), "surge": (surge, -14.5, 0.35), "volley": (volley, -16.0, 0.35),
     "plating": (plating, -16.5, 0.4), "b_forge": (b_forge, -15.5, 0.35), "vs": (vs, -18.0, 0.35),
     "combo": (combo, -14.5, 0.45), "corrode": (corrode, None, 0.3),
-    "combo_perfect": (combo_perfect, -14.5, 0.5), "beat": (beat, None, 0.15), "beat_miss": (beat_miss, None, 0.2),
+    "combo_perfect": (combo_perfect, -14.5, 0.5),
+    "ult_card": (ult_card, -14.5, 0.5), "beat": (beat, None, 0.15), "beat_miss": (beat_miss, None, 0.2),
 }
 for name in ("blast", "rapid", "air", "ghost", "laser", "rebuild", "mirror", "walls", "stun", "weld", "thorns", "freeze", "magnet", "pierce",
              "sniper", "cluster", "drain", "ricochet", "emp", "mortar", "dome", "slow", "sponge", "immune", "echo", "drone", "acid"):

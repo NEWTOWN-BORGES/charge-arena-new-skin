@@ -124,8 +124,9 @@ func run() -> void:
 				r.phase = "play"
 		check(escaped == 0 and hits > 5, "Level %d plays: no ball escapes, %d brick hits in 12 s" % [index + 1, hits])
 
-	check(worth[worth.size() - 1] >= worth[0] * 2, "The last wall is at least twice the first (%d contra %d)" % [worth[worth.size() - 1], worth[0]])
-	check(worth.max() <= 340, "And no wall is a marathon (%d no pior caso)" % worth.max())
+	# (Every brick has five lives now, from the first level on: what grows is how many there are.)
+	check(worth[worth.size() - 1] >= worth[0] * 1.5, "The last wall is at least half as big again as the first (%d contra %d)" % [worth[worth.size() - 1], worth[0]])
+	check(worth.max() <= 400, "And no wall is a marathon (%d no pior caso)" % worth.max())
 
 	var default_rules = Rules.new()
 	var same_obstacles = range(40).all(func(t): return default_rules.obstacle_at(0, t * 0.1).is_equal_approx(Rules.obstacle_position(0, t * 0.1)) and default_rules.obstacle_at(1, t * 0.1).is_equal_approx(Rules.obstacle_position(1, t * 0.1)))

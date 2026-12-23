@@ -1333,6 +1333,7 @@ func close_network() -> void:
 		hud.offer_ai = false
 
 func return_to_menu(message: String = "") -> void:
+	hud.hide_ultimates()
 	# Sair a meio de uma ranqueada conta como derrota, como no Wild Rift.
 	if mode == "pve" and ranked_live() and rules.phase != "finished" and hud.level_result == "":
 		ranked.record(false)
@@ -1375,6 +1376,8 @@ func pause_pve() -> void:
 	if mode != "pve" or not is_instance_valid(hud):
 		return
 	pve_paused = true
+	rules.card_time = 0.0
+	hud.hide_ultimates()
 	mouse_firing = false
 	clear_shots()
 	hud.show_pause(true)
@@ -2117,8 +2120,17 @@ func play_events() -> void:
 		elif event.kind == "shock":
 			arena.shock_pulse(event.p)
 		elif event.kind == "ultimate_charge":
-			# Two seconds of rising charge, heard by both sides.
-			play_tone("charging")
+			# Two seconds of rising charge, heard by both sides. First comes the card of whoever calls it, and the charge
+			# is heard when the match picks up again.
+			var own_blow: bool = int(event.team) == local_team
+			var caller: int = ArenaView.CombatFinish.event_pilot(arena, event, rules)
+			if event.get("echo", false) or not hud.announce_ultimate(int(arena.unit_skins[caller]) if caller < arena.unit_skins.size() else -1, String(event.get("id", "")), int(event.team)):
+				play_tone("charging")
+			else:
+				play_tone("ult_card", 0.0 if own_blow else -2.0)
+				arena.schedule(Rules.CARD_HOLD, func(): play_tone("charging"))
+				if own_blow:
+					haptic(34, 0.5)
 		elif event.kind == "ultimate":
 			# The arena steps back for a beat so the ultimate's own sound comes through.
 			release_focus = feel.get_value("ultimate_duck_seconds")
@@ -2444,6 +2456,7 @@ func _physics_process(dt: float) -> void:
 			network_tick = 0
 			submit_input.rpc_id(1, command.move, command.fire)
 		return
+	rules.cinematic = true
 	if mode == "pve" and rules.squad:
 		# 3 contra 3: every pilot is the AI's, the player's seat included - they watch.
 		var squad_commands: Array = []
@@ -2797,6 +2810,8 @@ func _process(dt: float) -> void:
 			hud.video_note.text = tr("Ajuste automático ativo: limite %d FPS.") % video.runtime_fps
 		hud.fps_label.text = tr("%d FPS  /  alvo %d") % [measured, video.runtime_fps]
 	if rules.phase != last_phase:
+		if rules.phase == "countdown" and mode != "menu":
+			hud.prepare_ultimates(arena.unit_skins)
 		if rules.phase == "finished" and mode == "pve" and level_index >= 0:
 			finish_level()
 		elif rules.phase == "finished" and mode == "pve" and marathon_live():

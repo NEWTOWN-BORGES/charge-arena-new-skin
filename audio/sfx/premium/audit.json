@@ -2,8 +2,8 @@
   "sample_rate": 32000,
   "channels": 2,
   "bits": 16,
-  "asset_count": 106,
-  "total_bytes": 11132856,
+  "asset_count": 107,
+  "total_bytes": 11292048,
   "maximum_peak_dbfs": -2.05,
   "assets": [
     {
@@ -747,6 +747,13 @@
       "peak_dbfs": -10.81,
       "rms_dbfs": -22.18,
       "sha256": "8d9459596565db17cdfd0712e7f8af95b1fec05543103ea1748ca1ff006e48ba"
+    },
+    {
+      "name": "ult_card.wav",
+      "seconds": 1.24,
+      "peak_dbfs": -6.17,
+      "rms_dbfs": -20.71,
+      "sha256": "73ad45c202ed206ddd0b1a7cc8d16da260d61a7ed7e5ea03686f96ed3d63679e"
     }
   ]
 }

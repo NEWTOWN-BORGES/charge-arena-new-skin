@@ -15,6 +15,7 @@ const TRACKS = {
 	"ability_acid": preload("res://audio/sfx/premium/ability_acid.wav"),
 	"combo": preload("res://audio/sfx/premium/combo.wav"),
 	"combo_perfect": preload("res://audio/sfx/premium/combo_perfect.wav"),
+	"ult_card": preload("res://audio/sfx/premium/ult_card.wav"),
 	"beat": preload("res://audio/sfx/premium/beat.wav"),
 	"beat_miss": preload("res://audio/sfx/premium/beat_miss.wav"),
 	"corrode": preload("res://audio/sfx/premium/corrode.wav"),
