@@ -1235,20 +1235,11 @@ func refresh_news() -> void:
 	for entry in buyable:
 		if cheapest.is_empty() or int(entry.price) < int(cheapest.price):
 			cheapest = entry
-	# One line has to hold this, so with news on both sides each half says less.
-	var crowded: bool = not fresh_skins.is_empty() and not buyable.is_empty()
+	# One short line over JOGAR holds all of it: each half says the least it can.
 	if not fresh_skins.is_empty():
-		var names: Array = fresh_skins.map(func(i): return String(Skins.CATALOG[i].name))
-		if crowded:
-			lines.append(tr("Skin nova: %s") % String(names[0]) if names.size() == 1 else tr("%d skins novas") % names.size())
-		else:
-			lines.append(tr("Skin nova: %s — abre SKINS") % " · ".join(names))
+		lines.append(tr("Skin nova: %s") % String(Skins.CATALOG[fresh_skins[0]].name) if fresh_skins.size() == 1 else tr("%d skins novas") % fresh_skins.size())
 	if not buyable.is_empty():
-		if crowded:
-			lines.append(tr("%d poderes ao teu alcance") % buyable.size() if buyable.size() > 1 else tr("%s ao teu alcance") % tr(String(cheapest.name)))
-		else:
-			var tail = "" if buyable.size() == 1 else tr(" (e mais %d)") % (buyable.size() - 1)
-			lines.append(tr("Podes comprar %s por %d tijolos%s — abre PODERES") % [tr(String(cheapest.name)), int(cheapest.price), tail])
+		lines.append(tr("%s ao teu alcance") % tr(String(cheapest.name)) + (tr(" (e mais %d)") % (buyable.size() - 1) if buyable.size() > 1 else ""))
 	news_text = "  ·  ".join(lines)
 	refresh_home()
 	# Shown in the row the menu already keeps for its hint, so nothing grows and the

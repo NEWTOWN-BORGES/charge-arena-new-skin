@@ -38,7 +38,7 @@ func run() -> void:
 	# A boss falls: the skin is news until the panel is opened.
 	game.skins.defeat(6)
 	hud.sync_skins(game.skins)
-	check(hud.news_text != "" and hud.news_text.contains("ROSCA") and hud.news_text.contains("SKINS"), "A won skin is named, and points at the panel that holds it")
+	check(hud.news_text != "" and hud.news_text.contains("ROSCA") and hud.news_text.length() < 40, "A won skin is named, in one short line")
 	check(hud.skins_button.get_meta("dot", false), "The SKINS button carries the dot")
 	hud.open_skins()
 	hud.close_skins()
@@ -50,7 +50,7 @@ func run() -> void:
 	# Enough for the first two, so buying one leaves the next within reach.
 	game.power_shop.bricks = 600
 	hud.sync_powers(game.power_shop)
-	check(hud.news_text != "" and hud.news_text.contains("PODERES"), "An affordable power points at the shop")
+	check(hud.news_text != "" and hud.news_text.contains("ao teu alcance") and hud.news_text.length() < 40, "An affordable power is news too, just as short")
 	check(hud.powers_button.get_meta("dot", false), "The PODERES button carries the dot")
 	check(hud.news_text.contains("METRALHADORA") or hud.news_text.contains("200"), "It names the cheapest one within reach")
 	game.power_shop.buy("rapid")
