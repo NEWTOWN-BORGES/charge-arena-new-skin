@@ -63,11 +63,6 @@ func run() -> void:
 			map.open_spot(spot)
 	await grab(prefix + "-cartao.png")
 	map.close_spot()
-	for spot in map.spots:
-		if spot.modo == "castle_siege" and spot.get("arg", "") == "ilhas":
-			map.open_spot(spot)
-	await grab(prefix + "-cartao-siege.png")
-	map.close_spot()
 	map.zoom = map.OVERVIEW
 	map.focus = Vector2(0, 0)
 	map.sync()

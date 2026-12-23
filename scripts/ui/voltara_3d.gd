@@ -48,17 +48,9 @@ const COURTS := {
 	"jardim": [Color("4c9a66"), Color("eaffc8"), Color("2b5a48"), Color("9dffb0")],
 }
 # O mapa é a entrada do jogo: cada sítio tem o seu modo (o id da arena no mapa.json, ou o nome
-# do lugar) e o que esse modo recebe (o mapa do Castle Siege, o mundo do jogo rápido, e o
-# mundo escuro da Temporada 2).
+# do lugar) e o que esse modo recebe (o mundo do jogo rápido, e o mundo escuro da Temporada 2).
+# Os castelos, o NEXUS e o Posto Tático continuam na cidade, mas já não se joga lá.
 const MODE_SPOTS := [
-	{"arena": "siege_floresta", "modo": "castle_siege", "arg": "floresta"},
-	{"arena": "siege_ilhas", "modo": "castle_siege", "arg": "ilhas"},
-	{"arena": "siege_submarina", "modo": "castle_siege", "arg": "submarina"},
-	{"arena": "siege_espaco", "modo": "castle_siege", "arg": "espaco"},
-	{"arena": "nexus", "modo": "castle_siege", "arg": "nexus"},
-	{"arena": "siege_treino", "modo": "castle_siege", "arg": "treino"},
-	{"arena": "tatico", "modo": "castle_siege", "arg": "tatico"},
-	{"arena": "siege_arena", "modo": "castle_siege", "arg": "arena"},
 	{"arena": "aurora", "modo": "quick", "arg": "aurora", "noite": "aurora_sombria"},
 	{"arena": "cidade", "modo": "quick", "arg": "cidade", "noite": "cidade_negra"},
 	{"arena": "terra", "modo": "quick", "arg": "terra", "noite": "vale_corrompido"},
@@ -68,7 +60,7 @@ const MODE_SPOTS := [
 	{"lugar": "Praça do Sol", "modo": "pvp"},
 	{"lugar": "Circuito Aurora", "modo": "marathon"},
 ]
-const MODE_COLORS := {"castle_siege": Color("37d0ff"), "quick": Color("ffcf4a"),
+const MODE_COLORS := {"quick": Color("ffcf4a"),
 	"ranked": Color("c79bff"), "pvp": Color("ff5d7a"), "marathon": Color("7ff0c4")}
 
 var data := {}

@@ -10,14 +10,13 @@ const Skins = preload("res://scripts/progression/skins.gd")
 const Campaign = preload("res://scripts/progression/campaign.gd")
 const Powers = preload("res://scripts/gameplay/powers.gd")
 
-# The campaign is the story: the Taça Aurora, round by round. MATA-MATA, ARENAS (free play in
-# the arenas already won) and the test arena left the game: nothing here or on the map opens
-# them. The MATA-MATA's code stays in scripts/brawl, out of the exported builds.
+# Only the game's own modes, one against one. MATA-MATA, ARENAS (free play in the arenas already won), the test arena
+# and the 3 v 3 and 5 v 5 modes (Castle Siege with its tactical and NEXUS versions, and the squad arena) left the game:
+# nothing here or on the map opens them. Their code stays in scripts/brawl and scripts/castle_siege, out of the exported builds.
 const MODES = [
 	# The story mode (the Taça Aurora) is out of the lobby until its new form is decided; its
 	# code stays behind the "story" id.
 	{"id": "ranked", "name": "RANQUEADA", "about": "1 contra 1 contra bots: sobe de Ferro a Soberano (online em breve)"},
-	{"id": "castle_siege", "name": "CASTLE SIEGE 3v3", "about": "Shooter na 1ª pessoa: leva a Carga ao núcleo inimigo — três sobrecargas ganham"},
 	{"id": "quick", "name": "JOGO RÁPIDO", "about": "Uma partida contra a IA, já"},
 	{"id": "bosses", "name": "MODO HISTÓRIA", "about": "A aventura do BIT na Taça"},
 	{"id": "marathon", "name": "MARATONA", "about": "Rivais seguidos até perderes"},
@@ -30,7 +29,6 @@ const NAV_HEIGHT = 96.0
 # pictures, then the arenas'. `focus` is the height of the picture the card shows (0 to 1).
 const MODE_PICTURES = {
 	"ranked": ["res://art/ui/treino/sala_arena.jpg", 0.42],
-	"castle_siege": ["res://art/ui/treino/sala_siege.jpg", 0.62],
 	"quick": ["res://art/ui/treino/sala_arena.jpg", 0.42],
 	"bosses": ["res://art/ui/maps/aurora_sombria.png", 0.35],
 	"marathon": ["res://art/ui/maps/abismo_neon.png", 0.4],
@@ -347,12 +345,6 @@ func mode_glyph(c: CanvasItem, at: Vector2, id: String, color: Color) -> void:
 	UiKit.disc(c, at, 24, UiKit.FIELD)
 	UiKit.ring(c, at, 24, Color(color, 0.7))
 	match id:
-		"castle_siege":
-			# Duas pequenas torres e um portão (estilo castelo/fortaleza)
-			UiKit.box(c, Rect2(at + Vector2(-12, -9), Vector2(7, 18)), color, Color.TRANSPARENT, true)
-			UiKit.box(c, Rect2(at + Vector2(5, -9), Vector2(7, 18)), color, Color.TRANSPARENT, true)
-			UiKit.box(c, Rect2(at + Vector2(-5, 0), Vector2(10, 9)), color, Color.TRANSPARENT, true)
-			UiKit.fill(c, Rect2(at + Vector2(-2, 3), Vector2(4, 6)), UiKit.FIELD)
 		"quick":
 			c.draw_colored_polygon(PackedVector2Array([at + Vector2(3, -13), at + Vector2(-8, 2), at + Vector2(0, 2), at + Vector2(-3, 13), at + Vector2(9, -3), at + Vector2(1, -3)]), color)
 		"story", "bosses":
@@ -421,7 +413,7 @@ func draw_sheet_card(card: Button, entry: Dictionary) -> void:
 	mode_picture(card, face, String(entry.id), 1.0 if chosen else (0.78 if card.is_hovered() else 0.58))
 	var mid: float = face.position.y + face.size.y * 0.5
 	mode_glyph(card, Vector2(44, mid), entry.id, UiKit.SUN if chosen else UiKit.WHITE)
-	# The line under the name may take two lines (the Castle Siege's does): the name goes up a
+	# The line under the name may take two lines (the long ones do): the name goes up a
 	# little to make room for the second.
 	var width: float = card.size.x - 84.0 - 76.0
 	var about: String = tr(entry.about)

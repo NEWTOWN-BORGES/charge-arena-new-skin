@@ -47,6 +47,12 @@ def put(key, value):
     head, count = re.subn(rf'^{re.escape(key)}=.*$', f'{key}={value}', head, count=1, flags=re.M)
     assert count == 1, key
 put("export_path", f'"{out}"')
+# Os modos de 3 e de 5 contra 5 (Castle Siege, NEXUS) saíram do jogo e ficam de fora dos APKs; só a sala de
+# treino (marca "treino") ainda os usa.
+if "treino" in features.split(","):
+    siege = "scenes/castle_siege/*,scripts/castle_siege/*,art/castle_siege/*,art/worlds/siege_*,assets/nexus/*,audio/sfx/siege/*,audio/sfx/kenney/*,art/ui/treino/sala_siege.jpg,scripts/ui/training_menu.gd,shaders/siege_*,"
+    assert siege in head, "exclude_filter"
+    head = head.replace(siege, "", 1).replace('include_filter="', 'include_filter="assets/nexus/nexus_layout.json,', 1)
 put("custom_features", f'"{features}"')
 put("package/unique_name", f'"{package}"')
 put("package/name", f'"{label}"')

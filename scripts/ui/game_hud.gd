@@ -25,7 +25,6 @@ signal powers_opened
 signal pvp_ai_requested
 # Online PvP: "" quick match, Online.NEW_ROOM a room for a friend, or a room code.
 signal online_requested(room: String)
-signal squad_requested(watch: bool)
 signal play_requested
 signal host_requested
 signal join_requested(address: String)
@@ -2191,8 +2190,6 @@ func open_world() -> void:
 
 func play_chosen_mode() -> void:
 	match lobby.mode_id:
-		"castle_siege":
-			get_tree().change_scene_to_file("res://scenes/castle_siege/castle_siege.tscn")
 		"quick":
 			open_map_picker()
 		"bosses":
@@ -2370,7 +2367,7 @@ func build_pvp_menu() -> void:
 			tab_buttons[k].set_meta("on", k == index)
 			tab_buttons[k].queue_redraw()
 		UiMotion.enter(pages[index])
-	var cards := [["wifi", "AMIGO · WI-FI", "Na mesma rede"], ["ai", "CONTRA A IA", "Duelo e 3 contra 3"], ["online", "ONLINE", "Pelo servidor"]]
+	var cards := [["wifi", "AMIGO · WI-FI", "Na mesma rede"], ["ai", "CONTRA A IA", "Um duelo, já"], ["online", "ONLINE", "Pelo servidor"]]
 	for info in cards:
 		var tab = Button.new()
 		tab.focus_mode = Control.FOCUS_NONE
@@ -2411,24 +2408,13 @@ func build_pvp_menu() -> void:
 	join.custom_minimum_size = Vector2(140, 60)
 	row.add_child(join)
 	join.pressed.connect(func(): close_pvp(); join_requested.emit(ip.text.strip_edges()))
-	# 2. Against the AI: the colosseum duel, and the 3 v 3 arena in the LAB build.
+	# 2. Against the AI: the colosseum duel.
 	var ai: VBoxContainer = pages[1]
 	var duel = make_button("COLISEU · 1 CONTRA 1", true)
 	duel.custom_minimum_size.y = 64
 	ai.add_child(duel)
 	ai.add_child(pvp_note("Um duelo contra a IA na arena do PvP."))
 	duel.pressed.connect(func(): close_pvp(); pvp_ai_requested.emit())
-	if OS.has_feature("open_test") or OS.has_feature("editor"):
-		var squad_play = make_button("3 CONTRA 3 · JOGAR", true)
-		squad_play.custom_minimum_size.y = 64
-		ai.add_child(squad_play)
-		ai.add_child(pvp_note("Tu e duas IA contra três IA, num estádio cheio."))
-		squad_play.pressed.connect(func(): close_pvp(); squad_requested.emit(false))
-		var squad = make_button("3 CONTRA 3 · VER", false)
-		squad.custom_minimum_size.y = 60
-		ai.add_child(squad)
-		ai.add_child(pvp_note("Seis IA jogam umas contra as outras; tu assistes."))
-		squad.pressed.connect(func(): close_pvp(); squad_requested.emit(true))
 	# 3. Online, through the game's server.
 	var online: VBoxContainer = pages[2]
 	var online_ready = Online.available()
@@ -6013,15 +5999,12 @@ func draw_hub_wallet() -> void:
 	c.draw_string(font_bold, Vector2(37, 31), str(bricks), HORIZONTAL_ALIGNMENT_LEFT, area.size.x - 44, 16, WHITE)
 
 ## Um sítio do mapa joga o seu modo. Fica guardado de onde se partiu: no fim da partida
-## (e ao voltar do Castle Siege) o jogo regressa ao mapa, não ao menu.
+## o jogo regressa ao mapa, não ao menu.
 func play_place(spot: Dictionary) -> void:
 	var id := String(spot.get("modo", ""))
 	var arg := String(spot.get("noite", spot.get("arg", ""))) if bosses_hard else String(spot.get("arg", ""))
 	remember_world()
 	match id:
-		"castle_siege":
-			preload("res://scripts/castle_siege/siege_controls.gd").save_option("map", arg)
-			jump_to_scene("res://scenes/castle_siege/castle_siege.tscn")
 		"quick":
 			close_bosses()
 			map_chosen.emit(arg)
@@ -6034,14 +6017,6 @@ func play_place(spot: Dictionary) -> void:
 		"marathon":
 			close_bosses()
 			marathon_requested.emit()
-
-## Muda para o modo que é outra cena (o Castle Siege). Os testes guardam o
-## caminho na meta "scene_jump" em vez de mudar de cena.
-func jump_to_scene(path: String) -> void:
-	if has_meta("scene_jump"):
-		set_meta("scene_jump", path)
-		return
-	get_tree().change_scene_to_file(path)
 
 ## Guarda a câmara e a temporada do mapa para o regresso (main.gd volta a abri-lo).
 func remember_world() -> void:
@@ -6262,7 +6237,7 @@ func lobby_steps() -> Array:
 	# HANGAR e OPÇÕES; os modos, a loja, a caderneta e a História estão no mapa.
 	return [
 		{"title": "Bem-vindo ao Charge Arena", "text": "Este é o teu piloto. Vamos ver, em poucos passos, onde fica cada coisa. Se já sabes, carrega em SALTAR."},
-		{"title": "Jogar", "text": "JOGAR abre o mapa de Voltara. Cada sítio do mapa tem o seu modo: as arenas do Castle Siege levam-te ao Castle Siege, a Arena Aurora é o Jogo rápido, o Estádio é a Ranqueada e a Praça do Sol é o PvP. Toca num sítio e carrega em JOGAR.", "target": control_rect(campaign_button)},
+		{"title": "Jogar", "text": "JOGAR abre o mapa de Voltara. Cada sítio do mapa tem o seu modo: a Arena Aurora é o Jogo rápido, o Estádio é a Ranqueada e a Praça do Sol é o PvP. Toca num sítio e carrega em JOGAR.", "target": control_rect(campaign_button)},
 		{"title": "Modo história", "text": "No mapa estão também os passos da HISTÓRIA: a aventura do BIT, sem dinheiro para a universidade, na TAÇA CHARGE ARENA contra 11 adversários, com conversas antes e depois de cada partida. NORMAL é de dia; DIFÍCIL, à noite.", "target": control_rect(campaign_button)},
 		{"title": "Loja e caderneta", "text": "Por cima do mapa estão a LOJA de poderes (gastas os tijolos que partes nas partidas em habilidades novas), a CADERNETA e os CAPÍTULOS da história.", "target": control_rect(campaign_button)},
 		{"title": "Hangar", "text": "No HANGAR vês todas as skins: as que já tens e as que ganhas ao vencer os chefes. As skins não se compram: ganham-se. Toca numa skin para a vestir.", "target": control_rect(hangar_key)},

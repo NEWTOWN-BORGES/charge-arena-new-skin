@@ -5,7 +5,6 @@ const Rules = preload("res://scripts/gameplay/arena_rules.gd")
 const ArenaView = preload("res://scripts/presentation/arena_view.gd")
 const ComicLook = preload("res://scripts/presentation/comic_look.gd")
 const HUD = preload("res://scripts/ui/game_hud.gd")
-const TrainingMenu = preload("res://scripts/ui/training_menu.gd")
 const MatchIntro = preload("res://scripts/ui/match_intro.gd")
 const VideoSettings = preload("res://scripts/settings/video_settings.gd")
 const Music = preload("res://scripts/audio/music_player.gd")
@@ -175,7 +174,6 @@ func _ready() -> void:
 	hud.host_requested.connect(host_game)
 	hud.join_requested.connect(join_game)
 	hud.pvp_ai_requested.connect(func(): with_intro(func(): return quick_intro(ArenaTheme.id_for(Rules.pvp_map()), true), start_pvp_ai))
-	hud.squad_requested.connect(start_squad)
 	hud.menu_requested.connect(request_menu)
 	hud.resume_requested.connect(resume_pve)
 	hud.quit_requested.connect(return_to_menu)
@@ -317,8 +315,7 @@ func _ready() -> void:
 			capture_preview(arg.trim_prefix("--capture="))
 	if training_arena >= 0:
 		_start_training_arena.call_deferred()
-	# De volta do Castle Siege ou do MATA-MATA (outra cena): reabre o mapa de Voltara, onde se
-	# escolheu o modo.
+	# De volta de outra cena: reabre o mapa de Voltara, onde se escolheu o modo.
 	elif Engine.has_meta("voltara_volta"):
 		open_bosses.call_deferred()
 
@@ -372,7 +369,8 @@ func start_pvp_ai() -> void:
 	start_pve(Rules.pvp_map())
 
 func start_squad(watch: bool = true) -> void:
-	# 3 contra 3: the squad arena. `watch`: the six robots play each other and the player
+	# 3 contra 3: the squad arena. It left the game (nothing in the menus opens it); the capture tools still
+	# do. `watch`: the six robots play each other and the player
 	# watches; otherwise the player is the blue leader, with two AI wingmen against three.
 	start_pve(Rules.squad_map())
 	hud.spectating = watch
@@ -2802,7 +2800,7 @@ func restore_skin_music() -> void:
 ## original) e os dois robôs, o teu e o do bot (BIT, GANCHO ou GANCHO NEGRO). Devolve
 ## [sala, a tua skin, a skin do bot].
 func _choose_training() -> Array:
-	var menu = TrainingMenu.new()
+	var menu = load("res://scripts/ui/training_menu.gd").new()          # só vai no APK de treino (export_apk.sh)
 	add_child(menu)
 	var choice: Array = await menu.chosen
 	menu.queue_free()

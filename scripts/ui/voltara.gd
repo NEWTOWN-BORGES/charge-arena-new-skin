@@ -13,8 +13,8 @@ const BRANCHES = {
 	"gancho":Vector2(652,1650),"magnus":Vector2(778,478),"helio":Vector2(1340,871)}
 # Site, translated name, thumbnail, chapter and label offset.
 const LANDMARKS = [
-	[Vector2(318,141),"Castle Siege · Ilhas","jardim",8,178],
-	[Vector2(200,545),"Castle Siege · Floresta","terra",6,142],
+	[Vector2(318,141),"Ilhas","jardim",8,178],
+	[Vector2(200,545),"Floresta dos Castelos","terra",6,142],
 	[Vector2(2110,180),"Estação Orbital","orbita",9,130],
 	[Vector2(2070,1540),"Ilha Jardim","jardim",1,150],
 	[Vector2(2160,1065),"Base Submarina","oceano",5,160],

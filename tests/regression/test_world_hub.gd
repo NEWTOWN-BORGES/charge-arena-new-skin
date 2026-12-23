@@ -2,7 +2,6 @@ extends SceneTree
 ## O mapa de Voltara é a entrada do jogo: o menu inicial tem só JOGAR, HANGAR e OPÇÕES; JOGAR
 ## abre o mapa em ecrã inteiro e cada sítio do mapa joga o seu modo (e no fim volta ao mapa).
 
-const SiegeControls = preload("res://scripts/castle_siege/siege_controls.gd")
 const Lobby = preload("res://scripts/ui/lobby.gd")
 const Map3D = preload("res://scripts/ui/voltara_3d.gd")
 var failures := 0
@@ -153,25 +152,18 @@ func run() -> void:
 	var modes := {}
 	for spot in map.spots:
 		modes[spot.modo] = true
-	check(modes.size() == 5 and ["castle_siege", "quick", "ranked", "pvp", "marathon"].all(func(id): return modes.has(id)), "Cada modo tem um sítio no mapa: %s" % str(modes.keys()))
-	# O MATA-MATA, as ARENAS e a ARENA DE TESTE saíram do jogo; os sítios deles ficam na cidade.
+	check(modes.size() == 4 and ["quick", "ranked", "pvp", "marathon"].all(func(id): return modes.has(id)), "Cada modo tem um sítio no mapa: %s" % str(modes.keys()))
+	# O MATA-MATA, as ARENAS, a ARENA DE TESTE e os modos de 3 e de 5 contra 5 (Castle Siege) saíram do jogo; os
+	# sítios deles ficam na cidade.
 	var listed: Array = Lobby.MODES.map(func(m): return m.id)
-	check(listed == ["ranked", "castle_siege", "quick", "bosses", "marathon", "pvp"], "Os modos do jogo: %s" % str(listed))
+	check(listed == ["ranked", "quick", "bosses", "marathon", "pvp"], "Os modos do jogo: %s" % str(listed))
 	check(["Ferro-Velho", "Universidade de Voltara"].all(func(name): return map.data.lugares.any(func(p): return p.nome == name) and not map.spot_names.has(name)), "O Ferro-Velho e a Universidade são lugares da cidade, sem modo")
 	check(map.spot_card == null or map.spot_card.find_children("*", "Button", true, false).all(func(b): return b.text != "ARENA LIVRE"), "O cartão já não tem jogo livre")
 	check(map.ROAD.size() == 11, "A HISTÓRIA tem os seus passos no mapa")
-	var sieges: Array = map.spots.filter(func(s): return s.modo == "castle_siege").map(func(s): return String(s.arg))
-	check(sieges.size() == 8 and sieges.all(func(id): return id in ["floresta", "ilhas", "submarina", "espaco", "nexus", "treino", "tatico", "arena"]), "As oito arenas do Castle Siege estão no mapa com o seu mapa")
 	# Tocar num sítio abre o cartão com JOGAR.
 	map.open_spot(spot_for(map, "ranked"))
 	check(map.spot_card.visible and map.spot_mode.text == tr("RANQUEADA"), "Tocar no Estádio abre o cartão da RANQUEADA")
 	map.close_spot()
-	# Os modos que são outra cena: o Castle Siege leva o mapa tocado nas opções.
-	hud.set_meta("scene_jump", "")
-	hud.play_place(spot_for(map, "castle_siege", "ilhas"))
-	check(String(hud.get_meta("scene_jump")) == "res://scenes/castle_siege/castle_siege.tscn" and String(SiegeControls.load_options().map) == "ilhas", "As Ilhas abrem o Castle Siege nas Ilhas")
-	check(Engine.has_meta("voltara_volta"), "Fica guardado o regresso ao mapa")
-	hud.remove_meta("scene_jump")
 	# Ranqueada e PvP: os seus ecrãs.
 	hud.open_bosses(hud.bosses_entries)
 	hud.play_place(spot_for(map, "pvp"))
