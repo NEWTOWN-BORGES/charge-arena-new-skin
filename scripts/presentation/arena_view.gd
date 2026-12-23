@@ -5543,7 +5543,8 @@ func slash(pilot: int, team: int, form: int, local: bool) -> void:
 	var way: Vector3 = ahead_of(unit)
 	var across: Vector3 = way.cross(Vector3.UP).normalized() * side
 	var color: Color = shot_colors[team]
-	lasers.sweep(unit, 1.0, way, side, form, color)
+	# (Through the pilot's own eyes the arc passes right in front of them: half the light.)
+	lasers.sweep(unit, 1.0, way, side, form, Color(color, 0.45 if chase_seat == Seat.EYES and pilot == local_team else 1.0))
 	if fx != null:
 		for i in fx.scale_count(5 if local else 3):
 			var a := randf_range(-1.0, 0.9)

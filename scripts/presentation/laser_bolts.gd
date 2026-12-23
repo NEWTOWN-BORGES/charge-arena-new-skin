@@ -233,7 +233,7 @@ func settle(dt: float) -> void:
 			sweeps.remove_at(k)
 		elif n < CAPACITY:
 			var middle: Vector3 = one.who.position + Vector3.UP * one.height
-			n = _piece(n, middle, middle + one.way * one.reach, Vector3(0.1, one.form * 8, one.seed_ * 0.99 + (2.0 if one.side < 0.0 else 0.0)), Vector3(0, 1, 3), vivid(one.color), Color(0, one.age, one.reach, 0))
+			n = _piece(n, middle, middle + one.way * one.reach, Vector3(0.1, one.form * 8, one.seed_ * 0.99 + (2.0 if one.side < 0.0 else 0.0)), Vector3(0, 1, 3), Color(vivid(one.color), one.color.a), Color(0, one.age, one.reach, 0))
 	for line in strokes:
 		var left := line.ttl / line.life
 		var paint := Color(vivid(line.color), minf(left * 1.8, 1.0) * line.seen)
