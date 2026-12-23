@@ -290,7 +290,8 @@ func run() -> void:
 			quick = spot
 	check(not quick.is_empty(), "JOGO RÁPIDO has its place on the map")
 	hud.play_place(quick)
-	check(game.mode == "pve" and game.level_index == -1 and game.rules.ai_profile.is_empty() and Campaign.ARENAS.has(String(game.arena.map.id)) and hud.level_info.is_empty() and not hud.bosses_overlay.visible, "Quick play from the map opens the tall arena with the chosen AI level")
+	check(game.mode == "pve" and game.level_index == -1 and Campaign.ARENAS.has(String(game.arena.map.id)) and hud.level_info.is_empty() and not hud.bosses_overlay.visible, "Quick play from the map opens one of the city's arenas")
+	check(game.quick_boss == Campaign.owner_of(String(game.arena.map.id)) and game.rules.ai_profile == game.quick_profile(game.quick_boss), "Its rival is the arena's owner, at his own pace and the chosen AI level")
 	game.return_to_menu()
 	await process_frame
 	await process_frame
