@@ -1871,6 +1871,7 @@ func share_kit(first: String, second: String) -> void:
 			return
 	rules.loadouts[1 - local_team] = kit + [rules.power_id(1 - local_team, 2)]
 	rival_known = true
+	pay_news()
 	if mode == "client" and room_allowed() and not rival_has_room:
 		# The host is an older version, with no room: it waits for nothing but this.
 		tell_who_i_am()
@@ -1921,6 +1922,7 @@ func new_rival() -> void:
 	duel_counted = false
 	rival_has_room = false
 	rival_known = false
+	news_owed = false
 	show_duel_score()
 var rival_known := false
 var rival_skin := 0
@@ -1987,8 +1989,20 @@ func chosen_in_room(skin: int, kit: Array) -> void:
 		# (dressing the pilots puts the rival back in its working clothes)
 		arena.set_skin(1 - local_team, rival_skin)
 	rules.loadouts[local_team] = power_shop.loadout(String(Skins.CATALOG[worn_skin()].ultimate))
-	tell_who_i_am()
+	if mode == "host" and not rival_has_room and not rival_known:
+		# Chosen before the guest's first word got here (a slow network): told at once, it would take this phone for one without
+		# a room. It is told as soon as it speaks.
+		news_owed = true
+	else:
+		tell_who_i_am()
 	meet()
+
+var news_owed := false
+
+func pay_news() -> void:
+	if news_owed:
+		news_owed = false
+		tell_who_i_am()
 
 ## Both have chosen: they are shown to each other.
 func meet() -> void:
@@ -2101,6 +2115,7 @@ func ask_rematch() -> void:
 			rival_has_room = true
 			tell_room({"step": "choose"})
 			tell_room({"step": "map", "place": hud.room().place})
+			pay_news()
 	elif rules.phase == "finished":
 		rematch()
 
