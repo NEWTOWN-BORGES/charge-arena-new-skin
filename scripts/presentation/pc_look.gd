@@ -58,6 +58,31 @@ static func place_window(window: Window, full: bool) -> void:
 	window.size = Vector2i(Vector2(room.size) * 0.8)
 	window.position = room.position + (room.size - window.size) / 2
 
+## O ponteiro do rato numa partida: uma mira, na cor da equipa.
+static var _aim: ImageTexture
+
+static func reticle(on_match: bool) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if not on_match:
+		Input.set_custom_mouse_cursor(null)
+		return
+	if _aim == null:
+		var art := Image.create(48, 48, false, Image.FORMAT_RGBA8)
+		for y in 48:
+			for x in 48:
+				var from := Vector2(x + 0.5, y + 0.5) - Vector2(24, 24)
+				var r := from.length()
+				var ring := clampf(2.2 - absf(r - 16.0), 0.0, 1.0)
+				var gap := clampf(absf(absf(from.x) - absf(from.y)) * 0.6 - 1.5, 0.0, 1.0)
+				var dot := clampf(3.2 - r, 0.0, 1.0)
+				var ink := maxf(ring * gap, dot)
+				var edge := maxf(clampf(3.8 - absf(r - 16.0), 0.0, 1.0) * gap, clampf(5.0 - r, 0.0, 1.0)) * 0.55
+				var tone := Color(0.02, 0.03, 0.06, edge).blend(Color(0.55, 0.92, 1.0, ink))
+				art.set_pixel(x, y, tone)
+		_aim = ImageTexture.create_from_image(art)
+	Input.set_custom_mouse_cursor(_aim, Input.CURSOR_ARROW, Vector2(24, 24))
+
 ## Uma janela 3D (o ecrã, a do hangar, a do mapa): sombras das luzes pequenas e a malha sempre inteira.
 static func window(view: Viewport) -> void:
 	if not on():
@@ -76,6 +101,8 @@ static func supersample(lines: float, quality: int) -> float:
 ## do ecrã, a imagem é ampliada com FSR.
 const STEPS := [1.0, 0.82, 0.67, 0.55, 0.45]
 static var step := 0
+## Já no último degrau e ainda sem chegar: largam-se a luz refletida e o espelho do chão, que são o mais caro.
+static var lean := false
 static var _slow := 0
 static var _fast := 0
 static var _patience := 40
@@ -104,6 +131,9 @@ static func adapt(view: Viewport, measured: float, quality: int) -> bool:
 		step += 1
 		_slow = 0
 		_patience = mini(_patience * 2, 400)
+	elif _slow >= 8 and step == STEPS.size() - 1 and not lean:
+		lean = true
+		_slow = 0
 	elif _fast >= _patience and step > 0:
 		step -= 1
 		_fast = 0
@@ -122,11 +152,11 @@ static func environment(env: Environment, quality: int) -> void:
 	env.ssao_power = 1.5
 	env.ssao_detail = 0.6
 	env.ssao_light_affect = 0.12
-	env.ssil_enabled = quality > 1
+	env.ssil_enabled = quality > 1 and not lean
 	env.ssil_radius = 3.0
 	env.ssil_intensity = 0.9
 	env.ssil_normal_rejection = 1.0
-	env.ssr_enabled = quality > 1
+	env.ssr_enabled = quality > 1 and not lean
 	env.ssr_max_steps = 96
 	env.ssr_fade_in = 0.12
 	env.ssr_fade_out = 1.6

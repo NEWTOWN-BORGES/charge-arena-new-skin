@@ -100,11 +100,12 @@ func again(p_rival: Dictionary) -> void:
 # --- 1. O robô ---------------------------------------------------------------------------------
 func build_robots() -> void:
 	var frame := page("robo", "O TEU ROBÔ", "O rival não vê a tua escolha", func(): left.emit())
-	robot_stage = canvas(frame.body, draw_robot_stage)
+	var side := halves(frame.body, 0.82)
+	robot_stage = canvas(side[0], draw_robot_stage)
 	robot_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var grid := grid_in(frame.body, 6)
+	var grid := grid_in(side[1], 6)
 	for index in Skins.in_game:
-		var tile := tile_in(grid, 104.0, draw_robot_tile)
+		var tile := tile_in(grid, 104.0 if side[0] == side[1] else 126.0, draw_robot_tile)
 		tile.set_meta("index", index)
 		tile.pressed.connect(func():
 			if hud.skins_progress.is_unlocked(index):
@@ -143,15 +144,18 @@ func draw_robot_tile(tile: Button) -> void:
 # --- 2. As abilidades --------------------------------------------------------------------------
 func build_powers() -> void:
 	var frame := page("poderes", "AS TUAS ABILIDADES", "Escolhe duas; o rival não as vê", func(): go("robo"))
-	power_stage = canvas(frame.body, draw_power_stage)
+	var side := halves(frame.body, 0.82)
+	power_stage = canvas(side[0], draw_power_stage)
 	power_stage.custom_minimum_size.y = 262
+	if side[0] != side[1]:
+		power_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# Os separadores da LOJA, com o livro dos combos.
-	power_tabs = hud.make_tabs(frame.body, ["TODOS", "ATAQUE", "DEFESA", "COMBOS"], filter_powers)
+	power_tabs = hud.make_tabs(side[1], ["TODOS", "ATAQUE", "DEFESA", "COMBOS"], filter_powers)
 	var scroll := ScrollContainer.new()
 	power_scroll = scroll
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	frame.body.add_child(scroll)
+	side[1].add_child(scroll)
 	var grid := grid_in(scroll, 4)
 	for entry in Powers.CATALOG:
 		var id := String(entry.id)
@@ -165,7 +169,7 @@ func build_powers() -> void:
 	bag.power_shop.room = self
 	combo_book = ComboBook.new(bag)
 	combo_book.hide()
-	frame.body.add_child(combo_book)
+	side[1].add_child(combo_book)
 	combo_book.carry.connect(carry_combo)
 	power_ready = hud.dock_key(frame.dock, "PRONTO")
 	power_ready.pressed.connect(send)
@@ -222,18 +226,25 @@ func toggle(id: String) -> void:
 
 func draw_power_stage(on: Control) -> void:
 	var hue := hue_of(skin)
+	# Numa coluna alta (o ecrã deitado), o robô em cima e as abilidades por baixo dele; numa faixa, ao lado.
+	var tall := on.size.y > on.size.x * 0.7
 	UiKit.slab(on, Rect2(Vector2.ZERO, on.size), UiKit.CARD_HI, 26.0)
-	fighter(on, skin, Rect2(0, 0, on.size.x * 0.40, on.size.y), false, UiKit.slab_points(Rect2(Vector2.ZERO, Vector2(on.size.x * 0.44, on.size.y)), 26.0))
-	var from := on.size.x * 0.40
+	if tall:
+		fighter(on, skin, Rect2(0, 0, on.size.x, on.size.y * 0.70), false, UiKit.slab_points(Rect2(Vector2.ZERO, on.size), 26.0))
+		UiKit.fill(on, Rect2(0, on.size.y * 0.66, on.size.x - 14.0, on.size.y * 0.34), Color(UiKit.NIGHT, 0.55))
+	else:
+		fighter(on, skin, Rect2(0, 0, on.size.x * 0.40, on.size.y), false, UiKit.slab_points(Rect2(Vector2.ZERO, Vector2(on.size.x * 0.44, on.size.y)), 26.0))
+	var from := 0.0 if tall else on.size.x * 0.40
 	var gap := (on.size.x - from - 26.0) / 3.0
+	var line := on.size.y * (0.77 if tall else 0.44)
 	for k in 3:
 		var id: String = String(kit[k]) if k < 2 else String(Skins.CATALOG[skin].ultimate)
-		var at := Vector2(from + gap * (k + 0.5), on.size.y * 0.44)
+		var at := Vector2(from + gap * (k + 0.5), line)
 		power_plate(on, at, id, 40.0, hue if k == 2 else UiKit.SUN)
 		var words := power_name(id) if id != "" else tr("ESCOLHE")
-		write(on, UiKit.label_font(), Vector2(at.x, on.size.y * 0.44 + 74.0), words, gap - 8.0, 18, UiKit.WHITE, true)
+		write(on, UiKit.label_font(), Vector2(at.x, line + (66.0 if tall else 74.0)), words, gap - 8.0, 18, UiKit.WHITE, true)
 		if k == 2:
-			write(on, UiKit.label_font(), Vector2(at.x, on.size.y * 0.44 + 98.0), tr("ULTIMATE"), gap - 8.0, 15, hue, true)
+			write(on, UiKit.label_font(), Vector2(at.x, line + (88.0 if tall else 98.0)), tr("ULTIMATE"), gap - 8.0, 15, hue, true)
 	# Os combos que dá o que se leva.
 	var found: Array = Combos.in_kit([kit[0], kit[1], String(Skins.CATALOG[skin].ultimate)].filter(func(id): return String(id) != ""))
 	if not found.is_empty():
@@ -265,7 +276,7 @@ func build_duel() -> void:
 	above.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.body.add_child(above)
 	duel_card = canvas(frame.body, draw_duel)
-	duel_card.custom_minimum_size.y = 720
+	duel_card.custom_minimum_size.y = 720 if not hud.desk() else 560
 	var below: Control = above.duplicate()
 	below.size_flags_stretch_ratio = 1.0
 	frame.body.add_child(below)
@@ -321,7 +332,8 @@ func build_maps() -> void:
 	var frame := page("mapa", "O MAPA", "", func(): left.emit())
 	map_words = hud.caption("")
 	frame.head.get_child(0).add_child(map_words)
-	map_card = canvas(frame.body, draw_map)
+	var side := halves(frame.body, 1.35)
+	map_card = canvas(side[0], draw_map)
 	map_card.custom_minimum_size.y = 430
 	map_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	film = VideoStreamPlayer.new()
@@ -331,9 +343,9 @@ func build_maps() -> void:
 	film.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	film.show_behind_parent = true
 	map_card.add_child(film)
-	map_grid = grid_in(frame.body, 4)
+	map_grid = grid_in(side[1], 4 if side[0] == side[1] else 3)
 	for id in Campaign.ARENAS:
-		var tile := tile_in(map_grid, 112.0, draw_map_tile)
+		var tile := tile_in(map_grid, 112.0 if side[0] == side[1] else 126.0, draw_map_tile)
 		tile.set_meta("place", String(id))
 		tile.pressed.connect(func(): if host: show_place(String(id)))
 		map_tiles.append(tile)
@@ -492,6 +504,25 @@ func canvas(into: Control, painter: Callable) -> Control:
 	sheet.draw.connect(painter.bind(sheet))
 	into.add_child(sheet)
 	return sheet
+
+## Num ecrã deitado (a versão para PC), a página fica em duas colunas: à esquerda o que se está a ver, à direita a escolha.
+func halves(body: Control, ratio: float) -> Array:
+	if not hud.desk():
+		return [body, body]
+	var row := HBoxContainer.new()
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 18)
+	body.add_child(row)
+	var out: Array = []
+	for k in 2:
+		var side := VBoxContainer.new()
+		side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		side.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		side.size_flags_stretch_ratio = ratio if k == 0 else 1.0
+		side.add_theme_constant_override("separation", 10)
+		row.add_child(side)
+		out.append(side)
+	return out
 
 func grid_in(into: Control, columns: int) -> GridContainer:
 	var grid := GridContainer.new()

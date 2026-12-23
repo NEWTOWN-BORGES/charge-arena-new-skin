@@ -746,6 +746,11 @@ func build_world() -> void:
 		fresh.free()
 	build_instances()
 	build_clouds()
+	if sun != null:
+		# Na versão para PC, o que a luz do Cycles pintou faz também sombra verdadeira: prédios, árvores e serras.
+		for node in world.find_children("*", "GeometryInstance3D", true, false):
+			if node.material_override == baked or node.material_override == leafy:
+				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 ## O mundo à volta da ilha (tools/blender/voltara_mundo.py): o anel de serras, terra e mar até
 ## 5 km, com ilhas, barcos, farol e aldeias, e o mar de fora. O bloco de água do mapa deixa de

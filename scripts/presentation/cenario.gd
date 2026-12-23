@@ -158,7 +158,7 @@ func setup(p_id: String, p_skin: int, grade: Environment) -> void:
 
 ## Num ecrã deitado (a versão para PC), o cenário, feito para um telemóvel ao alto, acabava a meio: de cada lado continua num
 ## reflexo dele, a partir da borda do seu chão. O barco não: à volta dele é mar.
-const EDGE := {"garagem": 4.2, "posto": 6.0, "lua": 4.5, "estufa": 3.0, "forja": 3.5, "santuario": 4.4, "oficina": 2.7, "telhado": 3.1,
+const EDGE := {"garagem": 4.2, "posto": 6.0, "lua": 4.5, "estufa": 3.0, "forja": 2.1, "santuario": 4.4, "oficina": 2.7, "telhado": 3.1,
 	"enfermaria": 2.7, "templo": 2.8, "hangar_magnetico": 3.4}
 
 func _widen() -> void:
@@ -173,7 +173,12 @@ func _widen() -> void:
 		add_child(twin)
 		var paint: ShaderMaterial = mat.duplicate()
 		paint.set_shader_parameter("faixa", Vector2(edge, 99.0) if side > 0.0 else Vector2(-99.0, -edge))
+		if id == "lua":
+			paint.set_shader_parameter("teto", 3.4)
 		for node in twin.find_children("*", "MeshInstance3D", true, false):
+			if String(node.name) != "fixo":
+				node.hide()          # a mota, o doente, o balão… são só um
+				continue
 			node.material_override = paint
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			PcLook.scenery(node)

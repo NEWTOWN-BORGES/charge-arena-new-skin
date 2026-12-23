@@ -2153,6 +2153,14 @@ func build_menu() -> void:
 		key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		key.add_theme_font_size_override("font_size", 25)
 		side_row.add_child(key)
+	if VideoSettings.PcLook.build():
+		# Over the whole screen there is no window to close.
+		var out := make_button("SAIR", false)
+		out.custom_minimum_size = Vector2(0, UiKit.DOCK)
+		out.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		out.add_theme_font_size_override("font_size", 25)
+		out.pressed.connect(func(): get_tree().quit())
+		side_row.add_child(out)
 	hangar_key.pressed.connect(open_skins)
 	shop_key.pressed.connect(open_powers)
 	options_key.pressed.connect(open_video)
@@ -3757,7 +3765,7 @@ func build_video_menu() -> void:
 	var picture: VBoxContainer
 	var sound: VBoxContainer
 	# CONTROLOS: how you shoot, where the button sits, how fast you turn.
-	fire_control_choice = video_option(controls, "Modo de disparo", ["Automático", "Botão", "No joystick"])
+	fire_control_choice = video_option(controls, "Modo de disparo", ["Automático", "Botão", "No joystick"] if not VideoSettings.PcLook.build() else ["Automático", "Clique"])
 	fire_preview = Control.new()
 	fire_preview.custom_minimum_size = Vector2(0, 190)
 	fire_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3768,6 +3776,14 @@ func build_video_menu() -> void:
 	fire_size_slider.max_value = 150
 	fire_x_slider = volume_slider(controls, "Posição horizontal")
 	fire_y_slider = volume_slider(controls, "Posição vertical")
+	if VideoSettings.PcLook.build():
+		# No thumbs here: the button's size and place go, and the keys are told.
+		fire_preview.hide()
+		for slider in [fire_size_slider, fire_x_slider, fire_y_slider]:
+			(slider.get_parent() as Control).hide()
+		var keys = label("Mover: rato, W e S ou setas. Disparar: clique ou espaço. Abilidades: 1, 2, 3 ou Q, E, R. Câmara: roda do rato. Pausa: Esc. Ecrã inteiro: F11.", 20, WHITE)
+		keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		controls.add_child(keys)
 	fire_control_choice.item_selected.connect(select_fire_mode)
 	fire_size_slider.value_changed.connect(fire_slider_changed)
 	fire_x_slider.value_changed.connect(fire_slider_changed)
@@ -4100,7 +4116,7 @@ func sync_game(settings) -> void:
 	fire_size = settings.fire_size
 	fire_x = settings.fire_x
 	fire_y = settings.fire_y
-	fire_control_choice.select(0 if auto_fire else fire_control + 1)
+	fire_control_choice.select(0 if auto_fire else (1 if VideoSettings.PcLook.build() else fire_control + 1))
 	if is_instance_valid(fire_preview): fire_preview.queue_redraw()
 	set_slider(fire_size_slider, fire_size * 100.0)
 	set_slider(fire_x_slider, fire_x * 100.0)

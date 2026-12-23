@@ -2204,6 +2204,8 @@ func frame_arena() -> void:
 	else:
 		arena.frame_landscape(-4.5 if hud.mode == "menu" else 0.0)
 	arena.match_seat = hud.mode != "menu"
+	if PcLook.build():
+		PcLook.reticle(arena.match_seat)
 	arena.remember_seat()
 	arena.steer_view(game_settings.view_yaw, game_settings.view_zoom)
 	if game_settings.view_chase and arena.match_seat and not arena.chase:
@@ -3275,7 +3277,10 @@ func _process(dt: float) -> void:
 			ScreenRate.over = ScreenRate.over or (measured > 66.0 and Engine.max_fps == 0)
 			hud.fps_label.text = "%d FPS · %d Hz · %d%%" % [measured, roundi(ScreenRate.screen_hz()), roundi(palco.zoom * 100.0)]
 		else:
+			var was_lean: bool = PcLook.lean
 			if mode != "menu" and video.adapt(get_viewport(), measured):
+				if PcLook.lean != was_lean:
+					arena.ArenaFinish.environment(arena.presentation_environment, video.effective_quality())
 				hud.video_note.text = tr("Ajuste automático ativo: limite %d FPS.") % video.runtime_fps
 			hud.fps_label.text = tr("%d FPS  /  alvo %d") % [measured, video.runtime_fps]
 	if rules.phase != last_phase:

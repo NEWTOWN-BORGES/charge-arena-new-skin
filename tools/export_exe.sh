@@ -105,7 +105,8 @@ application/product_name="VOLTARA"
 application/file_description="VOLTARA"
 application/file_version="{numbers}.0"
 application/product_version="{numbers}.0"
-application/export_d3d12=1
+application/export_angle=2
+application/export_d3d12=2
 """
 open(presets, "w", encoding="utf-8").write(cfg)
 EOF

@@ -20,9 +20,12 @@ uniform float sombra = 0.52;
 uniform float corte = 0.0;
 // De que x a que x se desenha: o cenário de um personagem continua, de cada lado, num reflexo dele (cenario.gd, _widen).
 uniform vec2 faixa = vec2(-999.0, 999.0);
+// Até que altura: a Terra, no céu da Lua, é só uma.
+uniform float teto = 999.0;
 
 varying vec3 at;
 varying float do_sol;
+varying float altura;
 
 vec3 decode(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
@@ -30,13 +33,14 @@ vec3 decode(vec3 c) {
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	altura = VERTEX.y;
 	float w = COLOR.g * vento * 0.035;
 	VERTEX += vec3(sin(TIME * 1.7 + at.x * 3.1 + at.y * 2.0), 0.35 * sin(TIME * 2.3 + at.x * 5.0), cos(TIME * 1.3 + at.z * 2.7 + at.y * 1.6)) * w;
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }
 
 void fragment() {
-	if (at.x < faixa.x || at.x > faixa.y) {
+	if (at.x < faixa.x || at.x > faixa.y || altura > teto) {
 		discard;
 	}
 	if (corte > 0.5 && at.y > 0.25) {
@@ -81,7 +85,7 @@ void fragment() {
 	// O que tem luz própria brilha a sério (o brilho do ecrã apanha-o); o resto perde parte da luz à sombra.
 	float shaded = sombra * (1.0 - own);
 	ALBEDO = light;
-	EMISSION = light * (1.0 - shaded) * (1.0 + own * 0.9);
+	EMISSION = light * (1.0 - shaded) * (1.0 + own * 0.35);
 	NORMAL = normalize((VIEW_MATRIX * vec4(face, 0.0)).xyz);
 	if (dot(NORMAL, VIEW) < 0.0) {
 		NORMAL = -NORMAL;

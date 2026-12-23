@@ -84,7 +84,11 @@ func _layout() -> void:
 	if panel == null or hud == null:
 		return
 	hud.layout_pages()
-	var rung_w := floorf(minf(128.0, hud.page_rect().size.x / 6.0))
+	# Num ecrã deitado, a escada cabe numa fila só e o emblema encolhe, para o JOGAR ficar à vista.
+	var low: bool = hud.size.x > hud.size.y
+	ladder.columns = ladder.get_child_count() if low else 6
+	emblem.custom_minimum_size.y = 150.0 if low else 300.0
+	var rung_w := floorf(minf(84.0 if low else 128.0, hud.page_rect().size.x / float(ladder.columns)))
 	for rung in ladder.get_children():
 		rung.custom_minimum_size = Vector2(rung_w, rung_w + 22.0)
 
