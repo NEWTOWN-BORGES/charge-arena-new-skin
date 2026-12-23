@@ -42,8 +42,10 @@ func at_height(y: float, fn: Callable) -> void:
 		return
 	var first: int = get_child_count()
 	fx.lift = y
+	lasers.lift = y
 	fn.call()
 	fx.lift = 0.0
+	lasers.lift = 0.0
 	for i in range(first, get_child_count()):
 		var node := get_child(i) as Node3D
 		if node != null:
@@ -59,6 +61,9 @@ func setup_siege(players: Array, p_camera: Camera3D) -> void:
 	fx = Fx.new()
 	fx.quality = quality_level
 	add_child(fx)
+	# Os raios e os fios de luz dos poderes são riscos do mesmo lote dos disparos do jogo.
+	lasers = LaserBolts.new()
+	add_child(lasers)
 	set_robots(players)
 	_build_standing()
 
@@ -123,6 +128,7 @@ func step(dt: float) -> void:
 	_step_vortex(dt)
 	_step_windup(dt)
 	_step_effects(dt)
+	lasers.settle(dt)
 	_tidy += 1
 	if _tidy % 240 == 0:
 		soft_disc_nodes = soft_disc_nodes.filter(func(n): return is_instance_valid(n))
@@ -143,6 +149,9 @@ func _step_effects(dt: float) -> void:
 			effect.energy = energize(effect.node)
 		for glow_material in effect.get("energy", []):
 			glow_material.set_shader_parameter("fade", remaining if effect.get("grow", false) or effect.get("keep", false) else 1.0)
+		if effect.has("mark"):
+			effect.mark.set_shader_parameter("progress", 1.0 - remaining)
+			effect.mark.set_shader_parameter("fade", minf(remaining * 3.0, 1.0))
 		if effect.get("lamp", 0.0) > 0.0:
 			effect.node.light_energy = effect.lamp * remaining * remaining
 		elif effect.has("expand"):

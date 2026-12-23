@@ -28,7 +28,8 @@ const ArenaCity = preload("res://scripts/presentation/arena_city.gd")
 const ArenaDiorama = preload("res://scripts/presentation/arena_diorama.gd")
 const ArenaLife = preload("res://scripts/presentation/arena_life.gd")
 const Fx = preload("res://scripts/presentation/fx.gd")
-const ORB = preload("res://shaders/fx_orb.gdshader")
+const LaserBolts = preload("res://scripts/presentation/laser_bolts.gd")
+const Light = preload("res://scripts/presentation/light_shapes.gd")
 const CombatFinish = preload("res://scripts/presentation/combat_finish.gd")
 const AnchorShot = preload("res://scripts/presentation/anchor_shot.gd")
 const StarChart = preload("res://scripts/presentation/star_chart.gd")
@@ -41,9 +42,9 @@ const ArtStyle = preload("res://scripts/presentation/art_style.gd")
 const GRASS = preload("res://shaders/grass_painted.gdshader")
 const GLASS = preload("res://shaders/glass.gdshader")
 const GUIDE_DOTS = 74
-# Projectile size per power: normal, explosive, machine-gun round, air pellet.
-# Plain, blast, machine gun, fan, marksman, cluster shell, ricochet, shard.
-const POWER_BALL_SCALE = [1.0, 1.4, 0.95, 0.7, 0.85, 1.6, 1.0, 0.7]
+# How much light each kind of shot throws around it (its shape is in laser_bolts.gd): plain, blast, machine gun, fan, marksman,
+# cluster shell, ricochet, shard.
+const POWER_SHOT_LIGHT = [1.0, 1.4, 0.8, 0.8, 1.2, 1.5, 1.0, 0.6]
 # A closer gameplay framing makes the bevels, pilots and particles easier to
 # read while the enlarged walls still remain fully visible.
 const LANDSCAPE_SIZE = 17.0 * Rules.MAP_SCALE
@@ -53,6 +54,8 @@ var casters: Array = [0, 1]
 var crafting_pilot = false
 var brick_nodes: Array = []
 var goals: Array = []
+# The laser bolts of every shot in the air (laser_bolts.gd), and the lamp that flies with each.
+var lasers: Node3D
 var projectiles: Dictionary = {}
 var sentries: Dictionary = {}
 var effects: Array = []
@@ -67,8 +70,8 @@ var court_material: ShaderMaterial
 var theme: Dictionary = {}
 # GPU particle batches (sparks, glows, smoke, rings, debris); see fx.gd.
 var fx: Node3D
-# Projectile nodes waiting to be reused.
-var orb_pool: Array[Node3D] = []
+# Shot lamps waiting to be reused.
+var lamp_pool: Array[Node3D] = []
 var camera: Camera3D
 var aim_line: Node3D
 var materials: Dictionary = {}
@@ -142,6 +145,8 @@ var guide_angle = INF
 var soft_disc_nodes: Array = []
 var secondary_light: DirectionalLight3D
 var quality_level = 0
+# The marks of light on the floor: an option of the player's (OPÇÕES, imagem).
+var floor_marks = true
 # Camera shake: a strength that decays, added to the camera's resting place.
 var camera_home = Vector3(0, 21.8, 18.3)
 # Shared tuning for everything the player feels; main.gd hands in the same object.
@@ -457,6 +462,21 @@ func set_quality(level: int) -> void:
 			# Leve lights per vertex: the studio's soft volume without per-pixel light.
 			ArenaFinish.surface(mat, quality_level)
 
+## Takes the marks of light off the floor, or brings them back. The half that a slow field covers stays drawn: it is the
+## power itself, and not a mark it leaves.
+func set_floor_marks(on: bool) -> void:
+	floor_marks = on
+	for power_root in power_nodes:
+		for path in ["Windup/Ground", "Immune/Ground"]:
+			var seal = power_root.get_node_or_null(path)
+			if seal != null:
+				seal.visible = on
+	if on:
+		return
+	for effect in effects:
+		if effect.has("mark"):
+			effect.ttl = 0.0
+
 ## The season-two worlds bring their own night light (dawn, dusk or midnight).
 func world_ambient() -> void:
 	if not theme.has("ambient"):
@@ -712,6 +732,8 @@ func build(new_map: Dictionary = {}) -> void:
 	fx.name = "Fx"
 	fx.quality = quality_level
 	add_child(fx)
+	lasers = LaserBolts.new()
+	add_child(lasers)
 	CombatFinish.prepare(self)
 	batch_bricks()
 	batch_static_geometry()
@@ -2267,7 +2289,7 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 		if ball.get("ghost", false):
 			color = Rules.power_color("ghost")
 		if not projectiles.has(ball.id):
-			projectiles[ball.id] = take_orb(ball.owner)
+			projectiles[ball.id] = take_lamp()
 			# A fresh round leaves from the muzzle of the gun that fired it and drops to the
 			# height of the bricks as it flies, so it meets even a worn, shrunken brick.
 			var launch = Vector3.ZERO
@@ -2284,86 +2306,62 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 						launch = ahead * launch.dot(ahead) + Vector3(0, launch.y, 0)
 			projectile_launch[ball.id] = [launch, 0.0]
 		var node: Node3D = projectiles[ball.id]
-		node.position = Vector3(ball.p.x, SHOT_HEIGHT, ball.p.y)
+		var head := Vector3(ball.p.x, SHOT_HEIGHT, ball.p.y)
 		if interpolate and previous_motion.balls.has(ball.id):
 			var old: Dictionary = previous_motion.balls[ball.id]
 			# Do not cut through walls when interpolating across a ricochet.
 			if old.bounces == ball.bounces:
 				var pos: Vector2 = old.p.lerp(ball.p, motion_alpha)
-				node.position = Vector3(pos.x, SHOT_HEIGHT, pos.y)
+				head = Vector3(pos.x, SHOT_HEIGHT, pos.y)
 		if projectile_launch.has(ball.id):
 			var launch_state: Array = projectile_launch[ball.id]
 			launch_state[1] += dt
-			node.position += launch_state[0] * (1.0 - smoothstep(0.0, LAUNCH_BLEND, launch_state[1]))
-		# A heavy explosive round, a lean burst round: size alone says which is which.
-		var swell: float = POWER_BALL_SCALE[clampi(kind, 0, POWER_BALL_SCALE.size() - 1)]
+			head += launch_state[0] * (1.0 - smoothstep(0.0, LAUNCH_BLEND, launch_state[1]))
 		var charged = ball.get("boosted", false) or ball.get("amplified", false)
-		var orb: MeshInstance3D = node.get_node("Orb")
-		# Lit energy orbs, as in the first versions: the halo needs a little more card.
-		orb.scale = Vector3.ONE * (0.95 if charged else 0.78) * swell
-		orb.material_override.set_shader_parameter("tint", color)
+		var heading := Vector3(ball.v.x, 0, ball.v.y)
+		# The bolt: the shooter's skin colour, or the power's; the pool it leaves on the floor keeps the team's, which says
+		# whose it is.
+		lasers.fly(ball.id, head, heading, int(ball.get("bounces", 0)), kind, color, CYAN if int(ball.owner) == 0 else CORAL, charged, ball.get("ghost", false), dt)
+		var back = -heading.normalized()
+		node.position = head + back * 0.45
 		var lamp: OmniLight3D = node.get_node_or_null("Lamp")
-		if ArtStyle.lit_shots():
-			var pool: MeshInstance3D = node.get_node("FloorGlow")
-			# The pool on the floor keeps the team's colour: it says whose round it is.
-			pool.material_override = light_pool_material(Color(CYAN if int(ball.owner) == 0 else CORAL, 0.6))
-			pool.scale = Vector3.ONE * (2.4 if charged else 2.0) * swell
 		if lamp != null:
 			# At most six lit rounds at once: every lamp is paid again on every mesh it touches.
+			var bright: float = POWER_SHOT_LIGHT[clampi(kind, 0, POWER_SHOT_LIGHT.size() - 1)]
 			lamp.visible = projectiles.keys().find(ball.id) < 6
-			lamp.light_color = color
-			lamp.light_energy = (7.0 if charged else 5.0) * swell
-			lamp.omni_range = 4.2 * swell
-		orb.material_override.set_shader_parameter("charged", 1.0 if charged else 0.0)
-		# The comet tail: short-lived glows left behind every frame by the GPU batch.
+			lamp.light_color = LaserBolts.vivid(color)
+			lamp.light_energy = (7.0 if charged else 5.0) * bright
+			lamp.omni_range = 4.2 * bright
+		# What some of them shed on the way: smoke and embers of the shell, the crackle of the ricochet round.
 		if fx != null:
-			# Two glows per frame, one halfway back along this frame's travel, so the tail
-			# reads as one continuous streak rather than a string of beads.
-			var back = Vector3(-ball.v.x, 0, -ball.v.y).normalized()
-			var stride = Vector3(ball.v.x, 0, ball.v.y) * dt
-			# Two glows a frame only on Refinado: every glow is transparent overdraw, and a
-			# phone on the lighter profiles reads the comet just as well from one.
-			for k in range(2 if quality_level > 1 else 1):
-				# trail_length stretches the tail by how long each glow lives: short and legible,
-				# never a line across the arena that hides the bricks behind it.
-				fx.emit("glow", node.position - stride * (0.5 * k) + back * 0.1, back * 0.8, Color(color, 0.55), 0.42 * swell, 0.08, (0.24 if quality_level > 0 else 0.14) * feel.get_value("trail_length"))
 			match kind:
-				4:
-					# The marksman's tracer: a long bright streak behind a fast round.
-					fx.emit("spark", node.position, back * 2.0, Color("fffbe0"), 0.7, 0.14, 0.25, 0.0, 1.0, 0.6)
-					fx.emit("glow", node.position, back * 0.5, Color(color, 0.9), 0.75, 0.12, 0.4)
+				1:
+					fx.emit("spark", head + back * 0.6, back * 2.0 + Vector3(randf_range(-1.4, 1.4), randf_range(0, 1.2), randf_range(-1.4, 1.4)), color.lightened(0.25), 0.16, 0.02, 0.35, -2.0, 1.0, 0.08)
 				5:
-					# The cluster shell smokes and throws embers as it goes.
-					# A burning fuse: a fire tail, dark smoke rolling off it and embers.
+					# A burning fuse: dark smoke rolling off the tail, and embers.
 					if Engine.get_process_frames() % 2 == 0:
-						fx.smoke(node.position, Color("4d433c"), 1, 0.4, 1.1, 0.05, 0.5)
-					fx.emit("glow", node.position, back * 1.2 + Vector3(0, 0.4, 0), Color(color, 0.95), 0.7, 0.15, 0.35)
-					fx.emit("glow", node.position, back * 0.6, Color("fff0c0", 0.95), 0.35, 0.05, 0.15)
+						fx.smoke(head + back * 0.8, Color("4d433c"), 1, 0.4, 0.9, 0.05, 0.5)
 					for n in range(2):
-						fx.emit("spark", node.position, back * 2.5 + Vector3(randf_range(-1.5, 1.5), randf_range(0, 1.5), randf_range(-1.5, 1.5)), color.lightened(0.2), 0.16, 0.02, 0.45, -3.0, 1.0, 0.08)
+						fx.emit("spark", head + back * 0.7, back * 2.5 + Vector3(randf_range(-1.5, 1.5), randf_range(0, 1.5), randf_range(-1.5, 1.5)), color.lightened(0.2), 0.16, 0.02, 0.45, -3.0, 1.0, 0.08)
 				6:
-					# The ricochet round leaves teal after-images, brighter once it has bounced.
-					fx.emit("glow", node.position, Vector3.ZERO, Color(color, 0.8 if ball.bounces < 1 else 0.95), 0.6 if ball.bounces < 1 else 0.8, 0.08, 0.35)
-					fx.emit("spark", node.position, Vector3(randf_range(-1, 1), randf_range(0, 1), randf_range(-1, 1)) * 2.0, Color("e8fff8"), 0.12, 0.02, 0.3, 0.0, 1.0, 0.05)
-				7:
-					fx.emit("spark", node.position, back * 1.5, color.lightened(0.3), 0.22, 0.04, 0.25, 0.0, 1.0, 0.2)
-					fx.emit("glow", node.position, back * 0.4, Color(color, 0.9), 0.45, 0.06, 0.22)
+					fx.emit("spark", head, Vector3(randf_range(-1, 1), randf_range(0, 1), randf_range(-1, 1)) * 2.0, Color("e8fff8"), 0.12, 0.02, 0.3, 0.0, 1.0, 0.05)
 			var defender_state: Dictionary = rules.powers[1 - int(ball.owner)]
 			if defender_state.slow_time > 0 and signf(ball.p.y) == signf(rules.players[1 - int(ball.owner)].p.y):
 				# Caught in the slow field: a green halo drags behind it.
-				fx.emit("glow", node.position, back * 0.3, Color(Rules.power_color("slow"), 0.8), 0.55, 0.3, 0.35)
+				fx.emit("glow", head, back * 0.3, Color(Rules.power_color("slow"), 0.8), 0.55, 0.3, 0.35)
 			if charged and quality_level > 0:
-				fx.emit("spark", node.position, back * 3.0 + Vector3(randf_range(-1, 1), randf_range(-0.5, 1), randf_range(-1, 1)), color.lightened(0.3), 0.12, 0.02, 0.22, -4.0, 2.0, 0.06)
+				fx.emit("spark", head, back * 3.0 + Vector3(randf_range(-1, 1), randf_range(-0.5, 1), randf_range(-1, 1)), color.lightened(0.3), 0.12, 0.02, 0.22, -4.0, 2.0, 0.06)
 	if trail_timer > trail_interval:
 		trail_timer = 0
 	for id in projectiles.keys():
 		if not active.has(id):
-			# Projectiles go back to a pool instead of being freed: no churn per shot.
+			# The lamps go back to a pool instead of being freed: no churn per shot.
 			projectiles[id].hide()
-			orb_pool.append(projectiles[id])
+			lamp_pool.append(projectiles[id])
 			projectiles.erase(id)
 			projectile_launch.erase(id)
 			ball_previous.erase(id)
+	lasers.settle(dt)
 	update_sentries(rules, dt)
 	update_goal_shows(rules, dt)
 	var player: Dictionary = rules.players[local_team]
@@ -2389,6 +2387,10 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 			effect.energy = energize(effect.node)
 		for glow_material in effect.get("energy", []):
 			glow_material.set_shader_parameter("fade", remaining if effect.get("grow", false) or effect.get("keep", false) else 1.0)
+		if effect.has("mark"):
+			# An energy mark on the floor: it plays from start to end, and goes out in its last third.
+			effect.mark.set_shader_parameter("progress", 1.0 - remaining)
+			effect.mark.set_shader_parameter("fade", minf(remaining * 3.0, 1.0))
 		if effect.get("combat_finish", false):
 			CombatFinish.animate(effect, remaining, self)
 		if effect.get("lamp", 0.0) > 0.0:
@@ -2420,11 +2422,12 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 		if effect.get("spin_y", false):
 			effect.node.rotate_y(dt * 3.0)
 		if effect.has("trail") and fx != null:
-			# A shell in flight: smoke and embers left in the air behind it.
+			# A shell in flight: a tail of fire that burns down to smoke, and embers.
+			var big: float = float(effect.get("blaze", 0.3)) * 2.6
 			if Engine.get_process_frames() % 2 == 0:
-				fx.smoke(effect.node.position, Color("4a433e"), 1, 0.5, 1.4, 0.05, 0.6)
-			fx.emit("glow", effect.node.position, -effect.v.normalized() * 1.0, Color(effect.trail, 0.95), 0.8, 0.15, 0.3)
-			fx.emit("spark", effect.node.position, -effect.v.normalized() * 2.0, Color(effect.trail).lightened(0.2), 0.2, 0.03, 0.45, -2.0, 1.0, 0.12)
+				fx.smoke(effect.node.position, Color("4a433e"), 1, big * 0.6, 1.2, 0.05, 0.6)
+			fire_tail(effect.node.position - effect.v * dt, effect.node.position, effect.trail, big, 0.34)
+			fx.emit("spark", effect.node.position, -effect.v.normalized() * 2.0 + Vector3(randf_range(-1, 1), randf_range(-0.4, 1), randf_range(-1, 1)), Color(effect.trail).lightened(0.2), 0.13, 0.02, 0.5, -2.0, 1.0, 0.12)
 		if effect.get("blink", false):
 			# Lightning does not fade: it stutters and is gone.
 			effect.node.visible = fmod(effect.ttl, 0.07) > 0.025
@@ -2454,6 +2457,10 @@ func energize(node: Node) -> Array:
 		meshes.append(node)
 	for piece in meshes:
 		var flat = piece.material_override
+		if Light.is_light(flat):
+			flat.set_shader_parameter("detail_quality", 0.0 if quality_level == 0 else 1.0)
+			made.append(flat)
+			continue
 		if not (flat is StandardMaterial3D) or not bool(flat.get_meta("always_unshaded", false)):
 			continue
 		var glow = ShaderMaterial.new()
@@ -2485,12 +2492,19 @@ func warm_shaders() -> void:
 		torus(warm_root, Vector3.ZERO, 0.002, 0.001, sample[0], sample[1])
 	box(warm_root, Vector3.ZERO, tiny, Color(0.9, 0.9, 0.9), false, 0.001)
 	soft_disc(warm_root, Vector3.ZERO, Vector2(0.004, 0.004), Color(0, 0, 0, 0.5)).visible = true
-	# A projectile, the one effect every match draws within its first second.
-	var orb = take_orb(0)
-	orb.reparent(warm_root, false)
-	orb.position = Vector3.ZERO
-	orb.scale = Vector3.ONE * 0.004
-	orb.show()
+	# One of each shape of light, and the skins and shields: their shaders are heavy, and compiled in the
+	# middle of a power they would freeze the picture just when it matters.
+	Light.ring(warm_root, Vector3.ZERO, 0.004, 0.0005, Color.WHITE)
+	Light.ball(warm_root, Vector3.ZERO, 0.002, Color.WHITE)
+	Light.mark(warm_root, Vector3.ZERO, Vector2(0.004, 0.004), Light.Mark.WEB, Color.WHITE)
+	hologram(warm_root, {"p": Vector2.ZERO, "rotation": 0.0}, tiny, Color("35d8ff"))
+	var shield = sphere(warm_root, Vector3.ZERO, tiny, Color.WHITE)
+	shield.material_override = shield_material(Color.WHITE, 6.0, 0.01)
+	if fx != null:
+		for kind in ["glow", "spark", "star", "ring", "fire"]:
+			fx.emit(kind, warm_root.global_position, Vector3.ZERO, Color(1, 1, 1, 0.02), 0.004, 0.004, 0.3)
+	# A laser bolt, the one effect every match draws within its first second.
+	lasers.warm(warm_root.global_position)
 	warm_frames = 4
 	# The beam lamps touch the whole arena once now, so every material has its lit variant
 	# ready before the first laser - not compiled in the middle of it.
@@ -2506,29 +2520,15 @@ const SHOT_HEIGHT = 0.3
 const LAUNCH_BLEND = 0.22
 var projectile_launch: Dictionary = {}
 
-func take_orb(owner: int) -> Node3D:
-	# One camera-facing card with the orb shader and a team-coloured glow on the floor.
+func take_lamp() -> Node3D:
+	# A real light in every round: it washes the court, the bricks and the robots it flies past.
 	var root: Node3D
-	if not orb_pool.is_empty():
-		root = orb_pool.pop_back()
+	if not lamp_pool.is_empty():
+		root = lamp_pool.pop_back()
 	else:
 		root = Node3D.new()
 		add_child(root)
-		var orb = MeshInstance3D.new()
-		orb.name = "Orb"
-		var card = QuadMesh.new()
-		card.size = Vector2.ONE
-		orb.mesh = card
-		var mat = ShaderMaterial.new()
-		mat.shader = ORB
-		orb.material_override = mat
-		orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(orb)
-		var glow = soft_disc(root, Vector3(0, -0.53, 0), Vector2(1.55, 1.55), Color(CYAN, 0.42))
-		glow.name = "FloorGlow"
 		if ArtStyle.lit_shots() and (quality_level > 0 or not OS.has_feature("mobile")):
-			# A real light in every round: it washes the court, the bricks and the robots
-			# it flies past.
 			var lamp = OmniLight3D.new()
 			lamp.name = "Lamp"
 			lamp.shadow_enabled = false
@@ -2536,8 +2536,6 @@ func take_orb(owner: int) -> Node3D:
 			lamp.omni_attenuation = 1.4
 			lamp.light_energy = 1.6
 			root.add_child(lamp)
-	# The light the orb throws on the floor under it.
-	root.get_node("FloorGlow").material_override = soft_disc_material(Color(CYAN if owner == 0 else CORAL, 0.6))
 	root.show()
 	return root
 
@@ -2963,13 +2961,33 @@ func dilate(rate: float, seconds: float) -> void:
 	dilation_rate = rate
 	dilation_left = maxf(dilation_left, seconds)
 
-func scorch(at: Vector2, size: float, color: Color, life: float) -> void:
-	# A soft mark left on the floor, using the same decal shader as the shadows.
+func floor_mark(at: Vector2, size: float, style: int, color: Color, life: float, cells: float = 9.0) -> MeshInstance3D:
+	# A mark of energy on the floor (see light_shapes.gd): the wave of a blast, frost, a seal, a web of lightning...
+	# They cover a lot of screen, so only so many are lit at once: past that the oldest goes out.
+	if not floor_marks or effects.size() >= effect_limit:
+		return null
+	var lit: Array = effects.filter(func(e): return e.has("mark") and e.ttl > 0.0)
+	if lit.size() >= [4, 9, 14][quality_level]:
+		lit[0].ttl = 0.0
+	var node = Light.mark(self, Vector3(at.x, 0.05 + randf() * 0.012, at.y), Vector2(size, size), style, color, cells)
+	effects.append({"node": node, "v": Vector3.ZERO, "ttl": life, "life": life, "gravity": false, "base": Vector3.ONE, "keep": true, "mark": node.material_override, "energy": []})
+	return node
+
+func landing(at: Vector2, size: float, color: Color, life: float) -> void:
+	# Where something is about to land: a seal that turns on the floor. With the marks switched off the place is still
+	# told, by one thin ring that closes in on it: that is something to dodge, and not a decoration.
+	if floor_marks:
+		floor_mark(at, size, Light.Mark.SEAL, color, life)
+		return
 	if effects.size() >= effect_limit:
 		return
-	var mark = soft_disc(self, Vector3(at.x, 0.016, at.y), Vector2(size, size), Color(color, 0.5))
-	mark.visible = true
-	effects.append({"node": mark, "v": Vector3.ZERO, "ttl": life, "life": life, "gravity": false, "base": Vector3.ONE, "keep": true})
+	var closing = Light.ring(self, Vector3(at.x, 0.09, at.y), size * 0.45, 0.06, Color(color.lightened(0.2), 0.95))
+	effects.append({"node": closing, "v": Vector3.ZERO, "ttl": life, "life": life, "gravity": false, "base": Vector3.ONE})
+
+func scorch(at: Vector2, size: float, color: Color, life: float) -> void:
+	# What a blast leaves on the floor: cracks of light that cool down. Never a dark patch: a dark colour only says which light.
+	var ember = Color.from_hsv(color.h, maxf(color.s, 0.75), 1.0) if color.v < 0.4 else color
+	floor_mark(at, size * 1.25, Light.Mark.BURN, ember, life * 1.3, 11.0)
 
 func burst(pos: Vector2, color: Color, debris: bool = true) -> void:
 	# A hit: a hot star and a spray of sparks; when something breaks, chunks of it tumble
@@ -2983,15 +3001,17 @@ func burst(pos: Vector2, color: Color, debris: bool = true) -> void:
 	fx.hit(at, color, 1.0 if debris else 0.8)
 
 func explosion(pos: Vector2, radius: float) -> void:
-	# The blast radius has to be readable at a glance: a floor ring that opens to its real
-	# size under a fireball, sparks, embers, tumbling chunks and a hanging cloud.
+	# The blast radius has to be readable at a glance: a wave on the floor that opens to its real
+	# size under the fireball, sparks, embers, tumbling chunks and a hanging cloud.
 	var tint: Color = Rules.power_color("blast")
+	var ember := Color("ff7a24")
 	if fx != null:
-		fx.blast(Vector3(pos.x, 0.4, pos.y), tint, radius)
-		fx.debris(Vector3(pos.x, 0.4, pos.y), [theme.get("block_alt", CREAM), tint, DARK], 8, 5.0, 0.13, 1.1)
-	flash(Vector3(pos.x, 0.9, pos.y), tint, 4.0, 0.25, 6.0)
-	scorch(pos, radius * 1.4, tint, 0.65)
-	shake(0.12)
+		fx.blast(Vector3(pos.x, 0.45, pos.y), ember, radius)
+		fx.debris(Vector3(pos.x, 0.4, pos.y), [theme.get("block_alt", CREAM), tint, DARK], 10, 6.0, 0.14, 1.1)
+	floor_mark(pos, radius * 2.7, Light.Mark.SHOCK, tint, 0.5)
+	flash(Vector3(pos.x, 0.9, pos.y), ember, 6.5, 0.32, 8.0)
+	scorch(pos, radius * 1.7, ember, 0.9)
+	shake(0.16)
 
 # --- the second shelf's effects --------------------------------------------------------------
 const SHIELD = preload("res://shaders/fx_shield.gdshader")
@@ -3018,40 +3038,32 @@ func shield_material(color: Color, cells: float, strength: float = 1.0) -> Shade
 	return mat
 
 func link(parent: Node3D, a: Vector3, b: Vector3, radius: float, color: Color) -> MeshInstance3D:
-	# A lit rod from one point to another in any direction (segment() only turns about Y).
-	# One shared unit rod, stretched: bolts of every length share a single mesh.
-	var length = maxf(a.distance_to(b), 0.001)
-	var rod = cylinder(parent, (a + b) * 0.5, radius, 1.0, color, true, 8)
-	var along = (b - a) / length
-	var side = along.cross(Vector3.FORWARD if absf(along.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
-	rod.basis = Basis(side, along * length, side.cross(along))
-	return rod
+	# A rod of light from one point to another in any direction.
+	return Light.bar(parent, a, b, radius, color)
 
 func lightning(a: Vector3, b: Vector3, color: Color, life: float, jag: float = 0.35, width: float = 0.06) -> void:
-	# A jagged arc of electricity between two points: a hot core over a wide glow, strobing.
-	if effects.size() + 2 >= effect_limit:
-		return
-	var bolt = Node3D.new()
-	add_child(bolt)
-	var steps = 7
-	var side = (b - a).cross(Vector3.UP).normalized()
-	if side.length() < 0.1:
-		side = Vector3.RIGHT
-	var last = a
-	for k in range(1, steps + 1):
-		var t = k / float(steps)
-		var point = a.lerp(b, t)
-		if k < steps:
-			point += side * randf_range(-jag, jag) + Vector3(0, randf_range(-jag, jag) * 0.6, 0)
-		link(bolt, last, point, width * 1.6, Color(color, 0.45))
-		link(bolt, last, point, width * 0.5, Color("f4fbff", 1.0))
-		last = point
-	effects.append({"node": bolt, "v": Vector3.ZERO, "ttl": life, "life": life, "gravity": false, "base": Vector3.ONE, "keep": true, "blink": true})
+	# An arc of electricity between two points: it changes its path every few hundredths of a second, with a fork or two.
+	lasers.stroke([a, b], width, color, life, jag)
+	if quality_level > 0 and a.distance_to(b) > 1.2:
+		var from = a.lerp(b, randf_range(0.3, 0.6))
+		var out = Vector3(randf_range(-1, 1), randf_range(-0.2, 0.3), randf_range(-1, 1)).normalized()
+		lasers.stroke([from, from + ((b - a).normalized() + out).normalized() * a.distance_to(b) * 0.35], width * 0.55, color, life * 0.8, jag * 0.7)
+
+## A bolt between the towers, for the thunder one hears on the roof in the storm: far from the court, beside the scoreboard
+## and gone at once.
+func far_lightning() -> void:
+	var foot := Vector3(randf_range(5.5, 9.0) * (1.0 if randf() < 0.5 else -1.0), -1.5, randf_range(-21.0, -18.5))
+	var top := foot + Vector3(randf_range(-2.0, 2.0), 11.0, -1.0)
+	for beat in 2:
+		schedule(beat * 0.12, func():
+			lightning(top, foot, Color("cfe0ff"), 0.20 + 0.10 * beat, 0.5, 0.17)
+			if fx != null:
+				fx.glow(top.lerp(foot, 0.6), Color("7f9cff"), 7.0 - 2.0 * beat, 0.22, 1.2))
 
 func sniper_fire(team: int) -> void:
 	# (`team`: the pilot that fired - a 3 v 3 wingman passes its own index.)
-	# The marksman's shot: a star flare off the muzzle, a sonic ring punched in the air and a
-	# kick of smoke; the round itself leaves a long tracer (see the ball trails).
+	# The marksman's shot: a flare off the muzzle, sonic rings punched in the air one after the other, a
+	# kick of smoke, and the line of the shot burnt into the air the whole way across the court.
 	if not is_instance_valid(units[team]):
 		return
 	var color = deep(Rules.power_color("sniper"))
@@ -3059,60 +3071,59 @@ func sniper_fire(team: int) -> void:
 	var muzzle: Vector3 = to_global(on_centre_line(units[team], to_local(body.get_node("Gun/Flash").global_position)))
 	var ahead: Vector3 = ahead_of(units[team])
 	if fx != null:
-		fx.star(muzzle, Color("fffbe0"), 1.6, 0.18)
-		fx.glow(muzzle, color, 1.2, 0.2, 2.2)
-		fx.sparks(muzzle, color.lightened(0.3), 14, 9.0, 0.12, 0.25, ahead, 18.0, 0.0)
+		fx.star(muzzle, Color("fffbe0"), 3.4, 0.26)
+		fx.glow(muzzle, color, 2.4, 0.26, 1.6)
+		fx.fire(muzzle + ahead * 0.3, color, 3, 0.7, 0.3, 0.12, 2.0)
+		fx.sparks(muzzle, color.lightened(0.2), 20, 13.0, 0.12, 0.32, ahead, 16.0, 0.0)
 		fx.smoke(muzzle + ahead * 0.3, Color("d8d4c8"), 4, 0.35, 0.8, 0.12, 0.35)
-	if effects.size() < effect_limit:
-		var boom = torus(self, muzzle + ahead * 0.5, 0.3, 0.08, Color(color, 0.95), true)
-		boom.look_at_from_position(muzzle + ahead * 0.5, muzzle + ahead * 2.0 + Vector3(0.001, 0, 0), Vector3.UP)
+	for k in range(3):
+		if effects.size() >= effect_limit:
+			break
+		var boom = Light.ring(self, muzzle + ahead * (0.5 + k * 0.9), 0.5, 0.05, Color(color, 0.95 - k * 0.2))
+		boom.look_at_from_position(boom.position, boom.position + ahead * 2.0 + Vector3(0.001, 0, 0), Vector3.UP)
 		boom.rotate_object_local(Vector3.RIGHT, PI * 0.5)
-		effects.append({"node": boom, "v": ahead * 3.0, "ttl": 0.3, "life": 0.3, "gravity": false, "base": Vector3.ONE * 3.2, "grow": true, "tint": color})
-	if effects.size() + 1 < effect_limit:
-		# The line of the shot burnt into the air the whole way across the court: a wide
-		# golden glow over a white-hot core, thinning as it fades.
-		var reach = muzzle + Vector3(ahead.x, 0, ahead.z).normalized() * 16.0
-		var tracer = Node3D.new()
-		add_child(tracer)
-		link(tracer, muzzle, reach, 0.22, Color(color, 0.55))
-		link(tracer, muzzle, reach, 0.07, Color("fffdf0", 1.0))
-		effects.append({"node": tracer, "v": Vector3.ZERO, "ttl": 0.4, "life": 0.4, "gravity": false, "base": Vector3.ONE, "keep": true})
-		if fx != null:
-			for k in range(10):
-				fx.emit("spark", muzzle.lerp(reach, k / 10.0), Vector3(randf_range(-1, 1), randf_range(0.5, 2), randf_range(-1, 1)), color.lightened(0.3), 0.16, 0.03, 0.4, 3.0, 1.0, 0.1)
-	flash(muzzle, color, 3.5, 0.15, 6.0)
-	shake(0.18)
+		effects.append({"node": boom, "v": ahead * (4.0 - k), "ttl": 0.34 + k * 0.05, "life": 0.34 + k * 0.05, "gravity": false, "base": Vector3.ONE * (2.0 - k * 0.45), "grow": true, "tint": color})
+	var reach = muzzle + Vector3(ahead.x, 0, ahead.z).normalized() * 16.0
+	lasers.stroke([muzzle, reach], 0.10, color, 0.45)
+	lasers.stroke([muzzle, reach], 0.035, Color("fffbe0"), 0.3, 0.16)
+	if fx != null:
+		for k in range(14):
+			fx.emit("spark", muzzle.lerp(reach, k / 14.0), Vector3(randf_range(-1.4, 1.4), randf_range(0.5, 2.4), randf_range(-1.4, 1.4)), color.lightened(0.2), 0.11, 0.02, 0.5, 2.0, 1.0, 0.1)
+	flash(muzzle, color, 5.0, 0.2, 7.0)
+	shake(0.22)
 
 func sniper_hit(at: Vector2, heading: Vector2) -> void:
 	# Where the marksman's round lands: a piercing white star, sparks thrown on through and a
-	# ring punched in the air.
+	# wave punched into the floor.
 	var color = deep(Rules.power_color("sniper"))
 	var p = Vector3(at.x, 0.55, at.y)
 	var through = Vector3(heading.x, 0.15, heading.y).normalized()
 	if fx != null:
-		fx.star(p, Color("ffffff"), 1.3, 0.2)
-		fx.sparks(p, color.lightened(0.2), 18, 8.0, 0.12, 0.3, through, 35.0)
-		fx.ring(Vector3(at.x, 0.06, at.y), color, 0.9, 0.35)
-	flash(p, color, 3.0, 0.15, 5.0)
+		fx.star(p, Color("fffbe0"), 3.2, 0.3)
+		fx.fire(p, color, 5, 1.0, 0.36, 0.25, 1.6)
+		fx.sparks(p, color.lightened(0.1), 26, 12.0, 0.13, 0.4, through, 38.0)
+	floor_mark(at, 3.4, Light.Mark.SHOCK, color, 0.42)
+	flash(p, color, 5.0, 0.2, 6.0)
 
 func cluster_flash(at: Vector2) -> void:
-	# The shell bursts: a fireball with a white heart, a ring opening on the floor, chunks,
-	# smoke and a scorch; the shards fly out on their own trails.
+	# The shell bursts: a fireball with a white heart, a wave opening on the floor, chunks,
+	# smoke and glowing cracks; the shards fly out on their own trails.
 	var color = deep(Rules.power_color("cluster"))
 	var p = Vector3(at.x, 0.5, at.y)
 	if fx != null:
-		fx.blast(p, color, 1.1)
-		fx.star(p, Color("fff4d6"), 1.4, 0.16)
-		fx.debris(p, [DARK, color, color.darkened(0.3)], 10, 5.5, 0.1, 1.0)
-		fx.smoke(p, Color("5d544c"), 6, 0.5, 1.3, 0.35, 0.6)
-	flash(p, color, 4.5, 0.25, 7.0)
-	scorch(at, 1.6, color, 0.9)
-	shake(0.2)
+		fx.blast(p, color, 1.35)
+		fx.debris(p, [DARK, color, color.darkened(0.3)], 10, 6.5, 0.1, 1.0)
+	floor_mark(at, 4.4, Light.Mark.SHOCK, color, 0.5)
+	flash(p, color, 6.0, 0.3, 8.0)
+	scorch(at, 2.4, color, 0.9)
+	shake(0.24)
 
 func drain_beam(from: Vector2, to: Vector2, interrupted: bool) -> void:
 	# Violet power ripped out of the rival along a sagging arc of light and poured into the
-	# thief: a vortex closing on the rival, a flare opening on you, motes running the arc.
+	# thief: a whirl closing under the rival, a seal opening under you, two strands of energy
+	# winding round each other between the two and motes running along them.
 	var color = deep(Rules.power_color("drain"))
+	var pale = Color("f3e6ff")
 	var a = Vector3(from.x, 1.0, from.y)
 	var b = Vector3(to.x, 1.0, to.y)
 	var lift = Vector3(0, 2.6, 0)
@@ -3120,58 +3131,57 @@ func drain_beam(from: Vector2, to: Vector2, interrupted: bool) -> void:
 	for k in range(13):
 		var t = k / 12.0
 		arc.append(a.lerp(b, t) + lift * 4.0 * t * (1.0 - t))
-	if effects.size() + 3 < effect_limit:
-		var tether = Node3D.new()
-		add_child(tether)
-		for k in range(12):
-			link(tether, arc[k], arc[k + 1], 0.3, Color(color, 0.5))
-			link(tether, arc[k], arc[k + 1], 0.09, Color("f3e6ff", 1.0))
-		# A second strand winding round the arc, so it reads as power being wrung out.
-		var last: Vector3 = arc[0]
-		for k in range(1, 37):
-			var t = k / 36.0
-			var centre: Vector3 = a.lerp(b, t) + lift * 4.0 * t * (1.0 - t)
-			var twist = t * TAU * 4.0
-			var point = centre + Vector3(cos(twist), sin(twist), 0) * 0.35 * sin(t * PI)
-			link(tether, last, point, 0.06, Color(color.lightened(0.35), 0.95))
-			last = point
-		effects.append({"node": tether, "v": Vector3.ZERO, "ttl": 0.8, "life": 0.8, "gravity": false, "base": Vector3.ONE, "keep": true})
-		var suck = torus(self, a + Vector3(0, -0.5, 0), 1.3, 0.12, Color(color, 0.95), true)
-		effects.append({"node": suck, "v": Vector3.ZERO, "ttl": 0.6, "life": 0.6, "gravity": false, "base": Vector3.ONE * 1.3})
-		var gain = torus(self, b + Vector3(0, -0.5, 0), 0.4, 0.08, Color(color, 0.95), true)
-		effects.append({"node": gain, "v": Vector3.ZERO, "ttl": 0.6, "life": 0.6, "gravity": false, "base": Vector3.ONE * 3.2, "grow": true, "tint": color})
+	lasers.stroke(arc, 0.15, color, 0.95)
+	for strand in range(2):
+		var twist: Array = []
+		for k in range(29):
+			var t = k / 28.0
+			var turn = t * TAU * 3.5 + strand * PI
+			twist.append(a.lerp(b, t) + lift * 4.0 * t * (1.0 - t) + Vector3(cos(turn), sin(turn), 0) * 0.42 * sin(t * PI))
+		lasers.stroke(twist, 0.045, color.lightened(0.3), 0.85)
+	lasers.stroke([arc[0], arc[4], arc[8], arc[12]], 0.04, pale, 0.7, 0.30)
+	floor_mark(from, 4.2, Light.Mark.VORTEX, color, 1.0)
+	floor_mark(to, 3.2, Light.Mark.SEAL, color, 0.8)
+	if effects.size() + 2 < effect_limit:
+		var out = Light.ball(self, a, 1.5, Color(color, 0.95))
+		effects.append({"node": out, "v": Vector3.ZERO, "ttl": 0.7, "life": 0.7, "gravity": false, "base": out.scale})
+		var gain = Light.ball(self, b, 0.4, Color(color, 0.95))
+		effects.append({"node": gain, "v": Vector3.ZERO, "ttl": 0.9, "life": 0.9, "gravity": false, "base": Vector3.ONE * 3.6, "grow": true, "tint": color})
 	if fx != null:
 		for k in range(12):
 			var along = (arc[k + 1] - arc[k]) * 10.0
-			fx.emit("glow", arc[k], along, Color(color.lightened(0.2), 0.95), 0.35, 0.05, 0.5)
-			fx.emit("spark", arc[k], along * 0.8 + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)), Color("f3e6ff"), 0.14, 0.03, 0.4, 0.0, 1.5, 0.1)
-		fx.embers(a, color, 16, 2.5, 0.16, 0.7, Vector3.UP, 120.0, 1.0)
-		fx.star(b, Color("f3e6ff"), 1.2, 0.3)
-	flash(b, color, 4.0, 0.4, 8.0)
+			fx.emit("glow", arc[k], along, Color(color.lightened(0.2), 0.95), 0.55, 0.08, 0.55)
+			fx.emit("spark", arc[k], along * 0.8 + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)), pale, 0.12, 0.03, 0.45, 0.0, 1.5, 0.1)
+		fx.embers(a, color, 18, 2.8, 0.2, 0.8, Vector3.UP, 120.0, 1.0)
+		fx.star(b, pale, 2.4, 0.4)
+	flash(b, color, 5.0, 0.45, 8.0)
 	if interrupted:
 		# The rival's ultimate breaks in its hands: a white shatter, shards of its own light
 		# and a heavier shake - the moment to be proud of.
 		if fx != null:
-			fx.star(a, Color("ffffff"), 2.4, 0.3)
-			fx.sparks(a, Color("ffffff"), 30, 9.0, 0.14, 0.5, Vector3.UP, 180.0)
-			fx.debris(a, [color, Color("f3e6ff"), Color("ffffff")], 14, 6.0, 0.08, 0.9)
-			fx.pulse(Vector3(from.x, 0.08, from.y), color, 3.5, 0.6)
+			fx.star(a, Color("ffffff"), 4.2, 0.36)
+			fx.fire(a, color, 7, 1.5, 0.5, 0.4, 2.4)
+			fx.sparks(a, Color("ffffff"), 34, 11.0, 0.14, 0.55, Vector3.UP, 180.0)
+			fx.debris(a, [color, pale, Color("ffffff")], 14, 6.0, 0.08, 0.9)
+		floor_mark(from, 8.0, Light.Mark.SHOCK, color, 0.6)
 		flash(a, Color("ffffff"), 8.0, 0.35, 10.0)
 		shake(0.45)
 
 func emp_flash(at: Vector2) -> void:
-	# An electromagnetic storm over the rival: three shock shells opening one after the
-	# other, arcs of lightning jumping between the rival and its wall, every shield fizzling.
+	# An electromagnetic storm over the rival: a web of lightning crawling out across the floor,
+	# a wave under it, arcs jumping to the wall behind, and a cage of light that clamps down.
 	var color = deep(Rules.power_color("emp"))
-	var centre = Vector3(at.x, 0.6, at.y)
+	var pale = Color("e6f0ff")
+	var centre = Vector3(at.x, 0.7, at.y)
+	floor_mark(at, 10.5, Light.Mark.WEB, color, 1.0, 12.0)
+	floor_mark(at, 11.5, Light.Mark.SHOCK, color, 0.55)
+	schedule(0.16, func(): floor_mark(at, 8.0, Light.Mark.SHOCK, pale, 0.45))
 	for k in range(3):
 		schedule(k * 0.1, func():
 			if effects.size() < effect_limit:
-				var shell = sphere(self, centre, Vector3.ONE * 1.0, Color(color, 0.8), true)
-				effects.append({"node": shell, "v": Vector3.ZERO, "ttl": 0.55, "life": 0.55, "gravity": false, "base": Vector3(9.0, 3.0, 9.0), "grow": true, "tint": color})
-				var ring = torus(self, Vector3(at.x, 0.1, at.y), 1.0, 0.07, Color(color, 0.95), true)
-				effects.append({"node": ring, "v": Vector3.ZERO, "ttl": 0.5, "life": 0.5, "gravity": false, "base": Vector3.ONE * 5.5, "grow": true, "tint": color}))
-	# Arcs from the rival to the bricks behind it, and between the bricks.
+				var ring = Light.ring(self, Vector3(at.x, 0.2 + k * 0.4, at.y), 1.0, 0.035, Color(color, 0.95))
+				effects.append({"node": ring, "v": Vector3.ZERO, "ttl": 0.5, "life": 0.5, "gravity": false, "base": Vector3.ONE * (5.2 - k), "grow": true, "tint": color}))
+	# Arcs from the rival to the bricks behind it.
 	var targets: Array = []
 	for i in range(brick_nodes.size()):
 		var node: Node3D = brick_nodes[i]
@@ -3179,9 +3189,10 @@ func emp_flash(at: Vector2) -> void:
 			targets.append(node.position + Vector3(0, 0.4, 0))
 	for k in range(mini(targets.size(), 7)):
 		var to: Vector3 = targets[k]
-		schedule(randf_range(0.0, 0.35), func(): lightning(centre, to, color, 0.32, 0.45, 0.11))
+		schedule(randf_range(0.0, 0.35), func(): lightning(centre, to, color, 0.4, 0.38, 0.075))
 		if fx != null:
-			fx.sparks(to, color.lightened(0.3), 6, 4.0, 0.1, 0.35, Vector3.UP, 120.0)
+			fx.star(to, pale, 1.0, 0.3)
+			fx.sparks(to, color.lightened(0.2), 7, 5.0, 0.1, 0.4, Vector3.UP, 120.0)
 			fx.smoke(to, Color("8a93a8"), 2, 0.25, 0.8, 0.1, 0.4)
 	# A cage of electric lattice clamps down over the rival for a moment.
 	if effects.size() < effect_limit:
@@ -3194,30 +3205,29 @@ func emp_flash(at: Vector2) -> void:
 		cage.position = Vector3(at.x, 0.2, at.y)
 		cage.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(cage)
-		effects.append({"node": cage, "v": Vector3.ZERO, "ttl": 0.7, "life": 0.7, "gravity": false, "base": Vector3(3.6, 2.6, 3.6), "grow": true, "tint": color, "shield": 1.3})
-	# Forks of lightning crawling out across the floor in every direction from the rival.
-	for k in range(8):
-		var angle = k * TAU / 8.0 + randf_range(-0.2, 0.2)
-		var tip = Vector3(at.x, 0.12, at.y) + Vector3(cos(angle), 0, sin(angle)) * randf_range(2.2, 3.4)
-		schedule(k * 0.03, func(): lightning(Vector3(at.x, 0.3, at.y), tip, color, 0.3, 0.3, 0.09))
+		effects.append({"node": cage, "v": Vector3.ZERO, "ttl": 0.8, "life": 0.8, "gravity": false, "base": Vector3(4.2, 3.0, 4.2), "grow": true, "tint": color, "shield": 1.3})
+	for k in range(6):
+		var angle = k * TAU / 6.0 + randf_range(-0.3, 0.3)
+		var tip = Vector3(at.x, 0.12, at.y) + Vector3(cos(angle), 0, sin(angle)) * randf_range(2.6, 4.2)
+		schedule(k * 0.04, func(): lightning(centre, tip, color, 0.36, 0.34, 0.07))
 	if fx != null:
-		fx.sparks(centre, Color("e6f0ff"), 40, 9.0, 0.16, 0.5, Vector3.UP, 180.0)
-		fx.sparks(centre, color, 30, 6.0, 0.14, 0.6, Vector3.UP, 180.0)
-		fx.star(centre, Color("ffffff"), 2.6, 0.25)
-		fx.pulse(Vector3(at.x, 0.08, at.y), color, 4.5, 0.5)
-	flash(centre, color, 7.0, 0.45, 12.0)
+		fx.star(centre, Color("ffffff"), 4.6, 0.34)
+		fx.fire(centre, color, 6, 1.5, 0.45, 0.4, 2.0)
+		fx.sparks(centre, pale, 40, 12.0, 0.14, 0.55, Vector3.UP, 180.0)
+	flash(centre, color, 8.0, 0.5, 12.0)
 	shake(0.4)
 
 func mortar_shell(from: Vector2, target: Vector2, flight: float) -> void:
-	# The launch: a blast of smoke and flame straight up; the shell climbs trailing smoke and
-	# embers and comes down on a target reticle that tightens as it falls.
+	# The launch: a blast of smoke and flame straight up; the shell climbs trailing fire and
+	# comes down on a seal that turns on the floor while a ring closes on it.
 	var color = deep(Rules.power_color("mortar"))
 	var start = Vector3(from.x, 1.0, from.y)
 	var end = Vector3(target.x, 0.3, target.y)
 	if fx != null:
-		fx.muzzle(start, Vector3.UP, color, 0.2, 12, 1.0)
+		fx.muzzle(start, Vector3.UP, color, 0.2, 14, 1.4)
+		fx.fire(start, color, 5, 0.8, 0.4, 0.2, 2.2)
 		fx.smoke(start, Color("cfc8bb"), 6, 0.45, 1.2, 0.2, 0.9)
-	flash(start, color, 3.0, 0.2, 6.0)
+	flash(start, color, 4.0, 0.25, 7.0)
 	shake(0.15)
 	if effects.size() + 3 >= effect_limit:
 		return
@@ -3228,38 +3238,27 @@ func mortar_shell(from: Vector2, target: Vector2, flight: float) -> void:
 	add_child(shell)
 	shell.position = start
 	sphere(shell, Vector3.ZERO, Vector3(0.46, 0.46, 0.62), Color("2d2a2e"))
-	sphere(shell, Vector3.ZERO, Vector3.ONE * 1.0, Color(color, 0.7), true)
-	sphere(shell, Vector3.ZERO, Vector3.ONE * 0.5, Color("fff0d0", 0.9), true)
+	Light.ball(shell, Vector3.ZERO, 0.95, Color(color, 0.9))
 	effects.append({"node": shell, "v": velocity, "ttl": flight, "life": flight, "gravity": true, "base": Vector3.ONE, "keep": true, "trail": color})
-	# The reticle: an outer ring turning, an inner one closing in, four ticks.
-	var reticle = Node3D.new()
-	add_child(reticle)
-	reticle.position = Vector3(target.x, 0.07, target.y)
-	torus(reticle, Vector3.ZERO, Rules.MORTAR_RADIUS, 0.09, Color(color, 0.95), true)
-	for k in range(4):
-		var d = Vector3(cos(k * PI * 0.5), 0, sin(k * PI * 0.5))
-		segment(reticle, d * Rules.MORTAR_RADIUS * 0.7, d * Rules.MORTAR_RADIUS * 1.25, 0.06, 0.03, Color(color, 0.95), true)
-	effects.append({"node": reticle, "v": Vector3.ZERO, "ttl": flight, "life": flight, "gravity": false, "base": Vector3.ONE, "keep": true, "spin_y": true})
-	var closing = torus(self, Vector3(target.x, 0.08, target.y), Rules.MORTAR_RADIUS * 2.0, 0.09, Color(color.lightened(0.25), 0.9), true)
+	floor_mark(target, Rules.MORTAR_RADIUS * 3.0, Light.Mark.SEAL, color, flight * 1.04)
+	var closing = Light.ring(self, Vector3(target.x, 0.09, target.y), Rules.MORTAR_RADIUS * 2.4, 0.055, Color(color.lightened(0.2), 0.95))
 	effects.append({"node": closing, "v": Vector3.ZERO, "ttl": flight, "life": flight, "gravity": false, "base": Vector3.ONE})
 
 func mortar_impact(at: Vector2, radius: float) -> void:
 	# A heavy landing: fireball, a column of smoke, a shockwave across the floor, flying
-	# chunks of wall and a scorch that stays.
+	# chunks of wall and cracks that glow for a while.
 	var color = deep(Rules.power_color("mortar"))
 	var p = Vector3(at.x, 0.4, at.y)
 	explosion(at, radius)
 	if fx != null:
-		fx.blast(p + Vector3(0, 0.3, 0), color, radius * 1.3)
-		fx.star(p, Color("fff4d6"), 2.2, 0.2)
-		fx.smoke(p, Color("4a4440"), 10, 0.7, 1.8, 0.4, 1.2)
-		fx.debris(p, [theme.get("block_alt", CREAM), DARK, color], 14, 7.0, 0.13, 1.3)
-		fx.embers(p, color, 18, 4.0, 0.15, 1.0, Vector3.UP, 70.0, -4.0)
-	if effects.size() < effect_limit:
-		var wave = torus(self, Vector3(at.x, 0.1, at.y), 1.0, 0.1, Color(color, 0.95), true)
-		effects.append({"node": wave, "v": Vector3.ZERO, "ttl": 0.5, "life": 0.5, "gravity": false, "base": Vector3.ONE * radius * 3.2, "grow": true, "tint": color})
-	flash(p + Vector3(0, 0.5, 0), color, 8.0, 0.35, 10.0)
-	scorch(at, radius * 2.2, Color("2b2320"), 2.5)
+		fx.fire(p + Vector3(0, 0.6, 0), color, 7, radius * 1.5, 0.75, radius * 0.5, 2.6)
+		fx.star(p, Color("fff4d6"), 4.2, 0.3)
+		fx.smoke(p + Vector3(0, 0.8, 0), Color("4a4440"), 8, 0.8, 1.8, 0.5, 1.6)
+		fx.debris(p, [theme.get("block_alt", CREAM), DARK, color], 14, 8.0, 0.14, 1.3)
+		fx.embers(p, color, 18, 5.0, 0.18, 1.1, Vector3.UP, 70.0, -4.0)
+	floor_mark(at, radius * 5.6, Light.Mark.SHOCK, color, 0.6)
+	flash(p + Vector3(0, 0.5, 0), color, 9.0, 0.4, 11.0)
+	scorch(at, radius * 2.6, color, 1.8)
 	shake(0.4)
 
 func absorb_flash(at: Vector2, team: int) -> void:
@@ -3268,30 +3267,32 @@ func absorb_flash(at: Vector2, team: int) -> void:
 	var color = deep(Rules.power_color("sponge"))
 	var p = Vector3(at.x, 0.45, at.y)
 	if effects.size() < effect_limit:
-		var gulp = torus(self, p, 0.55, 0.11, Color(color, 0.95), true)
-		effects.append({"node": gulp, "v": Vector3.ZERO, "ttl": 0.3, "life": 0.3, "gravity": false, "base": Vector3.ONE * 1.4})
+		var gulp = Light.ring(self, p, 0.62, 0.06, Color(color, 0.95))
+		effects.append({"node": gulp, "v": Vector3.ZERO, "ttl": 0.34, "life": 0.34, "gravity": false, "base": Vector3.ONE * 1.8})
 	if fx != null:
 		var home = units[team].position + Vector3(0, 1.0, 0) if is_instance_valid(units[team]) else p
-		for k in range(6):
+		for k in range(8):
 			var jitter = Vector3(randf_range(-0.3, 0.3), randf_range(0, 0.4), randf_range(-0.3, 0.3))
-			fx.emit("glow", p + jitter, (home - p) * randf_range(1.2, 1.7), Color(color, 0.95), 0.26, 0.06, 0.6, 0.0, 0.5)
-		fx.star(p, Color("fff6d0"), 0.8, 0.15)
+			fx.emit("glow", p + jitter, (home - p) * randf_range(1.2, 1.7), Color(color, 0.95), 0.42, 0.08, 0.6, 0.0, 0.5)
+		fx.star(p, Color("fff6d0"), 1.7, 0.2)
 	gain_mark(at, 1, color)
 
 func immune_flash(at: Vector2, cleansed: bool) -> void:
-	# A column of white-gold light over the pilot; if frost was on it, the ice shatters off.
+	# A column of white-gold light over the pilot out of a seal on the floor; if frost was on it, the ice shatters off.
 	var color = IMMUNE_GLOW
 	var p = Vector3(at.x, 0.9, at.y)
+	floor_mark(at, 3.6, Light.Mark.SEAL, color, 0.9)
 	if effects.size() < effect_limit:
-		var column = cylinder(self, Vector3(at.x, 2.0, at.y), 0.6, 4.0, Color(color, 0.8), true, 20)
-		effects.append({"node": column, "v": Vector3.ZERO, "ttl": 0.5, "life": 0.5, "gravity": false, "base": Vector3.ONE, "keep": true})
+		var column = Light.rod(self, Vector3(at.x, 2.4, at.y), 0.42, 4.8, Color(color, 0.95))
+		column.material_override.set_shader_parameter("taper", 1.0)
+		column.material_override.set_shader_parameter("coil", 0.5)
+		effects.append({"node": column, "v": Vector3.ZERO, "ttl": 0.6, "life": 0.6, "gravity": false, "base": Vector3.ONE, "keep": true})
 	if fx != null:
-		fx.star(p, Color("ffffff"), 2.0, 0.3)
-		fx.embers(Vector3(at.x, 0.1, at.y), Color("fff6d8"), 20, 3.0, 0.14, 0.9, Vector3.UP, 30.0, 1.0)
-		fx.ring(Vector3(at.x, 0.06, at.y), color, 1.6, 0.5)
+		fx.star(p, Color("ffffff"), 3.4, 0.4)
+		fx.embers(Vector3(at.x, 0.1, at.y), Color("fff0b8"), 24, 3.6, 0.2, 1.0, Vector3.UP, 30.0, 1.0)
 		if cleansed:
 			fx.debris(p, [deep(Rules.power_color("freeze")), Color("f2fdff"), Color("dff4ff")], 16, 5.0, 0.1, 1.0)
-	flash(p, color, 5.0, 0.4, 8.0)
+	flash(p, color, 6.0, 0.45, 8.0)
 
 func immune_block(team: int, at: Vector2) -> void:
 	# Something tried to put an immune pilot down: the bubble flares where it was struck.
@@ -3313,13 +3314,16 @@ func dome_ripple(team: int, at: Vector2) -> void:
 		fx.sparks(Vector3(at.x, 1.6, at.y), deep(Rules.power_color("dome")), 10, 4.0, 0.1, 0.35, Vector3.UP, 160.0)
 
 func ricochet_spark(at: Vector2, heading: Vector2) -> void:
-	# The ricochet round kisses a surface: a teal star, a ring and a spray thrown off it.
+	# The ricochet round kisses a surface: a teal star, a wave on the floor and a spray of lightning thrown off it.
 	var color = deep(Rules.power_color("ricochet"))
 	var p = Vector3(at.x, 0.55, at.y)
 	if fx != null:
-		fx.star(p, Color("e8fff8"), 0.9, 0.14)
-		fx.sparks(p, color, 10, 6.0, 0.1, 0.25, Vector3(heading.x, 0.2, heading.y), 60.0)
-		fx.ring(Vector3(at.x, 0.06, at.y), color, 0.55, 0.25)
+		fx.star(p, Color("d8fff2"), 2.0, 0.2)
+		fx.sparks(p, color, 12, 8.0, 0.1, 0.3, Vector3(heading.x, 0.2, heading.y), 60.0)
+	floor_mark(at, 1.9, Light.Mark.SHOCK, color, 0.3)
+	for k in range(2):
+		var way = heading.rotated(randf_range(-1.2, 1.2))
+		lasers.stroke([p, p + Vector3(way.x, randf_range(-0.1, 0.4), way.y) * randf_range(0.7, 1.3)], 0.035, color, 0.22, 0.16)
 
 func cast_pilot(at: Vector2, pilot: int = -1) -> int:
 	if pilot >= 0 and pilot < units.size(): return pilot
@@ -3349,19 +3353,20 @@ func cast_origin(at: Vector2, pilot: int = -1) -> Vector3:
 	return Vector3(at.x, unit.position.y, at.y) + center - unit.position
 
 func power_flash(pos: Vector2, id: String, pilot: int = -1) -> void:
-	# A power going off: a floor ring in its colour; defensive powers lift a column of
-	# embers, attacks throw sparks outwards.
+	# A power going off: a seal of light turning on the floor under the pilot, in its colour; defensive
+	# powers lift a column of embers, attacks throw sparks outwards.
 	var color = Rules.power_color(id)
 	var origin = cast_origin(pos, pilot)
+	floor_mark(pos, 2.9, Light.Mark.SEAL, deep(color), 0.62)
 	if fx != null:
 		var defense = id in ["weld", "rebuild", "mirror", "walls", "bloom", "plating", "dome", "slow", "sponge", "immune"]
-		fx.ring(Vector3(pos.x, 0.06, pos.y), color, 0.8, 0.45)
-		fx.glow(origin, color, 0.9, 0.3)
+		fx.ring(Vector3(pos.x, 0.07, pos.y), color, 1.1, 0.45)
+		fx.glow(origin, color, 1.6, 0.35)
+		fx.star(origin, color.lightened(0.4), 1.5, 0.22)
 		if defense:
-			fx.embers(origin, color, 10, 1.2, 0.18, 0.7, Vector3.UP, 25.0, 1.5)
+			fx.embers(origin, color, 14, 1.8, 0.24, 0.8, Vector3.UP, 25.0, 1.5)
 		else:
-			fx.sparks(origin, color, 10, 6.0, 0.14, 0.35, Vector3.UP, 100.0)
-		fx.hit(origin, color, 0.8)
+			fx.sparks(origin, color, 14, 8.0, 0.12, 0.4, Vector3.UP, 100.0)
 
 func laser_beam(from: Vector2, heading: Vector2, team: int) -> void:
 	# Each bite sparks at the muzzle; the beam itself is drawn every frame below.
@@ -3411,7 +3416,7 @@ func sun_ray(from: Vector2, heading: Vector2, half_width: float) -> void:
 		var along = from + heading * (2.4 + step * 2.4)
 		if not Rules.point_inside(walls, along):
 			break
-		scorch(along, half_width * 2.6, color, 0.9)
+		scorch(along, half_width * 1.5, Color("ff8a1e"), 0.9)
 		if step % 2 == 0:
 			emitter(Vector3(along.x, 0.3, along.y), color, 10, 0.55, 4.5, 60.0, 0.3, -6.0, Vector3.UP)
 
@@ -3474,17 +3479,23 @@ func tint_vortex(vortex: Node3D, robot: Node) -> void:
 		return
 	vortex.set_meta("tone", tone)
 	var void_color := Color(tone) if tone != "" else Color.WHITE
-	var tones := {"Rim": void_color.lerp(Color.WHITE, 0.78), "Halo": Color(void_color.darkened(0.08), 0.45)}
+	var tones := {"Rim": void_color.lerp(Color.WHITE, 0.62), "Halo": Color(void_color, 0.85)}
 	for i in range(4):
 		tones["Lance%d" % i] = void_color.lerp(Color.WHITE, 0.32)
-		tones["Disc/Ring%d" % i] = Color(void_color, 0.95 - i * 0.2)
+		tones["Disc/Ring%d" % i] = Color(void_color, 0.95 - i * 0.12)
 	for path in tones:
-		var node: MeshInstance3D = vortex.get_node_or_null(path)
+		var node: Node = vortex.get_node_or_null(path)
 		if node == null:
 			continue
-		if not node.has_meta("own"):
-			node.set_meta("own", node.material_override)
-		node.material_override = material(tones[path], true) if tone != "" else node.get_meta("own")
+		for piece in [node] + node.get_children():
+			if not (piece is MeshInstance3D) or not Light.is_light(piece.material_override):
+				continue
+			var mat: ShaderMaterial = piece.material_override
+			if not piece.has_meta("own"):
+				piece.set_meta("own", Color(mat.get_shader_parameter("tint"), mat.get_shader_parameter("strength")))
+			var color: Color = tones[path] if tone != "" else piece.get_meta("own")
+			mat.set_shader_parameter("tint", Color(color, 1.0))
+			mat.set_shader_parameter("strength", color.a)
 
 func beat_drum(rules, team: int) -> void:
 	var pilot := int(rules.caster[team])
@@ -3492,8 +3503,8 @@ func beat_drum(rules, team: int) -> void:
 		Floater.beat(units[pilot])
 
 func meteor_fall(at: Vector2, radius: float, warm: bool) -> void:
-	# A rock with a burning tail comes down at an angle, cracks the floor and throws dust.
-	var color = Color("ffc861") if warm else Rules.power_color("meteors")
+	# A rock wrapped in fire comes down at an angle, cracks the floor and throws dust.
+	var color = Color("ffb23c") if warm else Color("a673ff")
 	var hot = Color("fff0cf") if warm else Color("e8d9ff")
 	if effects.size() + 5 >= effect_limit:
 		return
@@ -3507,33 +3518,29 @@ func meteor_fall(at: Vector2, radius: float, warm: bool) -> void:
 	# The rock is the Blender kit's (fx_meteor): dark stone with glowing veins.
 	var stone = Node3D.new()
 	rock.add_child(stone)
-	stone.scale = Vector3.ONE * radius * 1.6
+	stone.scale = Vector3.ONE * radius * 1.9
 	Robots.prop(self, stone, "fx_meteor:" + str(warm), ["fx_meteor"], {"shell": Color("3b3438") if warm else Color("342f45"), "glow": color, "dark": Color("1e1a22"), "wear": 0.6})
-	sphere(rock, Vector3.ZERO, Vector3.ONE * radius * 2.1, Color(color, 0.35), true)
-	# The target lights up on the floor while the rock is on its way: you see where it lands.
-	var target = torus(self, Vector3(at.x, 0.08, at.y), radius * 1.6, 0.05, Color(color, 0.9), true)
-	effects.append({"node": target, "v": Vector3.ZERO, "ttl": fall, "life": fall, "gravity": false, "base": Vector3.ONE, "keep": true})
+	Light.ball(rock, Vector3.ZERO, radius * 3.0, Color(color, 0.95))
+	# The floor lights up while the rock is on its way: you see where it lands.
+	landing(at, radius * 5.4, color, fall * 1.1)
 	var velocity = (Vector3(at.x, 0.2, at.y) - start) / fall
-	effects.append({"node": rock, "v": velocity, "ttl": fall, "life": fall, "gravity": false, "base": Vector3.ONE, "keep": true, "spin": true})
-	# The tail: embers left behind along the way down.
-	var tail = emitter(start, color, 20, fall + 0.2, 1.8, 18.0, radius * 0.75, -1.2, -velocity.normalized())
-	if tail != null:
-		tail.emitting = false
-		tail.emitting = true
-	# Landing: crater ring, dust, a flash and a mark that stays a moment.
+	effects.append({"node": rock, "v": velocity, "ttl": fall, "life": fall, "gravity": false, "base": Vector3.ONE, "keep": true, "spin": true, "trail": color, "blaze": radius})
+	# The streak it burns across the sky.
+	lasers.stroke([start, Vector3(at.x, 0.3, at.y)], radius * 0.34, color, fall + 0.22)
 	# The dust, the light and the crater belong to the landing, not to the launch.
 	schedule(fall, func(): meteor_impact(at, radius, color, hot))
 
 func meteor_impact(at: Vector2, radius: float, color: Color, hot: Color) -> void:
-	scorch(at, radius * 4.2, color, 1.4)
-	emitter(Vector3(at.x, 0.2, at.y), hot, 22, 0.5, 6.5, 74.0, 0.26, -9.0, Vector3.UP)
-	emitter(Vector3(at.x, 0.1, at.y), color, 14, 0.75, 3.2, 88.0, 0.32, -2.0, Vector3.UP)
-	dust(Vector3(at.x, 0.15, at.y), Color("cbbfae"), 10, 1.1, 1.4, 0.75)
-	flash(Vector3(at.x, 0.9, at.y), color, 6.0, 0.3, 8.0)
+	var p = Vector3(at.x, 0.45, at.y)
+	scorch(at, radius * 4.4, color, 1.5)
+	floor_mark(at, radius * 9.0, Light.Mark.SHOCK, color, 0.5)
+	if fx != null:
+		fx.blast(p, color, radius * 2.7)
+		fx.debris(p, [Color("3b3438"), Color("5a5060"), color], 8, 7.0, 0.14, 1.1)
+	emitter(Vector3(at.x, 0.2, at.y), hot, 18, 0.55, 8.0, 74.0, 0.14, -9.0, Vector3.UP)
+	dust(Vector3(at.x, 0.4, at.y), Color("cbbfae"), 7, 1.1, 1.6, 0.75)
+	flash(Vector3(at.x, 0.9, at.y), color, 7.5, 0.35, 8.0)
 	shake(0.32)
-	var crater = torus(self, Vector3(at.x, 0.12, at.y), radius * 0.9, 0.07, Color(hot, 0.95), true)
-	crater.scale = Vector3.ONE * 0.25
-	effects.append({"node": crater, "v": Vector3.ZERO, "ttl": 0.45, "life": 0.45, "gravity": false, "base": Vector3.ONE * 2.1, "grow": true, "tint": color})
 
 # Rockets in flight (Salvo's missiles, Magnus's bazooka round): a kit model flown along a
 # curve, trailing fire and smoke. {node, from, apex, to, t, life, fire, big}
@@ -3542,6 +3549,14 @@ var flights: Array = []
 func fly(node: Node3D, from: Vector3, apex: Vector3, to: Vector3, life: float, fire: Color, big: bool) -> void:
 	node.position = from
 	flights.append({"node": node, "from": from, "apex": apex, "to": to, "t": 0.0, "life": maxf(life, 0.05), "fire": fire, "big": big})
+
+func fire_tail(from: Vector3, to: Vector3, color: Color, size: float, life: float) -> void:
+	# The fire behind something that flies: tongues close enough to melt into one another, however fast it goes.
+	var gap := from.distance_to(to)
+	var count := clampi(int(ceil(gap / maxf(size * 0.34, 0.12))), 1, 5 if quality_level > 1 else 2)
+	for k in count:
+		var at := from.lerp(to, (k + randf()) / count) + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * size * 0.12
+		fx.emit("fire", at, Vector3(randf_range(-0.5, 0.5), randf_range(0.1, 0.7), randf_range(-0.5, 0.5)), Color(color, randf_range(0.65, 1.0)), size * randf_range(0.7, 1.05), size * 0.45, life * randf_range(0.6, 1.1), 0.0, 2.0, 0.0, 0.3, randf_range(-3.0, 3.0))
 
 func flight_point(f: Dictionary, k: float) -> Vector3:
 	var a: Vector3 = f.from.lerp(f.apex, k)
@@ -3566,8 +3581,10 @@ func step_flights(dt: float) -> void:
 			# Fire out of the nozzle and a trail of smoke that hangs behind.
 			var back = -(ahead - here).normalized()
 			var nozzle = here + back * (0.62 if f.big else 0.42)
-			fx.emit("glow", nozzle, back * 2.5, Color(f.fire, 0.95), 0.55 if f.big else 0.38, 0.1, 0.18)
-			fx.emit("glow", nozzle, back * 1.2, Color("fff1c8", 0.9), 0.28 if f.big else 0.2, 0.05, 0.1)
+			fire_tail(f.get("behind", nozzle), nozzle, f.fire, 0.95 if f.big else 0.62, 0.32)
+			f["behind"] = nozzle
+			fx.emit("glow", nozzle, back * 1.2, Color("ffe9b0", 0.95), 0.7 if f.big else 0.45, 0.1, 0.12)
+			fx.emit("spark", nozzle, back * 3.0 + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)), f.fire.lightened(0.2), 0.1, 0.02, 0.35, -2.0, 1.0, 0.1)
 			if Engine.get_process_frames() % 2 == 0:
 				fx.smoke(nozzle, Color("5d5752"), 1, 0.55 if f.big else 0.4, 1.3, 0.05, 0.5)
 		if k >= 1.0:
@@ -3590,13 +3607,16 @@ func missile_launch(team: int, at: Vector2, seconds: float) -> void:
 	var missile = Node3D.new()
 	add_child(missile)
 	Robots.prop(self, missile, "fx_missile", ["fx_missile"], rocket_paint(team))
-	missile.scale = Vector3.ONE * 1.3
+	missile.scale = Vector3.ONE * 1.5
 	fly(missile, from, apex, to, seconds, Color("ff8a2a"), false)
-	emitter(from, Color("ffcf7a"), 10, 0.3, 4.0, 40.0, 0.2, -2.0, Vector3.UP)
-	dust(from, Color("8a8580"), 4, 0.9, 1.0, 0.5)
-	# Where it will land glows on the floor while it is on its way.
-	var target = torus(self, Vector3(at.x, 0.08, at.y), 0.9, 0.05, Color("ff8a2a", 0.9), true)
-	effects.append({"node": target, "v": Vector3.ZERO, "ttl": seconds, "life": seconds, "gravity": false, "base": Vector3.ONE, "keep": true})
+	if fx != null:
+		fx.star(from, Color("fff0c8"), 2.6, 0.26)
+		fx.fire(from, Color("ff8a2a"), 5, 0.9, 0.42, 0.2, 2.0)
+	emitter(from, Color("ffcf7a"), 10, 0.35, 5.0, 40.0, 0.16, -2.0, Vector3.UP)
+	dust(from, Color("8a8580"), 5, 0.9, 1.0, 0.6)
+	flash(from, Color("ff9a3c"), 4.0, 0.2, 6.0)
+	# Where it will land turns on the floor while it is on its way.
+	landing(at, 2.9, Color("ff8a2a"), seconds)
 
 ## A BAZUCA do MAGNUS novo (e do IMPERADOR): o braço dele já é a bazuca. Os dois escapes por baixo do cotovelo
 ## acendem-se enquanto carrega; no tiro sai o foguete que se via na boca e o fogo sai por trás.
@@ -3681,92 +3701,78 @@ func bazooka_fire(team: int, at: Vector2, seconds: float, windup: float) -> void
 			fold.tween_callback(tube.queue_free))
 
 func rocket_impact(at: Vector2, radius: float, big: bool) -> void:
-	# Salvo's missile: a tight fireball. Magnus's rocket: a wide blast with a shock ring.
+	# Salvo's missile: a tight fireball. Magnus's rocket: a wide blast with a mushroom of fire over it.
 	var fire = Color("ff8a2a") if not big else Color("ffb347")
 	var hot = Color("fff0cf")
-	scorch(at, radius * 3.2, Color("2a1e18"), 1.8)
-	emitter(Vector3(at.x, 0.3, at.y), hot, 26 if big else 16, 0.45, 7.5 if big else 5.5, 80.0, 0.3, -8.0, Vector3.UP)
-	emitter(Vector3(at.x, 0.2, at.y), fire, 30 if big else 16, 0.7, 4.5 if big else 3.0, 90.0, 0.36, -2.0, Vector3.UP)
-	dust(Vector3(at.x, 0.2, at.y), Color("6a625c"), 14 if big else 7, 1.4, 1.6, 0.9 if big else 0.6)
-	flash(Vector3(at.x, 1.0, at.y), fire, 9.0 if big else 6.0, 0.4, 16.0 if big else 9.0)
-	if effects.size() + 3 < effect_limit:
-		var ball = sphere(self, Vector3(at.x, 0.3, at.y), Vector3.ONE * 0.3, fire, true)
-		effects.append({"node": ball, "v": Vector3.ZERO, "ttl": 0.35, "life": 0.35, "gravity": false, "base": Vector3.ONE, "expand": radius * 1.1, "height": radius * 0.9, "energy": []})
-		var ring = torus(self, Vector3(at.x, 0.15, at.y), 1.0, 0.08, Color(hot, 0.95), true)
-		ring.scale = Vector3.ONE * 0.2
-		effects.append({"node": ring, "v": Vector3.ZERO, "ttl": 0.45, "life": 0.45, "gravity": false, "base": Vector3.ONE * radius * 1.2, "grow": true, "tint": fire})
+	var p = Vector3(at.x, 0.5, at.y)
+	scorch(at, radius * (2.2 if big else 3.0), Color("ff6a1e"), 1.8)
+	floor_mark(at, radius * (4.4 if big else 5.4), Light.Mark.SHOCK, fire, 0.7 if big else 0.5)
+	if fx != null:
+		fx.blast(p, fire, radius * (0.95 if big else 1.7))
+		if big:
+			fx.star(p + Vector3(0, 0.4, 0), hot, radius * 4.0, 0.42)
+			for step in range(4):
+				schedule(0.07 * step, func(): fx.fire(p + Vector3(0, 0.6 + step * 0.75, 0), fire, 4, radius * (0.95 - step * 0.10), 0.85, radius * 0.30, 2.0))
+			schedule(0.12, func(): floor_mark(at, radius * 6.6, Light.Mark.SHOCK, hot, 0.7))
+			fx.debris(p, [theme.get("block_alt", CREAM), DARK, fire], 18, 9.0, 0.17, 1.4)
+	emitter(Vector3(at.x, 0.3, at.y), hot, 26 if big else 14, 0.55, 9.5 if big else 6.5, 80.0, 0.15, -8.0, Vector3.UP)
+	dust(Vector3(at.x, 0.6, at.y), Color("6a625c"), 12 if big else 5, 1.6, 1.8, 1.0 if big else 0.6)
+	flash(Vector3(at.x, 1.0, at.y), fire, 10.0 if big else 6.5, 0.45, 16.0 if big else 9.0)
 	shake(0.85 if big else 0.35)
 	if big:
 		light_field(fire, 0.9, 0.5)
 
 func thunder_bolt(at: Vector2, radius: float) -> void:
-	# A straight column of light dropped on the spot, not a drawn zigzag. It is built from
-	# a stack of segments of different thicknesses, so the line has a shape of its own
-	# without ever leaving the vertical, and it strobes: on, off, on, gone. A bolt that
-	# hangs around reads as scenery; one that is over before you can follow it reads as
-	# lightning.
-	var color = Rules.power_color("thunder")
+	# Lightning out of the sky: the spot crackles for an instant, then the bolt comes down on it three times,
+	# each stroke by another path, thinner and shorter than the one before.
+	var color = Color("4fd2ff")
 	var hot = Color("f2fbff")
-	if effects.size() + 8 >= effect_limit + NUMBER_ALLOWANCE:
+	if effects.size() + 4 >= effect_limit + NUMBER_ALLOWANCE:
 		return
-	var mark = torus(self, Vector3(at.x, 0.06, at.y), radius * 1.5, 0.05, Color(hot, 0.85), true)
-	mark.scale = Vector3.ONE * 1.6
-	effects.append({"node": mark, "v": Vector3.ZERO, "ttl": 0.26, "life": 0.26, "gravity": false, "base": Vector3.ONE * 0.9, "grow": false, "tint": color})
-	# Three flashes, each thinner and shorter than the one before it.
-	# Long enough to be seen at sixty frames a second, short enough that it is gone before
-	# the eye settles on it. Below a tenth of a second a phone dropping frames never draws
-	# it at all.
-	pending.append({"time": 0.14, "call": func(): thunder_stroke(at, color, hot, 1.0, 0.11)})
-	pending.append({"time": 0.27, "call": func(): thunder_stroke(at, color, hot, 0.62, 0.08)})
-	pending.append({"time": 0.37, "call": func(): thunder_stroke(at, color, hot, 0.34, 0.06)})
+	floor_mark(at, radius * 6.5, Light.Mark.WEB, color, 0.9, 10.0)
+	if fx != null:
+		fx.sparks(Vector3(at.x, 0.2, at.y), color, 8, 4.0, 0.1, 0.25, Vector3.UP, 60.0, 2.0)
+	pending.append({"time": 0.14, "call": func(): thunder_stroke(at, color, hot, 1.0, 0.20)})
+	pending.append({"time": 0.29, "call": func(): thunder_stroke(at, color, hot, 0.66, 0.14)})
+	pending.append({"time": 0.40, "call": func(): thunder_stroke(at, color, hot, 0.42, 0.12)})
 	pending.append({"time": 0.16, "call": func(): thunder_land(at, radius, color, hot)})
 	# A column of charged air stays over the spot a moment after the strokes, so the strike
 	# is read even by an eye that blinked through the flashes.
-	var column = cylinder(self, Vector3(at.x, BOLT_TOP * 0.5, at.y), radius * 0.45, BOLT_TOP, Color(color, 0.45), true, 16)
-	effects.append({"node": column, "v": Vector3.ZERO, "ttl": 0.6, "life": 0.6, "gravity": false, "base": Vector3.ONE, "keep": true})
+	var column = Light.rod(self, Vector3(at.x, BOLT_TOP * 0.5, at.y), radius * 0.55, BOLT_TOP, Color(color, 0.55))
+	effects.append({"node": column, "v": Vector3.ZERO, "ttl": 0.75, "life": 0.75, "gravity": false, "base": Vector3.ONE, "keep": true})
 
 func thunder_stroke(at: Vector2, color: Color, hot: Color, weight: float, life: float) -> void:
-	# One flash of the column. The thicknesses run heavy at the top and fine at the ground,
-	# with a couple of swellings on the way down, and a hard white core the whole length.
-	# It draws on the same reserve as the numbers: the bolt is the ultimate, and it was
-	# being dropped in exactly the frames where the storm had filled the pool.
-	if effects.size() >= effect_limit + NUMBER_ALLOWANCE:
-		return
-	var bolt = Node3D.new()
-	add_child(bolt)
-	var widths: Array = [0.62, 0.3, 0.5, 0.2, 0.4, 0.16, 0.3, 0.12]
-	var floor_y := 0.12
-	# Three and a half units, not the whole eight: seen from this camera a column as tall
-	# as the sky projects clean out of the top of the arena and reads as something floating
-	# in the dark rather than as a bolt landing on that spot.
-	var span: float = (BOLT_TOP - floor_y) / float(widths.size())
-	# Boxes standing on end, not segments: `segment` lays its length along X and only turns
-	# about Y, so a vertical one comes out lying flat on the floor.
-	for step in range(widths.size()):
-		var low := floor_y + step * span
-		var wide: float = float(widths[widths.size() - 1 - step]) * weight
-		var kink = Vector2(0.09 if step % 2 == 0 else -0.09, 0.06 if step % 3 == 0 else -0.04) * weight
-		cylinder(bolt, Vector3(at.x + kink.x, low + span * 0.5, at.y + kink.y), wide * 0.5, span, Color(color, 0.32), true, 10)
-	var core: float = 0.15 * weight
-	cylinder(bolt, Vector3(at.x, (floor_y + BOLT_TOP) * 0.5, at.y), core * 0.5, BOLT_TOP - floor_y, Color(hot, 1.0), true, 8)
-	effects.append({"node": bolt, "v": Vector3.ZERO, "ttl": life, "life": life, "gravity": false, "base": Vector3.ONE, "keep": true})
+	# One stroke: the main channel, a finer one twisted round it, and branches that die in the air or run out along the floor.
+	var top = Vector3(at.x + randf_range(-0.9, 0.9), BOLT_TOP, at.y + randf_range(-0.9, 0.9))
+	var foot = Vector3(at.x, 0.1, at.y)
+	lasers.stroke([top, foot], 0.20 * weight, color, life, 0.42 * weight)
+	lasers.stroke([top, foot], 0.08 * weight, hot, life, 0.55 * weight)
+	for k in range(3 if quality_level > 0 else 1):
+		var from = top.lerp(foot, randf_range(0.2, 0.7))
+		var out = Vector3(randf_range(-1, 1), randf_range(-0.9, -0.2), randf_range(-1, 1)).normalized()
+		lasers.stroke([from, from + out * randf_range(1.0, 1.9)], 0.05 * weight, color, life * 0.8, 0.22)
+	for k in range(2):
+		var angle = randf() * TAU
+		lasers.stroke([foot, foot + Vector3(cos(angle), 0.03, sin(angle)) * randf_range(1.0, 2.0)], 0.05 * weight, color, life, 0.22)
+	if fx != null:
+		fx.star(foot + Vector3(0, 0.3, 0), hot, 3.6 * weight, life + 0.08)
+		fx.glow(foot + Vector3(0, 0.3, 0), color, 3.0 * weight, life + 0.1, 1.1)
 
 func thunder_land(at: Vector2, radius: float, color: Color, hot: Color) -> void:
 	# What the ground does about it.
-	if effects.size() + 2 < effect_limit:
-		var ring = torus(self, Vector3(at.x, 0.12, at.y), radius * 0.8, 0.08, Color(hot, 0.95), true)
-		ring.scale = Vector3.ONE * 0.25
-		effects.append({"node": ring, "v": Vector3.ZERO, "ttl": 0.5, "life": 0.5, "gravity": false, "base": Vector3.ONE * 2.6, "grow": true, "tint": color})
-	emitter(Vector3(at.x, 0.2, at.y), hot, 30, 0.45, 8.5, 78.0, 0.24, -12.0, Vector3.UP)
-	emitter(Vector3(at.x, 0.1, at.y), color, 16, 0.7, 5.0, 90.0, 0.22, -3.0, Vector3.UP)
-	dust(Vector3(at.x, 0.12, at.y), Color("b9cdd4"), 8, 0.9, 1.2, 0.6)
-	flash(Vector3(at.x, 1.4, at.y), color, 9.0, 0.3, 9.0)
-	scorch(at, radius * 4.0, color, 1.2)
+	floor_mark(at, radius * 10.0, Light.Mark.SHOCK, color, 0.5)
+	if fx != null:
+		fx.fire(Vector3(at.x, 0.4, at.y), color, 5, radius * 2.4, 0.4, 0.3, 2.0)
+	emitter(Vector3(at.x, 0.2, at.y), hot, 30, 0.5, 10.0, 78.0, 0.14, -12.0, Vector3.UP)
+	dust(Vector3(at.x, 0.3, at.y), Color("b9cdd4"), 5, 0.9, 1.2, 0.6)
+	flash(Vector3(at.x, 1.4, at.y), color, 10.0, 0.35, 9.0)
+	scorch(at, radius * 4.4, color, 1.2)
 	shake(0.5)
 
 func bloom_flash(positions: Array, heal: int) -> void:
-	# A wave of green light crosses the wall, petals lift off each brick and a +2 floats up.
-	var color = Rules.power_color("bloom")
+	# Flowers of light open across the floor under the wall, a wave of green crosses it, shafts stand up
+	# out of the bricks as they heal, petals lift off them and a +2 floats up.
+	var color = Color("6cf04a")
 	var pale = Color("e6ffd0")
 	if positions.is_empty():
 		return
@@ -3774,27 +3780,27 @@ func bloom_flash(positions: Array, heal: int) -> void:
 	for at in positions:
 		middle += at
 	middle /= positions.size()
-	var wave = torus(self, Vector3(middle.x, 0.45, middle.y), 1.0, 0.09, Color(pale, 0.9), true)
-	effects.append({"node": wave, "v": Vector3.ZERO, "ttl": 0.7, "life": 0.7, "gravity": false, "base": Vector3.ONE * 7.5, "grow": true, "tint": color})
-	flash(Vector3(middle.x, 1.2, middle.y), color, 4.5, 0.55, 12.0)
+	floor_mark(middle, 15.5, Light.Mark.BLOSSOM, color, 2.1, 13.0)
+	schedule(0.18, func(): floor_mark(middle, 13.0, Light.Mark.BLOSSOM, Color("ff8fd0"), 1.9, 9.0))
+	if effects.size() < effect_limit:
+		var wave = Light.ring(self, Vector3(middle.x, 0.45, middle.y), 1.0, 0.032, Color(color, 0.95))
+		effects.append({"node": wave, "v": Vector3.ZERO, "ttl": 0.75, "life": 0.75, "gravity": false, "base": Vector3.ONE * 7.5, "grow": true, "tint": color})
+	flash(Vector3(middle.x, 1.2, middle.y), color, 6.0, 0.6, 12.0)
 	for index in range(positions.size()):
 		var at: Vector2 = positions[index]
-		if effects.size() + 3 >= effect_limit:
+		if effects.size() + 2 >= effect_limit:
 			return
-		# Every third brick gets the full treatment; the rest keep it cheap.
-		if index % 3 == 0:
-			emitter(Vector3(at.x, 0.45, at.y), color, 12, 0.8, 2.4, 42.0, 0.26, -1.4, Vector3.UP)
-		var halo = torus(self, Vector3(at.x, 0.42, at.y), 0.38, 0.045, Color(color, 0.85), true)
-		effects.append({"node": halo, "v": Vector3(0, 1.3, 0), "ttl": 0.55, "life": 0.55, "gravity": false, "base": Vector3.ONE * 1.5, "grow": true, "tint": color})
-		if index % 2 == 1 and effects.size() < effect_limit:
-			# A shaft of green light stands up out of the brick as it heals.
-			var shaft = cylinder(self, Vector3(at.x, 1.0, at.y), 0.2, 2.0, Color(color, 0.55), true, 14)
-			effects.append({"node": shaft, "v": Vector3(0, 0.6, 0), "ttl": 0.75, "life": 0.75, "gravity": false, "base": Vector3.ONE, "keep": true})
-			if fx != null:
-				for k in range(3):
-					fx.emit("glow", Vector3(at.x + randf_range(-0.2, 0.2), 0.5, at.y + randf_range(-0.2, 0.2)), Vector3(0, randf_range(1.6, 2.6), 0), Color(pale, 0.9), 0.18, 0.02, 0.8)
 		if index % 2 == 0:
+			var shaft = Light.rod(self, Vector3(at.x, 1.15, at.y), 0.13, 2.3, Color(color, 0.95))
+			shaft.material_override.set_shader_parameter("taper", 1.0)
+			effects.append({"node": shaft, "v": Vector3.ZERO, "ttl": 0.95, "life": 0.95, "gravity": false, "base": Vector3.ONE, "keep": true})
 			gain_mark(at, heal, color)
+		if fx != null:
+			if index % 3 == 0:
+				fx.star(Vector3(at.x, 0.6, at.y), pale, 1.3, 0.35)
+			for k in range(2):
+				# Petals, pink and green, carried up in a slow turn.
+				fx.emit("glow", Vector3(at.x + randf_range(-0.25, 0.25), 0.5, at.y + randf_range(-0.25, 0.25)), Vector3(randf_range(-0.5, 0.5), randf_range(1.6, 3.0), randf_range(-0.5, 0.5)), Color("ff9ad6") if (index + k) % 3 == 0 else color, 0.30, 0.05, 1.3, -0.6, 0.6)
 
 ## The new BATIDA's overload, a dose of adrenaline: her heartbeat runs round the pilot as a ribbon of light,
 ## over a mint ring, with three crosses turning along.
@@ -3855,24 +3861,33 @@ func heart_ribbon(radius: float, tall: float, beats: int, thick: float) -> Mesh:
 ## pilot and crosses rising out of it.
 func heart_flash(at: Vector2) -> void:
 	var here := Vector3(at.x, 0, at.y)
+	floor_mark(at, 5.4, Light.Mark.SEAL, HEART, 1.3)
+	floor_mark(at, 9.0, Light.Mark.SHOCK, HEART, 0.6)
+	schedule(0.22, func(): floor_mark(at, 11.0, Light.Mark.SHOCK, HEART_MINT, 0.6))
 	for step in 2:
 		if effects.size() >= effect_limit:
 			break
 		var life := 0.46 + step * 0.3
-		var ring = torus(self, here + Vector3(0, 0.3 + step * 0.12, 0), 0.5, 0.07, Color(HEART if step == 0 else HEART_MINT, 0.95), true)
-		ring.scale = Vector3.ONE * 0.25
-		effects.append({"node": ring, "v": Vector3(0, 0.4, 0), "ttl": life, "life": life, "gravity": false, "base": Vector3.ONE * (3.0 + step), "grow": true, "tint": HEART if step == 0 else HEART_MINT})
+		var ring = Light.ring(self, here + Vector3(0, 0.3 + step * 0.12, 0), 0.5, 0.03, Color(HEART if step == 0 else HEART_MINT, 0.95))
+		effects.append({"node": ring, "v": Vector3(0, 0.4, 0), "ttl": life, "life": life, "gravity": false, "base": Vector3.ONE * (5.0 + step), "grow": true, "tint": HEART if step == 0 else HEART_MINT})
 	if effects.size() < effect_limit:
 		var trace = mesh(self, heart_ribbon(0.7, 0.42, 3, 0.02), here + Vector3(0, 0.82, 0), Color(HEART, 0.95), true)
 		effects.append({"node": trace, "v": Vector3.ZERO, "ttl": 0.8, "life": 0.8, "gravity": false, "base": Vector3.ONE * 2.2, "grow": true, "tint": HEART})
+	if effects.size() < effect_limit:
+		var column = Light.rod(self, here + Vector3(0, 2.0, 0), 0.34, 4.0, Color(HEART, 0.9))
+		column.material_override.set_shader_parameter("taper", 1.0)
+		column.material_override.set_shader_parameter("coil", 0.7)
+		effects.append({"node": column, "v": Vector3.ZERO, "ttl": 0.9, "life": 0.9, "gravity": false, "base": Vector3.ONE, "keep": true})
 	for i in 6:
 		if effects.size() >= effect_limit:
 			break
 		var a := i * TAU / 6.0
-		var cross := heart_cross(self, here + Vector3(cos(a) * 0.8, 0.4 + 0.12 * (i % 3), sin(a) * 0.8), 0.08 + 0.03 * (i % 2), HEART_MINT if i % 2 else HEART)
+		var cross := heart_cross(self, here + Vector3(cos(a) * 0.8, 0.4 + 0.12 * (i % 3), sin(a) * 0.8), 0.11 + 0.03 * (i % 2), HEART_MINT if i % 2 else HEART)
 		effects.append({"node": cross, "v": Vector3(cos(a) * 0.3, 1.5 + 0.3 * (i % 3), sin(a) * 0.3), "ttl": 1.0, "life": 1.0, "gravity": false, "base": Vector3.ONE, "keep": true, "spin_y": true})
-	emitter(here + Vector3(0, 0.7, 0), HEART, 22, 0.9, 3.2, 70.0, 0.28, -1.6, Vector3.UP)
-	flash(here + Vector3(0, 1.3, 0), HEART, 5.0, 0.6, 12.0)
+	if fx != null:
+		fx.star(here + Vector3(0, 0.9, 0), Color("ffe0f0"), 3.8, 0.4)
+	emitter(here + Vector3(0, 0.7, 0), HEART, 26, 0.9, 3.8, 70.0, 0.18, -1.6, Vector3.UP)
+	flash(here + Vector3(0, 1.3, 0), HEART, 6.5, 0.6, 12.0)
 	shake(0.35)
 
 func surge_flash(at: Vector2) -> void:
@@ -3898,20 +3913,19 @@ func surge_flash(at: Vector2) -> void:
 	shake(0.35)
 
 func volley_flash(at: Vector2, heading: Vector2) -> void:
-	# One wave of the fan: a wide arc of light off the lantern, five times over.
+	# One wave of the fan: a wide arc of light off the pilot, five lances of light down the fan and
+	# the rockets riding on fire, five times over.
 	var color = Rules.power_color("volley")
+	var origin = Vector3(at.x, 0.55, at.y)
 	burst(at + heading * 0.7, color, false)
-	if effects.size() < effect_limit:
-		var arc = torus(self, Vector3(at.x, 0.45, at.y), 0.7, 0.05, Color(color, 0.85), true)
-		effects.append({"node": arc, "v": Vector3.ZERO, "ttl": 0.32, "life": 0.32, "gravity": false, "base": Vector3.ONE * 2.6, "grow": true, "tint": color})
-	# Five lances of light down the fan, gone as fast as they came.
+	floor_mark(at, 4.6, Light.Mark.SHOCK, color, 0.36)
 	for k in range(5):
-		if effects.size() >= effect_limit:
-			break
 		var dir = heading.rotated(lerpf(-0.42, 0.42, k / 4.0))
-		var lance = segment(self, Vector3(at.x, 0.55, at.y) + Vector3(dir.x, 0, dir.y) * 0.8, Vector3(at.x, 0.55, at.y) + Vector3(dir.x, 0, dir.y) * 4.6, 0.16, 0.16, Color(color, 0.9), true)
-		effects.append({"node": lance, "v": Vector3(dir.x, 0, dir.y) * 3.0, "ttl": 0.32, "life": 0.32, "gravity": false, "base": Vector3.ONE, "keep": true})
-	flash(Vector3(at.x, 0.9, at.y), color, 3.2, 0.3, 8.0)
+		var way = Vector3(dir.x, 0, dir.y)
+		lasers.stroke([origin + way * 0.8, origin + way * 5.2], 0.07, color, 0.3)
+	if fx != null:
+		fx.fire(origin + Vector3(heading.x, 0.2, heading.y) * 0.8, color, 4, 0.9, 0.35, 0.3, 2.4)
+	flash(Vector3(at.x, 0.9, at.y), color, 4.2, 0.3, 8.0)
 	for lane in [-0.45, 0.0, 0.45]:
 		if effects.size() >= effect_limit:
 			break
@@ -3924,8 +3938,8 @@ func volley_flash(at: Vector2, heading: Vector2) -> void:
 		body.rotation.x = PI * 0.5
 		var nose = cone(missile, Vector3(0, 0, -0.24), 0.07, 0.14, color, true, 10)
 		nose.rotation.x = -PI * 0.5
-		sphere(missile, Vector3(0, 0, 0.2), Vector3.ONE * 0.14, Color(color, 0.8), true)
-		effects.append({"node": missile, "v": Vector3(way.x, 0.25, way.y) * 11.0, "ttl": 0.4, "life": 0.4, "gravity": false, "base": Vector3.ONE, "keep": true})
+		Light.ball(missile, Vector3(0, 0, 0.24), 0.26, Color(color, 0.95))
+		effects.append({"node": missile, "v": Vector3(way.x, 0.25, way.y) * 11.0, "ttl": 0.4, "life": 0.4, "gravity": false, "base": Vector3.ONE, "keep": true, "trail": color})
 
 # How fast the front of the wave crosses the floor, so each brick lights up as it
 # arrives instead of the whole wall flashing at once.
@@ -4025,13 +4039,15 @@ func gain_mark(at: Vector2, gain: int, tint: Color) -> void:
 	float_number("+%d" % gain, Vector3(at.x, 1.6, at.y), tint.lightened(0.45), 84, 1.7)
 
 func shock_mark(team: int, at: Vector2, bite: int, source: Vector2 = Vector2.ZERO) -> void:
-	# One brick, caught by the wave: a halo in the colour of the blow and the lives it took
+	# One brick, caught by the wave: a flare in the colour of the blow and the lives it took
 	# floating off it. Without this the ultimate is all sky and you cannot read what it did.
 	if effects.size() + 2 >= effect_limit:
 		return
 	var color: Color = [Color("ffe9c0"), Color("ffd27a"), Color("ff9f5c"), Color("ff6a5c")][clampi(bite, 0, 3)]
-	var halo = torus(self, Vector3(at.x, 0.42, at.y), 0.32, 0.05, Color(color, 0.95), true)
+	var halo = Light.ring(self, Vector3(at.x, 0.42, at.y), 0.36, 0.035, Color(color, 0.95))
 	effects.append({"node": halo, "v": Vector3(0, 1.0, 0), "ttl": 0.5, "life": 0.5, "gravity": false, "base": Vector3.ONE * 2.0, "grow": true, "tint": color})
+	if fx != null:
+		fx.star(Vector3(at.x, 0.55, at.y), color, 1.0 + bite * 0.25, 0.2)
 	# Chips torn off the brick and thrown the way the wave is going.
 	var away = (at - source).normalized() if at.distance_to(source) > 0.01 else Vector2.UP
 	for i in range(2 + mini(bite, 3)):
@@ -4164,98 +4180,132 @@ func shock_wave(at: Vector2, marks: Array = [], hurt: int = 1) -> void:
 		pending.append({"time": clampf(at.distance_to(spot) / SHOCK_SPEED, 0.0, 0.8), "call": func(): shock_mark(hurt, spot, bite, at)})
 
 func frost_flash(at: Vector2) -> void:
-	# The frost taking hold: three rings racing out across the floor, a burst of crystal
-	# shards thrown off the pilot, and the whole thing lit cold. The ice the pilot then
+	# The frost taking hold: ice that grows out across the floor in needles and crystals, cold rings
+	# racing over it, shards cracking off the pilot and a mist that hangs. The ice the pilot then
 	# wears is built into the model and shown for as long as the clock runs.
 	var color = Rules.power_color("freeze")
+	var cold = Color("58c4ff")
 	var pale = Color("eafaff")
+	floor_mark(at, 6.8, Light.Mark.FROST, cold, 2.8, 10.0)
 	for wave in range(3):
 		if effects.size() >= effect_limit:
 			break
 		var life = 0.55 + wave * 0.16
-		var ring = torus(self, Vector3(at.x, 0.1 + wave * 0.28, at.y), 1.0, 0.075 - wave * 0.015, Color(pale if wave == 0 else color, 0.95), true)
-		ring.scale = Vector3.ONE * 0.2
-		effects.append({"node": ring, "v": Vector3.ZERO, "ttl": life, "life": life, "gravity": false, "base": Vector3.ONE * (3.4 + wave * 1.4), "grow": true, "tint": color})
+		var ring = Light.ring(self, Vector3(at.x, 0.1 + wave * 0.28, at.y), 1.0, 0.04, Color(pale if wave == 0 else cold, 0.95))
+		effects.append({"node": ring, "v": Vector3.ZERO, "ttl": life, "life": life, "gravity": false, "base": Vector3.ONE * (3.4 + wave * 1.2), "grow": true, "tint": cold})
 	# Shards thrown outwards and falling: the crack of something freezing solid.
 	for i in range(10):
 		if effects.size() >= effect_limit:
 			break
 		var throw = i * 2.399
-		var shard = cone(self, Vector3(at.x, 0.7, at.y), 0.09, 0.34, Color(pale, 0.9), true, 6)
+		var shard = cone(self, Vector3(at.x, 0.7, at.y), 0.11, 0.44, Color(pale, 0.95), true, 6)
 		shard.rotation_degrees = Vector3(randf_range(-60, 60), randf_range(0, 360), randf_range(-60, 60))
-		effects.append({"node": shard, "v": Vector3(cos(throw) * 3.4, 2.2, sin(throw) * 3.4), "ttl": 0.7, "life": 0.7, "gravity": true, "base": Vector3.ONE, "spin": true})
-	var burst_ball = sphere(self, Vector3(at.x, 0.7, at.y), Vector3.ONE * 0.9, Color(pale, 0.55), true)
-	effects.append({"node": burst_ball, "v": Vector3.ZERO, "ttl": 0.4, "life": 0.4, "gravity": false, "base": Vector3.ONE * 2.8, "grow": true, "tint": color})
-	emitter(Vector3(at.x, 0.8, at.y), pale, 34, 1.3, 3.2, 75.0, 0.28, -2.2, Vector3.UP)
-	flash(Vector3(at.x, 1.2, at.y), color, 6.5, 0.7, 15.0)
+		effects.append({"node": shard, "v": Vector3(cos(throw) * 3.8, 2.6, sin(throw) * 3.8), "ttl": 0.8, "life": 0.8, "gravity": true, "base": Vector3.ONE, "spin": true})
+	if effects.size() < effect_limit:
+		var burst_ball = Light.ball(self, Vector3(at.x, 0.8, at.y), 0.6, Color(cold, 0.9))
+		effects.append({"node": burst_ball, "v": Vector3.ZERO, "ttl": 0.45, "life": 0.45, "gravity": false, "base": Vector3.ONE * 6.6, "grow": true, "tint": cold})
+	if fx != null:
+		fx.star(Vector3(at.x, 0.9, at.y), pale, 3.6, 0.36)
+		fx.fire(Vector3(at.x, 0.7, at.y), cold, 6, 1.4, 0.7, 0.6, 1.8)
+		fx.smoke(Vector3(at.x, 0.25, at.y), Color("cfeaff"), 10, 0.9, 2.2, 1.6, 0.15)
+	emitter(Vector3(at.x, 0.8, at.y), pale, 30, 1.3, 3.6, 75.0, 0.16, -2.2, Vector3.UP)
+	flash(Vector3(at.x, 1.2, at.y), color, 7.0, 0.7, 15.0)
 	shake(0.55)
 
 func magnet_flash(at: Vector2) -> void:
-	# The field snapping on: rings collapsing inwards onto the pilot, drawn in from wide,
-	# and filings pulled off the floor with them.
+	# The field snapping on: a whirl of light on the floor, rings collapsing inwards onto the pilot from
+	# wide, filings pulled in with them and arcs closing over the top like the lines of a magnet.
 	var color = Rules.power_color("magnet")
+	floor_mark(at, 7.0, Light.Mark.VORTEX, Color("ffb52e"), 1.1)
 	for step in range(3):
 		if effects.size() >= effect_limit:
 			break
 		var life = 0.5 + step * 0.14
-		var ring = torus(self, Vector3(at.x, 0.25 + step * 0.35, at.y), 3.0, 0.055, Color(color, 0.9), true)
-		effects.append({"node": ring, "v": Vector3.ZERO, "ttl": life, "life": life, "gravity": false, "base": Vector3.ONE * 0.12, "grow": false, "tint": color})
-	for i in range(8):
-		if effects.size() >= effect_limit:
-			break
-		var lane = i * TAU / 8.0
-		var filing = box(self, Vector3(at.x + cos(lane) * 2.6, 0.25, at.y + sin(lane) * 2.6), Vector3(0.14, 0.07, 0.07), Color(color, 0.95), true, 0.02)
-		effects.append({"node": filing, "v": Vector3(-cos(lane) * 4.4, 1.1, -sin(lane) * 4.4), "ttl": 0.55, "life": 0.55, "gravity": false, "base": Vector3.ONE, "spin": true})
-	emitter(Vector3(at.x, 0.7, at.y), Color("fff0c0"), 24, 0.8, 2.4, 70.0, 0.24, -1.6, Vector3.UP)
-	flash(Vector3(at.x, 1.1, at.y), color, 5.0, 0.55, 11.0)
+		var ring = Light.ring(self, Vector3(at.x, 0.25 + step * 0.35, at.y), 3.2, 0.07, Color(color, 0.95))
+		effects.append({"node": ring, "v": Vector3.ZERO, "ttl": life, "life": life, "gravity": false, "base": Vector3.ONE, "grow": false, "tint": color})
+	for i in range(6):
+		var lane = i * TAU / 6.0
+		var out = Vector3(cos(lane), 0, sin(lane))
+		var line: Array = []
+		for k in range(9):
+			var t = k / 8.0
+			line.append(Vector3(at.x, 0.2, at.y) + out * sin(t * PI) * 1.9 + Vector3.UP * (2.2 * t))
+		schedule(i * 0.03, func(): lasers.stroke(line, 0.05, color, 0.6))
+	if fx != null:
+		for i in range(26):
+			var lane = randf() * TAU
+			var from = Vector3(at.x + cos(lane) * 3.4, randf_range(0.15, 0.9), at.y + sin(lane) * 3.4)
+			fx.emit("spark", from, (Vector3(at.x, 0.8, at.y) - from) * 2.4, color.lightened(0.2), 0.11, 0.03, 0.45, 0.0, 0.2, 0.12)
+		fx.star(Vector3(at.x, 0.9, at.y), Color("fff0c0"), 2.8, 0.35)
+	emitter(Vector3(at.x, 0.7, at.y), Color("ffe09a"), 16, 0.8, 2.6, 70.0, 0.16, -1.6, Vector3.UP)
+	flash(Vector3(at.x, 1.1, at.y), color, 6.0, 0.55, 11.0)
 	shake(0.3)
 
 func weld_flash(positions: Array) -> void:
-	# A welding torch on each brick: a white bead of light and a spray of sparks off it.
+	# A welding torch on each brick: a white bead of light, a spray of sparks off it, and an arc that
+	# jumps from one brick to the next as the wall is stitched up.
 	var color = Rules.power_color("weld")
-	var white = Color("f2fff4")
+	var arc = Color("7dffc0")
 	for index in range(positions.size()):
 		if effects.size() + 2 >= effect_limit:
 			return
 		var at: Vector2 = positions[index]
-		var bead = sphere(self, Vector3(at.x, 0.5, at.y), Vector3.ONE * 0.26, Color(white, 0.95), true)
-		effects.append({"node": bead, "v": Vector3(0, 0.6, 0), "ttl": 0.45, "life": 0.45, "gravity": false, "base": Vector3.ONE, "spin": false})
-		var halo = torus(self, Vector3(at.x, 0.42, at.y), 0.3, 0.04, Color(color, 0.9), true)
-		effects.append({"node": halo, "v": Vector3.ZERO, "ttl": 0.5, "life": 0.5, "gravity": false, "base": Vector3.ONE * 1.6, "grow": true, "tint": color})
+		var spot = Vector3(at.x, 0.55, at.y)
+		var bead = Light.ball(self, spot, 0.42, Color(arc, 0.95))
+		effects.append({"node": bead, "v": Vector3(0, 0.6, 0), "ttl": 0.5, "life": 0.5, "gravity": false, "base": bead.scale})
+		var halo = Light.ring(self, Vector3(at.x, 0.42, at.y), 0.4, 0.035, Color(color, 0.95))
+		effects.append({"node": halo, "v": Vector3.ZERO, "ttl": 0.55, "life": 0.55, "gravity": false, "base": Vector3.ONE * 1.5, "grow": true, "tint": color})
+		if index > 0:
+			var before: Vector2 = positions[index - 1]
+			if before.distance_to(at) < 2.2:
+				schedule(index * 0.02, func(): lasers.stroke([Vector3(before.x, 0.6, before.y), spot], 0.04, arc, 0.35, 0.18))
 		if index % 2 == 0:
-			emitter(Vector3(at.x, 0.55, at.y), Color("ffe9a8"), 10, 0.55, 3.4, 80.0, 0.16, -8.0, Vector3.UP)
+			emitter(spot, Color("ffd98a"), 12, 0.6, 4.4, 80.0, 0.11, -8.0, Vector3.UP)
+			if fx != null: fx.star(spot, Color("f2fff4"), 1.5, 0.3)
 	if not positions.is_empty():
 		var middle = Vector2.ZERO
 		for at in positions:
 			middle += at
 		middle /= positions.size()
-		flash(Vector3(middle.x, 1.0, middle.y), color, 4.5, 0.5, 12.0)
+		floor_mark(middle, 7.0, Light.Mark.SEAL, arc, 0.9)
+		flash(Vector3(middle.x, 1.0, middle.y), color, 5.5, 0.5, 12.0)
 
 func thorns_flash(team: int) -> void:
-	# Spikes standing up off every brick of that wall, for as long as they are out.
-	var color = Rules.power_color("thorns")
+	# Spikes of light standing up off every brick of that wall, for as long as they are out.
+	var color = Color("d45cff")
 	var half: int = brick_nodes.size() / 2
 	for i in range(brick_nodes.size()):
 		if (i < half) != (team == 0) or not brick_nodes[i].visible:
 			continue
 		if i % 2 != 0 or effects.size() + 1 >= effect_limit:
 			continue
-		var spike = cone(self, brick_nodes[i].position + Vector3(0, 0.5, 0), 0.12, 0.34, Color(color, 0.8), true, 8)
+		var spike = Node3D.new()
+		add_child(spike)
+		spike.position = brick_nodes[i].position + Vector3(0, 0.5, 0)
+		cone(spike, Vector3.ZERO, 0.13, 0.46, Color(color, 0.85), true, 6)
+		for lean in [-1.0, 1.0]:
+			var side = cone(spike, Vector3(0.13 * lean, -0.05, 0), 0.07, 0.28, Color(color.lightened(0.25), 0.85), true, 6)
+			side.rotation.z = -0.45 * lean
+		Light.ring(spike, Vector3(0, -0.2, 0), 0.26, 0.022, Color(color, 0.85))
 		effects.append({"node": spike, "v": Vector3.ZERO, "ttl": Rules.THORNS_SECONDS, "life": Rules.THORNS_SECONDS, "gravity": false, "base": Vector3.ONE, "keep": true})
+		if fx != null and i % 4 == 0:
+			fx.star(spike.position + Vector3(0, 0.2, 0), color.lightened(0.4), 1.2, 0.35)
 	# A wave of violet light down the wall as the spikes come up, so it is not just a
 	# quiet change of scenery.
 	var line: float = Rules.goal_center(team).y * 0.55
-	var wave = torus(self, Vector3(0, 0.4, line), 1.0, 0.08, Color(color, 0.9), true)
-	effects.append({"node": wave, "v": Vector3.ZERO, "ttl": 0.65, "life": 0.65, "gravity": false, "base": Vector3.ONE * 7.5, "grow": true, "tint": color})
-	emitter(Vector3(0, 0.6, line), color, 26, 0.9, 3.0, 110.0, 0.22, -2.0, Vector3.UP)
-	flash(Vector3(0, 1.0, line), color, 5.0, 0.55, 14.0)
+	floor_mark(Vector2(0, line), 15.0, Light.Mark.SHOCK, color, 0.65)
+	if effects.size() < effect_limit:
+		var wave = Light.ring(self, Vector3(0, 0.4, line), 1.0, 0.03, Color(color, 0.95))
+		effects.append({"node": wave, "v": Vector3.ZERO, "ttl": 0.65, "life": 0.65, "gravity": false, "base": Vector3.ONE * 7.5, "grow": true, "tint": color})
+	emitter(Vector3(0, 0.6, line), color, 26, 0.9, 3.4, 110.0, 0.18, -2.0, Vector3.UP)
+	flash(Vector3(0, 1.0, line), color, 6.0, 0.55, 14.0)
 	shake(0.3)
 
 func plating_flash(team: int) -> void:
 	# Crystal closes over the wall: a plate lights up on each brick and stays lit while the
 	# plating holds, so both sides can see why the rounds are bouncing.
 	var color = Rules.power_color("plating")
-	var pale = Color("e8fbff")
+	var pale = Color("fff3c2")
 	var middle = Vector2.ZERO
 	var count = 0
 	for i in range(brick_nodes.size()):
@@ -4280,9 +4330,22 @@ func plating_flash(team: int) -> void:
 		var under = cone(crystal, Vector3(0, -0.1, 0), 0.14, 0.2, Color(pale, 0.85), true, 6)
 		under.rotation.x = PI
 		effects.append({"node": crystal, "v": Vector3(0, 0.25, 0), "ttl": 0.9, "life": 0.9, "gravity": false, "base": Vector3.ONE, "keep": true, "spin_y": true})
-	var sheet = torus(self, Vector3(middle.x, 0.45, middle.y), 1.0, 0.08, Color(pale, 0.9), true)
-	effects.append({"node": sheet, "v": Vector3.ZERO, "ttl": 0.7, "life": 0.7, "gravity": false, "base": Vector3.ONE * 7.0, "grow": true, "tint": color})
-	flash(Vector3(middle.x, 1.2, middle.y), color, 5.0, 0.6, 13.0)
+	# The forge under the wall: a field of golden cells, columns of light at its corners and a wave.
+	floor_mark(middle, 15.0, Light.Mark.SHOCK, color, 0.75)
+	floor_mark(middle, 13.0, Light.Mark.SEAL, color, 1.2)
+	for i in range(brick_nodes.size()):
+		var node: Node3D = brick_nodes[i]
+		if not node.visible or (i < brick_nodes.size() / 2) != (team == 0) or i % 5 != 0 or effects.size() >= effect_limit:
+			continue
+		var shaft = Light.rod(self, node.position + Vector3(0, 1.3, 0), 0.10, 2.6, Color(color, 0.95))
+		shaft.material_override.set_shader_parameter("taper", 1.0)
+		effects.append({"node": shaft, "v": Vector3.ZERO, "ttl": 0.8, "life": 0.8, "gravity": false, "base": Vector3.ONE, "keep": true})
+		if fx != null:
+			fx.sparks(node.position + Vector3(0, 0.5, 0), Color("ffc861"), 6, 5.0, 0.1, 0.5, Vector3.UP, 70.0, -9.0)
+	if effects.size() < effect_limit:
+		var sheet = Light.ring(self, Vector3(middle.x, 0.45, middle.y), 1.0, 0.03, Color(pale, 0.95))
+		effects.append({"node": sheet, "v": Vector3.ZERO, "ttl": 0.7, "life": 0.7, "gravity": false, "base": Vector3.ONE * 7.0, "grow": true, "tint": color})
+	flash(Vector3(middle.x, 1.2, middle.y), color, 6.5, 0.6, 13.0)
 
 ## PILHAGEM do GANCHO: enquanto as paredes trocam de lado, o braço-canhão faz-se âncora e lança-a
 ## presa à amarra à parede do outro lado; o molinete recolhe-a e o braço é canhão outra vez. Os outros
@@ -4315,7 +4378,7 @@ func plunder_anchor(rules, team: int, pilot: int) -> void:
 			shake(0.35))
 
 func plunder_land(team: int) -> void:
-	# The two walls touch down on the far side: one thump per brick, and a flash across the
+	# The two walls touch down on the far side: one thump per brick, and a wave across the
 	# pair of them so the trade is read as one thing and not as eighty little ones.
 	var color = Rules.power_color("plunder")
 	for i in range(brick_nodes.size()):
@@ -4324,9 +4387,13 @@ func plunder_land(team: int) -> void:
 		if i % 3 != 0 or not brick_nodes[i].visible:
 			continue
 		var node: Node3D = brick_nodes[i]
-		var ring = torus(self, node.position + Vector3(0, 0.1, 0), 0.3, 0.035, Color(color, 0.8), true)
-		effects.append({"node": ring, "v": Vector3.ZERO, "ttl": 0.4, "life": 0.4, "gravity": false, "base": Vector3.ONE * 1.6, "grow": true, "tint": color})
-	flash(Vector3(0, 1.2, 0), color, 6.0, 0.55, 18.0)
+		var ring = Light.ring(self, node.position + Vector3(0, 0.1, 0), 0.34, 0.03, Color(color, 0.9))
+		effects.append({"node": ring, "v": Vector3.ZERO, "ttl": 0.45, "life": 0.45, "gravity": false, "base": Vector3.ONE * 1.8, "grow": true, "tint": color})
+		if fx != null:
+			fx.smoke(node.position + Vector3(0, 0.1, 0), Color("cbbfae"), 1, 0.35, 0.8, 0.2, 0.2)
+	for side in [-1.0, 1.0]:
+		floor_mark(Vector2(0, side * Rules.HALF_LENGTH * 0.62), 14.0, Light.Mark.SHOCK, color, 0.6)
+	flash(Vector3(0, 1.2, 0), color, 7.0, 0.55, 18.0)
 	shake(0.5)
 
 func plunder_flash(team: int) -> void:
@@ -4341,115 +4408,134 @@ func plunder_flash(team: int) -> void:
 		add_child(curtain)
 		curtain.position = Vector3(0, 0, side * Rules.HALF_LENGTH * 0.7)
 		var span: float = Rules.side_x(map.get("outline", "hex"), Rules.narrow_of(map)) * 2.0
-		# A wall of light sweeping across the arena: a bright leading edge on top, a veil
-		# under it and a glow where it touches the floor.
-		box(curtain, Vector3(0, 0.85, 0), Vector3(span, 1.7, 0.1), Color(color, 0.45), true, 0.02)
-		box(curtain, Vector3(0, 0.85, 0), Vector3(span, 1.9, 0.35), Color(color, 0.18), true, 0.02)
-		segment(curtain, Vector3(-span * 0.5, 1.72, 0), Vector3(span * 0.5, 1.72, 0), 0.08, 0.08, Color(pale, 0.95), true)
-		box(curtain, Vector3(0, 0.05, 0), Vector3(span, 0.04, 1.6), Color(pale, 0.5), true, 0.02)
-		effects.append({"node": curtain, "v": Vector3(0, 0, -side * 9.0), "ttl": 0.62, "life": 0.62, "gravity": false, "base": Vector3.ONE, "keep": true})
-		emitter(Vector3(0, 0.6, side * Rules.HALF_LENGTH * 0.7), pale, 22, 0.7, 3.0, 85.0, 0.34, -1.2, Vector3.UP)
-	flash(Vector3(0, 1.6, 0), color, 6.0, 0.5, 16.0)
+		Light.curtain(curtain, Vector3(0, 0.05, 0), span, 3.4, Color(color, 0.95))
+		Light.curtain(curtain, Vector3(0, 0.05, side * 0.35), span, 2.2, Color("ff9a2e", 0.8))
+		Light.bar(curtain, Vector3(-span * 0.5, 0.1, 0), Vector3(span * 0.5, 0.1, 0), 0.10, Color(pale, 0.95))
+		effects.append({"node": curtain, "v": Vector3(0, 0, -side * 9.0), "ttl": 0.72, "life": 0.72, "gravity": false, "base": Vector3.ONE, "keep": true})
+		emitter(Vector3(0, 0.6, side * Rules.HALF_LENGTH * 0.7), pale, 22, 0.7, 3.4, 85.0, 0.2, -1.2, Vector3.UP)
+	flash(Vector3(0, 1.6, 0), color, 7.0, 0.5, 16.0)
 	shake(0.4)
 	for index in range(brick_nodes.size()):
 		if index % 4 != 0 or effects.size() >= effect_limit:
 			continue
 		var brick: Node3D = brick_nodes[index]
-		var mark = torus(self, Vector3(brick.position.x, 0.4, brick.position.z), 0.34, 0.04, Color(pale, 0.8), true)
-		effects.append({"node": mark, "v": Vector3(0, 0.6, 0), "ttl": 0.5, "life": 0.5, "gravity": false, "base": Vector3.ONE * 1.3, "grow": true, "tint": color})
+		var mark = Light.ring(self, Vector3(brick.position.x, 0.4, brick.position.z), 0.38, 0.03, Color(color, 0.9))
+		effects.append({"node": mark, "v": Vector3(0, 0.6, 0), "ttl": 0.5, "life": 0.5, "gravity": false, "base": Vector3.ONE * 1.4, "grow": true, "tint": color})
+		if fx != null:
+			fx.star(brick.position + Vector3(0, 0.5, 0), pale, 1.0, 0.25)
 
 func singularity_open(at: Vector2) -> void:
-	# The moment the hole opens: the floor is scorched under it and the arena dust lifts.
-	var color = Rules.power_color("singularity")
-	scorch(at, 5.0, Color("0b0d14"), Rules.SINGULARITY_PULL + 0.6)
-	scorch(at, 3.0, color, Rules.SINGULARITY_PULL + 0.2)
+	# The moment the hole opens: the floor turns into a whirl under it, rings are caught on the way in and the dust lifts.
+	var color = Color("9a4dff")
+	floor_mark(at, 12.0, Light.Mark.VORTEX, color, Rules.SINGULARITY_PULL + 0.5)
+	floor_mark(at, 9.0, Light.Mark.SHOCK, color, 0.5)
 	for step in range(3):
 		if effects.size() >= effect_limit:
 			break
 		# Three rings caught on the way in, staggered so the collapse reads at once.
 		var width = 5.4 - step * 1.2
-		var ring = torus(self, Vector3(at.x, 0.4 + step * 0.22, at.y), 1.0, 0.07 - step * 0.012, Color("ffe6b8" if step == 0 else color, 0.7), true)
-		ring.scale = Vector3(width, 0.3, width)
+		var ring = Light.ring(self, Vector3(at.x, 0.4 + step * 0.22, at.y), 1.0, 0.03, Color("ffe6b8" if step == 0 else color, 0.95))
 		effects.append({"node": ring, "v": Vector3(0, 0.35, 0), "ttl": 0.5 + step * 0.16, "life": 0.5 + step * 0.16, "gravity": false, "base": Vector3(width, 0.3, width)})
-	dust(Vector3(at.x, 0.2, at.y), Color("c8b79a"), 14, 1.1, 2.2, 0.9)
-	flash(Vector3(at.x, 0.9, at.y), color, 6.0, 0.45, 12.0)
+	if fx != null:
+		fx.star(Vector3(at.x, 1.0, at.y), Color("e6ccff"), 4.0, 0.4)
+		fx.fire(Vector3(at.x, 0.9, at.y), color, 6, 1.4, 0.6, 0.5, 1.4)
+	dust(Vector3(at.x, 0.2, at.y), Color("c8b79a"), 10, 1.1, 2.2, 0.8)
+	flash(Vector3(at.x, 0.9, at.y), color, 7.0, 0.45, 12.0)
 	shake(0.4)
 
 func singularity_wave(at: Vector2, index: int, seconds: float) -> void:
 	# A shock front out of the sky. It comes down past the rim of the arena and closes on
 	# the pilot, a bright band with a curtain of light hanging off it, sweeping everything
 	# it passes over towards the core.
-	var color = Rules.power_color("singularity")
+	var color = Color("a85cff")
 	var pale = Color("ffeccb")
 	if effects.size() + 3 >= effect_limit:
 		return
 	var front = Node3D.new()
 	add_child(front)
-	# The front starts just outside the rim, so it sweeps the arena and not the screen. It
-	# is modelled at radius 1 and scaled flat: only the ground plane grows, never the
-	# height, or the band would come out as thick as a wall.
+	# The front starts just outside the rim, so it sweeps the arena and not the screen.
 	var reach = Rules.HALF_LENGTH * 1.5
-	var band = torus(front, Vector3.ZERO, 1.0, 0.011, Color(pale, 0.95), true)
-	var halo = torus(front, Vector3.ZERO, 1.0, 0.03, Color(color, 0.28), true)
-	halo.scale = Vector3(1, 1.8, 1)
-	# A fainter band chasing the first one: two edges read as a wave, one reads as a hoop.
-	var trail = torus(front, Vector3(0, 0.3, 0), 0.93, 0.02, Color(color, 0.2), true)
-	trail.scale = Vector3(1, 1.2, 1)
+	Light.ring(front, Vector3.ZERO, 1.0, 0.012, Color(pale, 0.95))
+	Light.ring(front, Vector3(0, 0.3, 0), 0.95, 0.008, Color(color, 0.8))
 	# A low skirt under the band rather than hanging spokes: a slab sheared by the flat
 	# scale reads as a stray bar, a second ring does not.
-	var skirt = torus(front, Vector3(0, -0.22, 0), 1.0, 0.026, Color(color, 0.5), true)
-	skirt.scale = Vector3(1, 2.4, 1)
+	Light.ring(front, Vector3(0, -0.22, 0), 1.0, 0.022, Color(color, 0.95))
 	var sky = 4.6 - index * 1.1
 	front.position = Vector3(at.x, sky, at.y)
 	front.scale = Vector3(reach, 1.0, reach)
 	# The default fade shrinks it to nothing: that is the sweep closing on the pilot.
 	effects.append({"node": front, "v": Vector3(0, -(sky - 0.45) / seconds, 0), "ttl": seconds, "life": seconds, "gravity": false, "base": Vector3(reach, 1.0, reach)})
-	# Dust lifted off the floor all around the rim as the wave breaks over it.
+	# Light lifted off the floor all around the rim as the wave breaks over it, and arcs torn towards the core.
 	for i in range(6):
-		if effects.size() >= effect_limit:
-			break
 		var angle = i * TAU / 6.0 + index * 0.4
 		var edge = at + Vector2(cos(angle), sin(angle)) * (Rules.HALF_WIDTH * 0.85)
 		var inward = (at - edge).normalized()
-		emitter(Vector3(edge.x, 0.3, edge.y), color, 10, 0.75, 6.0, 22.0, 0.3, -1.0, Vector3(inward.x, 0.25, inward.y))
-	flash(Vector3(at.x, 2.4, at.y), color, 5.0 + index * 1.5, 0.3, 14.0)
+		emitter(Vector3(edge.x, 0.3, edge.y), color, 10, 0.75, 6.5, 22.0, 0.2, -1.0, Vector3(inward.x, 0.25, inward.y))
+		schedule(i * 0.05, func(): lightning(Vector3(edge.x, 0.3, edge.y), Vector3(edge.x + inward.x * 3.0, 0.8, edge.y + inward.y * 3.0), color, 0.35, 0.3, 0.06))
+	flash(Vector3(at.x, 2.4, at.y), color, 6.0 + index * 1.5, 0.3, 14.0)
 	shake(0.3 + index * 0.12)
 
 func singularity_swallow(at: Vector2) -> void:
 	# One round going down the throat: a short bright lick around the core.
 	if effects.size() >= effect_limit:
 		return
-	var ring = torus(self, Vector3(at.x, 0.62, at.y), 0.42, 0.04, Color("fff0cf", 0.95), true)
-	ring.rotation.z = PI * 0.5
-	ring.scale = Vector3.ONE * 2.1
-	effects.append({"node": ring, "v": Vector3.ZERO, "ttl": 0.22, "life": 0.22, "gravity": false, "base": Vector3.ONE * 2.1})
-	emitter(Vector3(at.x, 0.62, at.y), Color("ffd79a"), 6, 0.25, 2.4, 120.0, 0.18, 0.0, Vector3.UP)
+	var ring = Light.ring(self, Vector3(at.x, 0.72, at.y), 0.6, 0.05, Color("fff0cf", 0.95))
+	effects.append({"node": ring, "v": Vector3.ZERO, "ttl": 0.25, "life": 0.25, "gravity": false, "base": Vector3.ONE * 2.1})
+	if fx != null:
+		fx.star(Vector3(at.x, 1.0, at.y), Color("ffe2b0"), 1.8, 0.18)
+	emitter(Vector3(at.x, 0.62, at.y), Color("ffd79a"), 6, 0.25, 2.4, 120.0, 0.16, 0.0, Vector3.UP)
 
 func shock_pulse(at: Vector2) -> void:
-	# Two rings racing outwards, a dome of light over the pilot and a spray of sparks.
-	var color = Rules.power_color("stun")
+	# A wave of electricity across the whole field, a web of lightning under the pilot, a bubble that
+	# swells round it and arcs thrown out in every direction.
+	var color = Color("6cc4ff")
 	var pale = Color("eafaff")
+	floor_mark(at, 21.0, Light.Mark.SHOCK, color, 0.8)
+	floor_mark(at, 9.0, Light.Mark.WEB, color, 0.9, 12.0)
 	for wave in range(2):
 		if effects.size() >= effect_limit:
 			break
-		var ring = torus(self, Vector3(at.x, 0.35 + wave * 0.15, at.y), 1.0, 0.09 - wave * 0.03, Color(pale if wave == 0 else color, 0.95), true)
-		ring.scale = Vector3.ONE * 0.2
+		var ring = Light.ring(self, Vector3(at.x, 0.35 + wave * 0.15, at.y), 1.0, 0.028, Color(pale if wave == 0 else color, 0.95))
 		effects.append({"node": ring, "v": Vector3.ZERO, "ttl": 0.7 + wave * 0.15, "life": 0.7 + wave * 0.15, "gravity": false, "base": Vector3.ONE * (9.0 + wave * 3.0), "grow": true, "tint": color})
-	var dome = sphere(self, Vector3(at.x, 0.5, at.y), Vector3.ONE * 1.2, Color(color, 0.45), true)
-	effects.append({"node": dome, "v": Vector3.ZERO, "ttl": 0.45, "life": 0.45, "gravity": false, "base": Vector3.ONE * 3.4, "grow": true, "tint": color})
-	emitter(Vector3(at.x, 0.5, at.y), pale, 26, 0.6, 7.0, 85.0, 0.3, -5.0, Vector3.UP)
-	flash(Vector3(at.x, 1.2, at.y), color, 6.5, 0.4, 13.0)
+	if effects.size() < effect_limit:
+		var bubble = MeshInstance3D.new()
+		var ball = SphereMesh.new()
+		ball.radial_segments = 32
+		ball.rings = 16
+		bubble.mesh = ball
+		bubble.material_override = shield_material(color, 6.0, 1.2)
+		bubble.position = Vector3(at.x, 0.4, at.y)
+		bubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(bubble)
+		effects.append({"node": bubble, "v": Vector3.ZERO, "ttl": 0.5, "life": 0.5, "gravity": false, "base": Vector3(5.0, 3.4, 5.0), "grow": true, "tint": color, "shield": 1.2})
+	for k in range(7):
+		var angle = k * TAU / 7.0 + randf_range(-0.25, 0.25)
+		var tip = Vector3(at.x, 0.2, at.y) + Vector3(cos(angle), 0, sin(angle)) * randf_range(2.6, 4.6)
+		schedule(k * 0.025, func(): lightning(Vector3(at.x, 0.8, at.y), tip, color, 0.36, 0.34, 0.07))
+	if fx != null:
+		fx.star(Vector3(at.x, 0.8, at.y), pale, 4.4, 0.34)
+	emitter(Vector3(at.x, 0.5, at.y), pale, 26, 0.6, 8.0, 85.0, 0.16, -5.0, Vector3.UP)
+	flash(Vector3(at.x, 1.2, at.y), color, 8.0, 0.4, 13.0)
 	shake(0.45)
 
 func rebuild_flash(positions: Array) -> void:
-	# Each brick comes back inside a ring of light, so the wall visibly grows again.
+	# Each brick comes back inside a ring that closes on it, under a shaft of light, so the wall visibly grows again.
+	var color = Color("7dff5a")
+	var middle = Vector2.ZERO
 	for at in positions:
-		if effects.size() >= effect_limit:
-			return
-		burst(at, Rules.power_color("rebuild"), false)
-		var ring = torus(self, Vector3(at.x, 0.42, at.y), 0.62, 0.07, Color(Rules.power_color("rebuild"), 0.95), true)
-		ring.scale = Vector3(2.0, 1.0, 2.0)
-		effects.append({"node": ring, "v": Vector3.ZERO, "ttl": 0.55, "life": 0.55, "gravity": false, "base": Vector3(2.0, 1.0, 2.0), "tint": Rules.power_color("rebuild")})
+		middle += at
+		if effects.size() + 1 >= effect_limit:
+			continue
+		var ring = Light.ring(self, Vector3(at.x, 0.3, at.y), 0.62, 0.05, Color(color, 0.95))
+		effects.append({"node": ring, "v": Vector3(0, 0.5, 0), "ttl": 0.6, "life": 0.6, "gravity": false, "base": Vector3.ONE * 2.2, "tint": color})
+		var shaft = Light.rod(self, Vector3(at.x, 1.2, at.y), 0.15, 2.4, Color(color, 0.9))
+		shaft.material_override.set_shader_parameter("taper", 1.0)
+		effects.append({"node": shaft, "v": Vector3.ZERO, "ttl": 0.75, "life": 0.75, "gravity": false, "base": Vector3.ONE, "keep": true})
+		if fx != null:
+			fx.star(Vector3(at.x, 0.6, at.y), Color("eaffdc"), 1.5, 0.3)
+			fx.embers(Vector3(at.x, 0.3, at.y), color, 5, 2.2, 0.18, 0.8, Vector3.UP, 30.0, 0.6)
+	if not positions.is_empty():
+		floor_mark(middle / positions.size(), 6.4, Light.Mark.SEAL, color, 0.9)
 
 func build_sentry(team: int) -> Node3D:
 	# A squat little gun platform: ceramic drum on a brass ring, a barrel that recoils, and
@@ -4582,23 +4668,30 @@ func update_sentries(rules, dt: float) -> void:
 			sentries.erase(id)
 
 func spawn_flash(at: Vector2, color: Color) -> void:
-	# A sentry arriving: it unfolds out of a ring of light.
-	if effects.size() + 2 >= effect_limit:
-		return
-	var ring = torus(self, Vector3(at.x, 0.12, at.y), 0.7, 0.06, Color(color, 0.9), true)
-	ring.scale = Vector3(0.3, 1, 0.3)
-	effects.append({"node": ring, "v": Vector3.ZERO, "ttl": 0.5, "life": 0.5, "gravity": false, "base": Vector3(2.4, 1, 2.4), "grow": true, "tint": color})
-	emitter(Vector3(at.x, 0.3, at.y), color, 18, 0.6, 4.0, 60.0, 0.24, -3.0, Vector3.UP)
-	flash(Vector3(at.x, 0.8, at.y), color, 4.0, 0.35, 8.0)
+	# A sentry arriving: it unfolds out of a seal of light, under a column that comes down with it.
+	floor_mark(at, 4.0, Light.Mark.SEAL, color, 1.1)
+	floor_mark(at, 5.0, Light.Mark.SHOCK, color, 0.5)
+	if effects.size() + 1 < effect_limit:
+		var column = Light.rod(self, Vector3(at.x, 2.4, at.y), 0.4, 4.8, Color(color, 0.95))
+		column.material_override.set_shader_parameter("taper", 1.0)
+		column.material_override.set_shader_parameter("coil", 0.6)
+		effects.append({"node": column, "v": Vector3.ZERO, "ttl": 0.7, "life": 0.7, "gravity": false, "base": Vector3.ONE, "keep": true})
+	if fx != null:
+		fx.star(Vector3(at.x, 0.7, at.y), color.lightened(0.5), 3.0, 0.35)
+	emitter(Vector3(at.x, 0.3, at.y), color, 18, 0.6, 5.0, 60.0, 0.18, -3.0, Vector3.UP)
+	flash(Vector3(at.x, 0.8, at.y), color, 5.0, 0.4, 8.0)
 
 func sentry_down(at: Vector2, team: int) -> void:
-	# And leaving: the drum blows apart, the ring collapses, the floor is scorched.
+	# And leaving: the drum blows apart in a ball of fire.
 	var color = CYAN if team == 0 else CORAL
 	burst(at, color, true)
-	emitter(Vector3(at.x, 0.4, at.y), Color("ffd7a1"), 26, 0.7, 7.0, 95.0, 0.3, -6.0, Vector3.UP)
-	dust(Vector3(at.x, 0.15, at.y), Color("c9b79a"), 10, 0.9, 2.0, 0.8)
-	flash(Vector3(at.x, 0.7, at.y), color, 6.0, 0.4, 9.0)
-	scorch(at, 2.2, color, 1.0)
+	if fx != null:
+		fx.blast(Vector3(at.x, 0.5, at.y), Color("ff8a2a"), 1.1)
+		fx.debris(Vector3(at.x, 0.6, at.y), [DARK, color, Color("8a8f98")], 14, 7.0, 0.14, 1.2)
+	floor_mark(at, 5.0, Light.Mark.SHOCK, color, 0.5)
+	dust(Vector3(at.x, 0.5, at.y), Color("5d5752"), 7, 1.2, 2.0, 0.8)
+	flash(Vector3(at.x, 0.7, at.y), color, 7.0, 0.4, 9.0)
+	scorch(at, 2.4, Color("ff7a2a"), 1.2)
 	shake(0.45)
 
 func update_power_effects(rules, dt: float) -> void:
@@ -4688,7 +4781,9 @@ func update_power_effects(rules, dt: float) -> void:
 				if part is MeshInstance3D:
 					if part.name == "Seal": continue
 					var energy = part.material_override
-					if not (energy is ShaderMaterial and energy.shader == ENERGY):
+					if part.name == "Ground":
+						energy.set_shader_parameter("progress", wind)
+					if not (energy is ShaderMaterial and (energy.shader == ENERGY or Light.is_light(energy))):
 						energy = ShaderMaterial.new()
 						energy.shader = ENERGY
 						part.material_override = energy
@@ -4717,15 +4812,19 @@ func update_power_effects(rules, dt: float) -> void:
 			# BIT DE ELITE's beam is the same sun drawn thin: about one brick across.
 			var girth = beat * fade * (Rules.SUN_BEAM_HALF_WIDTH / Rules.SUN_RAY_HALF_WIDTH if String(state.ultimate_id) == "sun_beam" else 1.0)
 			ray.scale = Vector3(reach, girth, girth)
-			ray.get_node("Spiral").rotation.x = clock * 6.0
-			for i in range(4):
-				var halo: Node3D = ray.get_node("Ring%d" % i)
-				# The rings travel away from the gun, over and over.
-				halo.position.x = fmod(0.1 + i * 0.25 + clock * 0.55, 1.0)
-				halo.scale = Vector3.ONE * (1.0 + sin(clock * 9.0 + i) * 0.12)
+			var along = Vector3(aim.x, 0, aim.y)
 			if fmod(clock, 0.1) < dt:
-				emitter(muzzle, Color("fff4d2"), 10, 0.4, 7.0, 24.0, 0.3, -1.5, Vector3(aim.x, 0, aim.y))
+				emitter(muzzle, Color("ffe9a8"), 10, 0.4, 9.0, 24.0, 0.18, -1.5, along)
 				shake(0.28)
+				if fx != null:
+					# Flames torn off the beam all the way down, and the sun itself burning at the barrel.
+					fx.star(muzzle + along * 0.3, Color("fff4d2"), 5.0 * girth, 0.16)
+					fx.glow(muzzle + along * 0.2, Color("ff9a2e"), 4.4 * girth, 0.18, 1.1)
+					for k in range(7 if quality_level > 1 else 4):
+						var spot = muzzle + along * randf_range(0.6, Rules.HALF_LENGTH * 1.9)
+						if Rules.point_inside(self.walls, Vector2(spot.x, spot.z)):
+							fx.emit("fire", spot + Vector3(randf_range(-0.6, 0.6), randf_range(-0.2, 0.5), randf_range(-0.6, 0.6)) * girth, along * 7.0 + Vector3(0, 1.4, 0), Color("ff7a1a"), 0.55 * girth, 1.5 * girth, 0.36, 0.0, 1.6, 0.0, 0.8, randf_range(-3.0, 3.0))
+							fx.emit("spark", spot, along * 9.0 + Vector3(randf_range(-2, 2), randf_range(0.5, 3), randf_range(-2, 2)), Color("ffd06a"), 0.12, 0.02, 0.4, -4.0, 1.0, 0.12)
 			# The ray lights the arena it crosses: a wide warm lamp down its length and a
 			# white-hot one at the barrel.
 			var down = Vector3(aim.x, 0, aim.y)
@@ -4745,7 +4844,7 @@ func update_power_effects(rules, dt: float) -> void:
 			vortex.scale = Vector3.ONE * lerpf(0.6, 1.35, draw_in) * (1.0 + sin(clock * 24.0) * 0.03)
 			vortex.get_node("Disc").rotation.y = clock * lerpf(2.6, 9.5, draw_in)
 			vortex.get_node("Rim").scale = Vector3.ONE * (1.0 + sin(clock * 17.0) * 0.07)
-			vortex.get_node("Halo").scale = Vector3.ONE * (1.0 + sin(clock * 11.0) * 0.12)
+			vortex.get_node("Halo").scale = Vector3.ONE * vortex.scale.x * 4.2 * (1.0 + sin(clock * 11.0) * 0.10)
 			vortex.get_node("Core").scale = Vector3.ONE * lerpf(0.8, 1.15, draw_in)
 			for i in range(4):
 				var lance: Node3D = vortex.get_node("Lance%d" % i)
@@ -4807,8 +4906,13 @@ func update_power_effects(rules, dt: float) -> void:
 					# Where it lands: small yellow and orange sparks, thrown back off the hit.
 					var hit: Vector2 = path[leg + 1]
 					var back = Vector3(-travel.x, 0.6, -travel.y).normalized()
-					fx.sparks(Vector3(hit.x, SHOT_HEIGHT, hit.y), Color("ffd23f"), 3, 4.5, 0.06, 0.22, back, 70.0, -5.0)
-					fx.sparks(Vector3(hit.x, SHOT_HEIGHT, hit.y), Color("ff8a3c"), 2, 3.5, 0.05, 0.2, back, 80.0, -5.0)
+					var spot = Vector3(hit.x, SHOT_HEIGHT, hit.y)
+					fx.star(spot, Color("ffd0c0"), 2.2, 0.12)
+					fx.glow(spot, Color("ff2f45"), 1.9, 0.14, 1.1)
+					fx.emit("fire", spot, back * 1.2 + Vector3(0, 0.8, 0), Color("ff4a2a"), 0.4, 1.0, 0.26, 0.0, 2.0, 0.0, 0.4, randf_range(-3.0, 3.0))
+					fx.sparks(spot, Color("ffb03f"), 5, 8.0, 0.09, 0.32, back, 60.0, -7.0)
+					var mouth: Vector3 = muzzle_of(who)
+					fx.star(mouth, Color("ffd0c8"), 1.8, 0.1)
 
 
 func build_power_effects() -> void:
@@ -4824,11 +4928,7 @@ func build_power_effects() -> void:
 		for data in Rules.map_bricks(map):
 			if data.team != team:
 				continue
-			var dome = box(cape, Vector3(data.p.x, 0.36, data.p.y), Vector3(0.66, 0.78, 0.4), Color(Rules.power_color("mirror"), 0.34), true, 0.1)
-			dome.rotation.y = -data.rotation
-			# A bright lid makes the cape read from across the arena, not just up close.
-			var lid = box(cape, Vector3(data.p.x, 0.75, data.p.y), Vector3(0.6, 0.035, 0.34), Color(Rules.power_color("mirror"), 0.85), true, 0.01)
-			lid.rotation.y = -data.rotation
+			hologram(cape, data, Vector3(0.68, 0.84, 0.44), Color("35d8ff"))
 		cape.hide()
 		var walls = Node3D.new()
 		walls.name = "Walls"
@@ -4854,52 +4954,49 @@ func build_power_effects() -> void:
 		var ray = Node3D.new()
 		ray.name = "SunRay"
 		root.add_child(ray)
-		# Modelled from 0 to 1 along +X: an opaque white core, a solid sun-coloured body
-		# and a soft corona around them, plus rings that ride down the beam.
-		# Solid now: a white core, an opaque sun body, an opaque orange sheath and only the
-		# outermost corona see-through; a spiral of flame bands turns round it.
-		for layer in [[0.13, Color("fff3c7")], [0.42, Color("ffca0b")], [0.56, Color("ff701a")], [0.66, Color(Color("ff9a3c"), 0.16)]]:
-			var tube = cylinder(ray, Vector3(0.5, 0, 0), float(layer[0]), 1.0, layer[1], true, 20)
-			tube.rotation.z = PI * 0.5
+		# Modelled from 0 to 1 along +X: a wide corona of fire, the body of the sun with two coils of
+		# light wound round it, and a white core (see light_shapes.gd). They all run away from the gun.
+		for layer in [[0.98, Color("ff5a12", 0.75), 0.8, 0.0, 0.2], [0.66, Color("ff9a1e", 1.0), 1.3, 0.34, 0.7], [0.34, Color("ffe27a", 1.0), 2.0, 0.0, 1.0]]:
+			var tube = Light.rod(ray, Vector3(0.5, 0, 0), layer[0], 1.0, layer[1])
+			tube.rotation.z = -PI * 0.5
+			tube.material_override.set_shader_parameter("flow", layer[2])
+			tube.material_override.set_shader_parameter("coil", layer[3])
+			tube.material_override.set_shader_parameter("heat", layer[4])
 		var spiral = Node3D.new()
 		spiral.name = "Spiral"
 		ray.add_child(spiral)
-		for k in range(36):
-			var along = (k + 0.5) / 36.0
-			var turn = k * 0.9
-			var band = box(spiral, Vector3(along, cos(turn) * 0.6, sin(turn) * 0.6), Vector3(0.022, 0.1, 0.1), Color("fff1c2"), true, 0.01)
-			band.rotation.x = turn
 		for i in range(4):
-			var halo = torus(ray, Vector3(0.1 + i * 0.25, 0, 0), 0.62, 0.06, Color("ff9a3c"))
+			var halo = Node3D.new()
 			halo.name = "Ring%d" % i
-			halo.rotation.z = PI * 0.5
+			ray.add_child(halo)
 		ray.hide()
 		var vortex = Node3D.new()
 		vortex.name = "Vortex"
 		root.add_child(vortex)
 		# A hole, not a light: an opaque black core, a searing rim around it, three discs of
-		# debris lying flat, and four lances of light bent around the edge.
-		var core = sphere(vortex, Vector3.ZERO, Vector3.ONE * 0.74, Color("04050a"), false)
+		# light lying flat, and four lances bent around the edge.
+		var halo_ball = Light.ball(vortex, Vector3.ZERO, 1.9, Color("8a3cff", 0.85))
+		halo_ball.name = "Halo"
+		halo_ball.set_meta("size", halo_ball.scale)
+		var core = sphere(vortex, Vector3.ZERO, Vector3.ONE * 0.78, Color("04050a"), false)
 		core.name = "Core"
-		# A wider, softer shadow around it: the light nearby is bent, not lit.
-		sphere(vortex, Vector3.ZERO, Vector3.ONE * 1.12, Color("05070d", 0.45), false)
-		var rim = torus(vortex, Vector3.ZERO, 0.52, 0.09, Color("fff3d8"), true)
+		var rim = Light.ring(vortex, Vector3.ZERO, 0.56, 0.055, Color("ffe9c4"))
 		rim.name = "Rim"
 		rim.rotation.x = 0.16
-		var rim_glow = torus(vortex, Vector3.ZERO, 0.6, 0.2, Color("ffc46a", 0.45), true)
-		rim_glow.name = "Halo"
-		rim_glow.rotation.x = 0.16
 		var disc = Node3D.new()
 		disc.name = "Disc"
 		vortex.add_child(disc)
 		for i in range(3):
-			var ring = torus(disc, Vector3(0, -0.04 * i, 0), 0.88 + i * 0.36, 0.075 - i * 0.014, Color(Rules.power_color("singularity"), 0.95 - i * 0.2), true)
+			var ring = Light.ring(disc, Vector3(0, -0.04 * i, 0), 0.92 + i * 0.40, 0.075 - i * 0.012, Color(Color("b04dff"), 0.95 - i * 0.12))
 			ring.name = "Ring%d" % i
-			ring.scale = Vector3(1, 0.18, 1)
 			ring.rotation.x = 0.13 + i * 0.05
+			ring.material_override.set_shader_parameter("flow", 3.0)
 		for i in range(4):
 			var angle = i * TAU / 4.0
-			var lance = box(vortex, Vector3(cos(angle) * 1.05, 0, sin(angle) * 1.05), Vector3(0.9, 0.035, 0.035), Color("ffd79a"), true, 0.01)
+			var lance = Node3D.new()
+			vortex.add_child(lance)
+			lance.position = Vector3(cos(angle) * 1.05, 0, sin(angle) * 1.05)
+			Light.bar(lance, Vector3(-0.6, 0, 0), Vector3(0.6, 0, 0), 0.045, Color("ffd79a"))
 			lance.name = "Lance%d" % i
 			lance.rotation.y = -angle
 		vortex.hide()
@@ -4920,16 +5017,14 @@ func build_power_effects() -> void:
 		seal_mat.set_shader_parameter("age", 0.25)
 		seal.material_override = seal_mat
 		windup.add_child(seal)
-		torus(windup, Vector3(0, 0.5, 0), 0.9, 0.05, Color(GOLD, 0.7), true)
+		Light.ring(windup, Vector3(0, 0.5, 0), 0.95, 0.045, Color(GOLD, 0.95))
 		for i in range(4):
 			var angle = i * TAU / 4
-			cylinder(windup, Vector3(cos(angle) * 0.9, 0.5, sin(angle) * 0.9), 0.07, 0.5, Color(GOLD, 0.6), true, 10)
-		# Ground seal makes the cast readable before the bright discharge, even from above.
-		torus(windup, Vector3(0, 0.055, 0), 1.04, 0.022, Color(GOLD, 0.7), true)
-		for spoke in range(8):
-			var bearing = spoke * TAU / 8.0
-			var mark = box(windup, Vector3(cos(bearing)*1.04, 0.06, sin(bearing)*1.04), Vector3(0.20, 0.025, 0.035), Color(GOLD, 0.7), true, 0.006)
-			mark.rotation.y = -bearing
+			Light.rod(windup, Vector3(cos(angle) * 0.95, 0.7, sin(angle) * 0.95), 0.06, 1.0, Color(GOLD, 0.95)).material_override.set_shader_parameter("taper", 1.0)
+		# The seal on the floor makes the cast readable before the bright discharge, even from above.
+		var ground = Light.mark(windup, Vector3(0, 0.055, 0), Vector2(3.0, 3.0), Light.Mark.SEAL, Color(GOLD, 0.95))
+		ground.name = "Ground"
+		ground.visible = floor_marks
 		windup.hide()
 		var beam = Node3D.new()
 		beam.name = "Beam"
@@ -4939,14 +5034,13 @@ func build_power_effects() -> void:
 			var limb = Node3D.new()
 			limb.name = "Leg%d" % leg
 			beam.add_child(limb)
-			# A solid beam: a white-hot core inside an opaque body of the laser's colour,
-			# and only a thin glow round it.
-			var core_tube = cylinder(limb, Vector3(0.5, 0, 0), 0.06, 1.0, Color("fff6ea"), true, 12)
-			core_tube.rotation.z = PI * 0.5
-			var body_tube = cylinder(limb, Vector3(0.5, 0, 0), 0.12, 1.0, Rules.power_color("laser"), true, 14)
-			body_tube.rotation.z = PI * 0.5
-			var glow_tube = cylinder(limb, Vector3(0.5, 0, 0), 0.19, 1.0, Color(Rules.power_color("laser").lightened(0.2), 0.3), true, 14)
-			glow_tube.rotation.z = PI * 0.5
+			# A blaster held down: a wide glow, a dense body with two threads wound round it and a white core.
+			for layer in [[0.22, Color("ff1f3a", 0.60), 1.0, 0.0, 0.2], [0.105, Color("ff3450", 1.0), 2.2, 1.1, 1.0]]:
+				var tube = Light.rod(limb, Vector3(0.5, 0, 0), layer[0], 1.0, layer[1])
+				tube.rotation.z = -PI * 0.5
+				tube.material_override.set_shader_parameter("flow", layer[2])
+				tube.material_override.set_shader_parameter("coil", layer[3])
+				tube.material_override.set_shader_parameter("heat", layer[4])
 		beam.hide()
 		# The new shields. Dome: a shell of light over the wall. Slow field: a veil over the
 		# defended half. Sponge: a golden skin over the bricks. Immunity: a halo on the pilot.
@@ -4976,18 +5070,18 @@ func build_power_effects() -> void:
 		shell.material_override = shield_material(deep(Rules.power_color("dome")), 11.0)
 		shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		dome.add_child(shell)
-		torus(dome, Vector3(bank.x, 0.05, bank.y), 1.0, 0.06, Color(deep(Rules.power_color("dome")), 0.95), true).scale = Vector3(Rules.HALF_WIDTH * 1.1, 1.0, 2.3)
+		Light.ring(dome, Vector3(bank.x, 0.07, bank.y), 1.0, 0.022, Color("4fd8ff", 0.95)).scale = Vector3(Rules.HALF_WIDTH * 1.1, 1.0, 2.3)
 		dome.hide()
 		var field = Node3D.new()
 		field.name = "SlowField"
 		root.add_child(field)
-		# The slow field: a low veil over the defended half, a bright border on the half-way line
-		# and rings of slowed time rolling out across the floor.
-		box(field, Vector3(0, 0.35, side_sign * Rules.HALF_LENGTH * 0.5), Vector3(Rules.HALF_WIDTH * 2.0, 0.7, Rules.HALF_LENGTH), Color(Rules.power_color("slow"), 0.4), true, 0.02)
-		segment(field, Vector3(-Rules.HALF_WIDTH, 0.08, 0.15 * side_sign), Vector3(Rules.HALF_WIDTH, 0.08, 0.15 * side_sign), 0.14, 0.06, Color("eaffea", 0.95), true)
-		segment(field, Vector3(-Rules.HALF_WIDTH, 0.72, 0.15 * side_sign), Vector3(Rules.HALF_WIDTH, 0.72, 0.15 * side_sign), 0.08, 0.04, Color(Rules.power_color("slow"), 0.9), true)
+		# The slow field: a honeycomb of light over the defended half with waves rolling through it, a curtain
+		# standing on the half-way line and rings of slowed time opening across the floor.
+		var honey = Light.mark(field, Vector3(0, 0.06, side_sign * Rules.HALF_LENGTH * 0.5), Vector2(Rules.HALF_WIDTH * 2.0, Rules.HALF_LENGTH), Light.Mark.FIELD, Color("4be07a", 0.80), 17.0)
+		honey.name = "Honey"
+		Light.curtain(field, Vector3(0, 0.05, 0.15 * side_sign), Rules.HALF_WIDTH * 2.0, 1.5, Color("6dff9a", 0.85))
 		for k in range(3):
-			var wave = torus(field, Vector3(0, 0.05, side_sign * Rules.HALF_LENGTH * 0.5), 1.0, 0.03, Color(Rules.power_color("slow"), 0.8), true)
+			var wave = Light.ring(field, Vector3(0, 0.08, side_sign * Rules.HALF_LENGTH * 0.5), 1.0, 0.014, Color("8dffb0", 0.85))
 			wave.name = "Wave%d" % k
 		field.hide()
 		var sponge = Node3D.new()
@@ -4996,14 +5090,15 @@ func build_power_effects() -> void:
 		for data in Rules.map_bricks(map):
 			if data.team != team:
 				continue
-			var skin = box(sponge, Vector3(data.p.x, 0.4, data.p.y), Vector3(0.62, 0.7, 0.36), Color(Rules.power_color("sponge"), 0.7), true, 0.1)
-			skin.rotation.y = -data.rotation
+			hologram(sponge, data, Vector3(0.66, 0.78, 0.42), Color("ffc61a"))
 		sponge.hide()
 		var halo_node = Node3D.new()
 		halo_node.name = "Immune"
 		root.add_child(halo_node)
-		torus(halo_node, Vector3(0, 0.08, 0), 0.9, 0.07, Color(IMMUNE_GLOW, 0.95), true)
-		var spin_ring = torus(halo_node, Vector3(0, 1.0, 0), 1.0, 0.025, Color("fff3c8", 0.95), true)
+		var blessed = Light.mark(halo_node, Vector3(0, 0.07, 0), Vector2(2.9, 2.9), Light.Mark.SEAL, Color(IMMUNE_GLOW, 0.95))
+		blessed.name = "Ground"
+		blessed.visible = floor_marks
+		var spin_ring = Light.ring(halo_node, Vector3(0, 1.0, 0), 1.05, 0.03, Color("ffe08a", 0.95))
 		spin_ring.name = "Orbit"
 		spin_ring.rotation.x = 1.1
 		# The bubble: a lattice of white light around the pilot.
@@ -5144,3 +5239,20 @@ func ultimate_accent(at: Vector2, id: String, pilot: int = -1) -> void:
 		var radial = Vector3(cos(a), 0, sin(a))
 		feedback_chip(origin + radial * (0.95 if inward else 0.22), radial * (-2.0 if inward else 2.4) + Vector3.UP * (2.3 if rising else 0.55), tint, 0.24, Vector3(0.055, 0.22 if rising else 0.055, 0.12))
 	shake(0.30)
+
+## A skin of light over a brick (the mirror cape, the sponge): the faces see-through and the edges burning.
+func hologram(parent: Node3D, brick: Dictionary, size: Vector3, color: Color) -> void:
+	var skin = MeshInstance3D.new()
+	var shape = BoxMesh.new()
+	shape.size = size
+	skin.mesh = shape
+	if not materials.has("holo" + str(color)):
+		var mat = ShaderMaterial.new()
+		mat.shader = preload("res://shaders/fx_holo.gdshader")
+		mat.set_shader_parameter("tint", color)
+		materials["holo" + str(color)] = mat
+	skin.material_override = materials["holo" + str(color)]
+	skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(skin)
+	skin.position = Vector3(brick.p.x, size.y * 0.5 + 0.02, brick.p.y)
+	skin.rotation.y = -brick.rotation

@@ -15,9 +15,6 @@ func check(ok: bool, description: String) -> void:
 func _initialize() -> void:
 	call_deferred("run")
 
-func floor_glow(projectile: Node3D) -> Color:
-	return projectile.get_node("FloorGlow").material_override.get_shader_parameter("tint")
-
 func run() -> void:
 	check(Skins.CATALOG.size() == 72 and Skins.CATALOG.slice(24).all(func(e): return e.has("relic_of")), "Catalog has 24 official skins and 48 relics")
 	check(Skins.CATALOG[0].level == 0 and Skins.CATALOG[0].name == "BIT", "First skin is the default robot, Bit")
@@ -114,11 +111,11 @@ func run() -> void:
 	game.rules.balls.append({"id": 901, "owner": 1, "p": Vector2(0, -2), "v": Vector2.DOWN, "bounces": 0, "ttl": 4.0, "damage": 1, "boosted": false})
 	game.rules.balls.append({"id": 902, "owner": 0, "p": Vector2(1, 2), "v": Vector2.UP, "bounces": 0, "ttl": 4.0, "damage": 2, "boosted": true})
 	arena.update_state(game.rules, 0, 1.0 / 60)
-	var aura = func(id): return arena.projectiles[id].get_node("Orb").material_override.get_shader_parameter("tint")
+	var aura = func(id): return arena.lasers.look_of(id).color
 	check(aura.call(900) == Color("c6a8ff"), "Órbita shots glow violet")
 	check(aura.call(901) == arena.CORAL, "Default rival keeps the current coral team pigment")
-	check(floor_glow(arena.projectiles[900]) == Color(arena.CYAN, 0.6) and floor_glow(arena.projectiles[901]) == Color(arena.CORAL, 0.6), "Floor glow identifies teams with the current arena palette")
-	check(aura.call(902) == arena.GOLD and arena.projectiles[902].get_node("Orb").material_override.get_shader_parameter("charged") == 1.0, "Boosted shots stay gold, with their charge ring")
+	check(arena.lasers.look_of(900).team == arena.CYAN and arena.lasers.look_of(901).team == arena.CORAL, "The light on the floor identifies teams with the current arena palette")
+	check(aura.call(902) == arena.GOLD and arena.lasers.look_of(902).charged, "Boosted shots stay gold, with their coil of energy")
 	game.rules.balls.clear()
 	arena.update_state(game.rules, 0, 1.0 / 60)
 	arena.set_skin(0, 0)

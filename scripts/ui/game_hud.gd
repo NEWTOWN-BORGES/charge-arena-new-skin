@@ -35,6 +35,7 @@ signal replay_requested
 signal video_changed(fps: int, quality: int, sync: bool, counter: bool, shadows: bool)
 signal battery_saver_changed(on: bool)
 signal comic_style_changed(on: bool)
+signal floor_marks_changed(on: bool)
 signal video_opened
 signal audio_changed(enabled: bool, volume: float)
 signal layout_changed
@@ -149,6 +150,7 @@ var privacy_id_label: Label
 var language_choice: OptionButton
 var battery_choice: CheckButton
 var comic_choice: CheckButton
+var marks_choice: CheckButton
 # Set by main: this match is online, and the queue has waited long enough to offer the AI.
 var online = false
 var offer_ai = false
@@ -3595,6 +3597,11 @@ func build_video_menu() -> void:
 	picture = option_section(option_pages[2], "IMAGEM")
 	quality_choice = video_option(picture, "Qualidade", ["Leve", "Médio", "Alto"])
 	fps_choice = video_option(picture, "Limite de FPS", ["30", "45", "60", "90"])
+	marks_choice = big_toggle(picture, "Marcas no chão")
+	marks_choice.toggled.connect(func(on): floor_marks_changed.emit(on))
+	var marks_note = label("As ondas, o gelo e os raios de luz que os poderes deixam no chão. Sem elas, o jogo fica mais leve.", 17, MUTED)
+	marks_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	picture.add_child(marks_note)
 	sync_choice = big_toggle(picture, "VSync")
 	shadow_choice = big_toggle(picture, "Sombras reais (mais pesado)")
 	# Real shadows are gone from the game: the toggle stays built but hidden.
@@ -3890,6 +3897,7 @@ func sync_video(settings) -> void:
 	shadow_choice.set_pressed_no_signal(settings.shadows)
 	battery_choice.set_pressed_no_signal(settings.battery_saver)
 	comic_choice.set_pressed_no_signal(settings.comic)
+	marks_choice.set_pressed_no_signal(settings.floor_marks)
 	fps_label.visible = settings.show_fps
 	video_note.text = "Se o jogo travar, escolhe Leve ou baixa o limite de FPS."
 	refresh_option_chips()

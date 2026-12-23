@@ -357,8 +357,8 @@ func run() -> void:
 	game.arena.explosion(Vector2(0.2, 0.4), Rules.EXPLOSION_RADIUS)
 	check(game.arena.fx.heads["ring"] != rings_before, "The blast draws an expanding ring")
 	game.arena.update_state(game.rules, 0, 1.0 / 60)
-	var pellet = game.arena.projectiles[game.rules.balls[0].id]
-	check(pellet.get_node("Orb").scale.x < 0.78, "Air pellets are drawn smaller than a normal shot")
+	var pellet: Dictionary = game.arena.lasers.look_of(game.rules.balls[0].id)
+	check(int(pellet.style) == 3 and pellet.length < game.arena.LaserBolts.LOOKS[0][0], "Air pellets fly as crescents, shorter than a normal shot")
 	game.return_to_menu()
 	print("POWERS_RESULT failures=", failures)
 	quit(failures)

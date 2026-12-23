@@ -32,7 +32,7 @@ func run() -> void:
 	game.start_pve()
 	game.pause_ai = true
 	await process_frame
-	var names = ["charging", "unleash", "sun_ray", "meteor", "thunder", "bloom", "plunder", "singularity", "void_burst"]
+	var names = ["charging", "unleash", "sun_ray", "sun_tick", "sun_beam", "meteors", "b_forge", "meteor", "thunder", "bloom", "plunder", "singularity", "void_burst"]
 	check(names.all(func(n): return game.tones.has(n) and game.tones[n].data.size() > 1000), "Each ultimate cue is a real waveform")
 	var voices: Array = names.map(func(n): return game.tones[n])
 	check(voices.all(func(v): return voices.count(v) == 1), "No two of them share a sound")
@@ -54,7 +54,7 @@ func run() -> void:
 			hush(game)
 			for tick in range(60):
 				game._physics_process(1.0 / 60)
-			check(heard(game, "sun_ray" if id == "sun_ray" else "thunder"), "%s: the effect itself is heard while it lasts" % id)
+			check(heard(game, "sun_tick" if id == "sun_ray" else "thunder"), "%s: the effect itself is heard while it lasts" % id)
 		if id == "singularity":
 			# The collapse rumbles with the discharge; the release has its own boom.
 			check(heard(game, "singularity"), "singularity: the collapse is heard as it draws in")

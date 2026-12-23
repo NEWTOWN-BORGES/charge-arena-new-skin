@@ -31,7 +31,9 @@ func run() -> void:
 	basic.merge({"id": 1000, "boosted": false, "damage": 1}, true)
 	game.rules.balls.append(basic)
 	game.arena.update_state(game.rules, 0, 1.0 / 60)
-	check(game.arena.projectiles[999].get_node("Orb").scale.x > game.arena.projectiles[1000].get_node("Orb").scale.x, "Boosted projectile remains visibly larger than the basic shot")
+	var big: Dictionary = game.arena.lasers.look_of(999)
+	var plain: Dictionary = game.arena.lasers.look_of(1000)
+	check(big.radius > plain.radius and big.length > plain.length, "Boosted bolt remains visibly larger than the basic shot")
 	for brick in game.rules.bricks:
 		if brick.team == 1:
 			brick.hp = 0

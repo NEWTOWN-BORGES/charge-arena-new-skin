@@ -160,6 +160,8 @@ const SAVER_FPS = 30
 var battery_saver = false
 # The comic look on trial (ArtStyle "bd"): ink lines and flat paint.
 var comic = false
+# The marks of light the powers leave on the floor (waves, frost, seals, lightning).
+var floor_marks = true
 var runtime_scale = 1.0
 var runtime_fps = 60
 var smooth_hud = true
@@ -228,6 +230,7 @@ func load_preferences(path: String = CONFIG_PATH) -> void:
 	configure(saved_fps, saved_quality, bool(config.get_value("video", "vsync", true)), bool(config.get_value("video", "show_fps", false)), int(saved_shadows))
 	battery_saver = bool(config.get_value("video", "battery_saver", false))
 	comic = bool(config.get_value("video", "comic", false))
+	floor_marks = bool(config.get_value("video", "floor_marks", true))
 	apply_look()
 
 # Whether the comic look in use was put there by this option (and so is ours to take back).
@@ -290,6 +293,7 @@ func save_preferences(path: String = CONFIG_PATH) -> Error:
 	config.set_value("video", "shadows", shadows)
 	config.set_value("video", "battery_saver", battery_saver)
 	config.set_value("video", "comic", comic)
+	config.set_value("video", "floor_marks", floor_marks)
 	config.set_value("video", "performance_version", 2)
 	config.set_value("video", "presentation_version", 3)
 	config.set_value("video", "low_end_version", 1)
@@ -327,6 +331,7 @@ func apply(viewport: Viewport, arena) -> void:
 	smooth_hud = level > 0
 	arena.trail_interval = [0.11, 0.06, 0.035][level]
 	arena.set_quality(level)
+	arena.set_floor_marks(floor_marks)
 	arena.set_shadows(shadows and not battery_saver)
 
 func step_up(current: int) -> int:

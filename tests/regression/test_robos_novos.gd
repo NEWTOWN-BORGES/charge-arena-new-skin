@@ -262,7 +262,7 @@ func overload() -> void:
 	Robots.force_new = ["batida_novo"]
 	view.surge_flash(Vector2(1.0, 2.0))
 	var born: Array = view.effects.slice(before)
-	check(ribbon.call().size() == 1 and born.size() == 9, "com a marca, dois anéis, o batimento e seis cruzes (%d)" % born.size())
+	check(ribbon.call().size() == 1 and born.size() == 12 and born.filter(func(e): return e.has("mark")).size() == 2, "com a marca, dois anéis, o batimento, a coluna, seis cruzes e duas marcas no chão (%d)" % born.size())
 	check(born.all(func(e): return Vector2(e.node.position.x - 1.0, e.node.position.z - 2.0).length() < 1.0), "à volta dela")
 	var lace: Mesh = view.shapes[ribbon.call()[0]]
 	var box: AABB = lace.get_aabb()
@@ -617,11 +617,12 @@ func shards() -> void:
 	check(orb.visible and orb.scale.x > 1.4, "e o vazio cresce por cima da garra")
 	view.build_power_effects()
 	var vortex: Node3D = view.power_nodes[0].get_node("Vortex")
-	var rim: Material = vortex.get_node("Rim").material_override
+	var rim := func() -> Color: return vortex.get_node("Rim").material_override.get_shader_parameter("tint")
+	var usual: Color = rim.call()
 	view.tint_vortex(vortex, body)
-	check(vortex.get_node("Rim").material_override != rim, "a singularidade dele é violeta, como a anomalia do mapa")
+	check(rim.call() != usual, "a singularidade dele é violeta, como a anomalia do mapa")
 	view.tint_vortex(vortex, null)
-	check(vortex.get_node("Rim").material_override == rim, "e a dos outros é a de sempre")
+	check(rim.call() == usual, "e a dos outros é a de sempre")
 	view.spread_wings(0, body, true, true)
 	run.call(20)
 	check(wheel.stage == Shards.THROWN and not orb.visible, "com ela aberta na arena, já não a tem na mão")
@@ -745,7 +746,7 @@ func rubro() -> void:
 	view.build_power_effects()
 	var vortex: Node3D = view.power_nodes[0].get_node("Vortex")
 	view.tint_vortex(vortex, body)
-	var ring: Color = vortex.get_node("Disc/Ring0").material_override.albedo_color
+	var ring: Color = vortex.get_node("Disc/Ring0").material_override.get_shader_parameter("tint")
 	check(ring.r > 0.9 and ring.b < 0.4, "a singularidade dele é cor de sangue (%s)" % ring.to_html(false))
 	view.effect_limit = 200
 	view.void_wave(body, Vector3.ZERO, 10.0, 0.5, 3.4, 3.2)

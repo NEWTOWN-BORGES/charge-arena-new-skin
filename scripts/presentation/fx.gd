@@ -6,8 +6,8 @@ extends Node3D
 const PARTICLE = preload("res://shaders/fx_particle.gdshader")
 const SMOKE = preload("res://shaders/fx_smoke.gdshader")
 const DEBRIS = preload("res://shaders/fx_debris.gdshader")
-const KINDS = {"glow": 0, "spark": 1, "star": 2, "ring": 3}
-const CAPACITY = {"glow": 384, "spark": 320, "star": 64, "ring": 48, "smoke": 160, "debris": 128}
+const KINDS = {"glow": 0, "spark": 1, "star": 2, "ring": 3, "fire": 4}
+const CAPACITY = {"glow": 384, "spark": 420, "star": 64, "ring": 48, "fire": 96, "smoke": 160, "debris": 128}
 
 var now = 0.0
 var quality = 2
@@ -111,77 +111,91 @@ func cone_direction(direction: Vector3, cone: float) -> Vector3:
 	var up = axis.cross(side)
 	return (axis * cos(spread) + (side * cos(around) + up * sin(around)) * sin(spread)).normalized()
 
+func fire(at: Vector3, color: Color, count: int, size: float, life: float, spread: float = 0.3, speed: float = 1.2) -> void:
+	# Balls of flame (or plasma, in any other colour) that swell, tear and burn out.
+	for i in range(scale_count(count)):
+		var way = Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(0.1, 1.0), rng.randf_range(-1.0, 1.0))
+		emit("fire", at + Vector3(way.x, way.y * 0.4, way.z) * spread, way * speed, color, size * rng.randf_range(0.45, 0.65), size * rng.randf_range(0.9, 1.25), life * rng.randf_range(0.7, 1.15), 0.0, 2.0, 0.0, 0.5, rng.randf_range(-1.2, 1.2))
+
 # --- composed moments ----------------------------------------------------------------------
 func muzzle(at: Vector3, direction: Vector3, color: Color, duration: float, spark_count: int, size: float = 0.85) -> void:
-	# The shot leaving the barrel, with a shape and a direction: a white-hot core for a
-	# frame or two, a coloured bloom opening a little ahead of it, one bright streak down
-	# the line of fire and a few sparks in a narrow cone. Gone in about a tenth of a second.
+	# A blaster going off: a white flare with its rays, a tongue of plasma pushed out of the
+	# barrel, one long sliver of light down the line of fire and a few sparks in a narrow cone.
 	var forward = direction.normalized()
-	star(at, Color(1.0, 0.97, 0.9), size, duration)
-	glow(at + forward * 0.18, color.lightened(0.2), size * 1.2, duration * 1.9, 1.4)
-	glow(at, Color(1.0, 0.95, 0.85), size * 0.5, duration * 0.9, 1.2)
-	emit("spark", at, forward * 12.0, color.lightened(0.45), size * 0.3, size * 0.06, duration * 2.4, 0.0, 5.0, 0.2)
+	star(at + forward * 0.05, color.lightened(0.55), size * 1.9, duration * 1.3)
+	glow(at + forward * 0.15, color, size * 1.9, duration * 2.2, 1.3)
+	emit("fire", at + forward * 0.12, forward * 2.6, color, size * 0.42, size * 0.75, duration * 2.6, 0.0, 6.0)
+	emit("spark", at, forward * 15.0, color.lightened(0.3), size * 0.34, size * 0.08, duration * 2.6, 0.0, 5.0, 0.2)
 	for i in range(scale_count(spark_count)):
-		var dir = cone_direction(forward, 24.0)
-		emit("spark", at, dir * rng.randf_range(4.5, 8.0), color.lightened(0.25), 0.06, 0.015, rng.randf_range(0.07, 0.13), -2.0, 6.0, 0.1)
+		var dir = cone_direction(forward, 26.0)
+		emit("spark", at, dir * rng.randf_range(5.0, 10.0), color.lightened(0.2), 0.085, 0.02, rng.randf_range(0.09, 0.18), -2.0, 5.0, 0.1)
 
 func impact(at: Vector3, heading: Vector3, color: Color, material: String, amount: int, size: float = 0.7) -> void:
-	# Where a shot lands, in the language of what it hit. `heading` is the shot's direction
+	# Where a bolt lands, in the language of what it hit. `heading` is the shot's direction
 	# at the moment of contact; sparks leave against it (back towards the shooter) or along
 	# it after a bounce, never in a plain round puff.
 	var back = (-heading).normalized() if heading != Vector3.ZERO else Vector3.UP
 	match material:
 		"brick":
-			# THOCK: one short flash on the face. Nothing else - bricks are hit constantly and
-			# a phone pays for every transparent pixel.
-			star(at, color.lightened(0.5), size, 0.07)
+			# The bolt bursts on the face of the brick: a flare, a splash of plasma and sparks thrown back.
+			star(at, color.lightened(0.35), size * 1.7, 0.13)
+			emit("fire", at, back * 0.8 + Vector3(0, 0.6, 0), color, size * 0.40, size * 0.85, 0.24, 0.0, 3.0)
+			for i in range(scale_count(4)):
+				emit("spark", at, cone_direction((back + Vector3.UP * 0.5).normalized(), 55.0) * rng.randf_range(3.5, 7.5), color.lightened(0.25), 0.09, 0.02, rng.randf_range(0.14, 0.28), -8.0, 3.0, 0.1)
 		"metal":
 			# TANG: bright sparks raking off in the direction the shot bounced away.
-			star(at, Color(1.0, 0.95, 0.8), size, 0.07)
+			star(at, Color(1.0, 0.95, 0.8), size * 1.7, 0.13)
+			glow(at, Color("ffb347"), size * 1.3, 0.16)
 			var along = heading.normalized() if heading != Vector3.ZERO else Vector3.UP
-			for i in range(scale_count(amount + 2)):
-				var dir = cone_direction((along + Vector3.UP * 0.25).normalized(), 30.0)
-				emit("spark", at, dir * rng.randf_range(6.0, 10.0), Color(1.0, 0.82, 0.45), 0.08, 0.015, rng.randf_range(0.12, 0.22), -9.0, 3.5, 0.14)
+			for i in range(scale_count(amount + 6)):
+				var dir = cone_direction((along + Vector3.UP * 0.35).normalized(), 34.0)
+				emit("spark", at, dir * rng.randf_range(6.0, 12.0), Color(1.0, 0.76, 0.34), 0.10, 0.02, rng.randf_range(0.16, 0.34), -10.0, 3.0, 0.14)
 		"shield":
 			# BWOM: a ripple standing up off the surface and a soft glow, no chips.
-			ring(Vector3(at.x, maxf(at.y - 0.4, 0.04), at.z), color, 0.5, 0.3)
-			glow(at, color, 0.7, 0.2, 1.8)
-			star(at, color.lightened(0.4), size * 0.8, 0.1)
+			ring(Vector3(at.x, maxf(at.y - 0.4, 0.04), at.z), color, 0.75, 0.34)
+			glow(at, color, 1.2, 0.24, 1.8)
+			star(at, color.lightened(0.3), size * 1.5, 0.16)
 		"wall":
-			# A dry knock: a small flash and a few sparks along the new line.
+			# The bolt folds on the wall: a flare and a rake of sparks along its new line.
 			var along = heading.normalized() if heading != Vector3.ZERO else Vector3.UP
-			star(at, color.lightened(0.3), size * 0.7, 0.06)
-			for i in range(scale_count(maxi(2, amount / 2))):
-				var dir = cone_direction(along, 28.0)
-				emit("spark", at, dir * rng.randf_range(4.0, 7.0), color.lightened(0.3), 0.06, 0.015, rng.randf_range(0.08, 0.14), -4.0, 4.0, 0.12)
+			star(at, color.lightened(0.35), size * 1.5, 0.12)
+			glow(at, color, size * 1.2, 0.16)
+			for i in range(scale_count(maxi(4, amount))):
+				var dir = cone_direction((along + Vector3.UP * 0.2).normalized(), 34.0)
+				emit("spark", at, dir * rng.randf_range(4.0, 9.0), color.lightened(0.25), 0.085, 0.02, rng.randf_range(0.10, 0.22), -5.0, 3.5, 0.12)
 		_:
 			hit(at, color, 0.8)
 
 func break_apart(at: Vector3, heading: Vector3, colors: Array, amount: int) -> void:
-	# CRACK, kept light on purpose: a white flash and a ring on the floor, two particles in
-	# all. No chunks, sparks or smoke - breaking bricks is the most frequent event of a
-	# match and those were costing frames on phones.
+	# CRACK: a white flare, a burst of the wall's own light, a ring on the floor and, on the
+	# phones that can, a handful of pieces thrown the way the bolt was going.
 	var tint: Color = colors[1] if colors.size() > 1 else Color.WHITE
-	star(at, Color(1.0, 0.96, 0.88), 0.9, 0.09)
-	ring(Vector3(at.x, 0.05, at.z), tint.lightened(0.2), 0.42, 0.26)
+	star(at, Color(1.0, 0.96, 0.88), 1.7, 0.16)
+	emit("fire", at, Vector3(0, 1.2, 0), tint, 0.5, 1.15, 0.34, 0.0, 2.0)
+	ring(Vector3(at.x, 0.05, at.z), tint.lightened(0.1), 0.62, 0.34)
+	if quality > 1:
+		sparks(at, tint.lightened(0.2), 6, 6.0, 0.09, 0.32, Vector3.UP, 85.0, -9.0)
+		debris(at, colors, 4, 4.6, 0.12, 0.7, heading.normalized() * 0.6 if heading != Vector3.ZERO else Vector3.ZERO)
 
 func pulse(at: Vector3, color: Color, radius: float, life: float) -> void:
 	# A wave of energy on the floor, for the defence falling and the goal.
 	ring(Vector3(at.x, 0.06, at.z), color, radius, life)
-	glow(Vector3(at.x, 0.5, at.z), color, radius * 0.7, life * 0.6, 1.8)
+	glow(Vector3(at.x, 0.5, at.z), color, radius * 1.1, life * 0.6, 1.8)
 
 func hit(at: Vector3, color: Color, strength: float = 1.0) -> void:
 	# A shot landing: a hot star, a flash and a spray of sparks.
-	star(at, color.lightened(0.3), 0.55 * strength, 0.16)
-	glow(at, color, 0.7 * strength, 0.2)
-	sparks(at, color.lightened(0.2), int(7 * strength), 5.5 * strength, 0.12, 0.3)
+	star(at, color.lightened(0.3), 1.1 * strength, 0.18)
+	glow(at, color, 1.1 * strength, 0.22)
+	sparks(at, color.lightened(0.2), int(8 * strength), 6.0 * strength, 0.11, 0.3)
 
 func blast(at: Vector3, color: Color, radius: float) -> void:
-	# An explosion: white core, coloured fireball, shock ring on the floor, embers and smoke.
-	glow(at, Color(1, 0.96, 0.85), radius * 0.9, 0.18, 1.8)
-	glow(at, color, radius * 1.3, 0.38, 1.5)
-	star(at, color.lightened(0.4), radius * 1.4, 0.22)
-	ring(Vector3(at.x, 0.05, at.z), color, radius, 0.45)
-	sparks(at, color.lightened(0.25), 20, 9.0, 0.16, 0.45, Vector3.UP, 95.0)
-	embers(at, color, 14, 4.0, 0.22, 0.6, Vector3.UP, 90.0, -2.5)
-	smoke(Vector3(at.x, 0.3, at.z), Color("3a3440").lerp(color, 0.15), 6, radius * 0.6, 1.1, radius * 0.4)
+	# An explosion: a white flare for an instant, a fireball that tears and burns out in soot,
+	# a hard shock ring along the floor, sparks and embers, and smoke once the fire is gone.
+	star(at, color.lightened(0.5), radius * 2.6, 0.24)
+	glow(at, color, radius * 2.8, 0.40, 1.2)
+	fire(at, color, 9, radius * 1.05, 0.62, radius * 0.42, radius * 1.5)
+	fire(at + Vector3(0, 0.2, 0), color.lightened(0.15), 4, radius * 0.8, 0.40, radius * 0.18, radius * 0.6)
+	ring(Vector3(at.x, 0.05, at.z), color, radius * 1.25, 0.5)
+	sparks(at, color.lightened(0.25), 26, 11.0, 0.13, 0.55, Vector3.UP, 95.0)
+	embers(at, color, 12, 4.5, 0.16, 0.8, Vector3.UP, 90.0, -3.0)
+	smoke(Vector3(at.x, 0.5, at.z), Color("3a3440").lerp(color, 0.15), 4, radius * 0.6, 1.2, radius * 0.4, 0.8)

@@ -9,6 +9,7 @@ const HUD = preload("res://scripts/ui/game_hud.gd")
 const MatchIntro = preload("res://scripts/ui/match_intro.gd")
 const VideoSettings = preload("res://scripts/settings/video_settings.gd")
 const Music = preload("res://scripts/audio/music_player.gd")
+const ArenaAmbience = preload("res://scripts/audio/arena_ambience.gd")
 const Skins = preload("res://scripts/progression/skins.gd")
 const PowerShop = preload("res://scripts/gameplay/powers.gd")
 const GameSettings = preload("res://scripts/settings/game_settings.gd")
@@ -87,6 +88,8 @@ var packets_received = 0
 var mouse_firing = false
 var video = VideoSettings.new()
 var music
+# The sound of the arena itself: the sea, the rain, the forge.
+var place: Node
 var visual_packet_age = 0.0
 var hud_timer = 0.0
 var fps_timer = 0.0
@@ -182,6 +185,7 @@ func _ready() -> void:
 	hud.video_changed.connect(change_video)
 	hud.battery_saver_changed.connect(change_battery_saver)
 	hud.comic_style_changed.connect(change_comic_style)
+	hud.floor_marks_changed.connect(change_floor_marks)
 	hud.video_opened.connect(func(): mouse_firing = false)
 	hud.audio_changed.connect(change_audio)
 	video.apply(get_viewport(), arena)
@@ -193,6 +197,11 @@ func _ready() -> void:
 	music.load_preferences()
 	hud.sync_audio(music)
 	music.play("menu")
+	place = ArenaAmbience.new()
+	add_child(place)
+	place.heard.connect(func(where: String, index: int):
+		if where == "tempestade" and index == 0:
+			arena.far_lightning())
 	configure_test_access(OS.has_feature("open_test"))
 	skins.load_preferences()
 	cosmetics.load_preferences()
@@ -1958,6 +1967,17 @@ func update_feedback_mix(dt: float) -> void:
 		if voice.playing:
 			voice.volume_db = float(voice.get_meta("mix_gain", -18.0)) + volume + (arena_duck_db if voice.get_meta("secondary", false) else 0.0)
 
+## The sound of the arena: there while the match is, a breath of it in a pause.
+func follow_place() -> void:
+	if mode == "menu" or not is_instance_valid(arena) or rules.players.size() < 2:
+		place.leave()
+		return
+	place.visit(ArenaTheme.id_for(arena.map), arena.map.has("corrupted"), arena.quality_level > 0)
+	place.volume = game_settings.sfx_volume
+	place.alone = not music.enabled or music.volume < 0.05
+	place.hushed = pve_paused or hud.video_overlay.visible or network_status != ""
+	place.phase = rules.phase
+
 func change_sensitivity(level: int) -> void:
 	game_settings.configure(game_settings.difficulty, game_settings.aim_guide, level)
 	save_game_settings()
@@ -1984,6 +2004,10 @@ func change_comic_style(on: bool) -> void:
 		ComicLook.uninstall(get_tree())
 	# Materials, ink hulls and the grade are all chosen as the world is built: start again.
 	get_tree().reload_current_scene()
+
+func change_floor_marks(on: bool) -> void:
+	video.floor_marks = on
+	change_video(video.fps, video.quality, video.vsync, video.show_fps, video.shadows)
 
 func change_battery_saver(on: bool) -> void:
 	video.battery_saver = on
@@ -2079,12 +2103,13 @@ func play_events() -> void:
 			var hard_skin = Skins.CATALOG[clampi(int(arena.unit_skins[int(event.team)]), 0, Skins.CATALOG.size() - 1)].has("hard_of") if int(arena.unit_skins[int(event.team)]) < Skins.CATALOG.size() else false
 			var pitch = 0.8 if hard_skin else 1.0
 			play_tone("unleash", 0.0, false, pitch)
+			place.stir()
 			if tones.has(String(event.get("id", ""))):
 				play_tone(String(event.id), 1.5 if hard_skin else 0.0, false, pitch)
 		elif event.kind == "sun_ray":
 			# The beam is drawn from the gun; this is the discharge around it.
 			arena.sun_ray(event.p, event.heading, event.width)
-			play_tone("sun_ray")
+			play_tone("sun_tick")
 		elif event.kind == "meteor":
 			arena.meteor_fall(event.p, event.radius, randf() < 0.5)
 			if int(event.team) == local_team: haptic(28, 0.38)
@@ -2673,6 +2698,7 @@ func _process(dt: float) -> void:
 		return
 	update_sustained_haptics()
 	update_feedback_mix(dt)
+	follow_place()
 	hud.fps_label.visible = video.show_fps and mode != "menu"
 	if mode == "menu" and menu_preview_timer >= 0:
 		menu_preview_timer -= dt
