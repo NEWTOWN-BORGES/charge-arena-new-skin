@@ -85,7 +85,9 @@ func run() -> void:
 		# A shot is an event now (shot_feedback), not a jump in the cooldown.
 		arena.shot_feedback(0, true)
 		arena.update_state(game.rules, 0, 1.0 / 60)
-		check(rigged and unit.get_node("Body/Gun/Flash").scale.x > 0.2, "Skin %d has every animated part and fires muzzle flash" % skin)
+		# Only a gun flashes: the ones with a blade cut, the others throw (shot_forms.gd).
+		var gun: bool = arena.ShotForms.of(skin) == arena.ShotForms.BURST
+		check(rigged and (unit.get_node("Body/Gun/Flash").scale.x > 0.2) == gun, "Skin %d has every animated part and %s" % [skin, "fires muzzle flash" if gun else "no flash of a barrel"])
 		if skin == 5:
 			# Eclipse's face is the visor of its helmet (or, on a fused hull, in the trunk).
 			var screen = unit.get_node_or_null("Body/Head/Robot_screen")

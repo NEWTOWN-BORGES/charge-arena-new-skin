@@ -5,7 +5,9 @@
     python3 tools/compose_power_sfx.py --levels   # only puts the ones already made at their level
 
 The shots are blasters: a wire struck at one end, whose high notes run ahead of the low ones, with
-a snap in front, a thump under it and its own echo; every robot has its own wire. The powers are
+a snap in front, a thump under it and its own echo; every robot has its own wire. The robots with no
+gun throw something else (scripts/presentation/shot_forms.gd) and sound like it: a blade through the
+air, a drill let go, a dose blown out, a chain running, a crossbow's string, a leaf. The powers are
 built from the same few materials - fire, arcs of electricity, air, ice, metal, low booms - with
 the room around them, band-limited so nothing whines on a phone speaker. The ultimate's two-second
 charge is a low hum that swells, with a heartbeat that speeds up and a breath of air at the top.
@@ -357,6 +359,86 @@ def shot(robot, variant):
     elif kind == "sun":
         x = mix(x, shimmer(seconds, [64, 68, 71], 0.55, 7), band(noise(seconds), 900, 5000) * env(seconds, 0.004, 14) * 0.25)
     return echo(x, (62 + 6 * variant, 0.26), (131, 0.12))
+
+
+# --- what the robots with no gun throw ---------------------------------------------------------
+def swish(seconds, centre, low, high, width):
+    """Something thin going by: the low air opens and closes slowly, the high air only as the edge passes."""
+    t = t_of(seconds)
+    edges = np.geomspace(low, high, 7)
+    out = np.zeros_like(t)
+    for k in range(6):
+        out += band(noise(seconds), edges[k], edges[k + 1]) * np.exp(-((t - centre) / (width * (1.7 - 0.2 * k))) ** 2) * (0.6 + 0.1 * k)
+    return out / np.abs(out).max()
+
+
+def steel(seconds, partials, decay, start=0.02):
+    """A blade left ringing by its own speed."""
+    t = np.clip(t_of(seconds) - start, 0, None)
+    out = sum(np.sin(2 * np.pi * f * t * (1 + 0.004 * np.exp(-t * 20))) * np.exp(-t * decay * (0.7 + 0.35 * k)) / (1 + 0.5 * k) for k, f in enumerate(partials))
+    return out * np.clip(t / 0.006, 0, 1) / 2.0
+
+
+def blade(variant, dark):
+    """HELIO's sword is light and rings; ECLIPSE's is heavy and drags the dark behind it."""
+    bend = (1.0, 1.08, 0.93)[variant]
+    if dark:
+        x = mix(swish(0.50, 0.062, 170 * bend, 3600 * bend, 0.036), steel(0.50, [f * bend for f in (742, 1187, 1836, 2710)], 9.5) * 0.34,
+                boom(0.30, 150, 50, 11) * 0.62, lowpass(whoosh(0.42, 1500, 130, rise=False), 1200) * 0.55, hum(0.40, 62, 0.9) * env(0.40, 0.03, 8) * 0.30)
+        return echo(x, (74 + 5 * variant, 0.24), (150, 0.12))
+    x = mix(swish(0.42, 0.050, 330 * bend, 7600 * bend, 0.027), steel(0.42, [f * bend for f in (1568, 2489, 3729, 5274)], 10.5) * 0.36,
+            boom(0.18, 170, 80, 18) * 0.30, shimmer(0.42, [76, 80, 83], 0.34, 9))
+    return echo(x, (60 + 5 * variant, 0.22), (128, 0.10))
+
+
+def bore(variant):
+    """BIGORNA's drill: it spins up in an instant and is let go."""
+    bend = (1.0, 1.07, 0.94)[variant]
+    t = t_of(0.40)
+    f = (120 + 420 * np.clip(t / 0.10, 0, 1) ** 1.5 * np.exp(-np.clip(t - 0.10, 0, None) * 4)) * bend
+    whirr = np.tanh(signal.sawtooth(2 * np.pi * np.cumsum(f) / SR) * 1.8) * (0.62 + 0.38 * np.sin(2 * np.pi * 47 * t)) * env(0.40, 0.012, 8)
+    grit = band(noise(0.40), 1100, 5200) * (0.5 + 0.5 * np.sin(2 * np.pi * 47 * t)) * env(0.40, 0.004, 13)
+    return echo(mix(band(whirr, 110, 3800) * 0.72, grit * 0.36, at(0.40, clank(410 * bend, 0.24) * 0.62, 0.045), boom(0.26, 170, 54, 13) * 0.95, snap(0.004) * 0.45), (66, 0.2))
+
+
+def dose(variant):
+    """BATIDA's syringe: a breath of compressed air, the tick of the glass, and her heartbeat under it."""
+    bend = (1.0, 1.06, 0.95)[variant]
+    puff = band(noise(0.22), 900 * bend, 6800) * env(0.22, 0.003, 24)
+    glass = steel(0.30, [2637 * bend, 4186 * bend], 22, 0.0) * 0.42
+    return echo(mix(puff, glass, swish(0.30, 0.05, 700, 6000, 0.022) * 0.45, boom(0.16, 170, 70, 18) * 0.65, at(0.36, boom(0.16, 130, 62, 20) * 0.55, 0.105)), (58, 0.18))
+
+
+def anchor(variant):
+    """GANCHO's grapnel: the launcher's thump and the chain running after it."""
+    bend = (1.0, 1.06, 0.95)[variant]
+    x = np.zeros(int(SR * 0.52))
+    for k in range(9):
+        x += at(0.52, clank((1050 + 260 * rng.random()) * bend, 0.09) * (0.44 - 0.035 * k), 0.030 + 0.033 * k + 0.007 * rng.random())
+    push = lowpass(noise(0.30), 1100) * env(0.30, 0.002, 15)
+    return echo(mix(x, push * 0.85, boom(0.30, 170, 52, 12) * 1.05, swish(0.40, 0.06, 240, 3200, 0.035) * 0.55, clank(330 * bend, 0.26) * 0.42, snap(0.004) * 0.4), (72, 0.2))
+
+
+def string(variant):
+    """FAISCA's crossbow: the string, the stock, and the current that goes with the arrow."""
+    bend = (1.0, 1.07, 0.94)[variant]
+    t = t_of(0.36)
+    pluck = sum(np.sin(2 * np.pi * 174 * bend * n * t * (1 + 0.010 * np.exp(-t * 30))) * np.exp(-t * (11 + 5 * n)) / n for n in range(1, 9))
+    stock = band(noise(0.06), 600, 2600) * env(0.06, 0.0008, 60)
+    return echo(mix(pluck * 0.52, stock * 0.8, swish(0.36, 0.045, 800, 8200, 0.020) * 0.62, arc(0.28, 12, 130, 7000) * 0.42, snap(0.003) * 0.7), (60 + 5 * variant, 0.24), (127, 0.1))
+
+
+def leaf(variant):
+    """BROTO's leaf: a pod that pops and a flutter."""
+    bend = (1.0, 1.08, 0.93)[variant]
+    t = t_of(0.13)
+    pop = np.sin(2 * np.pi * np.cumsum(330 * bend + 760 * bend * t / 0.13) / SR) * env(0.13, 0.004, 20)
+    t = t_of(0.34)
+    flutter = band(noise(0.34), 1900, 7800) * (0.25 + 0.75 * np.clip(np.sin(2 * np.pi * 31 * bend * t), 0, 1)) * env(0.34, 0.010, 9)
+    return echo(mix(pop * 0.85, at(0.34, flutter, 0.02) * 0.62, swish(0.34, 0.05, 600, 6000, 0.026) * 0.50, boom(0.14, 210, 95, 22) * 0.5), (57, 0.16))
+
+
+THROWN = {3: leaf, 4: bore, 5: lambda v: blade(v, True), 7: string, 8: dose, 9: anchor, 10: lambda v: blade(v, False)}
 
 
 def hit(variant):
@@ -891,7 +973,7 @@ for name in ("blast", "rapid", "air", "ghost", "laser", "rebuild", "mirror", "wa
     SOUNDS["ability_" + name] = (globals()["ability_" + name], -16.5, 0.38)
 for robot in range(len(SHOTS)):
     for variant in range(3):
-        SOUNDS["shot_%d_%d" % (robot, variant)] = (lambda r=robot, v=variant: shot(r, v), -18.5, 0.28)
+        SOUNDS["shot_%d_%d" % (robot, variant)] = (lambda r=robot, v=variant: THROWN[r](v) if r in THROWN else shot(r, v), -18.5, 0.28)
 
 
 def refresh_audit():

@@ -3,6 +3,7 @@ extends Node3D
 ## A particle is written into a ring buffer once when it is born; its shader animates it
 ## from the launch packed into the instance (see shaders/fx_particle.gdshader). Every kind is
 ## one MultiMesh, one draw, however many particles are alive.
+const ShotForms = preload("res://scripts/presentation/shot_forms.gd")
 const PARTICLE = preload("res://shaders/fx_particle.gdshader")
 const SMOKE = preload("res://shaders/fx_smoke.gdshader")
 const DEBRIS = preload("res://shaders/fx_debris.gdshader")
@@ -129,6 +130,30 @@ func muzzle(at: Vector3, direction: Vector3, color: Color, duration: float, spar
 	for i in range(scale_count(spark_count)):
 		var dir = cone_direction(forward, 26.0)
 		emit("spark", at, dir * rng.randf_range(5.0, 10.0), color.lightened(0.2), 0.085, 0.02, rng.randf_range(0.09, 0.18), -2.0, 5.0, 0.1)
+
+## O que salta do braço de quem não traz arma de fogo (shot_forms.gd): nada de clarões de cano.
+func release(form: int, at: Vector3, direction: Vector3, color: Color, spark_count: int) -> void:
+	var forward = direction.normalized()
+	match form:
+		ShotForms.DRILL:      # limalha e pó da rocha
+			glow(at + forward * 0.1, color, 0.75, 0.10, 1.3)
+			for i in range(scale_count(spark_count + 3)):
+				emit("spark", at, cone_direction((forward + Vector3.UP * 0.3).normalized(), 75.0) * rng.randf_range(3.0, 8.0), Color("ffdca0"), 0.09, 0.02, rng.randf_range(0.10, 0.24), -9.0, 3.0, 0.10)
+			smoke(at, Color("b8b0a4"), 2, 0.30, 0.34, 0.18, 0.3)
+		ShotForms.NEEDLE:      # um sopro e umas gotas da dose
+			glow(at + forward * 0.1, Color(1.0, 0.97, 0.97), 0.55, 0.09, 1.7)
+			for i in range(scale_count(spark_count + 1)):
+				emit("glow", at, cone_direction(forward, 30.0) * rng.randf_range(2.5, 6.0), color, 0.11, 0.04, rng.randf_range(0.14, 0.26), -6.0, 2.0)
+		ShotForms.HOOK:        # fumo do lançador e a corrente a correr
+			smoke(at + forward * 0.1, Color("d9d3c8"), 3, 0.30, 0.36, 0.14, 0.35)
+			for i in range(scale_count(spark_count)):
+				emit("spark", at, cone_direction(forward, 40.0) * rng.randf_range(3.0, 7.0), Color("ffe2b0"), 0.08, 0.02, rng.randf_range(0.10, 0.20), -6.0, 3.0, 0.10)
+		ShotForms.LEAF:        # pólen e pétalas
+			for i in range(scale_count(spark_count + 2)):
+				emit("glow", at, cone_direction((forward + Vector3.UP * 0.5).normalized(), 65.0) * rng.randf_range(1.2, 3.4), color.lerp(Color("fff7c0"), rng.randf()), 0.13, 0.05, rng.randf_range(0.22, 0.42), -2.0, 3.0)
+		_:                     # a corda da besta
+			star(at, color.lightened(0.4), 0.70, 0.10)
+			glow(at, color, 0.75, 0.12, 1.4)
 
 func impact(at: Vector3, heading: Vector3, color: Color, material: String, amount: int, size: float = 0.7) -> void:
 	# Where a bolt lands, in the language of what it hit. `heading` is the shot's direction

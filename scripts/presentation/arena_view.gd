@@ -29,6 +29,7 @@ const ArenaDiorama = preload("res://scripts/presentation/arena_diorama.gd")
 const ArenaLife = preload("res://scripts/presentation/arena_life.gd")
 const Fx = preload("res://scripts/presentation/fx.gd")
 const LaserBolts = preload("res://scripts/presentation/laser_bolts.gd")
+const ShotForms = preload("res://scripts/presentation/shot_forms.gd")
 const Light = preload("res://scripts/presentation/light_shapes.gd")
 const CombatFinish = preload("res://scripts/presentation/combat_finish.gd")
 const AnchorShot = preload("res://scripts/presentation/anchor_shot.gd")
@@ -170,6 +171,9 @@ var dilation_left = 0.0
 var dilation_rate = 1.0
 var shake_scale = 0.55
 var shot_age = [1.0, 1.0]
+# What each round in the air is (shot_forms.gd) and from which side the blade that threw it came: id -> [form, side].
+var projectile_form: Dictionary = {}
+var cut_side: Dictionary = {}
 var feedback_pool: Array[Node3D] = []
 var feedback_allocated = 0
 const FEEDBACK_POOL_LIMIT = 80
@@ -1815,6 +1819,7 @@ func sit(seat: int) -> void:
 ## Through its eyes the pilot's own head would be in the way.
 func thin_shields(on: bool) -> void:
 	lasers.material_override.set_shader_parameter("fina", 1.0 if on else 0.0)
+	lasers.material_override.set_shader_parameter("tomba", 0.42 if on else 0.24)
 	for shell in find_children("Shell", "MeshInstance3D", true, false):
 		if shell.material_override is ShaderMaterial and shell.material_override.shader == SHIELD:
 			shell.material_override.set_shader_parameter("thin", 1.0 if on else 0.0)
@@ -2540,7 +2545,8 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 		var recoil = recoil_curve(age)
 		if mover == null:
 			raise_gun(pilot, body, recoil, age)
-		gun.get_node("Flash").scale = Vector3.ONE * maxf(0.001, 0.42 * (1.0 - age / feel.get_value("muzzle_flash_duration")))
+		var burst_gun: bool = form_of(pilot) == ShotForms.BURST
+		gun.get_node("Flash").scale = Vector3.ONE * maxf(0.001, 0.42 * (1.0 - age / feel.get_value("muzzle_flash_duration")) if burst_gun else 0.0)
 		if mover == null:
 			emote(team, rules, body, [body.get_node("LegL"), body.get_node("LegR")], body.get_node_or_null("Head"), body.get_node_or_null("Arm"), gun)
 			# The transforming arms (BIT's hand-to-cannon, GANCHO's cannon-to-anchor) take their pose.
@@ -2605,7 +2611,11 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 					var ahead = Vector3(ball.v.x, 0, ball.v.y).normalized()
 					if ahead != Vector3.ZERO and chase_seat == Seat.BEHIND:
 						launch = ahead * launch.dot(ahead) + Vector3(0, launch.y, 0)
+				if ShotForms.blade(form_of(shooter)):
+					# It leaves the blade, not a barrel: from in front of the chest, wherever the sword went.
+					launch = Vector3(ball.v.x, 0, ball.v.y).normalized() * 0.15 + Vector3(0, 0.95 - flight, 0)
 			projectile_launch[ball.id] = [launch, 0.0]
+			projectile_form[ball.id] = [form_in_air(rules, ball, shooter), float(cut_side.get(shooter, 1.0))]
 		var node: Node3D = projectiles[ball.id]
 		var head := Vector3(ball.p.x, flight, ball.p.y)
 		if interpolate and previous_motion.balls.has(ball.id):
@@ -2622,7 +2632,7 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 		var heading := Vector3(ball.v.x, 0, ball.v.y)
 		# The bolt: the shooter's skin colour, or the power's; the pool it leaves on the floor keeps the team's, which says
 		# whose it is.
-		lasers.fly(ball.id, head, heading, int(ball.get("bounces", 0)), kind, color, CYAN if int(ball.owner) == 0 else CORAL, charged, ball.get("ghost", false), dt)
+		lasers.fly(ball.id, head, heading, int(ball.get("bounces", 0)), kind, color, CYAN if int(ball.owner) == 0 else CORAL, charged, ball.get("ghost", false), dt, projectile_form[ball.id][0], projectile_form[ball.id][1])
 		var back = -heading.normalized()
 		node.position = head + back * 0.45
 		var lamp: OmniLight3D = node.get_node_or_null("Lamp")
@@ -2658,6 +2668,7 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 			lamp_pool.append(projectiles[id])
 			projectiles.erase(id)
 			projectile_launch.erase(id)
+			projectile_form.erase(id)
 			ball_previous.erase(id)
 	lasers.settle(dt)
 	update_sentries(rules, dt)
@@ -3740,6 +3751,9 @@ func on_centre_line(unit: Node3D, point: Vector3) -> Vector3:
 	var rel: Vector3 = point - unit.position
 	if ahead == Vector3.ZERO:
 		return unit.position + Vector3(0, rel.y, 0)
+	if ShotForms.blade(form_of(units.find(unit))):
+		# The end of a blade goes all over the place while it cuts: what leaves it does so from in front of the chest.
+		return unit.position + ahead * maxf(rel.dot(ahead), 0.9) + Vector3(0, clampf(rel.y, 0.75, 1.35), 0)
 	return unit.position + ahead * rel.dot(ahead) + Vector3(0, rel.y, 0)
 
 func sun_ray(from: Vector2, heading: Vector2, half_width: float) -> void:
@@ -5493,11 +5507,21 @@ func shot_feedback(team: int, local: bool = false, pilot: int = -1) -> void:
 	if pilot < 0 or pilot >= units.size():
 		pilot = team
 	shot_age[pilot] = 0.0
+	var form := form_of(pilot)
+	if ShotForms.blade(form):
+		slash(pilot, team, form, local)
+		return
 	var gun: Node3D = units[pilot].get_node("Body/Gun")
-	gun.get_node("Flash").scale = Vector3.ONE * 0.42
+	gun.get_node("Flash").scale = Vector3.ONE * (0.42 if form == ShotForms.BURST else 0.001)
 	var origin = muzzle_of(pilot)
 	var direction = ahead_of(units[pilot])
-	if fx != null:
+	if fx != null and form != ShotForms.BURST:
+		fx.release(form, origin, direction, shot_colors[team], int(feel.get_value("muzzle_spark_amount") * (1.0 if local else 0.6)))
+		if form == ShotForms.ARROW:
+			# The string lets go: the current snaps from one arm of the crossbow to the other.
+			var across: Vector3 = direction.cross(Vector3.UP).normalized() * 0.34
+			lasers.stroke([origin - across - direction * 0.10, origin + direction * 0.22, origin + across - direction * 0.10], 0.030, shot_colors[team], 0.13, 0.09)
+	elif fx != null:
 		var spark_count = int(feel.get_value("muzzle_spark_amount") * (1.0 if local else 0.6))
 		fx.muzzle(origin, direction, shot_colors[team], feel.get_value("muzzle_flash_duration"), spark_count, feel.get_value("muzzle_flash_size") * (1.0 if local else 0.8) * (0.52 if chase_seat != Seat.BEHIND else 1.0))
 	if chase_seat != Seat.BEHIND:
@@ -5508,6 +5532,43 @@ func shot_feedback(team: int, local: bool = false, pilot: int = -1) -> void:
 		flash(origin, shot_colors[team], 1.1, 0.05, 3.0)
 	if local:
 		shake_level(GameFeel.Level.SHOT, -direction)
+
+## Quem traz uma lâmina não dispara: corta o ar, de um lado ao outro, e é o corte que voa. O golpe é do animador (robot_motion.gd,
+## cut), o arco de luz de laser_bolts.gd.
+func slash(pilot: int, team: int, form: int, local: bool) -> void:
+	var unit: Node3D = units[pilot]
+	var mover = Motion.of(unit.get_node("Body"))
+	var side: float = mover.cut() if mover != null else -float(cut_side.get(pilot, -1.0))
+	cut_side[pilot] = side
+	var way: Vector3 = ahead_of(unit)
+	var across: Vector3 = way.cross(Vector3.UP).normalized() * side
+	var color: Color = shot_colors[team]
+	lasers.sweep(unit, 1.0, way, side, form, color)
+	if fx != null:
+		for i in fx.scale_count(5 if local else 3):
+			var a := randf_range(-1.0, 0.9)
+			var out: Vector3 = (way * cos(a) - across * sin(a)).normalized()
+			fx.emit("spark", unit.position + Vector3.UP * randf_range(0.8, 1.2) + out * randf_range(0.9, 1.3), (out * 2.0 - across * 6.0 * cos(a)) + Vector3.UP * randf_range(-0.5, 1.2), color.lightened(0.35), 0.10, 0.02, randf_range(0.12, 0.24), -3.0, 3.0, 0.10)
+	if chase_seat != Seat.BEHIND:
+		flash(unit.position + way * 0.9 + Vector3.UP * 1.0, color, 1.4 if local else 1.1, 0.09, 4.2)
+	elif local and light_cap() >= 2:
+		flash(unit.position + way * 0.8 + Vector3.UP * 0.9, color, 1.0, 0.07, 3.0)
+	if local:
+		shake_level(GameFeel.Level.SHOT, -across)
+
+## O que atira um piloto (shot_forms.gd): rajadas, cortes, brocas, seringas…
+func form_of(pilot: int) -> int:
+	return ShotForms.of(int(unit_skins[pilot])) if pilot >= 0 and pilot < unit_skins.size() else ShotForms.BURST
+
+## O que é uma bala que acabou de aparecer: a de quem a atirou, menos a do drone e a das sentinelas, que são armas.
+func form_in_air(rules, ball: Dictionary, shooter: int) -> int:
+	if looks.from_drone(rules, ball):
+		return ShotForms.BURST
+	var from: float = ball.p.distance_to(rules.players[shooter].p) if shooter < rules.players.size() else 0.0
+	for turret in rules.turrets:
+		if turret.alive and int(turret.team) == int(ball.owner) and not ball.has("pilot") and ball.p.distance_to(turret.p) < from:
+			return ShotForms.BURST
+	return form_of(shooter)
 
 func impact_feedback(event: Dictionary) -> void:
 	# IMPACT: exactly where the shot met something, in that thing's own language.
@@ -5525,6 +5586,11 @@ func impact_feedback(event: Dictionary) -> void:
 		if broken:
 			var brick_color: Color = tint
 			fx.break_apart(origin, heading, [theme.get("block_alt", CREAM), brick_color, brick_color.darkened(0.35)], feel.count("destruction_particle_amount", quality_level))
+	# What a blade threw leaves its cut: a line of light across whatever it met.
+	var thrower: int = 1 - int(event.get("team", 0)) if kind.begins_with("brick") else int(event.get("team", 0))
+	if ShotForms.blade(form_of(thrower)) and heading != Vector3.ZERO:
+		var across: Vector3 = (heading.cross(Vector3.UP).normalized() + Vector3.UP * (0.45 if randf() < 0.5 else -0.45)).normalized() * (0.62 if broken else 0.46)
+		lasers.stroke([origin - across, origin + across], 0.050, shot_colors[thrower].lightened(0.25), 0.17)
 	if kind == "brick_hit" and event.has("brick_id"):
 		# The hit is confirmed on the brick itself: it jumps, and a little harder the closer
 		# it is to falling.

@@ -21,7 +21,7 @@ const CATALOG = [
 	{"name": "BIGORNA", "ultimate": "plating", "weapon": "Perfuradora", "bricks": "Bigornas de forja", "about": "Forte e robusto, uma máquina de carregar e escavar pesos: cabeça-visor com pirilampo, faixas de perigo, lagartas nos pés e uma broca no braço que fura qualquer muralha.", "level": 3,
 		"body": "f2b91c", "light": "ff9f2e", "shot": "ffb02e"},
 	{"name": "ECLIPSE", "ultimate": "singularity", "weapon": "Espada do Eclipse", "bricks": "Monólitos do eclipse", "about": "O grande vilão: foi ele que abriu a anomalia e que corrompeu os outros pilotos. Traz a singularidade a pairar na garra, lâminas de obsidiana a flutuar atrás dos ombros e, entre os cornos, o sol do HÉLIO apagado. Ninguém sabe o seu passado: raspou o próprio número. Nunca sorri. O punho recolhe e as lascas do braço voam até formarem a Espada do Eclipse.", "level": 10,
-		"body": "27272f", "light": "ff3b4d", "shot": "ff4f5e"},
+		"body": "27272f", "light": "ff3b4d", "shot": "a873ff"},
 	{"name": "ROSCA", "ultimate": "sentries", "weapon": "Minigun de Rebites", "bricks": "Caixas de engrenagens", "about": "Engenheiro da oficina, velho, rezingão e sabichão, mas boa pessoa: capacete de obra com lanterna, fato-macaco com faixas refletoras, cinto de ferramentas e chave inglesa na mão. Monta sentinelas de minigun em segundos.", "level": 5,
 		"body": "2b5d8a", "light": "ffc21a", "shot": "ffc21a"},
 	{"name": "FAÍSCA", "ultimate": "thunder", "weapon": "Besta de Relâmpagos", "bricks": "Geradores de Tesla", "about": "Caçador de tempestades com hábitos de ninja, rápido como um relâmpago: capuz e máscara de aço, roupa de chapas, uma crista elétrica e seis tambores do trovão a flutuar atrás dele. O antebraço abre-se numa besta de raios.", "level": 8,
@@ -31,7 +31,7 @@ const CATALOG = [
 	{"name": "GANCHO", "ultimate": "plunder", "weapon": "Âncora de Guerra", "bricks": "Baús de pirata", "about": "Rapaz desajeitado que sonha ser capitão de um barco: gorro de lona, um só olho, casaca grande demais, camisola às riscas que não chega para a barriga, espada de pau e a roda do leme às costas. Só lhe falta o barco. A mão recolhe para dentro da manga, e de lá sai uma âncora de guerra.", "level": 7,
 		"body": "c2472e", "light": "ffcf5a", "shot": "ffc84a"},
 	{"name": "HÉLIO", "ultimate": "sun_ray", "weapon": "Espada Solar", "bricks": "Obeliscos solares", "about": "O cavaleiro do sol, campeão da Taça e líder da equipa Raio Solar, respeitado por todos: o mais alto dos pilotos, de marfim, ouro e azul, com louros no elmo, auréola a flutuar e asas de anjo que se abrem quando carrega a luz. Traz o escudo no braço e a lâmina deitada no antebraço, que se abre como uma tesoura e se fecha na Espada Solar.", "level": 11,
-		"body": "f0b429", "light": "ffe36a", "shot": "fff06a"},
+		"body": "f0b429", "light": "ffe36a", "shot": "ffdf5c"},
 	{"name": "MAGNUS", "ultimate": "b_forge", "weapon": "Bazuca do Eclipse", "bricks": "Bastiões imperiais", "about": "O braço armado do ECLIPSE, o mais forte e robusto de todos: armadura preta fechada a cadeado, visor rachado e um eclipse cravado no peito. Não se lembra de quem era; só não larga o farrapo que traz à cintura. O braço engole o punho e faz-se bazuca.", "level": 0,
 		"body": "27387c", "light": "ffd477", "shot": "ffd477"},
 	# Modo difícil da história: o mesmo chefe, outra cor e alguns adereços. "hard_of" é o

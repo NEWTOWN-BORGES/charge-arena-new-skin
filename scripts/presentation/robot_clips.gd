@@ -148,19 +148,19 @@ const CORRUPTED := [12, 13, 14, 15, 17, 18, 19, 20]
 ## afastados do corpo; "hunch": curvado (negativo = para a frente); "bounce": quanto saltita; "pads": quanto as ombreiras
 ## vão atrás dos braços; "lean": quanto mais se deita a correr a fundo; "run": o jeito de correr; "guard": quanto o braço
 ## esquerdo se fecha à frente do peito ao disparar (menos em quem traz lá uma bigorna ou uma prancheta); "brace": dispara a
-## duas mãos, com a esquerda a amparar a arma.
+## duas mãos, com a esquerda a amparar a arma; "blade": traz uma lâmina, e em vez de levar o coice corta (robot_motion.gd, cut).
 const STYLES := [
 	{"calm": 1.15, "bounce": 1.15, "brace": 1.0, "habits": ["olhar", "ajeitar", "arma", "cocar"]},                                                        # BIT: curioso
 	{"calm": 0.85, "sway": 0.6, "stance": 0.03, "arms": 0.20, "bounce": 0.7, "pads": 0.0, "habits": ["continencia", "pescoco", "arma"]},   # SALVO: marcial e pesado
 	{"calm": 0.75, "sway": 1.2, "bounce": 1.5, "cadence": 0.85, "brace": 1.0, "habits": ["flutuar", "olhar", "ajeitar"]},                              # ÓRBITA: quase sem peso
 	{"calm": 1.3, "sway": 1.4, "bounce": 1.6, "arms": 0.18, "habits": ["cocar", "olhar", "ginga"]},                                       # BROTO: aos pulinhos
 	{"calm": 0.7, "sway": 0.8, "stance": 0.05, "arms": 0.26, "hunch": -0.05, "bounce": 0.8, "cadence": 0.85, "pads": 0.22, "guard": 0.25, "habits": ["pescoco", "rugir", "sacudir"]},      # BIGORNA: uma máquina
-	{"calm": 0.55, "sway": 0.5, "arms": 0.16, "hunch": 0.03, "bounce": 0.5, "habits": ["punho", "pescoco"]},                            # ECLIPSE: nada o apressa
+	{"calm": 0.55, "sway": 0.5, "arms": 0.16, "hunch": 0.03, "bounce": 0.5, "blade": 1.0, "habits": ["punho", "pescoco"]},                            # ECLIPSE: nada o apressa
 	{"calm": 0.8, "sway": 0.9, "hunch": -0.13, "arms": 0.13, "bounce": 0.8, "habits": ["pe", "ajeitar", "arma"]},                       # ROSCA: velho e impaciente
 	{"calm": 0.9, "sway": 0.5, "stance": 0.03, "hunch": -0.07, "run": "ninja", "lean": -0.26, "cadence": 1.12, "brace": 1.0, "habits": ["meditar", "olhar"]},                              # FAÍSCA: ninja
 	{"calm": 1.0, "sway": 1.35, "stance": -0.01, "arms": 0.08, "guard": 0.35, "habits": ["ajeitar", "olhar", "ginga"]},                                 # BATIDA: leve
 	{"calm": 1.0, "sway": 1.9, "arms": 0.20, "bounce": 1.3, "habits": ["ginga", "cocar", "sacudir"]},                                     # GANCHO: com o balanço do mar
-	{"calm": 0.8, "sway": 0.7, "hunch": 0.06, "arms": 0.17, "habits": ["heroi", "olhar", "punho"]},                                     # HÉLIO: peito feito
+	{"calm": 0.8, "sway": 0.7, "hunch": 0.06, "arms": 0.17, "blade": 1.0, "habits": ["heroi", "olhar", "punho"]},                                     # HÉLIO: peito feito
 	{"calm": 0.6, "sway": 0.9, "stance": 0.05, "arms": 0.24, "hunch": -0.10, "bounce": 0.7, "cadence": 0.85, "pads": 0.2, "habits": ["rugir", "punho", "pescoco"]},          # MAGNUS: um colosso
 ]
 

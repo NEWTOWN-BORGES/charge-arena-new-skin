@@ -99,6 +99,8 @@ var punch := 0.0            # visto de perto (o PC em 3.ª pessoa): 1 = o corpo 
 var ads := 0.0              # a mirar: 0..1
 var aim_yaw := 0.0          # para onde aponta em relação ao corpo (+ = para a esquerda)
 var stun := 0.0             # atordoado: 0..1
+const CUT_TIME := 0.125     # quanto dura um golpe, de um lado ao outro (menos, se vier outro logo a seguir)
+const CUT_HOLD := 0.26      # e quanto fica a lâmina onde acabou, à espera do seguinte
 var cheer := 0.0            # a festejar aos saltos: 0..1
 var sag := 0.0              # derrotado, cabisbaixo: 0..1
 var kneel := 0.0            # e de joelho em terra: 0..1
@@ -175,6 +177,12 @@ var _plant := [0.0, 0.0]            # quanto cada pé ficou para trás ao rodar 
 var _step := [-1.0, -1.0]           # e o passinho que o traz de volta
 var _step_from := [0.0, 0.0]
 var _fight := 0.0                   # a disparar: 1 enquanto dispara e um pouco depois
+var _cut_t := 9.0                   # há quanto tempo partiu o golpe
+var _cut_len := CUT_TIME
+var _cut_from := 1.0                # de que lado: 1 = da direita
+var _swing := 0.0                   # onde vai a lâmina: 1 = toda à direita, 0 = em frente, -1 = toda à esquerda
+var _lift := 0.0                    # e a que altura aponta (rad)
+var _edge := 0.0                    # 1 = a cortar; 0 = a lâmina aponta em frente, como uma arma
 var _hold := 0.0                    # quanto a mão esquerda ampara a arma
 var _calm := 9.0
 var _look := Vector2.ZERO
@@ -270,6 +278,34 @@ func hit(from: Vector2, strength: float) -> void:
 	_drop_v += s * 6.0
 
 ## Começa um gesto ou uma dança; "" acaba o que estiver a fazer.
+## Quem traz uma lâmina corta o ar, uma vez de cada lado e sempre de cima para baixo. Devolve o lado de onde parte o golpe
+## (1 = da direita, -1 = da esquerda).
+func cut() -> float:
+	_cut_from = signf(_swing) if absf(_swing) > 0.45 and _edge > 0.3 else 1.0
+	_cut_len = clampf(_cut_t * 0.72, 0.045, CUT_TIME)
+	_cut_t = 0.0
+	_edge = 1.0
+	_swing = _cut_from
+	return _cut_from
+
+func _cutting(dt: float) -> void:
+	if _cut_t > 5.0:
+		return
+	_cut_t += dt
+	if _cut_t < _cut_len:
+		var x: float = _cut_t / _cut_len
+		x = 1.0 - (1.0 - x) * (1.0 - x)
+		_swing = lerpf(_cut_from, -_cut_from, x)
+		_lift = lerpf(0.55, -0.32, x)
+	else:
+		_swing = -_cut_from * (1.0 + 0.10 * exp(-(_cut_t - _cut_len) * 14.0))
+		_lift = move_toward(_lift, 0.42, dt * 3.4)          # sobe outra vez, para o golpe seguinte também vir de cima
+		if _cut_t > _cut_len + CUT_HOLD:
+			_edge = move_toward(_edge, 0.0, dt * 4.5)
+			if _edge <= 0.0:
+				_swing = 0.0
+				_cut_t = 9.0
+
 func play(name: String, loop: bool = false) -> void:
 	if name != "" and not Clips.CLIPS.has(name):
 		return
@@ -747,7 +783,8 @@ func _absorb(p: Pose) -> void:
 # ---- a arma ----
 func _weapon(p: Pose, dt: float, aim_pitch: float, sprint: float) -> void:
 	var deploy: float = _deployed()
-	_calm = 0.0 if kick > 0.004 or ads > 0.3 else _calm + dt
+	_cutting(dt)
+	_calm = 0.0 if kick > 0.004 or ads > 0.3 or _cut_t < _cut_len else _calm + dt
 	_fight = lerpf(_fight, 1.0 if _calm < 2.0 and deploy > 0.4 else 0.0, minf(dt * (22.0 if _calm < 0.15 else 3.0), 1.0))
 	var armed: float = smoothstep(0.25, 0.85, deploy) * (1.0 - sprint * (1.0 - _fight))
 	armed *= (1.0 - _mantle)
@@ -772,6 +809,15 @@ func _weapon(p: Pose, dt: float, aim_pitch: float, sprint: float) -> void:
 	p.head.x += clampf(aim_pitch, -0.7, 0.7) * 0.8 - kick * 0.25
 	p.head.z -= 0.07 * sight
 	p.head.y += aim_yaw * 0.7
+	if _edge > 0.001:
+		# O golpe: o braço estende-se ao passar pela frente, os ombros e as ancas rodam com ele e o corpo vai atrás da lâmina.
+		var w: float = _edge * (1.0 - _mantle) * (1.0 - _roll) * smoothstep(0.25, 0.85, deploy)
+		var through: float = 1.0 - minf(_swing * _swing, 1.0)
+		p.arm_r = p.arm_r.lerp(Vector3(1.46 + 0.42 * _lift, 0.0, 0.34 + 0.92 * _swing), w)
+		p.bend_r = lerpf(p.bend_r, lerpf(0.62 if _swing < 0.0 else 0.95, 0.12, through), w)
+		p.chest += Vector3(-0.10 * through, -0.54 * _swing, -0.09 * _swing) * w
+		p.hips.y -= 0.20 * _swing * w
+		p.at += Vector3(-0.030 * _swing, -0.030 * through, -0.080 * through) * w
 
 ## De arma apontada: joelhos dobrados, um pé à frente e o tronco por cima da arma; a cada tiro o braço sobe, o ombro vai atrás e o
 ## peso passa para a perna de trás. A andar de lado, as pernas cruzam por baixo e o tronco fica na mira.
@@ -972,11 +1018,16 @@ func _right_fore(p: Pose, right: Basis, chest_basis: Basis, aim_pitch: float, sp
 	if weight > 0.001:
 		var up: float = aim_pitch * lerpf(0.55, 1.0, maxf(_fight, _ease(ads))) + float(style.get("carry", -0.16)) * (1.0 - _fight) * (1.0 - _ease(ads)) - sag * 0.9 + cheer * 1.2 + kick * 0.9
 		var yaw: float = aim_yaw + 0.05 * (1.0 - _fight)
+		if _edge > 0.001:
+			yaw = lerpf(yaw, aim_yaw - 1.80 * _swing, _edge)
+			up = lerpf(up, _lift, _edge)
 		var want: Vector3 = chest_basis.inverse() * Vector3(-sin(yaw) * cos(up), sin(up), -cos(yaw) * cos(up))
 		var dir: Vector3 = (at.basis * _barrel).normalized()
 		if dir.dot(want) > -0.98:
 			var elbow: Vector3 = at.origin
 			at = _about(elbow, Basis(Quaternion.IDENTITY.slerp(Quaternion(dir, want.normalized()), weight))) * at
+		if _edge > 0.001:          # a lâmina deita-se: corta com o gume, e de cima vê-se-lhe a face
+			at = _about(at.origin, Basis((at.basis * _barrel).normalized(), -_cut_from * PI * 0.5 * _edge * weight)) * at
 	_fore_r.transform = at
 
 ## O braço esquerdo a amparar a arma: a mão vai ao encontro do antebraço direito, por baixo e do lado de dentro, com o
