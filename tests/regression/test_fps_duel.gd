@@ -190,5 +190,9 @@ func run() -> void:
 			break
 	check(d.rival.global_position.distance_to(start) > 6.0 and shot > 3, "The rival comes looking and opens fire (%.0f m, %d shots)" % [d.rival.global_position.distance_to(start), shot])
 	Engine.time_scale = 1.0
+	me = null
+	d.queue_free()
+	d = null
+	await create_timer(0.4).timeout
 	print("RESULT failures=%d" % failures)
 	quit(1 if failures else 0)

@@ -73,6 +73,10 @@ func _ready() -> void:
 		_air.play()
 
 func _exit_tree() -> void:
+	for p in _far + _near + [_air]:
+		p.stop()
+		p.stream = null
+	_tapes.clear()
 	if _bus > 0 and AudioServer.get_bus_name(_bus) == "Duelo":
 		AudioServer.remove_bus(_bus)
 
