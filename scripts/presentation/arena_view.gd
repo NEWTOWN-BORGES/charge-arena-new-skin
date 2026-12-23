@@ -5068,13 +5068,17 @@ func build_power_effects() -> void:
 				var limb = Node3D.new()
 				limb.name = "Leg%d" % leg
 				beam.add_child(limb)
-				# A blaster held down: a wide glow, a dense body with two threads wound round it and a white core.
-				for layer in [[0.22, Color("ff1f3a", 0.60), 1.0, 0.0, 0.2], [0.105, Color("ff3450", 1.0), 2.2, 1.1, 1.0]]:
+				# A blaster held down: not one long beam but bolts streaming one after another, each a glow, a dense body and a
+				# white core (fx_light.gdshader, "rajada").
+				for layer in [[0.24, Color("ff1f3a", 0.55), 1.0, 0.0, 0.0], [0.115, Color("ff2a44", 1.0), 2.2, 0.0, 1.0]]:
 					var tube = Light.rod(limb, Vector3(0.5, 0, 0), layer[0], 1.0, layer[1])
 					tube.rotation.z = -PI * 0.5
 					tube.material_override.set_shader_parameter("flow", layer[2])
 					tube.material_override.set_shader_parameter("coil", layer[3])
 					tube.material_override.set_shader_parameter("heat", layer[4])
+					tube.material_override.set_shader_parameter("rajada", 3.1)
+					if layer[4] > 0.5:
+						tube.material_override.set_shader_parameter("body", 0.62)
 			beam.hide()
 		# The shields. Dome: a shell of light over the wall. Sponge: a golden skin over the bricks.
 		# Adrenaline: a pulse under the pilot (power_looks.gd builds the rest of it).

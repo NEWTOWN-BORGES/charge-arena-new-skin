@@ -16,6 +16,8 @@ uniform float body = 0.24;                 // a meia largura do corpo, em parte 
 uniform float flow = 1.0;                  // a pressa da energia
 uniform float taper = 0.0;                 // 1: o feixe apaga-se para o fim (as colunas de luz)
 uniform float coil = 0.0;                  // dois fios de luz enrolados no feixe: voltas por metro
+uniform float rajada = 0.0;                // o feixe em rajada: metros de um dardo ao seguinte (0 = um raio contínuo)
+uniform float pressa = 8.0;                // e quantos saem por segundo
 uniform float detail_quality = 1.0;
 uniform int shape = 0;
 varying vec2 at;
@@ -53,6 +55,8 @@ void fragment() {
 	float x;
 	float n = 0.5;
 	float ends = 1.0;
+	float thin = 1.0;                      // num dardo: as pontas são redondas, a cauda um nada mais fina, e entre um e outro não há nada
+	float lit_up = 1.0;
 	if (shape == 2) {
 		x = length(at);
 		if (detail_quality > 0.5) {
@@ -66,6 +70,13 @@ void fragment() {
 		float cap = min(0.5, 0.12 / max(metres, 0.12));
 		ends = smoothstep(0.0, cap, at.y) * smoothstep(1.0, 1.0 - cap, at.y);
 		ends *= mix(1.0, pow(1.0 - at.y, 0.8), taper);
+		if (rajada > 0.0) {
+			float dart = fract(run / rajada - TIME * pressa) / 0.70;
+			float nose = clamp((dart - 0.84) / 0.16, 0.0, 1.0);
+			float back = clamp((0.13 - dart) / 0.13, 0.0, 1.0);
+			thin = mix(0.72, 1.0, smoothstep(0.0, 0.60, dart)) * sqrt(max(0.0, 1.0 - nose * nose - back * back));
+			lit_up = step(dart, 1.0);
+		}
 	} else {
 		x = abs(at.x);
 		float a = at.y * 6.2831853;
@@ -86,11 +97,13 @@ void fragment() {
 		ALBEDO = (vivid * (light + base * 0.8) + vec3(1.0, 0.99, 0.95) * base * heat * 0.75) * lit;
 		ALPHA = clamp((light * 0.70 + base) * lit * mix(0.35, 1.0, min(lit, 1.0)), 0.0, 1.0);
 	} else {
-	float wide = body * (0.72 + 0.56 * n);
+	float wide = body * (0.72 + 0.56 * n) * thin;
 	float aa = max(fwidth(x), 0.012);
 	float core = smoothstep(wide * 0.58 + aa, wide * 0.20 - aa, x) * heat;
-	float solid = smoothstep(wide * 1.10 + aa, wide * 0.66 - aa, x);
-	float halo = pow(max(0.0, 1.0 - x), 2.5) * (0.62 + 0.62 * n);
+	float solid = smoothstep(wide * 1.10 + aa, wide * 0.66 - aa, x) * lit_up;
+	core *= lit_up;
+	if (rajada > 0.0) core = max(core, smoothstep(0.44, 0.16, x / max(thin, 0.02)) * heat * lit_up);      // o miolo branco dos dardos
+	float halo = pow(max(0.0, 1.0 - x / max(thin, 0.02)), 2.5) * (0.62 + 0.62 * n) * lit_up;
 	// Nós mais quentes que passam por ela.
 	core = clamp(core + solid * smoothstep(0.62, 0.86, n) * 0.55 * heat, 0.0, 1.0);
 	vec3 color = vivid * halo * 0.95;
