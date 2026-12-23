@@ -100,7 +100,7 @@ const LEVELS = [
 				{"kind": "slide", "center": Vector2(0, -2.4), "axis": Vector2(1, 0), "travel": 2.8, "frequency": 0.6, "phase": 0.0, "radius": 0.42},
 				{"kind": "slide", "center": Vector2(0, 2.4), "axis": Vector2(1, 0), "travel": 2.8, "frequency": 0.6, "phase": PI, "radius": 0.42}]}},
 	{"name": "Posto Eclipse V", "tag": "Piloto de posto", "boss": 104, "tier": 8, "minor": true, "music": 5, "hue": "5fc8ff", "ultimate": "b_bar", "kit": ["rapid", "stun"],
-		"challenge": "Um piloto de posto, sem nome e sem skin: traz o seu ultimate e o que comprou.",
+		"challenge": "O pátio do íman: a sucata anda no ar à volta e dois rolos passam de parede a parede.",
 		"map": {"tall": true, "lean": true, "id": "posto_05", "outline": "barril", "boosters": true, "bricks": "banks", "lives": 4, "barriers": [],
 			"obstacles": [
 				{"kind": "slide", "center": Vector2(0, -1.9), "axis": Vector2(1, 0), "travel": 3.6, "frequency": 0.6, "phase": 0.0, "radius": 0.42},
@@ -196,13 +196,43 @@ static func home_of(boss: int) -> int:
 			return i
 	return LEVELS.size() - 1
 
-static func quick_map(world: String) -> Dictionary:
-	# A quick match: the tower layout, in one of the open worlds or in a rival's own arena.
-	var layout: Dictionary = Rules.quick_map(world)
+# The arenas of the game, by their map's id, in the order the story reaches them (the training one first). Each is its robot's home.
+const ARENAS := ["treino", "oficina", "farol", "mina", "laboratorio", "estufa", "recife", "observatorio", "tempestade", "posto_05", "coroa", "santuario"]
+const BAG_PATH := "user://jogo_rapido.cfg"
+
+static func arena_level(arena: String) -> Dictionary:
 	for level in LEVELS:
-		if String(level.map.id) == world:
-			layout.merge({"id": world, "name": level.name, "outline": level.map.outline, "boosters": level.map.boosters}, true)
+		if String(level.map.id) == arena:
+			return level
+	return LEVELS[0]
+
+static func owner_of(arena: String) -> int:
+	# Whose home an arena is.
+	return MAGNUS if arena == MAGNUS_HOME else int(arena_level(arena).boss)
+
+static func quick_map(arena: String, neon: String = "") -> Dictionary:
+	# A quick match plays an arena as the story does: its ring, its bricks and its obstacles. With a neon, by night.
+	var layout: Dictionary = arena_level(arena).map.duplicate(true)
+	if neon != "":
+		layout["corrupted"] = neon
 	return layout
+
+static func next_arena(path: String = BAG_PATH) -> String:
+	# The quick match's draw: every arena once, in any order, before one comes back (the bag is kept on the device, so
+	# closing the game does not start it over), and never the same one twice running.
+	var file := ConfigFile.new()
+	file.load(path)
+	var bag: Array = Array(file.get_value("sorteio", "faltam", [])).filter(func(id): return ARENAS.has(id))
+	if bag.is_empty():
+		bag = ARENAS.duplicate()
+		bag.shuffle()
+		if String(bag.back()) == String(file.get_value("sorteio", "ultima", "")):
+			bag.reverse()
+	var arena: String = bag.pop_back()
+	file.set_value("sorteio", "faltam", bag)
+	file.set_value("sorteio", "ultima", arena)
+	file.save(path)
+	return arena
 
 static func is_minor(index: int) -> bool:
 	# A station pilot: no skin of its own to win, and a plain ultimate.

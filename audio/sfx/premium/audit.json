@@ -2,8 +2,8 @@
   "sample_rate": 32000,
   "channels": 2,
   "bits": 16,
-  "asset_count": 93,
-  "total_bytes": 6985212,
+  "asset_count": 94,
+  "total_bytes": 7205416,
   "maximum_peak_dbfs": -2.05,
   "assets": [
     {
@@ -656,6 +656,13 @@
       "peak_dbfs": -2.4,
       "rms_dbfs": -17.18,
       "sha256": "5a88a5e4cfacb650444cc80bed8ea6083c91ae6092dbb52d2cc249e779c4e83c"
+    },
+    {
+      "name": "vs.wav",
+      "seconds": 1.72,
+      "peak_dbfs": -2.4,
+      "rms_dbfs": -23.05,
+      "sha256": "87e6286f82b0fbee174982d2017b9bcdb448b70c7b587b3fa633a25d4b20c9c3"
     }
   ]
 }

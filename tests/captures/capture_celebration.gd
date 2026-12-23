@@ -30,7 +30,7 @@ func run() -> void:
 	await create_timer(0.3).timeout
 	game.video.configure(60, 2, false, false)
 	game.video.apply(root, game.arena)
-	game.start_pve(Rules.quick_map(args[1] if args.size() > 1 else "aurora"))
+	game.start_pve(game.Campaign.quick_map(args[1] if args.size() > 1 else "treino"))
 	game.pve_paused = false
 	game.set_physics_process(false)
 	game.set_process(false)

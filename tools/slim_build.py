@@ -7,7 +7,8 @@ Uso: tools/slim_build.py <pasta da cópia>      (chamado por tools/export_apk.sh
   receitas dos robôs novos ("alt" e "station" do roster.json), pelo nome nos scripts ("env_lamp") ou por um nome feito
   na hora ("env_bush_%d"), mais as cópias leves ("lo_…") de cada uma;
 - imagens dos robôs que não estão no jogo (Skins.in_game): cartões, retratos e caras da história;
-- os robôs antigos em miniatura do mapa e as letras que a interface já não usa.
+- os robôs antigos em miniatura do mapa e as letras que a interface já não usa;
+- o mundo e a imagem das primeiras arenas, que nada no jogo abre.
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ from pathlib import Path
 
 KITS = ["kit", "heroic_cast", "eclipse16", "batida13", "rosca13", "bricks13", "monstros"]
 CAST = 72
+GONE_ARENAS = ["art/worlds/jardim.glb", "art/ui/treino/sala_arena.jpg"]
 
 
 def read_glb(path: Path) -> tuple[dict, bytes]:
@@ -156,6 +158,9 @@ def main() -> None:
     for name in ("art/voltara/robos.glb", "art/voltara/robos.glb.import"):
         if (root / "art/voltara/robos_novos.glb").exists():
             (root / name).unlink(missing_ok=True)
+    for name in GONE_ARENAS:
+        for picture in (root / name, root / f"{name}.import"):
+            picture.unlink(missing_ok=True)
     scripts = "\n".join(p.read_text(encoding="utf-8") for p in (root / "scripts").rglob("*.gd"))
     for font in ("LilitaOne-Regular.ttf", "Rubik-Variable.ttf"):
         if font not in scripts:

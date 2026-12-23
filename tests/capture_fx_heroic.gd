@@ -58,7 +58,7 @@ func setup(quality: int) -> void:
 	game.game_settings.tutorial_match = true
 	game.set_process(false)
 	game.set_physics_process(false)
-	game.start_pve(Rules.quick_map("aurora"))
+	game.start_pve(game.Campaign.quick_map("treino"))
 	game.rules.phase = "play"
 	game.hud.hide()
 	game.hud.set_process(false)

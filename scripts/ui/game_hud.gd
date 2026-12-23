@@ -105,12 +105,8 @@ signal power_equipped(slot: int, id: String)
 signal menu_level_changed(step: int)
 # Dragging across the lobby's stage turns the pilot on its pedestal.
 signal showroom_spun(amount: float)
-# The map picker before quick play: a world tapped (preview behind), played or closed.
-signal map_previewed(world: String)
-signal map_chosen(world: String)
-signal map_picker_closed
-signal map_orbited(dx: float, dy: float)
-signal map_zoomed(factor: float)
+# JOGO RÁPIDO: an arena by name, or "" for one drawn at random; at night when the map is in season two.
+signal map_chosen(arena: String, night: bool)
 const Wings = preload("res://scripts/presentation/wings.gd")
 const Shards = preload("res://scripts/presentation/shards.gd")
 const MapGuard = preload("res://scripts/ui/map_guard.gd")
@@ -419,13 +415,6 @@ var wall_delta = [0, 0]
 var wall_delta_time = [0.0, 0.0]
 var unlock_notice: Control
 var pause_panel: PanelContainer
-var map_overlay: Control
-var map_panel: PanelContainer
-var map_title: Label
-var map_tiles: Dictionary = {}
-var chosen_world = "treino"
-var map_touches: Dictionary = {}
-var map_pinch = 0.0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -466,7 +455,6 @@ func _ready() -> void:
 	build_pvp_menu()
 	build_levels_menu()
 	build_powers_menu()
-	build_map_picker()
 	build_privacy_prompt()
 	resized.connect(layout)
 	layout()
@@ -2177,7 +2165,7 @@ func open_world() -> void:
 func play_chosen_mode() -> void:
 	match lobby.mode_id:
 		"quick":
-			open_map_picker()
+			map_chosen.emit("", false)
 		"bosses":
 			bosses_requested.emit()
 		"marathon":
@@ -2188,122 +2176,6 @@ func play_chosen_mode() -> void:
 			open_pvp()
 		_:
 			open_world()
-
-func build_map_picker() -> void:
-	# Before quick play: the worlds as tiles over the bar, the chosen one flying past behind
-	# them (the arena camera tours it), its name on top, then JOGAR.
-	map_overlay = Control.new()
-	map_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	map_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(map_overlay)
-	map_overlay.hide()
-	# The stage over the map: drag to turn and tilt, pinch to zoom.
-	var stage = Control.new()
-	stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	stage.mouse_filter = Control.MOUSE_FILTER_STOP
-	stage.gui_input.connect(map_stage_input)
-	stage.draw.connect(func(): draw_foot_shade(stage, dock_rect().position.y - 170.0))
-	map_overlay.add_child(stage)
-	var page := make_page(map_overlay, "", "", close_map_picker)
-	map_panel = page.panel
-	map_title = page.head.get_child(0).get_child(0)
-	map_title.add_theme_color_override("font_shadow_color", Color(UiKit.NIGHT, 0.6))
-	map_title.add_theme_constant_override("shadow_outline_size", 10)
-	# Everything but the tiles and the keys lets the finger through to the map.
-	for node in [page.panel, page.panel.get_child(0), page.head, page.head.get_child(0), map_title, page.body]:
-		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	page.body.alignment = BoxContainer.ALIGNMENT_END
-	var strip = ScrollContainer.new()
-	strip.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	strip.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	strip.custom_minimum_size.y = 160
-	page.body.add_child(strip)
-	var row = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 0)
-	strip.add_child(row)
-	for world in ArenaTheme.WORLDS:
-		var tile = Button.new()
-		tile.custom_minimum_size = Vector2(212, 158)
-		tile.focus_mode = Control.FOCUS_NONE
-		tile.mouse_filter = Control.MOUSE_FILTER_PASS
-		for state in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
-			tile.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-		world_picture(world)
-		tile.draw.connect(func(): draw_world_tile(tile, world))
-		tile.pressed.connect(func(): pick_world(world))
-		row.add_child(tile)
-		map_tiles[world] = tile
-	var play_button = dock_key(page.dock, "JOGAR")
-	play_button.pressed.connect(func(): map_chosen.emit(chosen_world))
-
-func draw_world_tile(tile: Button, world: String) -> void:
-	var on: bool = world == chosen_world
-	var face := Rect2(Vector2(3, 0), Vector2(tile.size.x - 6.0, tile.size.y - 30.0))
-	UiKit.slab(tile, face, UiKit.CARD_HI, 16.0)
-	UiKit.cover_slab(tile, world_picture(world), face, 16.0, 0.5, Color.WHITE if on else Color(0.62, 0.62, 0.65))
-	if on:
-		UiKit.fill(tile, Rect2(face.position.x, face.end.y - 5.0, face.size.x - 16.0, 5.0), SUN)
-	var name := tr(String(ArenaTheme.theme(world).name).to_upper().replace("ARENA ", ""))
-	var font_small := UiKit.label_font()
-	var big := 17
-	while big > 12 and font_small.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > face.size.x - 10.0:
-		big -= 1
-	tile.draw_string(font_small, Vector2(face.position.x, face.end.y + 22.0), name, HORIZONTAL_ALIGNMENT_CENTER, face.size.x - 12.0, big, WHITE if on else MUTED)
-
-func map_stage_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP: map_zoomed.emit(0.9)
-		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN: map_zoomed.emit(1.1)
-	if event is InputEventScreenTouch:
-		if event.pressed:
-			map_touches[event.index] = event.position
-		else:
-			map_touches.erase(event.index)
-		map_pinch = touch_span(map_touches)
-		return
-	if event is InputEventScreenDrag:
-		map_touches[event.index] = event.position
-		if map_touches.size() >= 2:
-			var span = touch_span(map_touches)
-			if map_pinch > 1.0 and span > 1.0:
-				map_zoomed.emit(map_pinch / span)
-			map_pinch = span
-		return
-	if event is InputEventMagnifyGesture:
-		map_zoomed.emit(1.0 / event.factor)
-		return
-	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT and map_touches.size() < 2:
-		map_orbited.emit(event.relative.x, event.relative.y)
-
-func touch_span(touches: Dictionary) -> float:
-	if touches.size() < 2:
-		return 0.0
-	var points = touches.values()
-	return (points[0] as Vector2).distance_to(points[1])
-
-func open_map_picker() -> void:
-	reset_touch()
-	lobby.hide()
-	menu.hide()
-	raise_page(map_overlay)
-	map_overlay.show()
-	UiMotion.enter(map_panel)
-	layout()
-	pick_world(chosen_world)
-
-func close_map_picker() -> void:
-	map_overlay.hide()
-	lobby.show()
-	menu.show()
-	layout()
-	map_picker_closed.emit()
-
-func pick_world(world: String) -> void:
-	chosen_world = world
-	map_title.text = String(ArenaTheme.theme(world).name).to_upper()
-	for tile in map_tiles.values():
-		tile.queue_redraw()
-	map_previewed.emit(world)
 
 func build_pvp_menu() -> void:
 	# Three cards, one question each: play a friend on the same Wi-Fi, play the AI, or play online. Under them only what that
@@ -3466,15 +3338,23 @@ func fit_font_size(text: String, width: float, largest: int, smallest: int) -> i
 
 var world_art: Dictionary = {}
 
-## The high-resolution picture of a world (art/ui/cards/worlds, tools/render_world_cards.gd),
-## loaded once; the old 256 px thumbnail if there is none.
+## The small picture of an arena, seen from the match camera (art/ui/maps), for the cards of the ARENAS page.
 func world_picture(world: String) -> Texture2D:
 	if not world_art.has(world):
-		var path := "res://art/ui/cards/worlds/%s.png" % world
-		if not ResourceLoader.exists(path):
-			path = ArenaTheme.WORLD_PICTURE % world
+		var path := ArenaTheme.WORLD_PICTURE % world
 		world_art[world] = load(path) if ResourceLoader.exists(path) else null
 	return world_art[world]
+
+## The big picture of an arena, 1080x1920: its landmark over the empty court, by day or in season two's dark
+## (tools/render_story_arenas.gd and render_dark_worlds.gd).
+func arena_scene(arena: String, night: bool = false) -> String:
+	var boss: int = Campaign.owner_of(arena)
+	var name := "arena_%s%d" % ["s2_" if night else "", boss]
+	if boss == 0:
+		name = "treino_s2" if night else "treino"
+	elif night and boss == Campaign.MAGNUS:
+		name = arena + "_s2"          # (in the story of season two MAGNUS fights on another's roof)
+	return "res://art/story/scenes/%s.png" % name
 
 ## An arena card: its world in high resolution, the boss standing over it, the level's name and where you stand (done, to
 ## play, locked).
@@ -3521,7 +3401,7 @@ func refresh_menu_level() -> void:
 	queue_redraw()
 
 func menu_overlay_open() -> bool:
-	return map_overlay.visible or video_overlay.visible or skins_overlay.visible or pvp_overlay.visible or levels_overlay.visible or powers_overlay.visible or lobby.sheet.visible
+	return video_overlay.visible or skins_overlay.visible or pvp_overlay.visible or levels_overlay.visible or powers_overlay.visible or lobby.sheet.visible
 
 func lobby_stage() -> Rect2:
 	# Where the lobby shows your pilot: the whole band over the keys on a phone, the room right of them on a wide screen.
@@ -4276,7 +4156,6 @@ func show_menu(message: String = "") -> void:
 	video_overlay.hide()
 	skins_overlay.hide()
 	pvp_overlay.hide()
-	map_overlay.hide()
 	replay.hide()
 	next_button.hide()
 	levels_button.hide()
@@ -4299,7 +4178,6 @@ func show_game(new_mode: String, local_team: int) -> void:
 	skins_overlay.hide()
 	pvp_overlay.hide()
 	levels_overlay.hide()
-	map_overlay.hide()
 	mode = new_mode
 	spectating = false
 	team = local_team
@@ -4746,8 +4624,7 @@ func clock_text() -> String:
 
 func draw_hud() -> void:
 	if mode == "menu":
-		if not map_overlay.visible:
-			draw_lobby_backdrop()
+		draw_lobby_backdrop()
 		return
 	if match_data.is_empty():
 		return
@@ -5229,12 +5106,11 @@ func cover_hub(on: bool) -> void:
 ## o jogo regressa ao mapa, não ao menu.
 func play_place(spot: Dictionary) -> void:
 	var id := String(spot.get("modo", ""))
-	var arg := String(spot.get("noite", spot.get("arg", ""))) if bosses_hard else String(spot.get("arg", ""))
 	remember_world()
 	match id:
-		"quick":
+		"quick", "arena":
 			close_bosses()
-			map_chosen.emit(arg)
+			map_chosen.emit(String(spot.get("arg", "")), bosses_hard)
 		"ranked":
 			close_bosses()
 			open_ranked()
@@ -5335,6 +5211,8 @@ func open_bosses(entries: Dictionary) -> void:
 		if file.load(HUB_FILE) == OK:
 			hub_lens = String(file.get_value("mapa", "vista", "modos"))
 	show_hub_lens()
+	if hub_lens == "modos" and not back.has("zoom") and city_map.has_method("overview"):
+		city_map.overview()
 	# De volta de uma batalha: a câmara segue a linha do tempo até à próxima e abre o cartão.
 	if back.has("step") and city_map.has_method("arrive"):
 		city_map.arrive(int(back.step), bool(back.get("retry", false)))
@@ -5402,8 +5280,9 @@ func prepare_tutorial() -> void:
 
 var story_talk: Control
 var story_talk_done: Callable
-# The robots' voices in the story follow the effects volume (main.gd keeps it in step).
+# The robots' voices in the story and the VS card follow the effects volume, and its blow the vibration (main.gd keeps them in step).
 var story_voice_db = 0.0
+var story_haptics = false
 
 func play_story_talk(lines: Array, done: Callable = Callable()) -> void:
 	# The conversation cards of the Modo história, over everything else on screen.
@@ -5421,6 +5300,7 @@ func play_story_talk(lines: Array, done: Callable = Callable()) -> void:
 	story_talk.safe_top = safe_top
 	story_talk.safe_bottom = safe_bottom
 	story_talk.voice_db = story_voice_db
+	story_talk.haptics = story_haptics
 	story_talk_done = done
 	reset_touch()
 	story_talk.start(lines)
@@ -5472,7 +5352,7 @@ func lobby_steps() -> Array:
 	# HANGAR, LOJA e OPÇÕES; os modos e a História estão no mapa.
 	return [
 		{"title": "Bem-vindo ao Charge Arena", "text": "Este é o teu piloto. Vamos ver, em poucos passos, onde fica cada coisa. Se já sabes, carrega em SALTAR."},
-		{"title": "Jogar", "text": "JOGAR abre o mapa de Voltara. Cada sítio do mapa tem o seu modo: a Arena Aurora é o Jogo rápido, o Estádio é a Ranqueada e a Praça do Sol é o PvP. Toca num sítio e carrega em JOGAR.", "target": control_rect(campaign_button)},
+		{"title": "Jogar", "text": "JOGAR abre o mapa de Voltara. O Jogo rápido sorteia uma arena; para jogares numa em especial, vai ao sítio dela no mapa. O Estádio é a Ranqueada e a Praça do Sol é o PvP. Toca num sítio e carrega em JOGAR.", "target": control_rect(campaign_button)},
 		{"title": "Modo história", "text": "No mapa estão também os passos da HISTÓRIA: a aventura do BIT, sem dinheiro para a universidade, na TAÇA CHARGE ARENA contra 11 adversários, com conversas antes e depois de cada partida. NORMAL é de dia; DIFÍCIL, à noite.", "target": control_rect(campaign_button)},
 		{"title": "Hangar", "text": "No HANGAR vês todas as skins: as que já tens e as que ganhas ao vencer os chefes. As skins não se compram: ganham-se. Toca numa skin para a vestir.", "target": control_rect(hangar_key)},
 		{"title": "Loja de poderes", "text": "Na LOJA trocas os tijolos que partes nas partidas por poderes novos e escolhes os dois que levas para a partida.", "target": control_rect(shop_key)},

@@ -17,7 +17,7 @@ const MODES = [
 	# The story mode (the Taça Aurora) is out of the lobby until its new form is decided; its
 	# code stays behind the "story" id.
 	{"id": "ranked", "name": "RANQUEADA", "about": "1 contra 1 contra bots: sobe de Ferro a Soberano (online em breve)"},
-	{"id": "quick", "name": "JOGO RÁPIDO", "about": "Uma partida contra a IA, já"},
+	{"id": "quick", "name": "JOGO RÁPIDO", "about": "Uma das doze arenas, ao acaso. Para uma em especial, vai ao sítio dela no mapa."},
 	{"id": "bosses", "name": "MODO HISTÓRIA", "about": "A aventura do BIT na Taça"},
 	{"id": "marathon", "name": "MARATONA", "about": "Rivais seguidos até perderes"},
 	{"id": "pvp", "name": "PvP", "about": "Dois jogadores na mesma rede, ou o Coliseu"},
@@ -25,14 +25,13 @@ const MODES = [
 const RAIL_KEY = Vector2(88, 88)
 # The shortcut bar under the dock on a phone: four keys the full width of the screen.
 const NAV_HEIGHT = 96.0
-# The picture behind each mode's card, as the training room shows its rooms: the two rooms' own
-# pictures, then the arenas'. `focus` is the height of the picture the card shows (0 to 1).
+# The picture behind each mode's card (tools/art/arena_badges.py). The number is the height of the picture a flat card shows (0 to 1).
 const MODE_PICTURES = {
-	"ranked": ["res://art/ui/treino/sala_arena.jpg", 0.42],
-	"quick": ["res://art/ui/treino/sala_arena.jpg", 0.42],
-	"bosses": ["res://art/ui/maps/aurora_sombria.png", 0.35],
-	"marathon": ["res://art/ui/maps/abismo_neon.png", 0.4],
-	"pvp": ["res://art/ui/maps/cidade.png", 0.45],
+	"ranked": ["res://art/ui/cards/modos/ranked.jpg", 0.5],
+	"quick": ["res://art/ui/cards/modos/quick.jpg", 0.27],
+	"bosses": ["res://art/ui/cards/modos/bosses.jpg", 0.5],
+	"marathon": ["res://art/ui/cards/modos/marathon.jpg", 0.35],
+	"pvp": ["res://art/ui/cards/modos/pvp.jpg", 0.4],
 }
 const CARD_RADIUS = 18.0
 # The cards of the mode sheet: at least this tall, and on a tall phone they grow up to the

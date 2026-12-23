@@ -1,12 +1,13 @@
 extends SceneTree
-# Pictures of the open worlds and of season two (needs a GPU; omit --headless):
-#   godot -s tools/render_dark_worlds.gd -- mundos [mundo,mundo...]     art/ui/maps/<world>.png, the map picker's thumbnail
+# Pictures of season two (needs a GPU; omit --headless):
 #   godot -s tools/render_dark_worlds.gd -- chefes [boss,boss...]       art/story/scenes/arena_s2_<boss>.png
-# The thumbnail is a 256 px view of a quick match. The story picture is the empty, corrupted court where each season-two
-# rival fights, portrait 1080x1920, for the story's round cards. (The rivals' own arenas: tools/render_story_arenas.gd.)
+#   godot -s tools/render_dark_worlds.gd -- arenas                      art/story/scenes/treino_s2.png and posto_05_s2.png
+# The empty, corrupted court, portrait 1080x1920: where each season-two rival fights (for the story's round cards), and the two
+# arenas no rival of that season fights at home in (BIT's and MAGNUS's, for the map). The thumbnails and the arenas by day:
+# tools/render_story_arenas.gd; the map's plates, cut from all of these: tools/art/arena_badges.py.
 const Story = preload("res://scripts/story/story_script.gd")
-const ArenaTheme = preload("res://scripts/presentation/arena_theme.gd")
 const Campaign = preload("res://scripts/progression/campaign.gd")
+const OUT = "res://art/story/scenes/"
 var game
 
 func _initialize() -> void:
@@ -34,6 +35,22 @@ func wake() -> void:
 	game.set_physics_process(true)
 	game.hud.visible = true
 
+# The empty court from a low, wide angle behind BIT's wall, like tools/render_story_arenas.gd.
+func picture(path: String) -> void:
+	await create_timer(0.4).timeout
+	settle()
+	for unit in game.arena.units:
+		unit.visible = false
+	var cam: Camera3D = game.arena.camera
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	cam.fov = 58
+	cam.h_offset = 0
+	cam.v_offset = 0
+	cam.global_position = Vector3(3.2, 3.6, 12.5)
+	cam.look_at(Vector3(-0.4, 1.4, -6.0))
+	print("S2 ", path.get_file(), " ", (await shoot()).save_png(path))
+	wake()
+
 func run() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	var what: String = args[0] if args.size() > 0 else "chefes"
@@ -44,35 +61,17 @@ func run() -> void:
 	if game.hud.privacy_prompt_open(): game.hud.answer_privacy(false)
 	game.game_settings.tutorial_match = true
 	game.video.configure(60, 2, false, false)
-	if what == "mundos":
-		root.size = Vector2i(1080, 2340)
-		for world in ArenaTheme.WORLDS:
-			if ArenaTheme.baked(world) or (not only.is_empty() and not world in only):
-				continue
-			game.start_pve(Campaign.quick_map(world))
-			await create_timer(0.4).timeout
-			settle()
-			var square: Image = (await shoot()).get_region(Rect2i(0, 640, 1080, 1080))
-			square.resize(256, 256, Image.INTERPOLATE_LANCZOS)
-			print("THUMB ", world, " ", square.save_png(ArenaTheme.WORLD_PICTURE % world))
-			wake()
+	root.size = Vector2i(1080, 1920)
+	if what == "arenas":
+		for arena in ["treino", "posto_05"]:
+			var boss: int = Campaign.owner_of(arena)
+			game.start_pve(Campaign.quick_map(arena, game.neon_at(boss)))
+			game.arena.set_skin(1, boss, false)
+			await picture(OUT + arena + "_s2.png")
 	else:
-		root.size = Vector2i(1080, 1920)
 		for boss in Story.ORDER_HARD:
 			if not only.is_empty() and not str(boss) in only:
 				continue
 			game.begin_story(Story.ORDER_HARD.find(boss), true)
-			await create_timer(0.4).timeout
-			settle()
-			for unit in game.arena.units:
-				unit.visible = false
-			var cam: Camera3D = game.arena.camera
-			cam.projection = Camera3D.PROJECTION_PERSPECTIVE
-			cam.fov = 58
-			cam.h_offset = 0
-			cam.v_offset = 0
-			cam.global_position = Vector3(3.2, 3.6, 12.5)
-			cam.look_at(Vector3(-0.4, 1.4, -6.0))
-			print("S2 ", boss, " ", (await shoot()).save_png("res://art/story/scenes/arena_s2_%d.png" % boss))
-			wake()
+			await picture(OUT + "arena_s2_%d.png" % boss)
 	quit()

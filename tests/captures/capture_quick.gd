@@ -14,7 +14,7 @@ func run() -> void:
 	root.focus_exited.disconnect(game.pause_pve)
 	await create_timer(0.5).timeout
 	for i in range(1, args.size()):
-		game.start_pve(Rules.quick_map(args[i]))
+		game.start_pve(game.Campaign.quick_map(args[i]))
 		await create_timer(1.0).timeout
 		game.rules.phase = "play"
 		for f in range(20):

@@ -151,7 +151,12 @@ func _ready() -> void:
 	feel.load_values()
 	arena.feel = feel
 	add_child(arena)
-	arena.build()
+	# The home screen's own arena, built once and already in the chosen quality.
+	video.load_preferences()
+	campaign.load_preferences()
+	menu_level = Campaign.menu_level(campaign.suggested_level())
+	arena.quality_level = video.effective_quality()
+	arena.build(Campaign.LEVELS[menu_level].map)
 	var layer = CanvasLayer.new()
 	add_child(layer)
 	hud = HUD.new()
@@ -162,19 +167,10 @@ func _ready() -> void:
 	get_window().size_changed.connect(fit_content_scale)
 	fit_content_scale()
 	hud.play_requested.connect(start_pve)
-	hud.map_previewed.connect(preview_world)
-	hud.map_chosen.connect(func(world): with_intro(func(): return quick_intro(world, false), func(): start_pve(Campaign.quick_map(world))))
-	hud.map_picker_closed.connect(func():
-		# The picker toured other worlds in a rebuilt stadium: back in the lobby, put its
-		# stage back (the level's map, your pilot and the boss), or the lobby stood empty.
-		if mode == "menu":
-			show_menu_preview()
-		frame_arena())
-	hud.map_orbited.connect(func(dx, dy): arena.orbit_tour(dx, dy))
-	hud.map_zoomed.connect(func(factor): arena.zoom_tour(factor))
+	hud.map_chosen.connect(play_quick)
 	hud.host_requested.connect(host_game)
 	hud.join_requested.connect(join_game)
-	hud.pvp_ai_requested.connect(func(): with_intro(func(): return quick_intro(ArenaTheme.id_for(Rules.pvp_map()), true), start_pvp_ai))
+	hud.pvp_ai_requested.connect(func(): with_intro(duel_intro, start_pvp_ai))
 	hud.menu_requested.connect(request_menu)
 	hud.resume_requested.connect(resume_pve)
 	hud.quit_requested.connect(return_to_menu)
@@ -188,7 +184,6 @@ func _ready() -> void:
 	hud.comic_style_changed.connect(change_comic_style)
 	hud.video_opened.connect(func(): mouse_firing = false)
 	hud.audio_changed.connect(change_audio)
-	video.load_preferences()
 	video.apply(get_viewport(), arena)
 	hud.smooth = video.smooth_hud
 	hud.queue_redraw()
@@ -242,7 +237,7 @@ func _ready() -> void:
 	hud.story_skip_chosen.connect(skip_story)
 	hud.story_recap_requested.connect(func(hard): hud.play_story_talk(story_recap(hard)))
 	hud.story_voice_db = linear_to_db(maxf(game_settings.sfx_volume, 0.0001))
-	campaign.load_preferences()
+	hud.story_haptics = game_settings.haptics
 	sync_boss_skins()
 	hud.sync_campaign(campaign)
 	hud.level_selected.connect(func(index): with_intro(func(): return level_intro(index), func(): start_level(index)))
@@ -302,7 +297,7 @@ func _ready() -> void:
 	scroll_gestures.surface = func():
 		# Topmost first: the shop can open over the story, both over the lobby. The
 		# quick-play map strip was missing, so its list would not drag.
-		for overlay in [hud.powers_overlay, hud.pause_overlay, hud.video_overlay, hud.bosses_overlay, hud.skins_overlay, hud.levels_overlay, hud.pvp_overlay, hud.map_overlay]:
+		for overlay in [hud.powers_overlay, hud.pause_overlay, hud.video_overlay, hud.bosses_overlay, hud.skins_overlay, hud.levels_overlay, hud.pvp_overlay]:
 			if is_instance_valid(overlay) and overlay.visible: return overlay
 		return hud.menu
 	hud.add_child(scroll_gestures)
@@ -365,6 +360,22 @@ func start_pve(layout: Dictionary = {}) -> void:
 	if not rules.squad and not game_settings.tutorial_match and level_index < 0 and tutorials_allowed():
 		pve_paused = true
 		hud.start_tutorial.call_deferred("match")
+
+## JOGO RÁPIDO: with no arena named, one of the twelve drawn at random (Campaign.next_arena); with one, that one. `night`:
+## season two's, dark and lit by its robot's neon.
+func play_quick(place: String, night: bool = false) -> void:
+	var where: String = place if Campaign.ARENAS.has(place) else Campaign.next_arena()
+	var neon: String = neon_at(Campaign.owner_of(where)) if night else ""
+	with_intro(func(): return quick_intro(where, night), func():
+		start_pve(Campaign.quick_map(where, neon))
+		quick_place = "" if where != place else place
+		quick_night = night
+		quick_live = true)
+
+# The quick match being played: where it was asked for ("" = drawn), so another one is drawn again or stays there.
+var quick_live := false
+var quick_place := ""
+var quick_night := false
 
 func start_pvp_ai() -> void:
 	start_pve(Rules.pvp_map())
@@ -585,6 +596,7 @@ func finish_marathon() -> void:
 
 func leave_campaign(layout: Dictionary = {}) -> void:
 	story_run = {}
+	quick_live = false
 	arena.angry = [false, false]
 	level_index = -1
 	marathon_current_player_skin = -1
@@ -693,8 +705,11 @@ func story_level_of(boss: int, hard: bool = false) -> int:
 	# outpost; his kit is still the champion's (see story_kit_level).
 	return Campaign.home_of(boss)
 
-# MAGNUS has no corrupted skin of his own to take a neon from: his is the violet of his magnet.
-const MAGNUS_NEON := "a76bff"
+# Two robots have no corrupted skin to take a neon from: MAGNUS's is the violet of his magnet; BIT's, the blue of his screen.
+const OWN_NEON := {StoryScript.MAGNUS: "a76bff", StoryScript.BIT: "3f8cff"}
+
+func neon_at(boss: int) -> String:
+	return String(OWN_NEON[boss]) if OWN_NEON.has(boss) else Cenario.neon_of(Skins.hard_of_boss(boss))
 
 func story_map(boss: int, hard: bool) -> Dictionary:
 	# Season two plays each rival's own court, corrupted: in the dark and lit by its neon. MAGNUS is loose in the city, so
@@ -705,7 +720,7 @@ func story_map(boss: int, hard: bool) -> Dictionary:
 		layout.id = roof.id
 		layout.outline = roof.outline
 	if hard:
-		layout["corrupted"] = MAGNUS_NEON if boss == StoryScript.MAGNUS else Cenario.neon_of(Skins.hard_of_boss(boss))
+		layout["corrupted"] = neon_at(boss)
 	return layout
 
 func story_place(boss: int, hard: bool) -> String:
@@ -890,7 +905,7 @@ func start_filler(step: int, talk: bool = true) -> void:
 		begin_filler(step, e)
 		return
 	var lines = StoryScript.episode_lines(e, "intro")
-	var vs = StoryScript.versus(StoryScript.BIT, e.members[0], -1, 0, tr(e.title))
+	var vs = StoryScript.versus(StoryScript.BIT, e.members[0], -1, 0, tr(e.title), false, String(lines[0][2].bg))
 	vs[2].round = tr("MISSÃO") if e.has("rule") else tr("FILLER")
 	hud.play_story_talk(lines + [vs], begin_filler.bind(step, e))
 
@@ -906,6 +921,7 @@ func begin_filler(step: int, e: Dictionary) -> void:
 	var layout = story_map(e.after, false)
 	if e.band in ["eclipse", "salvo"]:
 		layout.id = "story_ferro_velho_" + str(e.after)
+		layout["world"] = "ferro_velho"
 	use_map(layout)
 	story_run = {"step":step, "boss":StoryScript.BIT, "hard":false, "episode":e, "relay":false}
 	arena.angry = [false, false]
@@ -1018,12 +1034,12 @@ func start_story(step: int, hard: bool, talk: bool = true) -> void:
 	if not hard and step == 0 and not story_trained():
 		# A new story: chapters 1 to 3 (the fine, the call, the way to training), then the
 		# training match with BATIDA, which is the game's tutorial.
-		hud.play_story_talk(StoryScript.INTRO + [StoryScript.versus(StoryScript.BIT, StoryScript.BATIDA, -1, 0, "Circuito Aurora")], begin_training)
+		hud.play_story_talk(StoryScript.INTRO + [StoryScript.versus(StoryScript.BIT, StoryScript.BATIDA, -1, 0, "Circuito Aurora", false, "treino")], begin_training)
 		return
 	if talk:
 		# The fight card closes every talk; the match begins when the talk ends (or is skipped).
-		var card = StoryScript.versus(story_pilot(boss, true), story_rival(boss, true), step, order.size(), story_place(boss, true), true) if hard \
-			else StoryScript.versus(story_pilot(boss, false), boss, step, order.size(), story_arena_name(boss))
+		var card = StoryScript.versus(story_pilot(boss, true), story_rival(boss, true), step, order.size(), story_place(boss, true), true, "arena_s2_%d" % boss) if hard \
+			else StoryScript.versus(story_pilot(boss, false), boss, step, order.size(), story_arena_name(boss), false, "arena_%d" % boss)
 		hud.play_story_talk(story_before(step, hard) + [card], func(): begin_story(step, hard))
 		return
 	begin_story(step, hard)
@@ -1565,6 +1581,10 @@ func replay() -> void:
 	if mode == "pve" and level_index >= 0:
 		start_level(level_index)
 		return
+	if mode == "pve" and quick_live and quick_place == "":
+		# The draw goes on: another match, another arena.
+		play_quick("", quick_night)
+		return
 	if mode == "pve" or mode == "host":
 		rules.reset_match()
 		hud.reset_touch()
@@ -1740,16 +1760,9 @@ func fit_content_scale() -> void:
 	var window = get_window()
 	window.content_scale_size = Vector2i(720, 1280) if window.size.y > window.size.x else Vector2i(1280, 720)
 
-func preview_world(world: String) -> void:
-	# The map picker shows the world it would play in, the camera touring it.
-	use_map(Campaign.quick_map(world))
-	arena.start_tour()
-
 func frame_arena() -> void:
 	arena.unsteer()
-	if hud.mode == "menu" and hud.map_overlay.visible:
-		arena.start_tour()
-	elif hud.mode == "menu":
+	if hud.mode == "menu":
 		arena.frame_lobby(hud.lobby_stage(), hud.size)
 	elif hud.vertical:
 		arena.frame_rect(hud.arena_rect, hud.size, hud.mode == "menu")
@@ -1865,6 +1878,7 @@ func change_feedback(camera: int, haptics: bool, automatic: bool, volume: float)
 	game_settings.auto_fire = automatic
 	game_settings.sfx_volume = volume
 	hud.story_voice_db = linear_to_db(maxf(volume, 0.0001))
+	hud.story_haptics = haptics
 	arena.shake_scale = [0.0, 0.45, 1.0][camera]
 	if camera == 0: arena.shakes.clear()
 	mouse_firing = false
@@ -2484,7 +2498,7 @@ var force_tutorials = false
 # --- ECRÃ VS (match_intro.gd) ------------------------------------------------------------------
 # Antes das partidas que se escolhem no menu (níveis, jogo rápido, coliseu, maratona): o ecrã VS
 # mostra-se logo, a partida monta-se por baixo dele com a função de início de sempre (síncrona) e
-# ele desvanece para a contagem. Sem ecrã (sem janela, nos testes, e no APK de treino), a partida
+# ele abre-se ao meio para a contagem. Sem ecrã (sem janela, nos testes, e no APK de treino), a partida
 # começa no mesmo instante, como sempre.
 var force_match_intro := false
 var match_intro: CanvasLayer = null
@@ -2522,21 +2536,27 @@ func level_intro(index: int) -> Dictionary:
 	var level: Dictionary = Campaign.LEVELS[index]
 	var number: int = Campaign.menu_levels().find(Campaign.menu_level(index)) + 1
 	var info := {"you": int(skins.selected), "rival": int(level.boss), "world": ArenaTheme.id_for(level.map),
-		"title": tr("NÍVEL %d · %s") % [number, tr(String(level.name)).to_upper()], "tip": String(level.challenge)}
+		"title": tr("NÍVEL %d") % number, "line": tr(String(level.name)), "tip": String(level.challenge)}
 	if Campaign.is_minor(index):
 		info["rival_name"] = tr(String(level.name)).to_upper()
 	return info
 
-func quick_intro(world: String, colosseum: bool) -> Dictionary:
-	return {"you": int(skins.selected), "rival": 0, "world": world,
-		"title": tr("COLISEU · 1 CONTRA 1") if colosseum else tr("JOGO RÁPIDO"), "line": tr(String(ArenaTheme.theme(world).get("name", "")))}
+func quick_intro(place: String, night: bool = false) -> Dictionary:
+	return {"you": int(skins.selected), "rival": 0, "world": place, "night": night, "title": tr("JOGO RÁPIDO"), "line": tr(arena_name(place))}
+
+func duel_intro() -> Dictionary:
+	var place: String = ArenaTheme.id_for(Rules.pvp_map())
+	return {"you": int(skins.selected), "rival": 0, "world": place, "title": tr("COLISEU · 1 CONTRA 1"), "line": tr(arena_name(place))}
+
+func arena_name(place: String) -> String:
+	return String(ArenaTheme.theme(place).get("name", ""))
 
 ## A maratona sorteia já o teu robô da ronda (begin_marathon_round usa-o), para o VS o mostrar.
 func marathon_intro() -> Dictionary:
 	marathon_next_skin = marathon_pick_player_skin()
 	var boss: int = marathon.rival()
 	var level: Dictionary = Campaign.LEVELS[Marathon.level_of(boss)]
-	return {"you": marathon_next_skin, "rival": boss, "world": ArenaTheme.id_for(level.map), "title": tr("MARATONA"), "line": String(Skins.CATALOG[boss].name) if boss >= 0 and boss < Skins.CATALOG.size() else ""}
+	return {"you": marathon_next_skin, "rival": boss, "world": ArenaTheme.id_for(level.map), "title": tr("MARATONA"), "line": tr(arena_name(ArenaTheme.id_for(level.map)))}
 
 func tutorials_allowed() -> bool:
 	if OS.has_feature("treino"):

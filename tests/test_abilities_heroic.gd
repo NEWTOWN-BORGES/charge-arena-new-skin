@@ -90,7 +90,7 @@ func body_origins(game, quality: int) -> void:
 	check(positions_ok, "Ability and ultimate activation are centred on the rendered body at quality %d" % quality)
 	check(followed_ok, "Cast badges follow the animated body, including armour transforms, at quality %d" % quality)
 	check(windup_ok, "Ultimate preparation stays centred on the casting companion's body at quality %d" % quality)
-	game.start_pve(Rules.quick_map("aurora"))
+	game.start_pve(game.Campaign.quick_map("treino"))
 	game.hud.hide()
 	game.arena.guide_enabled = false
 
@@ -100,7 +100,7 @@ func run() -> void:
 	game.set_process(false)
 	game.set_physics_process(false)
 	game.hud.set_process(false)
-	game.start_pve(Rules.quick_map("aurora"))
+	game.start_pve(game.Campaign.quick_map("treino"))
 	game.game_settings.config_path = "user://heroic-abilities-test.cfg"
 	game.hud.hide()
 	game.arena.guide_enabled = false

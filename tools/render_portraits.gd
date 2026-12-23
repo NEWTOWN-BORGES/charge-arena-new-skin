@@ -5,11 +5,12 @@ extends SceneTree
 # Writes art/robots/portraits/cast_<skin>.png and road_<kind>.png, each with a _dizzy twin,
 # and for every hard skin a cast_<skin>_dark.png: the locked silhouette with only its neon lit
 # (then run tools/glow_dark_portraits.py to bloom that neon).
+#   LADO=1536 PASTA=.qa/bustos/ ...    larger, and somewhere else (the busts tools/art/arena_badges.py composes).
 const View = preload("res://scripts/presentation/arena_view.gd")
 const Robots = preload("res://scripts/presentation/robots.gd")
 const Motion = preload("res://scripts/presentation/robot_motion.gd")
-const SIZE = 512
-const OUT = "res://art/robots/portraits/"
+static var SIZE: int = int(OS.get_environment("LADO")) if OS.get_environment("LADO") != "" else 512
+static var OUT: String = "res://" + (OS.get_environment("PASTA") if OS.get_environment("PASTA") != "" else "art/robots/portraits/")
 
 func _initialize() -> void:
 	call_deferred("run")

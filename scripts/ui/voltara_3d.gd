@@ -9,6 +9,8 @@ const Campaign = preload("res://scripts/progression/campaign.gd")
 const MapKey = preload("res://scripts/ui/map_key.gd")
 const ArenaRules = preload("res://scripts/gameplay/arena_rules.gd")
 const Robots = preload("res://scripts/presentation/robots.gd")
+const ArenaTheme = preload("res://scripts/presentation/arena_theme.gd")
+const Skins = preload("res://scripts/progression/skins.gd")
 const DIR := "res://art/voltara/"
 const ROBOT_SCALE := 5.0
 const NEAR := 85.0
@@ -27,6 +29,9 @@ const NIGHT_SKY := Color("0b1324")
 # As árvores de perto (as formas <nome>_perto, com a copa mais redonda) a partir deste zoom, numa
 # grelha de CELLS x CELLS para o Godot só desenhar as células que se veem; de longe, as leves.
 const NEAR_ZOOM := 0.45
+# De onde se vê o mapa ao abrir em MODOS.
+const OPENING_ZOOM := 0.04
+const OPENING_FOCUS := Vector2(-70, 170)
 # A partir de que zoom se leem os nomes: primeiro os dos modos, e só de perto os dos lugares (de
 # longe, a imagem do mapa fica limpa, só com os ícones).
 const NAME_ZOOM := 0.34
@@ -47,20 +52,23 @@ const COURTS := {
 	"aurora": [Color("4a86bd"), Color("d8f6ff"), Color("353a60"), Color("4ff2ff")],
 	"jardim": [Color("4c9a66"), Color("eaffc8"), Color("2b5a48"), Color("9dffb0")],
 }
-# O mapa é a entrada do jogo: cada sítio tem o seu modo (o id da arena no mapa.json, ou o nome
-# do lugar) e o que esse modo recebe (o mundo do jogo rápido, e o mundo escuro da Temporada 2).
-# Os castelos, o NEXUS e o Posto Tático continuam na cidade, mas já não se joga lá.
+# O mapa é a entrada do jogo. Em MODOS, cada modo tem o seu sítio (um lugar do mapa.json) e cada uma das doze arenas também: o
+# JOGO RÁPIDO sorteia uma delas; para jogar numa em especial vai-se ao sítio dela.
 const MODE_SPOTS := [
-	{"arena": "aurora", "modo": "quick", "arg": "aurora", "noite": "aurora_sombria"},
-	{"arena": "cidade", "modo": "quick", "arg": "cidade", "noite": "cidade_negra"},
-	{"arena": "terra", "modo": "quick", "arg": "terra", "noite": "vale_corrompido"},
-	{"arena": "orbita", "modo": "quick", "arg": "orbita", "noite": "eclipse_orbital"},
-	{"lugar": "Porto", "modo": "quick", "arg": "oceano", "noite": "abismo_neon"},
+	{"lugar": "Casa do BIT", "modo": "quick", "nome": "Arena ao acaso"},
 	{"lugar": "Estádio de Voltara", "modo": "ranked"},
 	{"lugar": "Praça do Sol", "modo": "pvp"},
-	{"lugar": "Circuito Aurora", "modo": "marathon"},
+	{"lugar": "Praia de Voltara", "modo": "marathon"},
 ]
-const MODE_COLORS := {"quick": Color("ffcf4a"),
+# As arenas estão na sua miniatura; estas duas não têm uma, e ficam num lugar.
+const ARENA_PLACES := {"treino": "Circuito Aurora", "posto_05": "Posto Eclipse"}
+# As miniaturas das primeiras arenas, que saíram do jogo: em MODOS não se veem.
+const GONE := ["aurora", "cidade", "terra", "jardim", "orbita"]
+# As marcas das arenas: o marco de cada uma, de dia e na Temporada 2 (tools/art/arena_badges.py), pela ordem de Campaign.ARENAS.
+const PLATES := preload("res://art/ui/icones/arenas.png")
+const PLATE := 192.0
+const PLATES_A_ROW := 6
+const MODE_COLORS := {"quick": Color("ffcf4a"), "arena": Color("ffffff"),
 	"ranked": Color("c79bff"), "pvp": Color("ff5d7a"), "marathon": Color("7ff0c4")}
 
 var data := {}
@@ -85,6 +93,7 @@ var water: ShaderMaterial
 var court: ShaderMaterial
 var court_mesh: MultiMesh
 var court_names: Array = []
+var courts_in_play := 0
 var drift_mat: ShaderMaterial
 var fog_mat: ShaderMaterial
 var pedestal_mat: StandardMaterial3D
@@ -123,6 +132,7 @@ var glide_tween: Tween
 var spot_skip: Button
 var spot_go: Button
 var spot_extra: HBoxContainer
+var spot_gap: Control
 # As placas de cada desenho: juntam-se, e só depois se desenham, sem se taparem.
 var tags: Array = []
 var taken: Array[Rect2] = []
@@ -261,7 +271,7 @@ func load_data() -> void:
 		BRANCHES[band] = vec(bands[band])
 	build_spots()
 
-## Os sítios dos modos, com a posição e o nome que vêm do mapa.json.
+## Os sítios dos modos e das arenas, com a posição e o nome que vêm do mapa.json.
 func build_spots() -> void:
 	spots.clear()
 	spot_names.clear()
@@ -270,19 +280,17 @@ func build_spots() -> void:
 	for place in data.get("lugares", []):
 		places[String(place.nome)] = place
 	for entry in MODE_SPOTS:
-		var spot: Dictionary = entry.duplicate()
-		if entry.has("arena"):
-			if not arenas.has(entry.arena):
-				continue
-			spot.pos = vec(arenas[entry.arena].pos)
-			spot.nome = String(arenas[entry.arena].nome)
-		else:
-			if not places.has(entry.lugar):
-				continue
+		if places.has(entry.lugar):
+			var spot: Dictionary = entry.duplicate()
 			spot.pos = vec(places[entry.lugar].pos)
-			spot.nome = String(entry.lugar)
+			spot.nome = String(entry.get("nome", entry.lugar))
+			spots.append(spot)
+	for id in Campaign.ARENAS:
+		var at: Dictionary = places.get(ARENA_PLACES[id], {}) if ARENA_PLACES.has(id) else arenas.get(id, {})
+		if not at.is_empty():
+			spots.append({"modo": "arena", "arg": id, "pos": vec(at.pos), "nome": String(at.nome)})
+	for spot in spots:
 		spot_names[spot.nome] = true
-		spots.append(spot)
 	# Da esquerda para a direita do mapa: as setas do ecrã andam para o lado que mostram.
 	spots.sort_custom(func(a, b): return a.pos.x < b.pos.x)
 
@@ -321,9 +329,35 @@ func set_lens(which: String) -> void:
 	if pin_root != null:
 		pin_root.visible = lens == "historia"
 	badge_at.clear()
+	show_minis()
+	if lens == "historia" and zoom == OPENING_ZOOM and focus == OPENING_FOCUS and not ROAD.is_empty():
+		# Do alto dos MODOS, a HISTÓRIA abre como sempre: de perto, na batalha em que se vai.
+		zoom = 0.5
+		focus = Vector2(ROAD[current].x, ROAD[current].z)
 	sync()
 	if lens == "modos" and not spots.is_empty():
 		look_at_spot()
+
+## As miniaturas das arenas: a de dia ou a da Temporada 2; em MODOS, só as das arenas que se jogam.
+func show_minis() -> void:
+	for name in arena_nodes:
+		var id := String(name).trim_prefix("arena_")
+		var shown := true
+		if id.ends_with("_noite"):
+			shown = hard
+		elif arena_nodes.has(String(name) + "_noite"):
+			shown = not hard
+		arena_nodes[name].visible = shown and not (lens == "modos" and GONE.has(id.trim_suffix("_noite")))
+	if court_mesh != null:
+		court_mesh.visible_instance_count = courts_in_play if lens == "modos" else -1
+
+## MODOS visto de cima: todos os sítios de uma vez, com o JOGO RÁPIDO ao meio.
+func overview() -> void:
+	if glide_tween != null:
+		glide_tween.kill()
+	zoom = OPENING_ZOOM
+	focus = OPENING_FOCUS
+	sync()
 
 ## Ao passar para os MODOS, há sempre um sítio de jogo à frente: se não há nenhum perto do meio do ecrã, a câmara vai ao
 ## mais próximo.
@@ -406,19 +440,20 @@ func glide(to: Vector2, to_zoom: float, seconds: float = 0.55) -> void:
 		zoom = clampf(lerpf(from_zoom, to_zoom, t) - lift * sin(PI * t), 0.0, 1.0)
 		sync(), 0.0, 1.0, seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
-## O cartão do sítio: o nome, o modo, a frase e a imagem do modo, e JOGAR. Nas batalhas da
+## O cartão do sítio: o nome, o modo, a frase e a imagem do modo, e JOGAR. Numa arena, a arena e de quem é; nas batalhas da
 ## História, o rival, e no LAB também SALTAR BATALHA.
 func open_spot(spot: Dictionary, seconds: float = 0.55) -> void:
 	if spot_card == null:
 		build_spot_card()
 	spot_open = spot
 	var story_step: bool = spot.modo == "story_step"
+	var arena: String = String(spot.get("arg", "")) if spot.modo == "arena" else ""
 	var list := stops()
 	for k in list.size():
 		if same_stop(list[k], spot):
 			stop = k
 	var mode := spot_mode_entry("bosses" if story_step else String(spot.modo))
-	var colour: Color = MODE_COLORS.get(spot.modo, UiKit.SUN)
+	var colour: Color = MODE_COLORS.get(spot.modo, UiKit.SUN) if arena == "" else ArenaTheme.THEMES[arena].accent
 	spot_title.text = tr(String(spot.nome)).to_upper()
 	spot_mode.text = tr(String(mode.name))
 	spot_mode.add_theme_color_override("font_color", colour)
@@ -429,6 +464,11 @@ func open_spot(spot: Dictionary, seconds: float = 0.55) -> void:
 		hud.lobby.load_mode_pictures()
 	spot_picture.texture = textures.get("bosses" if story_step else String(spot.modo))
 	spot_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	scene_wanted = ""
+	if arena != "":
+		spot_mode.text = owner_line(arena)
+		spot_about.text = tr(String(Campaign.arena_level(arena).challenge))
+		show_scene(hud.arena_scene(arena, hard) if hud != null and hud.has_method("arena_scene") else "")
 	if story_step:
 		var step := int(spot.step)
 		var e: Dictionary = entries[step]
@@ -442,20 +482,59 @@ func open_spot(spot: Dictionary, seconds: float = 0.55) -> void:
 		if art != null:
 			spot_picture.texture = art
 			spot_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	spot_picture.custom_minimum_size.y = 220 if story_step else 170
+	spot_picture.custom_minimum_size.y = 220 if story_step else 330 if arena != "" else 250
 	spot_skip.visible = story_step and hud != null and hud.story_can_skip
 	spot_extra.visible = spot_skip.visible
-	spot_picture.visible = spot_picture.texture != null
+	spot_gap.visible = not story_step
+	spot_picture.visible = spot_picture.texture != null or scene_wanted != ""
 	spot_card.show()
 	arrange_spot_card()
 	# A câmara aproxima-se do sítio (que fica por cima do cartão).
 	var closer := maxf(zoom, 0.52)
 	glide(aim_at(spot.pos, closer), closer, seconds)
 
+func owner_line(arena: String) -> String:
+	return tr("ARENA") + " · " + String(Skins.CATALOG[Campaign.owner_of(arena)].name)
+
+## A imagem grande de uma arena (o marco dela por cima do campo): vem do disco noutra thread, para o mapa não parar a meio do
+## caminho, e entra no cartão quando chega.
+var scene_wanted := ""
+var scenes_coming: Array[String] = []
+
+func show_scene(path: String) -> void:
+	if path == "" or not ResourceLoader.exists(path):
+		return
+	scene_wanted = path
+	if not scenes_coming.has(path):
+		ResourceLoader.load_threaded_request(path)
+		scenes_coming.append(path)
+
+func receive_scenes() -> void:
+	for path in scenes_coming.duplicate():
+		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			continue
+		scenes_coming.erase(path)
+		var picture: Texture2D = ResourceLoader.load_threaded_get(path)          # (a que já não se quer larga-se aqui)
+		if path == scene_wanted:
+			scene_ready(picture)
+
+func scene_ready(picture: Texture2D) -> void:
+	scene_wanted = ""
+	if picture == null:
+		return
+	var crop := AtlasTexture.new()
+	crop.atlas = picture
+	crop.region = Rect2(0, picture.get_height() * 0.13, picture.get_width(), picture.get_height() * 0.42)
+	spot_picture.texture = crop
+	spot_picture.modulate.a = 0.0
+	spot_picture.create_tween().tween_property(spot_picture, "modulate:a", 1.0, 0.18)
+
 func close_spot() -> void:
 	spot_open = {}
+	scene_wanted = ""
 	if spot_card != null:
 		spot_card.hide()
+		spot_picture.texture = null
 
 func build_spot_card() -> void:
 	spot_card = PanelContainer.new()
@@ -501,6 +580,9 @@ func build_spot_card() -> void:
 		if step >= 0:
 			skip(step))
 	spot_extra.add_child(spot_skip)
+	spot_gap = Control.new()
+	spot_gap.custom_minimum_size.y = 10
+	column.add_child(spot_gap)
 	var row = HBoxContainer.new()
 	# (Fecha-se com o voltar da barra do mapa, ou tocando no mapa.)
 	column.add_child(row)
@@ -649,7 +731,12 @@ func build_outer_world() -> void:
 func build_courts() -> void:
 	var arenas: Dictionary = data.get("arenas", {})
 	for id in arenas:
-		if COURTS.has(String(arenas[id].get("mundo", ""))):
+		if COURTS.has(String(arenas[id].get("mundo", ""))) and not GONE.has(id):
+			court_names.append(id)
+	# As que saíram do jogo no fim da lista: em MODOS desenham-se só as outras.
+	courts_in_play = court_names.size()
+	for id in GONE:
+		if COURTS.has(String(arenas.get(id, {}).get("mundo", ""))):
 			court_names.append(id)
 	if level < 2 or court_names.is_empty():
 		return
@@ -992,11 +1079,7 @@ func apply_season() -> void:
 	for m in [baked, plain, leafy, dark, water, court]:
 		if m != null:
 			m.set_shader_parameter("haze_color", Vector3(sky.r, sky.g, sky.b))
-	for name in arena_nodes:
-		if String(name).ends_with("_noite"):
-			arena_nodes[name].visible = hard
-		elif arena_nodes.has(String(name) + "_noite"):
-			arena_nodes[name].visible = not hard
+	show_minis()
 
 # ------------------------------------------------------------------------------------
 # A câmara
@@ -1091,6 +1174,8 @@ func focus_step(step: int) -> void:
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
+	if not scenes_coming.is_empty():
+		receive_scenes()
 	for group in drifting:
 		var mm: MultiMesh = group[0]
 		var items: Array = group[1]
@@ -1360,7 +1445,7 @@ func paint():
 		for id in arenas:
 			var a: Dictionary = arenas[id]
 			var at := vec(a.pos)
-			if not a.get("jogavel", false) and visible_at(at) and not (lens == "modos" and spot_names.has(String(a.nome))):
+			if not a.get("jogavel", false) and visible_at(at) and not (lens == "modos" and GONE.has(id)):
 				plaque(point(at) + Vector2(0, 18), tr(a.nome), Color("ffe3a0"), 12)
 	flush_tags()
 
@@ -1405,30 +1490,34 @@ func paint_story() -> void:
 		taken.append(Rect2(at - Vector2(26, 26), Vector2(52, 52)))
 		plaque(at + Vector2(0, 40), title, UiKit.CYAN, 15, 4)
 
-## Afasta os pontos que ficam a menos de gap uns dos outros.
-func spread(at: Dictionary, gap: float) -> void:
+## Afasta os pontos que ficam a menos de gap uns dos outros (`size`: o tamanho dos que não são do tamanho normal).
+func spread(at: Dictionary, gap: float, size := {}) -> void:
 	for pass_ in 6:
 		for a in at:
 			for b in at:
 				if a >= b:
 					continue
 				var way: Vector2 = at[b] - at[a]
-				if way.length() < gap:
-					var push := (way.normalized() if way.length() > 0.5 else Vector2.RIGHT) * (gap - way.length()) * 0.5
+				var room: float = gap * (float(size.get(a, 1.0)) + float(size.get(b, 1.0))) * 0.5
+				if way.length() < room:
+					var push := (way.normalized() if way.length() > 0.5 else Vector2.RIGHT) * (room - way.length()) * 0.5
 					at[a] -= push
 					at[b] += push
 
-## As marcas dos sítios de jogo: uma placa com o símbolo do modo, espetada no sítio. A escolhida (ou, sem cartão aberto, a
-## que está mais perto do meio do ecrã, que é para onde se olha) cresce, acende na cor da ação e diz o nome do modo e do
-## sítio; as outras ficam mais pequenas, a escuro, com o traço da cor do modo.
+## As marcas dos sítios de jogo, espetadas no sítio: a de um modo é uma placa escura com o símbolo dele; a de uma arena é a
+## imagem do marco dela, mais pequena. A escolhida (ou, sem cartão aberto, a que está mais perto do meio do ecrã, que é para
+## onde se olha) cresce, acende na cor da ação e diz o nome.
 func paint_spots(far: bool) -> void:
 	badge_at.clear()
 	badge_box.clear()
+	var small := {}
 	for k in spots.size():
 		var p: Vector3 = spots[k].pos + Vector3(0, 10, 0)
 		if visible_at(p):
 			badge_at[k] = point(p)
-	spread(badge_at, 76.0 if far else 124.0)
+			if spots[k].modo == "arena":
+				small[k] = 0.88
+	spread(badge_at, 76.0 if far else 124.0, small)
 	var lit := lit_spot()
 	var now := Time.get_ticks_msec()
 	var step: float = clampf((now - badge_clock) / 1000.0, 0.0, 0.1) * 6.0
@@ -1466,24 +1555,43 @@ func lit_spot() -> int:
 
 func paint_badge(k: int, at: Vector2, far: bool, lit: float) -> void:
 	var spot: Dictionary = spots[k]
+	var arena: String = String(spot.arg) if spot.modo == "arena" else ""
 	var big: float = lerpf(60.0 if far else 82.0, 100.0 if far else 122.0, lit)
+	if arena != "":
+		big = lerpf(56.0 if far else 74.0, 108.0 if far else 132.0, lit)
 	var box := Rect2(at - Vector2(big * 0.58, big + 14.0), Vector2(big * 1.16, big))
 	var face: Color = UiKit.NIGHT.lerp(UiKit.SUN, lit)
 	ink.draw_colored_polygon(PackedVector2Array([Vector2(at.x - 10.0, box.end.y - 1.0), Vector2(at.x + 10.0, box.end.y - 1.0), at]), face)
-	UiKit.slab(ink, box, Color(face, 0.95), big * 0.16, MODE_COLORS.get(spot.modo, UiKit.SUN) if lit < 0.5 else Color.TRANSPARENT, 5)
-	MapKey.draw_glyph(ink, box.get_center() - Vector2(0, 2.0 * (1.0 - lit)), String(spot.modo), UiKit.WHITE.lerp(UiKit.ON_SUN, lit), big / 34.0 * 0.66)
+	if arena != "":
+		UiKit.slab(ink, box, face, big * 0.16)
+		paint_plate(box, big * 0.16, lerpf(3.0, 5.0, lit), Campaign.ARENAS.find(arena) + (Campaign.ARENAS.size() if hard else 0))
+	else:
+		UiKit.slab(ink, box, Color(face, 0.95), big * 0.16, MODE_COLORS.get(spot.modo, UiKit.SUN) if lit < 0.5 else Color.TRANSPARENT, 5)
+		MapKey.draw_glyph(ink, box.get_center() - Vector2(0, 2.0 * (1.0 - lit)), String(spot.modo), UiKit.WHITE.lerp(UiKit.ON_SUN, lit), big / 34.0 * 0.66)
 	badge_box[k] = box
 	taken.append(Rect2(box.position, box.size + Vector2(0, 14)))
-	var mode: String = tr(String(spot_mode_entry(String(spot.modo)).name))
+	# O nome em grande, e por baixo o sítio (ou de quem é a arena).
+	var title: String = tr(String(spot_mode_entry(String(spot.modo)).name)) if arena == "" else tr(String(spot.nome)).to_upper()
 	if lit < 0.3:
 		if not far and zoom > NAME_ZOOM:
-			plaque(Vector2(at.x, box.position.y - 12.0), mode, UiKit.WHITE, 14, 3)
+			plaque(Vector2(at.x, box.position.y - 12.0), title, UiKit.WHITE, 14 if arena == "" else 12, 3)
 		return
-	# O nome, por cima da placa: o modo em grande e o sítio.
-	var place: String = tr(String(spot.nome))
-	var wide: float = maxf(UiKit.key_font().get_string_size(mode, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x, UiKit.label_font().get_string_size(place, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x) + 44.0
+	var place: String = tr(String(spot.nome)) if arena == "" else owner_line(arena)
+	var wide: float = maxf(UiKit.key_font().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x, UiKit.label_font().get_string_size(place, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x) + 44.0
 	var sign := Rect2(Vector2(clampf(at.x - wide * 0.5, 8.0, maxf(8.0, size.x - wide - 8.0)), box.position.y - 72.0), Vector2(wide, 62.0))
 	UiKit.slab(ink, sign, Color(UiKit.NIGHT, snappedf(0.92 * lit, 0.1)), 10.0)
-	ink.draw_string(UiKit.key_font(), Vector2(sign.position.x, sign.position.y + 30.0), mode, HORIZONTAL_ALIGNMENT_CENTER, wide, 24, Color(UiKit.WHITE, lit))
+	ink.draw_string(UiKit.key_font(), Vector2(sign.position.x, sign.position.y + 30.0), title, HORIZONTAL_ALIGNMENT_CENTER, wide, 24, Color(UiKit.WHITE, lit))
 	ink.draw_string(UiKit.label_font(), Vector2(sign.position.x, sign.position.y + 52.0), place, HORIZONTAL_ALIGNMENT_CENTER, wide, 17, Color(UiKit.MUTED, lit))
 	taken.append(sign)
+
+## A imagem de uma arena dentro da sua placa, com `rim` de margem a toda a volta.
+func paint_plate(box: Rect2, cut: float, rim: float, cell: int) -> void:
+	var lean: float = cut * rim / box.size.y
+	var inner := box.grow_individual(-rim - lean, -rim, -rim - lean, -rim)
+	var fit: float = (PLATE - 8.0) / inner.size.x
+	var corner := Vector2(cell % PLATES_A_ROW, cell / PLATES_A_ROW) * PLATE + Vector2(4.0, 4.0 + (PLATE - 8.0 - inner.size.y * fit) * 0.5)
+	var points := UiKit.slab_points(inner, cut - 2.0 * lean)
+	var uvs := PackedVector2Array()
+	for p in points:
+		uvs.append((corner + (p - inner.position) * fit) / PLATES.get_size())
+	ink.draw_polygon(points, PackedColorArray([Color.WHITE]), uvs, PLATES)

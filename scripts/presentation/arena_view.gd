@@ -623,7 +623,7 @@ func build(new_map: Dictionary = {}) -> void:
 	court_mat.set_shader_parameter("team_far", CORAL)
 	ArtStyle.court(court_mat)
 	if dressing == "cozida":
-		ArenaDiorama.court(court_mat, String(map.id), theme)
+		ArenaDiorama.court(court_mat, ArenaTheme.id_for(map), theme)
 	court.material_override = court_mat
 	# A world whose light was baked in Blender for this map (tools/export_world.gd, then
 	# tools/blender/bake_scene.py) replaces the lit dressing; the pieces the dressing adds are
@@ -641,7 +641,7 @@ func build(new_map: Dictionary = {}) -> void:
 		"baked":
 			ArenaDiorama.build(self, theme, baked_world)
 		"cozida":
-			ArenaDiorama.stage(self, String(map.id), theme)
+			ArenaDiorama.stage(self, ArenaTheme.id_for(map), theme)
 		"sky":
 			# The floating sky arena: deck, hull, armoured walls and deck furniture from the kit.
 			ArenaSky.build(self, theme)
@@ -1695,7 +1695,6 @@ func place_match_seat(shake: Vector3) -> void:
 func frame_landscape(h_offset: float) -> void:
 	lobby_view = false
 	show_home(false)
-	tour_view = false
 	# Wide screens keep the original lean, which reads more like a stadium seen from a seat.
 	if camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -1983,55 +1982,10 @@ func turn_showroom(amount: float) -> void:
 	showroom_drag = 0.0
 	showroom_idle = 0.0
 
-# The map picker: behind it the camera orbits the chosen world, always looking at its middle.
-# A finger turns and tilts it and two fingers zoom, like the hangar; left alone it goes on
-# turning slowly.
-var tour_view = false
-var tour_yaw = 0.5
-var tour_pitch = 0.62
-var tour_distance = 24.0
-var tour_idle = 9.0
-
-func start_tour() -> void:
-	lobby_view = false
-	show_home(false)
-	tour_view = true
-	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
-	camera.fov = 44.0
-	camera.h_offset = 0.0
-	camera.v_offset = 0.0
-	place_tour_camera()
-
-func orbit_tour(dx: float, dy: float) -> void:
-	tour_yaw -= dx * 0.01
-	tour_pitch = clampf(tour_pitch + dy * 0.006, 0.18, 1.45)
-	tour_idle = 0.0
-	place_tour_camera()
-
-func zoom_tour(factor: float) -> void:
-	tour_distance = clampf(tour_distance * factor, 9.0, 45.0)
-	tour_idle = 0.0
-	place_tour_camera()
-
-func advance_tour(dt: float) -> void:
-	tour_idle += dt
-	if tour_idle > 2.5:
-		tour_yaw += dt * 0.12
-	place_tour_camera()
-
-func place_tour_camera() -> void:
-	var toward = Vector3(sin(tour_yaw) * cos(tour_pitch), sin(tour_pitch), cos(tour_yaw) * cos(tour_pitch))
-	camera.position = toward * tour_distance
-	camera.look_at(Vector3(0, 0.3, 0))
-	# The seat the shake settles back to each frame: without it the camera snapped back to the
-	# lobby's and the picker showed nothing but sky.
-	camera_home = camera.position
-
 func frame_lobby(rect: Rect2, screen: Vector2) -> void:
 	lobby_view = true
 	if backdrop_mat != null:
 		backdrop_mat.set_shader_parameter("lobby_mode", 1.0)
-	tour_view = false
 	lobby_rect = rect
 	lobby_screen = screen
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
@@ -2062,7 +2016,6 @@ func place_lobby_camera() -> void:
 func frame_rect(rect: Rect2, screen: Vector2, is_menu: bool = false) -> void:
 	lobby_view = false
 	show_home(false)
-	tour_view = false
 	# Fit the stadium inside the viewport band between top cards and bottom controls.
 	# In menu mode, restore the original camera seat so demo maps look as they did before.
 	# In match portrait mode, frame the arena closely without cutting off the sides.
@@ -2109,8 +2062,6 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 	if lobby_view:
 		place_lobby_camera()
 		animate_showroom(dt)
-	elif tour_view:
-		advance_tour(dt)
 	# A delayed frame must not launch every queued cosmetic burst at once.
 	for job in pending:
 		job.time -= dt
@@ -2136,15 +2087,15 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 					lamp.light_energy = 0.0
 					lamp.omni_range = 0.1
 					lamp.position = Vector3(0, -50, 0)
-	if not lobby_view and not tour_view and rules != null and rules.get("powers") != null:
+	if not lobby_view and rules != null and rules.get("powers") != null:
 		apply_mood(rules, dt)
 	# Camera shake: a quick decaying wobble, never enough to lose the ball.
 	var offset = shake_offset(dt)
-	if chase and match_seat and not lobby_view and not tour_view:
+	if chase and match_seat and not lobby_view:
 		place_chase_camera(rules, local_team, dt)
 		# The same shakes as the view from above, halved: this camera is four times closer.
 		camera.global_position += offset * 0.5
-	elif match_seat and not lobby_view and not tour_view and seat_size > 0.0:
+	elif match_seat and not lobby_view and seat_size > 0.0:
 		place_match_seat(offset)
 	elif offset != Vector3.ZERO:
 		camera.position = camera_home + offset

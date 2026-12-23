@@ -21,7 +21,7 @@ func run() -> void:
 	await create_timer(0.3).timeout
 	game.video.configure(60, 2, false, false)
 	game.video.apply(root, game.arena)
-	game.start_pve(Rules.quick_map(args[1]))
+	game.start_pve(game.Campaign.quick_map(args[1]))
 	await create_timer(0.8).timeout
 	game.hud.visible = false
 	var cam = Camera3D.new()

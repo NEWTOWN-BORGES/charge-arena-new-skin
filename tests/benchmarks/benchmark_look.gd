@@ -24,7 +24,7 @@ func run() -> void:
 	game.video.apply(root, game.arena)
 	Engine.max_fps = 0
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	game.start_pve(Rules.quick_map(args[1]))
+	game.start_pve(game.Campaign.quick_map(args[1]))
 	game.pve_paused = false
 	await create_timer(0.8).timeout
 	game.rules.phase = "play"

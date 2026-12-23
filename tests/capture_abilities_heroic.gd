@@ -212,7 +212,7 @@ func capture_squad() -> void:
 		await capture(title + "-3v3-preparacao", "PREPARACAO NO CORPO DO COMPANHEIRO  /  " + title.to_upper(), "companion")
 		advance(73)
 		await capture(title + "-3v3-ultimate", "ULTIMATE NO CORPO DO COMPANHEIRO  /  " + title.to_upper(), "companion")
-	game.start_pve(Rules.quick_map("aurora"))
+	game.start_pve(game.Campaign.quick_map("treino"))
 	game.hud.hide()
 	game.arena.guide_enabled = false
 
@@ -232,7 +232,7 @@ func run() -> void:
 	game.hud.set_process(false)
 	game.game_settings.config_path = "user://heroic-abilities-preview.cfg"
 	game.game_settings.tutorial_match = true
-	game.start_pve(Rules.quick_map("aurora"))
+	game.start_pve(game.Campaign.quick_map("treino"))
 	game.hud.hide()
 	game.arena.guide_enabled = false
 	var overlay = CanvasLayer.new()

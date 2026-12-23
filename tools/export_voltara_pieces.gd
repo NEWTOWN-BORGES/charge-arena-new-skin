@@ -40,7 +40,7 @@ func run() -> void:
 			var fresh = View.new()
 			fresh.bake_export = true
 			root.add_child(fresh)
-			var layout = Rules.quick_map(item)
+			var layout = Rules.tower_map().merged({"id": "torre_" + String(item), "world": String(item)}, true)
 			fresh.build(layout)
 			# A construção junta o cenário por material e esconde as peças originais: lê-as na mesma.
 			holder = merged(fresh.world_nodes, fresh, false)

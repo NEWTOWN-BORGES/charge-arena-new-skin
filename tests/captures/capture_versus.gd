@@ -13,9 +13,11 @@ func run() -> void:
 		game.hud.tutorial.close(true)
 	var out = OS.get_cmdline_user_args()[0]
 	var Story = game.StoryScript
-	for card in [["vs_rosca", Story.versus(Story.BIT, Story.ROSCA, 0, 11, "Oficina do Relógio")], ["vs_magnus", Story.versus(Story.BIT_ELITE, Story.MAGNUS_IMP, 0, 11, "Centro de Voltara", true)]]:
+	for card in [["vs_rosca", Story.versus(Story.BIT, Story.ROSCA, 0, 11, "Oficina do Relógio", false, "arena_6")], ["vs_magnus", Story.versus(Story.BIT_ELITE, Story.MAGNUS_IMP, 0, 11, "Centro de Voltara", true, "arena_s2_11")]]:
 		game.hud.play_story_talk([card[1]])
-		await create_timer(1.3).timeout
+		for i in 300:
+			if not is_instance_valid(game.hud.story_talk.card) or game.hud.story_talk.card.clock > 1.0: break
+			await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png(out + "/%s.png" % card[0])
 		game.hud.story_talk.close(true)

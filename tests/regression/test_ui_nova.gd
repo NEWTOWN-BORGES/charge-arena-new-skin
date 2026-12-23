@@ -43,7 +43,7 @@ func run() -> void:
 	for page in [["hangar", hud.open_skins, hud.close_skins, "skins_overlay"], ["coleção", func(): hud.open_skins(); hud.show_hangar_grid(), hud.close_skins, "skins_overlay"],
 			["poderes", hud.open_powers, hud.close_powers, "powers_overlay"], ["um poder", func(): hud.open_powers(); hud.open_power_sheet(), hud.close_powers, "power_sheet"],
 			["opções", hud.open_video, hud.close_video, "video_overlay"], ["PvP", hud.open_pvp, hud.close_pvp, "pvp_overlay"],
-			["arenas", hud.open_levels, hud.close_levels, "levels_overlay"], ["escolher o mapa", hud.open_map_picker, hud.close_map_picker, "map_overlay"],
+			["arenas", hud.open_levels, hud.close_levels, "levels_overlay"],
 			["créditos", hud.open_credits, func(): hud.credits_overlay.hide(), "credits_overlay"], ["ranqueada", hud.open_ranked, func(): hud.ranked_screen.close(true), "ranked_screen"],
 			["mapa", game.open_bosses, hud.close_bosses, "bosses_overlay"], ["pausa", func(): hud.show_pause(true), func(): hud.show_pause(false), "pause_overlay"]]:
 		page[1].call()
@@ -141,8 +141,8 @@ func run() -> void:
 	hud.open_video()
 	hud.close_video()
 	# A luz, depois de descer e subir a qualidade: igual ao que era, de dia e nos mundos de noite, mesmo a meio de uma ultimate.
-	for world in ["aurora", "cidade_negra"]:
-		hud.map_chosen.emit(world)
+	for world in ["recife", "santuario"]:
+		hud.map_chosen.emit(world, world == "santuario")
 		await process_frame
 		game.change_video(60, 2, true, false, false)
 		await create_timer(0.9).timeout

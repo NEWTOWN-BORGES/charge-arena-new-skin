@@ -4,7 +4,7 @@ extends SceneTree
 # Usage: godot -s tests/captures/capture_style_full.gd -- <output prefix> <style or "atual">
 const Rules = preload("res://scripts/gameplay/arena_rules.gd")
 const ArtStyle = preload("res://scripts/presentation/art_style.gd")
-const WORLDS = ["aurora", "terra", "oceano", "orbita", "cidade", "cidade_negra"]
+const WORLDS = ["treino", "mina", "recife", "observatorio", "coroa", "santuario"]
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -32,7 +32,7 @@ func run() -> void:
 	var cam: Camera3D
 	for world in WORLDS:
 		game.set_physics_process(true)
-		game.start_pve(Rules.quick_map(world))
+		game.start_pve(game.Campaign.quick_map(world))
 		game.arena.set_skin(0, 0)
 		game.arena.set_skin(1, 11)
 		await create_timer(0.8).timeout
@@ -59,7 +59,7 @@ func run() -> void:
 		cam.current = false
 		game.hud.visible = true
 	# A fight: explosions and thunder on the last world, HUD on.
-	game.start_pve(Rules.quick_map("aurora"))
+	game.start_pve(game.Campaign.quick_map("treino"))
 	game.arena.set_skin(0, 5)
 	game.arena.set_skin(1, 10)
 	await create_timer(0.8).timeout

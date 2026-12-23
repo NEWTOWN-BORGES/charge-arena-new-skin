@@ -18,7 +18,7 @@ func run() -> void:
 	var args = OS.get_cmdline_user_args()
 	var prefix = args[0]
 	ArtStyle.current = "" if args[1] == "atual" else args[1]
-	var world = args[2] if args.size() > 2 else "terra"
+	var world = args[2] if args.size() > 2 else "recife"
 	root.size = Vector2i(720, 1280)
 	var game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
@@ -27,7 +27,7 @@ func run() -> void:
 	await create_timer(0.3).timeout
 	game.video.configure(60, 2, false, false)
 	game.video.apply(root, game.arena)
-	game.start_pve(Rules.quick_map(world))
+	game.start_pve(game.Campaign.quick_map(world))
 	game.arena.set_skin(0, 0)
 	game.arena.set_skin(1, 11)
 	await create_timer(1.0).timeout

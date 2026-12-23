@@ -1,6 +1,7 @@
 """Sound effects of the powers and the ultimates, made from scratch (no samples, no licences).
 
     python3 tools/compose_power_sfx.py            # rewrites audio/sfx/premium/<name>.wav
+    python3 tools/compose_power_sfx.py vs         # only this one
 
 The aim is weight, not beeps: low booms, air, crackling energy and metal, band-limited so
 nothing whines on a phone speaker. The ultimate's two-second charge is a low hum that swells,
@@ -10,6 +11,7 @@ Written as the game's other effects are: 32 kHz, 16-bit stereo, peaks at -2.4 dB
 import json
 import hashlib
 import os
+import sys
 import wave
 
 import numpy as np
@@ -379,6 +381,18 @@ def ability_immune():
     return mix(shimmer(0.8, [60, 67, 72, 76], 1.0, 3), boom(0.3, 100, 60, 12) * 0.3, whoosh(0.6, 300, 2000) * 0.3)
 
 
+def vs():
+    """The VS card: the two halves rush together, slam at 0.2 s in metal and thunder, and the crack goes on buzzing."""
+    rush = mix(whoosh(0.24, 260, 5200, rise=True) * 1.1, whoosh(0.22, 120, 900, rise=True) * 0.8)
+    slam = mix(boom(1.1, 150, 33, 4.2) * 1.5, clank(310, 0.7) * 0.5, clank(655, 0.4) * 0.35,
+               lowpass(noise(0.30), 1500) * env(0.30, 0.001, 15) * 1.1, highpass(noise(0.12), 2600) * env(0.12, 0.001, 34) * 0.55)
+    t = t_of(1.25)
+    flicker = 0.45 + 0.55 * (np.sin(2 * np.pi * 17 * t) * np.sin(2 * np.pi * 5.3 * t) > -0.15)
+    arc = lowpass(np.sign(np.sin(2 * np.pi * 100 * t)) * 0.5 + hum(1.25, 100, 0.9, 0.6) * 0.6, 2600) * flicker * env(1.25, 0.004, 2.9)
+    return mix(rush, at(1.7, slam, 0.20), at(1.7, arc * 0.30, 0.21),
+               at(1.7, crackle(1.2, 170, 1100, 6500, 2.8) * 0.75, 0.20))
+
+
 SOUNDS = {
     "charging": charging, "unleash": unleash, "power": power, "ready": ready,
     "ability_blast": ability_blast, "ability_rapid": ability_rapid, "ability_air": ability_air,
@@ -392,7 +406,7 @@ SOUNDS = {
     "ability_sniper": ability_sniper, "ability_cluster": ability_cluster, "ability_drain": ability_drain,
     "ability_ricochet": ability_ricochet, "ability_emp": ability_emp, "ability_mortar": ability_mortar,
     "ability_dome": ability_dome, "ability_slow": ability_slow, "ability_sponge": ability_sponge,
-    "ability_immune": ability_immune,
+    "ability_immune": ability_immune, "vs": vs,
 }
 
 
@@ -421,6 +435,6 @@ def refresh_audit():
 
 
 if __name__ == "__main__":
-    for name, make in SOUNDS.items():
-        finish(name, make())
+    for name in sys.argv[1:] or SOUNDS:
+        finish(name, SOUNDS[name]())
     refresh_audit()

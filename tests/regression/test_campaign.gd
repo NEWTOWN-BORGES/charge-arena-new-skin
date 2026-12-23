@@ -284,13 +284,13 @@ func run() -> void:
 	hud.campaign_button.pressed.emit()
 	await process_frame
 	check(game.mode == "menu" and hud.bosses_overlay.visible, "JOGAR opens the map of Voltara")
-	var aurora: Dictionary = {}
+	var quick: Dictionary = {}
 	for spot in hud.city_map.spots:
-		if spot.modo == "quick" and spot.arg == "aurora":
-			aurora = spot
-	check(not aurora.is_empty(), "The Arena Aurora on the map plays a quick match")
-	hud.play_place(aurora)
-	check(game.mode == "pve" and game.level_index == -1 and game.rules.ai_profile.is_empty() and game.arena.map.id == "torre" and hud.level_info.is_empty() and not hud.bosses_overlay.visible, "Quick play from the map opens the tall arena with the chosen AI level")
+		if spot.modo == "quick":
+			quick = spot
+	check(not quick.is_empty(), "JOGO RÁPIDO has its place on the map")
+	hud.play_place(quick)
+	check(game.mode == "pve" and game.level_index == -1 and game.rules.ai_profile.is_empty() and Campaign.ARENAS.has(String(game.arena.map.id)) and hud.level_info.is_empty() and not hud.bosses_overlay.visible, "Quick play from the map opens the tall arena with the chosen AI level")
 	game.return_to_menu()
 	await process_frame
 	await process_frame

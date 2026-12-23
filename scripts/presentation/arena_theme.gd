@@ -1,9 +1,8 @@
 extends RefCounted
-## Environments for the arenas. Each arena of the story is its boss's own world, baked in Blender (dressing "cozida",
-## tools/blender/arenas.py); the other maps belong to one of five: the floating sky deck, the
-## countryside outpost, the seabed base, the orbital station and the city rooftop. Each colours
-## the field and names the dressing that builds the world around it (scripts/presentation/arena_sky.gd,
-## arena_ground.gd, arena_sea.gd, arena_space.gd, arena_city.gd). Rules never read this.
+## Environments for the arenas. The twelve of the game are each a robot's own world, baked in Blender (dressing "cozida",
+## tools/blender/arenas.py): the story, the quick match, the ranked, the marathon and the PvP all play in them. The first
+## worlds (the sky deck, the outpost, the seabed, the station, the rooftop, the garden) left the game; what is still here of
+## them serves the 3 v 3 field and the filler episodes, which nothing in the menus opens. Rules never read this.
 # A light field with crisp seams under saturated scenery, so every environment reads at a
 # glance and the robots always stand out from the floor. The court floors are neutral greys
 # with only a hint of their world, so every shot, power and ultimate reads against them;
@@ -124,7 +123,7 @@ const THEMES = {
 		"crowd": [Color("38e8ff"), Color("ffd21a"), Color("ff4fb0"), Color("dfe6f6")], "night": true, "key": Color("dbe6ff"), "key_energy": 0.95, "fill": Color("9a6bff"), "fill_energy": 0.5, "ambient": Color("7484c0"), "ambient_energy": 0.85,
 	},
 	"posto_05": {
-		"name": "Posto Eclipse V",
+		"name": "Posto Eclipse",
 		# MAGNUS: the magnet's yard, with the scrap that obeys him.
 		"dressing": "cozida", "corrupted_gain": 2.4,
 		"floor": Color("272b3f"), "floor_alt": Color("30354b"), "seam": Color("a99cd8"), "line": Color("fff0d0"), "inlay": Color("8a6a24"),
@@ -233,50 +232,28 @@ const FERRO_VELHO = {
 	"sky_top": Color("253451"), "sky_mid": Color("876579"), "sky_low": Color("ffa664"),
 	"block_alt": Color("ce5d2f"), "stand": Color("6a5149"), "accent": Color("ffaf32"),
 }
-const BY_MAP = {
-	"story_ferro_velho": "ferro_velho",
-	"aurora": "aurora", "torre": "aurora", "treino": "treino",
-	"mina": "mina", "estufa": "estufa", "colosseum": "terra",
-	"farol": "farol", "laboratorio": "laboratorio", "recife": "recife",
-	"oficina": "oficina", "tempestade": "tempestade",
-	"observatorio": "observatorio", "santuario": "santuario", "coroa": "coroa", "posto_05": "posto_05",
-	"cidade_negra": "cidade_negra", "aurora_sombria": "aurora_sombria", "vale_corrompido": "vale_corrompido",
-	"abismo_neon": "abismo_neon", "eclipse_orbital": "eclipse_orbital",
-	"torre_terra": "terra", "torre_oceano": "oceano", "torre_orbita": "orbita", "torre_cidade": "cidade", "torre_jardim": "jardim",
-	"esquadrao": "aurora",
-}
-# The arenas in the order the map picker shows them, with the thumbnail of each: the rivals' own, then the open worlds.
-# Ilha Jardim is no longer offered (its world stays for the maps that name it).
-const WORLDS = ["treino", "oficina", "farol", "mina", "laboratorio", "estufa", "recife", "observatorio", "tempestade", "posto_05", "coroa", "santuario",
-	"aurora", "terra", "oceano", "orbita", "cidade", "cidade_negra", "aurora_sombria", "vale_corrompido", "abismo_neon", "eclipse_orbital"]
+# The arenas of the game, one per robot: the only ones anything in the menus opens. (The older worlds above stay for the
+# 3 v 3 field and the filler episodes, both out of the game.)
+const WORLDS = ["treino", "oficina", "farol", "mina", "laboratorio", "estufa", "recife", "observatorio", "tempestade", "posto_05", "coroa", "santuario"]
 const WORLD_PICTURE = "res://art/ui/maps/%s.png"
-# The road stations between the bosses take the four ground-level worlds in turn; the sky
-# deck stays the home arena.
-const ROAD_CYCLE = ["terra", "cidade", "oceano", "orbita"]
+# The arena that lends its place to a map without one (the road stations, the starting layout): one with the same ring.
+const BY_RING = {"estadio": "treino", "octogono": "farol", "coliseu": "mina", "losango": "laboratorio", "oval": "observatorio", "barril": "santuario", "cintura": "estufa"}
 
 static func id_for(map: Dictionary) -> String:
-	var id = String(map.get("id", "aurora"))
-	if id.begins_with("story_ferro_velho_"):
-		return "ferro_velho"
-	if BY_MAP.has(id):
-		return BY_MAP[id]
-	if id.begins_with("torre_") and DARK_THEMES.has(id.substr(6)):
-		return id.substr(6)
-	if id.begins_with("posto_"):
-		return ROAD_CYCLE[posmod(int(id.substr(6)) - 1, ROAD_CYCLE.size())]
-	# Cup and custom arenas: stable pick from the id, so the same map always looks the same.
-	# The baked island only fits the tower layout it was modelled round, so it is left out.
-	var pool = THEMES.keys().filter(func(key): return key != "jardim" and String(THEMES[key].dressing) != "cozida")
-	return pool[posmod(id.hash(), pool.size())]
+	# Where a map is played: in the world it names, in its own, or in an arena with the same ring.
+	var id := String(map.get("id", ""))
+	if map.has("world"):
+		return String(map.world)
+	return id if WORLDS.has(id) else String(BY_RING.get(String(map.get("outline", "")), "treino"))
 
 static func for_map(map: Dictionary) -> Dictionary:
 	if map.has("corrupted"):
 		return _corrupted(theme(id_for(map)), Color(String(map.corrupted)))
 	return theme(id_for(map))
 
-## Whether a map has an arena of its own, baked in Blender.
-static func baked(map_id: String) -> bool:
-	return String(THEMES.get(String(BY_MAP.get(map_id, "")), {}).get("dressing", "")) == "cozida"
+## Whether an arena is one of those baked in Blender.
+static func baked(arena: String) -> bool:
+	return String(THEMES.get(arena, {}).get("dressing", "")) == "cozida"
 
 ## A baked arena in season two: the same place in the dark, in the neon of the corrupted robot that holds it.
 static func _corrupted(day: Dictionary, neon: Color) -> Dictionary:

@@ -16,7 +16,7 @@ func _initialize() -> void:
 func run() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	for world in OS.get_cmdline_user_args():
-		var layout = Rules.quick_map(world)
+		var layout = Rules.tower_map().merged({"id": "torre_" + world, "world": world}, true)
 		var view = View.new()
 		view.bake_export = true
 		root.add_child(view)

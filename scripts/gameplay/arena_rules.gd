@@ -374,24 +374,9 @@ static func tower_map() -> Dictionary:
 		],
 	}
 
-static func quick_map(world: String) -> Dictionary:
-	# Quick play in the world chosen before the match: the tower layout, dressed as that world
-	# (arena_theme.gd maps the id to it) and in a ring of its own. The sky keeps the original
-	# "torre" id.
-	var layout = tower_map()
-	if world != "aurora":
-		layout.id = "torre_" + world
-	layout.outline = QUICK_RINGS.get(world, layout.outline)
-	return layout
-
-const QUICK_RINGS = {
-	"terra": "barril", "oceano": "oval", "orbita": "losango", "cidade": "coliseu", "jardim": "torre",
-	"cidade_negra": "octogono", "aurora_sombria": "cintura", "vale_corrompido": "barril", "abismo_neon": "oval", "eclipse_orbital": "losango",
-}
-
 static func pvp_map() -> Dictionary:
 	return {
-		"id": "colosseum", "name": "Coliseu Retangular", "tall": true, "lean": true, "outline": "coliseu", "boosters": true, "bricks": "colosseum", "barriers": [],
+		"id": "colosseum", "name": "Coliseu Retangular", "world": "recife", "tall": true, "lean": true, "outline": "coliseu", "boosters": true, "bricks": "colosseum", "barriers": [],
 		"obstacles": [
 			{"kind": "slide", "center": Vector2(-2.2, -1.1), "axis": Vector2.RIGHT, "travel": 1.8, "frequency": 0.55, "phase": 0.0},
 			{"kind": "slide", "center": Vector2(2.2, 1.1), "axis": Vector2.RIGHT, "travel": 1.8, "frequency": 0.55, "phase": PI},
@@ -411,7 +396,7 @@ static func squad_map() -> Dictionary:
 	# A shot lives through seven ricochets here instead of three.
 	var pin = 0.55
 	return {
-		"id": "esquadrao", "name": "Esquadrão 3v3", "outline": "squad", "stretch": 2.7, "narrow": 1.0, "lean": true,
+		"id": "esquadrao", "name": "Esquadrão 3v3", "world": "aurora", "outline": "squad", "stretch": 2.7, "narrow": 1.0, "lean": true,
 		"squad": true, "bare": true, "bricks": "squad", "lives": 2, "bounces": 7,
 		"boosters": true, "boost_depths": [-7.5, 0.0, 7.5],
 		# The flank rails, team 0's, as (across, depth from its own goal line), walked from the

@@ -174,11 +174,22 @@ func run() -> void:
 	hud.leave_map()
 	check(hud.hub_arrows[0].visible and hud.bosses_overlay.visible, "Voltar fecha a lista e as setas voltam")
 	hud.set_hub_lens("modos")
-	# Um sítio para cada modo.
+	# Um sítio para cada modo e um para cada arena.
 	var modes := {}
 	for spot in map.spots:
-		modes[spot.modo] = true
-	check(modes.size() == 4 and ["quick", "ranked", "pvp", "marathon"].all(func(id): return modes.has(id)), "Cada modo tem um sítio no mapa: %s" % str(modes.keys()))
+		modes[spot.modo] = int(modes.get(spot.modo, 0)) + 1
+	check(modes == {"quick": 1, "ranked": 1, "pvp": 1, "marathon": 1, "arena": 12}, "Cada modo tem um sítio no mapa, e cada arena também: %s" % str(modes))
+	# Em MODOS só se veem as miniaturas das arenas que se jogam; na HISTÓRIA o mapa é o de sempre.
+	var minis := func(): return map.arena_nodes.keys().filter(func(n): return map.arena_nodes[n].visible and not String(n).ends_with("_noite"))
+	check(["arena_aurora", "arena_cidade", "arena_terra", "arena_jardim"].all(func(n): return not minis.call().has(n)) and minis.call().has("arena_recife"), "Em MODOS, as arenas antigas não se veem no mapa")
+	hud.set_hub_lens("historia")
+	check(minis.call().has("arena_cidade") and minis.call().has("arena_recife"), "Na HISTÓRIA o mapa não mudou")
+	hud.set_hub_lens("modos")
+	# Ao abrir em MODOS veem-se todos os sítios, com o JOGO RÁPIDO aceso.
+	map.overview()
+	for i in 12: await process_frame
+	check(map.badge_box.size() == map.spots.size() and map.badge_box.values().all(func(b): return Rect2(Vector2.ZERO, map.size).encloses(b)), "Do alto veem-se todos os sítios (%d de %d)" % [map.badge_box.size(), map.spots.size()])
+	check(map.spots[map.lit_spot()].modo == "quick", "e o JOGO RÁPIDO está ao meio, aceso")
 	# O MATA-MATA, as ARENAS, a ARENA DE TESTE e os modos de 3 e de 5 contra 5 (Castle Siege) saíram do jogo; os
 	# sítios deles ficam na cidade.
 	var listed: Array = Lobby.MODES.map(func(m): return m.id)
@@ -206,11 +217,17 @@ func run() -> void:
 		await process_frame
 		await process_frame
 		check(hud.bosses_overlay.visible and not Engine.has_meta("voltara_volta"), "No fim de %s o jogo volta ao mapa" % mode)
-	# À noite, o jogo rápido usa o mundo escuro.
+	# Tocar numa arena: o cartão dela. À noite, joga-se às escuras.
 	hud.show_bosses_tab(true)
-	hud.play_place(spot_for(map, "quick", "aurora"))
+	map.open_spot(spot_for(map, "arena", "recife"), 0.0)
+	check(map.spot_title.text == tr("Recife dos Ganchos").to_upper() and map.spot_mode.text.ends_with("GANCHO") and map.spot_picture.visible, "O cartão do Recife diz de quem é a arena e mostra-a")
+	for i in 200:
+		await process_frame
+		if map.scene_wanted == "": break
+	check(map.spot_picture.texture is AtlasTexture and map.spot_picture.texture.atlas.resource_path.ends_with("arena_s2_9.png"), "com a imagem da Temporada 2")
+	hud.play_place(spot_for(map, "arena", "recife"))
 	await process_frame
-	check(game.mode == "pve" and String(game.arena.map.id).contains("aurora_sombria"), "Na Temporada 2 a Arena Aurora é a Aurora Sombria")
+	check(game.mode == "pve" and game.arena.map.id == "recife" and game.arena.theme.has("corrupted"), "Na Temporada 2 o recife joga-se às escuras, no néon dele")
 	game.return_to_menu()
 	await process_frame
 	await process_frame

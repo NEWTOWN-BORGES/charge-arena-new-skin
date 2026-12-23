@@ -10,6 +10,7 @@ extends Control
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
 const Skins = preload("res://scripts/progression/skins.gd")
 const Story = preload("res://scripts/story/story_script.gd")
+const VersusCard = preload("res://scripts/ui/versus_card.gd")
 const FACES = "res://art/story/faces/%s.png"
 const SCENES = "res://art/story/scenes/%s.png"
 const VOICES = "res://audio/voices/%s_%d.wav"
@@ -21,7 +22,7 @@ const PAUSE_LONG = 0.35
 const SETTLE_SECONDS = 0.4
 const TITLE_SECONDS = 3.4
 const FADE_SECONDS = 0.5
-const VERSUS_SECONDS = 3.4
+const VERSUS_SECONDS = 2.6
 const INK = Color("0b0a12")
 
 signal finished(skipped: bool)
@@ -34,6 +35,7 @@ var scene_clock = 0.0
 var safe_top = 0.0
 var safe_bottom = 0.0
 var voice_db = 0.0
+var haptics = false
 # "line": a line on screen; "title": a chapter card; "fade": going to black before a card.
 var state = "line"
 var state_time = 0.0
@@ -73,6 +75,7 @@ var title_chapter: Label
 var title_name: Label
 var title_place: Label
 var skip_button: Button
+var card: Control                 # the VS card (versus_card.gd), beside this page: it opens over the match once the talk is over
 var voice: AudioStreamPlayer
 var textures: Dictionary = {}
 var voices: Dictionary = {}
@@ -259,10 +262,11 @@ func show_entry() -> void:
 		arrange()
 		return
 	if speaker == Story.VERSUS:
-		# The fight card: it plays by itself and hands over to the match.
+		# The fight card: it plays by itself and opens on to the match.
 		state = "versus"
 		voice.stop()
 		arrange()
+		deal_versus()
 		return
 	if speaker == Story.SCENE and bool(opts.get("quiet", false)):
 		# Just the backdrop, no card: the talk after a match, in the arena it was played in.
@@ -541,6 +545,9 @@ func advance() -> void:
 	next_entry()
 
 func next_entry() -> void:
+	if is_instance_valid(card) and index + 1 < lines.size():
+		card.open_doors()
+		card = null
 	if index + 1 >= lines.size():
 		close(false)
 		return
@@ -553,7 +560,12 @@ func close(skipped: bool) -> void:
 	hide()
 	lines = []
 	voice.stop()
+	# (The match is set up as the talk finishes, still behind the VS card; then the halves of the card part.)
+	var shown := card
+	card = null
 	finished.emit(skipped)
+	if is_instance_valid(shown):
+		shown.open_doors()
 
 # ------------------------------------------------------------------------------ drawing
 
@@ -595,60 +607,19 @@ func draw_under() -> void:
 		c.draw_rect(body, Color("15161c"), true)
 		c.draw_rect(body, Color(1, 1, 1, 0.3), false, 2.0)
 
-func draw_versus(c: Control) -> void:
-	# BIT against the rival: the screen split on a slant in their two colours, the portraits
-	# sliding in from the sides, and VS punching in between them.
+func deal_versus() -> void:
 	var opts = options()
-	var left_skin = int(opts.get("left", Story.BIT))
-	var right_skin = int(opts.get("right", 0))
-	var left_col = accent_of(left_skin)
-	var right_col = accent_of(right_skin)
-	var t = state_time
-	var ease = 1.0 - pow(1.0 - clampf(t / 0.45, 0.0, 1.0), 3.0)
-	c.draw_rect(Rect2(Vector2.ZERO, size), Color("07080d"))
-	var slant = size.x * 0.18
-	var mid = size.y * 0.5
-	c.draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(size.x * 0.5 + slant, 0), Vector2(size.x * 0.5 - slant, size.y), Vector2(0, size.y)]), left_col.darkened(0.55))
-	c.draw_colored_polygon(PackedVector2Array([Vector2(size.x * 0.5 + slant, 0), Vector2(size.x, 0), Vector2(size.x, size.y), Vector2(size.x * 0.5 - slant, size.y)]), right_col.darkened(0.55))
-	# Speed streaks in each colour.
-	for i in range(14):
-		var y = fmod(i * 97.0 + t * 900.0 * (1 if i % 2 else -1), size.y)
-		c.draw_rect(Rect2(Vector2(0 if i % 2 else size.x * 0.5, y), Vector2(size.x * 0.5, 2)), Color(left_col if i % 2 else right_col, 0.18))
-	var tall = size.y * 0.4
-	var wide = tall * 0.8
-	var left_pic = face(left_skin)
-	var right_pic = face(right_skin)
-	if left_pic:
-		c.draw_texture_rect(left_pic, Rect2(Vector2(-wide * 0.18 - (1.0 - ease) * size.x * 0.6, mid - tall * 0.95), Vector2(wide, tall)), false)
-	if right_pic:
-		# Mirrored, so the rival faces BIT.
-		var r = Rect2(Vector2(size.x - wide * 0.82 + (1.0 - ease) * size.x * 0.6, mid + tall * 0.02), Vector2(wide, tall))
-		c.draw_set_transform(Vector2(r.position.x * 2.0 + r.size.x, 0), 0.0, Vector2(-1, 1))
-		c.draw_texture_rect(right_pic, r, false)
-		c.draw_set_transform(Vector2.ZERO)
-	# The white slash between them.
-	c.draw_line(Vector2(size.x * 0.5 + slant, 0), Vector2(size.x * 0.5 - slant, size.y), Color.WHITE, 5.0)
-	var font = UiKit.title_font()
-	var pop = 1.0 + 0.6 * maxf(0.0, 1.0 - (t - 0.35) / 0.25) if t > 0.35 else 0.0
-	if pop > 0.0:
-		var vs_size = int(120 * pop)
-		var at = Vector2(size.x * 0.5, mid + vs_size * 0.35)
-		c.draw_string_outline(font, at - Vector2(vs_size * 0.62, 0), tr("VS"), HORIZONTAL_ALIGNMENT_LEFT, -1, vs_size, 18, Color("0b0a12"))
-		c.draw_string(font, at - Vector2(vs_size * 0.62, 0), tr("VS"), HORIZONTAL_ALIGNMENT_LEFT, -1, vs_size, UiKit.SUN)
-	if t > 0.35 and t < 0.5:
-		c.draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, (0.5 - t) / 0.15 * 0.8))
-	# Names and the round.
-	var left_name = Story.speaker_name(left_skin)
-	var right_name = Story.speaker_name(right_skin)
-	c.draw_string_outline(font, Vector2(24, mid + 56), tr(left_name), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.6, 40, 10, Color.BLACK)
-	c.draw_string(font, Vector2(24, mid + 56), tr(left_name), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.6, 40, left_col.lightened(0.3))
-	c.draw_string_outline(font, Vector2(size.x * 0.4 - 24, mid - 30), tr(right_name), HORIZONTAL_ALIGNMENT_RIGHT, size.x * 0.6, 40, 10, Color.BLACK)
-	c.draw_string(font, Vector2(size.x * 0.4 - 24, mid - 30), tr(right_name), HORIZONTAL_ALIGNMENT_RIGHT, size.x * 0.6, 40, right_col.lightened(0.3))
-	var bar = cinema_bar()
-	c.draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, safe_top + bar + 64)), Color(0, 0, 0, 0.85))
-	c.draw_string(UiKit.strong_font(), Vector2(0, safe_top + bar + 30), tr(String(opts.get("round", ""))), HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, UiKit.SUN)
-	c.draw_string(UiKit.body_font(), Vector2(0, safe_top + bar + 54), tr(String(opts.get("place", ""))), HORIZONTAL_ALIGNMENT_CENTER, size.x, 17, Color(1, 1, 1, 0.8))
-	c.draw_rect(Rect2(Vector2(0, size.y - safe_bottom - bar), Vector2(size.x, safe_bottom + bar + 40)), Color.BLACK)
+	card = VersusCard.new()
+	card.safe_top = safe_top
+	card.safe_bottom = safe_bottom
+	card.volume_db = voice_db
+	card.haptics = haptics
+	card.setup({"you": int(opts.get("left", Story.BIT)), "rival": int(opts.get("right", 0)), "title": tr(String(opts.get("round", ""))),
+		"place": tr(String(opts.get("place", ""))), "picture": texture(SCENES % String(opts.get("bg", ""))) if String(opts.get("bg", "")) != "" else backdrop.texture,
+		"art": face})
+	card.z_index = 10
+	card.opened.connect(card.queue_free)
+	get_parent().add_child(card)
 
 func draw_over() -> void:
 	if lines.is_empty():
@@ -658,7 +629,8 @@ func draw_over() -> void:
 		draw_page(c)
 		return
 	if state == "versus":
-		draw_versus(c)
+		# (Black under the card until its halves meet.)
+		c.draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
 		return
 	var bar = cinema_bar()
 	if state == "line":

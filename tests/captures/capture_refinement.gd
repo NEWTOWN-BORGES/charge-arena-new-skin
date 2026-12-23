@@ -28,7 +28,7 @@ func run() -> void:
 	game.video.apply(root, game.arena)
 	await create_timer(1.5).timeout
 	await capture(prefix, "menu")
-	game.start_pve(game.Rules.quick_map("aurora"))
+	game.start_pve(game.Campaign.quick_map("treino"))
 	game.rules.phase = "play"
 	await create_timer(0.8).timeout
 	await capture(prefix, "arena")

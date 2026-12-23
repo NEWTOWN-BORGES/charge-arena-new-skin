@@ -4,7 +4,7 @@ extends SceneTree
 # Usage: godot -s tests/captures/capture_top.gd -- <output.png> <quality 0-2> [light parts: 1/0] [camera turn]
 const Rules = preload("res://scripts/gameplay/arena_rules.gd")
 const Robots = preload("res://scripts/presentation/robots.gd")
-const WORLDS = ["aurora", "terra", "oceano", "orbita", "cidade", "cidade_negra"]
+const WORLDS = ["treino", "mina", "recife", "observatorio", "coroa", "santuario"]
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -24,7 +24,7 @@ func run() -> void:
 	game.video.apply(root, game.arena)
 	var sheet = Image.create(360 * 6, 640, false, Image.FORMAT_RGBA8)
 	for i in range(WORLDS.size()):
-		game.start_pve(Rules.quick_map(WORLDS[i]))
+		game.start_pve(game.Campaign.quick_map(WORLDS[i]))
 		game.pve_paused = false
 		await create_timer(0.8).timeout
 		game.rules.phase = "play"

@@ -603,10 +603,10 @@ static func hard_lines(boss: int, moment: String) -> Array:
 		out.append(copy)
 	return out
 
-static func versus(left: int, right: int, step: int, total: int, place: String, rival_dark: bool = false) -> Array:
-	# The fight card: BIT on the left, the rival on the right, the round and the arena.
+static func versus(left: int, right: int, step: int, total: int, place: String, rival_dark: bool = false, bg: String = "") -> Array:
+	# The fight card: BIT below, the rival above in his arena (`bg`, a picture of art/story/scenes), the round and the place.
 	return [VERSUS, "", {"left": left, "right": right, "round": TranslationServer.translate("RONDA %d DE %d") % [step + 1, total] if step >= 0 else "TREINO",
-		"place": place, "dark": rival_dark}]
+		"place": place, "dark": rival_dark, "bg": bg}]
 
 static func voice_key(who: int) -> String:
 	# Hard skins speak with their boss's voice (BIT DE ELITE has its own).

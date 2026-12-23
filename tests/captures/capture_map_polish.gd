@@ -14,14 +14,14 @@ func run() -> void:
 	game.game_settings.tutorial_match = true
 	game.video.configure(60, 2, false, false)
 	game.video.apply(root, game.arena)
-	var worlds: Array = ["aurora", "terra", "oceano", "orbita", "cidade"]
+	var worlds: Array = ["treino", "mina", "recife", "observatorio", "coroa"]
 	if OS.get_cmdline_user_args().size() > 1:
 		if OS.get_cmdline_user_args()[1] == "neon":
-			worlds = ["aurora_sombria", "vale_corrompido", "abismo_neon", "eclipse_orbital", "cidade_negra"]
+			worlds = ["oficina", "tempestade", "posto_05", "santuario", "estufa"]
 		else:
 			worlds = [OS.get_cmdline_user_args()[1]]
 	for world in worlds:
-		game.start_pve(game.Rules.quick_map(world))
+		game.start_pve(game.Campaign.quick_map(world))
 		game.set_physics_process(false)
 		game.rules.phase = "play"
 		game.arena.update_state(game.rules, 0, 0.016)
@@ -39,7 +39,7 @@ func run() -> void:
 	# Detail density is chosen during construction, so rebuild at the new quality.
 	# Quick play reuses an arena with the same id; invalidate that cache in this capture.
 	game.arena.map = {}
-	game.start_pve(game.Rules.quick_map(worlds.back()))
+	game.start_pve(game.Campaign.quick_map(worlds.back()))
 	game.set_physics_process(false)
 	game.rules.phase = "play"
 	game.arena.update_state(game.rules, 0, 0.016)
