@@ -138,6 +138,10 @@ var fingers := {}
 var down := Vector2.ZERO
 var moved := false
 var velocity := Vector2.ZERO
+var pulse := 0.0
+var dragged_ms := 0
+var road_lines := {}       # a linha do tempo no mundo, de batalha em batalha (só a projeção muda com a câmara)
+var dot_art: Texture2D
 var heights := PackedFloat32Array()
 var height_n := 0
 var height_step := 20.0
@@ -557,7 +561,6 @@ func build_world() -> void:
 		baked = ShaderMaterial.new()
 		baked.shader = preload("res://shaders/voltara_baked_hd.gdshader")
 		baked.set_shader_parameter("ruido", noise)
-		baked.set_shader_parameter("cloud_shadow", 0.12)
 		leafy = baked.duplicate()
 		leafy.set_shader_parameter("foliage", 1.0)
 		water.shader = preload("res://shaders/voltara_water_hd.gdshader")
@@ -860,6 +863,7 @@ func setup(owner_hud, items: Array, season: bool):
 	gather_bands()
 	var order: Array = Story.ORDER_HARD if hard else Story.ORDER
 	ROAD.clear()
+	road_lines.clear()
 	current = 0
 	for i in range(mini(order.size(), entries.size())):
 		ROAD.append(step_place(int(order[i])))
@@ -1087,7 +1091,6 @@ func focus_step(step: int) -> void:
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
-	var spots: Array = []
 	for group in drifting:
 		var mm: MultiMesh = group[0]
 		var items: Array = group[1]
@@ -1098,14 +1101,12 @@ func _process(delta: float) -> void:
 				t.origin.x = -700.0
 			items[i][0] = t
 			mm.set_instance_transform(i, t)
-			# A sombra desta nuvem no chão, para o lado contrário ao sol.
-			var ground := t.origin + SHADOW_DIR * t.origin.y * SHADOW_RUN
-			spots.append(Vector4(ground.x, ground.z, float(items[i][2]), 0.0))
-	if baked != null and not spots.is_empty() and level >= 2:
-		baked.set_shader_parameter("cloud_spots", spots)
-		baked.set_shader_parameter("cloud_count", spots.size())
 	if lens == "historia" and level >= 2 and ink != null:
-		ink.queue_redraw()   # a linha até à próxima batalha brilha
+		# A linha até à próxima batalha brilha: 15 vezes por segundo chegam (a mexer, o sync já desenha a cada imagem).
+		pulse += delta
+		if pulse >= 1.0 / 15.0:
+			pulse = 0.0
+			ink.queue_redraw()
 	if fingers.is_empty() and velocity.length() > 4.0:
 		focus += velocity * delta
 		velocity *= exp(-5.0 * delta)
@@ -1134,8 +1135,11 @@ func _gui_input(event):
 			moved = not fingers.is_empty()
 			fingers[id] = pos
 			velocity = Vector2.ZERO
+			dragged_ms = Time.get_ticks_msec()
 		elif fingers.has(id):
 			fingers.erase(id)
+			if Time.get_ticks_msec() - dragged_ms > 90:
+				velocity = Vector2.ZERO    # o dedo já estava parado: o mapa fica onde ele o deixou
 			if not moved and fingers.is_empty() and down.distance_to(pos) < 12:
 				velocity = Vector2.ZERO
 				choose(pos)
@@ -1152,7 +1156,9 @@ func _gui_input(event):
 			var b := ground_point(pos)
 			var shift := Vector2(a.x - b.x, a.z - b.z)
 			focus += shift
-			velocity = shift / maxf(get_process_delta_time(), 1.0 / 120.0)
+			var now := Time.get_ticks_msec()
+			velocity = velocity.lerp(shift / clampf((now - dragged_ms) / 1000.0, 1.0 / 120.0, 0.1), 0.45)
+			dragged_ms = now
 			sync()
 	accept_event()
 
@@ -1241,17 +1247,10 @@ func paint_road() -> void:
 	var dots := PackedVector2Array()
 	var screen := Rect2(Vector2.ZERO, size).grow(8.0)
 	for i in ROAD.size() - 1:
-		var a: Vector3 = ROAD[i] + Vector3(0, 4, 0)
-		var b: Vector3 = ROAD[i + 1] + Vector3(0, 4, 0)
-		var side := Vector3(b.z - a.z, 0, a.x - b.x) * (0.14 if i % 2 == 0 else -0.14)
-		var bend := (a + b) * 0.5 + side + Vector3(0, minf(60.0, a.distance_to(b) * 0.16), 0)
 		var done: bool = entries[i].beaten and entries[i + 1].beaten
 		var next: bool = entries[i].beaten and not entries[i + 1].beaten
 		var line := PackedVector2Array()
-		for k in 29:
-			var t := k / 28.0
-			var p := a.lerp(bend, t).lerp(bend.lerp(b, t), t)
-			p.y = maxf(p.y, ground_y(p.x, p.z) + 4.0)
+		for p in road_line(i):
 			if cam.is_position_behind(p):
 				break
 			line.append(point(p))
@@ -1282,6 +1281,22 @@ func paint_road() -> void:
 				walk -= piece
 	draw_dots(dots, 4.6, Color(UiKit.NIGHT, 0.6))
 	draw_dots(dots, 3.0, Color(UiKit.WHITE, 0.9))
+
+## A curva da batalha i à seguinte, no mundo.
+func road_line(i: int) -> PackedVector3Array:
+	if not road_lines.has(i):
+		var a: Vector3 = ROAD[i] + Vector3(0, 4, 0)
+		var b: Vector3 = ROAD[i + 1] + Vector3(0, 4, 0)
+		var side := Vector3(b.z - a.z, 0, a.x - b.x) * (0.14 if i % 2 == 0 else -0.14)
+		var bend := (a + b) * 0.5 + side + Vector3(0, minf(60.0, a.distance_to(b) * 0.16), 0)
+		var way := PackedVector3Array()
+		for k in 29:
+			var t := k / 28.0
+			var p := a.lerp(bend, t).lerp(bend.lerp(b, t), t)
+			p.y = maxf(p.y, ground_y(p.x, p.z) + 4.0)
+			way.append(p)
+		road_lines[i] = way
+	return road_lines[i]
 
 ## Muitos pontos iguais numa só chamada de desenho (um draw_circle por ponto dava milhares).
 func draw_dots(at: PackedVector2Array, r: float, colour: Color) -> void:

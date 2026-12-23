@@ -101,15 +101,43 @@ func run() -> void:
 	hud.open_video()
 	hud.show_options_tab(1)
 	await process_frame
-	check(UiKit.palette == "ambar" and hud.palette_row.get_child_count() == UiKit.PALETTES.size() and hud.palette_row.is_visible_in_tree(), "âmbar por omissão e seis cores nas opções")
+	check(UiKit.palette == "ambar" and hud.palette_row.get_child_count() == UiKit.PALETTES.size() + 1 and hud.palette_row.is_visible_in_tree(), "a cor do robô e seis cores fixas nas opções")
 	for entry in UiKit.PALETTES:
 		hud.choose_palette(entry.id)
 		var play: StyleBoxFlat = hud.campaign_button.get_theme_stylebox("normal")
 		check(play.bg_color.is_equal_approx(Color(String(entry.sun))) and hud.campaign_button.get_theme_color("font_color").is_equal_approx(Color(String(entry.ink)))
 			and hud.video_overlay.color.is_equal_approx(Color(String(entry.night))), "%s: muda as teclas, as letras e o fundo na hora" % entry.id)
 	var file := ConfigFile.new()
-	check(file.load(UiKit.PALETTE_FILE) == OK and file.get_value("interface", "palette") == UiKit.PALETTES[-1].id, "e fica guardada")
+	check(file.load(UiKit.PALETTE_FILE) == OK and file.get_value("interface", "colour") == UiKit.PALETTES[-1].id, "e fica guardada")
+	# A cor do robô: muda com ele; uma cor escolhida fica.
+	var worn: int = game.skins.selected
+	hud.choose_palette(UiKit.ROBOT)
+	game.skins.selected = 20
+	hud.refresh_home()
+	check(UiKit.SUN.is_equal_approx(Color(UiKit.ROBOT_SUNS[20])) and UiKit.ROBOT_SUNS.size() == 24, "os menus vestem a cor do robô escolhido")
 	hud.choose_palette("ambar")
+	game.skins.selected = 5
+	hud.refresh_home()
+	check(UiKit.SUN.is_equal_approx(Color("f5b83d")), "uma cor escolhida nas opções fica, seja qual for o robô")
+	game.skins.selected = worn
+	hud.refresh_home()
+	# A LOJA do menu inicial, entre HANGAR e OPÇÕES: compra-se e equipa-se antes de entrar no jogo.
+	var row: Array = hud.hangar_key.get_parent().get_children()
+	check(row == [hud.hangar_key, hud.shop_key, hud.options_key], "LOJA fica entre HANGAR e OPÇÕES")
+	hud.close_video()
+	game.power_shop.bricks = 5000
+	game.power_shop.owned = game.power_shop.kit.slice(0, 2)
+	hud.sync_powers(game.power_shop)
+	hud.shop_key.pressed.emit()
+	check(hud.powers_overlay.visible and hud.powers_wallet.text == "5000", "LOJA abre os poderes com o saldo")
+	var fresh: int = range(hud.shop_entries().size()).filter(func(i): return not game.power_shop.is_owned(hud.shop_entries()[i].id))[0]
+	hud.preview_power(fresh)
+	hud.open_power_sheet()
+	hud.power_buy.pressed.emit()
+	hud.power_slot_buttons[1].pressed.emit()
+	check(game.power_shop.is_owned(hud.shop_entries()[fresh].id) and game.power_shop.kit[1] == hud.shop_entries()[fresh].id, "compra-se e equipa-se antes da partida")
+	hud.close_powers()
+	hud.open_video()
 	hud.close_video()
 	# A luz, depois de descer e subir a qualidade: igual ao que era, de dia e nos mundos de noite, mesmo a meio de uma ultimate.
 	for world in ["aurora", "cidade_negra"]:

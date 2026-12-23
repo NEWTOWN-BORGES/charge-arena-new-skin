@@ -313,6 +313,7 @@ static func merged(key: String, placed: Array, paint: Dictionary, outline: bool 
 	var shades = PackedVector2Array()
 	var index = PackedInt32Array()
 	var apart := {"screen": [], "glass": [], "spark": []}      # os papéis com material próprio, cada um na sua malha
+	var coats: Array = []      # [vértices, de que altura, até que altura, a cor] de cada material: as cores do estalo (robot_smear.gd)
 	var hull_verts = PackedVector3Array()
 	var hull_index = PackedInt32Array()
 	for entry in placed:
@@ -331,6 +332,8 @@ static func merged(key: String, placed: Array, paint: Dictionary, outline: bool 
 			fill.resize(points.size())
 			fill.fill(tone)
 			var base = verts.size()
+			var span: AABB = at * (item[0] as Mesh).get_aabb()
+			coats.append([points.size(), span.position.y, span.end.y, tone])
 			verts.append_array(points)
 			normals.append_array(arrays[Mesh.ARRAY_NORMAL])
 			tints.append_array(fill)
@@ -366,6 +369,7 @@ static func merged(key: String, placed: Array, paint: Dictionary, outline: bool 
 	if not verts.is_empty():      # (os raios do FAÍSCA novo são só luz)
 		var mesh = ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.set_meta("coats", coats)
 		out["paint"] = mesh
 	for role in apart:
 		if apart[role].is_empty():

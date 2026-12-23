@@ -94,6 +94,26 @@ static func draw_glyph(on: CanvasItem, c: Vector2, id: String, ink: Color, k: fl
 	var side := 34.0 * k
 	on.draw_texture_rect_region(SHEET, Rect2(c - Vector2(side, side) * 0.5, Vector2(side, side)), Rect2(cell % 6 * 128, cell / 6 * 128, 128, 128), ink)
 
+# Os símbolos dos poderes (game-icons.net, CC BY 3.0: art/ui/icones/LICENSE-game-icons.txt), brancos, 6 por linha.
+const POWER_SHEET := preload("res://art/ui/icones/poderes.png")
+const POWER_CELL := 160
+const POWER_ORDER := ["blast", "rapid", "air", "ghost", "laser", "rebuild", "mirror", "walls", "stun", "weld", "thorns", "freeze",
+	"magnet", "pierce", "sniper", "cluster", "drain", "ricochet", "emp", "mortar", "dome", "slow", "sponge", "immune",
+	"sun_ray", "sun_beam", "meteors", "thunder", "singularity", "sentries", "bloom", "plunder", "surge", "volley", "plating", "b_forge"]
+# As ultimates simples levam o símbolo do poder de que são feitas.
+const POWER_LIKE := {"b_charge": "blast", "b_quick": "rapid", "b_fan": "air", "b_salvo": "volley", "b_hail": "meteors",
+	"b_spark": "thunder", "b_patch": "weld", "b_bar": "walls", "b_push": "stun", "b_slow": "freeze", "b_aim": "sniper", "b_drill": "pierce"}
+
+static func power_cell(id: String) -> int:
+	return POWER_ORDER.find(String(POWER_LIKE.get(id, id)))
+
+## Desenha o símbolo de um poder com o centro em c, na cor `ink` e com `side` de lado.
+static func draw_power(on: CanvasItem, c: Vector2, id: String, ink: Color, side: float) -> void:
+	var cell := power_cell(id)
+	if cell >= 0:
+		on.draw_texture_rect_region(POWER_SHEET, Rect2(c - Vector2(side, side) * 0.5, Vector2(side, side)),
+			Rect2(cell % 6 * POWER_CELL, cell / 6 * POWER_CELL, POWER_CELL, POWER_CELL), ink)
+
 ## Reduzido, um ícone só fica limpo com os mipmaps da folha.
 static func icon_filter(on: CanvasItem) -> void:
 	on.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

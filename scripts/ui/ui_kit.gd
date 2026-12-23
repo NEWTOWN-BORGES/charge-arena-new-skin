@@ -3,7 +3,7 @@ extends RefCounted
 ##
 ## The picture comes first (the robots, the map, the arena). Over it there is only coal and white, and one colour:
 ## full on the single action that matters on each screen, and as a thin line under whatever is chosen. The colour is the
-## player's (PALETTES, amber unless another is picked in the Options). Names and titles
+## player's (the robot's own, unless one of the PALETTES is picked in the Options). Names and titles
 ## lean a little, in Anton; captions are Barlow Condensed and the texts Barlow. Keys and cards are plates that lean to
 ## the right (`slab`, `key_styles`), panels have two corners cut the same way (`flat`, `box`). No round corners, no rims,
 ## no glow.
@@ -28,7 +28,12 @@ const PALETTES = [
 	{"id": "osso", "name": "Osso", "night": "131313", "card": "2c2c2c", "sun": "f1ead9", "ink": "161616"},
 ]
 const PALETTE_FILE = "user://interface.cfg"
-static var palette := "ambar"
+# DO ROBÔ, the one the game starts with: the menus wear the colour of the robot you play with, one for each of the 24.
+const ROBOT := "robo"
+const ROBOT_SUNS := ["35cdb8", "ff9a3c", "a98bff", "8fd85a", "f7b91e", "8a5cff", "4f9bea", "59dcf0", "f04a5e", "e8573a", "ffcf48", "f0303e",
+	"ff4a34", "ffc23a", "a2f01e", "ff6a18", "ff2f4f", "3fb0ff", "b45cff", "ff4fb0", "2ee6a0", "ff6a2a", "ffe45c", "ffcf4a"]
+static var robot := 0
+static var palette := ROBOT
 # What the palette paints. NIGHT is the coal, PANEL the plates and CARD the keys; FIELD is a well sunk in a plate and EMPTY
 # what is not filled yet; SUN is the action, SUN_INK the same colour for accent words and ON_SUN the ink that goes on it.
 static var NIGHT: Color
@@ -108,11 +113,20 @@ static var _styles: Dictionary = {}
 static func _static_init() -> void:
 	# The player's choice, read before anything is built.
 	var file := ConfigFile.new()
-	mix(String(file.get_value("interface", "palette", "ambar")) if file.load(PALETTE_FILE) == OK else "ambar")
+	if file.load(PALETTE_FILE) == OK:
+		robot = int(file.get_value("interface", "robot", 0))
+	mix(String(file.get_value("interface", "colour", ROBOT)))
+
+## The palette of the robot you play with: its colour for the action, and a coal and plates that lean towards it.
+static func robot_entry() -> Dictionary:
+	var sun := Color(String(ROBOT_SUNS[clampi(robot, 0, ROBOT_SUNS.size() - 1)]))
+	var ink := sun.darkened(0.88) if sun.get_luminance() > 0.34 else Color.WHITE
+	return {"id": ROBOT, "name": "Do robô", "night": Color.from_hsv(sun.h, 0.30, 0.075).to_html(false), "card": Color.from_hsv(sun.h, 0.30, 0.185).to_html(false),
+		"sun": sun.to_html(false), "ink": ink.to_html(false)}
 
 ## Mixes the colours of a palette (the first one if there is none with that name).
 static func mix(id: String) -> void:
-	var entry: Dictionary = PALETTES[0]
+	var entry: Dictionary = robot_entry() if id == ROBOT else PALETTES[0]
 	for one in PALETTES:
 		if one.id == id:
 			entry = one
@@ -140,7 +154,8 @@ static func use_palette(id: String, root: Node = null) -> void:
 	var after := _shades()
 	var file := ConfigFile.new()
 	file.load(PALETTE_FILE)
-	file.set_value("interface", "palette", palette)
+	file.set_value("interface", "colour", palette)
+	file.set_value("interface", "robot", robot)
 	file.save(PALETTE_FILE)
 	var done := {}
 	for box in _styles.values():

@@ -192,9 +192,9 @@ func run() -> void:
 	hud.sync_menu_level(0)
 	game.show_menu_preview()
 
-	# O menu inicial: só JOGAR (o mapa de Voltara), HANGAR e OPÇÕES.
+	# O menu inicial: só JOGAR (o mapa de Voltara), HANGAR, LOJA e OPÇÕES.
 	var menu_buttons = hud.menu.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree())
-	check(menu_buttons.size() == 3 and menu_buttons.has(hud.campaign_button) and menu_buttons.has(hud.hangar_key) and menu_buttons.has(hud.options_key), "The start menu holds only JOGAR, HANGAR and OPÇÕES")
+	check(menu_buttons.size() == 4 and menu_buttons.has(hud.shop_key) and menu_buttons.has(hud.campaign_button) and menu_buttons.has(hud.hangar_key) and menu_buttons.has(hud.options_key), "The start menu holds only JOGAR, HANGAR, LOJA and OPÇÕES")
 	var biggest = menu_buttons.all(func(b): return b.size.y <= hud.campaign_button.size.y + 0.5)
 	check(biggest and hud.campaign_button.size.y >= 60 and hud.hangar_key.get_global_rect().position.y > hud.campaign_button.get_global_rect().position.y, "JOGAR is the largest key, with HANGAR and OPÇÕES under it")
 	var play_end = hud.campaign_button.get_global_rect().end.y

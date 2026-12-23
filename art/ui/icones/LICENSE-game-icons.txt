@@ -1,0 +1,3 @@
+poderes.png: os símbolos dos poderes vêm de game-icons.net (https://github.com/game-icons/icons), de Lorc, Delapouite e
+outros autores, com a licença Creative Commons Atribuição 3.0 (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/).
+Foram pintados de branco e juntos numa folha de 6 por 6. A esponja é nossa.

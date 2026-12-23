@@ -254,6 +254,7 @@ var campaign_button: Button
 var quick_button: Button
 var hangar_key: Button
 var options_key: Button
+var shop_key: Button
 var next_button: Button
 var levels_button: Button
 var pvp_overlay: ColorRect
@@ -430,7 +431,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = UiKit.theme()
-	build_icon_sheet()
+	build_icon_layer()
 	font = UiKit.body_font()
 	font_bold = UiKit.strong_font()
 	font_title = UiKit.title_font()
@@ -1982,6 +1983,8 @@ Tipos de letra, licença SIL Open Font License 1.1 (scripts.sil.org/OFL):
 
 Ícones: Phosphor Icons, licença MIT - Copyright (c) 2023 Phosphor Icons
 
+Símbolos dos poderes: game-icons.net, de Lorc, Delapouite e outros autores, licença CC BY 3.0 (creativecommons.org/licenses/by/3.0), pintados de branco
+
 Componentes de terceiros incluídos no Godot Engine:
 %s"""
 
@@ -2033,7 +2036,7 @@ func label(text: String, font_size: int, color: Color, bold: bool = false) -> La
 
 func build_menu() -> void:
 	# The home screen: the pilot in its own world fills it, and low down, where the thumb rests, there is who it is, what is
-	# in the wallet and three keys: JOGAR (the map of Voltara, where every place has its mode), HANGAR and OPÇÕES.
+	# in the wallet and the keys: JOGAR (the map of Voltara, where every place has its mode), HANGAR, LOJA and OPÇÕES.
 	menu = PanelContainer.new()
 	menu.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2115,13 +2118,16 @@ func build_menu() -> void:
 	side_row.add_theme_constant_override("separation", 0)
 	list.add_child(side_row)
 	hangar_key = make_button("HANGAR", false)
+	# The shop: buy powers with the bricks and choose the two for the match, before going in. (The skins' shop will live here too.)
+	shop_key = make_button("LOJA", false)
 	options_key = make_button("OPÇÕES", false)
-	for key in [hangar_key, options_key]:
+	for key in [hangar_key, shop_key, options_key]:
 		key.custom_minimum_size = Vector2(0, UiKit.DOCK)
 		key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		key.add_theme_font_size_override("font_size", 25)
 		side_row.add_child(key)
 	hangar_key.pressed.connect(open_skins)
+	shop_key.pressed.connect(open_powers)
 	options_key.pressed.connect(open_video)
 	add_child(lobby)
 	skins_button = lobby.rail_keys.hangar
@@ -2135,6 +2141,13 @@ func refresh_home() -> void:
 	var skin: int = clampi(skins_progress.selected if skins_progress != null else 0, 0, Skins.in_game - 1)
 	lobby_name.text = String(Skins.CATALOG[skin].name)
 	lobby_weapon.text = String(Skins.CATALOG[skin].weapon)
+	if UiKit.robot != skin:
+		# The menus follow the robot, unless a colour of its own was picked in the Options.
+		UiKit.robot = skin
+		if UiKit.palette == UiKit.ROBOT and is_node_ready():
+			repaint_game(UiKit.ROBOT)
+		elif UiKit.palette == UiKit.ROBOT:
+			UiKit.mix(UiKit.ROBOT)
 	lobby_coins.text = str(int(power_shop.bricks) if power_shop != null else 0)
 
 ## The brick that stands for the money: a small plate of the action's colour, leaning like the keys.
@@ -2487,7 +2500,7 @@ func build_powers_menu() -> void:
 	powers_overlay.color = UiKit.NIGHT
 	powers_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(powers_overlay)
-	var page := make_page(powers_overlay, "PODERES", "Escolhe dois para a partida", close_powers)
+	var page := make_page(powers_overlay, "LOJA", "Escolhe dois para a partida", close_powers)
 	powers_panel = page.panel
 	powers_wallet = caption("", 24, WHITE)
 	powers_wallet.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -2518,6 +2531,7 @@ func build_powers_menu() -> void:
 		var face = Control.new()
 		face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		MapKey.icon_filter(face)
 		face.draw.connect(func(): draw_power_tile(face, index))
 		card.add_child(face)
 		card.pressed.connect(func():
@@ -2552,6 +2566,7 @@ func build_power_sheet() -> void:
 	power_hero = Control.new()
 	power_hero.custom_minimum_size = Vector2(178, 190)
 	power_hero.mouse_filter = Control.MOUSE_FILTER_STOP
+	MapKey.icon_filter(power_hero)
 	power_hero.draw.connect(draw_power_hero)
 	power_hero.gui_input.connect(hero_input)
 	hero_row.add_child(power_hero)
@@ -2573,6 +2588,7 @@ func build_power_sheet() -> void:
 	power_demo.clip_contents = true
 	power_demo.custom_minimum_size = Vector2(300, 196)
 	power_demo.mouse_filter = Control.MOUSE_FILTER_STOP
+	MapKey.icon_filter(power_demo)
 	power_demo.draw.connect(draw_power_demo)
 	power_demo.gui_input.connect(func(event):
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -2656,10 +2672,6 @@ func draw_power_hero() -> void:
 	var center = c.size * 0.5
 	var r = minf(c.size.x, c.size.y) * 0.44
 	var bob = sin(hero_clock * 2.2) * 4.0
-	# Its shadow on the floor.
-	c.draw_set_transform(center + Vector2(0, r + 10), 0.0, Vector2(1.0, 0.2))
-	c.draw_circle(Vector2.ZERO, r * (0.78 - bob * 0.01), Color(0, 0, 0, 0.35), true, -1, smooth)
-	c.draw_set_transform(Vector2.ZERO)
 	if hero_party > 0:
 		# Just bought: rays and flying bricks round the coin.
 		for i in range(12):
@@ -2674,13 +2686,10 @@ func draw_power_hero() -> void:
 	var scale_value = 1.0 + 0.16 * sin(hero_pop * PI)
 	var flip = cos(hero_spin)
 	c.draw_set_transform(center + Vector2(0, bob - 4), 0.0, Vector2(maxf(absf(flip), 0.04) * scale_value, scale_value))
-	var art = power_texture(id)
-	if flip >= 0 and art != null:
-		c.draw_texture_rect(art, Rect2(-r, -r, r * 2, r * 2), false, Color(1, 1, 1, 1.0 if owned else 0.6))
-	else:
-		# The back of the coin: its colour and a ring.
-		c.draw_circle(Vector2.ZERO, r * 0.9, color.darkened(0.15), true, -1, smooth)
-		c.draw_arc(Vector2.ZERO, r * 0.78, 0, TAU, 48, Color(WHITE, 0.6), 4.0, smooth)
+	# The plate with its symbol; its back, while it turns, is the colour of the action.
+	UiKit.slab(c, Rect2(-r, -r, r * 2, r * 2), UiKit.CARD if flip >= 0 else SUN, r * 2.0 * UiKit.KEY_SKEW)
+	if flip >= 0:
+		MapKey.draw_power(c, Vector2.ZERO, id, SUN if owned else Color(WHITE, 0.5), r * 1.3)
 	c.draw_set_transform(Vector2.ZERO)
 	if not owned:
 		# A padlock on the corner until it is bought.
@@ -2817,20 +2826,12 @@ func draw_lesson_steps(c: Control, id: String) -> void:
 	c.draw_string(UiKit.label_font(), at, captions[tutorial_step], HORIZONTAL_ALIGNMENT_LEFT, c.size.x - 28.0, 18, WHITE)
 
 func draw_lesson_key(c: Control, center: Vector2, r: float, id: String, fill: float, ready: bool, pressed: bool) -> void:
-	# A power key as the match shows it: the ring fills with the charge, lit when ready.
-	var color = Color(Powers.entry(id).color)
-	var sink = 3.0 if pressed else 0.0
+	# A power key as the match shows it: it fills with the charge, and is lit when ready.
+	var at := center + Vector2(0, 3.0 if pressed else 0.0)
 	if ready:
-		c.draw_circle(center, r + 8 + sin(hero_clock * 8.0) * 3.0, Color(color, 0.28), true, -1, smooth)
-	c.draw_circle(center + Vector2(0, 4), r, Color(UiKit.LIP, 0.75), true, -1, smooth)
-	c.draw_circle(center + Vector2(0, sink), r, Color(UiKit.PANEL, 0.97), true, -1, smooth)
-	c.draw_circle(center + Vector2(0, sink), r - 7, color if ready else color.lerp(UiKit.PANEL, 0.7), true, -1, smooth)
-	if fill > 0 and not ready:
-		c.draw_arc(center + Vector2(0, sink), r - 3, -PI * 0.5, -PI * 0.5 + TAU * clampf(fill, 0, 1), 48, color, 4.0, smooth)
-	var art = power_texture(id)
-	if art != null:
-		var k = r * 0.62
-		c.draw_texture_rect(art, Rect2(center + Vector2(0, sink) - Vector2(k, k), Vector2(k, k) * 2.0), false, Color.WHITE if ready else Color(0.6, 0.62, 0.7, 0.85))
+		var glow: float = r + 5.0 + sin(hero_clock * 8.0) * 3.0
+		UiKit.slab(c, Rect2(center - Vector2(glow, glow * 0.94), Vector2(glow * 2.0, glow * 1.88)), Color(SUN, 0.28), glow * 1.88 * UiKit.KEY_SKEW)
+	MapKey.draw_power(c, at, id, draw_power_key(c, at, r, fill, ready, pressed), r * 1.2)
 
 func draw_lesson_charge(c: Control, id: String) -> void:
 	var entry: Dictionary = Powers.entry(id)
@@ -3318,7 +3319,7 @@ func set_power_filter(index: int) -> void:
 	shop_scroll.scroll_vertical = 0
 	UiMotion.cascade(power_cards.filter(func(c): return c.visible).slice(0, 9), 0.0)
 
-## A tile of the shop: the power's coin, its name and, until it is yours, the price. The two you carry are lit, with the
+## A tile of the shop: the power's symbol, its name and, until it is yours, the price. The two you carry are lit, with the
 ## line under them.
 func draw_power_tile(canvas: Control, index: int) -> void:
 	var entry: Dictionary = shop_entries()[index]
@@ -3329,13 +3330,7 @@ func draw_power_tile(canvas: Control, index: int) -> void:
 	var face := Rect2(Vector2(3, 0), canvas.size - Vector2(6, 0)).grow(-2.0 if down else 0.0)
 	UiKit.slab(canvas, face, UiKit.CARD_HI if slot >= 0 else UiKit.CARD, 16.0, SUN if slot >= 0 else Color.TRANSPARENT, 5)
 	var s: Vector2 = canvas.size
-	var art = power_texture(String(entry.id))
-	var r: float = minf(s.x * 0.28, s.y * 0.28)
-	var at := Vector2(s.x * 0.5, s.y * 0.37)
-	if art != null:
-		canvas.draw_texture_rect(art, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1, 1, 1, 1.0 if owned else 0.45))
-	else:
-		power_icon(String(entry.id), at, color if owned else Color(color, 0.45), canvas)
+	MapKey.draw_power(canvas, Vector2(s.x * 0.5, s.y * 0.38), String(entry.id), SUN if slot >= 0 else (WHITE if owned else Color(WHITE, 0.34)), minf(s.x, s.y) * 0.46)
 	var name := tr(String(entry.short))
 	var font_small := UiKit.label_font()
 	var big := 20
@@ -3768,7 +3763,8 @@ func build_palette_row(parent: VBoxContainer) -> void:
 	palette_row = HBoxContainer.new()
 	palette_row.add_theme_constant_override("separation", 0)
 	parent.add_child(palette_row)
-	for entry in UiKit.PALETTES:
+	for one in [UiKit.robot_entry()] + UiKit.PALETTES:
+		var entry: Dictionary = one
 		var key = Button.new()
 		key.name = "Cor_" + String(entry.id)
 		key.focus_mode = Control.FOCUS_NONE
@@ -3779,9 +3775,10 @@ func build_palette_row(parent: VBoxContainer) -> void:
 			key.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 		key.draw.connect(func():
 			var on: bool = UiKit.palette == String(entry.id)
+			var tone: Dictionary = UiKit.robot_entry() if entry.id == UiKit.ROBOT else entry
 			var face := Rect2(Vector2(3, 0), Vector2(key.size.x - 6.0, 62.0)).grow(-2.0 if key.button_pressed else 0.0)
-			UiKit.slab(key, face, Color(String(entry.sun)), 10.0)
-			UiKit.slab(key, Rect2(face.position + Vector2(8.0, face.size.y * 0.62), Vector2(face.size.x - 13.0, face.size.y * 0.38 - 5.0)), Color(String(entry.card)), 3.0)
+			UiKit.slab(key, face, Color(String(tone.sun)), 10.0)
+			UiKit.slab(key, Rect2(face.position + Vector2(8.0, face.size.y * 0.62), Vector2(face.size.x - 13.0, face.size.y * 0.38 - 5.0)), Color(String(tone.card)), 3.0)
 			if on:
 				UiKit.fill(key, Rect2(face.position.x, face.end.y + 6.0, face.size.x - 10.0, 5.0), WHITE)
 			key.draw_string(UiKit.label_font(), Vector2(0, 94), tr(String(entry.name)), HORIZONTAL_ALIGNMENT_CENTER, key.size.x - 6.0, 17, WHITE if on else MUTED))
@@ -3789,8 +3786,10 @@ func build_palette_row(parent: VBoxContainer) -> void:
 		palette_row.add_child(key)
 
 func choose_palette(id: String) -> void:
-	if UiKit.palette == id:
-		return
+	if UiKit.palette != id:
+		repaint_game(id)
+
+func repaint_game(id: String) -> void:
 	UiKit.use_palette(id, get_tree().root if is_inside_tree() else self)
 	# What is made of pixels, and not of boxes, is made again.
 	switch_icons.clear()
@@ -4948,9 +4947,8 @@ func stun_banner_rect() -> Rect2:
 	return Rect2(mid - 130, size.y - 77, 260, 36)
 
 func draw_powers() -> void:
-	# Each key is a dark disc with its power's sign: a white line fills round it as it charges (or cools down), and ready it
-	# takes the power's colour inside the ring of the action.
-	# The sigils stay in their cached atlas above the plates and progress rings.
+	# Each key is a dark leaning plate with its power's symbol: it fills from the bottom as it charges (or cools down), and
+	# ready it is all of the colour of the action (draw_power_key). The symbols go on a layer of their own, in one batch.
 	icon_marks.clear()
 	coach_at = Vector2(-1, -1)
 	if not match_data.has("powers") or team >= match_data.powers.size():
@@ -4969,29 +4967,17 @@ func draw_powers() -> void:
 		# Frost shuts the whole kit, so no button reads as ready while it holds.
 		var frozen: float = state.freeze_time if state.has("freeze_time") else 0.0
 		var ready: bool = cost > 0 and charge >= cost and cool <= 0 and frozen <= 0
-		var color: Color = Rules.power_color(id)
 		var running: bool = (Powers.base_id(id) == "rapid" and state.rapid_time > 0) or (Powers.base_id(id) == "laser" and state.laser_time > 0)
 		var charging: bool = Powers.is_ultimate(id) and state.get("ultimate_windup", 0.0) > 0
 		var pressed: bool = power_flash[index] > 0
 		var at: Vector2 = center + Vector2(0, 2.0 if pressed else 0.0)
-		UiKit.disc(self, at, span, UiKit.GLASS)
-		var face_color: Color = color if ready or pressed else (color.lerp(UiKit.NIGHT, 0.45) if charging else Color.TRANSPARENT)
-		if face_color.a > 0.0:
-			UiKit.disc(self, at, span - 7, face_color)
-		UiKit.ring(self, at, span, SUN if ready or pressed else Color(WHITE, 0.16))
-		# The line is whichever of the two is still counting: the bricks before the first
-		# use, the clock after it.
+		# The plate fills with whichever of the two is still counting (the bricks before the first use, the clock after it),
+		# and with the wind-up of an ultimate on its way.
 		var filled: float = (1.0 - frozen / Rules.FREEZE_SECONDS) if frozen > 0 else ((1.0 - cool / wait) if cool > 0 else (float(charge) / maxi(cost, 1)))
-		if filled > 0 and cost > 0 and not ready:
-			# Fills clockwise from the top, so a glance is enough to read the progress.
-			later(func(): draw_arc(at, span - 2, -PI * 0.5, -PI * 0.5 + TAU * clampf(filled, 0, 1), 48, Color(WHITE, 0.85), 4.0, smooth))
 		if charging:
-			# The sweep tightens toward release.
-			var wind = clampf(1.0 - state.ultimate_windup / Rules.ULTIMATE_WINDUP, 0.0, 1.0)
-			later(func(): draw_arc(center, span + 5 - wind * 7, -PI * 0.5, -PI * 0.5 + TAU * wind, 48, SUN, 4.0, smooth))
-		# Dark ink on bright colours, light ink on darker ones, without changing power hues.
-		var face_ink = INK if (ready or pressed) and face_color.get_luminance() > 0.5 else WHITE
-		icon_marks.append([Powers.base_id(id), at + Vector2(0, -span * 0.22), face_ink if ready or pressed or charging else Color(WHITE, 0.75), span / POWER_RADIUS])
+			filled = clampf(1.0 - state.ultimate_windup / Rules.ULTIMATE_WINDUP, 0.0, 1.0)
+		var face_ink: Color = draw_power_key(self, at, span, filled if cost > 0 else 0.0, ready, pressed)
+		icon_marks.append([Powers.base_id(id), at + Vector2(0, -span * 0.24), face_ink if ready or pressed or charging else Color(WHITE, 0.85), span * 1.04])
 		if ready and power_shop != null and not power_shop.tutorial_done:
 			coach_at = center
 		var words = "PRONTO" if ready else "%d/%d" % [charge, cost]
@@ -5008,7 +4994,7 @@ func draw_powers() -> void:
 			words = "%.1f s" % (state.laser_time if id == "laser" else state.rapid_time)
 		var zoom = span / POWER_RADIUS
 		var timer: bool = cool > 0 or charging or running
-		small_centered(words, at + Vector2(0, span * 0.46), roundi((20 if timer else 16) * zoom), face_ink)
+		small_centered(words, at + Vector2(0, span * 0.62), roundi((20 if timer else 16) * zoom), face_ink)
 		# The name goes under the button, not inside it.
 		small_centered(Rules.power_label(id), center + Vector2(0, span + 20), 15, Color(WHITE, 0.95 if ready or pressed else 0.65), 4)
 	if coach_at.x >= 0:
@@ -5028,74 +5014,41 @@ func draw_power_coach(at: Vector2) -> void:
 	draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-12, -22), tip + Vector2(12, -22)]), SUN)
 	draw_arc(at, POWER_RADIUS + 6 + bounce * 0.6, 0, TAU, 48, Color(SUN, 0.9 - bounce * 0.05), 4.0, smooth)
 
-# --- power icons, rendered in Blender (tools/blender/power_icons.py) -------------------------
-# Every icon is a rubber coin with its object on it. They are packed once into one atlas so the
-# keys stamp them in a single batch.
-const POWER_ART = "res://art/ui/powers/%s.png"
-# The pilots' plain ultimates borrow the icon of the power they are built on.
-const ICON_OF = {"b_charge": "blast", "b_quick": "rapid", "b_fan": "air", "b_salvo": "volley", "b_hail": "meteors",
-	"b_spark": "thunder", "b_patch": "weld", "b_bar": "walls", "b_push": "stun", "b_slow": "freeze", "b_forge": "surge",
-	"b_aim": "magnet", "b_drill": "pierce"}
-static var power_art: Dictionary = {}
-const SIGIL_CELL = 88
-var icon_sheet: SubViewport
+# --- the powers' symbols (MapKey.draw_power) ---------------------------------------------------
 var icon_layer: Control
-var icon_cells: Dictionary = {}
 var icon_marks: Array = []
 # Where the tutorial bubble points this frame (x < 0: nowhere).
 var coach_at := Vector2(-1, -1)
 
-static func power_texture(id: String) -> Texture2D:
-	var key = String(ICON_OF.get(id, id))
-	if not power_art.has(key):
-		var path = POWER_ART % key
-		power_art[key] = load(path) if key != "" and ResourceLoader.exists(path) else null
-	return power_art[key]
-
-func build_icon_sheet() -> void:
-	# The match keys keep the drawn sigils (the Blender coins are the shop's): painted once,
-	# white, into an offscreen sheet, and stamped from it in one batch, tinted per key.
-	var ids: Array = [""]
-	for list in [Powers.CATALOG, Powers.ULTIMATES, Powers.BASIC_ULTIMATES]:
-		for entry in list:
-			if not ids.has(String(entry.id)):
-				ids.append(String(entry.id))
-	for index in range(ids.size()):
-		icon_cells[ids[index]] = index
-	icon_sheet = SubViewport.new()
-	icon_sheet.transparent_bg = true
-	icon_sheet.disable_3d = true
-	icon_sheet.size = Vector2i(SIGIL_CELL * ids.size(), SIGIL_CELL)
-	icon_sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
-	var painter = Control.new()
-	painter.size = Vector2(icon_sheet.size)
-	painter.draw.connect(func():
-		for index in range(ids.size()):
-			power_icon(ids[index], Vector2(index * SIGIL_CELL + SIGIL_CELL * 0.5, SIGIL_CELL * 0.5), Color.WHITE, painter, 2.0, Color(1, 1, 1, 0.62), true))
-	icon_sheet.add_child(painter)
-	add_child(icon_sheet)
-	# The layer sits under every overlay, so the pause screen and the menus still cover it.
+func build_icon_layer() -> void:
+	# The symbols of the match keys, above their plates and under every overlay (the pause screen and the menus cover it).
 	icon_layer = Control.new()
 	icon_layer.name = "PowerIcons"
 	icon_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# The sheet comes out of the viewport premultiplied: white strokes over clear black.
-	var blend = CanvasItemMaterial.new()
-	blend.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA
-	icon_layer.material = blend
-	icon_layer.draw.connect(draw_icon_layer)
+	MapKey.icon_filter(icon_layer)
+	icon_layer.draw.connect(func():
+		if mode != "menu":
+			for mark in icon_marks:
+				MapKey.draw_power(icon_layer, mark[1], mark[0], mark[2], mark[3]))
 	add_child(icon_layer)
 	move_child(icon_layer, 0)
 
-func draw_icon_layer() -> void:
-	if icon_sheet == null or mode == "menu":
-		return
-	var sheet = icon_sheet.get_texture()
-	for mark in icon_marks:
-		var cell: int = icon_cells.get(mark[0], 0)
-		var tint: Color = mark[2]
-		var half = SIGIL_CELL * 0.25 * mark[3]
-		icon_layer.draw_texture_rect_region(sheet, Rect2(mark[1] - Vector2.ONE * half, Vector2.ONE * half * 2.0), Rect2(cell * SIGIL_CELL, 0, SIGIL_CELL, SIGIL_CELL), Color(tint.r * tint.a, tint.g * tint.a, tint.b * tint.a, tint.a))
+## The key of a power: a leaning plate that fills from the bottom with the colour of the action while it charges or cools
+## down, and is all of that colour when it is ready. Returns the ink that reads on it.
+func draw_power_key(c: CanvasItem, at: Vector2, span: float, filled: float, ready: bool, pressed: bool) -> Color:
+	var box := Rect2(at - Vector2(span, span * 0.94), Vector2(span * 2.0, span * 1.88)).grow(-2.0 if pressed else 0.0)
+	var lean: float = box.size.y * UiKit.KEY_SKEW
+	if ready or pressed:
+		UiKit.slab(c, box, UiKit.SUN_LIP if pressed else SUN, lean)
+		return UiKit.ON_SUN
+	UiKit.slab(c, box, UiKit.GLASS, lean)
+	var up: float = snappedf(clampf(filled, 0.0, 1.0), 0.02)
+	if up > 0.0:
+		var part := Rect2(box.position.x, box.end.y - box.size.y * up, box.size.x - lean * (1.0 - up), box.size.y * up)
+		UiKit.slab(c, part, Color(SUN, 0.34), lean * up)
+		UiKit.slab(c, Rect2(part.position + Vector2(lean * up - lean * 3.0 / box.size.y, 0.0), Vector2(box.size.x - lean + lean * 3.0 / box.size.y, 3.0)), SUN, lean * 3.0 / box.size.y)
+	return WHITE
 
 func match_loadout(t: int, index: int) -> String:
 	# The power on that button: empty while the skin ultimates are still to come.
@@ -5104,253 +5057,9 @@ func match_loadout(t: int, index: int) -> String:
 		return String(kits[t][index])
 	return ""
 
-func power_icon(id: String, center: Vector2, color: Color, canvas: CanvasItem = null, scale_value: float = 1.0, accent: Color = Color(BRASS, 0.85), sigil: bool = false) -> void:
-	# One sigil per power, all drawn at the same weight inside a 26 px circle. `scale_value`
-	# blows the whole drawing up for the bigger keys without redrawing any of it.
-	var c: CanvasItem = canvas if canvas != null else self
-	var art = null if sigil else power_texture(id)
-	if art != null:
-		# The Blender coin; a power not yet owned shows faded.
-		var r = 17.0 * scale_value
-		c.draw_texture_rect(art, Rect2(center - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1, 1, 1, color.a))
-		return
-	if not is_equal_approx(scale_value, 1.0):
-		c.draw_set_transform(center, 0.0, Vector2.ONE * scale_value)
-		power_icon(id, Vector2.ZERO, color, c, 1.0, accent, sigil)
-		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		return
-	var brass = accent
-	match id:
-		"blast":
-			# Blast: a charge core throwing off shards.
-			for step in range(6):
-				var angle = step * TAU / 6.0 + 0.26
-				var direction = Vector2(cos(angle), sin(angle))
-				c.draw_line(center + direction * 6.5, center + direction * 12.5, color, 2.0, smooth)
-			c.draw_circle(center, 5.0, color, true, -1, smooth)
-			c.draw_arc(center, 5.0, 0, TAU, 20, brass, 1.0, smooth)
-		"rapid":
-			# Machine gun: three rounds leaving a brass barrel.
-			c.draw_line(center + Vector2(-13, 9), center + Vector2(-1, 9), brass, 3.0, smooth)
-			for row in range(3):
-				var y = center.y - 8.0 + row * 8.0
-				c.draw_line(Vector2(center.x - 6, y), Vector2(center.x + 5, y), color, 2.0, smooth)
-				c.draw_circle(Vector2(center.x + 9, y), 2.2, color, true, -1, smooth)
-		"air":
-			# Air burst: a fan of pellets out of one muzzle.
-			var muzzle = center + Vector2(0, 11)
-			c.draw_circle(muzzle, 2.6, brass, true, -1, smooth)
-			for spread in [-0.62, -0.21, 0.21, 0.62]:
-				var direction = Vector2(sin(spread), -cos(spread))
-				c.draw_line(muzzle + direction * 4.0, muzzle + direction * 19.0, color, 2.0, smooth)
-		"ghost":
-			# Ghost rounds: a shot crossing a pillar it should have hit.
-			c.draw_arc(center + Vector2(1, 0), 8.5, 0, TAU, 28, brass, 1.6, smooth)
-			c.draw_line(center + Vector2(-13, 0), center + Vector2(9, 0), color, 2.0, smooth)
-			c.draw_circle(center + Vector2(12, 0), 3.2, color, true, -1, smooth)
-		"laser":
-			# Laser: a lance with a widening muzzle.
-			c.draw_line(center + Vector2(-12, 9), center + Vector2(11, -8), color, 3.0, smooth)
-			c.draw_line(center + Vector2(-13, 11), center + Vector2(-8, 4), brass, 2.4, smooth)
-			c.draw_line(center + Vector2(5, -12), center + Vector2(12, -5), Color(color, 0.65), 1.8, smooth)
-		"rebuild":
-			# Rebuild: a wall stacking itself back up, the top course still landing.
-			for row in range(2):
-				for column in range(3 - row):
-					var at = center + Vector2((column - (2 - row) * 0.5) * 9.0 + 4.5, 9.0 - row * 8.0)
-					c.draw_rect(Rect2(at - Vector2(3.8, 3.0), Vector2(7.6, 6.0)), color if row == 0 else Color(color, 0.8), true)
-			c.draw_line(center + Vector2(-8, -8), center + Vector2(-1, -12), brass, 1.8, smooth)
-			c.draw_line(center + Vector2(8, -8), center + Vector2(1, -12), brass, 1.8, smooth)
-		"mirror":
-			# Mirror cape: a shot bouncing off a curved shield.
-			c.draw_arc(center + Vector2(5, 0), 11.0, PI * 0.58, PI * 1.42, 26, color, 2.4, smooth)
-			c.draw_arc(center + Vector2(5, 0), 7.5, PI * 0.58, PI * 1.42, 20, Color(color, 0.4), 1.4, smooth)
-			c.draw_line(center + Vector2(-13, -8), center + Vector2(-5, -1), brass, 2.0, smooth)
-			c.draw_line(center + Vector2(-5, -1), center + Vector2(-13, 7), brass, 2.0, smooth)
-		"walls":
-			# Walls: four slabs rising out of the ground, with the gaps between them.
-			c.draw_line(center + Vector2(-13, 10), center + Vector2(13, 10), brass, 1.6, smooth)
-			for slot in range(4):
-				var x = center.x - 10.5 + slot * 7.0
-				c.draw_rect(Rect2(Vector2(x - 2.1, center.y - 9.0 + slot % 2 * 2.0), Vector2(4.2, 19.0 - slot % 2 * 2.0)), color, true)
-			c.draw_line(center + Vector2(-8, -12), center + Vector2(-8, -16), Color(color, 0.6), 1.6, smooth)
-			c.draw_line(center + Vector2(5, -12), center + Vector2(5, -16), Color(color, 0.6), 1.6, smooth)
-		"stun":
-			# Shock pulse: a ring sweeping outwards with stunned stars above it.
-			c.draw_arc(center + Vector2(0, 3), 12.0, PI, TAU, 26, color, 2.2, smooth)
-			c.draw_arc(center + Vector2(0, 3), 6.5, PI, TAU, 18, Color(color, 0.55), 1.6, smooth)
-			c.draw_circle(center + Vector2(0, 3), 2.6, color, true, -1, smooth)
-			for star in [Vector2(-9, -9), Vector2(0, -13), Vector2(9, -9)]:
-				var at = center + star
-				c.draw_line(at + Vector2(-3, 0), at + Vector2(3, 0), brass, 1.6, smooth)
-				c.draw_line(at + Vector2(0, -3), at + Vector2(0, 3), brass, 1.6, smooth)
-		"sun_ray", "sun_beam":
-			# Sun ray: a broad column out of a sun.
-			c.draw_circle(center + Vector2(0, 9), 5.0, color, true, -1, smooth)
-			for spread in [-6.0, 0.0, 6.0]:
-				c.draw_line(center + Vector2(spread * 0.7, 6), center + Vector2(spread, -13), color, 2.6, smooth)
-			c.draw_arc(center + Vector2(0, 9), 9.0, PI, TAU, 18, brass, 1.6, smooth)
-		"meteors":
-			# Meteors: two rocks with trails.
-			for rock in [[Vector2(-7, 2), 4.0], [Vector2(6, 7), 3.0]]:
-				var at = center + rock[0]
-				c.draw_circle(at, rock[1], color, true, -1, smooth)
-				c.draw_line(at + Vector2(6, -11), at, Color(color, 0.5), 2.2, smooth)
-			c.draw_line(center + Vector2(13, -13), center + Vector2(3, -3), brass, 2.0, smooth)
-		"thunder":
-			# Thunder: a bolt with a flash at its foot.
-			c.draw_polyline(PackedVector2Array([center + Vector2(2, -13), center + Vector2(-6, 0), center + Vector2(1, 0), center + Vector2(-3, 13)]), color, 2.8, smooth)
-			c.draw_arc(center + Vector2(-2, 12), 8.0, PI, TAU, 16, brass, 1.6, smooth)
-		"bloom":
-			# Bloom: a sprout over a brick, with the +2.
-			c.draw_rect(Rect2(center + Vector2(-11, 3), Vector2(22, 9)), color, true)
-			c.draw_line(center + Vector2(0, 3), center + Vector2(0, -6), color, 2.2, smooth)
-			c.draw_circle(center + Vector2(-5, -8), 4.0, color, true, -1, smooth)
-			c.draw_circle(center + Vector2(5, -10), 4.0, brass, true, -1, smooth)
-		"singularity":
-			# Singularity: a black core with a ring of debris and shots falling in.
-			c.draw_arc(center, 12.0, 0, TAU, 28, Color(color, 0.85), 2.0, smooth)
-			c.draw_circle(center, 5.6, Color(0.02, 0.03, 0.05, 1.0), true, -1, smooth)
-			c.draw_arc(center, 5.6, 0, TAU, 20, brass, 1.6, smooth)
-			for way in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-				c.draw_line(center + way * 15.0, center + way * 9.0, Color(color, 0.9), 1.8, smooth)
-		"sentries":
-			# Sentries: two gun platforms side by side, firing upwards.
-			for side in [-1, 1]:
-				var post = center + Vector2(side * 8, 4)
-				c.draw_circle(post, 5.0, color, true, -1, smooth)
-				c.draw_circle(post, 2.0, brass, true, -1, smooth)
-				c.draw_line(post + Vector2(0, -4), post + Vector2(0, -11), brass, 2.2, smooth)
-			c.draw_line(center + Vector2(-13, 10), center + Vector2(13, 10), Color(color, 0.7), 2.0, smooth)
-		"plunder":
-			# Plunder: two stacks swapping places.
-			c.draw_rect(Rect2(center + Vector2(-13, -12), Vector2(11, 7)), color, true)
-			c.draw_rect(Rect2(center + Vector2(2, 5), Vector2(11, 7)), color, true)
-			c.draw_polyline(PackedVector2Array([center + Vector2(-2, -6), center + Vector2(6, -6), center + Vector2(3, -9)]), brass, 2.0, smooth)
-			c.draw_polyline(PackedVector2Array([center + Vector2(2, 2), center + Vector2(-6, 2), center + Vector2(-3, 5)]), brass, 2.0, smooth)
-		"surge":
-			# Overload: a core with three bars of charge climbing out of it.
-			c.draw_circle(center, 4.6, color, true, -1, smooth)
-			c.draw_arc(center, 4.6, 0, TAU, 20, brass, 1.0, smooth)
-			for step in range(3):
-				var height = 6.0 + step * 3.0
-				var x = center.x - 9.0 + step * 9.0
-				c.draw_line(Vector2(x, center.y + 11), Vector2(x, center.y + 11 - height), color, 2.4, smooth)
-			c.draw_polyline(PackedVector2Array([center + Vector2(2, -13), center + Vector2(-4, -5), center + Vector2(2, -5), center + Vector2(-2, 3)]), brass, 1.8, smooth)
-		"volley":
-			# Volley: the fan of the Leque, drawn five deep.
-			for step in range(5):
-				var lane = lerpf(-0.62, 0.62, step / 4.0)
-				var direction = Vector2(sin(lane), -cos(lane))
-				c.draw_line(center + direction * 3.0, center + direction * 12.0, color, 2.0, smooth)
-			c.draw_arc(center, 6.0, -PI * 0.5 - 0.8, -PI * 0.5 + 0.8, 16, brass, 1.4, smooth)
-			c.draw_arc(center, 10.5, -PI * 0.5 - 0.7, -PI * 0.5 + 0.7, 16, Color(color, 0.7), 1.2, smooth)
-			c.draw_circle(center + Vector2(0, 8), 3.0, brass, true, -1, smooth)
-		"weld":
-			# Weld: a brick with a seam of light running across the crack.
-			c.draw_rect(Rect2(center + Vector2(-12, -7), Vector2(24, 14)), Color(color, 0.7), true)
-			c.draw_rect(Rect2(center + Vector2(-12, -7), Vector2(24, 14)), brass, false, 1.2)
-			c.draw_polyline(PackedVector2Array([center + Vector2(-2, -7), center + Vector2(2, 0), center + Vector2(-2, 7)]), brass, 2.4, smooth)
-			for step in range(3):
-				c.draw_circle(center + Vector2(-2 + step * 4, -11 - step * 2), 1.8, color, true, -1, smooth)
-		"thorns":
-			# Thorns: spikes standing up off a wall line.
-			c.draw_line(center + Vector2(-13, 8), center + Vector2(13, 8), brass, 2.0, smooth)
-			for step in range(4):
-				var root_x = center.x - 10.5 + step * 7.0
-				c.draw_polyline(PackedVector2Array([Vector2(root_x - 3, center.y + 8), Vector2(root_x, center.y - 9), Vector2(root_x + 3, center.y + 8)]), color, 2.0, smooth)
-		"freeze":
-			# Frost: a six-pointed crystal.
-			for step in range(3):
-				var arm = step * PI / 3.0
-				var reach = Vector2(cos(arm), sin(arm)) * 12.0
-				c.draw_line(center - reach, center + reach, color, 2.2, smooth)
-				c.draw_line(center + reach * 0.62, center + reach * 0.62 + reach.rotated(2.2) * 0.3, color, 1.6, smooth)
-				c.draw_line(center - reach * 0.62, center - reach * 0.62 - reach.rotated(2.2) * 0.3, color, 1.6, smooth)
-			c.draw_circle(center, 3.0, brass, true, -1, smooth)
-		"magnet":
-			# Magnet: a horseshoe with its poles pointing up, and a round curving in.
-			c.draw_arc(center + Vector2(0, 3), 9.0, PI, TAU, 22, color, 3.4, smooth)
-			for side in [-1.0, 1.0]:
-				c.draw_line(center + Vector2(side * 9, 3), center + Vector2(side * 9, 10), color, 3.4, smooth)
-				c.draw_line(center + Vector2(side * 9, 8), center + Vector2(side * 9, 10), brass, 3.4, smooth)
-			c.draw_arc(center + Vector2(0, -6), 7.0, PI * 1.15, PI * 1.85, 16, Color(color, 0.6), 1.6, smooth)
-			c.draw_circle(center + Vector2(0, -12), 2.6, brass, true, -1, smooth)
-		"pierce":
-			# Piercing: a dart through two plates.
-			for plate in [-4.0, 4.0]:
-				c.draw_rect(Rect2(center + Vector2(plate - 1.5, -12), Vector2(3, 24)), Color(brass, 0.6), true)
-			c.draw_line(center + Vector2(-13, 0), center + Vector2(11, 0), color, 3.0, smooth)
-			c.draw_polyline(PackedVector2Array([center + Vector2(6, -5), center + Vector2(13, 0), center + Vector2(6, 5)]), color, 2.4, smooth)
-		"plating":
-			# Plating: a brick under a crystal shell, with the blow glancing off it.
-			c.draw_rect(Rect2(center + Vector2(-10, 0), Vector2(20, 10)), Color(color, 0.7), true)
-			c.draw_polyline(PackedVector2Array([center + Vector2(-12, 0), center + Vector2(-7, -9), center + Vector2(7, -9), center + Vector2(12, 0)]), color, 2.2, smooth)
-			c.draw_line(center + Vector2(-12, 0), center + Vector2(12, 0), brass, 1.6, smooth)
-			c.draw_polyline(PackedVector2Array([center + Vector2(9, -16), center + Vector2(4, -11), center + Vector2(11, -7)]), brass, 2.0, smooth)
-		"sniper":
-			# Marksman: cross-hairs on a long round.
-			c.draw_arc(center, 10.0, 0, TAU, 28, color, 2.0, smooth)
-			for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
-				c.draw_line(center + d * 6.0, center + d * 13.0, color, 2.0, smooth)
-			c.draw_circle(center, 2.4, brass, true, -1, smooth)
-		"cluster":
-			# Cluster: a shell with its shards flying back.
-			c.draw_circle(center + Vector2(3, 0), 5.5, color, true, -1, smooth)
-			for k in range(5):
-				var angle = PI * 0.7 + k * 0.3
-				var d = Vector2(cos(angle), sin(angle))
-				c.draw_circle(center + Vector2(3, 0) + d * 11.0, 1.8, brass, true, -1, smooth)
-		"drain":
-			# Drain: a stream pulled from one ring into another.
-			c.draw_arc(center + Vector2(-8, 5), 4.5, 0, TAU, 16, Color(color, 0.6), 1.6, smooth)
-			c.draw_circle(center + Vector2(8, -5), 5.0, color, true, -1, smooth)
-			c.draw_polyline(PackedVector2Array([center + Vector2(-5, 2), center + Vector2(-1, -3), center + Vector2(2, 0), center + Vector2(5, -4)]), brass, 2.0, smooth)
-		"ricochet":
-			# Ricochet: a zig-zag path off three walls.
-			c.draw_polyline(PackedVector2Array([center + Vector2(-12, 10), center + Vector2(-5, -9), center + Vector2(2, 9), center + Vector2(9, -9)]), color, 2.4, smooth)
-			c.draw_circle(center + Vector2(11, -11), 2.8, brass, true, -1, smooth)
-		"emp":
-			# EMP: a bolt inside a broken ring.
-			c.draw_arc(center, 11.0, 0.3, TAU - 0.3, 28, color, 2.0, smooth)
-			c.draw_polyline(PackedVector2Array([center + Vector2(2, -9), center + Vector2(-4, 1), center + Vector2(2, 1), center + Vector2(-2, 9)]), brass, 2.4, smooth)
-		"mortar":
-			# Mortar: an arc over a wall onto its mark.
-			c.draw_rect(Rect2(center + Vector2(-2, 2), Vector2(4, 9)), Color(brass, 0.7), true)
-			var arc = PackedVector2Array()
-			for k in range(9):
-				var t = k / 8.0
-				arc.append(center + Vector2(lerpf(-12, 12, t), 8.0 - 20.0 * t * (1.0 - t) * 2.0))
-			c.draw_polyline(arc, color, 2.0, smooth)
-			c.draw_circle(center + Vector2(12, 8), 2.8, color, true, -1, smooth)
-		"dome":
-			# Dome: a half shell over a row of bricks.
-			c.draw_arc(center + Vector2(0, 6), 12.0, PI, TAU, 24, color, 2.4, smooth)
-			c.draw_line(center + Vector2(-12, 6), center + Vector2(12, 6), brass, 2.0, smooth)
-			for x in [-7.0, 0.0, 7.0]:
-				c.draw_rect(Rect2(center + Vector2(x - 2.5, 1), Vector2(5, 4)), Color(color, 0.7), true)
-		"slow":
-			# Slow field: an hourglass.
-			c.draw_polyline(PackedVector2Array([center + Vector2(-8, -11), center + Vector2(8, -11), center + Vector2(-8, 11), center + Vector2(8, 11), center + Vector2(-8, -11)]), color, 2.0, smooth)
-			c.draw_circle(center + Vector2(0, 6), 2.6, brass, true, -1, smooth)
-		"sponge":
-			# Sponge: a block full of holes swallowing a round.
-			c.draw_rect(Rect2(center + Vector2(-10, -7), Vector2(20, 14)), Color(color, 0.8), false, 2.0)
-			for hole in [Vector2(-5, -2), Vector2(3, -3), Vector2(-1, 3), Vector2(6, 3)]:
-				c.draw_circle(center + hole, 1.6, brass, true, -1, smooth)
-		"immune":
-			# Immunity: a shield with a cross.
-			c.draw_polyline(PackedVector2Array([center + Vector2(-10, -10), center + Vector2(10, -10), center + Vector2(10, 1), center + Vector2(0, 12), center + Vector2(-10, 1), center + Vector2(-10, -10)]), color, 2.2, smooth)
-			c.draw_line(center + Vector2(0, -5), center + Vector2(0, 5), brass, 2.4, smooth)
-			c.draw_line(center + Vector2(-5, 0), center + Vector2(5, 0), brass, 2.4, smooth)
-		_:
-			# An empty slot: the skin ultimate, still to come.
-			var star = PackedVector2Array()
-			for step in range(9):
-				var angle = -PI * 0.5 + step * TAU / 8.0
-				star.append(center + Vector2(cos(angle), sin(angle)) * (11.0 if step % 2 == 0 else 4.5))
-			c.draw_polyline(star, Color(color, 0.6), 1.6, smooth)
-
+func power_icon(id: String, center: Vector2, color: Color, canvas: CanvasItem = null, scale_value: float = 1.0) -> void:
+	# The power's symbol, 34 px wide times `scale_value`.
+	MapKey.draw_power(canvas if canvas != null else self, center, Powers.base_id(id) if MapKey.power_cell(id) < 0 else id, color, 34.0 * scale_value)
 
 # --------------------------------------------------------------------------------------
 # Modo história: os onze adversários do BIT em fila, cada um com a ultimate da sua skin. NORMAL ganha a skin do chefe,
@@ -5760,13 +5469,13 @@ func shop_steps() -> Array:
 
 func lobby_steps() -> Array:
 	# A visita do menu inicial: JOGAR (o mapa de Voltara, onde cada sítio tem o seu modo),
-	# HANGAR e OPÇÕES; os modos, a loja, a caderneta e a História estão no mapa.
+	# HANGAR, LOJA e OPÇÕES; os modos e a História estão no mapa.
 	return [
 		{"title": "Bem-vindo ao Charge Arena", "text": "Este é o teu piloto. Vamos ver, em poucos passos, onde fica cada coisa. Se já sabes, carrega em SALTAR."},
 		{"title": "Jogar", "text": "JOGAR abre o mapa de Voltara. Cada sítio do mapa tem o seu modo: a Arena Aurora é o Jogo rápido, o Estádio é a Ranqueada e a Praça do Sol é o PvP. Toca num sítio e carrega em JOGAR.", "target": control_rect(campaign_button)},
 		{"title": "Modo história", "text": "No mapa estão também os passos da HISTÓRIA: a aventura do BIT, sem dinheiro para a universidade, na TAÇA CHARGE ARENA contra 11 adversários, com conversas antes e depois de cada partida. NORMAL é de dia; DIFÍCIL, à noite.", "target": control_rect(campaign_button)},
-		{"title": "Loja e caderneta", "text": "Por cima do mapa estão a LOJA de poderes (gastas os tijolos que partes nas partidas em habilidades novas), a CADERNETA e os CAPÍTULOS da história.", "target": control_rect(campaign_button)},
 		{"title": "Hangar", "text": "No HANGAR vês todas as skins: as que já tens e as que ganhas ao vencer os chefes. As skins não se compram: ganham-se. Toca numa skin para a vestir.", "target": control_rect(hangar_key)},
+		{"title": "Loja de poderes", "text": "Na LOJA trocas os tijolos que partes nas partidas por poderes novos e escolhes os dois que levas para a partida.", "target": control_rect(shop_key)},
 		{"title": "Opções", "text": "Aqui ajustas os controlos, a dificuldade da IA, a imagem e o som. Em Opções › Jogo podes rever estes tutoriais quando quiseres.", "target": control_rect(options_key)},
 	]
 

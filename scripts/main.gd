@@ -1566,6 +1566,7 @@ func replay() -> void:
 
 func _input(event: InputEvent) -> void:
 	last_input_ms = Time.get_ticks_msec()
+	last_touch_ms = last_input_ms
 	# Release even if the pointer ends over a UI button.
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		if event.device == InputEvent.DEVICE_ID_EMULATION:
@@ -2430,6 +2431,10 @@ const IDLE_FPS = 30
 # Nobody has touched the screen for this long on a resting screen: paint it at a crawl.
 const DOZE_SECONDS = 25.0
 const DOZE_FPS = 10
+# While a finger is on a resting screen, and until what it threw comes to rest, that screen moves as smoothly as a match:
+# the map of Voltara, the hangar's robot and the lists were being dragged at 30.
+const TOUCH_SECONDS = 2.5
+var last_touch_ms = -100000
 # In the background: one frame a second, just enough to hear the system bring it back.
 const BACKGROUND_FPS = 1
 var last_input_ms = 0
@@ -2452,6 +2457,8 @@ func idle_frame_rate() -> void:
 		or (rules != null and rules.phase == "finished")
 	var dozing: bool = resting and Time.get_ticks_msec() - last_input_ms > DOZE_SECONDS * 1000.0
 	var wanted: int = (DOZE_FPS if dozing else IDLE_FPS) if resting else video.runtime_fps
+	if resting and not remote_backgrounded and Time.get_ticks_msec() - last_touch_ms < TOUCH_SECONDS * 1000.0:
+		wanted = maxi(mini(video.target_fps(), 60), IDLE_FPS)
 	if Engine.max_fps != wanted:
 		Engine.max_fps = wanted
 	if screen_kept_on == resting:

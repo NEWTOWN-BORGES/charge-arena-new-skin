@@ -35,6 +35,7 @@ func _ready() -> void:
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon.position = Vector2(24, 20)
 	icon.size = Vector2(60, 60)
+	preload("res://scripts/ui/map_key.gd").icon_filter(icon)
 	icon.draw.connect(draw_item)
 	card.add_child(icon)
 	badge = Label.new()

@@ -95,6 +95,7 @@ func joints(skin: int) -> void:
 		mover.update(DT, Vector3.ZERO, true, 0.0, false, 0.0)
 	check(absf(sole(body)) < 0.02, "%s: parado, assenta no chão (%.3f)" % [who, sole(body)])
 	# a andar e a correr
+	mover.snap = false          # a passada contínua; os estalos veem-se em the_snap()
 	for pace in [0.45, 1.3]:
 		var speed: float = mover.speed_at(pace)
 		for i in 100:
@@ -124,9 +125,34 @@ func joints(skin: int) -> void:
 		check(planted > 12 and slip < 0.10, "%s: %s, o pé de apoio não escorrega (%.1f%% em média, em %d imagens)" % [who, how, slip * 100.0, planted])
 		check(under > -0.06 * body.scale.y and knees < 0.01 and high > (0.05 if pace < 1.0 else 0.17) * limb and mover.steps > steps,
 			"%s: %s, os pés saem do chão (%.2f m) sem se enterrarem (%.3f) e o joelho só dobra para trás" % [who, how, high, under])
+	mover.snap = true
+	the_snap(mover, who)
 	body.free()
 
 ## Onde um pé toca (ou está mais perto de tocar) no chão: [0 = calcanhar, 1 = dedos, o ponto (y = quanto está no ar)].
+
+## A correr, a passada fica presa na pose aberta e salta para a seguinte: os membros desfazem-se só nesse instante, e voltam
+## todos quando se para.
+func the_snap(mover, who: String) -> void:
+	var speed: float = mover.speed_at(1.4)
+	for i in 60:
+		mover.update(DT, Vector3(0, 0, -speed), true, 0.0, false, 0.0)
+	var gone := 0
+	var held := 0
+	var steps: int = mover.steps
+	for i in 120:
+		var last: float = mover._shown
+		mover.update(DT, Vector3(0, 0, -speed), true, 0.0, false, 0.0)
+		if mover.smear.hidden[0] or mover.smear.hidden[1]:
+			gone += 1
+		if mover._shown - last < 0.06:
+			held += 1
+	steps = mover.steps - steps
+	check(steps >= 4 and gone >= steps - 1 and gone <= steps * 6 and held > 60, "%s: a correr, %d passos em 2 s, preso na pose em %d das 120 imagens e desfeito em %d" % [who, steps, held, gone])
+	for i in 60:
+		mover.update(DT, Vector3.ZERO, true, 0.0, false, 0.0)
+	check(not mover.smear.hidden.has(true) and not mover.smear.node.visible and mover._legs[0].visible and mover._legs[1].visible and mover._upper[0].visible, "%s: ao parar, tem as pernas e os braços todos" % who)
+
 func touching(mover, k: int) -> Array:
 	var foot: Node3D = mover._feet[k]
 	var toe: Vector3 = mover._hinge[k]

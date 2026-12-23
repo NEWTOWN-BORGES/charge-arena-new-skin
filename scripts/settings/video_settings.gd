@@ -260,7 +260,7 @@ static func antialiasing(profile: int, mobile: bool = OS.has_feature("mobile")) 
 
 ## The map's window has no colour correction and no glow, so it is multisampled safely on a phone too.
 static func map_antialiasing() -> int:
-	return Viewport.MSAA_4X
+	return Viewport.MSAA_2X if OS.has_feature("mobile") else Viewport.MSAA_4X
 
 ## The hangar's window, without multisampling, is drawn larger and brought down on a flagship: the same clean edges.
 static func window_scale(root_scale: float, mobile: bool = OS.has_feature("mobile")) -> float:

@@ -17,9 +17,16 @@ extends RefCounted
 
 const Robots = preload("res://scripts/presentation/robots.gd")
 const Clips = preload("res://scripts/presentation/robot_clips.gd")
+const Smear = preload("res://scripts/presentation/robot_smear.gd")
 const GRAVITY := 9.8
 const CADENCE := 2.7          # voltas por segundo, no máximo: um robô baixo estica o passo em vez de zumbir
 const PAD_FOLLOW := 0.38      # quanto a ombreira vai atrás do braço
+# A correr, a passada fica presa na pose mais aberta (as duas pernas no ar) e passa à seguinte num estalo, com os membros
+# desfeitos em arcos (robot_smear.gd).
+const SNAP := 0.27            # que parte de cada passo dura o estalo
+const DRIFT := 0.20           # quanto do caminho se faz enquanto está presa: nunca fica parada de todo
+const SNAP_FROM := -0.10      # a fase em que o estalo começa (0 = o pé a assentar)
+const SNAP_CADENCE := 1.95    # voltas por segundo, no máximo, aos estalos: a pose tem de se ver
 
 ## Uma pose do corpo todo. Os deslocamentos são em pernas (1 = da anca ao tornozelo).
 class Pose:
@@ -81,6 +88,8 @@ var body: Node3D
 var style: Dictionary = {}
 var phase := 0.0            # o ciclo da passada, em radianos (uma volta = dois passos; 0 = o pé direito a assentar)
 var steps := 0              # passos dados (o pó e o som acertam por aqui)
+var snap := true            # corre em estalos; false = a passada contínua
+var smear: RefCounted       # os arcos do estalo
 ## Escritos por quem manda, antes de cada update:
 var turn_rate := 0.0        # a rodar (rad/s, + = para a esquerda)
 var mantle_t := -1.0        # a escalar: progresso 0..1 (-1 = não)
@@ -135,6 +144,11 @@ var _hull: Array = []               # as peças do corpo que tocam no chão a re
 
 # O que se vai seguindo
 var _clock := 0.0
+var _shown := 0.0                   # a fase que se vê: a da passada, presa e solta aos estalos
+var _snapping := 9.0                # há quanto do estalo se partiu (0 a 1; mais = já passou)
+var _bound := 0.0                   # quanto corre aos saltos
+var _pace_of := 0                   # o passo em que vai o estalo
+var _fresh := false
 var _seed := 0.0
 var _speed := 0.0
 var _dir := Vector3(0, 0, -1)
@@ -302,14 +316,16 @@ func update(dt: float, velocity: Vector3, grounded: bool, crouch: float, sliding
 	var sprint: float = smoothstep(1.55, 2.6, pace)
 	var move: float = smoothstep(0.03, 0.28, pace) * (1.0 - _air) * (1.0 - _slide)
 	var stride: float = _long * (0.95 + 1.35 * pace)
-	var beat: float = minf(_speed / maxf(stride, 0.1), CADENCE * float(style.get("cadence", 1.0)))
-	var reach: float = lerpf(lerpf(0.42, 0.80, smoothstep(0.0, 0.45, pace)), 1.02, run) * (1.0 - 0.22 * _crouch)
+	_bound = smoothstep(0.85, 1.25, pace) * (1.0 - _air) * (1.0 - _slide) * (1.0 - _roll) * (1.0 - _mantle) * (1.0 - smoothstep(0.1, 0.5, _crouch)) if snap else 0.0
+	var beat: float = minf(_speed / maxf(stride, 0.1), lerpf(CADENCE, SNAP_CADENCE, _bound) * float(style.get("cadence", 1.0)))
+	var reach: float = lerpf(lerpf(0.42, 0.80, smoothstep(0.0, 0.45, pace)), 1.02 + 0.14 * _bound, run) * (1.0 - 0.22 * _crouch)
 	var duty: float = clampf(reach * _long * beat / maxf(_speed, 0.05), 0.24, 0.64) if _speed > 0.05 else 0.6
+	var before: int = int(floor(_shown / PI))
 	if grounded and not sliding and _roll < 0.01:
-		var before: int = int(floor(phase / PI))
 		phase += TAU * beat * dt
-		if int(floor(phase / PI)) != before:
-			steps += 1
+	_snap()
+	if int(floor(_shown / PI)) > before:
+		steps += 1
 	_stand(_p, dt, 1.0 - move)
 	if move > 0.001:
 		_stride(_q, run, sprint, reach, duty)
@@ -340,6 +356,23 @@ func update(dt: float, velocity: Vector3, grounded: bool, crouch: float, sliding
 	_apply(_p, spin, aim_pitch, sprint * move)
 	if _roll > 0.001:
 		_touch_ground()
+	if _bound > 0.0 or smear != null:
+		if smear == null:
+			smear = Smear.new(self)
+		smear.follow(_snapping, _fresh, _bound)
+
+## A fase que se vê. Cada passo começa pelo estalo, que faz quase todo o caminho, e o resto do tempo é a pose aberta, a
+## andar devagarinho no mesmo sentido.
+func _snap() -> void:
+	var most: float = DRIFT * SNAP * 0.5 + (1.0 - DRIFT) * 0.5
+	var at: float = (phase - SNAP_FROM) / PI - most + SNAP * 0.5
+	var step: int = int(floor(at))
+	var done: float = at - step
+	var way: float = DRIFT * done + (1.0 - DRIFT) * smoothstep(0.0, SNAP, done)
+	_shown = lerpf(phase, SNAP_FROM + PI * (step + way), _bound)
+	_snapping = done / SNAP
+	_fresh = step != _pace_of
+	_pace_of = step
 
 ## Alisa tudo o que manda no corpo.
 func _follow(dt: float, v: Vector3, grounded: bool, crouch: float, sliding: bool) -> void:
@@ -434,23 +467,26 @@ func _stride(p: Pose, run: float, sprint: float, reach: float, duty: float) -> v
 	var side: float = _dir.x
 	var facing: float = cos(atan2(_dir.x, -_dir.z) + _turned)          # 1 = a bacia corre de frente, -1 = de costas
 	var mid: float = PI * duty                                          # o meio do apoio do pé direito
-	var over: float = cos(phase - mid)                                  # +1 com o peso na perna direita
-	var lift: float = cos(2.0 * phase - 2.0 * mid)
+	var over: float = cos(_shown - mid)                                  # +1 com o peso na perna direita
+	var lift: float = cos(2.0 * _shown - 2.0 * mid)
 	p.at = Vector3(over * lerpf(0.034, 0.014, run) * float(style.get("sway", 1.0)),
 		-lerpf(0.040, 0.105, run) - 0.020 * sprint + lift * lerpf(0.013, -0.034, run) * bounce, 0.0)
-	var twist: float = cos(phase) * lerpf(0.10, 0.15, run) * signf(facing)
+	# Aos estalos, a pose aberta é um salto: o corpo e os pés sobem, e só tocam no chão durante o estalo.
+	var leap: float = 0.075 * _bound * bounce * smoothstep(0.1, -0.7, lift)
+	p.at.y += leap
+	var twist: float = cos(_shown) * lerpf(0.10, 0.15, run) * signf(facing)
 	p.hips = Vector3(-(0.03 + 0.09 * run + 0.07 * sprint) * facing, _turned + twist, over * lerpf(0.060, 0.040, run))
 	# O tronco: inclina-se para onde vai, torce contra as pernas e continua virado para onde se aponta.
-	var pump: float = cos(phase) * lerpf(0.09, 0.19, run) * (1.0 - 0.6 * _fight)
+	var pump: float = cos(_shown) * lerpf(0.09, 0.19, run) * (1.0 - 0.6 * _fight)
 	p.chest = Vector3(-(0.03 + 0.15 * run + 0.13 * sprint) * forth + float(style.get("hunch", 0.0)) * 0.8 + 0.02 * lift * run,
 		_turned * 0.16 - pump, -side * 0.10 * run + over * 0.020)
 	p.chest.x += float(style.get("lean", 0.0)) * sprint
 	p.head = Vector3.ZERO
 	# Cada pé no seu ponto do ciclo.
 	for i in 2:
-		var q: float = fposmod(phase / TAU + (0.5 if i == 0 else 0.0), 1.0)
+		var q: float = fposmod(_shown / TAU + (0.5 if i == 0 else 0.0), 1.0)
 		var f: Array = _footfall(q, duty, reach, run, sprint, facing)
-		var spot: Vector3 = _dir * float(f[0]) + Vector3(0, float(f[1]), 0)
+		var spot: Vector3 = _dir * float(f[0]) + Vector3(0, float(f[1]) + leap, 0)
 		var wide: float = (0.012 + float(style.get("stance", 0.0)) * 0.7) * (-1.0 if i == 0 else 1.0)
 		if i == 0:
 			p.foot_l = spot + Vector3(wide, 0, 0)
@@ -462,7 +498,7 @@ func _stride(p: Pose, run: float, sprint: float, reach: float, duty: float) -> v
 			p.toe_r = float(f[3])
 	# Os braços, contra as pernas: soltos a andar, dobrados e a bombear a correr.
 	var swing: float = lerpf(0.36, 0.78, run) + 0.26 * sprint
-	var s: float = cos(phase) * (1.0 if not _back else -0.6)
+	var s: float = cos(_shown) * (1.0 if not _back else -0.6)
 	var heavy: float = float(style.get("arms", 0.10))
 	p.arm_l = Vector3(lerpf(0.04, 0.08, run) + s * swing, 0.22 + 0.22 * run * maxf(s, 0.0), heavy + 0.05 * run)
 	p.arm_r = Vector3(lerpf(0.04, 0.08, run) - s * swing, 0.22 + 0.22 * run * maxf(-s, 0.0), heavy + 0.05 * run)

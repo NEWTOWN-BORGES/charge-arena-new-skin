@@ -1,5 +1,5 @@
 extends SceneTree
-## O mapa de Voltara é a entrada do jogo: o menu inicial tem só JOGAR, HANGAR e OPÇÕES; JOGAR
+## O mapa de Voltara é a entrada do jogo: o menu inicial tem só JOGAR, HANGAR, LOJA e OPÇÕES; JOGAR
 ## abre o mapa em ecrã inteiro e cada sítio do mapa joga o seu modo (e no fim volta ao mapa).
 
 const Lobby = preload("res://scripts/ui/lobby.gd")
@@ -63,7 +63,7 @@ func run() -> void:
 	await process_frame
 	# O menu inicial.
 	var keys = hud.menu.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree())
-	check(keys.size() == 3 and keys.has(hud.campaign_button) and keys.has(hud.hangar_key) and keys.has(hud.options_key), "O menu inicial tem só JOGAR, HANGAR e OPÇÕES")
+	check(keys.size() == 4 and keys.has(hud.shop_key) and keys.has(hud.campaign_button) and keys.has(hud.hangar_key) and keys.has(hud.options_key), "O menu inicial tem só JOGAR, HANGAR, LOJA e OPÇÕES")
 	hud.options_key.pressed.emit()
 	check(hud.video_overlay.visible, "OPÇÕES abre as opções")
 	hud.close_video()
