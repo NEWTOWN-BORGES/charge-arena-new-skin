@@ -3779,6 +3779,12 @@ func build_video_menu() -> void:
 		pages_box.add_child(page)
 		option_pages.append(page)
 	# Each page in groups, one per subject, under a quiet caption.
+	if VideoSettings.PcLook.build() and OS.has_feature("open_test"):
+		# A demonstração do duelo em 1.ª e 3.ª pessoa (scripts/fps), enquanto não tem lugar no mapa.
+		var trial: VBoxContainer = option_section(option_pages[0], "NOVO MODO · DEMO")
+		var go := make_button("DUELO EM 1.ª PESSOA", true)
+		go.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/fps_duel.tscn"))
+		trial.add_child(go)
 	var controls: VBoxContainer = option_section(option_pages[0], "DISPARO")
 	var aim: VBoxContainer
 	build_palette_row(option_section(option_pages[1], "COR DO JOGO"))

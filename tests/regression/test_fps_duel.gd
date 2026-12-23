@@ -91,13 +91,10 @@ func run() -> void:
 	# As duas vistas: por cima do ombro vê-se o robô, e o tiro vai para o que está ao centro do ecrã.
 	me.wish.clear()
 	d.change_view()
-	await ticks(4)
-	for k in 30:
-		await process_frame
+	await create_timer(0.5).timeout
 	check(me._out > 0.9 and me.robot.visible and not me.hand.visible and me.camera.global_position.distance_to(me.eye()) > 1.0, "Over the shoulder the camera steps back")
 	d.change_view()
-	for k in 30:
-		await process_frame
+	await create_timer(0.5).timeout
 	check(me._out < 0.05 and me.hand.visible, "And comes back to the eyes")
 	# As escadas do armazém e a janela do andar de cima.
 	await put(Vector3(-12.2, 0.05, -10.95), -90)

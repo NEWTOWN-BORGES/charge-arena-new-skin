@@ -13,9 +13,9 @@ const PcLook = preload("res://scripts/presentation/pc_look.gd")
 const TALL := 1.82                            # todos com a mesma altura: ninguém é um alvo mais fácil
 
 # A arma na mão, à escala 0,3 e colada à câmara: não entra nas paredes.
-const HAND_SCALE := 0.3
-const HAND_FAR := 0.44
-const HAND_AIM := Vector3(0.0, -0.150, -0.50)
+const HAND_SCALE := 0.36
+const HAND_FAR := 0.34                         # perto: o cotovelo fica fora do ecrã
+const HAND_AIM := Vector3(0.0, -0.140, -0.42)
 const HAND_REACH := 0.575
 
 var duel                                       # fps_duel.gd
@@ -717,7 +717,7 @@ func _pose_hand(dt: float, phase: float, climb: float) -> void:
 	# O canto de onde sai a arma vem do ecrã: ao alto ele é estreito.
 	var high := tan(deg_to_rad(_fov * 0.5)) * HAND_FAR
 	var broad: float = high * _aspect()
-	var at := Vector3(clampf(broad * 0.44, 0.055, 0.25), -high * 0.66, -HAND_FAR) + Vector3(_sway.x, _sway.y, 0) + Vector3(sin(phase) * 0.013, -absf(cos(phase)) * 0.011, 0) * _bob
+	var at := Vector3(clampf(broad * 0.46, 0.05, 0.20), -high * 0.72, -HAND_FAR) + Vector3(_sway.x, _sway.y, 0) + Vector3(sin(phase) * 0.013, -absf(cos(phase)) * 0.011, 0) * _bob
 	at += Vector3(-0.05, -0.07, 0.05) * _run_k + Vector3(0.02, -0.02, 0.02) * _slide_k
 	at.y += _land * 0.45 + sin(_clock * 1.7) * 0.0025 - climb * 0.26 - _hurt.y * 0.02
 	var rot := Vector3(0.10 + _sway.y * 1.2, 0.05 + _sway.x * 1.2, sin(phase) * 0.014 * _bob)
