@@ -36,11 +36,11 @@ static func fill(light: Light3D) -> void:
 ## um céu que se vira com a câmara e, conforme o sítio, mar, campo e serras até se perderem na névoa.
 ## "mar"/"chao": a que altura; "serra"/"monte": a cor e a altura no céu. As cores do céu são as do tema.
 const AROUND := {
-	"treino": {"chao": [-0.07, "63ad42", "4f9a3a"], "serra": ["86aecb", 0.12], "monte": ["6aa45c", 0.060], "nuvens": 0.9},
+	"treino": {"chao": [-0.07, "7ab45f", "67a14f"], "arvores": ["699b49", 1.0, Rect2(-16, -26, 32, 50)], "serra": ["86aecb", 0.12], "monte": ["6aa45c", 0.060], "nuvens": 0.9},
 	"farol": {"mar": -0.6, "agua": ["177c9e", "62d3cc"], "serra": ["7ba6c6", 0.050], "nuvens": 0.85},
 	"recife": {"mar": -3.0, "agua": ["0c7a8c", "45cfc0"], "serra": ["7f9fb4", 0.055], "nuvens": 0.8},
-	"estufa": {"chao": [-0.07, "5da84a", "4a9440"], "serra": ["8fb4c4", 0.10], "nuvens": 0.8},
-	"coroa": {"chao": [-7.05, "9cc97e", "84b86c"], "serra": ["8fb0d0", 0.13], "monte": ["93c084", 0.050], "nuvens": 0.85},
+	"estufa": {"chao": [-0.07, "70ae60", "5d9a54"], "arvores": ["5b9850", 1.1, Rect2(-14, -25, 28, 49)], "serra": ["8fb4c4", 0.10], "nuvens": 0.8},
+	"coroa": {"chao": [-7.05, "9cc97e", "84b86c"], "arvores": ["6fa552", 1.9, Rect2(-40, -90, 80, 112)], "serra": ["8fb0d0", 0.13], "monte": ["93c084", 0.050], "nuvens": 0.85},
 	"posto_05": {"mar": -0.8, "agua": ["16205c", "3f5cc4"], "serra": ["343c70", 0.085], "nuvens": 0.35, "estrelas": 0.5, "sol": 0.0},
 	"tempestade": {"abaixo": "0a0f2c", "cidade": 1.0, "nuvens": 0.55, "estrelas": 0.25, "sol": 0.0},
 	"observatorio": {"nuvens": 0.0, "estrelas": 1.5, "sol": 0.0},
@@ -76,6 +76,56 @@ static func _spread(world: Node3D, mat: ShaderMaterial, level: float) -> void:
 	plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	world.add_child(plane)
 
+## O arvoredo à volta das arenas ao ar livre: uma só malha repetida, aos grupos, sempre no mesmo sítio e fora do cenário cozido
+## (`clear`). `slim` alto dá ciprestes.
+static func woods(world: Node3D, level: float, tone: Color, slim: float, clear: Rect2, air: Color, sun_way: Vector3) -> void:
+	var tree := SurfaceTool.new()
+	tree.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var trunk := CylinderMesh.new()
+	trunk.top_radius = 0.09
+	trunk.bottom_radius = 0.15
+	trunk.height = 1.3
+	trunk.radial_segments = 6
+	trunk.rings = 0
+	tree.append_from(trunk, 0, Transform3D(Basis(), Vector3(0, 0.65, 0)))
+	var wide := 1.0 / sqrt(slim)
+	for ball in [[0.0, 1.95, 0.0, 1.0], [0.62, 1.62, 0.22, 0.66], [-0.55, 1.72, -0.30, 0.62], [0.08, 2.62, 0.10, 0.62]]:
+		var crown := SphereMesh.new()
+		crown.radius = 1.0
+		crown.height = 2.0
+		crown.radial_segments = 10
+		crown.rings = 5
+		var size := Vector3(wide, minf(slim, 1.5) * 0.92, wide) * float(ball[3])
+		tree.append_from(crown, 0, Transform3D(Basis.from_scale(size), Vector3(ball[0] * wide, 0.35 + ball[1] * (0.65 + 0.35 * slim), ball[2] * wide)))
+	var forest := MultiMesh.new()
+	forest.transform_format = MultiMesh.TRANSFORM_3D
+	forest.use_colors = true
+	forest.mesh = tree.commit()
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 77
+	var spots: Array[Transform3D] = []
+	var keep := clear.grow(11.0)
+	for group in 150:
+		var way := dice.randf() * TAU
+		var middle := Vector2.from_angle(way) * lerpf(30.0, 340.0, pow(dice.randf(), 1.5))
+		var spread := dice.randf_range(4.0, 17.0)
+		for one in dice.randi_range(3, 15):
+			var at := middle + Vector2(dice.randfn(), dice.randfn()) * spread
+			var grown := dice.randf_range(1.25, 2.35)
+			if not keep.has_point(at):
+				spots.append(Transform3D(Basis(Vector3.UP, dice.randf() * TAU).scaled(Vector3(grown, grown * dice.randf_range(0.85, 1.25), grown)), Vector3(at.x, level, at.y)))
+	forest.instance_count = spots.size()
+	for k in spots.size():
+		forest.set_instance_transform(k, spots[k])
+		var shade := dice.randf_range(0.80, 1.14)
+		forest.set_instance_color(k, Color(shade * dice.randf_range(0.92, 1.12), shade, shade * dice.randf_range(0.80, 1.05)))
+	var stand := MultiMeshInstance3D.new()
+	stand.name = "Arvoredo"
+	stand.multimesh = forest
+	stand.material_override = _paint("arvore", {"copa": tone, "ar": air, "sol": sun_way})
+	stand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(stand)
+
 ## Devolve o céu, que anda com a câmara (arena_view.gd, update_state).
 static func world_around(world: Node3D, id: String, theme: Dictionary, sun_way: Vector3) -> MeshInstance3D:
 	if not on() or not theme.has("sky_low"):
@@ -110,6 +160,8 @@ static func world_around(world: Node3D, id: String, theme: Dictionary, sun_way: 
 				piece.material_override.set_shader_parameter("seco", level + 0.04)
 	if spec.has("chao"):
 		_spread(world, _paint("longe", {"cor_a": dim.call(spec.chao[1]), "cor_b": dim.call(spec.chao[2]), "ar": air}), float(spec.chao[0]))
+		if spec.has("arvores"):
+			woods(world, float(spec.chao[0]), dim.call(spec.arvores[0]), spec.arvores[1], spec.arvores[2], air, sun_way)
 	var dome := SphereMesh.new()
 	dome.radius = 900.0
 	dome.height = 1800.0

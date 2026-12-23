@@ -24,7 +24,7 @@ LINEAR = """vec3 pc_linear(vec3 c) {
 # A luz dos tiros, das abilidades e dos aceleradores: num ecrã de PC é mais forte do que o branco, e o brilho do ecrã
 # (pc_look.gd, glow) apanha-a. Só o miolo: um halo fraco fica como está.
 LIGHT = {
-    "laser": 2.6, "fx_particle": 2.0, "light_beam": 1.8, "fx_light": 1.8, "fx_energy": 1.6, "fx_orb": 1.6, "fx_floor": 1.4,
+    "laser": 1.9, "fx_particle": 1.7, "light_beam": 1.8, "fx_light": 1.8, "fx_energy": 1.6, "fx_orb": 1.6, "fx_floor": 1.4,
     "fx_holo": 1.5, "fx_shield": 1.4, "fx_acid": 1.3, "combat_front": 1.8, "void_wave": 1.5, "energy_gate": 1.6,
     "acelerador": 1.5, "robot_spark": 2.0, "robot_smear": 1.4, "cenario_chama": 1.6,
 }

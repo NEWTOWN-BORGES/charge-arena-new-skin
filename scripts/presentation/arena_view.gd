@@ -1807,13 +1807,14 @@ func sit(seat: int) -> void:
 		return
 	chase = true
 	chase_seat = seat
-	lasers.bulk = 1.4
+	lasers.bulk = 1.12
 	thin_shields(true)
 	chase_settled = 0.0
 	show_own_head()
 
 ## Through its eyes the pilot's own head would be in the way.
 func thin_shields(on: bool) -> void:
+	lasers.material_override.set_shader_parameter("fina", 1.0 if on else 0.0)
 	for shell in find_children("Shell", "MeshInstance3D", true, false):
 		if shell.material_override is ShaderMaterial and shell.material_override.shader == SHIELD:
 			shell.material_override.set_shader_parameter("thin", 1.0 if on else 0.0)
@@ -5498,12 +5499,10 @@ func shot_feedback(team: int, local: bool = false, pilot: int = -1) -> void:
 	var direction = ahead_of(units[pilot])
 	if fx != null:
 		var spark_count = int(feel.get_value("muzzle_spark_amount") * (1.0 if local else 0.6))
-		fx.muzzle(origin, direction, shot_colors[team], feel.get_value("muzzle_flash_duration") * (1.3 if chase_seat != Seat.BEHIND else 1.0), spark_count, feel.get_value("muzzle_flash_size") * (1.0 if local else 0.8) * (1.25 if chase_seat != Seat.BEHIND else 1.0))
-		if chase_seat != Seat.BEHIND:
-			fx.smoke(origin + direction * 0.12, Color("cfd4da"), 1, 0.16, 0.55, 0.03, 0.7)
+		fx.muzzle(origin, direction, shot_colors[team], feel.get_value("muzzle_flash_duration"), spark_count, feel.get_value("muzzle_flash_size") * (1.0 if local else 0.8) * (0.52 if chase_seat != Seat.BEHIND else 1.0))
 	if chase_seat != Seat.BEHIND:
 		# From this close the flash lights the robot, its bricks and the floor.
-		flash(origin + direction * 0.25, shot_colors[team], 2.6 if local else 1.8, 0.07, 4.6)
+		flash(origin + direction * 0.25, shot_colors[team], 1.5 if local else 1.2, 0.07, 4.2)
 	# A lamp for a few frames, where the budget allows (never on a phone's lighter profiles).
 	elif local and light_cap() >= 2:
 		flash(origin, shot_colors[team], 1.1, 0.05, 3.0)

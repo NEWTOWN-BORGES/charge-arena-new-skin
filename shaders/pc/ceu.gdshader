@@ -34,6 +34,19 @@ float crista(vec2 em_volta, float passo, float outro) {
 	return textureLod(ruido, p * 0.040, 2.0).r * 0.66 + textureLod(ruido, p * 0.105, 1.0).g * 0.27 + textureLod(ruido, p * 0.260, 0.0).b * 0.07;
 }
 
+// O corpo de uma serra: dobras que descem do cimo, com o lado do sol claro e o outro na sombra. O ruído é lido em círculos à volta
+// de quem olha, por isso não tem princípio nem fim.
+float dobras(vec2 em_volta, float desce, float passo, float fino) {
+	vec2 lado = vec2(-em_volta.y, em_volta.x);
+	float ao_sol = dot(lado, normalize(sol.xz + 0.0001));
+	ao_sol /= sqrt(ao_sol * ao_sol + 0.06);
+	vec2 p = em_volta * (passo + desce);
+	vec2 de = lado * 0.055 / fino;
+	float a = texture(ruido, (p - de) * 0.52 * fino).g * 0.62 + texture(ruido, (p - de) * 1.31 * fino).r * 0.38;
+	float b = texture(ruido, (p + de) * 0.52 * fino).g * 0.62 + texture(ruido, (p + de) * 1.31 * fino).r * 0.38;
+	return clamp(0.5 + (b - a) * 2.6 * ao_sol, 0.0, 1.0);
+}
+
 float dado(vec3 p) {
 	return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
 }
@@ -94,13 +107,20 @@ void fragment() {
 	if (serra_alta > 0.0) {
 		float topo = serra_alta * (0.25 + 1.5 * max(crista(em_volta, 3.1, 0.3) - 0.28, 0.0));
 		float borda = max(fwidth(h), 0.0008);
-		vec3 longe = mix(serra, baixo, 0.45 - 0.30 * clamp(h / max(topo, 0.001), 0.0, 1.0));
+		float cimo = clamp(h / max(topo, 0.001), 0.0, 1.0);
+		vec3 pedra = serra * mix(0.74, 1.20, dobras(em_volta, (topo - h) * 5.0, 3.1, 1.0));
+		vec3 longe = mix(pedra, baixo, 0.50 - 0.36 * cimo);
 		c = mix(c, longe, smoothstep(borda, -borda, h - topo));
 	}
 	if (monte_alto > 0.0) {
-		float topo = monte_alto * (0.30 + 1.3 * max(crista(em_volta, 7.7, 4.1) - 0.25, 0.0));
+		// (O arvoredo que os cobre: o recorte das copas e as manchas delas.)
+		float copas = texture(ruido, em_volta * 13.0).r * 0.6 + texture(ruido, em_volta * 31.0).g * 0.4;
+		float topo = monte_alto * (0.30 + 1.3 * max(crista(em_volta, 7.7, 4.1) - 0.25, 0.0)) + (copas - 0.5) * 0.0065;
 		float borda = max(fwidth(h), 0.0008);
-		vec3 perto = mix(monte, baixo, 0.34 - 0.24 * clamp(h / max(topo, 0.001), 0.0, 1.0));
+		float cimo = clamp(h / max(topo, 0.001), 0.0, 1.0);
+		float mata = texture(ruido, em_volta * (13.0 + (topo - h) * 90.0)).b;
+		vec3 perto = monte * mix(0.72, 1.14, dobras(em_volta, (topo - h) * 9.0, 7.7, 1.0)) * mix(0.80, 1.16, mata);
+		perto = mix(perto, baixo, 0.40 - 0.28 * cimo);
 		c = mix(c, perto, smoothstep(borda, -borda, h - topo));
 	}
 	if (cidade > 0.0) {

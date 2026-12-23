@@ -11,6 +11,7 @@ shader_type spatial;
 render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, skip_vertex_transform, shadows_disabled;
 
 uniform float halo = 3.4;                 // o halo, em raios do corpo
+uniform float fina = 0.0;                 // vista por trás do piloto (o PC): afila nas duas pontas e tem o miolo mais estreito
 varying vec4 tint;
 varying flat vec4 more;
 varying flat vec3 shape;                  // raio, estilo, semente
@@ -66,6 +67,7 @@ void fragment() {
 	} else {
 		float style = shape.y;
 		float thin = mix(0.42, 1.0, smoothstep(0.0, 0.75, u));       // a cauda afina
+		thin *= mix(1.0, 0.35 + 0.65 * smoothstep(1.02, 0.80, u), fina);
 		float heat = mix(0.55, 1.0, smoothstep(0.0, 0.6, u));
 		float d;
 		if (style > 2.5 && style < 3.5) {
@@ -94,7 +96,8 @@ void fragment() {
 			body *= 1.0 + 0.16 * sin(p.x * 21.0 - t * 34.0) * sin(p.y * 24.0 + t * 19.0);
 		}
 		float aa = style > 2.5 && style < 3.5 ? r * 0.16 : max(fwidth(d), r * 0.10);
-		float core = smoothstep(body * 0.44 + aa, body * 0.44 - aa, d);
+		float inner = body * mix(0.44, 0.30, fina);
+		float core = smoothstep(inner + aa, inner - aa, d);
 		float solid = smoothstep(body + aa, body - aa, d);
 		float glow = pow(max(0.0, 1.0 - d / (r * halo)), 2.6);
 		// Uma pulsação corre pela rajada, da cauda para a cabeça.

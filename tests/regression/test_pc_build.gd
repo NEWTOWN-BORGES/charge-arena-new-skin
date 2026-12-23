@@ -176,6 +176,11 @@ func run() -> void:
 		check(bad.is_empty(), "%s: the duel's pages and the ranks end on the screen (%s of %d)" % [screen, bad, hud.size.y])
 	# A card that struggles gives up pixels one step at a time, then the dearest lights.
 	check(PcLook.STEPS[0] == 1.0 and PcLook.STEPS[-1] < 0.5, "There is room to give")
+	# The woods round an arena in the open are one mesh, however many trees.
+	var open := Node3D.new()
+	root.add_child(open)
+	PcLook.woods(open, 0.0, Color("699b49"), 1.0, Rect2(-16, -26, 32, 50), Color.WHITE, Vector3.UP)
+	check(open.get_child_count() == 1 and open.get_node("Arvoredo").multimesh.instance_count > 400, "Woods stand round an open arena (%d trees)" % open.get_node("Arvoredo").multimesh.instance_count)
 	PcLook.force = -1
 	print("RESULT failures=%d" % failures)
 	quit(1 if failures else 0)

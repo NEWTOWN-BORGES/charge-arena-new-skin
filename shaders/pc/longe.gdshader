@@ -16,5 +16,9 @@ void fragment() {
 	float far = length(at - CAMERA_POSITION_WORLD);
 	float n = texture(ruido, at.xz * 0.006).r * 0.5 + texture(ruido, at.xz * 0.027 + 0.4).g * 0.3 + texture(ruido, at.xz * 0.12).b * 0.2;
 	vec3 c = mix(cor_a, cor_b, smoothstep(0.30, 0.70, n));
-	ALBEDO = mix(c, ar, smoothstep(30.0, some, far) * 0.94);
+	// Os bosques, mais escuros, e as clareiras.
+	float bosque = texture(ruido, at.xz * 0.0043 + 0.17).b * 0.7 + texture(ruido, at.xz * 0.031).r * 0.3;
+	float mata = texture(ruido, at.xz * 0.21).g;
+	c = mix(c, cor_b * mix(0.50, 0.78, mata), smoothstep(0.54, 0.60, bosque) * smoothstep(34.0, 60.0, far));
+	ALBEDO = mix(c, ar, smoothstep(40.0, some, far) * 0.92);
 }
