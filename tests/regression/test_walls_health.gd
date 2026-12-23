@@ -78,7 +78,7 @@ func run():
 	var health_before = game.rules.team_health(0)
 	game.rules.damage_brick(1, 99, 1, game.rules.bricks[1].p)
 	game.hud.update_match(game.rules, "")
-	check(game.hud.wall_delta[0] == -3 and game.hud.wall_health[0] == health_before - 3, "Destroying a three-life brick removes three, never the attack overkill")
+	check(game.hud.wall_delta[0] == -game.rules.BRICK_LIVES and game.hud.wall_health[0] == health_before - game.rules.BRICK_LIVES, "Destroying a whole brick removes its lives, never the attack overkill")
 	game.hud.wall_delta_time[0] = 0.0
 	game.rules.bricks[2].hp = 1
 	game.hud.update_match(game.rules, "")

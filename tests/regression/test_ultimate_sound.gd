@@ -32,7 +32,7 @@ func run() -> void:
 	game.start_pve()
 	game.pause_ai = true
 	await process_frame
-	var names = ["charging", "unleash", "sun_ray", "sun_tick", "sun_beam", "meteors", "b_forge", "meteor", "thunder", "bloom", "plunder", "singularity", "void_burst"]
+	var names = ["ult_card", "charging", "unleash", "sun_ray", "sun_tick", "sun_beam", "meteors", "b_forge", "meteor", "thunder", "bloom", "plunder", "singularity", "void_burst"]
 	check(names.all(func(n): return game.tones.has(n) and game.tones[n].data.size() > 1000), "Each ultimate cue is a real waveform")
 	var voices: Array = names.map(func(n): return game.tones[n])
 	check(voices.all(func(v): return voices.count(v) == 1), "No two of them share a sound")
@@ -44,6 +44,12 @@ func run() -> void:
 		hush(game)
 		game.hud.request_power(2)
 		game._physics_process(1.0 / 60)
+		check(heard(game, "ult_card") and not heard(game, "charging"), "%s: its card is heard first" % id)
+		for tick in range(roundi((Rules.CARD_HOLD + Rules.CARD_EASE) * 60)):
+			game._physics_process(1.0 / 60)
+		# (What waits its turn in the arena goes out a few at a time.)
+		for tick in 30:
+			game.arena.update_state(game.rules, 0, 0.1)
 		check(heard(game, "charging"), "%s: the two seconds of charge are heard" % id)
 		hush(game)
 		for tick in range(roundi(Rules.ULTIMATE_WINDUP * 60) + 4):
