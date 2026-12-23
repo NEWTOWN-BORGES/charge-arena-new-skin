@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d16c8ikgmm2d0"
-path="res://.godot/imported/emblem_ouro.png-0f8ec5a606d09eb1cc765be3ca265f4c.ctex"
+uid="uid://cersj5amip51u"
+path="res://.godot/imported/soberano.webp-f23516d8792cd2534c921a512839c051.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/ui/ranked/emblem_ouro.png"
-dest_files=["res://.godot/imported/emblem_ouro.png-0f8ec5a606d09eb1cc765be3ca265f4c.ctex"]
+source_file="res://art/ui/ranked/soberano.webp"
+dest_files=["res://.godot/imported/soberano.webp-f23516d8792cd2534c921a512839c051.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
@@ -37,4 +37,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

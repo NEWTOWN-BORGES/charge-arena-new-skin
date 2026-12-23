@@ -11,6 +11,7 @@ const ArenaRules = preload("res://scripts/gameplay/arena_rules.gd")
 const Robots = preload("res://scripts/presentation/robots.gd")
 const ArenaTheme = preload("res://scripts/presentation/arena_theme.gd")
 const RivalStage = preload("res://scripts/ui/rival_stage.gd")
+const RankStage = preload("res://scripts/ui/rank_stage.gd")
 const Skins = preload("res://scripts/progression/skins.gd")
 const DIR := "res://art/voltara/"
 const ROBOT_SCALE := 5.0
@@ -135,6 +136,7 @@ var spot_go: Button
 var spot_gap: Control
 var spot_words: Array[Label] = []
 var rival_stage: Control
+var rank_stage: RankStage              # na RANQUEADA, os emblemas dos escalões
 # As placas de cada desenho: juntam-se, e só depois se desenham, sem se taparem.
 var tags: Array = []
 var taken: Array[Rect2] = []
@@ -496,6 +498,14 @@ func open_spot(spot: Dictionary, seconds: float = 0.55) -> void:
 	# Onde há um rival manda a imagem dele, com as palavras por cima; nos outros sítios, a do modo.
 	var faced: bool = story_step or arena != ""
 	rival_stage.visible = faced
+	# Na RANQUEADA, os emblemas dos escalões a transformarem-se uns nos outros.
+	var ladder: bool = String(spot.modo) == "ranked" and hud != null and hud.ranked != null
+	rank_stage.visible = ladder
+	if ladder:
+		rank_stage.start(hud, spot_picture.texture, spot_title.text)
+		faced = true
+	else:
+		rank_stage.stop()
 	for words in spot_words:
 		words.visible = not faced
 	spot_skip.visible = story_step and hud != null and hud.story_can_skip
@@ -548,6 +558,7 @@ func close_spot() -> void:
 		spot_card.hide()
 		spot_picture.texture = null
 		rival_stage.clear_pictures()
+		rank_stage.stop()
 
 func build_spot_card() -> void:
 	spot_card = PanelContainer.new()
@@ -568,6 +579,8 @@ func build_spot_card() -> void:
 	sheet.add_child(spot_picture)
 	rival_stage = RivalStage.new()
 	sheet.add_child(rival_stage)
+	rank_stage = RankStage.new()
+	sheet.add_child(rank_stage)
 	var inside = MarginContainer.new()
 	for edge in ["margin_left", "margin_right"]:
 		inside.add_theme_constant_override(edge, 20)

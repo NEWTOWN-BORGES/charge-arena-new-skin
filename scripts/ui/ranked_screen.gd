@@ -1,14 +1,13 @@
 extends ColorRect
-## O ecrã do RANQUEADO: o emblema do teu escalão em 3D (as peças de sucata montadas, a baloiçar), o
-## escalão e a divisão, as marcas (ou os pontos, de Mestre para cima), a série de promoção, a barra
-## de Firmeza com o escudo, as vitórias e as derrotas, e os dois botões: JOGAR OFFLINE (contra bots)
-## e ONLINE (em breve). Por baixo, a escada dos escalões. Também faz a subida, como no Wild Rift: o
-## emblema antigo desfaz-se em sucata e as peças do novo voam para o lugar, com um clarão.
+## O ecrã do RANQUEADO: o emblema do teu escalão em grande (rank_emblem.gd), o escalão e a divisão, as marcas (ou os pontos, de
+## Mestre para cima), a série de promoção, a barra de Firmeza com o escudo, as vitórias e as derrotas, e o botão de jogar contra
+## bots (online em breve). Por baixo, a escada dos escalões: toca-se num e o emblema transforma-se nele. Numa subida, como no
+## Wild Rift, o emblema antigo recolhe-se peça a peça e abre-se no novo, com um clarão.
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
 const UiMotion = preload("res://scripts/ui/ui_motion.gd")
 const Ranked = preload("res://scripts/progression/ranked.gd")
-const EMBLEMS = "res://art/ui/ranked/emblems.glb"
-const ICON = "res://art/ui/ranked/emblem_%s.png"
+const RankEmblem = preload("res://scripts/ui/rank_emblem.gd")
+const PEEK := 2.4                      # quanto se vê um escalão em que se tocou na escada
 
 signal play_offline
 signal sound(name: String)
@@ -19,16 +18,12 @@ var panel: PanelContainer
 var title_label: Label
 var event_label: Label
 var info: Control
-var holder: SubViewportContainer
-var viewport: SubViewport
-var stage: Node3D
-var emblems: Node3D
-var halo: TextureRect
+var emblem: RankEmblem
 var icons: Dictionary = {}
 var ladder: GridContainer
-var shown := -1
-var clock := 0.0
 var busy := false
+var change_shown: Dictionary = {}      # a subida (ou a descida) que se está a ver
+var peek_left := 0.0
 
 func setup(hud_ref, ranked_ref) -> void:
 	hud = hud_ref
@@ -39,40 +34,12 @@ func setup(hud_ref, ranked_ref) -> void:
 	panel = page.panel
 	var list: VBoxContainer = page.body
 	list.add_theme_constant_override("separation", 10)
-	# O palco: um halo redondo na cor do escalão por trás do emblema 3D (o clarão da subida).
-	var box := Control.new()
-	box.custom_minimum_size = Vector2(0, 280)
-	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	list.add_child(box)
-	halo = TextureRect.new()
-	var ring := GradientTexture2D.new()
-	ring.fill = GradientTexture2D.FILL_RADIAL
-	ring.fill_from = Vector2(0.5, 0.5)
-	ring.fill_to = Vector2(0.5, 0.0)
-	ring.width = 256
-	ring.height = 256
-	ring.gradient = Gradient.new()
-	ring.gradient.set_color(0, Color(1, 1, 1, 0.9))
-	ring.gradient.set_color(1, Color(1, 1, 1, 0.0))
-	ring.gradient.add_point(0.45, Color(1, 1, 1, 0.35))
-	halo.texture = ring
-	halo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	halo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	halo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	halo.modulate = Color(1, 1, 1, 0)
-	box.add_child(halo)
-	holder = SubViewportContainer.new()
-	holder.stretch = true
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.add_child(holder)
-	viewport = SubViewport.new()
-	viewport.transparent_bg = true
-	viewport.own_world_3d = true
-	viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
-	holder.add_child(viewport)
+	emblem = RankEmblem.new()
+	emblem.custom_minimum_size = Vector2(0, 300)
+	emblem.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	emblem.turned.connect(_turned)
+	emblem.settled.connect(_settled)
+	list.add_child(emblem)
 	title_label = hud.label("", 32, UiKit.WHITE, true)
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	list.add_child(title_label)
@@ -98,6 +65,9 @@ func setup(hud_ref, ranked_ref) -> void:
 		rung.custom_minimum_size = Vector2(96, 112)
 		var index := i
 		rung.draw.connect(func(): _draw_rung(rung, index))
+		rung.gui_input.connect(func(event: InputEvent):
+			if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+				peek(index))
 		ladder.add_child(rung)
 	list.add_child(online)
 	var play: Button = hud.dock_key(page.dock, "JOGAR CONTRA BOTS")
@@ -119,72 +89,11 @@ func _layout() -> void:
 		rung.custom_minimum_size = Vector2(rung_w, rung_w + 22.0)
 
 # ======================================================================================
-# O palco 3D do emblema (carregado ao abrir e largado ao fechar: um telemóvel fraco não o guarda)
-# ======================================================================================
-func _build_stage() -> void:
-	if stage != null:
-		return
-	stage = Node3D.new()
-	viewport.add_child(stage)
-	var env := WorldEnvironment.new()
-	env.environment = Environment.new()
-	env.environment.background_mode = Environment.BG_CLEAR_COLOR
-	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.environment.ambient_light_color = Color(0.62, 0.66, 0.76)
-	env.environment.ambient_light_energy = 0.8
-	stage.add_child(env)
-	for spec in [[Vector3(-30, 160, 0), 1.4, Color(1.0, 0.96, 0.9)], [Vector3(-10, 210, 0), 0.6, Color(0.75, 0.85, 1.0)], [Vector3(-60, 20, 0), 0.5, Color(1, 1, 1)]]:
-		var light := DirectionalLight3D.new()
-		light.rotation_degrees = spec[0]
-		light.light_energy = spec[1]
-		light.light_color = spec[2]
-		stage.add_child(light)
-	var cam := Camera3D.new()
-	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = 2.0
-	cam.position = Vector3(0, 0.02, -6.0)
-	cam.rotation_degrees = Vector3(0, 180, 0)
-	stage.add_child(cam)
-	emblems = (load(EMBLEMS) as PackedScene).instantiate()
-	stage.add_child(emblems)
-	for root in emblems.get_children():
-		root.visible = false
-		for piece in root.get_children():
-			piece.set_meta("home", piece.transform)
-	shown = -1
-
-func _free_stage() -> void:
-	if stage != null:
-		stage.queue_free()
-	stage = null
-	emblems = null
-	shown = -1
-	icons.clear()
-
-func _emblem(tier: int) -> Node3D:
-	if emblems == null:
-		return null
-	return emblems.get_node_or_null("Emblem_%s" % String(Ranked.TIERS[tier].id)) as Node3D
-
-func _show(tier: int) -> void:
-	for i in Ranked.TIERS.size():
-		var root := _emblem(i)
-		if root != null:
-			root.visible = i == tier
-			for piece in root.get_children():
-				piece.transform = piece.get_meta("home", Transform3D.IDENTITY)
-	var cam_size := 1.25 + 0.1 * tier
-	for child in stage.get_children():
-		if child is Camera3D:
-			child.size = cam_size
-	shown = tier
-
-# ======================================================================================
 # Abrir, fechar e atualizar
 # ======================================================================================
 func open() -> void:
 	hud.reset_touch()
-	_build_stage()
+	emblem.show_tier(ranked.tier)
 	refresh()
 	show()
 	_layout()
@@ -195,129 +104,87 @@ func close(force := false) -> void:
 	if busy and not force:
 		return
 	busy = false
+	change_shown = {}
+	peek_left = 0.0
 	hide()
-	_free_stage()
+	# As peças só ficam na memória com o ecrã aberto.
+	emblem.clear()
+	icons.clear()
 
 func refresh() -> void:
-	if emblems != null and shown != ranked.tier:
-		_show(ranked.tier)
-	title_label.text = ranked.title()
-	title_label.add_theme_color_override("font_color", Color(String(ranked.tier_info().color)))
-	if not busy:
-		halo.modulate = Color(Color(String(ranked.tier_info().color)), 0.22)
+	_name(ranked.title(), ranked.tier)
 	if not busy:
 		event_label.text = ""
 	info.queue_redraw()
 	for rung in ladder.get_children():
 		rung.queue_redraw()
 
-func _process(delta: float) -> void:
-	if not visible or emblems == null or shown < 0:
-		return
-	clock += delta
-	var root := _emblem(shown)
-	if root != null and not busy:
-		root.rotation.y = sin(clock * 0.7) * 0.35
-		root.position.y = sin(clock * 1.3) * 0.02
+func _name(text: String, tier: int) -> void:
+	title_label.text = text
+	title_label.add_theme_color_override("font_color", RankEmblem.tone_of(tier).lerp(Color.WHITE, 0.25))
 
-# ======================================================================================
-# A subida (e a descida) de escalão: a sucata a montar o emblema novo
-# ======================================================================================
-func celebrate(change: Dictionary) -> void:
-	open()
-	var before: int = int(change.before.tier)
-	var after: int = ranked.tier
-	var event := String(change.get("event", ""))
-	event_label.text = event_text(change)
-	if before == after or _emblem(before) == null or _emblem(after) == null:
-		_pulse()
-		return
-	busy = true
-	_show(before)
-	# Até o emblema novo estar montado, o ecrã mostra o escalão antigo.
-	var old_color := Color(String(Ranked.TIERS[before].color))
-	title_label.text = ranked.title_of(change.before)
-	title_label.add_theme_color_override("font_color", old_color)
-	event_label.text = ""
-	halo.modulate = Color(old_color, 0.22)
-	var old := _emblem(before)
-	old.rotation = Vector3.ZERO
-	await get_tree().create_timer(0.7).timeout
-	if not is_instance_valid(old):
-		busy = false
-		return
-	sound.emit("shatter")
-	var dim := create_tween()
-	dim.tween_property(halo, "modulate:a", 0.0, 0.4)
-	var burst := create_tween().set_parallel(true)
-	for piece in old.get_children():
-		var dir := _spread(piece)
-		burst.tween_property(piece, "position", dir * 2.2, 0.45).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		burst.tween_property(piece, "rotation", Vector3(randf_range(-3, 3), randf_range(-3, 3), randf_range(-3, 3)), 0.45)
-		burst.tween_property(piece, "scale", Vector3.ONE * 0.2, 0.45)
-	await burst.finished
-	if not is_instance_valid(old):
-		busy = false
-		return
-	old.visible = false
-	var fresh := _emblem(after)
-	_show(after)
-	fresh.rotation = Vector3.ZERO
-	var pieces := fresh.get_children()
-	for piece in pieces:
-		var home: Transform3D = piece.get_meta("home", Transform3D.IDENTITY)
-		piece.position = home.origin + _spread(piece) * 2.6 + Vector3(0, randf_range(-0.4, 0.4), 0)
-		piece.rotation = Vector3(randf_range(-2.5, 2.5), randf_range(-2.5, 2.5), randf_range(-2.5, 2.5))
-		piece.scale = Vector3.ONE * 0.3
-	sound.emit("assemble")
-	var build := create_tween().set_parallel(true)
-	for k in pieces.size():
-		var piece: Node3D = pieces[k]
-		var home: Transform3D = piece.get_meta("home", Transform3D.IDENTITY)
-		var wait := 0.06 * k
-		build.tween_property(piece, "position", home.origin, 0.55).set_delay(wait).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		build.tween_property(piece, "rotation", home.basis.get_euler(), 0.5).set_delay(wait).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		build.tween_property(piece, "scale", Vector3.ONE, 0.45).set_delay(wait)
-	await build.finished
-	if not is_instance_valid(fresh):
-		busy = false
-		return
-	sound.emit("promoted" if after > before else "demoted")
-	var tone := Color(String(ranked.tier_info().color))
-	halo.modulate = Color(tone, 0.0)
-	var glow := create_tween()
-	glow.tween_property(halo, "modulate:a", 1.0 if after > before else 0.45, 0.14)
-	glow.tween_property(halo, "modulate:a", 0.22, 0.9)
-	busy = false
-	refresh()
-	halo.modulate = Color(tone, halo.modulate.a)
-	event_label.text = event_text(change)
+func _pop() -> void:
 	title_label.pivot_offset = title_label.size * 0.5
 	var pop := create_tween()
 	pop.tween_property(title_label, "scale", Vector2.ONE * 1.18, 0.14).set_trans(Tween.TRANS_QUAD)
 	pop.tween_property(title_label, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK)
 
-## Para onde voa cada peça: para fora do centro do emblema, a partir do meio dela.
-func _spread(piece: Node3D) -> Vector3:
-	var center := Vector3.ZERO
-	var count := 0
-	for mesh in piece.find_children("*", "MeshInstance3D", true, false):
-		center += (mesh as MeshInstance3D).get_aabb().get_center()
-		count += 1
-	if count > 0:
-		center /= count
-	center.z = 0.0
-	if center.length() < 0.05:
-		center = Vector3(randf_range(-1, 1), randf_range(-1, 1), 0.0)
-	return center.normalized()
+## Um toque num degrau da escada: o emblema transforma-se nele e, daí a pouco, volta ao teu.
+func peek(index: int) -> void:
+	if busy or emblem.busy() or index == emblem.tier:
+		return
+	peek_left = PEEK
+	emblem.morph_to(index)
+
+func _process(delta: float) -> void:
+	if not visible or busy or emblem.busy() or emblem.tier < 0 or emblem.tier == ranked.tier:
+		return
+	peek_left -= delta
+	if peek_left <= 0.0:
+		emblem.morph_to(ranked.tier)
+
+# ======================================================================================
+# A subida (e a descida) de escalão
+# ======================================================================================
+func celebrate(change: Dictionary) -> void:
+	open()
+	var before: int = int(change.before.tier)
+	event_label.text = event_text(change)
+	if before == ranked.tier:
+		_pulse()
+		return
+	busy = true
+	change_shown = change
+	# Até o escudo virar, o ecrã mostra o escalão antigo.
+	emblem.show_tier(before)
+	_name(ranked.title_of(change.before), before)
+	event_label.text = ""
+	await get_tree().create_timer(0.8).timeout
+	if not busy or not visible:
+		return
+	sound.emit("shatter")
+	emblem.morph_to(ranked.tier, 0.66, 1.0 if ranked.tier > before else 0.25)
+
+func _turned(index: int) -> void:
+	_name(ranked.title() if index == ranked.tier else tr(String(Ranked.TIERS[index].name)), index)
+	if busy:
+		sound.emit("assemble")
+	_pop()
+
+func _settled(_index: int) -> void:
+	if not busy:
+		return
+	busy = false
+	sound.emit("promoted" if ranked.tier > int(change_shown.before.tier) else "demoted")
+	refresh()
+	event_label.text = event_text(change_shown)
+	change_shown = {}
 
 func _pulse() -> void:
-	var root := _emblem(ranked.tier)
-	if root == null:
-		return
+	emblem.pivot_offset = emblem.size * 0.5
 	var pop := create_tween()
-	pop.tween_property(root, "scale", Vector3.ONE * 1.12, 0.15).set_trans(Tween.TRANS_QUAD)
-	pop.tween_property(root, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK)
+	pop.tween_property(emblem, "scale", Vector2.ONE * 1.10, 0.15).set_trans(Tween.TRANS_QUAD)
+	pop.tween_property(emblem, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK)
 
 ## O que a partida mudou, numa linha.
 func event_text(change: Dictionary) -> String:
@@ -396,8 +263,7 @@ func _draw_info() -> void:
 
 func _icon(tier: int) -> Texture2D:
 	if not icons.has(tier):
-		var path := ICON % String(Ranked.TIERS[tier].id)
-		icons[tier] = load(path) if ResourceLoader.exists(path) else null
+		icons[tier] = RankEmblem.icon(tier)
 	return icons[tier]
 
 func _draw_rung(c: Control, tier: int) -> void:

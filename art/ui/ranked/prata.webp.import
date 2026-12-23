@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://i10cbntrineg"
-path="res://.godot/imported/emblem_ferro.png-fd2530aae3518deec82c92861709eae3.ctex"
+uid="uid://bb2uj5l5n32n1"
+path="res://.godot/imported/prata.webp-d0caf8c98044cb62ee7d77e62b89c24e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/ui/ranked/emblem_ferro.png"
-dest_files=["res://.godot/imported/emblem_ferro.png-fd2530aae3518deec82c92861709eae3.ctex"]
+source_file="res://art/ui/ranked/prata.webp"
+dest_files=["res://.godot/imported/prata.webp-d0caf8c98044cb62ee7d77e62b89c24e.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
@@ -37,4 +37,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

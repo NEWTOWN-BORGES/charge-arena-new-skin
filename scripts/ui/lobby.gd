@@ -4,6 +4,7 @@ extends Control
 ## ask for them, out of sight, because every mode has its place on the map of Voltara. The version is in the corner of the
 ## test builds, so it is plain at a glance whether a new one went in.
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
+const RankEmblem = preload("res://scripts/ui/rank_emblem.gd")
 const UiMotion = preload("res://scripts/ui/ui_motion.gd")
 const MapKey = preload("res://scripts/ui/map_key.gd")
 const Skins = preload("res://scripts/progression/skins.gd")
@@ -340,9 +341,7 @@ func load_mode_pictures() -> void:
 			mode_textures[id] = load(path)
 	# O cartão da RANQUEADA mostra o emblema do teu escalão.
 	if hud != null and hud.ranked != null:
-		var emblem := "res://art/ui/ranked/emblem_%s.png" % String(hud.ranked.tier_info().id)
-		if ResourceLoader.exists(emblem):
-			mode_textures["ranked_emblem"] = load(emblem)
+		mode_textures["ranked_emblem"] = RankEmblem.icon(clampi(int(hud.ranked.tier), 0, 10))
 
 ## The picture of a mode filling a card's face, and the shade from the left that the words sit on
 ## (the training room's rooms, with the cards' round corners).

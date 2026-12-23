@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://25p00ln0kihr"
-path="res://.godot/imported/emblem_desafiante.png-021bc208281c45baa416d21bde6e52e8.ctex"
+uid="uid://7arvt2onslol"
+path="res://.godot/imported/platina.webp-2295a33bcdb587b943bf5da866de611a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/ui/ranked/emblem_desafiante.png"
-dest_files=["res://.godot/imported/emblem_desafiante.png-021bc208281c45baa416d21bde6e52e8.ctex"]
+source_file="res://art/ui/ranked/platina.webp"
+dest_files=["res://.godot/imported/platina.webp-2295a33bcdb587b943bf5da866de611a.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
@@ -37,4 +37,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
