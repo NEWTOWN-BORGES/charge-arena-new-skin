@@ -84,8 +84,10 @@ func run() -> void:
 	var map = game.hud.city_map
 	map.open_spot(map.spots.filter(func(spot): return String(spot.modo) == "ranked")[0], 0.0)
 	check(map.rank_stage.visible and not map.spot_picture.visible and map.rank_stage.alive, "The stadium's card on the map is the emblems'")
+	map.rank_stage._process(RankStage.FIRST + 0.1)
+	check(game.hud.emblem_turning(), "While one turns into another the game does not rest")
 	map.close_spot()
-	check(not map.rank_stage.alive, "And stops with it")
+	check(not map.rank_stage.alive and not game.hud.emblem_turning(), "And stops with it")
 
 	# A promotion.
 	var heard: Array = []

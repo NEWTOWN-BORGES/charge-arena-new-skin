@@ -2756,6 +2756,9 @@ func idle_frame_rate() -> void:
 	var wanted: int = (DOZE_FPS if dozing else IDLE_FPS) if resting else video.runtime_fps
 	if resting and not remote_backgrounded and Time.get_ticks_msec() - last_touch_ms < TOUCH_SECONDS * 1000.0:
 		wanted = maxi(mini(video.target_fps(), 60), IDLE_FPS)
+	# A rank emblem turning into the next is the one quick thing on a resting screen: it moves as smoothly as a match.
+	elif resting and hud.emblem_turning():
+		wanted = maxi(mini(video.target_fps(), 60), IDLE_FPS)
 	if Engine.max_fps != wanted:
 		Engine.max_fps = wanted
 	# A match open on the Wi-Fi keeps the screen on too: asleep, the phone would drop out of the other one's list.

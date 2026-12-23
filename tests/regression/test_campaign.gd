@@ -240,7 +240,9 @@ func run() -> void:
 	await process_frame
 	check(game.arena.map.id == "treino" and hud.campaign_button.text == "JOGAR" and not hud.campaign_button.disabled, "Rapid browsing rebuilds only the level it settles on")
 	hud.open_pvp()
-	check(hud.pvp_overlay.visible and hud.ip.is_visible_in_tree(), "PvP moved to its own panel with the IP field")
+	check(hud.pvp_overlay.visible and hud.lan_list.is_visible_in_tree() and not hud.ip.is_visible_in_tree(), "PvP has its own page, open on the list of matches on the Wi-Fi")
+	hud.pvp_panel.find_children("*", "Button", true, false).filter(func(key): return key.text == "ENTRAR COM IP")[0].pressed.emit()
+	check(hud.ip.is_visible_in_tree(), "The address can still be typed, behind its key")
 	hud.close_pvp()
 
 	hud.open_levels()
