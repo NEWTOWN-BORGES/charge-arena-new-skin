@@ -622,13 +622,15 @@ func build(new_map: Dictionary = {}) -> void:
 	court_mat.set_shader_parameter("team_near", CYAN)
 	court_mat.set_shader_parameter("team_far", CORAL)
 	ArtStyle.court(court_mat)
+	if dressing == "cozida":
+		ArenaDiorama.court(court_mat, String(map.id), theme)
 	court.material_override = court_mat
 	# A world whose light was baked in Blender for this map (tools/export_world.gd, then
 	# tools/blender/bake_scene.py) replaces the lit dressing; the pieces the dressing adds are
 	# kept in `world_nodes` so they can be exported to be baked.
 	var first_world_node = get_child_count()
 	var baked_world = ArenaDiorama.baked_path(String(map.get("id", "")))
-	if dressing != "" and dressing != "diorama" and dressing != "bare" and not bake_export and ResourceLoader.exists(baked_world):
+	if not dressing in ["", "diorama", "bare", "cozida"] and not bake_export and ResourceLoader.exists(baked_world):
 		dressing = "baked"
 	match dressing:
 		"bare":
@@ -638,6 +640,8 @@ func build(new_map: Dictionary = {}) -> void:
 				ArenaStadium.build(self, quality_level)
 		"baked":
 			ArenaDiorama.build(self, theme, baked_world)
+		"cozida":
+			ArenaDiorama.stage(self, String(map.id))
 		"sky":
 			# The floating sky arena: deck, hull, armoured walls and deck furniture from the kit.
 			ArenaSky.build(self, theme)
@@ -659,11 +663,11 @@ func build(new_map: Dictionary = {}) -> void:
 			ArenaDressing.perimeter(self, theme)
 			ArenaDressing.stadium(self, theme, quality_level)
 	# Life on top of the world: trees, flowers, mountains on the horizon, drifting clouds.
-	if not bake_export and not map.get("squad", false):
+	if not bake_export and not map.get("squad", false) and dressing != "cozida":
 		ArenaLife.build(self, theme, String(theme.get("dressing", "")))
 	# Decorative curb and service markers stay outside the collision outline; all opaque
 	# pieces are merged with the architecture below, with no physics or per-frame work.
-	if dressing != "bare":
+	if not dressing in ["bare", "cozida"]:
 		ArenaSky.finish_perimeter(self, theme)
 	world_nodes = get_children().slice(first_world_node)
 	world_label("C H A R G E", Vector3(0, 0.024, 1.34), theme.line, 30)

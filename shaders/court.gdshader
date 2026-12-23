@@ -12,6 +12,11 @@ uniform vec4 team_far : source_color = vec4(0.94, 0.58, 0.49, 1.0);
 uniform float finish_quality = 2.0;
 // A polished or wet court (art_style.gd trials): 0 matte plates, 1 a mirror-like finish.
 uniform float gloss = 0.0;
+// The court of a baked arena (arena_diorama.gd): polished stone plates set in metal, under the light of its world.
+uniform float own = 0.0;
+uniform vec4 inlay : source_color = vec4(0.79, 0.63, 0.29, 1.0);
+uniform sampler2D shade : hint_default_white, repeat_disable, filter_linear;
+uniform vec4 shade_box = vec4(-8.0, -12.0, 16.0, 24.0);
 uniform sampler2D surface_grain : filter_linear_mipmap_anisotropic, repeat_enable;
 
 void vertex() {
@@ -57,6 +62,17 @@ void fragment() {
 		float grain = texture(surface_grain, p * 0.7).r;
 		base *= 0.94 + grain * 0.10;
 	}
+	if (own > 0.5) {
+		// The stone: slow clouds, thin pale veins and a tone of its own for each plate; the seam is metal.
+		vec2 turn = p + (pick - 0.5) * 7.0;
+		float cloud = texture(surface_grain, turn * 0.085).r;
+		float vein = texture(surface_grain, turn.yx * 0.031 + cloud * 0.05).r;
+		base = mix(floor_color.rgb, floor_alt.rgb, clamp(pick * 0.75 + (cloud - 0.5) * 0.9, 0.0, 1.0));
+		base *= 0.86 + 0.30 * pick;
+		base = mix(base, seam_color.rgb, 0.16 * (1.0 - smoothstep(0.0, 0.035, abs(vein - 0.5))));
+		base = mix(base, base * mix(vec3(1.0), team, 0.7), reach * 0.4);
+		base = mix(base, inlay.rgb, seam * 0.62);
+	}
 	// The rounded edge of each plate catches the light.
 	base = mix(base, seam_color.rgb, bevel * 0.22);
 	// Centre markings: two painted rings, a dial of ticks and the dashed half-way line.
@@ -75,10 +91,18 @@ void fragment() {
 	base = mix(base, line_color.rgb, paint * 0.85);
 	base = mix(base, vec3(1.0, 0.57, 0.025), emblem);
 	base += vec3(0.10, 0.065, 0.01) * emblem * smoothstep(-0.3, 0.7, crest.y);
+	if (own > 0.5) {
+		vec3 light = texture(shade, vec2((p.x - shade_box.x) / shade_box.z, (p.y - shade_box.y) / shade_box.w)).rgb * 1.25;
+		base *= mix(vec3(1.0), light, 0.75);
+	}
     ALBEDO = base;
     float pulse = finish_quality > 0.5 ? pow(max(0.0, sin(abs(p.y) * 1.8 - TIME * 2.0)), 8.0) : 0.0;
     EMISSION = team * seam * reach * pulse * 0.18 + vec3(1.0, 0.44, 0.015) * emblem * 0.12;
 	METALLIC = 0.15 + emblem * 0.25;
 	ROUGHNESS = mix(mix(0.40, 0.7, seam) - paint * 0.15, 0.08 + seam * 0.3, gloss);
 	SPECULAR = mix(0.45, 0.65, gloss);
+	if (own > 0.5) {
+		METALLIC = max(METALLIC, seam * 0.75);
+		ROUGHNESS = mix(0.24, 0.34, seam);
+	}
 }

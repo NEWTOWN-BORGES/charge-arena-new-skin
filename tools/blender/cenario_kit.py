@@ -585,18 +585,18 @@ def _join():
     return first, names
 
 
-def _cull(ob, focus, names):
-    """Tira as faces que nenhuma vista do hangar apanha: são texels para as que se veem."""
+def _cull(ob, focus, names, eyes=None):
+    """Tira as faces que nenhuma vista do hangar (ou de `eyes`; a primeira é a principal) apanha: são texels para as que se veem."""
     bm = bmesh.new()
     bm.from_mesh(ob.data)
     bm.faces.ensure_lookup_table()
-    front = cam_at(0, CAM_TILT, CAM_BACK, focus)
+    front = eyes[0] if eyes else cam_at(0, CAM_TILT, CAM_BACK, focus)
     sheet_ = bm.faces.layers.float["folha"]
     for f in bm.faces:
         if f[sheet_] > 0.5 and (front - f.calc_center_median()).dot(f.normal) < 0.0:
             f.normal_flip()
     tree = BVHTree.FromBMesh(bm)
-    eyes = [cam_at(y, t, b, focus) for y in (-0.16, 0.0, 0.16) for t, b in ((0.02, CAM_BACK), (0.10, CAM_BACK), (0.10, CAM_BACK * 1.5), (0.5, CAM_BACK), (1.0, CAM_BACK))]
+    eyes = eyes or [cam_at(y, t, b, focus) for y in (-0.16, 0.0, 0.16) for t, b in ((0.02, CAM_BACK), (0.10, CAM_BACK), (0.10, CAM_BACK * 1.5), (0.5, CAM_BACK), (1.0, CAM_BACK))]
     group = bm.faces.layers.float["peca"]
     whole = {names.index(g) for g in GIRA if g in names}
     prio = bm.faces.layers.float["prio"]
@@ -635,7 +635,7 @@ def _cull(ob, focus, names):
     log("faces", total, "->", total - len(gone))
 
 
-def _unwrap(ob, focus, margin):
+def _unwrap(ob, focus, margin, eye=None, ref=None):
     bpy.context.view_layer.objects.active = ob
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
@@ -646,7 +646,8 @@ def _unwrap(ob, focus, margin):
     bm = bmesh.from_edit_mesh(ob.data)
     uv = bm.loops.layers.uv.verify()
     prio = bm.faces.layers.float["prio"]
-    eye = cam_at(0, CAM_TILT, CAM_BACK, focus)
+    eye = eye or cam_at(0, CAM_TILT, CAM_BACK, focus)
+    ref = ref or CAM_BACK
     for island in bmesh_utils.bmesh_linked_uv_islands(bm, uv):
         area = sum(f.calc_area() for f in island) + 1e-9
         w = 0.0
@@ -654,7 +655,7 @@ def _unwrap(ob, focus, margin):
             c = f.calc_center_median()
             d = (eye - c).length
             face_on = max(0.35, abs((eye - c).normalized().dot(f.normal)))
-            w += f.calc_area() * f[prio] * min(1.35, max(0.30, (CAM_BACK / d) ** 1.1)) * face_on ** 0.6
+            w += f.calc_area() * f[prio] * min(1.35, max(0.30, (ref / d) ** 1.1)) * face_on ** 0.6
         w /= area
         mid = Vector((0, 0))
         n = 0
@@ -707,14 +708,16 @@ def _denoise(img, side):
     return px.reshape(side, side, 4)[:, :, :3]
 
 
-def bake(name, focus=1.0, samples=16, side=2048, extra=None):
+def bake(name, focus=1.0, samples=16, side=2048, extra=None, eyes=None, ref=None, out=None):
     """Junta, corta o que não se vê, abre os UV, coze a luz numa imagem e exporta uma malha por peça."""
+    global OUT
+    OUT = out or OUT
     OUT.mkdir(parents=True, exist_ok=True)
     QA.mkdir(parents=True, exist_ok=True)
     sc = bpy.context.scene
     ob, names = _join()
-    _cull(ob, focus, names)
-    _unwrap(ob, focus, 0.0016 * 2048 / side)
+    _cull(ob, focus, names, eyes)
+    _unwrap(ob, focus, 0.0016 * 2048 / side, eyes[0] if eyes else None, ref)
     log("UV", len(ob.data.polygons), "faces")
     img = bpy.data.images.new("luz", side, side, float_buffer=True)
     img.colorspace_settings.name = "Non-Color"

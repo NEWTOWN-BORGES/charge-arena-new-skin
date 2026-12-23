@@ -20,6 +20,37 @@ static func baked_path(map_id: String) -> String:
 	# The worlds baked for a map, by its id ("torre", "torre_terra"…).
 	return "res://art/worlds/%s.glb" % map_id
 
+## An arena of the story in its boss's world (tools/blender/arenas.py): the Cycles light in one picture, as in the
+## hangar's scenes. The solid pieces show only the side they face (the glass wall behind the camera never hides the
+## court); the leaves show both and sway.
+const ARENAS := "res://art/arenas/"
+
+static func stage(view, id: String) -> void:
+	var scene: PackedScene = load(ARENAS + id + ".glb")
+	if scene == null:
+		return
+	var world: Node3D = scene.instantiate()
+	world.name = "BakedWorld"
+	view.add_child(world)
+	var leaves := ShaderMaterial.new()
+	leaves.shader = preload("res://shaders/cenario.gdshader")
+	leaves.set_shader_parameter("luz", load(ARENAS + id + ".jpg"))
+	var solid: ShaderMaterial = leaves.duplicate()
+	solid.shader = Shader.new()
+	solid.shader.code = leaves.shader.code.replace("cull_disabled", "cull_back")
+	for node in world.find_children("*", "MeshInstance3D", true, false):
+		node.material_override = leaves if String(node.name).begins_with("folhas") else solid
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## The light that reaches its court, for the court's own shader: x, z, width and depth of the picture in the arena.
+const COURT_BOX := Vector4(-8.0, -12.0, 16.0, 24.0)
+
+static func court(mat: ShaderMaterial, id: String, theme: Dictionary) -> void:
+	mat.set_shader_parameter("own", 1.0)
+	mat.set_shader_parameter("inlay", theme.inlay)
+	mat.set_shader_parameter("shade", load(ARENAS + id + "_chao.jpg"))
+	mat.set_shader_parameter("shade_box", COURT_BOX)
+
 static func build(view, _theme: Dictionary, path: String = WORLD) -> void:
 	var scene: PackedScene = load(path)
 	if scene == null:

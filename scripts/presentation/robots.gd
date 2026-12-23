@@ -37,12 +37,10 @@ const OUTLINE = preload("res://shaders/robot_outline.gdshader")
 const LEG_PIVOT = Vector3(0.19, 0.40, 0.0)
 const MUZZLE = Vector3(0.29, 0.70, -0.86)
 const STATION_SKIN = 100
-# Each robot's wall brick, by cast index: a mechanical block on its theme (see
-# tools/blender/mech_cast.py). A hard skin uses its boss's brick in its own colours, with the
-# neon kit on top.
-const BRICKS = ["brick_bit_mech", "brick_salvo_mech", "brick_orbita_mech", "brick_broto", "brick_bigorna_mech",
-	"brick_eclipse_mech", "brick_rosca_mech", "brick_faisca_mech", "batida13_brick", "brick_gancho_mech",
-	"brick_helio_mech", "brick_magnus_mech"]
+# Each robot's wall brick, by cast index: made to be read small and from above, its robot's thing in a frame of the team's
+# colour (tools/blender/tijolos.py). A hard skin uses its boss's brick in its own colours, with the neon kit on top.
+const BRICKS = ["tijolo_bit", "tijolo_salvo", "tijolo_orbita", "tijolo_broto", "tijolo_bigorna", "tijolo_eclipse",
+	"tijolo_rosca", "tijolo_faisca", "tijolo_batida", "tijolo_gancho", "tijolo_helio", "tijolo_magnus"]
 const EYES = ["capsule", "dots", "bars", "square", "slant", "monocle", "visor", "equalizer", "single", "rings", "stars", "arcs", "slits", "sweet", "grandpa", "cabin", "veteran", "doctor", "astro", "ninja", "broken", "noble", "hero", "dusk", "void"]
 # Tops and crests are modelled for a head whose top is at HEAD_TOP and centre at HEAD_CENTER;
 # the roster's "heads" table says where each real head sits, and the parts follow it.
@@ -277,7 +275,7 @@ const ECLIPSE := 5
 const WORN_WITH := {"magnus_solar": "magnus_novo", "helio_poente": "helio_novo", "salvo_blindado": "salvo_novo", "orbita_dourada": "orbita_novo",
 	"broto_selvagem": "broto_novo", "bigorna_forja": "bigorna_novo", "eclipse_rubro": "eclipse_novo", "rosca_turbo": "rosca_novo",
 	"faisca_tempestade": "faisca_novo", "batida_neon": "batida_novo", "gancho_negro": "gancho_novo", "bit_elite": "bit_novo"}
-const NEW_KITS := {"bitn": "bitnovo", "broton": "brotonovo", "roscan": "roscanovo", "bigornan": "bigornanovo", "salvon": "salvonovo",
+const NEW_KITS := {"tijolo": "tijolos", "bitn": "bitnovo", "broton": "brotonovo", "roscan": "roscanovo", "bigornan": "bigornanovo", "salvon": "salvonovo",
 	"batidan": "batidanovo", "ganchon": "ganchonovo", "orbitan": "orbitanovo", "faiscan": "faiscanovo", "magnusn": "magnusnovo", "magnuss": "magnusnovo",
 	"helion": "helionovo", "heliop": "helionovo", "eclipsen": "eclipsenovo", "bite": "bitelite", "eclipser": "eclipserubro",
 	"salvoz": "salvoblindado", "orbitad": "orbitadourada", "brotos": "brotoselvagem", "bigornaf": "bigornaforja", "roscat": "roscaturbo",

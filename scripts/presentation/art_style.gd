@@ -335,6 +335,8 @@ static func world(theme: Dictionary) -> Dictionary:
 				"key": Color("ffc98f"), "key_energy": 1.6, "fill": Color("8fb0ff"), "fill_energy": 0.45}, true)
 		"melhorado", "bd":
 			out = theme.duplicate()
+			if theme.has("inlay"):      # a baked arena brings its own court
+				return out
 			out.merge({"floor": Color("182c48"), "floor_alt": Color("203c60"), "seam": Color("4b7094"), "line": Color("f4f6fa")}, true)
 		_:
 			return theme

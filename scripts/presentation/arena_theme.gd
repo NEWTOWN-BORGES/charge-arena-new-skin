@@ -66,6 +66,15 @@ const THEMES = {
 		"block": Color("fff4e2"), "block_alt": Color("ff7a3c"), "frame": Color("2a3140"), "accent": Color("ffd23f"),
 		"stand": Color("5d7f4f"), "crowd": [Color("ff7a3c"), Color("3fbfa0"), Color("ffd23f"), Color("fff4e2")],
 	},
+	"estufa": {
+		"name": "Estufa Suspensa",
+		# BROTO's home: the court in the yard of a palm house (tools/blender/arenas.py), stone plates set in brass.
+		"dressing": "cozida",
+		"floor": Color("1d3a36"), "floor_alt": Color("25463f"), "seam": Color("9fc7a8"), "line": Color("f6f1de"), "inlay": Color("94804a"),
+		"sky_top": Color("4f9fdc"), "sky_mid": Color("8cc7ec"), "sky_low": Color("dcefe6"),
+		"block": Color("f3f7f2"), "block_alt": Color("2f8f86"), "frame": Color("24332f"), "accent": Color("e0a844"),
+		"stand": Color("5d7f4f"), "crowd": [Color("7cbf4c"), Color("2f8f86"), Color("ffb63a"), Color("f3f7f2")],
+	},
 	"cidade": {
 		"name": "Cidade Alta",
 		# The top of a skyscraper: rooftop plant, a billboard and a helipad, with the towers of
@@ -138,7 +147,7 @@ const FERRO_VELHO = {
 const BY_MAP = {
 	"story_ferro_velho": "ferro_velho",
 	"aurora": "aurora", "torre": "aurora", "treino": "aurora",
-	"mina": "terra", "estufa": "terra", "colosseum": "terra",
+	"mina": "terra", "estufa": "estufa", "colosseum": "terra",
 	"farol": "oceano", "laboratorio": "oceano", "recife": "oceano",
 	"oficina": "cidade", "tempestade": "cidade",
 	"observatorio": "orbita", "santuario": "orbita", "coroa": "orbita",
@@ -167,7 +176,7 @@ static func id_for(map: Dictionary) -> String:
 		return ROAD_CYCLE[posmod(int(id.substr(6)) - 1, ROAD_CYCLE.size())]
 	# Cup and custom arenas: stable pick from the id, so the same map always looks the same.
 	# The baked island only fits the tower layout it was modelled round, so it is left out.
-	var pool = THEMES.keys().filter(func(key): return key != "jardim")
+	var pool = THEMES.keys().filter(func(key): return key != "jardim" and String(THEMES[key].dressing) != "cozida")
 	return pool[posmod(id.hash(), pool.size())]
 
 static func for_map(map: Dictionary) -> Dictionary:
