@@ -60,7 +60,7 @@ func act(p, _dt: float, mover, w: float) -> void:
 	var grip: float = span(t, 0.8, 9.3, 0.7) * w
 	mover.grab_r = at(bar + Vector3(0.0, 0.0, 0.01))
 	mover.grab_r_w = grip
-	var low: float = clampf(1.0 - (bar.y - REST.y) / 0.55, 0.0, 1.0) * grip
+	var low: float = clampf(1.0 - (bar.y - REST.y) / 0.72, 0.0, 1.0) * grip      # com o eixo pelo joelho ainda vai dobrado
 	p.at += Vector3(0, -0.56, 0.12) * low
 	p.hips.x -= 0.32 * low
 	p.chest.x -= 0.78 * low
