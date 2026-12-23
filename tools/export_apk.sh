@@ -122,6 +122,16 @@ for mark in ${features//,/ }; do
 		cp "$work/art/$mark"/portraits/*.png "$work"/art/robots/portraits/
 	fi
 done
+# Com os doze robôs novos, os do desenho antigo já não aparecem: as peças, as imagens e as miniaturas deles
+# ficam de fora (tools/slim_build.py), só na cópia temporária. A sala de treino e as versões sem as marcas
+# levam tudo.
+novos=0
+for mark in bit salvo orbita broto bigorna eclipse rosca faisca batida gancho helio magnus; do
+	[[ ",$features," == *",${mark}_novo,"* ]] && novos=$((novos + 1))
+done
+if [ "$novos" = 12 ] && [[ ",$features," != *",treino,"* ]]; then
+	python3 "$root/tools/slim_build.py" "$work"
+fi
 # The first import of a fresh copy now and then crashes on the way out; a second pass
 # picks up where it stopped.
 (cd "$work" && godot --headless --editor --import) || (cd "$work" && godot --headless --editor --import)

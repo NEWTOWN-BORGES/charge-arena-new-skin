@@ -5,7 +5,7 @@ func run() -> void:
 	game.configure_test_access(false)
 	assert(not game.skins.unlock_all)
 	game.configure_test_access(true)
-	assert(game.skins.unlocked_count() == game.Skins.CATALOG.size())
+	assert(game.skins.unlocked_count() == game.Skins.in_game)
 	assert(game.skins.selected == 5)
 	for entry in game.PowerShop.CATALOG:
 		assert(game.power_shop.is_owned(entry.id))

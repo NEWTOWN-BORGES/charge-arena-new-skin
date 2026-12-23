@@ -13,6 +13,9 @@ func _initialize():
 	call_deferred("run")
 
 func run():
+	# The fillers are out of the game (Skins.in_game): here they are put back, so what they bring keeps working for the day
+	# they return.
+	S.in_game = S.CATALOG.size()
 	var game = load("res://scenes/main.tscn").instantiate()
 	game.skins.config_path = "user://relic-test.cfg"
 	root.add_child(game)

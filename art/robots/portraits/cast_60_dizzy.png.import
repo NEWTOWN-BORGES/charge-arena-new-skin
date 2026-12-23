@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/cast_60_dizzy.png-2a795f7e558380234a0d08c1ead
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.88
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

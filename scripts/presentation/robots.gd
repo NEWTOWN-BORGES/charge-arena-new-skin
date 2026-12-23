@@ -238,7 +238,13 @@ static func part(name: String) -> Array:
 	if NEW_KITS.has(family) and not _new_read.has(family):
 		_new_read[family] = true
 		_read_kit(load("res://art/robots/" + String(NEW_KITS[family]) + ".glb"))
+	if not _parts.has(name) and name != "" and not name.begins_with("lo_"):
+		missing[name] = true
 	return _parts.get(name, [])
+
+## As peças que alguém pediu e não estão nos kits. Os APKs levam só as que o jogo usa (tools/slim_build.py): o ensaio de
+## cada APK confirma que esta lista fica vazia.
+static var missing: Dictionary = {}
 
 static func _read_kit(library: PackedScene) -> void:
 	var scene: Node = library.instantiate()

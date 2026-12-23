@@ -109,6 +109,10 @@ const CATALOG = [
 	{"name": "RASTO", "relic_of": 0, "band": "bit", "boost": "rapid", "ultimate": "relic_70", "ult_color": "4ab8ff", "weapon": "Canhão de Braço", "bricks": "Monitores retro", "level": -1, "about": "A carapaça branca era de um protótipo de entregas. Aprende cada curva da avenida em dez impulsos.", "body": "f4f4f2", "light": "4ab8ff", "shot": "4ab8ff"},
 	{"name": "ATALHO", "relic_of": 0, "band": "bit", "boost": "ricochet", "ultimate": "relic_71", "ult_color": "56ffeb", "weapon": "Canhão de Braço", "bricks": "Monitores retro", "level": -1, "about": "Perdeu a primeira corrida por um centímetro. Agora faz ricochete nas esquinas para cortar caminho.", "body": "bf2443", "light": "56ffeb", "shot": "56ffeb"},
 ]
+# The robots in the game: the twenty-four of the new design (the twelve and their hard-mode versions). The forty-eight fillers
+# of the old one (24 to 71, with their relics and their side episodes) left it until they are drawn again; their entries stay,
+# so no number changes and a save that had them keeps them.
+static var in_game := 24
 # Testing build: every skin can be worn without beating its boss first. Set to false to
 # earn them again; the bosses you have beaten are saved either way.
 const UNLOCK_ALL_FOR_TESTS = false
@@ -163,23 +167,23 @@ static func boss_skin(level: int) -> int:
 	return -1
 
 func is_unlocked(index: int) -> bool:
-	return index >= 0 and index < CATALOG.size() and (unlock_all or index == 0 or defeated.has(index))
+	return index >= 0 and index < in_game and (unlock_all or index == 0 or defeated.has(index))
 
 func unseen() -> Array:
 	# Won and not yet looked at. The starter pilot is never news.
-	return range(CATALOG.size()).filter(func(i): return i > 0 and is_unlocked(i) and not seen.has(i))
+	return range(in_game).filter(func(i): return i > 0 and is_unlocked(i) and not seen.has(i))
 
 func mark_seen() -> void:
-	for index in range(CATALOG.size()):
+	for index in range(in_game):
 		if is_unlocked(index) and not seen.has(index):
 			seen.append(index)
 
 func unlocked_count() -> int:
-	return range(CATALOG.size()).filter(is_unlocked).size()
+	return range(in_game).filter(is_unlocked).size()
 
 func defeat(index: int) -> bool:
 	# Returns true when beating this boss unlocked its skin for the first time.
-	if index <= 0 or index >= CATALOG.size() or is_unlocked(index):
+	if index <= 0 or index >= in_game or is_unlocked(index):
 		return false
 	defeated.append(index)
 	return true
@@ -219,18 +223,18 @@ func save_preferences() -> Error:
 	return config.save(config_path)
 
 func platinum() -> bool:
-	return CATALOG.size() == 72 and range(1, CATALOG.size()).all(func(i): return defeated.has(i))
+	# Every robot in the game, won.
+	return range(1, in_game).all(func(i): return defeated.has(i))
 
 func complete_band(band: String) -> bool:
-	for i in range(24, CATALOG.size()):
-		if CATALOG[i].band == band and not defeated.has(i):
-			return false
-	return band != ""
+	# The bands are the fillers': with them out of the game, none can be completed.
+	var members := range(24, in_game).filter(func(i): return CATALOG[i].band == band)
+	return not members.is_empty() and members.all(func(i): return defeated.has(i))
 
 func profile_title() -> String:
 	if platinum():
 		return "PLATINA"
 	for i in [selected] + defeated:
-		if i >= 24 and i < CATALOG.size() and complete_band(CATALOG[i].band):
+		if i >= 24 and i < in_game and complete_band(CATALOG[i].band):
 			return CATALOG[i].band
 	return ""

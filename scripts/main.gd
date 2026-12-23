@@ -856,8 +856,10 @@ func open_bosses() -> void:
 		entries.episodes = side_episodes()
 	hud.open_bosses(entries)
 
+## The side episodes and the city's contracts: all of them are fought against fillers, so they are out while those are
+## (Skins.in_game).
 func side_episodes() -> Array:
-	return StoryScript.FILLERS + StoryScript.city_episodes()
+	return (StoryScript.FILLERS + StoryScript.city_episodes()).filter(func(e): return e.members.all(func(i): return i < Skins.in_game))
 
 func side_open(e: Dictionary) -> bool:
 	if skins.unlock_all:
@@ -1702,7 +1704,7 @@ func share_skin(skin: int) -> void:
 		return
 	if mode == "host" and multiplayer.get_remote_sender_id() != remote_id:
 		return
-	if skin < 0 or skin >= Skins.CATALOG.size():
+	if skin < 0 or skin >= Skins.in_game:
 		return
 	arena.set_skin(1 - local_team, skin)
 	# The rival's third key is the ultimate of the skin it just showed.

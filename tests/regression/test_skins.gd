@@ -35,7 +35,7 @@ func run() -> void:
 	# These checks use the real progression, not the testing build's open collection.
 	var testing = Skins.new()
 	testing.unlock_all = true
-	check(testing.unlocked_count() == Skins.CATALOG.size(), "A testing build can wear every skin")
+	check(testing.unlocked_count() == Skins.in_game and Skins.in_game == 24, "A testing build can wear every robot in the game (the fillers of the old design are out)")
 	testing.unlock_all = false
 	testing.defeated = []
 	testing.unlock_all = false
@@ -129,9 +129,9 @@ func run() -> void:
 	hud.preview_skin(2)
 	await process_frame
 	check(hud.viewer_skin == 2 and hud.viewer_pilot.has_node("Body/Head/CrestMount/Spin") and hud.skin_name.text == "ÓRBITA", "Previewing Órbita updates 3D model and name")
-	check(hud.skin_thumbs.size() == Skins.CATALOG.size() and hud.viewer_bricks.size() == 2, "Shows all eleven skins and two exhibition bricks")
+	check(hud.skin_thumbs.size() == Skins.in_game and hud.viewer_bricks.size() == 2, "Shows all eleven skins and two exhibition bricks")
 	check(hud.skin_action.disabled and hud.skin_action.text == "VENCE ESTE PILOTO" and hud.skin_state.text.begins_with("BLOQUEADA"), "Locked skin displays victory requirement and disabled action")
-	check(hud.skins_button.get_meta("count", "") == "1/72", "The hangar key counts one unlocked skin")
+	check(hud.skins_button.get_meta("count", "") == "1/24", "The hangar key counts one unlocked skin")
 
 	var drag = InputEventMouseMotion.new()
 	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
@@ -154,7 +154,7 @@ func run() -> void:
 	check(game.skins.is_unlocked(6), "Winning the level unlocks the boss skin")
 	check(hud.level_skin == "ROSCA", "HUD announces the unlocked boss skin")
 	check(game.arena.unit_tints[1] == false, "After victory the boss drops the red tint and displays true colours")
-	check(hud.skins_button.get_meta("count", "") == "2/72", "The hangar key updates its count to 2/72")
+	check(hud.skins_button.get_meta("count", "") == "2/24", "The hangar key updates its count to 2/24")
 
 	# Return to menu to equip newly unlocked skin
 	game.return_to_menu()

@@ -6,6 +6,8 @@ func _initialize():
 	call_deferred("run")
 
 func run():
+	# Com os 48 robôs do desenho antigo, que hoje estão fora do jogo, para os episódios deles também se lerem.
+	preload("res://scripts/progression/skins.gd").in_game = 72
 	var game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	await process_frame

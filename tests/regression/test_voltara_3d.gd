@@ -77,7 +77,7 @@ func run():
 			shadow += 1
 	check(shadow == 1, "o próximo passo em silhueta")
 	check(fog >= 3 * (Story.ORDER.size() - 2), "nuvens nos passos fechados")
-	check(map.active.is_empty() and fog > 3 * (Story.ORDER.size() - 2), "nuvens nos bandos fechados")
+	check(map.active.is_empty(), "sem os fillers não há bandos no mapa, nem nuvens por cima deles")
 	# Zoom e arrasto nos limites.
 	map.magnify(map.size / 2, 1000.0)
 	check(is_equal_approx(map.zoom, 1.0), "zoom máximo")
