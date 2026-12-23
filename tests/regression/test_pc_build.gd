@@ -134,22 +134,24 @@ func run() -> void:
 	game.change_mouse_only(true)
 	hud.power_request = -1
 	click.button_index = MOUSE_BUTTON_RIGHT
-	check(game.computer_input(click) and hud.power_request == 0, "Mouse only: the right button is the first ability")
+	check(game.computer_input(click) and hud.power_request == 2, "Mouse only: the right button is the ultimate")
+	for slot in 2:
+		hud.power_request = -1
+		game.rules.powers[0].charge[slot] = 0
+		for k in 4:
+			await process_frame
+		click.button_index = [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN][slot]
+		check(game.computer_input(click) and hud.power_request == -1, "Rolling the wheel does nothing while ability %d charges" % (slot + 1))
+		game.rules.powers[0].charge[slot] = 999
+		for k in 4:
+			await process_frame
+		var primed: bool = hud.power_ready(slot)
+		game.computer_input(click)
+		check(primed and hud.power_request == slot, "And is ability %d once it is ready" % (slot + 1))
+	hud.power_request = -1
 	click.button_index = MOUSE_BUTTON_MIDDLE
-	check(game.computer_input(click) and hud.power_request == 1, "The wheel's click is the second")
-	hud.power_request = -1
-	click.button_index = MOUSE_BUTTON_WHEEL_UP
-	check(game.computer_input(click) and hud.power_request == -1, "Rolling it forward does nothing while the ultimate charges")
-	game.rules.powers[0].charge[2] = 999
-	for k in 4:
-		await process_frame
-	var primed: bool = hud.power_ready(2)
 	game.computer_input(click)
-	check(primed and hud.power_request == 2, "And is the ultimate once it is ready")
-	hud.power_request = -1
-	click.button_index = MOUSE_BUTTON_WHEEL_DOWN
-	game.computer_input(click)
-	check(game.pve_paused, "Rolling it back pauses")
+	check(game.pve_paused, "The wheel's click pauses")
 	game.resume_pve()
 	game.change_mouse_only(false)
 	click.button_index = MOUSE_BUTTON_LEFT

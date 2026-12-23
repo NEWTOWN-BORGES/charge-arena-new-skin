@@ -1746,12 +1746,12 @@ func computer_input(event: InputEvent) -> bool:
 	elif event is InputEventMouseButton and event.pressed:
 		mouse_at = event.position
 		if game_settings.pc_mouse and MOUSE_POWERS.has(event.button_index):
-			# The mouse alone: its other buttons are the powers. The wheel turns easily, so the ultimate only hears it when ready.
+			# The mouse alone: its other buttons are the powers. The wheel turns easily, so an ability only hears it when ready.
 			var power: int = MOUSE_POWERS[event.button_index]
-			if power < 2 or hud.power_ready(power):
+			if power == 2 or hud.power_ready(power):
 				hud.request_power(power)
 			return true
-		if game_settings.pc_mouse and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		if game_settings.pc_mouse and event.button_index == MOUSE_BUTTON_MIDDLE:
 			if not pve_paused and not hud.menu_overlay_open():
 				request_menu()
 			return true
@@ -1780,7 +1780,7 @@ const MOUSE_TILT := 0.0014
 const MOUSE_AHEAD := 0.42
 var mouse_goal := 0.0
 
-const MOUSE_POWERS := {MOUSE_BUTTON_RIGHT: 0, MOUSE_BUTTON_MIDDLE: 1, MOUSE_BUTTON_WHEEL_UP: 2}
+const MOUSE_POWERS := {MOUSE_BUTTON_WHEEL_UP: 0, MOUSE_BUTTON_WHEEL_DOWN: 1, MOUSE_BUTTON_RIGHT: 2}
 
 func change_mouse_only(on: bool) -> void:
 	game_settings.pc_mouse = on

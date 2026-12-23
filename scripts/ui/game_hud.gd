@@ -3813,7 +3813,7 @@ func build_video_menu() -> void:
 		view_choice.item_selected.connect(func(index): view_changed.emit(index))
 		mouse_choice = video_option(controls, "Jogar com", ["Rato e teclado", "Só rato"])
 		mouse_choice.item_selected.connect(func(index): mouse_only_changed.emit(index == 1))
-		var alone = label("Só rato: mexe para correr e apontar. Botão esquerdo dispara, o direito é a abilidade 1, o clique na roda a 2, a roda para a frente a ultimate e para trás a pausa.", 20, WHITE)
+		var alone = label("Só rato: mexe para correr e apontar. Botão esquerdo dispara, o direito é a ultimate, a roda para cima a abilidade 1, para baixo a 2, e o clique na roda a pausa.", 20, WHITE)
 		alone.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		controls.add_child(alone)
 	fire_control_choice.item_selected.connect(select_fire_mode)
@@ -5249,7 +5249,7 @@ func say_view(text: String) -> void:
 	fade.tween_property(view_note, "modulate:a", 0.0, 0.35)
 
 ## Which button of the mouse each power is on, when it is played with nothing else.
-const MOUSE_CAPS := ["DIREITO", "RODA", "RODA ↑"]
+const MOUSE_CAPS := ["RODA ↑", "RODA ↓", "DIREITO"]
 
 func draw_desk_keys() -> void:
 	var y: float = size.y - 26.0
@@ -5257,7 +5257,7 @@ func draw_desk_keys() -> void:
 	var on_pilot: bool = arena_view != null and is_instance_valid(arena_view) and arena_view.chase
 	var keys := [["RATO", "MIRAR"] if on_pilot else ["W  S", "MOVER"], ["CLIQUE", "DISPARAR"], ["1  2  3", "ABILIDADES"], ["V", "CÂMARA"]]
 	if mouse_only:
-		keys = [["RATO", "MIRAR"], ["CLIQUE", "DISPARAR"], ["DIREITO", "ABILIDADE 1"], ["RODA", "ABILIDADE 2"], ["RODA ↑", "ULTIMATE"], ["RODA ↓", "PAUSA"]]
+		keys = [["RATO", "MIRAR"], ["CLIQUE", "DISPARAR"], ["RODA ↑", "ABILIDADE 1"], ["RODA ↓", "ABILIDADE 2"], ["DIREITO", "ULTIMATE"], ["RODA", "PAUSA"]]
 	for item in keys:
 		if item[1] == "DISPARAR" and auto_fire:
 			continue
