@@ -8,6 +8,8 @@ const ComicLook = preload("res://scripts/presentation/comic_look.gd")
 const HUD = preload("res://scripts/ui/game_hud.gd")
 const MatchIntro = preload("res://scripts/ui/match_intro.gd")
 const VideoSettings = preload("res://scripts/settings/video_settings.gd")
+const Palco = preload("res://scripts/presentation/palco.gd")
+const ScreenRate = preload("res://scripts/settings/screen_rate.gd")
 const Music = preload("res://scripts/audio/music_player.gd")
 const ArenaAmbience = preload("res://scripts/audio/arena_ambience.gd")
 const Skins = preload("res://scripts/progression/skins.gd")
@@ -27,6 +29,8 @@ var skin_music_return = ""
 const PORT = Online.LAN_PORT
 var rules = Rules.new()
 var arena
+## The arena's own 3D window, in the build for the Galaxy A15 only (palco.gd).
+var palco: CanvasLayer = null
 var hud
 var mode = "menu"
 var local_team = 0
@@ -154,10 +158,18 @@ func _ready() -> void:
 	analytics = Analytics.install(self)
 	# The saved language, or the phone's on first launch (Portuguese in automated runs).
 	Localization.apply_startup()
+	if VideoSettings.is_a15_build():
+		# The Galaxy A15: the arena in a window of its own, smaller than the screen (palco.gd).
+		preload("res://scripts/presentation/arena_finish.gd").raw = true
+		palco = Palco.new()
+		palco.zoom = clampf(VideoSettings.stage_zoom(Palco.TOP), Palco.LOW, Palco.TOP)
+		palco.kept = palco.zoom < Palco.TOP
+		add_child(palco)
+		ScreenRate.ask()
 	arena = ArenaView.new()
 	feel.load_values()
 	arena.feel = feel
-	add_child(arena)
+	seat_arena()
 	# The home screen's own arena, built once and already in the chosen quality.
 	video.load_preferences()
 	campaign.load_preferences()
@@ -690,10 +702,10 @@ func use_map(layout: Dictionary) -> void:
 	if ["id", "bricks", "corrupted"].all(func(key): return arena.map.get(key, "") == layout.get(key, "")):
 		return
 	var old = arena
-	remove_child(old)
+	old.get_parent().remove_child(old)
 	old.queue_free()
 	arena = ArenaView.new()
-	add_child(arena)
+	seat_arena()
 	# The world is dressed for the chosen profile (richer on the nicer ones).
 	arena.quality_level = video.effective_quality()
 	arena.build(layout)
@@ -1406,6 +1418,8 @@ func _notification(what: int) -> void:
 		hud.MapGuard.clear()
 		go_background(true)
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		if palco != null:
+			get_tree().create_timer(0.6).timeout.connect(ScreenRate.ask)
 		go_background(false)
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
 		save_skins()
@@ -1492,7 +1506,7 @@ func host_game(place: String = "") -> void:
 	# From here on whoever looks for a match on this Wi-Fi sees this one; its address shows small, for typing it in.
 	var home: PackedStringArray = LanFinder.home_addresses()
 	hud.duel_address = home[0] if not home.is_empty() else ""
-	lan_finder().announce({"port": port, "skin": skins.selected, "arena": duel_arena, "phone": OS.get_model_name()}, Online.PROTOCOL)
+	lan_finder().announce({"port": port, "skin": skins.selected, "arena": duel_arena, "phone": OS.get_model_name(), "room": 1 if room_allowed() else 0}, Online.PROTOCOL)
 	print("HOST_READY port=", port)
 
 func join_game(address: String, port: int = PORT, place: String = "") -> void:
@@ -1604,13 +1618,17 @@ func peer_connected(id: int) -> void:
 		network_status = ""
 		# Two is all a duel takes: this match leaves the others' list.
 		lan_finder().stop()
-		share_skin.rpc_id(id, skins.selected)
-		share_kit.rpc_id(id, String(power_shop.kit[0]), String(power_shop.kit[1]))
 		# Nothing moves until both have said who they are and have the arena standing (open_duel).
 		duel_mounting = true
 		duel_open = false
 		duel_ready = [false, false]
 		duel_patience = DUEL_PATIENCE
+		rival_has_room = false
+		rival_known = false
+		if room_allowed():
+			open_room()
+		else:
+			tell_who_i_am()
 		print("HOST_PEER_CONNECTED ", id)
 
 func joined_server() -> void:
@@ -1624,8 +1642,14 @@ func joined_server() -> void:
 	if mode == "client":
 		connected = true
 		network_status = ""
-		share_skin.rpc_id(1, skins.selected)
-		share_kit.rpc_id(1, String(power_shop.kit[0]), String(power_shop.kit[1]))
+		rival_has_room = false
+		rival_known = false
+		if room_allowed():
+			# "I have the room": an older host does not hear it (it only listens to this after a match) and says who it is
+			# at once; one of today answers by opening the room on both sides (hear_room).
+			ask_rematch.rpc_id(1)
+		else:
+			tell_who_i_am()
 		print("CLIENT_CONNECTED")
 
 func peer_disconnected(_id: int) -> void:
@@ -1824,6 +1848,7 @@ func share_skin(skin: int) -> void:
 	if skin < 0 or skin >= Skins.in_game:
 		return
 	arena.set_skin(1 - local_team, skin)
+	rival_skin = skin
 	# The rival's third key is the ultimate of the skin it just showed.
 	var kit: Array = rules.loadouts[1 - local_team]
 	rules.loadouts[1 - local_team] = [kit[0], kit[1], String(Skins.CATALOG[skin].ultimate)]
@@ -1840,6 +1865,14 @@ func share_kit(first: String, second: String) -> void:
 		if PowerShop.index_of(id) < 0:
 			return
 	rules.loadouts[1 - local_team] = kit + [rules.power_id(1 - local_team, 2)]
+	rival_known = true
+	if mode == "client" and room_allowed() and not rival_has_room:
+		# The host is an older version, with no room: it waits for nothing but this.
+		tell_who_i_am()
+		return
+	if hud.in_room():
+		meet()
+		return
 	if mode == "host" and duel_mounting and not duel_open:
 		# The guest has said who it is (its robot came just before): the duel can be set up.
 		open_duel()
@@ -1847,6 +1880,80 @@ func share_kit(first: String, second: String) -> void:
 # --- DUELO POR WI-FI ---------------------------------------------------------------------------
 # The host names the arena, both phones build it behind the VS card, the guest says it is standing and only then the host
 # starts the countdown: a slow phone does not walk into a match that began without it.
+
+# --- A SALA DO DUELO (duel_room.gd) ----------------------------------------------------------------
+# Between the link and the match: each one picks a robot, then two abilities, unseen by the other; then both are shown, and the
+# host picks the arena. It speaks with the messages the duel already had, so a phone with an older version still gets in: that
+# one says who it is on arriving and simply waits for the arena to be named.
+var force_duel_room := false
+## The other phone has the room too, and has said what it brings.
+var rival_has_room := false
+var rival_known := false
+var rival_skin := 0
+
+func room_allowed() -> bool:
+	return force_duel_room or DisplayServer.get_name() != "headless"
+
+func rival_id() -> int:
+	return remote_id if mode == "host" else 1
+
+func tell_who_i_am() -> void:
+	share_skin.rpc_id(rival_id(), skins.selected)
+	share_kit.rpc_id(rival_id(), String(power_shop.kit[0]), String(power_shop.kit[1]))
+
+func open_room() -> void:
+	var room = hud.room()
+	if not room.ready_with.is_connected(chosen_in_room):
+		room.ready_with.connect(chosen_in_room)
+		room.place_shown.connect(func(place: String): tell_room({"step": "map", "place": place}))
+		room.start_asked.connect(start_from_room)
+		room.left.connect(func(): return_to_menu())
+	clear_session_input()
+	room.open(mode == "host", int(skins.selected), power_shop.kit, duel_arena if mode == "host" else "")
+	if mode == "host":
+		tell_room({"step": "choose"})
+
+## What the host's room is doing, to the guest's (only to a phone that has one).
+func tell_room(news: Dictionary) -> void:
+	if mode == "host" and connected and rival_has_room:
+		news["kind"] = "room"
+		receive_events.rpc_id(remote_id, [news])
+
+func hear_room(news: Dictionary) -> void:
+	match String(news.get("step", "")):
+		"choose":
+			rival_has_room = true
+			if not hud.in_room():
+				rival_known = false
+				open_room()
+		"map":
+			if hud.in_room():
+				hud.room().show_place(String(news.get("place", "")))
+
+func chosen_in_room(skin: int, kit: Array) -> void:
+	select_skin(skin)
+	power_shop.kit = kit.duplicate()
+	save_powers()
+	hud.sync_powers(power_shop)
+	dress_pilots(local_team)
+	if rival_known:
+		# (dressing the pilots puts the rival back in its working clothes)
+		arena.set_skin(1 - local_team, rival_skin)
+	rules.loadouts[local_team] = power_shop.loadout(String(Skins.CATALOG[worn_skin()].ultimate))
+	tell_who_i_am()
+	meet()
+
+## Both have chosen: they are shown to each other.
+func meet() -> void:
+	if hud.in_room() and hud.room().sent and rival_known:
+		hud.room().reveal({"skin": rival_skin, "kit": rules.loadouts[1 - local_team].slice(0, 2)})
+
+func start_from_room(place: String) -> void:
+	if mode != "host" or not connected or duel_open:
+		return
+	duel_arena = place
+	duel_patience = DUEL_PATIENCE
+	open_duel()
 
 func open_duel() -> void:
 	duel_open = true
@@ -1868,6 +1975,8 @@ func build_duel() -> void:
 	duel_mounting = true
 	clear_session_input()
 	with_intro(lan_intro, func():
+		if hud.in_room():
+			hud.room().close()
 		# The other one may have left while the card was up.
 		if not duel_mounting or not connected or (mode != "host" and mode != "client"):
 			return
@@ -1916,19 +2025,41 @@ func rematch() -> void:
 	if Campaign.ARENAS.has(duel_arena):
 		duel_arena = Campaign.next_arena()
 	duel_mounting = true
+	duel_open = false
 	duel_ready = [false, false]
 	duel_patience = DUEL_PATIENCE
+	if room_allowed():
+		# Back to the room, to change robot or abilities; an older phone keeps what it had.
+		rival_known = not rival_has_room
+		open_room()
+		return
 	open_duel()
 
 @rpc("any_peer", "call_remote", "reliable")
 func ask_rematch() -> void:
-	if mode == "host" and connected and multiplayer.get_remote_sender_id() == remote_id and rules.phase == "finished":
+	if mode != "host" or not connected or multiplayer.get_remote_sender_id() != remote_id:
+		return
+	if duel_mounting:
+		# Just arrived: it is saying that it has the room.
+		if hud.in_room() and not rival_has_room and not rival_known:
+			rival_has_room = true
+			tell_room({"step": "choose"})
+			tell_room({"step": "map", "place": hud.room().place})
+	elif rules.phase == "finished":
 		rematch()
 
 func fit_content_scale() -> void:
 	# Keep 720 HUD units on the short side, whichever way the screen is held.
 	var window = get_window()
 	window.content_scale_size = Vector2i(720, 1280) if window.size.y > window.size.x else Vector2i(1280, 720)
+	if palco != null:
+		palco.fit()
+
+## The arena in its place in the tree: straight on the screen or, on the Galaxy A15, in its own window.
+func seat_arena() -> void:
+	(self if palco == null else palco.window).add_child(arena)
+	if palco != null:
+		palco.fresh()
 
 func frame_arena() -> void:
 	arena.unsteer()
@@ -2585,6 +2716,8 @@ func _physics_process(dt: float) -> void:
 		return
 	if mode == "host" and not connected:
 		return
+	if mode == "host" and duel_mounting and not duel_open and hud.in_room() and (rival_has_room or rival_known):
+		return      # they are choosing, for as long as they like
 	if mode == "host" and duel_mounting:
 		duel_patience -= dt
 		if duel_ready[0] and duel_patience < DUEL_PATIENCE - 0.8:
@@ -2720,7 +2853,10 @@ func receive_events(happened: Array) -> void:
 func hear_events(happened: Array) -> void:
 	# The client does not simulate, so without these it never sees a shot, a power or an
 	# ultimate happen: no flash, no sound, nothing.
-	rules.events = happened.filter(func(event): return typeof(event) == TYPE_DICTIONARY and event.has("kind"))
+	for event in happened:
+		if typeof(event) == TYPE_DICTIONARY and event.get("kind", "") == "room":
+			hear_room(event)
+	rules.events = happened.filter(func(event): return typeof(event) == TYPE_DICTIONARY and event.has("kind") and event.kind != "room")
 	rules.catch_up(rules.events)
 	play_events()
 
@@ -2757,8 +2893,10 @@ func idle_frame_rate() -> void:
 	if resting and not remote_backgrounded and Time.get_ticks_msec() - last_touch_ms < TOUCH_SECONDS * 1000.0:
 		wanted = maxi(mini(video.target_fps(), 60), IDLE_FPS)
 	# A rank emblem turning into the next is the one quick thing on a resting screen: it moves as smoothly as a match.
-	elif resting and hud.emblem_turning():
+	elif resting and (hud.emblem_turning() or (hud.in_room() and hud.room().lively())):
 		wanted = maxi(mini(video.target_fps(), 60), IDLE_FPS)
+	if palco != null:
+		wanted = ScreenRate.limit(wanted)
 	if Engine.max_fps != wanted:
 		Engine.max_fps = wanted
 	# A match open on the Wi-Fi keeps the screen on too: asleep, the phone would drop out of the other one's list.
@@ -2959,6 +3097,8 @@ func _process(dt: float) -> void:
 		return
 	if mode == "pve" and (pve_paused or hud.video_overlay.visible):
 		return
+	if palco != null and palco.sheet.visible != arena.visible:
+		palco.show_arena(arena.visible)
 	visual_packet_age += dt
 	var alpha = clampf(visual_packet_age * (LAN_SNAPSHOTS if online_state == "" else ONLINE_SNAPSHOTS), 0, 1) if mode == "client" else Engine.get_physics_interpolation_fraction()
 	if mode == "menu" or (mode == "pve" and hud.video_overlay.visible):
@@ -2974,9 +3114,16 @@ func _process(dt: float) -> void:
 	if fps_timer >= 0.5:
 		fps_timer = 0
 		var measured = Engine.get_frames_per_second()
-		if mode != "menu" and video.adapt(get_viewport(), measured):
-			hud.video_note.text = tr("Ajuste automático ativo: limite %d FPS.") % video.runtime_fps
-		hud.fps_label.text = tr("%d FPS  /  alvo %d") % [measured, video.runtime_fps]
+		if palco != null:
+			# The Galaxy A15 keeps its 60 and gives up pixels instead.
+			if mode != "menu" and not duel_mounting and not video.battery_saver and palco.adapt(measured):
+				VideoSettings.keep_stage_zoom(palco.zoom)
+			ScreenRate.over = ScreenRate.over or (measured > 66.0 and Engine.max_fps == 0)
+			hud.fps_label.text = "%d FPS · %d Hz · %d%%" % [measured, roundi(ScreenRate.screen_hz()), roundi(palco.zoom * 100.0)]
+		else:
+			if mode != "menu" and video.adapt(get_viewport(), measured):
+				hud.video_note.text = tr("Ajuste automático ativo: limite %d FPS.") % video.runtime_fps
+			hud.fps_label.text = tr("%d FPS  /  alvo %d") % [measured, video.runtime_fps]
 	if rules.phase != last_phase:
 		if rules.phase == "countdown" and mode != "menu":
 			hud.prepare_ultimates(arena.unit_skins)

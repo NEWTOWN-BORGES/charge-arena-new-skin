@@ -19,7 +19,7 @@ import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
-NETWORK = {"test_lan_list", "test_network", "test_pvp_powers", "test_feedback_network", "test_pvp_suspension"}
+NETWORK = {"test_lan_list", "test_duel_room", "test_network", "test_pvp_powers", "test_feedback_network", "test_pvp_suspension"}
 GPU = {"test_visual", "test_polish_visual", "test_portrait_visual"}
 LAN_UNIT = {"test_pvp_kit", "test_pvp_map", "test_castle_siege_net", "test_siege_network_cover", "test_nexus_lan"}
 LAN_LOCK = threading.Lock()

@@ -115,6 +115,7 @@ const Wings = preload("res://scripts/presentation/wings.gd")
 const Shards = preload("res://scripts/presentation/shards.gd")
 const MapGuard = preload("res://scripts/ui/map_guard.gd")
 const MapKey = preload("res://scripts/ui/map_key.gd")
+const ArenaFinish = preload("res://scripts/presentation/arena_finish.gd")
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
 # Every menu comes in like the training room's: rising out of the dark (scripts/ui/ui_motion.gd).
 const UiMotion = preload("res://scripts/ui/ui_motion.gd")
@@ -714,6 +715,12 @@ func build_skin_viewer() -> void:
 	# O mesmo antisserrilhado do lobby.
 	viewport.msaa_3d = VideoSettings.antialiasing(2)
 	viewer_viewport = viewport
+	if ArenaFinish.raw:
+		# The Galaxy A15: as in the arena's window (palco.gd), the colour comes with the picture and the edges are multisampled.
+		viewer_frame.material = preload("res://scripts/presentation/palco.gd").look()
+		viewport.msaa_3d = Viewport.MSAA_4X
+		viewport.use_debanding = false
+		viewport.mesh_lod_threshold = 1.5
 	viewer_frame.add_child(viewport)
 	viewer_stage = Node3D.new()
 	viewport.add_child(viewer_stage)
@@ -732,7 +739,7 @@ func build_skin_viewer() -> void:
 func fit_viewer() -> void:
 	if not is_instance_valid(viewer_frame):
 		return
-	UiKit.sharpen(viewer_frame, viewer.size)
+	UiKit.sharpen(viewer_frame, viewer.size, 1.28 if ArenaFinish.raw else 2.0)
 	if is_inside_tree():
 		var scale_3d: float = preload("res://scripts/settings/video_settings.gd").window_scale(get_viewport().scaling_3d_scale)
 		if not is_equal_approx(viewer_viewport.scaling_3d_scale, scale_3d):
@@ -1943,7 +1950,7 @@ func _process(dt: float) -> void:
 		animate_viewer(dt)
 	# The hangar covers the whole screen: drawing the arena underneath it every frame was half
 	# of what a weaker phone spent in there.
-	var hide_world = skins_overlay.visible or levels_overlay.visible or (bosses_overlay != null and bosses_overlay.visible)
+	var hide_world = skins_overlay.visible or levels_overlay.visible or (bosses_overlay != null and bosses_overlay.visible) or in_room()
 	if arena_view != null and is_instance_valid(arena_view) and arena_view.visible == hide_world:
 		# The stadium is hidden, not the whole 3D of the window: switching the window's 3D
 		# off could take the hangar's own viewer with it on a phone.
@@ -2393,6 +2400,19 @@ func show_rank_change(change: Dictionary) -> void:
 		await get_tree().create_timer(2.4).timeout
 		if ranked_screen != null:
 			ranked_screen.celebrate(change)
+
+## The room of a Wi-Fi duel (duel_room.gd), built the first time it is needed.
+var duel_room: ColorRect = null
+
+func room() -> ColorRect:
+	if duel_room == null:
+		duel_room = preload("res://scripts/ui/duel_room.gd").new()
+		add_child(duel_room)
+		duel_room.setup(self)
+	return duel_room
+
+func in_room() -> bool:
+	return duel_room != null and duel_room.visible
 
 func open_pvp() -> void:
 	reset_touch()
@@ -4363,6 +4383,8 @@ func show_menu(message: String = "") -> void:
 	video_overlay.hide()
 	skins_overlay.hide()
 	pvp_overlay.hide()
+	if in_room():
+		duel_room.close()
 	replay.hide()
 	next_button.hide()
 	levels_button.hide()

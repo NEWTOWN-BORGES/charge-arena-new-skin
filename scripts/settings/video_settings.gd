@@ -21,7 +21,10 @@ const ArtStyle = preload("res://scripts/presentation/art_style.gd")
 ## Redmi 15C, por isso mais bonita e a 60 FPS (sem o perfil de telemóvel fraco, que o modelo "SM-A15…"
 ## e a GPU Mali-G57 lhe davam). `features` vazio: as marcas desta versão.
 static func is_a15_build(features: Array = []) -> bool:
-	return features.has("a15") if not features.is_empty() else OS.has_feature("a15")
+	return features.has("a15") if not features.is_empty() else (pretend_a15 or OS.has_feature("a15"))
+
+## Os testes ligam-na para verem a versão do A15 num computador.
+static var pretend_a15 := false
 
 ## O que a versão do A15 escolhe de início: 60 FPS, qualidade Equilibrado e sombras.
 static func a15_profile() -> Dictionary:
@@ -286,6 +289,7 @@ func configure(new_fps: int, new_quality: int, sync: bool, counter: bool, real_s
 
 func save_preferences(path: String = CONFIG_PATH) -> Error:
 	var config = ConfigFile.new()
+	config.load(path)
 	config.set_value("video", "fps", fps)
 	config.set_value("video", "quality", quality)
 	config.set_value("video", "vsync", vsync)
@@ -304,6 +308,18 @@ func save_preferences(path: String = CONFIG_PATH) -> Error:
 	if is_s23_build():
 		config.set_value("video", "s23_v1", 1)
 	return config.save(path)
+
+## The size of the arena's window on the Galaxy A15 (palco.gd), kept from one day to the next: the first match after opening the
+## game starts at the resolution the phone has already shown it can hold.
+static func stage_zoom(fallback: float, path: String = CONFIG_PATH) -> float:
+	var config = ConfigFile.new()
+	return float(config.get_value("video", "a15_zoom", fallback)) if config.load(path) == OK else fallback
+
+static func keep_stage_zoom(zoom: float, path: String = CONFIG_PATH) -> void:
+	var config = ConfigFile.new()
+	config.load(path)
+	config.set_value("video", "a15_zoom", zoom)
+	config.save(path)
 
 # The frame limit and picture actually used: the battery saver overrides the choices.
 func target_fps() -> int:

@@ -291,6 +291,22 @@ static func use_new(mark: String) -> bool:
 static func use_new_bit() -> bool:
 	return use_new("bit_novo")
 
+## As mesmas peças com menos triângulos (tools/a15/aligeirar.gd; só vão na versão do A15), para quando se veem de longe:
+## por peça, uma lista por malha de [aresta, índices], da mais fina para a mais grossa. O motor escolhe pelo tamanho no ecrã.
+const LIGHTER := "res://art/robots/leve/%s.res"
+const LIGHT_STEPS := [0.018, 0.045]
+static var _lighter: Dictionary = {}
+static var use_lighter: bool = OS.has_feature("a15")
+
+static func lighter(name: String) -> Array:
+	var kit: String = String(NEW_KITS.get(name.get_slice("_", 0), "")) if use_lighter else ""
+	if kit == "":
+		return []
+	if not _lighter.has(kit):
+		var path := LIGHTER % kit
+		_lighter[kit] = load(path).get_meta("pieces") if ResourceLoader.exists(path) else {}
+	return _lighter[kit].get(name, [])
+
 static func merged(key: String, placed: Array, paint: Dictionary, outline: bool = true) -> Dictionary:
 	# `placed`: [part name, Transform3D] pairs (identity, translation or uniform scale).
 	# Returns "paint": every painted part in one mesh, its colour and finish in the vertex
@@ -314,9 +330,14 @@ static func merged(key: String, placed: Array, paint: Dictionary, outline: bool 
 	var coats: Array = []      # [vértices, de que altura, até que altura, a cor] de cada material: as cores do estalo (robot_smear.gd)
 	var hull_verts = PackedVector3Array()
 	var hull_index = PackedInt32Array()
+	var steps: Array = [PackedInt32Array(), PackedInt32Array()]      # os índices de cada degrau mais leve
+	var stepped := false
 	for entry in placed:
 		var at: Transform3D = entry[1]
-		for item in part(entry[0]):
+		var pieces: Array = part(entry[0])
+		var light: Array = lighter(entry[0])
+		for slot in pieces.size():
+			var item: Array = pieces[slot]
 			var role: String = item[1]
 			if apart.has(role):
 				apart[role].append([item[0], at])
@@ -349,6 +370,18 @@ static func merged(key: String, placed: Array, paint: Dictionary, outline: bool 
 			index.append_array(faces)
 			for i in range(start, index.size()):
 				index[i] += base
+			if not light.is_empty():
+				stepped = true
+				for k in LIGHT_STEPS.size():
+					var fewer: PackedInt32Array = faces
+					if slot < light.size() and int(light[slot][0]) == points.size():
+						for option in light[slot][1]:
+							if float(option[0]) <= LIGHT_STEPS[k]:
+								fewer = option[1]
+					var from: int = steps[k].size()
+					steps[k].append_array(fewer)
+					for i in range(from, steps[k].size()):
+						steps[k][i] += base
 			if outline and not role in NO_INK:
 				var hull_base = hull_verts.size()
 				hull_verts.append_array(points)
@@ -366,7 +399,14 @@ static func merged(key: String, placed: Array, paint: Dictionary, outline: bool 
 	arrays[Mesh.ARRAY_INDEX] = index
 	if not verts.is_empty():      # (os raios do FAÍSCA novo são só luz)
 		var mesh = ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var lods: Dictionary = {}
+		if stepped:
+			var last: int = index.size()
+			for k in LIGHT_STEPS.size():
+				if steps[k].size() < last:      # (um degrau tem de ser mesmo mais leve do que o anterior)
+					last = steps[k].size()
+					lods[LIGHT_STEPS[k]] = steps[k]
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods)
 		mesh.set_meta("coats", coats)
 		out["paint"] = mesh
 	for role in apart:

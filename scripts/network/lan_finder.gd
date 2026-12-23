@@ -213,7 +213,7 @@ func hear(from: String, said: Dictionary) -> void:
 	if port < 1 or port > 65535 or id == "":
 		return
 	var card := {"ip": from.trim_prefix("::ffff:"), "port": port, "id": id, "skin": maxi(0, int(number(said.get("skin")))),
-		"arena": words(said.get("arena"), 24), "phone": words(said.get("phone"), 24), "seen": Time.get_ticks_msec()}
+		"arena": words(said.get("arena"), 24), "phone": words(said.get("phone"), 24), "room": int(number(said.get("room"))), "seen": Time.get_ticks_msec()}
 	for found in matches:
 		if found.id == id:
 			# A mesma partida, por outra porta da rede ou outra vez: fica o endereço por onde se ouviu primeiro.

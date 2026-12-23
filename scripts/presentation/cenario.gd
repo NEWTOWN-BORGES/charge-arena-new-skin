@@ -136,7 +136,7 @@ func setup(p_id: String, p_skin: int, grade: Environment) -> void:
 	var neon := Color(String(NEON.get(skin, "ffffff")))
 	tone = neon
 	mat = ShaderMaterial.new()
-	mat.shader = SHADER
+	mat.shader = SHADER if corrupted or not preload("res://scripts/presentation/arena_finish.gd").raw else preload("res://shaders/cenario_leve.gdshader")
 	mat.set_shader_parameter("luz", load(DIR + id + ".jpg"))
 	mat.set_shader_parameter("corrompido", 1.0 if corrupted else 0.0)
 	mat.set_shader_parameter("neon", Vector3(neon.r, neon.g, neon.b))

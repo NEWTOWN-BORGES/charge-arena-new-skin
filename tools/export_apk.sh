@@ -134,7 +134,18 @@ if [ "$novos" = 12 ] && [[ ",$features," != *",treino,"* ]]; then
 fi
 # The first import of a fresh copy now and then crashes on the way out; a second pass
 # picks up where it stopped.
+# A versão do Samsung A15: o campo de cada arena já pintado (tools/a15/cozer_campo.gd) e as peças dos robôs com menos triângulos,
+# para quando se veem de longe; estas fazem-se aqui, com as peças que vão mesmo no APK.
+if [[ ",$features," == *",a15,"* ]]; then
+	mkdir -p "$work/art/arenas/leve"
+	cp "$work"/tools/a15/campo/* "$work/art/arenas/leve/"
+fi
 (cd "$work" && godot --headless --editor --import) || (cd "$work" && godot --headless --editor --import)
+if [[ ",$features," == *",a15,"* ]]; then
+	(cd "$work" && godot --headless --path . -s tools/a15/aligeirar.gd)
+	[ -f "$work/art/robots/leve/bitnovo.res" ] || { echo "ERRO: faltam as peças leves dos robôs" >&2; exit 1; }
+	(cd "$work" && godot --headless --editor --import)
+fi
 (cd "$work" && GODOT_ANDROID_KEYSTORE_RELEASE_PATH="${STORE_KEYSTORE:-$keystore}" \
 	GODOT_ANDROID_KEYSTORE_RELEASE_USER="${STORE_ALIAS:-androiddebugkey}" \
 	GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="${STORE_PASS:-android}" \

@@ -15,6 +15,9 @@ static var studio_sky: Sky
 # A weak phone GPU (two-core Mali, old Adreno): the surfaces keep their texture but drop the
 # normal and roughness maps and the anisotropic filter, which were most of the fill cost.
 static var lean := false
+## The build for the Galaxy A15 grades its colours as it lays the 3D window on the screen (palco.gd), from a table: the engine's own
+## correction is a whole extra pass, and rules out the multisampling on a phone. Then every environment is left ungraded.
+static var raw := false
 
 # The Blender grade: the colours of the design renders (AgX with "Medium High Contrast"), no extra
 # saturation; a touch of contrast stands in for the "Medium High Contrast" look Godot's AgX lacks.
@@ -78,6 +81,11 @@ static func environment(env: Environment, quality: int) -> void:
 	env.adjustment_brightness = 1.0
 	env.adjustment_color_correction = null
 	ArtStyle.environment(env)
+	if raw:
+		env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+		env.tonemap_exposure = 1.0
+		env.adjustment_enabled = false
+		env.glow_enabled = false
 
 static func fog(env: Environment, spec: Dictionary) -> void:
 	# Distance haze in the world's own colour: the far terraces, the seabed and the street

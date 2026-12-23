@@ -6,6 +6,7 @@ const MapKey = preload("res://scripts/ui/map_key.gd")
 const UiMotion = preload("res://scripts/ui/ui_motion.gd")
 const Skins = preload("res://scripts/progression/skins.gd")
 const HIGH := 196.0
+const OPEN_DUEL := "res://art/ui/entrada/entrada_1.jpg"
 
 signal chosen(found: Dictionary)
 
@@ -61,7 +62,8 @@ func make_card(found: Dictionary) -> Button:
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.set_meta("found", found)
 	# A imagem fica guardada no cartão: carregada só enquanto se desenha, desaparecia antes de chegar ao ecrã.
-	var scene: String = hud.arena_scene(String(found.arena)) if String(found.arena) != "" else ""
+	# (Num duelo com sala ainda não há robô nem mapa escolhidos: vê-se a cidade e um ponto de interrogação.)
+	var scene: String = OPEN_DUEL if int(found.get("room", 0)) == 1 else hud.arena_scene(String(found.arena)) if String(found.arena) != "" else ""
 	card.set_meta("picture", load(scene) if scene != "" and ResourceLoader.exists(scene) else null)
 	for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		card.add_theme_stylebox_override(state, StyleBoxEmpty.new())
@@ -73,6 +75,7 @@ func make_card(found: Dictionary) -> Button:
 func draw_card(card: Button) -> void:
 	var found: Dictionary = card.get_meta("found")
 	var skin := clampi(int(found.skin), 0, Skins.in_game - 1)
+	var secret: bool = int(found.get("room", 0)) == 1
 	var face := Rect2(Vector2(3, 0), card.size - Vector2(6, 0)).grow(-3.0 if card.button_pressed else 0.0)
 	UiKit.slab(card, face, UiKit.CARD_HI, 22.0)
 	UiKit.cover_slab(card, card.get_meta("picture"), face, 22.0, 0.42, Color(0.66, 0.68, 0.74))
@@ -81,18 +84,23 @@ func draw_card(card: Button) -> void:
 	if art == null:
 		art = hud.robot_portrait(skin, false)
 	var x := face.position.x + 30.0
-	if art != null:
+	if secret:
+		var mark := UiKit.title_font()
+		card.draw_string_outline(mark, Vector2(x + 26.0, face.get_center().y + 56.0), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 156, 12, Color(UiKit.NIGHT, 0.75))
+		card.draw_string(mark, Vector2(x + 26.0, face.get_center().y + 56.0), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 156, UiKit.WHITE)
+		x += face.size.x * 0.40 - 32.0
+	elif art != null:
 		var wide := face.size.x * 0.40
 		var region := Rect2(0, 0, art.get_width(), minf(art.get_height(), art.get_width() * (face.size.y + 18.0) / wide))
 		card.draw_texture_rect_region(art, Rect2(face.position.x + 6.0, face.position.y - 18.0, wide, face.size.y + 18.0), region)
 		x += wide - 8.0
-	var hue := Color(String(UiKit.ROBOT_SUNS[skin % UiKit.ROBOT_SUNS.size()]))
+	var hue := Color(String(UiKit.ROBOT_SUNS[skin % UiKit.ROBOT_SUNS.size()])) if not secret else UiKit.SUN
 	var foot := Rect2(face.position.x, face.end.y - 6.0, face.size.x - 22.0, 6.0)
 	UiKit.fill(card, foot, hue)
 	var y := face.get_center().y
 	var room := face.end.x - x - 96.0
-	shaded(card, UiKit.key_font(), Vector2(x, y - 4.0), String(Skins.CATALOG[skin].name), room, 28, UiKit.WHITE)
-	var place := tr(String(hud.arena_title(String(found.arena))))
+	shaded(card, UiKit.key_font(), Vector2(x, y - 4.0), tr("DUELO ABERTO") if secret else String(Skins.CATALOG[skin].name), room, 28, UiKit.WHITE)
+	var place := tr("Robôs e mapa em segredo") if secret else tr(String(hud.arena_title(String(found.arena))))
 	shaded(card, UiKit.label_font(), Vector2(x, y + 24.0), place, room, 19, UiKit.WHITE)
 	if String(found.phone) != "":
 		shaded(card, UiKit.label_font(), Vector2(x, y + 48.0), String(found.phone), room, 16, Color(UiKit.WHITE, 0.72))

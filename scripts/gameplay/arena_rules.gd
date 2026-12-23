@@ -2956,15 +2956,20 @@ func target_bricks(owner: int) -> Dictionary:
 	var at = PackedVector2Array()
 	var turn = PackedFloat32Array()
 	var reach = PackedVector2Array()
+	# And the box they all stand in: a forecast spends most of its flight away from it.
+	var least := Vector2.INF
+	var most := -Vector2.INF
 	for i in range(bricks.size()):
 		var brick: Dictionary = bricks[i]
 		if not brick.alive or brick.team == owner:
 			continue
 		index.append(i)
 		at.append(brick.p)
+		least = least.min(brick.p)
+		most = most.max(brick.p)
 		turn.append(brick.rotation)
 		reach.append(brick_extent * brick_scale(brick.hp) + Vector2.ONE * BALL_RADIUS)
-	return {"index": index, "p": at, "rotation": turn, "extent": reach}
+	return {"index": index, "p": at, "rotation": turn, "extent": reach, "least": least, "most": most}
 
 func advance_ball(ball: Dictionary, dt: float, sweep_obstacles: bool = false, preview: bool = false, future_time: float = 0.0, _shooter_position: Vector2 = Vector2.ZERO, targets: Dictionary = {}) -> Dictionary:
 	# Prediction uses the same collisions, but only mutates its private projectile.
@@ -3013,6 +3018,8 @@ func advance_ball(ball: Dictionary, dt: float, sweep_obstacles: bool = false, pr
 								best = t
 								kind = "brick"
 								target = i
+		elif not targets.is_empty() and (bounds_max.x < targets.least.x or bounds_min.x > targets.most.x or bounds_max.y < targets.least.y or bounds_min.y > targets.most.y):
+			pass
 		elif not targets.is_empty():
 			var spots: PackedVector2Array = targets.p
 			var turns: PackedFloat32Array = targets.rotation
@@ -3081,7 +3088,10 @@ func advance_ball(ball: Dictionary, dt: float, sweep_obstacles: bool = false, pr
 				surface_velocity = movement / remaining if preview else (obstacle.v if sweep_obstacles else Vector2.ZERO)
 		# The goal shield becomes a scoring zone after BOTH enemy banks are cleared.
 		for team in range(2):
-			var t = segment_circle(start, travel, goal_center(team), GOAL_RADIUS + BALL_RADIUS)
+			var post: Vector2 = goal_center(team)
+			if post.y - GOAL_RADIUS - BALL_RADIUS > high.y or post.y + GOAL_RADIUS + BALL_RADIUS < low.y:
+				continue
+			var t = segment_circle(start, travel, post, GOAL_RADIUS + BALL_RADIUS)
 			if t >= 0 and t < best:
 				best = t
 				kind = "goal" if brick_count(team) == 0 else "wall"

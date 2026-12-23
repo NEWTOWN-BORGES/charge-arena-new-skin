@@ -17,3 +17,5 @@ art/worlds/src/
 *.key
 .pass
 art/robots/.fila
+art/robots/leve/
+art/arenas/leve/

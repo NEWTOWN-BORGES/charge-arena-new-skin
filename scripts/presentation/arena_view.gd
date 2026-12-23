@@ -68,6 +68,8 @@ var world_nodes: Array = []
 var drifters: Array = []
 var bake_export = false
 var court_material: ShaderMaterial
+## The field wears its picture (court_leve.gdshader), which no lamp lights: apply_mood tells it how bright the room is.
+var court_painted := false
 # The arena environment (colours of floor, sky, blocks and stadium); see arena_theme.gd.
 var theme: Dictionary = {}
 # GPU particle batches (sparks, glows, smoke, rings, debris); see fx.gd.
@@ -271,6 +273,13 @@ func triangle(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 func beveled_shape(dim: Vector3, bevel: float) -> ArrayMesh:
 	var key = str(dim) + str(bevel)
 	if shapes.has(key):
+		return shapes[key]
+	if bevel <= 0.0 and ArenaFinish.raw:
+		var plain := BoxMesh.new()
+		plain.size = dim
+		var tool := SurfaceTool.new()
+		tool.create_from(plain, 0)
+		shapes[key] = tool.commit()
 		return shapes[key]
 	var half = dim * 0.5
 	var b = minf(bevel, minf(half.x, minf(half.y, half.z)) * 0.8)
@@ -544,6 +553,33 @@ func platform(outline: Array, height: float, depth: float, color: Color) -> Mesh
 		triangle(st, a, b - Vector3.UP * depth, b)
 	return mesh(self, st.commit(), Vector3.ZERO, color)
 
+## The paint of the field: its plates, seams and marks, in the colours of its world.
+func court_paint(dressing: String) -> ShaderMaterial:
+	var court_mat = ShaderMaterial.new()
+	court_mat.shader = preload("res://shaders/court.gdshader")
+	if theme.get("glass_floor", false):
+		# Space: plates of glass, seams and paint solid, the stars showing through.
+		var glass = Shader.new()
+		# Only the faces towards the camera: seen through the top, the slab's own underside
+		# and inner sides made a pale band across the field.
+		glass.code = court_mat.shader.code.replace("	SPECULAR = 0.45;", "	SPECULAR = 0.45;\n	ALPHA = mix(0.82, 1.0, max(seam, paint));").replace("cull_disabled", "cull_back")
+		court_mat.shader = glass
+		# Glass is drawn with the other see-through things, sorted by distance: a shot, a beam
+		# or an ultimate over the field could fall behind it and vanish under the floor. The
+		# floor is always the first of them, so everything on it draws on top.
+		court_mat.render_priority = Material.RENDER_PRIORITY_MIN
+	court_mat.set_shader_parameter("surface_grain", ArenaFinish.SURFACES.graphite[0])
+	court_mat.set_shader_parameter("floor_color", theme.floor)
+	court_mat.set_shader_parameter("floor_alt", theme.floor_alt)
+	court_mat.set_shader_parameter("seam_color", theme.seam)
+	court_mat.set_shader_parameter("line_color", theme.line)
+	court_mat.set_shader_parameter("team_near", CYAN)
+	court_mat.set_shader_parameter("team_far", CORAL)
+	ArtStyle.court(court_mat)
+	if dressing == "cozida":
+		ArenaDiorama.court(court_mat, ArenaTheme.id_for(map), theme)
+	return court_mat
+
 func build(new_map: Dictionary = {}) -> void:
 	prepare_fx_pool()
 	map = new_map if not new_map.is_empty() else Rules.default_map()
@@ -622,31 +658,12 @@ func build(new_map: Dictionary = {}) -> void:
 		platform(under, -0.98, 0.22, theme.frame.lerp(theme.stand, 0.3))
 	# Floating plinth silhouette and a painted hexagon floor without coplanar seams.
 	var court = platform(walls, 0.0, 0.28, Color.WHITE)
-	var court_mat = ShaderMaterial.new()
-	court_mat.shader = preload("res://shaders/court.gdshader")
-	if theme.get("glass_floor", false):
-		# Space: plates of glass, seams and paint solid, the stars showing through.
-		var glass = Shader.new()
-		# Only the faces towards the camera: seen through the top, the slab's own underside
-		# and inner sides made a pale band across the field.
-		glass.code = court_mat.shader.code.replace("	SPECULAR = 0.45;", "	SPECULAR = 0.45;\n	ALPHA = mix(0.82, 1.0, max(seam, paint));").replace("cull_disabled", "cull_back")
-		court_mat.shader = glass
-		# Glass is drawn with the other see-through things, sorted by distance: a shot, a beam
-		# or an ultimate over the field could fall behind it and vanish under the floor. The
-		# floor is always the first of them, so everything on it draws on top.
-		court_mat.render_priority = Material.RENDER_PRIORITY_MIN
-	court_mat.set_shader_parameter("surface_grain", ArenaFinish.SURFACES.graphite[0])
-	court_material = court_mat
-	court_mat.set_shader_parameter("floor_color", theme.floor)
-	court_mat.set_shader_parameter("floor_alt", theme.floor_alt)
-	court_mat.set_shader_parameter("seam_color", theme.seam)
-	court_mat.set_shader_parameter("line_color", theme.line)
-	court_mat.set_shader_parameter("team_near", CYAN)
-	court_mat.set_shader_parameter("team_far", CORAL)
-	ArtStyle.court(court_mat)
-	if dressing == "cozida":
-		ArenaDiorama.court(court_mat, ArenaTheme.id_for(map), theme)
-	court.material_override = court_mat
+	# On the Galaxy A15 its paint comes ready in a picture (ArenaDiorama.field).
+	court_material = ArenaDiorama.field(ArenaTheme.id_for(map), String(map.get("corrupted", ""))) if dressing == "cozida" else null
+	court_painted = court_material != null
+	if not court_painted:
+		court_material = court_paint(dressing)
+	court.material_override = court_material
 	# A world whose light was baked in Blender for this map (tools/export_world.gd, then
 	# tools/blender/bake_scene.py) replaces the lit dressing; the pieces the dressing adds are
 	# kept in `world_nodes` so they can be exported to be baked.
@@ -1114,7 +1131,8 @@ func make_brick(parent: Node3D, data: Dictionary, skin: int, tint: bool = false,
 		# back, where they are always in sight.
 		for i in range(Rules.BRICK_LIVES):
 			for face in [-1, 1]:
-				var pip = box(brick, Vector3((i - (Rules.BRICK_LIVES - 1) * 0.5) * 0.066, 0.05, face * 0.151), Vector3(0.044, 0.035, 0.008), team_color.lightened(0.2), true, 0.004)
+				# (On the Galaxy A15 plain: six hundred lights a side, two pixels each, with rounded edges.)
+				var pip = box(brick, Vector3((i - (Rules.BRICK_LIVES - 1) * 0.5) * 0.066, 0.05, face * 0.151), Vector3(0.044, 0.035, 0.008), team_color.lightened(0.2), true, 0.0 if ArenaFinish.raw else 0.004)
 				pip.name = "HP" + str(i) + ("b" if face > 0 else "")
 	else:
 		for i in range(Rules.BRICK_LIVES):
@@ -2082,8 +2100,20 @@ func frame_rect(rect: Rect2, screen: Vector2, is_menu: bool = false) -> void:
 	camera.h_offset = center.x - (rect.get_center().x - screen.x * 0.5) * units_per_pixel
 	camera.v_offset = center.y + (rect.get_center().y - screen.y * 0.5) * units_per_pixel
 
+## On the Galaxy A15 the sky behind a baked arena is only painted when it can be seen: from the match seat its world fills the
+## screen, and the sky was a whole screen drawn to be covered.
+func rest_sky() -> void:
+	if not ArenaFinish.raw or backdrop_rect == null or String(theme.get("dressing", "")) != "cozida":
+		return
+	var seen: bool = lobby_view or not match_seat or chase or absf(view_yaw) > 0.01 or view_zoom < 0.99
+	if seen != backdrop_rect.visible:
+		backdrop_rect.visible = seen
+		presentation_environment.background_mode = Environment.BG_CANVAS if seen else Environment.BG_COLOR
+		presentation_environment.background_color = theme.get("sky_low", Color.BLACK)
+
 func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) -> void:
 	clock += dt
+	rest_sky()
 	# A rainbow shot colour turns through the hues as the match goes on.
 	for side in range(2):
 		if String(unit_shots[side]) == "rainbow" and not bool(unit_tints[side]):
@@ -2779,7 +2809,9 @@ func apply_mood(rules, dt: float) -> void:
 	presentation_environment.ambient_light_energy = mood_base.ambient * (1.0 - 0.3 * mood) + 0.3 * field_light + 0.35 * sun_glow
 	if is_instance_valid(secondary_light):
 		secondary_light.light_energy = mood_base.fill * (1.0 - 0.45 * mood)
-	if backdrop_mat != null:
+	if court_painted:
+		light_court()
+	if backdrop_mat != null and backdrop_rect.visible:
 		backdrop_mat.set_shader_parameter("lobby_mode", 1.0 if lobby_view else 0.0)
 		var names = ["sky_top", "sky_mid", "sky_low"]
 		var sky_dark = 1.0 - MOOD_SKY_DARK * mood
@@ -2789,6 +2821,35 @@ func apply_mood(rules, dt: float) -> void:
 				continue
 			var shade: Color = base.darkened(1.0 - sky_dark).lerp(Color("ffb467"), sun_glow * 0.12 * (1.0 if i > 0 else 0.4)).lerp(field_tint, tint_mix * 0.12)
 			backdrop_mat.set_shader_parameter(names[i], shade)
+
+## The painted field under the lights of this moment: how much brighter or darker than at rest, colour by colour, and the
+## lamps of the beams that cross it.
+func light_court() -> void:
+	var rest: Color = mood_base.key_color * (0.788 * mood_base.key)
+	var now: Color = key_light.light_color * (0.788 * key_light.light_energy)
+	var fill: float = 0.5 * float(mood_base.fill)
+	var still: Array = [0.76 * float(mood_base.ambient) + fill, 0.76 * presentation_environment.ambient_light_energy + fill * (secondary_light.light_energy / maxf(float(mood_base.fill), 0.001))]
+	court_material.set_shader_parameter("luz", Vector3(
+		pow((now.r + still[1]) / (rest.r + still[0]), 0.4545),
+		pow((now.g + still[1]) / (rest.g + still[0]), 0.4545),
+		pow((now.b + still[1]) / (rest.b + still[0]), 0.4545)))
+	var lit := 0
+	var where: Array = []
+	var hues: Array = []
+	for pair in beam_lamps:
+		for lamp in pair:
+			if lamp.light_energy > 0.01:
+				lit += 1
+				where.append(Vector4(lamp.position.x, lamp.position.y, lamp.position.z, lamp.omni_range))
+				hues.append(Vector3(lamp.light_color.r, lamp.light_color.g, lamp.light_color.b) * lamp.light_energy)
+	if lit > 0 or court_lamps > 0:
+		court_lamps = lit
+		where.resize(4)
+		hues.resize(4)
+		court_material.set_shader_parameter("lampadas", lit)
+		court_material.set_shader_parameter("onde", where.map(func(v): return v if v != null else Vector4(0, -50, 0, 0.1)))
+		court_material.set_shader_parameter("cores", hues.map(func(v): return v if v != null else Vector3.ZERO))
+var court_lamps := 0
 
 func schedule(seconds: float, call: Callable) -> void:
 	pending.append({"time": seconds, "call": call})
