@@ -80,6 +80,9 @@ func run() -> void:
 	edited.set_value("powers", "owned", ["blast", "air", "inventado"])
 	edited.set_value("powers", "kit", ["inventado", "laser"])
 	edited.set_value("powers", "bricks", -20)
+	# (Uma gravação antiga, sem assinatura; as assinadas e mexidas nem se leem: SecurityGuard.)
+	if edited.has_section("_security"):
+		edited.erase_section("_security")
 	edited.save(TMP)
 	restored.load_preferences()
 	check(restored.owned == ["blast", "air"] and restored.kit == Powers.STARTER_KIT and restored.bricks == 0, "An edited save falls back to what the pilot really owns")
