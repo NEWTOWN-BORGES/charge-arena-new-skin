@@ -243,11 +243,12 @@ func run() -> void:
 	# Tocar numa arena: o cartão dela. À noite, joga-se às escuras.
 	hud.show_bosses_tab(true)
 	map.open_spot(spot_for(map, "arena", "recife"), 0.0)
-	check(map.spot_title.text == tr("Recife dos Ganchos").to_upper() and map.spot_mode.text.ends_with("GANCHO") and map.spot_picture.visible, "O cartão do Recife diz de quem é a arena e mostra-a")
-	for i in 200:
+	check(map.spot_title.text == tr("Recife dos Ganchos").to_upper() and map.spot_mode.text.ends_with("GANCHO") and map.rival_stage.visible and not map.spot_picture.visible, "O cartão do Recife diz de quem é a arena e mostra-o")
+	for i in 240:
 		await process_frame
-		if map.scene_wanted == "": break
-	check(map.spot_picture.texture is AtlasTexture and map.spot_picture.texture.atlas.resource_path.ends_with("arena_s2_9.png"), "com a imagem da Temporada 2")
+		if map.rival_stage.fighter != null and map.rival_stage.scene != null: break
+	check(map.rival_stage.scene != null and map.rival_stage.scene.resource_path.ends_with("arena_s2_9.png") and map.rival_stage.fighter.resource_path.ends_with("cast_20.png"), "na Temporada 2, o GANCHO NEGRO à frente do recife às escuras")
+	check(map.rival_stage.place == tr("GANCHO NEGRO") and map.rival_stage.beaten.is_empty(), "com o nome dele, sem a linha das batalhas")
 	hud.play_place(spot_for(map, "arena", "recife"))
 	await process_frame
 	check(game.mode == "pve" and game.arena.map.id == "recife" and game.arena.theme.has("corrupted"), "Na Temporada 2 o recife joga-se às escuras, no néon dele")

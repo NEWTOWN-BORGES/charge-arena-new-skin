@@ -345,7 +345,9 @@ func charge_ultimates() -> void:
 		if cost > 0:
 			rules.powers[team].charge[2] = cost
 
-func start_pve(layout: Dictionary = {}) -> void:
+## `boss`: who waits there (an arena's owner, in a quick match), with the kit he brings to the story and, by night, as season
+## two left him; without one, the training BIT.
+func start_pve(layout: Dictionary = {}, boss: int = -1, night: bool = false) -> void:
 	close_menu_overlays()
 	# Quick play opens on the tall arena, which fills a phone held upright instead of
 	# sitting in a band across the middle of it. Campaign levels bring their own.
@@ -358,9 +360,16 @@ func start_pve(layout: Dictionary = {}) -> void:
 	arena.set_view_team(local_team)
 	network_status = ""
 	leave_campaign(layout)
-	use_loadouts(["blast", "rapid"], maxi(training_rival, 0))
+	var rival: int = story_rival(boss, night) if boss >= 0 else maxi(training_rival, 0)
+	if boss >= 0:
+		rules.ai_profile = quick_profile(boss)
+		arena.angry = [false, night and boss != StoryScript.BIT]
+	use_loadouts(Campaign.boss_kit(story_kit_level(boss)) if boss > StoryScript.BIT else ["blast", "rapid"], rival)
 	rules.reset_match()
 	dress_pilots(local_team)
+	if boss >= 0:
+		arena.set_skin(1, rival, false)
+		hud.team_hues = arena.unit_hues
 	# Compile what the match can draw during the countdown, not at its first shot.
 	arena.warm_shaders.call_deferred()
 	hud.show_game(mode, local_team)
@@ -372,12 +381,14 @@ func start_pve(layout: Dictionary = {}) -> void:
 		hud.start_tutorial.call_deferred("match")
 
 ## JOGO RÁPIDO: with no arena named, one of the twelve drawn at random (Campaign.next_arena); with one, that one. `night`:
-## season two's, dark and lit by its robot's neon.
+## season two's, dark and lit by its robot's neon. The rival is always the robot whose arena it is.
 func play_quick(place: String, night: bool = false) -> void:
 	var where: String = place if Campaign.ARENAS.has(place) else Campaign.next_arena()
-	var neon: String = neon_at(Campaign.owner_of(where)) if night else ""
+	var boss: int = Campaign.owner_of(where)
+	var neon: String = neon_at(boss) if night else ""
 	with_intro(func(): return quick_intro(where, night), func():
-		start_pve(Campaign.quick_map(where, neon))
+		start_pve(Campaign.quick_map(where, neon), boss, night)
+		quick_boss = boss
 		quick_place = "" if where != place else place
 		quick_night = night
 		quick_live = true)
@@ -386,6 +397,11 @@ func play_quick(place: String, night: bool = false) -> void:
 var quick_live := false
 var quick_place := ""
 var quick_night := false
+var quick_boss := 0
+
+## How strong an arena's owner is in a quick match: as in the story, shifted by the difficulty in the options.
+func quick_profile(boss: int) -> Dictionary:
+	return Campaign.ai_profile(story_ai_level(maxi(0, StoryScript.ORDER.find(boss))), game_settings.difficulty)
 
 func start_pvp_ai() -> void:
 	start_pve(Rules.pvp_map())
@@ -1863,6 +1879,8 @@ func change_difficulty(level: int) -> void:
 	rules.ai_level = game_settings.difficulty
 	if level_index >= 0 and story_run.is_empty():
 		rules.ai_profile = Campaign.ai_profile(level_index, game_settings.difficulty)
+	elif quick_live:
+		rules.ai_profile = quick_profile(quick_boss)
 	save_game_settings()
 
 func sync_assist() -> void:
@@ -2580,7 +2598,7 @@ func level_intro(index: int) -> Dictionary:
 	return info
 
 func quick_intro(place: String, night: bool = false) -> Dictionary:
-	return {"you": int(skins.selected), "rival": 0, "world": place, "night": night, "title": tr("JOGO RÁPIDO"), "line": tr(arena_name(place))}
+	return {"you": int(skins.selected), "rival": story_rival(Campaign.owner_of(place), night), "world": place, "night": night, "title": tr("JOGO RÁPIDO"), "line": tr(arena_name(place))}
 
 func duel_intro() -> Dictionary:
 	var place: String = ArenaTheme.id_for(Rules.pvp_map())

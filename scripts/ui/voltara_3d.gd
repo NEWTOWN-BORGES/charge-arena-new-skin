@@ -448,8 +448,8 @@ func glide(to: Vector2, to_zoom: float, seconds: float = 0.55) -> void:
 		zoom = clampf(lerpf(from_zoom, to_zoom, t) - lift * sin(PI * t), 0.0, 1.0)
 		sync(), 0.0, 1.0, seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
-## O cartão do sítio: o nome, o modo, a frase e a imagem do modo, e JOGAR. Numa arena, a arena e de quem é; nas batalhas da
-## História, o rival, e no LAB também SALTAR BATALHA.
+## O cartão do sítio: o nome, o modo, a frase e a imagem do modo, e JOGAR. Numa arena, o dono dela, que é quem lá espera; nas
+## batalhas da História, o rival, e no LAB também SALTAR BATALHA.
 func open_spot(spot: Dictionary, seconds: float = 0.55) -> void:
 	if spot_card == null:
 		build_spot_card()
@@ -471,12 +471,14 @@ func open_spot(spot: Dictionary, seconds: float = 0.55) -> void:
 	if hud != null and hud.lobby != null:
 		hud.lobby.load_mode_pictures()
 	spot_picture.texture = textures.get("bosses" if story_step else String(spot.modo))
-	scene_wanted = ""
 	rival_wanted = ["", ""]
 	if arena != "":
+		var boss: int = Campaign.owner_of(arena)
+		var wear: int = arena_rival(boss)
 		spot_mode.text = owner_line(arena)
 		spot_about.text = tr(String(Campaign.arena_level(arena).challenge))
-		show_scene(hud.arena_scene(arena, hard) if hud != null and hud.has_method("arena_scene") else "")
+		rival_stage.show_rival(wear, {"tag": tr("ARENA"), "title": spot_title.text, "place": tr(String(Skins.CATALOG[wear].name)), "note": spot_about.text})
+		show_rival_pictures(hud.arena_scene(arena, hard), wear)
 	if story_step:
 		var step := int(spot.step)
 		var e: Dictionary = entries[step]
@@ -485,18 +487,20 @@ func open_spot(spot: Dictionary, seconds: float = 0.55) -> void:
 		spot_mode.text = (tr("BATALHA %d/%d") % [step + 1, ROAD.size()] if main else tr("MISSÃO")) + (" · ✓" if e.beaten else "")
 		if retry:
 			spot_go.text = "TENTAR DE NOVO"
-		rival_stage.show_rival(int(e.skin), {"number": step + 1, "beaten": entries.slice(0, ROAD.size()).map(func(one): return bool(one.beaten)), "retry": retry,
+		rival_stage.show_rival(int(e.skin), {"tag": tr("BATALHA %d/%d") % [step + 1, ROAD.size()] if main else tr("MISSÃO"), "number": step + 1, "beaten": entries.slice(0, ROAD.size()).map(func(one): return bool(one.beaten)), "retry": retry,
 			"title": spot_title.text, "place": tr(String(e.get("arena", ""))).to_upper(),
 			"note": tr("Foi por pouco. Tenta outra vez!") if retry else "" if e.beaten else tr("Lê a BD, joga a batalha e vê como acaba.")})
-		show_rival_pictures(step, int(e.skin))
-	spot_picture.custom_minimum_size.y = 330 if arena != "" else 250
-	# Numa batalha da História manda a imagem do rival, com o nome por cima dela; nos sítios de jogo, a do sítio.
-	rival_stage.visible = story_step
+		var foe: int = int((Story.ORDER_HARD if hard else Story.ORDER)[step]) if main else int(e.skin)
+		show_rival_pictures(RivalStage.SCENE % ("arena_%s%d" % ["s2_" if hard else "", foe]), int(e.skin))
+	spot_picture.custom_minimum_size.y = 250
+	# Onde há um rival manda a imagem dele, com as palavras por cima; nos outros sítios, a do modo.
+	var faced: bool = story_step or arena != ""
+	rival_stage.visible = faced
 	for words in spot_words:
-		words.visible = not story_step
+		words.visible = not faced
 	spot_skip.visible = story_step and hud != null and hud.story_can_skip
-	spot_gap.visible = not story_step
-	spot_picture.visible = not story_step and (spot_picture.texture != null or scene_wanted != "")
+	spot_gap.visible = not faced
+	spot_picture.visible = not faced and spot_picture.texture != null
 	spot_card.show()
 	arrange_spot_card()
 	# A câmara aproxima-se do sítio (que fica por cima do cartão).
@@ -506,58 +510,39 @@ func open_spot(spot: Dictionary, seconds: float = 0.55) -> void:
 func owner_line(arena: String) -> String:
 	return tr("ARENA") + " · " + String(Skins.CATALOG[Campaign.owner_of(arena)].name)
 
-## A imagem grande de uma arena (o marco dela por cima do campo): vem do disco noutra thread, para o mapa não parar a meio do
-## caminho, e entra no cartão quando chega.
-var scene_wanted := ""
-var scenes_coming: Array[String] = []
-# O mesmo para um rival: a arena dele e ele.
+## Quem espera numa arena: o dono dela e, na Temporada 2, como ela o deixou.
+func arena_rival(boss: int) -> int:
+	if not hard or boss == Story.MAGNUS:
+		return boss
+	return maxi(boss, Skins.hard_of_boss(boss))
+
+## As imagens de um rival (a arena e ele) vêm do disco noutra thread, para o mapa não parar a meio do caminho, e entram no
+## cartão quando chegam.
 var rival_wanted := ["", ""]
+var pictures_coming: Array[String] = []
 
-func show_scene(path: String) -> void:
-	if path == "" or not ResourceLoader.exists(path):
-		return
-	scene_wanted = path
-	if not scenes_coming.has(path):
-		ResourceLoader.load_threaded_request(path)
-		scenes_coming.append(path)
-
-func show_rival_pictures(step: int, skin: int) -> void:
-	var boss: int = int((Story.ORDER_HARD if hard else Story.ORDER)[step]) if step < ROAD.size() else skin
-	rival_wanted = [RivalStage.SCENE % ("arena_%s%d" % ["s2_" if hard else "", boss]), RivalStage.ART % skin]
+func show_rival_pictures(scene: String, skin: int) -> void:
+	rival_wanted = [scene, RivalStage.ART % skin]
 	for path in rival_wanted:
-		if ResourceLoader.exists(path) and not scenes_coming.has(path):
+		if ResourceLoader.exists(path) and not pictures_coming.has(path):
 			ResourceLoader.load_threaded_request(path)
-			scenes_coming.append(path)
+			pictures_coming.append(path)
 	if not ResourceLoader.exists(rival_wanted[1]) and hud != null:
 		rival_stage.fighter_ready(hud.robot_art.get(skin))
 
-func receive_scenes() -> void:
-	for path in scenes_coming.duplicate():
+func receive_pictures() -> void:
+	for path in pictures_coming.duplicate():
 		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			continue
-		scenes_coming.erase(path)
+		pictures_coming.erase(path)
 		var picture: Texture2D = ResourceLoader.load_threaded_get(path)          # (a que já não se quer larga-se aqui)
-		if path == scene_wanted:
-			scene_ready(picture)
 		if path == rival_wanted[0]:
 			rival_stage.scene_ready(picture)
 		elif path == rival_wanted[1]:
 			rival_stage.fighter_ready(picture)
 
-func scene_ready(picture: Texture2D) -> void:
-	scene_wanted = ""
-	if picture == null:
-		return
-	var crop := AtlasTexture.new()
-	crop.atlas = picture
-	crop.region = Rect2(0, picture.get_height() * 0.13, picture.get_width(), picture.get_height() * 0.42)
-	spot_picture.texture = crop
-	spot_picture.modulate.a = 0.0
-	spot_picture.create_tween().tween_property(spot_picture, "modulate:a", 1.0, 0.18)
-
 func close_spot() -> void:
 	spot_open = {}
-	scene_wanted = ""
 	rival_wanted = ["", ""]
 	if spot_card != null:
 		spot_card.hide()
@@ -1203,8 +1188,8 @@ func focus_step(step: int) -> void:
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
-	if not scenes_coming.is_empty():
-		receive_scenes()
+	if not pictures_coming.is_empty():
+		receive_pictures()
 	for group in drifting:
 		var mm: MultiMesh = group[0]
 		var items: Array = group[1]
