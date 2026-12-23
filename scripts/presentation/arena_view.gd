@@ -1625,7 +1625,24 @@ func set_view_team(team: int) -> void:
 	# Force every framing to take its seat again from the new side.
 	camera_home = Vector3.ZERO
 	view_bounds = Rect2()
+	turn_world()
 	orient_labels()
+
+## The world round the ring turns with whoever is looking: the guest of a duel sees the same lighthouse at the far end as the
+## host, and not its back over the keys. Both halves of a ring are alike, so only the team lights on its border have to
+## change colour (cenario.gdshader).
+func turn_world() -> void:
+	var baked: Node3D = get_node_or_null("BakedWorld")
+	if baked == null or String(theme.get("dressing", "")) != "cozida":
+		return
+	var turned: bool = view_team == 1
+	baked.rotation.y = PI if turned else 0.0
+	for piece in baked.find_children("*", "MeshInstance3D", true, false):
+		if piece.material_override is ShaderMaterial:
+			piece.material_override.set_shader_parameter("vira", 1.0 if turned else 0.0)
+	# And the light painted on its floor.
+	var box: Vector4 = ArenaDiorama.COURT_BOX
+	court_material.set_shader_parameter("shade_box", Vector4(-box.x, -box.y, -box.z, -box.w) if turned else box)
 
 func orient_labels() -> void:
 	# The words painted on the floor turn to face whoever is looking.

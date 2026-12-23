@@ -26,7 +26,7 @@ func run() -> void:
 	game.skins.unlock_all = true
 	game.skins.selected = 3
 	if role == "host":
-		game.host_game()
+		game.host_game("colosseum")
 	else:
 		game.join_game("127.0.0.1")
 	while ticks < 900:

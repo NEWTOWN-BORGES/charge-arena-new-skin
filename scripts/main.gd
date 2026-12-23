@@ -16,6 +16,7 @@ const GameSettings = preload("res://scripts/settings/game_settings.gd")
 const Campaign = preload("res://scripts/progression/campaign.gd")
 const GameFeel = preload("res://scripts/settings/game_feel.gd")
 const Online = preload("res://scripts/network/online.gd")
+const LanFinder = preload("res://scripts/network/lan_finder.gd")
 const Marathon = preload("res://scripts/progression/marathon.gd")
 const Ranked = preload("res://scripts/progression/ranked.gd")
 const Cosmetics = preload("res://scripts/progression/cosmetics.gd")
@@ -23,7 +24,7 @@ const Analytics = preload("res://systems/analytics/AnalyticsManager.gd")
 const Localization = preload("res://systems/localization/Localization.gd")
 const EventSchema = preload("res://systems/analytics/EventSchema.gd")
 var skin_music_return = ""
-const PORT = 27940
+const PORT = Online.LAN_PORT
 var rules = Rules.new()
 var arena
 var hud
@@ -44,6 +45,9 @@ var queued_until: Array = [0, 0]
 var pending_clicks = 0
 var pending_events: Array = []
 const MAX_PENDING_EVENTS = 80
+# How many pictures of the match a guest gets per second: from the phone next to it, and from the server.
+const LAN_SNAPSHOTS = 30.0
+const ONLINE_SNAPSHOTS = 20.0
 var remote_power_until = 0
 var remote_age = 0.0
 var network_tick = 0.0
@@ -173,6 +177,7 @@ func _ready() -> void:
 	hud.map_chosen.connect(play_quick)
 	hud.host_requested.connect(host_game)
 	hud.join_requested.connect(join_game)
+	hud.lan_search.connect(look_for_matches)
 	hud.pvp_ai_requested.connect(func(): with_intro(duel_intro, start_pvp_ai))
 	hud.menu_requested.connect(request_menu)
 	hud.resume_requested.connect(resume_pve)
@@ -1328,9 +1333,14 @@ func close_network() -> void:
 	client_blast_spots.clear()
 	online_state = ""
 	online_wait = 0.0
+	duel_mounting = false
+	duel_open = false
+	if lan != null:
+		lan.stop()
 	if is_instance_valid(hud):
 		hud.online = false
 		hud.offer_ai = false
+		hud.duel_address = ""
 
 func return_to_menu(message: String = "") -> void:
 	hud.hide_ultimates()
@@ -1420,43 +1430,79 @@ func _notification(what: int) -> void:
 			return
 		request_menu()
 
-func host_game() -> void:
+## Who announces this match on the Wi-Fi, or looks for the others' (lan_finder.gd).
+var lan: LanFinder
+# A duel over Wi-Fi: the arena drawn for it, and whether both sides are still building it behind the VS card.
+var duel_arena := ""
+var duel_mounting := false
+var duel_open := false                               # the host has already named the arena to the guest
+var duel_ready := [false, false]                     # this phone, the other one
+const WAITING_FOR_RIVAL = "À espera do rival…"
+# The other phone never says it is ready (it is very slow, or its message was lost): the match starts anyway.
+const DUEL_PATIENCE = 12.0
+var duel_patience := 0.0
+
+func lan_finder() -> LanFinder:
+	if lan == null:
+		lan = LanFinder.new()
+		lan.name = "ProcuraWiFi"
+		add_child(lan)
+		lan.changed.connect(func(): hud.show_lan_matches(lan.matches))
+	return lan
+
+## The PvP page is open on its Wi-Fi card: keep a list of the matches on this network. Closed: stop asking.
+func look_for_matches(on: bool) -> void:
+	if on and mode == "menu":
+		if not lan_finder().seeking:
+			lan.seek(Online.PROTOCOL)
+		hud.show_lan_matches(lan.matches)
+	elif lan != null and lan.seeking:
+		lan.stop()
+
+## The arenas of a duel are the quick match's, the same for both sides; the old colosseum when it is asked for.
+func duel_map(place: String) -> Dictionary:
+	return Campaign.quick_map(place) if Campaign.ARENAS.has(place) else Rules.pvp_map()
+
+func host_game(place: String = "") -> void:
 	close_menu_overlays()
 	close_network()
 	mode = "host"
 	local_team = 0
 	arena.set_view_team(local_team)
-	leave_campaign(Rules.pvp_map())
+	duel_arena = place if place != "" else Campaign.next_arena()
+	leave_campaign(duel_map(duel_arena))
 	use_loadouts(PowerShop.STARTER_KIT.duplicate())
 	rules.reset_match()
 	dress_pilots(local_team)
+	# The port may still be held by a game that has just closed: the next ones do as well, the list says which.
+	var port: int = PORT
 	var peer = ENetMultiplayerPeer.new()
-	var error = peer.create_server(PORT, 1)
+	var error = peer.create_server(port, 1)
+	while error != OK and port < PORT + 4:
+		port += 1
+		peer = ENetMultiplayerPeer.new()
+		error = peer.create_server(port, 1)
 	if error != OK:
 		hud.show_menu("Não foi possível criar a sala. A porta pode estar ocupada.")
 		return
 	multiplayer.multiplayer_peer = peer
-	network_status = "À espera do rival…"
+	network_status = WAITING_FOR_RIVAL
 	hud.show_game(mode, local_team)
 	music.play_skin(skins.selected)
-	var addresses: PackedStringArray = []
-	for address in IP.get_local_addresses():
-		if ":" not in address and not address.begins_with("127.") and not address.begins_with("169.254."):
-			addresses.append(address)
-	hud.menu_status.text = tr("IP desta sala: ") + ", ".join(addresses)
-	# Host address stays visible while waiting, in the status panel.
-	if addresses.size() > 0:
-		network_status = tr("IP: ") + addresses[0]
-	print("HOST_READY port=", PORT)
+	# From here on whoever looks for a match on this Wi-Fi sees this one; its address shows small, for typing it in.
+	var home: PackedStringArray = LanFinder.home_addresses()
+	hud.duel_address = home[0] if not home.is_empty() else ""
+	lan_finder().announce({"port": port, "skin": skins.selected, "arena": duel_arena, "phone": OS.get_model_name()}, Online.PROTOCOL)
+	print("HOST_READY port=", port)
 
-func join_game(address: String) -> void:
+func join_game(address: String, port: int = PORT, place: String = "") -> void:
 	close_menu_overlays()
 	if address.is_empty():
 		hud.show_menu("Escreve o IP do telemóvel ou PC que criou a partida.")
 		return
 	close_network()
 	var peer = ENetMultiplayerPeer.new()
-	var error = peer.create_client(address, PORT)
+	var error = peer.create_client(address, port)
 	if error != OK:
 		hud.show_menu("Não foi possível iniciar a ligação a esse IP.")
 		return
@@ -1466,7 +1512,9 @@ func join_game(address: String) -> void:
 	arena.set_view_team(local_team)
 	connection_timer = 10.0
 	network_status = "A ligar ao rival…"
-	leave_campaign(Rules.pvp_map())
+	# From the list the arena is known already; typed in by its address, the host says which one it is.
+	duel_arena = place
+	leave_campaign(duel_map(duel_arena))
 	use_loadouts(PowerShop.STARTER_KIT.duplicate())
 	rules.reset_match()
 	dress_pilots(local_team)
@@ -1554,13 +1602,15 @@ func peer_connected(id: int) -> void:
 		remote_id = id
 		connected = true
 		network_status = ""
-		rules.reset_match()
-		if PowerShop.START_WITH_ULTIMATE_FOR_TESTS:
-			# The match restarts when the guest arrives, and that wipes the charge the
-			# testing build hands out: without this, PvP begins with dead ultimate keys.
-			charge_ultimates()
+		# Two is all a duel takes: this match leaves the others' list.
+		lan_finder().stop()
 		share_skin.rpc_id(id, skins.selected)
 		share_kit.rpc_id(id, String(power_shop.kit[0]), String(power_shop.kit[1]))
+		# Nothing moves until both have said who they are and have the arena standing (open_duel).
+		duel_mounting = true
+		duel_open = false
+		duel_ready = [false, false]
+		duel_patience = DUEL_PATIENCE
 		print("HOST_PEER_CONNECTED ", id)
 
 func joined_server() -> void:
@@ -1614,6 +1664,12 @@ func replay() -> void:
 	if mode == "pve" and quick_live and quick_place == "":
 		# The draw goes on: another match, another arena.
 		play_quick("", quick_night)
+		return
+	if mode == "host" and connected:
+		rematch()
+		return
+	if mode == "client" and online_state == "" and connected:
+		ask_rematch.rpc_id(1)
 		return
 	if mode == "pve" or mode == "host":
 		rules.reset_match()
@@ -1784,6 +1840,90 @@ func share_kit(first: String, second: String) -> void:
 		if PowerShop.index_of(id) < 0:
 			return
 	rules.loadouts[1 - local_team] = kit + [rules.power_id(1 - local_team, 2)]
+	if mode == "host" and duel_mounting and not duel_open:
+		# The guest has said who it is (its robot came just before): the duel can be set up.
+		open_duel()
+
+# --- DUELO POR WI-FI ---------------------------------------------------------------------------
+# The host names the arena, both phones build it behind the VS card, the guest says it is standing and only then the host
+# starts the countdown: a slow phone does not walk into a match that began without it.
+
+func open_duel() -> void:
+	duel_open = true
+	mount_duel.rpc_id(remote_id, duel_arena)
+	build_duel()
+
+@rpc("authority", "call_remote", "reliable")
+func mount_duel(place: String) -> void:
+	if mode != "client" or online_state != "" or not connected:
+		return
+	duel_arena = place if Campaign.ARENAS.has(place) else ""
+	build_duel()
+
+func lan_intro() -> Dictionary:
+	var place: String = duel_arena if Campaign.ARENAS.has(duel_arena) else ArenaTheme.id_for(Rules.pvp_map())
+	return {"you": int(skins.selected), "rival": int(arena.unit_skins[1 - local_team]), "world": place, "title": tr("DUELO WI-FI"), "line": tr(arena_name(place))}
+
+func build_duel() -> void:
+	duel_mounting = true
+	clear_session_input()
+	with_intro(lan_intro, func():
+		# The other one may have left while the card was up.
+		if not duel_mounting or not connected or (mode != "host" and mode != "client"):
+			return
+		var rival: int = arena.unit_skins[1 - local_team]
+		var kits: Array = rules.loadouts.duplicate(true)
+		use_map(duel_map(duel_arena))
+		dress_pilots(local_team)
+		arena.set_skin(1 - local_team, rival)
+		rules.loadouts = kits
+		rules.reset_match()
+		credited_bricks = 0
+		last_phase = ""
+		if mode == "host":
+			duel_stands(0)
+		else:
+			duel_mounting = false
+			duel_standing.rpc_id(1))
+
+@rpc("any_peer", "call_remote", "reliable")
+func duel_standing() -> void:
+	if mode == "host" and connected and duel_mounting and multiplayer.get_remote_sender_id() == remote_id:
+		duel_stands(1)
+
+func duel_stands(who: int) -> void:
+	duel_ready[who] = true
+	duel_patience = DUEL_PATIENCE
+	if duel_ready[0] and duel_ready[1]:
+		begin_duel()
+
+func begin_duel() -> void:
+	duel_mounting = false
+	duel_open = false
+	network_status = ""
+	rules.reset_match()
+	last_phase = ""
+	clear_session_input()
+	if PowerShop.START_WITH_ULTIMATE_FOR_TESTS:
+		# The match restarts here, and that wipes the charge the testing build hands out: without this, PvP begins
+		# with dead ultimate keys.
+		charge_ultimates()
+
+## Another duel: either side may ask for it once a match is over, and it is drawn another arena.
+func rematch() -> void:
+	if duel_mounting or not connected:
+		return
+	if Campaign.ARENAS.has(duel_arena):
+		duel_arena = Campaign.next_arena()
+	duel_mounting = true
+	duel_ready = [false, false]
+	duel_patience = DUEL_PATIENCE
+	open_duel()
+
+@rpc("any_peer", "call_remote", "reliable")
+func ask_rematch() -> void:
+	if mode == "host" and connected and multiplayer.get_remote_sender_id() == remote_id and rules.phase == "finished":
+		rematch()
 
 func fit_content_scale() -> void:
 	# Keep 720 HUD units on the short side, whichever way the screen is held.
@@ -2441,9 +2581,20 @@ func _physics_process(dt: float) -> void:
 	if mode == "client" and not connected:
 		connection_timer -= dt
 		if connection_timer <= 0:
-			return_to_menu("A ligação demorou demasiado. Confirma o IP e a rede Wi-Fi.")
+			return_to_menu("A ligação demorou demasiado. Vê se os dois telemóveis estão no mesmo Wi-Fi.")
 		return
 	if mode == "host" and not connected:
+		return
+	if mode == "host" and duel_mounting:
+		duel_patience -= dt
+		if duel_ready[0] and duel_patience < DUEL_PATIENCE - 0.8:
+			network_status = "O outro telemóvel está a preparar a arena…"
+		if duel_patience <= 0.0:
+			if duel_open:
+				begin_duel()
+			else:
+				# It came in and never said who it is: a game of another version, which cannot follow this one.
+				return_to_menu("O outro telemóvel tem outra versão do jogo.")
 		return
 	var command = local_command()
 	if mode == "client":
@@ -2504,13 +2655,15 @@ func _physics_process(dt: float) -> void:
 		# next one goes out. Capped, because a meteor shower must not inflate a packet.
 		queue_network_events(rules.events)
 		network_tick += dt
-		if network_tick >= 1.0 / 20:
+		if network_tick >= 1.0 / LAN_SNAPSHOTS:
 			network_tick = 0
-			# Already-packed numeric arrays avoid a synchronous DEFLATE spike every 50 ms.
-			var packet: Dictionary = rules.network_snapshot()
-			packet["e"] = pending_events
-			pending_events = []
-			receive_state.rpc_id(remote_id, packet)
+			# Already-packed numeric arrays avoid a synchronous DEFLATE spike at every one.
+			receive_state.rpc_id(remote_id, rules.network_snapshot())
+			if not pending_events.is_empty():
+				# A lost picture of the match is made good by the next one; a shot, a break or an ultimate is said once, so it
+				# goes by the way where nothing is lost. (Together they were also too big for one Wi-Fi packet.)
+				receive_events.rpc_id(remote_id, pending_events)
+				pending_events = []
 
 func queue_network_events(events: Array) -> void:
 	# A single large ultimate can exceed the budget before the next packet is sent.
@@ -2550,16 +2703,26 @@ func receive_state(data: Dictionary) -> void:
 	arena.capture_motion(rules)
 	if not rules.apply_network_snapshot(data):
 		return
-	# The client does not simulate, so without these it never sees a shot, a power or an
-	# ultimate happen: no flash, no sound, nothing.
-	var carried = data.get("e", [])
-	# Left in place until the next packet overwrites them: they are what the arena and the
-	# HUD read to know what just happened.
-	rules.events = carried if typeof(carried) == TYPE_ARRAY else []
-	rules.catch_up(rules.events)
-	play_events()
+	# Online they come with the snapshot; over Wi-Fi on their own (receive_events).
+	var carried = data.get("e")
+	if typeof(carried) == TYPE_ARRAY:
+		hear_events(carried)
+	# The guest's broken bricks are worth as much as the host's.
+	bank_bricks()
 	visual_packet_age = 0.0
 	packets_received += 1
+
+@rpc("authority", "call_remote", "reliable", 3)
+func receive_events(happened: Array) -> void:
+	if mode == "client" and online_state == "" and not backgrounded and not remote_backgrounded:
+		hear_events(happened)
+
+func hear_events(happened: Array) -> void:
+	# The client does not simulate, so without these it never sees a shot, a power or an
+	# ultimate happen: no flash, no sound, nothing.
+	rules.events = happened.filter(func(event): return typeof(event) == TYPE_DICTIONARY and event.has("kind"))
+	rules.catch_up(rules.events)
+	play_events()
 
 const IDLE_FPS = 30
 # Nobody has touched the screen for this long on a resting screen: paint it at a crawl.
@@ -2595,9 +2758,11 @@ func idle_frame_rate() -> void:
 		wanted = maxi(mini(video.target_fps(), 60), IDLE_FPS)
 	if Engine.max_fps != wanted:
 		Engine.max_fps = wanted
-	if screen_kept_on == resting:
-		screen_kept_on = not resting
-		DisplayServer.screen_set_keep_on(screen_kept_on)
+	# A match open on the Wi-Fi keeps the screen on too: asleep, the phone would drop out of the other one's list.
+	var awake: bool = not resting or (mode == "host" and not connected)
+	if screen_kept_on != awake:
+		screen_kept_on = awake
+		DisplayServer.screen_set_keep_on(awake)
 
 # Automated runs without a screen (the tests) never see a tutorial; a test can force it.
 var force_tutorials = false
@@ -2792,7 +2957,7 @@ func _process(dt: float) -> void:
 	if mode == "pve" and (pve_paused or hud.video_overlay.visible):
 		return
 	visual_packet_age += dt
-	var alpha = clampf(visual_packet_age * 20.0, 0, 1) if mode == "client" else Engine.get_physics_interpolation_fraction()
+	var alpha = clampf(visual_packet_age * (LAN_SNAPSHOTS if online_state == "" else ONLINE_SNAPSHOTS), 0, 1) if mode == "client" else Engine.get_physics_interpolation_fraction()
 	if mode == "menu" or (mode == "pve" and hud.video_overlay.visible):
 		alpha = 1.0
 	steer_camera(dt)

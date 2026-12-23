@@ -329,6 +329,24 @@ func share_skin(_skin: int) -> void:
 func share_kit(_first: String, _second: String) -> void:
 	pass
 
+# The next four belong to a duel over Wi-Fi (main.gd). They are here because both ends of a connection must declare the
+# same calls, or Godot refuses them all.
+@rpc("authority", "call_remote", "reliable")
+func mount_duel(_place: String) -> void:
+	pass
+
+@rpc("any_peer", "call_remote", "reliable")
+func duel_standing() -> void:
+	pass
+
+@rpc("any_peer", "call_remote", "reliable")
+func ask_rematch() -> void:
+	pass
+
+@rpc("authority", "call_remote", "reliable", 3)
+func receive_events(_happened: Array) -> void:
+	pass
+
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
 func submit_input(move: Vector2, firing: bool) -> void:
 	var seat = sender_match()

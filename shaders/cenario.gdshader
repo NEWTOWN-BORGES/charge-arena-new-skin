@@ -10,6 +10,9 @@ uniform float corrompido = 0.0;
 uniform vec3 neon = vec3(0.2, 1.0, 0.8);
 uniform vec2 centro = vec2(0.0);
 uniform float proprio = 1.0;      // quanto brilha, nos corrompidos, o que tem luz própria (os vidros da estufa, pouco)
+// O convidado de um duelo joga do outro lado: a arena dá meia volta com ele, para ver o mesmo cenário ao fundo, e as luzes das
+// equipas na borda do campo trocam de cor, porque o ciano continua a ser o lado de quem criou a partida.
+uniform float vira = 0.0;
 // O pulsar das luzes e o vento.
 uniform float pulso = 1.0;
 uniform float vento = 1.0;
@@ -29,6 +32,14 @@ void vertex() {
 void fragment() {
 	vec3 light = decode(texture(luz, UV).rgb) * RANGE * ganho;
 	float own = COLOR.r;
+	if (vira > 0.5 && own > 0.5 && abs(at.x) < 8.0 && abs(at.z) < 12.0) {
+		float forca = max(light.r, max(light.g, light.b));
+		if (light.b > light.r * 2.4 && light.g > light.r * 1.8) {
+			light = vec3(1.0, 0.075, 0.05) * forca;
+		} else if (light.r > light.g * 3.5 && light.r > light.b * 3.5) {
+			light = vec3(0.05, 0.58, 1.0) * forca;
+		}
+	}
 	if (corrompido > 0.0) {
 		float grey = dot(light, vec3(0.2126, 0.7152, 0.0722));
 		vec3 face = normalize(cross(dFdx(at), dFdy(at)));

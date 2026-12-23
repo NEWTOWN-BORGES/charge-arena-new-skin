@@ -17,7 +17,7 @@ func run() -> void:
 	root.add_child(game)
 	game.game_settings.auto_fire = false
 	game.hud.sync_game(game.game_settings)
-	if host: game.host_game()
+	if host: game.host_game("colosseum")
 	else: game.join_game("127.0.0.1")
 	var own_paused = false
 	var own_resumed = false

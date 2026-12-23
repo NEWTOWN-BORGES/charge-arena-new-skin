@@ -18,7 +18,7 @@ func run() -> void:
 	game.hud.auto_fire = true
 	role = "host" if OS.get_cmdline_user_args().has("--host") else "client"
 	if role == "host":
-		game.host_game()
+		game.host_game("colosseum")
 	else:
 		game.join_game("127.0.0.1")
 	while ticks < 600:
@@ -26,11 +26,7 @@ func run() -> void:
 		ticks += 1
 		if game.connected:
 			if role == "host" and ticks > 170:
-				# Authoritative damage fixture, pinned every tick so the shots cannot undo it.
-				game.rules.bricks[0].hp = 2
-				game.rules.bricks[0].alive = true
-				game.rules.bricks[1].hp = 1
-				game.rules.bricks[1].alive = true
+				pin_damage()
 			if role == "host" and ticks > 170 and not fixture_started:
 				fixture_started = true
 				game.rules.balls.append({"id": game.rules.next_id, "owner": 0, "p": Vector2(game.Rules.HALF_WIDTH - 1, 0), "v": Vector2(game.Rules.BALL_SPEED, 0), "bounces": 0, "ttl": 4.0, "boosted": false, "damage": 1})
@@ -52,7 +48,7 @@ func run() -> void:
 			# A tall arena narrows its bricks along with its walls, model and collision box
 			# alike, so the expected width is the damaged scale times this map's narrowing.
 			var narrow: float = game.Rules.narrow_of(game.rules.map)
-			var synced_size = is_equal_approx(game.arena.brick_nodes[0].scale.x, 0.76 * narrow) and is_equal_approx(game.arena.brick_nodes[1].scale.x, 0.52 * narrow)
+			var synced_size = is_equal_approx(game.arena.brick_nodes[0].scale.x, game.Rules.brick_scale(2) * narrow) and is_equal_approx(game.arena.brick_nodes[1].scale.x, game.Rules.brick_scale(1) * narrow)
 			var on_arc = game.rules.players[1].p.is_equal_approx(game.Rules.track_position(1, game.rules.players[1].angle))
 			var fixed_aim = game.rules.players[1].aim.is_equal_approx(game.Rules.forward_direction(1, game.rules.players[1].angle))
 			# The colosseum carries three: two sliders and the orbiting one in the middle.
@@ -68,8 +64,14 @@ func run() -> void:
 				"arc": on_arc, "aim": fixed_aim, "obstacles": synced_obstacles, "seat": seated}
 			if ticks > 230 and game.packets_received > 60 and observed_remote_fire and observed_boost and observed_held and synced_health and synced_size and on_arc and fixed_aim and synced_obstacles and seated:
 				print("NETWORK_PASS role=", role, " packets=", game.packets_received, " remote_firing=true boosted_shot=true held_round=true brick_hp_and_size=true arc=true fixed_aim=true moving_obstacles=true")
-				# Either process may start first; let the peer finish before disconnecting.
-				await create_timer(3.0 if role == "host" else 1.0).timeout
+				# Either process may start first; let the peer finish before disconnecting. The guest is seconds behind and
+				# still has to see the damage: the host holds it until the guest has left.
+				var limit = 450 if role == "host" else 40
+				while limit > 0 and game.connected:
+					limit -= 1
+					if role == "host":
+						pin_damage()
+					await create_timer(0.02).timeout
 				game.close_network()
 				game.queue_free()
 				await process_frame
@@ -82,3 +84,10 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	quit(1)
+
+func pin_damage() -> void:
+	# Authoritative damage fixture, pinned every tick so the shots cannot undo it.
+	game.rules.bricks[0].hp = 2
+	game.rules.bricks[0].alive = true
+	game.rules.bricks[1].hp = 1
+	game.rules.bricks[1].alive = true

@@ -27,7 +27,8 @@ signal pvp_ai_requested
 signal online_requested(room: String)
 signal play_requested
 signal host_requested
-signal join_requested(address: String)
+signal join_requested(address: String, port: int, place: String)
+signal lan_search(on: bool)                          # the list of matches on the Wi-Fi is on screen, or left it
 signal menu_requested
 signal resume_requested
 signal quit_requested
@@ -118,6 +119,8 @@ const UiKit = preload("res://scripts/ui/ui_kit.gd")
 # Every menu comes in like the training room's: rising out of the dark (scripts/ui/ui_motion.gd).
 const UiMotion = preload("res://scripts/ui/ui_motion.gd")
 const Online = preload("res://scripts/network/online.gd")
+const LanFinder = preload("res://scripts/network/lan_finder.gd")
+const LanList = preload("res://scripts/ui/lan_list.gd")
 const AnalyticsConfig = preload("res://systems/analytics/AnalyticsConfig.gd")
 const Localization = preload("res://systems/localization/Localization.gd")
 const Cosmetics = preload("res://scripts/progression/cosmetics.gd")
@@ -143,6 +146,9 @@ var level_label: Control
 # Every full-screen menu is a page (make_page): its frame, and the bar of keys at the bottom.
 var pages: Array = []
 var ip: LineEdit
+var lan_list: LanList                 # the matches on this Wi-Fi, in the PvP page
+var pvp_page := 0                     # which of its three cards is open
+var duel_address := ""                # this phone's address, while its match waits for a rival
 var room_code: LineEdit
 var privacy_overlay: ColorRect
 var privacy_panel: PanelContainer
@@ -2208,6 +2214,9 @@ func build_pvp_menu() -> void:
 			starters[k].visible = k == index
 			tab_buttons[k].set_meta("on", k == index)
 			tab_buttons[k].queue_redraw()
+		pvp_page = index
+		if pvp_overlay.visible:
+			lan_search.emit(index == 0)
 		UiMotion.enter(choices[index])
 	var cards := [["wifi", "AMIGO · WI-FI", "Na mesma rede"], ["ai", "CONTRA A IA", "Um duelo, já"], ["online", "ONLINE", "Pelo servidor"]]
 	for info in cards:
@@ -2228,20 +2237,32 @@ func build_pvp_menu() -> void:
 	for k in range(tab_buttons.size()):
 		var index = k
 		tab_buttons[k].pressed.connect(func(): show_page.call(index))
-	# 1. A friend on the same Wi-Fi: one creates, the other joins with the IP shown.
+	# 1. A friend on the same Wi-Fi: one creates the match, the other sees it here and taps it.
 	var wifi: VBoxContainer = choices[0]
-	wifi.add_child(pvp_note("Na mesma rede Wi-Fi: um cria a partida, o outro escreve o IP que aparece."))
+	wifi.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	wifi.add_child(pvp_note("Os dois no mesmo Wi-Fi: um cria a partida, o outro toca nela aqui."))
+	lan_list = LanList.new()
+	lan_list.setup(self)
+	lan_list.chosen.connect(func(found: Dictionary):
+		close_pvp()
+		join_requested.emit(String(found.ip), int(found.port), String(found.arena)))
+	wifi.add_child(lan_list)
 	var host = dock_key(frame.dock, "CRIAR PARTIDA")
 	host.pressed.connect(func(): close_pvp(); host_requested.emit())
 	starters.append(host)
+	# A network that hides its phones from one another: the address, typed by hand, waits behind this key.
+	var by_hand = make_button("ENTRAR COM IP", false)
+	wifi.add_child(by_hand)
 	var row = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
+	row.hide()
 	wifi.add_child(row)
+	by_hand.pressed.connect(func(): by_hand.hide(); row.show(); ip.grab_focus())
 	ip = pvp_field(row, "IP (ex.: 192.168.1.20)")
 	var join = make_button("ENTRAR", false)
 	join.custom_minimum_size = Vector2(160, 66)
 	row.add_child(join)
-	join.pressed.connect(func(): close_pvp(); join_requested.emit(ip.text.strip_edges()))
+	join.pressed.connect(func(): close_pvp(); join_requested.emit(ip.text.strip_edges(), Online.LAN_PORT, ""))
 	# 2. Against the AI: the colosseum duel.
 	var ai: VBoxContainer = choices[1]
 	ai.add_child(pvp_note("Um duelo contra a IA na arena do PvP."))
@@ -2300,8 +2321,8 @@ func build_pvp_menu() -> void:
 		var fresh_addr = Online.server_address()
 		online_status_label.text = "Ligado a: %s:%d" % [fresh_addr.host, fresh_addr.port]
 	)
-	show_page.call(0)
 	pvp_overlay.hide()
+	show_page.call(0)
 
 func pvp_field(row: Control, hint: String) -> LineEdit:
 	var field = LineEdit.new()
@@ -2371,9 +2392,17 @@ func open_pvp() -> void:
 	raise_page(pvp_overlay)
 	pvp_overlay.show()
 	UiMotion.enter(pvp_panel)
+	lan_search.emit(pvp_page == 0)
 
 func close_pvp() -> void:
 	pvp_overlay.hide()
+	lan_search.emit(false)
+
+func show_lan_matches(matches: Array) -> void:
+	lan_list.show_matches(matches, not LanFinder.home_addresses().is_empty())
+
+func arena_title(place: String) -> String:
+	return String(ArenaTheme.theme(place).get("name", "")) if place != "" else ""
 
 func build_powers_menu() -> void:
 	# The shop: every power in a grid, and in the bar the two you take into a match. A card opens its power's sheet: the coin
@@ -4589,9 +4618,9 @@ func update_match(rules, status: String) -> void:
 			combo_tick.emit()
 	network_status = status
 	if is_instance_valid(host_ai_button):
-		host_ai_button.visible = (mode == "host" and (network_status.begins_with("IP:") or network_status == "À espera do rival…")) or offer_ai
-	# An online guest gets the buttons too: there is no host to restart the match.
-	var finished = mode != "menu" and rules.phase == "finished" and (mode != "client" or online)
+		host_ai_button.visible = (mode == "host" and network_status == "À espera do rival…") or offer_ai
+	# Both sides of a duel get the buttons: either may ask for another (and online there is no host to restart it).
+	var finished = mode != "menu" and rules.phase == "finished"
 	var in_campaign = not level_info.is_empty()
 	var marathon = level_info.get("marathon", false)
 	replay.visible = finished and not (marathon and level_result == "won")
@@ -4859,6 +4888,9 @@ func draw_moment() -> void:
 	var detail = ""
 	if network_status != "":
 		message = tr(network_status)
+		if mode == "host" and network_status == "À espera do rival…":
+			sub = "No outro telemóvel: PvP · AMIGO · WI-FI"
+			detail = duel_address
 	elif match_data.phase == "countdown":
 		message = str(maxi(1, ceili(match_data.timer)))
 		sub = "AZUIS CONTRA VERMELHOS" if spectating else "PREPARA O TEU DISPARO"

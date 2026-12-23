@@ -8,7 +8,7 @@ func run() -> void:
 	game.skins.config_path = "res://tests/feedback-net-skins-%s.tmp" % host
 	game.game_settings.auto_fire = false
 	game.hud.sync_game(game.game_settings)
-	if host: game.host_game()
+	if host: game.host_game("colosseum")
 	else: game.join_game("127.0.0.1")
 	var sent = false
 	var observed = false

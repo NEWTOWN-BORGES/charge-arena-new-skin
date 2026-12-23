@@ -19,7 +19,7 @@ import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
-NETWORK = {"test_network", "test_pvp_powers", "test_feedback_network", "test_pvp_suspension"}
+NETWORK = {"test_lan_list", "test_network", "test_pvp_powers", "test_feedback_network", "test_pvp_suspension"}
 GPU = {"test_visual", "test_polish_visual", "test_portrait_visual"}
 LAN_UNIT = {"test_pvp_kit", "test_pvp_map", "test_castle_siege_net", "test_siege_network_cover", "test_nexus_lan"}
 LAN_LOCK = threading.Lock()
@@ -46,6 +46,13 @@ def mirror(destination: Path) -> None:
     for name in ("project.godot", "icon.svg", "icon.svg.import", "export_presets.cfg"):
         if (ROOT / name).exists():
             shutil.copy2(ROOT / name, destination / name)
+
+
+def dispose(project: Path, passed: bool) -> None:
+    """The copy of the project a test ran in goes as soon as it passes: a whole battery of them fills the disk. The copy of
+    a test that failed stays, to be looked into. (What it shares with the project are links: the files themselves stay.)"""
+    if passed:
+        shutil.rmtree(project, ignore_errors=True)
 
 
 def run_one(script: Path, workspace: Path, godot: str, timeout: int) -> dict:
@@ -79,6 +86,7 @@ def run_isolated(script: Path, workspace: Path, godot: str, timeout: int) -> dic
         output = str(error.stdout or "") + str(error.stderr or "") + "\nTIMEOUT"
         failed, code = True, -1
     (workspace / f"{name}.log").write_text(output, encoding="utf-8")
+    dispose(project, not failed)
     result = {"test": relative, "passed": not failed, "exit_code": code,
               "seconds": round(time.monotonic() - started, 2), "user_dir": identity}
     print(f'{"PASS" if result["passed"] else "FAIL"} {name} ({result["seconds"]}s)', flush=True)
@@ -126,7 +134,10 @@ def run_pair(script: Path, workspace: Path, godot: str, timeout: int) -> dict:
                 process.kill()
                 process.wait()
             log.close()
-    result = {"test": relative, "passed": all(outputs) and len(outputs) == 2,
+    passed = all(outputs) and len(outputs) == 2
+    for _, project in peers:
+        dispose(project, passed)
+    result = {"test": relative, "passed": passed,
               "seconds": round(time.monotonic() - started, 2), "peers": 2}
     print(f'{"PASS" if result["passed"] else "FAIL"} {script.stem} (two peers)', flush=True)
     return result

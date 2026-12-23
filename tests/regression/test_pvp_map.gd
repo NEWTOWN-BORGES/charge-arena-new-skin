@@ -66,7 +66,7 @@ func run() -> void:
 	var scene = load("res://scenes/main.tscn").instantiate()
 	root.add_child(scene)
 	scene.close_network()
-	scene.host_game()
+	scene.host_game("colosseum")
 	await process_frame
 	await process_frame
 	check(scene.mode == "host", "Main scene entered host mode")
