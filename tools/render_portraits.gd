@@ -100,7 +100,7 @@ func run() -> void:
 ## The Blender studio (tools/blender/design_sheet.py, studio()): the key, fill and rim area lights
 ## (900, 420 and 700 W, aimed at the chest) as directional lights of the same strength
 ## (P / (π² r²)), turned so the renders' 3/4 camera lands on this camera, and its grey world as the
-## ambient light - the pilots come out as in the mockups and in the hangar (game_hud STUDIO_RIG).
+## ambient light - the pilots come out as in the mockups.
 static func blender_studio(parent: Node, camera_dir: Vector3, env: Environment) -> void:
 	var turn := Basis(Vector3.UP, atan2(camera_dir.x, camera_dir.z) - atan2(0.55, -0.8))
 	for spec in [[Vector3(-3.5, 5.5, -4.5), 900.0], [Vector3(4.5, 3.0, -2.0), 420.0], [Vector3(0.5, 3.5, 5.0), 700.0]]:

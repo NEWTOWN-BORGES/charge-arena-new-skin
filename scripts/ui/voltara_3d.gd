@@ -7,6 +7,8 @@ const VideoSettings = preload("res://scripts/settings/video_settings.gd")
 const Lobby = preload("res://scripts/ui/lobby.gd")
 const Campaign = preload("res://scripts/progression/campaign.gd")
 const MapKey = preload("res://scripts/ui/map_key.gd")
+const ArenaRules = preload("res://scripts/gameplay/arena_rules.gd")
+const Robots = preload("res://scripts/presentation/robots.gd")
 const DIR := "res://art/voltara/"
 const ROBOT_SCALE := 5.0
 const NEAR := 85.0
@@ -25,12 +27,26 @@ const NIGHT_SKY := Color("0b1324")
 # As árvores de perto (as formas <nome>_perto, com a copa mais redonda) a partir deste zoom, numa
 # grelha de CELLS x CELLS para o Godot só desenhar as células que se veem; de longe, as leves.
 const NEAR_ZOOM := 0.45
+# A partir de que zoom se leem os nomes: primeiro os dos modos, e só de perto os dos lugares (de
+# longe, a imagem do mapa fica limpa, só com os ícones).
+const NAME_ZOOM := 0.34
+const PLACE_ZOOM := 0.60
 const CELLS := 6
 # O sol do Blender (voltara_mapa.setup_light: 42° de altura, a sudoeste): as sombras caem para
 # nordeste, 1,11 m de lado por cada metro de altura.
 const SHADOW_DIR := Vector3(0.5, 0.0, -0.866)
 const SHADOW_RUN := 1.11
 const SHADOW_KINDS := ["arvore", "pinheiro", "arbusto", "palmeira"]
+# O chão das arenas em miniatura (voltara_court.gdshader), pelo mundo de cada uma: a cor das placas
+# e a das juntas que brilham, de dia e na Temporada 2.
+const COURTS := {
+	"cidade": [Color("33427f"), Color("6fd8ff"), Color("2a2150"), Color("b46bff")],
+	"oceano": [Color("1a7d92"), Color("9dfff0"), Color("0c3a48"), Color("3fffd0")],
+	"terra": [Color("b9804a"), Color("ffe3a8"), Color("4d2f3a"), Color("ff4f7a")],
+	"orbita": [Color("5a4a9c"), Color("9fe6ff"), Color("241740"), Color("ff3a74")],
+	"aurora": [Color("4a86bd"), Color("d8f6ff"), Color("353a60"), Color("4ff2ff")],
+	"jardim": [Color("4c9a66"), Color("eaffc8"), Color("2b5a48"), Color("9dffb0")],
+}
 # O mapa é a entrada do jogo: cada sítio tem o seu modo (o id da arena no mapa.json, ou o nome
 # do lugar) e o que esse modo recebe (o mapa do Castle Siege, o mundo do jogo rápido, e o
 # mundo escuro da Temporada 2).
@@ -61,6 +77,7 @@ var ROAD: Array = []
 var zoom := 0.5
 var focus := Vector2.ZERO
 var holder: SubViewportContainer
+var density := 1.0
 var view: SubViewport
 var world: Node3D
 var cam: Camera3D
@@ -68,8 +85,14 @@ var env: Environment
 var ink: Control
 var pin_root: Node3D
 var baked: ShaderMaterial
+# Os robôs em miniatura: a mesma luz, sem a matéria do chão e das paredes. E as árvores.
+var plain: ShaderMaterial
+var leafy: ShaderMaterial
 var dark: ShaderMaterial
 var water: ShaderMaterial
+var court: ShaderMaterial
+var court_mesh: MultiMesh
+var court_names: Array = []
 var drift_mat: ShaderMaterial
 var fog_mat: ShaderMaterial
 var pedestal_mat: StandardMaterial3D
@@ -152,7 +175,6 @@ func _ready():
 	holder = SubViewportContainer.new()
 	holder.stretch = true
 	holder.mouse_filter = MOUSE_FILTER_IGNORE
-	holder.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(holder)
 	level = detail()
 	view = SubViewport.new()
@@ -190,10 +212,15 @@ func _ready():
 	build_world()
 	resized.connect(sync)
 	visibility_changed.connect(cap_fps)
+	fit_view()
 
 # ------------------------------------------------------------------------------------
 # Os dados e o mundo
 # ------------------------------------------------------------------------------------
+## O mapa desenha-se nos píxeis do ecrã, e não nos 720 de largura dos menus (UiKit.sharpen).
+func fit_view() -> void:
+	density = UiKit.sharpen(holder, size, 2.0 if level >= 2 else 1.0)
+
 ## 30 FPS no A15 e no 15C enquanto o mapa está aberto (é um ecrã de menu); ao fechar, volta o
 ## ritmo das opções.
 func cap_fps() -> void:
@@ -472,13 +499,34 @@ func cloud_material(alpha: float) -> ShaderMaterial:
 	return m
 
 func build_world() -> void:
-	baked = ShaderMaterial.new()
-	baked.shader = preload("res://shaders/voltara_baked.gdshader")
-	baked.set_shader_parameter("cloud_shadow", 0.2 if level >= 2 else 0.0)
-	dark = baked.duplicate()
+	plain = ShaderMaterial.new()
+	plain.shader = preload("res://shaders/voltara_baked.gdshader")
+	dark = plain.duplicate()
 	dark.set_shader_parameter("silhouette", 1.0)
+	baked = plain
+	leafy = plain
 	water = ShaderMaterial.new()
 	water.shader = preload("res://shaders/voltara_water.gdshader")
+	if level >= 2:
+		# No S23 e no PC, as superfícies têm matéria (relva, asfalto, lajes, areia, rocha, telhas,
+		# vidro) e a água sabe a profundidade.
+		var noise: Texture2D = load(DIR + "ruido.png")
+		baked = ShaderMaterial.new()
+		baked.shader = preload("res://shaders/voltara_baked_hd.gdshader")
+		baked.set_shader_parameter("ruido", noise)
+		baked.set_shader_parameter("cloud_shadow", 0.12)
+		leafy = baked.duplicate()
+		leafy.set_shader_parameter("foliage", 1.0)
+		water.shader = preload("res://shaders/voltara_water_hd.gdshader")
+		water.set_shader_parameter("ruido", noise)
+		water.set_shader_parameter("fundo", load(DIR + "fundo.res"))
+		var lagoons: Array = []
+		for id in data.get("arenas", {}):
+			var at := vec(data.arenas[id].pos)
+			if at.y < -2.0 and lagoons.size() < 6:
+				lagoons.append(Vector4(at.x, at.z, 62.0 if String(id).begins_with("siege") else 40.0, 0.0))
+		water.set_shader_parameter("lagoons", lagoons)
+		water.set_shader_parameter("lagoon_count", lagoons.size())
 	# A água antes das nuvens (as duas são transparentes; as nuvens ficam sempre por cima).
 	water.render_priority = -1
 	drift_mat = cloud_material(0.92)
@@ -514,12 +562,21 @@ func build_world() -> void:
 			if name.begins_with("arena_"):
 				arena_nodes[name] = mi
 	build_outer_world()
+	build_courts()
 	var robots = load(DIR + "robos.glb") as PackedScene
 	if robots != null:
 		var tmp: Node = robots.instantiate()
 		for node in tmp.find_children("robo_*", "MeshInstance3D", true, false):
 			robot_meshes[int(String(node.name).trim_prefix("robo_"))] = (node as MeshInstance3D).mesh
 		tmp.free()
+	# No S23 e no PC, quem está redesenhado no jogo também o está no mapa.
+	if level >= 2 and ResourceLoader.exists(DIR + "robos_novos.glb"):
+		var fresh: Node = (load(DIR + "robos_novos.glb") as PackedScene).instantiate()
+		for node in fresh.find_children("robo_*", "MeshInstance3D", true, false):
+			var skin := int(String(node.name).get_slice("_", 1))
+			if Robots.use_new(String(Robots.NEW_ROBOTS.get(skin, ""))):
+				robot_meshes[skin] = (node as MeshInstance3D).mesh
+		fresh.free()
 	build_instances()
 	build_clouds()
 
@@ -539,6 +596,53 @@ func build_outer_world() -> void:
 		mi.material_override = water if String(mi.name).begins_with("mar") else baked
 	water.set_shader_parameter("walls", 0.0)
 	outer_world = true
+
+## O chão das arenas do jogo original: um octógono (o recorte da arena "torre") por arena, com as
+## placas, as linhas e o escudo da arena a sério. Uma só chamada de desenho para todos.
+func build_courts() -> void:
+	var arenas: Dictionary = data.get("arenas", {})
+	for id in arenas:
+		if COURTS.has(String(arenas[id].get("mundo", ""))):
+			court_names.append(id)
+	if level < 2 or court_names.is_empty():
+		return
+	court = ShaderMaterial.new()
+	court.shader = preload("res://shaders/voltara_court.gdshader")
+	court.set_shader_parameter("ruido", load(DIR + "ruido.png"))
+	var rim: Array = ArenaRules.outline_points("torre")
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in rim.size():
+		var a: Vector2 = rim[k]
+		var b: Vector2 = rim[(k + 1) % rim.size()]
+		for corner in [[Vector2.ZERO, 0.0], [a, 0.0], [b, 0.0], [a, 0.0], [a, -0.5], [b, -0.5], [a, 0.0], [b, -0.5], [b, 0.0]]:
+			st.set_uv(corner[0])
+			st.add_vertex(Vector3(corner[0].x, corner[1], corner[0].y))
+	court_mesh = MultiMesh.new()
+	court_mesh.transform_format = MultiMesh.TRANSFORM_3D
+	court_mesh.use_colors = true
+	court_mesh.use_custom_data = true
+	court_mesh.mesh = st.commit()
+	court_mesh.instance_count = court_names.size()
+	for k in court_names.size():
+		var a: Dictionary = arenas[court_names[k]]
+		var s := float(a.get("escala", 1.0))
+		var lift := 0.17 if a.mundo == "jardim" else 0.05
+		court_mesh.set_instance_transform(k, Transform3D(Basis(Vector3.UP, deg_to_rad(float(a.get("rot", 0.0)))).scaled(Vector3.ONE * s), vec(a.pos) + Vector3(0, lift * s, 0)))
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = court_mesh
+	node.material_override = court
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(node)
+
+## As cores do chão das arenas, de dia ou na Temporada 2.
+func paint_courts() -> void:
+	if court_mesh == null:
+		return
+	for k in court_names.size():
+		var tones: Array = COURTS[data.arenas[court_names[k]].mundo]
+		court_mesh.set_instance_custom_data(k, tones[2 if hard else 0])
+		court_mesh.set_instance_color(k, tones[3 if hard else 1])
 
 func build_instances() -> void:
 	var scene = load(DIR + "instancias.glb") as PackedScene
@@ -585,12 +689,14 @@ func build_instances() -> void:
 	for proto in groups:
 		var node := instance_group(protos[proto], groups[proto])
 		if protos.has(proto + "_perto"):
+			node.material_override = leafy
 			far_trees.append(node)
 	# No A15 e no 15C ficam só as árvores de longe.
 	if level >= 2:
 		for key in near:
 			var node := instance_group(protos[String(key).get_slice("@", 0)], near[key])
 			node.visible = false
+			node.material_override = leafy
 			near_trees.append(node)
 	build_outer_trees(protos)
 	near_shown = false
@@ -618,23 +724,19 @@ func build_outer_trees(protos: Dictionary) -> void:
 				sides[side] = []
 			sides[side].append(Transform3D(Basis(Vector3.UP, float(item[3])).scaled(Vector3.ONE * float(item[4])), at))
 		for side in sides:
-			instance_group(mesh, sides[side])
+			instance_group(mesh, sides[side]).material_override = leafy
 
-## A sombra de uma árvore no chão, como no render: uma mancha macia debaixo da copa, puxada
-## para o lado contrário ao sol (a altura da copa diz quanto).
+## O assento de uma árvore no chão: um tom leve mesmo debaixo da copa.
 func tree_shadow(mesh: Mesh, t: Transform3D) -> Transform3D:
 	var box := mesh.get_aabb()
 	var s := t.basis.get_scale().x
-	var crown := (box.position.y + box.size.y * 0.62) * s
 	var radius := maxf(box.size.x, box.size.z) * 0.5 * s
-	var along := radius * 1.15 + crown * 0.3
-	var across := radius * 1.0
 	# As árvores do mato estão 0,2 m enterradas (voltara_mapa.scatter_all): a mancha fica um
 	# pouco acima do chão, também onde o terreno sobe para o lado da sombra.
-	var at := t.origin + SHADOW_DIR * crown * SHADOW_RUN * 0.7
+	var at := t.origin + SHADOW_DIR * radius * 0.25
 	at.y = maxf(t.origin.y, ground_y(at.x, at.z)) + 0.45
 	var side := Vector3(-SHADOW_DIR.z, 0.0, SHADOW_DIR.x)
-	return Transform3D(Basis(SHADOW_DIR * along, Vector3.UP, side * across), at)
+	return Transform3D(Basis(SHADOW_DIR * radius * 1.1, Vector3.UP, side * radius * 1.05), at)
 
 func instance_group(mesh: Mesh, list: Array) -> MultiMeshInstance3D:
 	var mm = MultiMesh.new()
@@ -814,7 +916,7 @@ func add_pin(at: Vector3, skin: int, ring: Color, shadow: bool) -> void:
 	if robot_meshes.has(skin):
 		var bot = MeshInstance3D.new()
 		bot.mesh = robot_meshes[skin]
-		bot.material_override = dark if shadow else baked
+		bot.material_override = dark if shadow else plain
 		bot.scale = Vector3.ONE * ROBOT_SCALE
 		bot.position = at + Vector3(0, 1.8, 0)
 		pin_root.add_child(bot)
@@ -833,12 +935,13 @@ func add_fog(at: Vector3) -> void:
 
 func apply_season() -> void:
 	var n := 1.0 if hard else 0.0
-	for m in [baked, dark, water, drift_mat, fog_mat, blob_mat]:
+	for m in [baked, plain, leafy, dark, water, court, drift_mat, fog_mat, blob_mat]:
 		if m != null:
 			m.set_shader_parameter("night", n)
 	var sky := (NIGHT_SKY if hard else DAY_SKY) if outer_world else (NIGHT_BG if hard else DAY_BG)
 	env.background_color = sky
-	for m in [baked, dark, water]:
+	paint_courts()
+	for m in [baked, plain, leafy, dark, water, court]:
 		if m != null:
 			m.set_shader_parameter("haze_color", Vector3(sky.r, sky.g, sky.b))
 	for name in arena_nodes:
@@ -890,7 +993,7 @@ func update_camera() -> void:
 	update_trees()
 	# A neblina começa depois do sítio para onde se olha e cobre tudo a 4,8 km dele (as serras
 	# de fora ficam azuladas; a borda do mundo, a 5 km, nunca se vê).
-	for m in [baked, dark, water]:
+	for m in [baked, plain, leafy, dark, water, court]:
 		if m != null:
 			m.set_shader_parameter("haze_near", d + 500.0)
 			m.set_shader_parameter("haze_far", d + 4800.0)
@@ -902,8 +1005,8 @@ func ground_point(pos: Vector2) -> Vector3:
 	var y := ground_y(focus.x, focus.y)
 	if cam == null or not cam.is_inside_tree():
 		return Vector3(focus.x, y, focus.y)
-	var o := cam.project_ray_origin(pos)
-	var dir := cam.project_ray_normal(pos)
+	var o := cam.project_ray_origin(pos * density)
+	var dir := cam.project_ray_normal(pos * density)
 	if absf(dir.y) < 1e-4:
 		return Vector3(focus.x, y, focus.y)
 	return o + dir * ((y - o.y) / dir.y)
@@ -912,9 +1015,10 @@ func point(p) -> Vector2:
 	if cam == null or not cam.is_inside_tree():
 		return Vector2.ZERO
 	var at: Vector3 = p if p is Vector3 else Vector3(p.x, 0.0, p.y)
-	return cam.unproject_position(at)
+	return cam.unproject_position(at) / density
 
 func sync():
+	fit_view()
 	update_camera()
 	arrange_spot_card()
 	if ink != null:
@@ -1176,14 +1280,14 @@ func paint():
 		for region in data.get("regioes", []):
 			var at := vec(region.pos)
 			if visible_at(at):
-				plaque(point(at), tr(region.nome), UiKit.WHITE, 14)
+				plaque(point(at), tr(region.nome), Color(UiKit.WHITE, 0.8), 12)
 		flush_tags()
 		return
 	if lens == "historia":
 		paint_story()
 	else:
 		paint_spots(false)
-	if zoom > 0.42:
+	if zoom > PLACE_ZOOM:
 		# O nome de um bando já diz o lugar: não se repete.
 		var said := {}
 		for tag in tags:
@@ -1281,6 +1385,5 @@ func paint_spots(far: bool) -> void:
 		else:
 			ink.draw_circle(at, 24, colour)
 		taken.append(Rect2(at - Vector2(26, 26), Vector2(52, 52)))
-		plaque(at + Vector2(0, 40), tr(String(spot_mode_entry(String(spot.modo)).name)), colour, 12, 5)
-		if zoom > 0.42:
-			plaque(at + Vector2(0, 67), tr(String(spot.nome)), UiKit.WHITE, 11, 4)
+		if zoom > NAME_ZOOM:
+			plaque(at + Vector2(0, 42), tr(String(spot_mode_entry(String(spot.modo)).name)), colour, 13, 3)

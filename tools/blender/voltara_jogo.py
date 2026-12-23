@@ -1,10 +1,11 @@
 """Voltara no jogo (fase 2): o mapa 3D exportado para o Godot, com a luz cozida nas cores.
 
-    python3 tools/blender/voltara_mapa.py -- jogo [amostras] [instancias|cidade|mundo]
+    python3 tools/blender/voltara_mapa.py -- jogo [amostras] [instancias|cidade|mundo|robos_novos]
 
 Com "instancias" no fim só refaz as árvores, os carros, os candeeiros e as nuvens
 (instancias.glb e nuvens.glb), sem cozer o mapa outra vez; com "cidade" refaz o mapa, os
-sítios e o mundo à volta (sem os robôs nem os protótipos); com "mundo" só o mundo à volta.
+sítios e o mundo à volta (sem os robôs nem os protótipos); com "mundo" só o mundo à volta; com
+"robos_novos" só as miniaturas dos robôs redesenhados (tools/export_voltara_pieces.gd -- robos_novos).
 
 Segue o caminho dos mundos do jogo (tools/blender/bake_world.py): a luz do Cycles (sol, céu,
 oclusão) fica nas cores dos vértices e o jogo desenha tudo sem luz
@@ -17,6 +18,7 @@ oclusão) fica nas cores dos vértices e o jogo desenha tudo sem luz
 Escreve em art/voltara/:
     mapa.glb        a cidade em 16 blocos (grelha 4x4), as arenas (e as da noite) e a água
     robos.glb       os rivais em miniatura, um nó por pele (robo_<pele>), com os pés na origem
+    robos_novos.glb os robôs redesenhados, com mais pormenor (robo_<pele>_novo): só o S23 e o PC
     instancias.glb  árvores (cada uma em dois níveis: <nome> de longe e <nome>_perto), carros e
                     candeeiros (protótipos, na origem)
     nuvens.glb      as nuvens: uma só casca lisa cada, sem luz cozida (o jogo dá-lhes o shader)
@@ -44,6 +46,7 @@ KIND = {"fachada": 0.25, "vidro": 0.5, "luz": 1.0, "neon": 1.0, "brilho": 1.0}
 GRID = 4
 ARENA_TRIS = 9000
 ROBOT_TRIS = 1600
+NEW_ROBOT_TRIS = 4200
 TERRAIN_RATIO = 0.22
 SPACING = 9.0
 # As árvores em dois níveis (triângulos de longe, de perto) e as nuvens.
@@ -611,24 +614,24 @@ def studio_bake(V, objs, samples, path):
     export(objs, path)
 
 
-def build_robots(V, samples):
+def build_robots(V, samples, new=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     V._MATS.clear()
     V._ROBOT_DATA.clear()
     V.setup_light()
-    skins = sorted({int(p.stem) for p in (V.QA / "robos").glob("*.glb")})
+    skins = sorted({int(p.stem.split("_")[0]) for p in (V.QA / "robos").glob("*_novo.glb" if new else "*[0-9].glb")})
     objs = []
     for skin in skins:
-        me = V.robot_mesh(skin)
+        me = V.robot_mesh("%d_novo" % skin if new else skin)
         if me is None:
             continue
-        ob = bpy.data.objects.new("robo_%d" % skin, me)
+        ob = bpy.data.objects.new("robo_%d%s" % (skin, "_novo" if new else ""), me)
         bpy.context.scene.collection.objects.link(ob)
         # Virado para sul (a câmara do mapa olha para norte): +Z no Godot.
         me.transform(Matrix.Rotation(math.pi, 4, "Z"))
-        decimate(ob, ROBOT_TRIS)
+        decimate(ob, NEW_ROBOT_TRIS if new else ROBOT_TRIS)
         objs.append(ob)
-    studio_bake(V, objs, samples, OUT / "robos.glb")
+    studio_bake(V, objs, samples, OUT / ("robos_novos.glb" if new else "robos.glb"))
     V.log("ROBÔS", len(objs), sum(tris(o) for o in objs), "triângulos")
     return skins
 
@@ -791,7 +794,9 @@ def write_json(V, T, scatter):
     for a in L.ARENAS:
         z = V.arena_z(T, a)
         entry = {"nome": a["nome"], "pos": gd(a["x"], a["y"], z), "noite": a["noite"] != a["peca"],
-                 "espaco": a["z"] == "espaco", "jogavel": "boss" in a}
+                 "espaco": a["z"] == "espaco", "jogavel": "boss" in a, "rot": a["rot"], "escala": a["escala"],
+                 # O mundo do jogo original de que é a arena: é por ele que o mapa lhe pinta o chão.
+                 "mundo": "" if a["z"] == "espaco" else {"art:jardim": "jardim"}.get(a["peca"], a["peca"] if a["peca"] in ("cidade", "oceano", "terra", "orbita", "aurora") else "")}
         slots = []
         if "boss" in a:
             if a["z"] == "espaco":
@@ -846,6 +851,9 @@ def run(V, samples=32, only=None):
     if only == "instancias":
         # Só as árvores, os carros, os candeeiros e as nuvens (o mapa.json não muda).
         build_instances(V, samples)
+        return
+    if only == "robos_novos":
+        build_robots(V, samples, True)
         return
     if only == "mundo":
         # Só o mundo à volta da ilha (a borda vem do mapa.glb que já está feito).

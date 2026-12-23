@@ -56,6 +56,6 @@ func run() -> void:
 	for skin in Skins.CATALOG:
 		if String(skin.name) == "BIT DE ELITE":
 			var about := String(skin.about)
-			check(about.contains("asas de luz") and about.contains("Raio Solar") and not about.contains("coroa"), "a descrição fala das asas de luz e da equipa Raio Solar, sem coroa")
+			check(about.contains("asas de lâminas acesas") and about.contains("Raio Solar") and not about.contains("coroa"), "a descrição fala das asas acesas e da equipa Raio Solar, sem coroa")
 	print("FAILURES: %d" % failures)
 	quit(1 if failures > 0 else 0)

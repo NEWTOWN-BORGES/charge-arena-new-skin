@@ -19,7 +19,6 @@ func check_guard(game) -> void:
 		if game.hud.bosses_overlay != null:
 			game.hud.bosses_overlay.free()
 			game.hud.bosses_overlay = null
-			game.hud.bosses_tabs.clear()
 		game.open_bosses()
 		check(game.hud.map_loading, "O mapa carrega por partes")
 		for k in 3000:
@@ -78,15 +77,22 @@ func run() -> void:
 	await process_frame
 	var map = hud.city_map
 	check(hud.bosses_overlay.visible and map.get_global_rect().size.is_equal_approx(hud.size), "JOGAR abre o mapa no ecrã todo")
-	check(hud.hub_bar.is_visible_in_tree() and hud.bosses_tabs.size() == 2, "Por cima do mapa: a barra (voltar, tijolos, loja, caderneta, capítulos) e a temporada")
+	check(hud.hub_bar.is_visible_in_tree() and hud.hub_season.is_visible_in_tree() and not hud.hub_drawer.visible, "Por cima do mapa: voltar, MODOS | HISTÓRIA, \"mais\" e a temporada")
+	hud.hub_more.pressed.emit()
+	check(hud.hub_drawer.is_visible_in_tree() and hud.hub_drawer.get_child_count() == 4, "\"Mais\" abre os tijolos, a loja, a caderneta e os capítulos")
+	hud.hub_more.pressed.emit()
+	check(not hud.hub_drawer.visible, "Outro toque fecha")
+	# O mapa desenha-se nos píxeis do ecrã, e não nos 720 dos menus.
+	var pixels: Vector2 = hud.size * hud.get_viewport().get_final_transform().get_scale().x
+	check(Vector2(map.view.size).distance_to(pixels) < 3.0 and map.point(Vector3(map.focus.x, map.ground_y(map.focus.x, map.focus.y), map.focus.y)).distance_to(hud.size * 0.5) < 6.0, "O mapa é nítido e o meio continua a meio (%s)" % map.view.size)
 	# Os botões por cima do mapa não se tapam nem saem do ecrã.
 	hud.layout_bosses()
 	await process_frame
 	await process_frame
 	hud.layout_bosses()
 	var screen: Rect2 = hud.bosses_overlay.get_global_rect().grow(1.0)
-	check(not hud.hub_bar.get_global_rect().intersects(hud.hub_seasons.get_global_rect()), "NORMAL e DIFÍCIL não tapam a barra do mapa")
-	check(screen.encloses(hud.hub_bar.get_global_rect()) and screen.encloses(hud.hub_seasons.get_global_rect()), "A barra e a temporada cabem no ecrã")
+	check(not hud.hub_bar.get_global_rect().intersects(hud.hub_season.get_global_rect()), "A temporada não tapa a barra do mapa")
+	check(screen.encloses(hud.hub_bar.get_global_rect()) and screen.encloses(hud.hub_season.get_global_rect()), "A barra e a temporada cabem no ecrã")
 	# As montanhas de fora não são maiores do que as do mapa.
 	var ring = map.world.find_child("mundo", false, false)
 	check(ring != null, "O mundo à volta da ilha está no mapa")

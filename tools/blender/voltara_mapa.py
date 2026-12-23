@@ -2951,13 +2951,13 @@ _ROBOT_DATA = {}
 def robot_mesh(skin):
     if skin in _ROBOT_DATA:
         return _ROBOT_DATA[skin]
-    path = QA / "robos" / ("%d.glb" % skin)
+    path = QA / "robos" / ("%s.glb" % skin)
     if not path.exists():
         return None
     obs = import_glb(path)
     for o in obs[1:]:
         pass
-    me = bpy.data.meshes.new("robo_%d" % skin)
+    me = bpy.data.meshes.new("robo_%s" % skin)
     bm = bmesh.new()
     for o in obs:
         bm.from_mesh(o.data)

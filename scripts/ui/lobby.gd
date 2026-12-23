@@ -63,9 +63,9 @@ func _ready() -> void:
 	profile.focus_mode = Control.FOCUS_NONE
 	profile.tooltip_text = "Hangar: muda de piloto"
 	# Your plate, as the training room draws yours: the dark face and a rim in your team's cyan.
-	profile.add_theme_stylebox_override("normal", UiKit.panel_style(Color(UiKit.PANEL, 0.92), Color(UiKit.CYAN, 0.38), 20))
-	profile.add_theme_stylebox_override("hover", UiKit.panel_style(Color(UiKit.CARD, 0.95), Color(UiKit.CYAN, 0.6), 20))
-	profile.add_theme_stylebox_override("pressed", UiKit.panel_style(UiKit.CARD_HI, UiKit.SUN, 20))
+	profile.add_theme_stylebox_override("normal", UiKit.flat(Color(UiKit.GLASS, 0.42), Color.TRANSPARENT, 38))
+	profile.add_theme_stylebox_override("hover", UiKit.flat(Color(UiKit.GLASS, 0.6), Color.TRANSPARENT, 38))
+	profile.add_theme_stylebox_override("pressed", UiKit.flat(Color(UiKit.CARD_HI, 0.8), Color.TRANSPARENT, 38))
 	profile.draw.connect(draw_profile)
 	profile.pressed.connect(func(): hud.open_skins())
 	add_child(profile)
@@ -257,7 +257,7 @@ func _draw() -> void:
 	var f = UiKit.title_font()
 	var width = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 62
 	var chip = Rect2(gear.position.x - width - 12, gear.position.y + 12, width, 48)
-	UiKit.plate(self, chip, Color(UiKit.PANEL, 0.9), UiKit.PANEL_EDGE, 4.0)
+	UiKit.flat(Color(UiKit.GLASS, 0.42), Color.TRANSPARENT, 24).draw(get_canvas_item(), chip)
 	brick_glyph(self, chip.position + Vector2(24, 24), 1.0)
 	draw_string(f, chip.position + Vector2(44, 33), tr(text), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, UiKit.SUN)
 

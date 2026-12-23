@@ -1,7 +1,8 @@
 extends Button
-## Os botões por cima do mapa: todos da mesma família, em vidro escuro, sem os blocos dos menus.
-## "round" é um círculo com um ícone (e a legenda por baixo); "segment" é uma metade de um
-## seletor de duas opções (a escolhida fica dourada); "arrow" é a seta das bordas do ecrã.
+## Os botões por cima do mapa e do hangar: todos da mesma família, em vidro escuro, sem os blocos dos
+## menus. "round" é um círculo com um ícone (e a legenda por baixo; aceso, o ícone fica dourado);
+## "segment" é uma metade de um seletor de duas opções (a escolhida fica dourada); "arrow" é a seta
+## das bordas do ecrã e "chevron" a mesma seta sem disco, para não tapar o robô.
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
 const GLASS := Color("0d1426")
 
@@ -31,6 +32,8 @@ func _ready() -> void:
 			custom_minimum_size = Vector2(70, 86 if caption != "" else 64)
 		"arrow":
 			custom_minimum_size = Vector2(64, 92)
+		"chevron":
+			custom_minimum_size = Vector2(64, 110)
 		"segment":
 			var wide: float = UiKit.strong_font().get_string_size(tr(caption), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 			custom_minimum_size = Vector2(maxf(custom_minimum_size.x, wide + (62 if icon_id != "" else 40)), maxf(custom_minimum_size.y, 46))
@@ -44,8 +47,8 @@ func _draw() -> void:
 	match look:
 		"round":
 			var c := Vector2(size.x * 0.5, 32.0)
-			glass_disc(c, 30.0, down)
-			glyph(c, icon_id, UiKit.SUN if down else UiKit.WHITE)
+			glass_disc(c, 30.0, down or chosen)
+			glyph(c, icon_id, UiKit.SUN if down or chosen else UiKit.WHITE)
 			if caption != "":
 				var font := UiKit.strong_font()
 				var at := Vector2(0, 80)
@@ -55,6 +58,10 @@ func _draw() -> void:
 			var c := size * 0.5
 			glass_disc(c, 29.0, down)
 			glyph(c, icon_id, UiKit.SUN)
+		"chevron":
+			var c := size * 0.5
+			glyph(c + Vector2(0, 2), icon_id, Color(0, 0, 0, 0.35), 1.35)
+			glyph(c, icon_id, UiKit.SUN if down else Color(UiKit.WHITE, 0.72), 1.35)
 		"segment":
 			var area := Rect2(Vector2(4, 4), size - Vector2(8, 8))
 			if chosen:
@@ -107,6 +114,27 @@ func glyph(c: Vector2, id: String, ink: Color, k: float = 1.0) -> void:
 			# Quatro cartões: os modos à escolha.
 			for i in 4:
 				UiKit.flat(ink, Color.TRANSPARENT, int(3.0 * k)).draw(get_canvas_item(), Rect2(c + Vector2(-11.0 + 12.5 * (i % 2), -11.0 + 12.5 * (i / 2)) * k, Vector2(9.5, 9.5) * k))
+		"grelha":
+			# A coleção: nove quadradinhos.
+			for i in 9:
+				UiKit.flat(ink, Color.TRANSPARENT, int(2.0 * k)).draw(get_canvas_item(), Rect2(c + Vector2(-11.0 + 8.0 * (i % 3), -11.0 + 8.0 * (i / 3)) * k, Vector2(6, 6) * k))
+		"movimentos":
+			# Um boneco a correr.
+			draw_circle(c + Vector2(4.5, -10.5) * k, 3.4 * k, ink)
+			draw_polyline(PackedVector2Array([c + Vector2(3, -5) * k, c + Vector2(-1.5, 2) * k, c + Vector2(4, 5.5) * k, c + Vector2(2.5, 12) * k]), ink, w, true)
+			draw_polyline(PackedVector2Array([c + Vector2(-1.5, 2) * k, c + Vector2(-4, 8) * k, c + Vector2(-10.5, 8.5) * k]), ink, w, true)
+			draw_polyline(PackedVector2Array([c + Vector2(-9, -1) * k, c + Vector2(-5, -5.5) * k, c + Vector2(3, -5) * k, c + Vector2(6.5, 0) * k, c + Vector2(11, -1) * k]), ink, w, true)
+		"oficina":
+			# Um pincel e uma gota de tinta.
+			draw_line(c + Vector2(11, -12) * k, c + Vector2(1.5, -1.5) * k, ink, w + 0.6, true)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(2.6, 1.6) * k, c + Vector2(-1.6, -2.6) * k, c + Vector2(-6, 0) * k, c + Vector2(-8, 5) * k, c + Vector2(-12, 9.5) * k, c + Vector2(-5, 10) * k, c + Vector2(0.5, 7) * k]), ink)
+			draw_circle(c + Vector2(8.5, 8) * k, 2.8 * k, ink)
+		"info":
+			draw_circle(c + Vector2(0, -9) * k, 2.4 * k, ink)
+			draw_line(c + Vector2(0, -3) * k, c + Vector2(0, 10) * k, ink, w + 1.2, true)
+		"mais":
+			for i in 3:
+				draw_circle(c + Vector2(-8.5 + 8.5 * i, 0) * k, 2.5 * k, ink)
 		"historia":
 			# Um balão de fala.
 			draw_polyline(PackedVector2Array([c + Vector2(-11, -9) * k, c + Vector2(11, -9) * k, c + Vector2(11, 5) * k, c + Vector2(0, 5) * k, c + Vector2(-6, 11) * k, c + Vector2(-6, 5) * k, c + Vector2(-11, 5) * k, c + Vector2(-11, -9) * k]), ink, w, true)

@@ -374,6 +374,7 @@ func hangar() -> void:
 	const HUD = preload("res://scripts/ui/game_hud.gd")
 	const ArenaView = preload("res://scripts/presentation/arena_view.gd")
 	var hud: Control = HUD.new()
+	hud.font_title = ThemeDB.fallback_font      # (um HUD fora da árvore não passou pelo _ready)
 	hud.viewer_column = VBoxContainer.new()
 	hud.add_child(hud.viewer_column)
 	hud.build_moves()

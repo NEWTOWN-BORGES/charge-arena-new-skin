@@ -41,10 +41,11 @@ func run() -> void:
 	var gestures = hud.get_node_or_null("ScrollGestures")
 	check(gestures != null, "The menus carry the shared scroll gesture")
 	hud.open_skins()
+	hud.show_hangar_grid()
 	await settle()
 
-	# The hangar opens on its collection: a grid of pilot cards taller than the screen, and a
-	# drag that starts on a card scrolls the grid instead of opening that pilot.
+	# The collection: a grid of pilot cards taller than the screen, and a drag that starts on a
+	# card scrolls the grid instead of opening that pilot.
 	var grid: ScrollContainer = hud.hangar_scroll
 	check(grid.is_visible_in_tree() and grid.get_v_scroll_bar().max_value > grid.size.y, "The collection grid has more than one screen of pilots")
 	var on_card: Vector2 = grid.get_global_rect().get_center()
@@ -54,8 +55,9 @@ func run() -> void:
 	press(gestures, on_card - Vector2(0, 120), false)
 	for i in range(60): gestures._process(0.05)
 	check(hud.hangar_grid.visible and not hud.skins_panel.visible, "A drag does not open the pilot under the finger")
-	# A pilot's page (one tap on its card) holds the details column and the strip.
+	# A pilot's page (one tap on its card) holds, on its sheet, the details column and the strip.
 	hud.open_skin_detail(hud.preview_index)
+	hud.open_hangar_sheet("info")
 	await settle()
 
 	# A column taller than its window scrolls under the finger.

@@ -1705,6 +1705,14 @@ func build_showroom() -> void:
 	showroom.name = "Showroom"
 	showroom.position = SHOWROOM
 	add_child(showroom)
+	dress_showroom(showroom)
+	# The boss's plinth, lower and a shade darker.
+	cylinder(showroom, BOSS_SPOT + Vector3(0, 0.12, 0), 1.1, 0.24, Color("6e273d"))
+	torus(showroom, BOSS_SPOT + Vector3(0, 0.24, 0), 1.1, 0.02, Color(CORAL, 0.9))
+
+## The set your pilot stands on: the floor, the pedestal and its two lamps. The hangar stands its
+## pilots on the same one (lobby_set), so they look there exactly as they do in the lobby.
+func dress_showroom(stage: Node3D) -> void:
 	var floor_node = MeshInstance3D.new()
 	var disc = PlaneMesh.new()
 	disc.size = Vector2(20, 20)
@@ -1713,28 +1721,55 @@ func build_showroom() -> void:
 	floor_mat.shader = preload("res://shaders/showroom_floor.gdshader")
 	floor_node.material_override = floor_mat
 	floor_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	showroom.add_child(floor_node)
+	stage.add_child(floor_node)
 	# A toy showroom: a mint step under a white pedestal with a thin painted lip in the team
 	# colour, on a pale floor that melts into the backdrop.
-	cylinder(showroom, Vector3(0, 0.1, 0), 1.75, 0.2, Color("123559"))
-	torus(showroom, Vector3(0, 0.2, 0), 1.75, 0.018, Color(CYAN, 0.9))
-	cylinder(showroom, Vector3(0, 0.31, 0), 1.35, 0.22, Color("24496e"))
-	torus(showroom, Vector3(0, PEDESTAL_TOP, 0), 1.35, 0.02, Color("f2cb6e"))
-	# The boss's plinth, lower and a shade darker.
-	cylinder(showroom, BOSS_SPOT + Vector3(0, 0.12, 0), 1.1, 0.24, Color("6e273d"))
-	torus(showroom, BOSS_SPOT + Vector3(0, 0.24, 0), 1.1, 0.02, Color(CORAL, 0.9))
+	cylinder(stage, Vector3(0, 0.1, 0), 1.75, 0.2, Color("123559"))
+	torus(stage, Vector3(0, 0.2, 0), 1.75, 0.018, Color(CYAN, 0.9))
+	cylinder(stage, Vector3(0, 0.31, 0), 1.35, 0.22, Color("24496e"))
+	torus(stage, Vector3(0, PEDESTAL_TOP, 0), 1.35, 0.02, Color("f2cb6e"))
 	var key = OmniLight3D.new()
 	key.position = Vector3(1.6, 3.6, 3.2)
 	key.light_color = Color("fff4e8")
 	key.light_energy = 0.55
 	key.omni_range = 9.0
-	showroom.add_child(key)
+	stage.add_child(key)
 	var rim = OmniLight3D.new()
 	rim.position = Vector3(-2.2, 2.6, -2.4)
 	rim.light_color = Color("e6eef8")
 	rim.light_energy = 0.5
 	rim.omni_range = 7.0
-	showroom.add_child(rim)
+	stage.add_child(rim)
+
+## The lobby in another window (the hangar's): the same sky, grade and lights this world has now,
+## and the same set, the pedestal's top at height zero.
+func lobby_set() -> Node3D:
+	var copy = Node3D.new()
+	copy.name = "LobbySet"
+	var air = WorldEnvironment.new()
+	air.name = "Air"
+	air.environment = presentation_environment.duplicate()
+	copy.add_child(air)
+	var layer = CanvasLayer.new()
+	layer.name = "SkyLayer"
+	layer.layer = -1
+	copy.add_child(layer)
+	var sky = ColorRect.new()
+	sky.name = "Sky"
+	sky.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sky.material = backdrop_mat.duplicate()
+	sky.material.set_shader_parameter("lobby_mode", 1.0)
+	layer.add_child(sky)
+	for lamp in [key_light, secondary_light]:
+		if is_instance_valid(lamp):
+			copy.add_child(lamp.duplicate())
+	var stage = Node3D.new()
+	stage.name = "Stage"
+	stage.position.y = -PEDESTAL_TOP
+	copy.add_child(stage)
+	dress_showroom(stage)
+	return copy
 
 func show_showroom(skin: int, boss: int, boss_dark: bool, paint: Dictionary = {}) -> void:
 	# Rebuilt only when the pilot or the boss changes.

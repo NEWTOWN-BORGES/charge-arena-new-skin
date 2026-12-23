@@ -1,7 +1,8 @@
 extends RefCounted
 ## The interface's look: its palette, its type and the shapes every panel, key and badge is
-## cut from. Panels follow the studio look of the robots: navy combat plates with a strong
-## shadow and a chunky lip under them, so the main action reads clearly over the arena.
+## cut from. The picture comes first (the robots, the map, the arena) and the interface keeps out of
+## its way: flat, see-through shapes with round corners, no rims and no lips, and one yellow key per
+## screen for the action that matters.
 ##
 ## Shapes are drawn from one small generated atlas (`atlas()`), so a whole screen of discs,
 ## rings and rounded boxes lands in a single batch instead of one draw call per shape.
@@ -14,12 +15,16 @@ const BODY_FILE = preload("res://art/fonts/Rubik-Variable.ttf")
 # main text colour and PANEL the plates, whatever their tone.
 const NIGHT = Color("090c18")
 const PANEL = Color("121829")
-const PANEL_EDGE = Color("2c3b5e")
+# Plates and cards have no rim: the edges are here for whoever asks for one with an alpha of its own.
+const PANEL_EDGE = Color(0.17, 0.23, 0.37, 0.0)
 const CARD = Color("1a2135")
 const CARD_HI = Color("252f48")
-const CARD_EDGE = Color("36466b")
+const CARD_EDGE = Color(0.21, 0.27, 0.42, 0.0)
+# The see-through dark of the keys and chips that float over a picture.
+const GLASS = Color(0.082, 0.114, 0.204, 0.78)
 const FIELD = Color("0d1221")
-const LIP = Color("05070f")
+# The lip that stood under every key and card is gone; with an alpha of its own it is a soft shade.
+const LIP = Color(0.02, 0.027, 0.06, 0.0)
 const EMPTY = Color("161c2c")
 const INK = Color("101b30")
 const WHITE = Color("f4f9ff")
@@ -73,6 +78,18 @@ static func safe_margins(canvas: Vector2) -> Vector4:
 	var ky: float = canvas.y / float(screen.y)
 	return Vector4(maxf(0.0, safe.position.x) * kx, maxf(0.0, safe.position.y) * ky, maxf(0.0, screen.x - safe.end.x) * kx, maxf(0.0, screen.y - safe.end.y) * ky)
 static var _styles: Dictionary = {}
+
+## A 3D window inside the menus, drawn at the screen's own pixels. The menus are laid out 720 wide
+## and stretched to the phone (1080 on the S23): a SubViewportContainer drew its 3D at 720 and the
+## stretch blurred it. Here the container is `density` times bigger and shown that much smaller.
+## Returns the density: points inside the window are the menu's points times it.
+static func sharpen(frame: SubViewportContainer, area: Vector2, most: float = 2.0) -> float:
+	var density := 1.0
+	if frame.is_inside_tree():
+		density = clampf(frame.get_viewport().get_final_transform().get_scale().x, 1.0, maxf(most, 1.0))
+	frame.size = area * density
+	frame.scale = Vector2.ONE / density
+	return density
 
 # --- type ----------------------------------------------------------------------------------
 static func _prepare(file: FontFile) -> FontFile:
@@ -290,12 +307,9 @@ static func halo(canvas: CanvasItem, rect: Rect2, clock: float, color: Color = S
 		s.border_color = Color(color, (0.16 + pulse * 0.1) * (1.0 - float(i) * 0.55))
 		s.draw(canvas.get_canvas_item(), rect)
 
-static func plate(canvas: CanvasItem, rect: Rect2, color: Color = PANEL, rim: Color = PANEL_EDGE, lip: float = 5.0) -> void:
-	# A panel: soft shadow, a darker lip under it, the face and its lit rim.
-	slice(canvas, rect.grow(10).grow_side(SIDE_BOTTOM, lip), SHADOW, SHADOW_CORNER, Color(0.12, 0.15, 0.2, 0.16))
-	if lip > 0.0:
-		box(canvas, rect.grow_side(SIDE_BOTTOM, lip), LIP)
-	box(canvas, rect, color, rim)
+static func plate(canvas: CanvasItem, rect: Rect2, color: Color = PANEL, rim: Color = PANEL_EDGE, _lip: float = 5.0) -> void:
+	# A plate over the picture: one flat see-through face (and a rim only when asked for).
+	box(canvas, rect, Color(color, color.a * 0.86), rim)
 
 # --- controls -------------------------------------------------------------------------------
 static func flat(color: Color, border: Color = Color.TRANSPARENT, radius: int = 18, lip: int = 0, lip_color: Color = LIP) -> StyleBoxFlat:
@@ -319,14 +333,11 @@ static func flat(color: Color, border: Color = Color.TRANSPARENT, radius: int = 
 	return s
 
 static func panel_style(color: Color = PANEL, rim: Color = PANEL_EDGE, radius: int = 26) -> StyleBoxFlat:
-	# A panel plate: lit rim and a solid dark lip under it, drawn as an offset shadow.
+	# A panel: one flat face. `rim` is kept only when it is a full colour (something chosen).
 	var key = "panel|%s|%s|%d" % [color, rim, radius]
 	if _styles.has(key):
 		return _styles[key]
-	var s: StyleBoxFlat = flat(color, rim, radius).duplicate()
-	s.shadow_color = LIP
-	s.shadow_size = 2
-	s.shadow_offset = Vector2(0, 7)
+	var s: StyleBoxFlat = flat(color, rim if rim.a >= 0.9 else Color.TRANSPARENT, radius + 4).duplicate()
 	s.content_margin_left = 22
 	s.content_margin_right = 22
 	s.content_margin_top = 18
@@ -335,32 +346,28 @@ static func panel_style(color: Color = PANEL, rim: Color = PANEL_EDGE, radius: i
 	return s
 
 static var _keys: Dictionary = {}
+const KEY_RADIUS = 28
 
 static func key_styles(kind: String) -> Dictionary:
-	# A toy key: a face on a thick lip that sinks when it is pressed. `kind` is "primary"
+	# A flat round key that shrinks a hair when it is pressed. `kind` is "primary"
 	# (the sun: one per screen), "toggle" (a chosen option) or "secondary". Built once per
 	# kind: fresh boxes on every call made each repaint count as a theme change.
 	if _keys.has(kind):
 		return _keys[kind]
-	var face = CARD
-	var lip = LIP
+	var face = GLASS
 	match kind:
 		"primary":
 			face = SUN
-			lip = SUN_LIP
 		"toggle":
-			face = MINT
-			lip = MINT_LIP
+			face = Color(0.93, 0.96, 1.0)
 		"danger":
 			face = DANGER
-			lip = Color("9c2440")
-	var normal = flat(face, Color.TRANSPARENT, 18, 6, lip)
-	var hover = flat(face.lightened(0.08), Color.TRANSPARENT, 18, 6, lip)
-	var pressed: StyleBoxFlat = flat(face.darkened(0.08), Color.TRANSPARENT, 18, 2, lip).duplicate()
-	pressed.expand_margin_top = -4
-	pressed.content_margin_top = 16
-	var disabled = flat(Color(CARD, 0.55), Color.TRANSPARENT, 18, 6, Color(LIP, 0.6))
-	var focus = flat(Color.TRANSPARENT, Color(SUN, 0.8), 20)
+	var normal = flat(face, Color.TRANSPARENT, KEY_RADIUS)
+	var hover = flat(Color(face.lightened(0.10), minf(face.a + 0.08, 1.0)), Color.TRANSPARENT, KEY_RADIUS)
+	var pressed: StyleBoxFlat = flat(face.darkened(0.12), Color.TRANSPARENT, KEY_RADIUS).duplicate()
+	pressed.set_expand_margin_all(-2)
+	var disabled = flat(Color(GLASS, 0.45), Color.TRANSPARENT, KEY_RADIUS)
+	var focus = flat(Color.TRANSPARENT, Color(SUN, 0.8), KEY_RADIUS + 2)
 	focus.set_border_width_all(3)
 	focus.draw_center = false
 	_keys[kind] = {"normal": normal, "hover": hover, "pressed": pressed, "hover_pressed": pressed, "disabled": disabled, "focus": focus}
@@ -430,7 +437,7 @@ static func theme() -> Theme:
 	# Slim scroll bars: flat() carries 18 px of padding, which made them as wide as a thumb
 	# and pushed over the controls beside them.
 	for bar in ["VScrollBar", "HScrollBar"]:
-		for part in [["scroll", Color(FIELD, 0.6)], ["grabber", CARD_EDGE], ["grabber_highlight", MUTED], ["grabber_pressed", SUN]]:
+		for part in [["scroll", Color(FIELD, 0.0)], ["grabber", Color(MUTED, 0.28)], ["grabber_highlight", MUTED], ["grabber_pressed", SUN]]:
 			var slim = StyleBoxFlat.new()
 			slim.bg_color = part[1]
 			slim.set_corner_radius_all(4)

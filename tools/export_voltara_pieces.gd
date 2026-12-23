@@ -5,11 +5,13 @@ extends SceneTree
 # 0,5 escuro, 0,45 borracha, o resto pintura), como tools/export_world.gd. Headless serve.
 #   godot --headless --path . -s tools/export_voltara_pieces.gd -- mundos aurora terra oceano orbita cidade
 #   godot --headless --path . -s tools/export_voltara_pieces.gd -- robos 0 1 2 109 106
+#   godot --headless --path . -s tools/export_voltara_pieces.gd -- robos_novos 0 1 2 … 23   (os redesenhados: <pele>_novo.glb)
 # Escreve em .qa/voltara/mundos/<id>.glb e .qa/voltara/robos/<pele>.glb (.qa fica fora do git
 # e do Godot). As peças das arenas do Castle Siege e do MATA-MATA já estão em art/worlds/.
 const View = preload("res://scripts/presentation/arena_view.gd")
 const Rules = preload("res://scripts/gameplay/arena_rules.gd")
 const Robots = preload("res://scripts/presentation/robots.gd")
+const Motion = preload("res://scripts/presentation/robot_motion.gd")
 const OUT = "res://.qa/voltara/"
 const PAINTED = 0.25
 # A cor da equipa de cada robô no mapa: a dos cartões do hangar; o AGENTE e o VOLTZ têm a sua.
@@ -25,6 +27,8 @@ func run() -> void:
 		quit(1)
 		return
 	var kind: String = args[0]
+	if kind == "robos_novos":
+		Robots.force_new = Robots.NEW_ROBOTS.values()
 	var view = View.new()
 	view.bake_export = true
 	view.quality_level = 2
@@ -69,8 +73,13 @@ func run() -> void:
 			Robots.carry_gun(body)
 			await process_frame
 			Robots.carry_gun(body)
+			var mover = Motion.of(body)
+			if mover != null:
+				# Em pé, na pose de descanso do jogo.
+				for i in 20:
+					mover.update(0.05, Vector3.ZERO, true, 0.0, false, 0.0)
 			holder = merged([body], stage, true)
-			name = "robos/%d" % skin
+			name = "robos/%d" % skin + ("_novo" if kind == "robos_novos" else "")
 			stage.queue_free()
 		var doc = GLTFDocument.new()
 		var state = GLTFState.new()
