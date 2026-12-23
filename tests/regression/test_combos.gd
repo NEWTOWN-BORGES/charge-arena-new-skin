@@ -158,9 +158,12 @@ func run() -> void:
 	column.sort_custom(func(a, b): return absf(a.p.x) + absf(a.p.y) * 0.01 < absf(b.p.x) + absf(b.p.y) * 0.01)
 	straight.p = Vector2(column[0].p.x, 0.0)
 	straight.v = Vector2(0, -Rules.BALL_SPEED * Rules.SNIPER_SPEED)
+	# (Worn bricks: a whole one takes the five lives of the shot by itself.)
+	for brick in column:
+		brick.hp = 3
 	var before_shot: int = health(r, 1)
 	step(r, 0.5)
-	check(before_shot - health(r, 1) > r.brick_lives, "CERTEIRO: what the first brick does not need goes into the one behind (%d)" % (before_shot - health(r, 1)))
+	check(before_shot - health(r, 1) > 3, "CERTEIRO: what the first brick does not need goes into the one behind (%d)" % (before_shot - health(r, 1)))
 	r = playing(["acid", "blast", ""])
 	press(r, 0)
 	var eaten: int = r.bricks.find_custom(func(b): return b.team == 1)
