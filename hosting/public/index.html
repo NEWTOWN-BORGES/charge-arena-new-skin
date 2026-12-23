@@ -5,464 +5,278 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Charge Arena</title>
 <link rel="icon" href="img/icon.webp">
+<meta name="description" content="Charge Arena: robots, brick walls and goals. Bounce your shots, smash the rival wall and score first. Out now on itch.io.">
 <meta property="og:title" content="Charge Arena">
-<meta property="og:description" content="Robots, brick walls and goals. Smash the rival wall and score first. Free on the Samsung Galaxy Store.">
-<meta property="og:image" content="img/shot/ult_helio.webp">
-
-<meta name="description" content="Charge Arena: robots, brick walls and goals. Smash the rival wall and score first. Free on the Samsung Galaxy Store.">
+<meta property="og:description" content="24 robots, 12 arenas and one wall between you and the goal. Bounce your shots, smash it and score first.">
+<meta property="og:image" content="img/hero.jpg">
+<meta name="theme-color" content="#0f0f12">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
 <style>
-/* Layout: a night-match stadium. Full-bleed hero lineup, then alternating bands of
-   4K phone screens and copy; one yellow PLAY colour for every download button. */
-:root{
-  --night:#0b1226;      /* stadium sky */
-  --deck:#13203f;       /* panels, like the in-game cards */
-  --deck-hi:#1d2f5a;
-  --line:#2a3f70;
-  --ink:#eef3ff;
-  --muted:#a9b8d8;
-  --play:#ffd23f;       /* the PLAY button */
-  --play-ink:#1b1400;
-  --jade:#2fe0b5;       /* team jade */
-  --coral:#ff4d6a;      /* team coral */
-  --display:"Lilita One","Arial Black",Impact,system-ui,sans-serif;
-  --body:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  color-scheme:dark;
-}
+/* The game's own interface: coal and white, plates that lean to the right, Anton for names, and one colour, the one of the
+   robot being looked at (it changes with the picker below). */
+:root{--night:#0f0f12;--panel:#1a1a1f;--card:#27272d;--white:#f3f4f1;--muted:#a9aab0;--sun:#ffcf48;--on-sun:#17120a;--you:#35bff2;--rival:#f4505f;
+  --title:"Anton",Impact,"Arial Narrow",sans-serif;--label:"Barlow Condensed","Arial Narrow",sans-serif;--body:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html{scroll-behavior:smooth}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
-body{margin:0;background:var(--night);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.6;overflow-x:hidden}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--night);color:var(--white);font:500 17px/1.6 var(--body);overflow-x:hidden}
 img{display:block;max-width:100%;height:auto}
-a{color:var(--jade)}
-:focus-visible{outline:3px solid var(--play);outline-offset:3px;border-radius:6px}
-.wrap{max-width:1180px;margin:0 auto;padding-inline:16px}
-
-/* language */
-html[lang="en"] .pt{display:none!important}
-html[lang="pt"] .en{display:none!important}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+html[lang="en"] .pt,html[lang="pt"] .en{display:none!important}
+.wrap{width:min(1240px,100%);margin-inline:auto;padding-inline:20px}
+.label{font:700 14px/1.2 var(--label);letter-spacing:.12em;text-transform:uppercase;color:var(--sun);transition:color .3s}
+h1,h2,h3{margin:0;font-family:var(--title);font-weight:400;text-transform:uppercase;letter-spacing:.005em;line-height:1.02}
+h2{font-size:clamp(38px,6.4vw,76px);transform:skewX(-8deg);transform-origin:0 100%}
+.lead{margin:14px 0 0;max-width:58ch;color:var(--muted);font-size:18px}
+section{padding-block:clamp(64px,9vw,120px)}
 
 /* top bar */
-.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:color-mix(in srgb,var(--night) 82%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-.bar .wrap{display:flex;align-items:center;gap:14px;padding-block:10px}
-.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font-family:var(--display);font-size:18px;letter-spacing:.02em}
-.brand img{width:36px;height:36px;border-radius:9px}
-.bar nav{display:flex;gap:18px;margin-left:auto;flex-wrap:wrap}
-.bar nav a{color:var(--muted);text-decoration:none;font-weight:700;font-size:14px;letter-spacing:.06em;text-transform:uppercase}
-.bar nav a:hover{color:var(--ink)}
-.lang{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
-.lang button{background:none;border:0;color:var(--muted);font:700 13px var(--body);padding:6px 11px;cursor:pointer;letter-spacing:.05em}
-.lang button[aria-pressed="true"]{background:var(--deck-hi);color:var(--ink)}
-@media (max-width:760px){.bar nav{display:none}.bar .lang{margin-left:auto}}
+.bar{position:sticky;top:0;z-index:20;background:rgba(15,15,18,.86);backdrop-filter:blur(12px)}
+.bar .wrap{display:flex;align-items:center;gap:26px;height:62px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font:400 22px/1 var(--title);text-transform:uppercase}
+.brand img{width:34px;height:34px}
+.brand span{transform:skewX(-8deg)}
+.bar nav{display:flex;gap:22px;margin-left:auto}
+.bar nav a{font:700 15px/1 var(--label);letter-spacing:.08em;text-transform:uppercase;text-decoration:none;color:var(--muted);padding-block:10px;box-shadow:inset 0 -3px 0 transparent;transition:color .2s,box-shadow .2s}
+.bar nav a:hover{color:var(--white);box-shadow:inset 0 -3px 0 var(--sun)}
+.lang{display:flex;gap:4px}
+.lang button{font:700 14px/1 var(--label);letter-spacing:.08em;color:var(--muted);background:var(--card);border:0;padding:9px 12px;transform:skewX(-9deg);cursor:pointer}
+.lang button[aria-pressed="true"]{background:var(--sun);color:var(--on-sun)}
+@media (max-width:820px){.bar nav{display:none}.lang{margin-left:auto}}
 
-/* buttons */
-.store{display:inline-flex;align-items:center;gap:12px;background:var(--play);color:var(--play-ink);text-decoration:none;font-family:var(--display);font-size:20px;letter-spacing:.03em;padding:14px 26px 15px;border-radius:16px;box-shadow:0 6px 0 #c79a00,0 18px 40px -12px rgba(255,210,63,.55);transition:transform .12s,box-shadow .12s}
-.store:hover{transform:translateY(-2px);box-shadow:0 8px 0 #c79a00,0 22px 50px -12px rgba(255,210,63,.7)}
-.store:active{transform:translateY(4px);box-shadow:0 2px 0 #c79a00}
-.store svg{width:30px;height:30px;flex:none}
-.store small{display:block;font-family:var(--body);font-weight:700;font-size:11px;letter-spacing:.12em;text-transform:uppercase;opacity:.75;line-height:1}
-.store span{display:block;line-height:1.1}
-.store.small{font-size:15px;padding:9px 16px 10px;border-radius:12px;box-shadow:0 4px 0 #c79a00}
-.store.small svg{width:22px;height:22px}
+/* the key */
+.key{display:inline-flex;align-items:center;gap:14px;min-height:66px;padding:10px 34px;background:var(--sun);color:var(--on-sun);text-decoration:none;transform:skewX(-9deg);transition:background .3s,filter .2s}
+.key:hover{filter:brightness(1.12)}
+.key.flat{cursor:default}.key.flat:hover{filter:none}
+.key>*{transform:skewX(9deg)}
+.key b{display:block;font:400 25px/1.05 var(--title);text-transform:uppercase}
+.key small{display:block;font:700 13px/1 var(--label);letter-spacing:.1em;text-transform:uppercase;opacity:.8}
+.key svg{width:28px;height:28px;flex:none}
+.stores{display:flex;flex-wrap:wrap;gap:12px 14px}
+.key.soon{background:var(--card);color:var(--white);padding-inline:26px;cursor:default}
+.key.soon:hover{filter:none}
+.key.soon b{color:var(--white);opacity:.72}
+.key.soon small{color:var(--sun);opacity:1;transition:color .3s}
+@media (max-width:560px){.stores .key{min-height:60px;padding-inline:24px}.key b{font-size:22px}}
 
 /* hero */
-.hero{position:relative;isolation:isolate;overflow:hidden;padding-block:48px 0;text-align:center}
-.hero::before{content:"";position:absolute;inset:0;z-index:-2;background:url(img/stadium.webp) center 30%/cover no-repeat;filter:saturate(1.15) brightness(.55)}
-.hero::after{content:"";position:absolute;inset:0;z-index:-1;background:
-  radial-gradient(60% 50% at 50% 0%,rgba(255,210,63,.25),transparent 70%),
-  linear-gradient(180deg,rgba(11,18,38,.2) 0%,rgba(11,18,38,0) 40%,var(--night) 96%)}
-.beams{position:absolute;inset:0;z-index:-1;pointer-events:none;background:
-  conic-gradient(from 200deg at 15% -10%,transparent 0 8deg,rgba(255,236,170,.13) 8deg 14deg,transparent 14deg),
-  conic-gradient(from 140deg at 85% -10%,transparent 0 8deg,rgba(170,215,255,.13) 8deg 14deg,transparent 14deg);
-  animation:sweep 9s ease-in-out infinite alternate}
-@keyframes sweep{to{transform:translateX(3%) skewX(-3deg)}}
-.kicker{display:inline-block;font-weight:700;font-size:13px;letter-spacing:.22em;text-transform:uppercase;color:var(--play);background:rgba(255,210,63,.1);border:1px solid rgba(255,210,63,.35);padding:5px 12px;border-radius:999px}
-.logo{margin:18px auto 8px;font-family:var(--display);font-weight:400;line-height:.86;font-size:clamp(56px,13vw,150px);letter-spacing:.01em;text-transform:uppercase}
-.logo .c{display:block;color:var(--play);text-shadow:0 6px 0 #b98700,0 18px 50px rgba(255,210,63,.45)}
-.logo .a{display:block;color:#fff;text-shadow:0 6px 0 #6476a8,0 18px 50px rgba(120,160,255,.35)}
-.tag{margin:18px auto 26px;max-width:34ch;font-size:clamp(18px,2.4vw,23px);color:var(--ink);text-wrap:balance}
-.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:20px}
-.chip.demo{color:var(--play-ink);background:var(--play);border-color:var(--play)}
-.demo-note{margin:16px auto 0;max-width:46ch;font-size:14px;color:var(--muted)}
-.chip{font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);background:rgba(19,32,63,.7);border-radius:999px;padding:5px 12px}
-.lineup{position:relative;margin:28px auto 0;max-width:1500px;width:112%;margin-left:-6%}
-.lineup img{width:100%;filter:drop-shadow(0 30px 40px rgba(0,0,0,.55));
-  -webkit-mask-image:linear-gradient(to bottom,#000 72%,transparent 100%),linear-gradient(to right,transparent 0,#000 9%,#000 91%,transparent 100%);
-  -webkit-mask-composite:source-in;mask-image:linear-gradient(to bottom,#000 72%,transparent 100%),linear-gradient(to right,transparent 0,#000 9%,#000 91%,transparent 100%);mask-composite:intersect}
-.floor{position:absolute;left:8%;right:8%;bottom:7%;height:22%;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,rgba(47,224,181,.35),rgba(47,224,181,.08) 60%,transparent);filter:blur(4px)}
+.hero{position:relative;isolation:isolate;min-height:min(92vh,900px);display:grid;align-items:end;overflow:hidden}
+.hero .pic{position:absolute;inset:0;z-index:-1}
+.hero .pic img{width:100%;height:100%;object-fit:cover;object-position:50% 40%}
+.hero .pic::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,15,18,.35),rgba(15,15,18,0) 26%,rgba(15,15,18,.15) 48%,var(--night) 98%),linear-gradient(90deg,rgba(15,15,18,.78),rgba(15,15,18,0) 58%)}
+.hero .wrap{padding-block:120px 64px}
+h1{font-size:clamp(72px,15vw,206px);line-height:.86;transform:skewX(-8deg);transform-origin:0 100%;text-shadow:0 14px 50px rgba(0,0,0,.5)}
+h1 i{display:block;font-style:normal;color:var(--sun);transition:color .3s}
+.hero p{margin:22px 0 30px;max-width:34ch;font-size:clamp(19px,2.1vw,24px);line-height:1.4;text-shadow:0 2px 14px rgba(0,0,0,.7)}
+.facts{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:30px;font:700 16px/1 var(--label);letter-spacing:.09em;text-transform:uppercase;color:var(--white)}
+.facts>span{display:flex;align-items:center;gap:9px}
+.facts>span::before{content:"";width:9px;height:14px;background:var(--sun);transform:skewX(-14deg)}
 
-/* sections */
-section{padding-block:72px}
-.eyebrow{font-weight:700;font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:var(--jade);margin:0 0 8px}
-h2{font-family:var(--display);font-weight:400;font-size:clamp(32px,5vw,54px);line-height:1.02;margin:0 0 14px;text-wrap:balance;text-transform:uppercase}
-h2 em{font-style:normal;color:var(--play)}
-.lead{color:var(--muted);max-width:60ch;font-size:18px;margin:0}
-.head{display:grid;gap:4px;margin-bottom:34px}
+/* how it is played */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:44px}
+.step{background:var(--panel);padding:30px 30px 34px;clip-path:polygon(22px 0,100% 0,calc(100% - 22px) 100%,0 100%)}
+.step b{display:block;font:400 30px/1.1 var(--title);text-transform:uppercase;margin-bottom:10px}
+.step i{display:block;font:400 64px/1 var(--title);font-style:normal;color:var(--sun);opacity:.95;margin-bottom:12px}
+.step p{margin:0;color:var(--muted);padding-right:14px}
+@media (max-width:860px){.steps{grid-template-columns:1fr}.step{clip-path:none}}
 
-/* phone screens */
-.phone{position:relative;border-radius:28px;padding:7px;background:linear-gradient(160deg,#3a4c7c,#121b33 60%);box-shadow:0 30px 60px -20px rgba(0,0,0,.7),inset 0 0 0 1px rgba(255,255,255,.08);cursor:zoom-in;border:0;display:block;width:100%;text-align:left;color:inherit;font:inherit}
-.phone img{border-radius:22px;aspect-ratio:9/16;object-fit:cover;width:100%;background:var(--deck)}
-.phone .cap{position:absolute;left:16px;right:16px;bottom:16px;font-weight:700;font-size:14px;line-height:1.3;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.9)}
-.phone .badge{position:absolute;top:16px;left:16px;font:700 11px var(--body);letter-spacing:.14em;text-transform:uppercase;background:var(--coral);color:#fff;padding:4px 8px;border-radius:6px}
-.phone:hover img{filter:brightness(1.08)}
+/* robots */
+.pick{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px 56px;align-items:center;margin-top:36px}
+.stage{position:relative;aspect-ratio:9/7.4;isolation:isolate}
+.stage::before{content:"";position:absolute;inset:14% 4% 0;z-index:-1;background:linear-gradient(180deg,color-mix(in srgb,var(--sun) 88%,#000),color-mix(in srgb,var(--sun) 42%,#000));clip-path:polygon(14% 0,100% 0,86% 100%,0 100%);transition:background .3s}
+.stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%}
+.who h3{margin-top:.2em;font-size:clamp(48px,6.6vw,92px);transform:skewX(-8deg);transform-origin:0 100%}
+.who p{color:var(--muted);margin:16px 0 0;max-width:52ch}
+.ult{margin-top:24px;padding:18px 22px;background:var(--panel);border-left:6px solid var(--sun);transition:border-color .3s}
+.ult b{display:block;font:400 25px/1.1 var(--title);text-transform:uppercase;margin:4px 0 6px}
+.ult p{margin:0;font-size:16px}
+.cast{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;margin-top:34px}
+.cast button{position:relative;aspect-ratio:1/1.12;background:var(--card);border:0;padding:0;cursor:pointer;overflow:hidden;clip-path:polygon(14% 0,100% 0,86% 100%,0 100%);transition:background .2s}
+.cast button img{position:absolute;left:50%;top:8%;width:170%;max-width:none;transform:translateX(-50%)}
+.cast button:hover{background:#3a3a43}
+.cast button[aria-pressed="true"]{background:var(--c)}
+@media (max-width:980px){.pick{grid-template-columns:1fr}.cast{grid-template-columns:repeat(6,1fr)}}
 
-.reel{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,300px);gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 16px 26px;margin-inline:-16px;scrollbar-width:thin}
-.reel > *{scroll-snap-align:center}
+/* arenas */
+.arenas{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:40px}
+.arena{position:relative;margin:0;overflow:hidden;background:var(--panel)}
+.arena img{width:100%;aspect-ratio:16/9;object-fit:cover;transition:transform .5s}
+.arena:hover img{transform:scale(1.045)}
+.arena figcaption{position:absolute;inset:auto 0 0;padding:46px 18px 14px;background:linear-gradient(transparent,rgba(10,10,12,.88))}
+.arena b{display:block;font:400 24px/1.1 var(--title);text-transform:uppercase}
+.arena figcaption>span{font:700 14px/1.2 var(--label);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+@media (max-width:900px){.arenas{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:560px){.arenas{gap:8px}.arena figcaption{padding:34px 10px 9px}.arena b{font-size:17px}.arena figcaption>span{font-size:12px;letter-spacing:.05em}}
 
-/* how to play */
-.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
-.step{background:var(--deck);border:1px solid var(--line);border-radius:20px;padding:22px;display:grid;gap:6px;align-content:start}
-.step b{font-family:var(--display);font-weight:400;font-size:22px;text-transform:uppercase;letter-spacing:.02em}
-.step .n{font-family:var(--display);font-size:15px;color:var(--night);background:var(--play);width:32px;height:32px;border-radius:9px;display:grid;place-items:center}
-.step p{margin:0;color:var(--muted)}
-@media (max-width:820px){.steps{grid-template-columns:1fr}}
+/* duel */
+.duel{position:relative;padding-block:0;overflow:hidden;background:linear-gradient(101deg,#14526b 0 49.8%,var(--white) 49.8% 50.2%,#6b1a26 50.2%)}
+.duel .wrap{position:relative;display:grid;grid-template-columns:1fr 1fr;align-items:end;min-height:clamp(420px,52vw,640px)}
+.duel .l,.duel .r{align-self:end;max-height:92%;object-fit:contain;object-position:50% 100%;width:118%;max-width:none}
+.duel .l{justify-self:end;margin-right:-4%}
+.duel .r{justify-self:start;transform:scaleX(-1);margin-left:-10%}
+.duel .vs{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%) skewX(-10deg);font:400 clamp(90px,16vw,220px)/1 var(--title);color:var(--white);-webkit-text-stroke:10px var(--night);paint-order:stroke fill}
+.duelo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 56px;align-items:start}
+.duelo ul{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.duelo li{padding-left:24px;position:relative;color:var(--muted)}
+.duelo li::before{content:"";position:absolute;left:0;top:.45em;width:9px;height:14px;background:var(--sun);transform:skewX(-14deg)}
+.duelo li b{color:var(--white);font-weight:600}
+@media (max-width:860px){.duelo{grid-template-columns:1fr;gap:26px}}
 
-/* split feature */
-.split{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:48px;align-items:center}
-.split.flip .copy{order:2}
-.duo{display:grid;grid-template-columns:1fr 1fr;gap:18px}
-.duo .phone:nth-child(2){transform:translateY(40px)}
-.copy ul{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:12px}
-.copy li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start}
-.copy li::before{content:"";width:12px;height:12px;margin-top:7px;border-radius:3px;background:var(--play);transform:rotate(45deg)}
-@media (max-width:860px){.split{grid-template-columns:1fr}.split.flip .copy{order:0}.duo .phone:nth-child(2){transform:translateY(24px)}}
+/* pc */
+.views{display:grid;grid-template-columns:1.7fr 1fr;grid-template-rows:1fr 1fr;gap:14px;margin-top:40px}
+.views figure{margin:0;position:relative;overflow:hidden;background:var(--panel)}
+.views figure:first-child{grid-row:span 2}
+.views img{width:100%;height:100%;object-fit:cover}
+.views figcaption{position:absolute;left:0;bottom:0;padding:9px 26px 9px 16px;background:var(--sun);color:var(--on-sun);font:700 16px/1.1 var(--label);letter-spacing:.08em;text-transform:uppercase;clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%);transition:background .3s}
+@media (max-width:760px){.views{grid-template-columns:1fr;grid-template-rows:none}.views figure:first-child{grid-row:auto}}
 
-/* roster */
-.roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
-.bot{position:relative;background:linear-gradient(180deg,var(--tint),var(--deck) 62%);border:1px solid var(--line);border-radius:22px;overflow:hidden;display:grid;grid-template-rows:auto 1fr}
-.bot .pic{aspect-ratio:4/4.2;overflow:hidden;position:relative}
-.bot .pic img{position:absolute;left:50%;bottom:-6%;width:104%;max-width:none;transform:translateX(-50%);transition:transform .35s;
-  -webkit-mask-image:linear-gradient(to bottom,#000 50%,transparent 94%),linear-gradient(to right,transparent 0,#000 14%,#000 86%,transparent 100%);
-  -webkit-mask-composite:source-in;mask-image:linear-gradient(to bottom,#000 50%,transparent 94%),linear-gradient(to right,transparent 0,#000 14%,#000 86%,transparent 100%);mask-composite:intersect}
-.bot .pic::after{content:"";position:absolute;inset:auto 0 0 0;height:40%;background:linear-gradient(to bottom,transparent,var(--deck));pointer-events:none}
-.bot:hover .pic img{transform:translateX(-50%) scale(1.05)}
-.bot .txt{padding:14px 18px 18px;display:grid;gap:4px;align-content:start}
-.bot h3{margin:0;font-family:var(--display);font-weight:400;font-size:26px;letter-spacing:.02em}
-.bot .w{font-weight:700;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--play)}
-.bot .u{font-weight:700;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--jade)}
-.bot p{margin:4px 0 0;font-size:15px;color:var(--muted);line-height:1.45}
-
-/* worlds */
-.worlds{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
-@media (max-width:960px){.worlds{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}}
-
-/* final CTA */
-.cta{position:relative;overflow:hidden;border-radius:30px;border:1px solid var(--line);background:
-  radial-gradient(80% 120% at 0% 0%,rgba(255,210,63,.18),transparent 60%),
-  radial-gradient(80% 120% at 100% 100%,rgba(47,224,181,.18),transparent 60%),var(--deck);
-  padding:40px 28px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:28px;align-items:center}
-.cta .icon{width:120px;height:120px;border-radius:28px;box-shadow:0 18px 40px -10px rgba(0,0,0,.7)}
-.cta h2{font-size:clamp(28px,4vw,42px);margin:0}
-.cta p{margin:6px 0 0;color:var(--muted)}
-.note{font-size:13px;color:var(--muted);margin-top:10px}
-@media (max-width:820px){.cta{grid-template-columns:1fr;text-align:center;justify-items:center}}
-
-/* privacy */
-.privacy-link{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--deck);border:1px solid var(--line);border-radius:22px;padding:18px 22px;color:var(--ink);text-decoration:none;font-family:var(--display);font-size:22px;text-transform:uppercase}
-.privacy-link:hover{border-color:var(--play)}
-.privacy{background:var(--deck);border:1px solid var(--line);border-radius:22px;padding:8px 22px}
-.privacy summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px;font-family:var(--display);font-size:22px;text-transform:uppercase}
-.privacy summary::-webkit-details-marker{display:none}
-.privacy summary::after{content:"+";font-size:28px;color:var(--play)}
-.privacy[open] summary::after{content:"–"}
-.privacy .doc{padding-bottom:18px;max-width:72ch}
-.privacy h3{font-family:var(--display);font-weight:400;font-size:18px;margin:22px 0 4px;color:var(--ink)}
-.privacy p,.privacy li{color:var(--muted);font-size:16px}
-.privacy ul{padding-left:20px;display:grid;gap:6px}
-.privacy strong{color:var(--ink)}
-
-footer{border-top:1px solid var(--line);padding-block:28px 40px;color:var(--muted);font-size:14px}
-footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:center}
-
-.vid{position:relative;max-width:380px;margin:0 auto;border-radius:34px;padding:8px;background:linear-gradient(160deg,#3a4c7c,#121b33 60%);box-shadow:0 40px 80px -24px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.08) inset}
-.vid video{display:block;width:100%;height:auto;aspect-ratio:9/16;border-radius:27px;background:var(--deck);object-fit:cover}
-.sound{position:absolute;right:20px;bottom:20px;background:rgba(11,18,38,.8);color:var(--ink);border:1px solid var(--line);border-radius:999px;font:700 13px var(--body);padding:7px 12px;cursor:pointer}
-
-/* lightbox */
-.lb{position:fixed;inset:0;z-index:50;background:rgba(4,8,18,.94);display:grid;place-items:center;padding:16px}
-.lb img{max-height:calc(100vh - 80px);width:auto;max-width:100%;border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.8)}
-.lb button{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:16px;background:var(--deck-hi);color:var(--ink);border:1px solid var(--line);border-radius:12px;font:700 15px var(--body);padding:8px 14px;cursor:pointer}
-.lb p{position:absolute;bottom:14px;left:16px;right:16px;text-align:center;color:var(--muted);font-size:14px;margin:0}
+/* the end */
+.end{padding-block:clamp(56px,7vw,96px);background:var(--panel)}
+.end .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:26px 40px}
+.end .icon{width:112px;height:112px}
+.end .wrap>div:not(.stores){flex:1 1 300px}
+.end p{margin:10px 0 0;color:var(--muted)}
+footer{padding-block:30px 44px;color:var(--muted);font-size:15px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-between}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 </style>
 </head>
 <body>
-
-
-<header class="bar">
-  <div class="wrap">
-    <a class="brand" href="#top"><img src="img/icon.webp" alt="" width="36" height="36">Charge Arena</a>
-    <nav aria-label="Sections">
-      <a href="#video"><span class="en">Video</span><span class="pt">Vídeo</span></a>
-      <a href="#play"><span class="en">Gameplay</span><span class="pt">Jogo</span></a>
-      <a href="#robots"><span class="en">Robots</span><span class="pt">Robôs</span></a>
-      <a href="#story"><span class="en">Story</span><span class="pt">História</span></a>
-      <a href="/privacy"><span class="en">Privacy</span><span class="pt">Privacidade</span></a>
-    </nav>
-    <div class="lang" role="group" aria-label="Language">
-      <button type="button" id="lang-en" data-lang="en" aria-pressed="true">EN</button>
-      <button type="button" id="lang-pt" data-lang="pt" aria-pressed="false">PT</button>
-    </div>
-  </div>
-</header>
+<header class="bar"><div class="wrap">
+  <a class="brand" href="#top"><img src="img/icon.webp" alt="" width="34" height="34"><span>Charge Arena</span></a>
+  <nav aria-label="Sections">
+    <a href="#game"><span class="en">The game</span><span class="pt">O jogo</span></a>
+    <a href="#robots"><span class="en">Robots</span><span class="pt">Robôs</span></a>
+    <a href="#arenas">Arenas</a>
+    <a href="#duel"><span class="en">Duel</span><span class="pt">Duelo</span></a>
+    <a href="#pc">PC</a>
+  </nav>
+  <div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en" aria-pressed="true">EN</button><button type="button" data-lang="pt" aria-pressed="false">PT</button></div>
+</div></header>
 
 <main id="top">
   <div class="hero">
-    <div class="beams"></div>
+    <div class="pic"><img src="img/hero.jpg" width="1920" height="1080" alt="HÉLIO at the Solar Crown, seen from behind, facing the rival's wall of bricks" fetchpriority="high"></div>
     <div class="wrap">
-      <span class="kicker"><span class="en">Demo · Free on Galaxy Store</span><span class="pt">Demo · Grátis na Galaxy Store</span></span>
-      <h1 class="logo"><span class="c">Charge</span><span class="a">Arena</span></h1>
-      <p class="tag"><span class="en">Robots, brick walls and goals. Smash the rival wall, bounce your shots and score first.</span><span class="pt">Robôs, muralhas de tijolos e golos. Parte a muralha rival, faz ricochete e marca primeiro.</span></p>
-      <a class="store" href="https://galaxystore.samsung.com/detail/org.chargearena.game" target="_blank" rel="noopener">
-        <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="7" width="26" height="22" rx="6" fill="currentColor"/><path d="M11 10V8a5 5 0 0 1 10 0v2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M14 13.5l6 4.5-6 4.5z" fill="#ffd23f"/></svg>
-        <span><small><span class="en">Download on</span><span class="pt">Descarrega na</span></small>Galaxy Store</span>
-      </a>
-      <p class="demo-note"><span class="en">This is a demo. The game is still being polished, so you may find a few rough edges. Tell us at dev.nettuno@gmail.com.</span><span class="pt">Isto é uma demo. O jogo ainda está a ser afinado e podes encontrar alguns defeitos. Diz-nos em dev.nettuno@gmail.com.</span></p>
-      <div class="chips">
-        <span class="chip demo">Demo</span>
-        <span class="chip"><span class="en">Free</span><span class="pt">Grátis</span></span>
-        <span class="chip"><span class="en">No ads</span><span class="pt">Sem anúncios</span></span>
-        <span class="chip"><span class="en">Plays offline</span><span class="pt">Joga offline</span></span>
-        <span class="chip"><span class="en">24 robots</span><span class="pt">24 robôs</span></span>
-        <span class="chip">EN · PT · FR · ES · IT</span>
+      <h1>Charge<i>Arena</i></h1>
+      <p><span class="en">A wall of bricks, a goal behind it and a rival on the other side. Every shot bounces.</span><span class="pt">Uma muralha de tijolos, uma baliza atrás dela e um rival do outro lado. Todos os tiros fazem ricochete.</span></p>
+      <div class="stores">
+        <span class="key flat"><span><small><span class="en">Out now on</span><span class="pt">Já disponível no</span></small><b>itch.io</b></span></span>
+        <span class="key soon"><span><small><span class="en">Coming soon</span><span class="pt">Em breve</span></small><b>Google Play</b></span></span>
+        <span class="key soon"><span><small><span class="en">Coming soon</span><span class="pt">Em breve</span></small><b>Steam</b></span></span>
       </div>
-    </div>
-    <div class="lineup">
-      <div class="floor"></div>
-      <img src="img/lineup.webp" width="3840" height="940" alt="The Charge Arena cast lined up: BIT in front with HÉLIO, MAGNUS, BATIDA, ROSCA, ECLIPSE, FAÍSCA, GANCHO, ÓRBITA, BROTO and BIGORNA.">
+      <div class="facts"><span><span class="en">24 robots</span><span class="pt">24 robôs</span></span><span>12 arenas</span><span><span class="en">26 abilities</span><span class="pt">26 abilidades</span></span><span><span class="en">No ads</span><span class="pt">Sem anúncios</span></span><span><span class="en">Plays offline</span><span class="pt">Joga-se sem net</span></span></div>
     </div>
   </div>
 
-  <section id="video">
-    <div class="wrap split">
-      <div class="vid">
-        <video id="trailer" src="video/gameplay.mp4" poster="img/poster.jpg" autoplay muted loop playsinline preload="metadata" width="1080" height="1920" aria-label="Gameplay video"></video>
-        <button type="button" class="sound" id="sound"><span class="en">Restart video</span><span class="pt">Ver do início</span></button>
-      </div>
-      <div class="copy">
-        <p class="eyebrow"><span class="en">Gameplay video</span><span class="pt">Vídeo de gameplay</span></p>
-        <h2><span class="en">Top-down or <em>third person</em>.</span><span class="pt">Vista de cima ou <em>3.ª pessoa</em>.</span></h2>
-        <p class="lead"><span class="en">Drag to turn the camera around the arena, pinch to zoom, and keep pulling in to drop behind your robot in third person. Six robots, three on three, ultimates firing on both sides.</span><span class="pt">Arrasta para rodar a câmara à volta da arena, aproxima com dois dedos e continua a puxar para ficares atrás do teu robô em 3.ª pessoa. Seis robôs, três contra três, ultimates dos dois lados.</span></p>
-        <ul>
-          <li><span><span class="en">Classic top-down view for precise bounces.</span><span class="pt">Vista de cima clássica para ricochetes certeiros.</span></span></li>
-          <li><span><span class="en">Third-person camera that follows your aim.</span><span class="pt">Câmara em 3.ª pessoa que segue a tua mira.</span></span></li>
-          <li><span><span class="en">3 v 3 squad arena on a giant map.</span><span class="pt">Arena 3 contra 3 num mapa gigante.</span></span></li>
-        </ul>
-      </div>
+  <section id="game"><div class="wrap">
+    <h2><span class="en">Three moves to win</span><span class="pt">Três jogadas para ganhar</span></h2>
+    <div class="steps">
+      <div class="step"><i>1</i><b><span class="en">Work the angle</span><span class="pt">Faz a tabela</span></b><p><span class="en">Run along your arc to aim. The side walls send the shot back, and the accelerators in them double its bite.</span><span class="pt">Corre pelo teu arco para apontar. As paredes devolvem o tiro e os aceleradores que têm dobram-lhe a força.</span></p></div>
+      <div class="step"><i>2</i><b><span class="en">Break the wall</span><span class="pt">Parte a muralha</span></b><p><span class="en">Each brick you break charges your two abilities and your ultimate. Chain the right ones and they become a combo.</span><span class="pt">Cada tijolo que partes carrega as tuas duas abilidades e a ultimate. Junta as certas e tens um combo.</span></p></div>
+      <div class="step"><i>3</i><b><span class="en">Score</span><span class="pt">Marca</span></b><p><span class="en">With the wall down the goal opens. Put one shot in, and mind your own. First to two wins.</span><span class="pt">Com a muralha no chão, a baliza abre-se. Mete lá um tiro e olha pela tua. Ganha quem chegar a dois.</span></p></div>
     </div>
-  </section>
+  </div></section>
 
-  <section id="play">
-    <div class="wrap">
-      <div class="head">
-        <p class="eyebrow"><span class="en">Gameplay · 4K captures</span><span class="pt">Jogo · capturas em 4K</span></p>
-        <h2><span class="en">Every shot <em>bounces</em>. Every brick counts.</span><span class="pt">Cada tiro <em>faz ricochete</em>. Cada tijolo conta.</span></h2>
-        <p class="lead"><span class="en">Tap to shoot, drag to aim. Each robot carries its own ultimate, and the right one at the right time turns a match around. Tap any screen to see it at full 4K.</span><span class="pt">Toca para disparar, arrasta para apontar. Cada robô tem a sua ultimate, e a certa no momento certo vira a partida. Toca num ecrã para o ver em 4K.</span></p>
-      </div>
-      <div class="reel" id="reel"></div>
+  <section id="robots" style="padding-top:0"><div class="wrap">
+    <h2><span class="en">Pick your robot</span><span class="pt">Escolhe o teu robô</span></h2>
+    <p class="lead"><span class="en">Twelve pilots, and the twelve versions ECLIPSE got to. Beat one in the story and it is yours, ultimate included.</span><span class="pt">Doze pilotos, e as doze versões a que o ECLIPSE chegou. Vence um na História e fica teu, com a ultimate.</span></p>
+    <div class="pick">
+      <div class="stage"><img id="r-pic" alt="" width="900" height="740"></div>
+      <div class="who" aria-live="polite"><span class="label" id="r-weapon"></span><h3 id="r-name"></h3><p id="r-about"></p>
+        <div class="ult" id="r-ult"><span class="label">Ultimate</span><b id="r-ultname"></b><p id="r-ulttext"></p></div></div>
     </div>
-  </section>
+    <div class="cast" id="cast" role="group" aria-label="Robots"></div>
+  </div></section>
 
-  <section>
-    <div class="wrap">
-      <div class="steps">
-        <div class="step"><span class="n">1</span><b><span class="en">Shoot &amp; bounce</span><span class="pt">Dispara e ricocheteia</span></b><p><span class="en">Shots ricochet off the walls. Use the angles to reach the bricks hiding behind the front row.</span><span class="pt">Os tiros fazem ricochete nas paredes. Usa os ângulos para chegar aos tijolos escondidos.</span></p></div>
-        <div class="step"><span class="n">2</span><b><span class="en">Smash the wall</span><span class="pt">Parte a muralha</span></b><p><span class="en">Every brick you break charges your abilities and goes into your bank for the power shop.</span><span class="pt">Cada tijolo que partes enche as habilidades e fica guardado para a loja de poderes.</span></p></div>
-        <div class="step"><span class="n">3</span><b><span class="en">Score the goal</span><span class="pt">Marca o golo</span></b><p><span class="en">Open a hole, put the ball in the rival's goal and defend your own. First to two goals wins.</span><span class="pt">Abre um buraco, mete a bola na baliza rival e defende a tua. Ganha quem marcar dois golos.</span></p></div>
-      </div>
-    </div>
-  </section>
+  <section id="arenas" style="padding-top:0"><div class="wrap">
+    <h2><span class="en">Twelve home grounds</span><span class="pt">Doze casas</span></h2>
+    <p class="lead"><span class="en">Every pilot plays at home somewhere in the city of Voltara, with its own ring, its own wall and its own sound.</span><span class="pt">Cada piloto joga em casa num sítio da cidade de Voltara, com o seu ringue, a sua muralha e o seu som.</span></p>
+    <div class="arenas" id="arena-grid"></div>
+  </div></section>
 
-  <section id="robots">
-    <div class="wrap">
-      <div class="head">
-        <p class="eyebrow"><span class="en">The cast</span><span class="pt">O elenco</span></p>
-        <h2><span class="en">12 robots. 12 <em>ultimates</em>.</span><span class="pt">12 robôs. 12 <em>ultimates</em>.</span></h2>
-        <p class="lead"><span class="en">Beat a boss in story mode and its skin is yours, ultimate included. Each one also has a HARD neon version: 24 skins in all.</span><span class="pt">Vence um chefe no modo história e a skin dele fica tua, com a ultimate. Cada um tem ainda uma versão DIFÍCIL com néon: 24 skins ao todo.</span></p>
-      </div>
-      <div class="roster" id="roster"></div>
-    </div>
-  </section>
+  <section class="duel" aria-hidden="true"><div class="wrap"><img class="l" src="img/robots/0.webp" alt="" width="900" height="740"><img class="r" src="img/robots/5.webp" alt="" width="900" height="740"><span class="vs">VS</span></div></section>
+  <section id="duel"><div class="wrap duelo">
+    <div><h2><span class="en">Two phones, one Wi-Fi</span><span class="pt">Dois telemóveis, um Wi-Fi</span></h2><p class="lead"><span class="en">No account and no internet: one hosts, the other finds the match on the list.</span><span class="pt">Sem conta e sem internet: um cria a partida, o outro encontra-a na lista.</span></p></div>
+    <ul>
+      <li><span class="en"><b>Pick in secret.</b> Robot and abilities stay hidden until both are ready.</span><span class="pt"><b>Escolhe em segredo.</b> O robô e as abilidades só se mostram quando os dois estão prontos.</span></li>
+      <li><span class="en"><b>The host chooses the ground,</b> with a preview of each arena.</span><span class="pt"><b>Quem recebe escolhe o campo,</b> com um vídeo de cada arena.</span></li>
+      <li><span class="en"><b>Rematch on the spot.</b> The room keeps count of the wins.</span><span class="pt"><b>Desforra na hora.</b> A sala vai contando as vitórias.</span></li>
+      <li><span class="en"><b>Ranked, too:</b> twelve tiers from Iron to Sovereign, against bots.</span><span class="pt"><b>E há ranqueada:</b> doze escalões, de Ferro a Soberano, contra bots.</span></li>
+    </ul>
+  </div></section>
 
-  <section id="story">
-    <div class="wrap split">
-      <div class="duo">
-        <button class="phone" type="button" data-full="img/full/story_rosca.webp" data-cap-en="Story mode: ROSCA" data-cap-pt="Modo história: ROSCA"><img src="img/shot/story_rosca.webp" alt="Story mode conversation with ROSCA" loading="lazy" width="1080" height="1920"></button>
-        <button class="phone" type="button" data-full="img/full/story_batida.webp" data-cap-en="Story mode: BATIDA" data-cap-pt="Modo história: BATIDA"><img src="img/shot/story_batida.webp" alt="Story mode conversation with BATIDA" loading="lazy" width="1080" height="1920"></button>
-      </div>
-      <div class="copy">
-        <p class="eyebrow"><span class="en">Story mode · two seasons</span><span class="pt">Modo história · duas temporadas</span></p>
-        <h2><span class="en">A student robot. A <em>cup</em> to win.</span><span class="pt">Um robô estudante. Uma <em>taça</em> para ganhar.</span></h2>
-        <p class="lead"><span class="en">BIT has no money for university, so it enters the Charge Arena Cup. Eleven rivals, robot voices, VS cards, and a second season where its friends come back corrupted by a black sun.</span><span class="pt">O BIT não tem dinheiro para a universidade, por isso entra na Taça Charge Arena. Onze rivais, vozes robóticas, cartões VS e uma segunda temporada em que os amigos voltam corrompidos por um sol negro.</span></p>
-        <ul>
-          <li><span><span class="en">Normal season unlocks each boss's skin.</span><span class="pt">A temporada normal desbloqueia a skin de cada chefe.</span></span></li>
-          <li><span><span class="en">Hard season unlocks the neon skins.</span><span class="pt">A temporada difícil desbloqueia as skins de néon.</span></span></li>
-          <li><span><span class="en">Fully voiced robot chatter in five languages of text.</span><span class="pt">Vozes robóticas e texto em cinco línguas.</span></span></li>
-        </ul>
-      </div>
+  <section id="pc" style="padding-top:0"><div class="wrap">
+    <h2><span class="en">On PC, behind the robot</span><span class="pt">No PC, atrás do robô</span></h2>
+    <p class="lead"><span class="en">A Windows version is being tested: real shadows and reflections, mouse aim and three views on one key.</span><span class="pt">Há uma versão para Windows em testes: sombras e reflexos a sério, mira com o rato e três vistas numa só tecla.</span></p>
+    <div class="views">
+      <figure><img src="img/pc/terceira.jpg" alt="Third person view of a match" loading="lazy" width="1280" height="720"><figcaption><span class="en">Third person</span><span class="pt">3.ª pessoa</span></figcaption></figure>
+      <figure><img src="img/pc/primeira.jpg" alt="First person view of a match" loading="lazy" width="960" height="540"><figcaption><span class="en">First person</span><span class="pt">1.ª pessoa</span></figcaption></figure>
+      <figure><img src="img/pc/campo.jpg" alt="The whole field, seen from the side" loading="lazy" width="960" height="540"><figcaption><span class="en">Whole field</span><span class="pt">Campo todo</span></figcaption></figure>
     </div>
-  </section>
+  </div></section>
 
-  <section>
-    <div class="wrap split flip">
-      <div class="duo">
-        <button class="phone" type="button" data-full="img/full/powers.webp" data-cap-en="Power shop" data-cap-pt="Loja de poderes"><img src="img/shot/powers.webp" alt="The power shop" loading="lazy" width="1080" height="1920"></button>
-        <button class="phone" type="button" data-full="img/full/bricks.webp" data-cap-en="Workshop: wall bricks" data-cap-pt="Oficina: tijolos da muralha"><img src="img/shot/bricks.webp" alt="The workshop brick viewer" loading="lazy" width="1080" height="1920"></button>
+  <section class="end" id="download"><div class="wrap">
+    <img class="icon" src="img/icon.webp" alt="" width="112" height="112" loading="lazy">
+    <div><h2><span class="en">Your turn</span><span class="pt">É a tua vez</span></h2><p><span class="en">Free demo. No ads, no account. It is still being polished: tell us what you find at dev.nettuno@gmail.com.</span><span class="pt">Demo grátis. Sem anúncios e sem conta. Ainda está a ser afinada: diz-nos o que encontrares para dev.nettuno@gmail.com.</span></p></div>
+    <div class="stores">
+        <span class="key flat"><span><small><span class="en">Out now on</span><span class="pt">Já disponível no</span></small><b>itch.io</b></span></span>
+        <span class="key soon"><span><small><span class="en">Coming soon</span><span class="pt">Em breve</span></small><b>Google Play</b></span></span>
+        <span class="key soon"><span><small><span class="en">Coming soon</span><span class="pt">Em breve</span></small><b>Steam</b></span></span>
       </div>
-      <div class="copy">
-        <p class="eyebrow"><span class="en">Powers &amp; workshop</span><span class="pt">Poderes e oficina</span></p>
-        <h2><span class="en">Spend your <em>bricks</em>.</span><span class="pt">Gasta os teus <em>tijolos</em>.</span></h2>
-        <p class="lead"><span class="en">Trade the bricks you break for 24 abilities and take two into every match. Then dress your robot in the workshop.</span><span class="pt">Troca os tijolos que partes por 24 habilidades e leva duas para cada partida. Depois veste o teu robô na oficina.</span></p>
-        <ul>
-          <li><span><span class="en">Blasts, lasers, shields, magnets, mortars, freeze rays and more.</span><span class="pt">Explosões, lasers, escudos, ímanes, morteiros, gelo e muito mais.</span></span></li>
-          <li><span><span class="en">Paint jobs and shot colours for every pilot.</span><span class="pt">Pinturas e cores de disparo para cada piloto.</span></span></li>
-          <li><span><span class="en">Ten brick styles for your wall: safes, barrels, towers, crystals, neon orbs.</span><span class="pt">Dez estilos de tijolo: cofres, barris, torres, cristais, orbes de néon.</span></span></li>
-        </ul>
-      </div>
-    </div>
-  </section>
-
-  <section id="worlds">
-    <div class="wrap">
-      <div class="head">
-        <p class="eyebrow"><span class="en">Arenas</span><span class="pt">Arenas</span></p>
-        <h2><span class="en">Worlds full of <em>life</em>.</span><span class="pt">Mundos cheios de <em>vida</em>.</span></h2>
-        <p class="lead"><span class="en">A sky island, a mountain valley, an undersea base, an orbital station, a city rooftop, and neon worlds for the night.</span><span class="pt">Ilha no céu, vale com montanhas, base submarina, estação orbital, telhado da cidade e mundos de néon para a noite.</span></p>
-      </div>
-      <div class="worlds" id="worlds-grid"></div>
-    </div>
-  </section>
-
-  <section id="download">
-    <div class="wrap">
-      <div class="cta">
-        <img class="icon" src="img/icon.webp" alt="Charge Arena icon" width="120" height="120">
-        <div>
-          <h2><span class="en">Ready for the <em>Cup</em>?</span><span class="pt">Pronto para a <em>Taça</em>?</span></h2>
-          <p><span class="en">Free demo. No ads. No account. Android 7.0 or newer.</span><span class="pt">Demo grátis. Sem anúncios. Sem conta. Android 7.0 ou mais recente.</span></p>
-        </div>
-        <a class="store" href="https://galaxystore.samsung.com/detail/org.chargearena.game" target="_blank" rel="noopener">
-          <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="7" width="26" height="22" rx="6" fill="currentColor"/><path d="M11 10V8a5 5 0 0 1 10 0v2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M14 13.5l6 4.5-6 4.5z" fill="#ffd23f"/></svg>
-          <span><small><span class="en">Download on</span><span class="pt">Descarrega na</span></small>Galaxy Store</span>
-        </a>
-      </div>
-    </div>
-  </section>
-
-  <section id="privacy">
-    <div class="wrap">
-      <a class="privacy-link" href="/privacy"><span class="en">Privacy policy</span><span class="pt">Política de privacidade</span> <span aria-hidden="true">→</span></a>
-    </div>
-  </section>
+  </div></section>
 </main>
 
-<footer>
-  <div class="wrap">
-    <span>© 2026 Charge Arena · Neuton Borges</span>
-    <span><span class="en">Contact</span><span class="pt">Contacto</span>: dev.nettuno@gmail.com</span>
-    <a class="store small" href="https://galaxystore.samsung.com/detail/org.chargearena.game" target="_blank" rel="noopener">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="7" width="26" height="22" rx="6" fill="currentColor"/><path d="M11 10V8a5 5 0 0 1 10 0v2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M14 13.5l6 4.5-6 4.5z" fill="#ffd23f"/></svg>
-      <span>Galaxy Store</span>
-    </a>
-  </div>
-</footer>
-
-<div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Screenshot">
-  <img id="lb-img" alt="">
-  <button type="button" id="lb-close"><span class="en">Close ✕</span><span class="pt">Fechar ✕</span></button>
-  <p id="lb-cap"></p>
-</div>
+<footer><div class="wrap"><span>© 2026 Charge Arena · Neuton Borges</span><span><span class="en">Contact</span><span class="pt">Contacto</span>: dev.nettuno@gmail.com</span><a href="/privacy"><span class="en">Privacy policy</span><span class="pt">Política de privacidade</span></a></div></footer>
 
 <script>
-const SHOTS = [
-  {id:"ult_helio", en:"HÉLIO · Solar Crown ultimate", pt:"HÉLIO · ultimate Coroa Solar", badge:"Ultimate"},
-  {id:"ult_eclipse", en:"ECLIPSE · Singularity: the two big waves", pt:"ECLIPSE · Singularidade: as duas ondas grandes", badge:"Ultimate"},
-  {id:"chase_10", en:"Third person: HÉLIO", pt:"3.ª pessoa: HÉLIO", badge:"3rd person"},
-  {id:"chase_8", en:"Third person: BATIDA", pt:"3.ª pessoa: BATIDA", badge:"3rd person"},
-  {id:"lobby", en:"Lobby with BIT", pt:"Lobby com o BIT"},
-  {id:"hangar_9", en:"Hangar: GANCHO", pt:"Hangar: GANCHO"},
-  {id:"hangar_10", en:"Hangar: HÉLIO", pt:"Hangar: HÉLIO"},
-  {id:"hangar_8", en:"Hangar: BATIDA", pt:"Hangar: BATIDA"},
-  {id:"hangar_5", en:"Hangar: ECLIPSE", pt:"Hangar: ECLIPSE"},
-  {id:"hangar_6", en:"Hangar: ROSCA", pt:"Hangar: ROSCA"},
-  {id:"hangar_2", en:"Hangar: ÓRBITA", pt:"Hangar: ÓRBITA"}
-];
-const WORLDS = [
-  {id:"match_1", en:"Undersea base · vs SALVO", pt:"Base submarina · contra SALVO"},
-  {id:"match_3", en:"Undersea base · vs BATIDA", pt:"Base submarina · contra BATIDA"},
-  {id:"match_5", en:"Garden island · vs BROTO", pt:"Ilha jardim · contra BROTO"},
-  {id:"match_7", en:"City rooftop · vs FAÍSCA", pt:"Telhado da cidade · contra FAÍSCA"},
-  {id:"match_9", en:"Garden island · Eclipse outpost", pt:"Ilha jardim · Posto Eclipse"}
-];
-const CAST = [
-  {i:0, n:"BIT", tint:"#2a63c9", w:["Arm Cannon","Canhão de Braço"], u:["No ultimate: earn them in story mode","Sem ultimate: ganha-as no modo história"], d:["The circuit's standard robot: a screen head with a smile, a signal antenna and a reliable arm cannon.","O robô de série do circuito: cabeça-ecrã com um sorriso, antena de sinal e um canhão de braço fiável."]},
-  {i:10, n:"HÉLIO", tint:"#b8892a", w:["Solar Sceptre","Ceptro Solar"], u:["Solar Crown","Coroa Solar"], d:["Lord of the circuit. A thick sunbeam crosses the whole arena: 2 damage to everything it catches.","O senhor do circuito. Um raio de sol grosso atravessa a arena inteira: 2 de dano a tudo o que apanha."]},
-  {i:5, n:"ECLIPSE", tint:"#5b5577", w:["Ring Cannon","Canhão de Anéis"], u:["Singularity","Singularidade"], d:["The executioner. Shockwaves drag everything toward its core, then one huge wave rips through the rival wall.","O carrasco. Ondas de choque puxam tudo para o núcleo e depois uma onda enorme rasga a muralha rival."]},
-  {i:8, n:"BATIDA", tint:"#c8364c", w:["Shock Syringe","Seringa de Choque"], u:["Surge","Adrenalina"], d:["The circuit's nurse and BIT's friend. Her Surge is a shot of adrenaline: boosted shots at double fire rate.","A enfermeira do circuito e amiga do BIT. A ultimate é uma injeção de adrenalina: tiros reforçados com o dobro da cadência."]},
-  {i:6, n:"ROSCA", tint:"#2b5d8a", w:["Rivet Minigun","Minigun de Rebites"], u:["Sentries","Sentinelas"], d:["The workshop engineer. Builds two automatic minigun sentries in the middle of the ring in seconds.","O engenheiro da oficina. Monta duas sentinelas de minigun automáticas no meio do ringue em segundos."]},
-  {i:9, n:"GANCHO", tint:"#9a2b2b", w:["Hook Blunderbuss","Bacamarte de Gancho"], u:["Plunder","Pilhagem"], d:["Pirate of the routes. Its Plunder swaps the two walls in mid-air: what the rival had becomes yours.","Pirata das rotas. A Pilhagem troca as duas muralhas no ar: o que o rival tinha passa a ser teu."]},
-  {i:11, n:"MAGNUS", tint:"#2a4fa8", w:["Imperial Gauntlet","Manopla Imperial"], u:["Imperial Bazooka","Bazuca Imperial"], d:["Four titles, one name. The gauntlet turns into a bazooka and the rocket bursts over a large area.","Quatro títulos, um nome. A manopla vira bazuca e o foguete rebenta numa área grande."]},
-  {i:7, n:"FAÍSCA", tint:"#d0632f", w:["Tesla Coil","Bobina Tesla"], u:["Thunderstorm","Trovoada"], d:["Storm chaser. Two seconds of lightning striking at random across the rival's field.","Caçador de tempestades. Dois segundos de raios a cair ao acaso no campo rival."]},
-  {i:1, n:"SALVO", tint:"#c9542a", w:["Twin Missile Launcher","Lança-mísseis Duplo"], u:["Missile Volley","Salva de Mísseis"], d:["Workshop gunner. The shoulder pod fires four missiles that burst over the rival's wall.","Artilheiro da oficina. O lançador do ombro dispara quatro mísseis que rebentam sobre a muralha rival."]},
-  {i:2, n:"ÓRBITA", tint:"#5a5fc9", w:["Plasma Scope","Mira de Plasma"], u:["Meteor Shower","Chuva de Meteoros"], d:["Sky cartographer with a spinning planetary ring. Calls down a second of meteors on the rival's half.","Cartógrafo do céu com um anel planetário a rodar. Faz cair um segundo de meteoros no meio-campo rival."]},
-  {i:3, n:"BROTO", tint:"#4f9a3a", w:["Seeder","Semeador"], u:["Blossom","Floração"], d:["Greenhouse gardener. Heals every brick of your wall, and the whole ones grow stronger.","Jardineiro de estufa. Cura todos os tijolos da tua muralha, e os inteiros ficam mais fortes."]},
-  {i:4, n:"BIGORNA", tint:"#c99a17", w:["Drill","Perfuradora"], u:["Crystal Plating","Blindagem de Cristal"], d:["Shipyard heavy on tank tracks. Armours your wall in crystal: every hit loses a point of damage.","Pesado de estaleiro com lagartas. Blinda a muralha em cristal: cada golpe perde um ponto de dano."]}
-];
-const lang = () => document.documentElement.lang === "pt" ? "pt" : "en";
-function phone(s, folder) {
-  const b = document.createElement("button");
-  b.className = "phone"; b.type = "button";
-  b.dataset.full = "img/full/" + s.id + ".webp";
-  b.dataset.capEn = s.en; b.dataset.capPt = s.pt;
-  b.innerHTML = (s.badge ? '<span class="badge">' + s.badge + '</span>' : "") +
-    '<img src="img/shot/' + s.id + '.webp" alt="' + s.en + '" loading="lazy" width="1080" height="1920">' +
-    '<span class="cap"><span class="en">' + s.en + '</span><span class="pt">' + s.pt + '</span></span>';
-  return b;
+const ROBOTS = [{"c":"#35cdb8","pt":{"n":"BIT","u":"","ut":"","a":"Um robô de série que estuda engenharia e faz as contas aos ressaltos: «é só geometria». Cabeça-ecrã com sorriso, óculos da mota na testa, blusão da universidade, uma mochila-jato que ele próprio montou e ancas em transferidor. A mão recolhe, o antebraço abre-se em quatro chapas e o canhão de bobinas cresce lá de dentro.","w":"Canhão de Braço"},"en":{"n":"BIT","u":"","ut":"","a":"A standard robot studying engineering, who works out every ricochet: “it's only geometry”. A screen head with a smile, bike goggles on its forehead, a varsity jacket, a jet backpack it built itself and protractor hips. The hand draws in, the forearm opens in four plates and the coil cannon grows out of it.","w":"Arm Cannon"}},{"c":"#ff9a3c","pt":{"n":"SALVO","u":"CHUVA DE MÍSSEIS","ut":"O casulo do ombro dispara quatro mísseis, um atrás do outro, com fogo e rasto de fumo. Caem ao acaso sobre a muralha do rival e cada um rebenta numa área pequena: 2 de dano.","a":"Veterano da grande guerra robótica: velho, amolgado e remendado, mas ainda dá cartas; o casulo de mísseis abre no ombro e a metralhadora pesada sai da mão.","w":"Metralhadora Pesada"},"en":{"n":"SALVO","u":"MISSILE VOLLEY","ut":"The shoulder pod fires four missiles, one after another, with fire and smoke trails. They fall at random on the rival's wall and each bursts over a small area: 2 damage.","a":"Veteran of the great robot war: old, dented and patched, but still in the game; the missile pod opens on his shoulder and the heavy machine gun comes out of his hand.","w":"Heavy Machine Gun"}},{"c":"#a98bff","pt":{"n":"ÓRBITA","u":"CHUVA DE METEOROS","ut":"Um segundo de meteoros roxos e amarelos a cair sobre metade do campo do rival, 1 de dano cada.","a":"Astrónoma calculista num fato espacial: quem o conduz é um robozinho de olhos-ecrã dentro do capacete. Um anel de planeta roda-lhe à cintura e a mão desdobra-se na luneta de plasma.","w":"Luneta de Plasma"},"en":{"n":"ÓRBITA","u":"METEOR SHOWER","ut":"One second of purple and yellow meteors falling on half of the rival's field, 1 damage each.","a":"A calculating astronomer in a space suit: the pilot is a little screen-eyed robot inside the helmet. A planet ring spins round the waist and the hand unfolds into the plasma scope.","w":"Plasma Scope"}},{"c":"#8fd85a","pt":{"n":"BROTO","u":"FLORESCER","ut":"Cura 2 de vida em cada tijolo teu; os que já estão inteiros ganham mais 2 e crescem.","a":"Jardineiro de estufa, simpático e bem-disposto: folhas como orelhas, um vaso de flores às costas e um semeador de sementes de luz.","w":"Semeador"},"en":{"n":"BROTO","u":"BLOSSOM","ut":"Heals 2 health on each of your bricks; those already whole gain 2 more and grow.","a":"Greenhouse gardener, friendly and cheerful: leaves for ears, a flower pot on its back and a seeder of light seeds.","w":"Seeder"}},{"c":"#f7b91e","pt":{"n":"BIGORNA","u":"COURACA DE CRISTAL","ut":"Sete segundos com a tua muralha blindada a cristal: cada pancada que lhe acerta perde uma vida pelo caminho. O tiro normal deixa de lhe fazer nada, o turbinado tira 1 em vez de 2 e uma ultimate de 3 tira 2.","a":"Forte e robusto, uma máquina de carregar e escavar pesos: cabeça-visor com pirilampo, faixas de perigo, lagartas nos pés e uma broca no braço que fura qualquer muralha.","w":"Perfuradora"},"en":{"n":"BIGORNA","u":"CRYSTAL PLATING","ut":"Seven seconds with your wall armoured in crystal: every hit loses one point of damage on the way. Normal shots do nothing, boosted ones deal 1 instead of 2 and a 3-damage ultimate deals 2.","a":"Strong and sturdy, a machine for hauling and digging heavy loads: a visor head with a beacon, hazard stripes, tracks on its feet and an arm drill that bores through any wall.","w":"Drill"}},{"c":"#8a5cff","pt":{"n":"ECLIPSE","u":"SINGULARIDADE","ut":"Três ondas de choque caem do céu e varrem a arena: tudo o que apanham perde o rumo e é arrastado em câmara lenta até ao Eclipse. Quando está tudo compactado, o núcleo larga uma só onda enorme, que corre o mapa todo e sai para lá dele: 3 de dano na primeira fila da muralha do rival, 2 na de trás e 1 nas seguintes.","a":"O grande vilão: foi ele que abriu a anomalia e que corrompeu os outros pilotos. Traz a singularidade a pairar na garra, lâminas de obsidiana a flutuar atrás dos ombros e, entre os cornos, o sol do HÉLIO apagado. Ninguém sabe o seu passado: raspou o próprio número. Nunca sorri. O punho recolhe e as lascas do braço voam até formarem a Espada do Eclipse.","w":"Espada do Eclipse"},"en":{"n":"ECLIPSE","u":"SINGULARITY","ut":"Three shockwaves fall from the sky and sweep the arena: everything they catch loses its course and is dragged in slow motion toward Eclipse. When it's all packed together, the core releases one huge wave that runs across the whole map and beyond: 3 damage to the front row of the rival's wall, 2 to the one behind and 1 to the rest.","a":"The arch-villain: he opened the anomaly and corrupted the other pilots. A singularity hovers over his claw, obsidian blades float behind his shoulders and, between his horns, hangs HÉLIO's sun, put out. Nobody knows his past: he scratched off his own number. He never smiles. His fist folds away and the shards on his arm fly out to form the Eclipse Sword.","w":"Eclipse Sword"}},{"c":"#4f9bea","pt":{"n":"ROSCA","u":"SENTINELAS","ut":"Duas miniguns automáticas ficam de pé no meio do ringue. Disparam sozinhas, 2 de dano e sem ricochete, atacam a muralha do rival e metem golo se a baliza já estiver aberta. São resistentes — 5 vidas cada — mas estão expostas.","a":"Engenheiro da oficina, velho, rezingão e sabichão, mas boa pessoa: capacete de obra com lanterna, fato-macaco com faixas refletoras, cinto de ferramentas e chave inglesa na mão. Monta sentinelas de minigun em segundos.","w":"Minigun de Rebites"},"en":{"n":"ROSCA","u":"SENTRIES","ut":"Two automatic miniguns stand in the middle of the ring. They fire on their own, 2 damage and no ricochet, attack the rival's wall and score if the goal is already open. They're tough — 5 lives each — but exposed.","a":"The workshop engineer: old, grumpy and a know-it-all, but good at heart. A hard hat with a lamp, overalls with reflective bands, a tool belt and a wrench in hand. Builds minigun sentries in seconds.","w":"Rivet Minigun"}},{"c":"#59dcf0","pt":{"n":"FAÍSCA","u":"TROVOADA","ut":"Dois segundos de raios a cair ao acaso no campo do rival, 2 de dano cada.","a":"Caçador de tempestades com hábitos de ninja, rápido como um relâmpago: capuz e máscara de aço, roupa de chapas, uma crista elétrica e seis tambores do trovão a flutuar atrás dele. O antebraço abre-se numa besta de raios.","w":"Besta de Relâmpagos"},"en":{"n":"FAÍSCA","u":"THUNDERSTORM","ut":"Two seconds of lightning striking at random on the rival's field, 2 damage each.","a":"A storm hunter with a ninja's habits, fast as lightning: steel hood and mask, clothes made of plates, an electric crest and six thunder drums floating behind him. His forearm unfolds into a crossbow of bolts.","w":"Lightning Crossbow"}},{"c":"#f04a5e","pt":{"n":"BATIDA","u":"SOBRECARGA","ut":"Seis segundos com a manopla em sobrecarga: cada tiro teu sai turbinado, com 2 de dano, e a cadencia duplica.","a":"Médica do circuito, atenciosa com toda a gente e amiga do BIT: bandelete com o espelho de médico, bata branca aberta por cima da cápsula de comprimido, estetoscópio, prancheta na mão e mochila com dois frascos acesos. Dispara com uma seringa gigante e a SOBRECARGA é uma dose de adrenalina.","w":"Seringa de Choque"},"en":{"n":"BATIDA","u":"SURGE","ut":"Six seconds with the gauntlet in overdrive: every shot comes out boosted, with 2 damage, and the fire rate doubles.","a":"The circuit's doctor, caring with everyone and BIT's friend: a headband with a doctor's mirror, an open white coat over her pill-capsule torso, a stethoscope, a clipboard in hand and a backpack with two glowing vials. Fires a giant syringe, and her SURGE is a shot of adrenaline.","w":"Shock Syringe"}},{"c":"#e8573a","pt":{"n":"GANCHO","u":"PILHAGEM","ut":"As duas muralhas cruzam-se no ar, tijolo a tijolo e cada um a sua velocidade, e assentam em espelho do lado contrario. Quando pousam, o que ele tinha passa a ser teu.","a":"Rapaz desajeitado que sonha ser capitão de um barco: gorro de lona, um só olho, casaca grande demais, camisola às riscas que não chega para a barriga, espada de pau e a roda do leme às costas. Só lhe falta o barco. A mão recolhe para dentro da manga, e de lá sai uma âncora de guerra.","w":"Âncora de Guerra"},"en":{"n":"GANCHO","u":"PLUNDER","ut":"The two walls cross in the air, brick by brick, each at its own speed, and settle mirrored on the opposite side. When they land, what they had becomes yours.","a":"A clumsy boy who dreams of captaining a ship: a canvas cap, a single eye, a coat far too big, a striped shirt that won't cover his belly, a wooden sword and a ship's wheel on his back. All he is missing is the ship. His hand slips into his sleeve, and out comes a war anchor.","w":"War Anchor"}},{"c":"#ffcf48","pt":{"n":"HÉLIO","u":"COROA SOLAR","ut":"Um raio de sol grosso que atravessa a arena e segue para lá dela: 2 de dano em tudo o que apanha, largo o bastante para quatro tijolos em fila.","a":"O cavaleiro do sol, campeão da Taça e líder da equipa Raio Solar, respeitado por todos: o mais alto dos pilotos, de marfim, ouro e azul, com louros no elmo, auréola a flutuar e asas de anjo que se abrem quando carrega a luz. Traz o escudo no braço e a lâmina deitada no antebraço, que se abre como uma tesoura e se fecha na Espada Solar.","w":"Espada Solar"},"en":{"n":"HÉLIO","u":"SOLAR CROWN","ut":"A thick sunbeam that crosses the arena and carries on beyond it: 2 damage to everything it catches, wide enough for four bricks in a row.","a":"The sun knight, champion of the Cup and leader of the Solar Ray team, respected by all: the tallest of the pilots, in ivory, gold and blue, with laurels on his helm, a floating halo and angel wings that open when he gathers the light. He carries a shield on one arm and a blade folded along the other, which opens like scissors and closes into the Solar Sword.","w":"Solar Sword"}},{"c":"#f0303e","pt":{"n":"MAGNUS","u":"BAZUCA IMPERIAL","ut":"O braço transforma-se numa bazuca e dispara um foguete pela mira: rebenta no primeiro tijolo que encontra e dá 2 de dano numa área grande.","a":"O braço armado do ECLIPSE, o mais forte e robusto de todos: armadura preta fechada a cadeado, visor rachado e um eclipse cravado no peito. Não se lembra de quem era; só não larga o farrapo que traz à cintura. O braço engole o punho e faz-se bazuca.","w":"Bazuca do Eclipse"},"en":{"n":"MAGNUS","u":"IMPERIAL BAZOOKA","ut":"The arm turns into a bazooka and fires a rocket down the sights: it bursts on the first brick it meets and deals 2 damage over a large area.","a":"ECLIPSE's strong arm, the toughest and sturdiest of them all: black armour shut with padlocks, a cracked visor and an eclipse bolted to his chest. He does not remember who he was; he just never lets go of the rag at his waist. His arm swallows the fist and becomes a bazooka.","w":"Eclipse Bazooka"}},{"c":"#ff4a34","pt":{"n":"SALVO BLINDADO","u":"CHUVA DE MÍSSEIS","ut":"O casulo do ombro dispara quatro mísseis, um atrás do outro, com fogo e rasto de fumo. Caem ao acaso sobre a muralha do rival e cada um rebenta numa área pequena: 2 de dano.","a":"O ECLIPSE apagou-lhe os companheiros da memória e ficou uma máquina de guerra que só conhece alvos: quatro óculos de visão noturna, blindagem reativa, arame farpado, um casulo de mísseis com dentes em cada ombro e a bandeira preta da caveira.","w":"Metralhadora Pesada"},"en":{"n":"ARMOURED SALVO","u":"MISSILE VOLLEY","ut":"The shoulder pod fires four missiles, one after another, with fire and smoke trails. They fall at random on the rival's wall and each bursts over a small area: 2 damage.","a":"ECLIPSE wiped his comrades from his memory and left a war machine that knows only targets: four night-vision goggles, reactive armour, barbed wire, a toothed missile pod on each shoulder and the black skull flag.","w":"Heavy Machine Gun"}},{"c":"#ffc23a","pt":{"n":"ÓRBITA DOURADA","u":"CHUVA DE METEOROS","ut":"Um segundo de meteoros roxos e amarelos a cair sobre metade do campo do rival, 1 de dano cada.","a":"Olhou de mais para a anomalia, e o ECLIPSE olhou de volta. Já não faz contas às estrelas: engole-as. Traz um buraco negro a girar atrás da cabeça, a bolha rachada com o robozinho possuído lá dentro e o anel da cintura partido, com ouro em todas as rachas do fato.","w":"Luneta de Plasma"},"en":{"n":"GOLDEN ÓRBITA","u":"METEOR SHOWER","ut":"One second of purple and yellow meteors falling on half of the rival's field, 1 damage each.","a":"She stared too long at the anomaly, and ECLIPSE stared back. She no longer counts the stars: she swallows them. A black hole spins behind her head, the cracked bubble holds the possessed little robot, her waist ring is broken and every crack in the suit runs with gold.","w":"Plasma Scope"}},{"c":"#a2f01e","pt":{"n":"BROTO SELVAGEM","u":"FLORESCER","ut":"Cura 2 de vida em cada tijolo teu; os que já estão inteiros ganham mais 2 e crescem.","a":"Perdeu a memória, e as plantas que ele regava passaram a mandar nele. Do jarro partido saem três plantas carnívoras, as trepadeiras com espinhos enrolam-se-lhe pelo corpo, o visor ganhou dentes e nos ombros crescem cogumelos que brilham no escuro.","w":"Semeador"},"en":{"n":"WILD BROTO","u":"BLOSSOM","ut":"Heals 2 health on each of your bricks; those already whole gain 2 more and grow.","a":"He lost his memory, and the plants he used to water now give the orders. Three carnivorous plants burst from the broken pot, thorny vines wind around his body, his visor has grown teeth and mushrooms glow in the dark on his shoulders.","w":"Seeder"}},{"c":"#ff6a18","pt":{"n":"BIGORNA DE FORJA","u":"COURACA DE CRISTAL","ut":"Sete segundos com a tua muralha blindada a cristal: cada pancada que lhe acerta perde uma vida pelo caminho. O tiro normal deixa de lhe fazer nada, o turbinado tira 1 em vez de 2 e uma ultimate de 3 tira 2.","a":"Sem memória, a máquina que carregava pesos derrete agora tudo o que apanha. O peito é a boca de uma fornalha com dentes de ferro, as costas deitam labaredas por três chaminés, a lava corre-lhe pelas rachas e ainda arrasta as correntes que partiu.","w":"Perfuradora"},"en":{"n":"FORGE BIGORNA","u":"CRYSTAL PLATING","ut":"Seven seconds with your wall armoured in crystal: every hit loses one point of damage on the way. Normal shots do nothing, boosted ones deal 1 instead of 2 and a 3-damage ultimate deals 2.","a":"With no memory, the machine that used to haul weights now melts whatever it grabs. Its chest is a furnace mouth with iron teeth, three chimneys blaze on its back, lava runs through its cracks and it still drags the chains it broke.","w":"Drill"}},{"c":"#ff2f4f","pt":{"n":"ECLIPSE RUBRO","u":"SINGULARIDADE","ut":"Três ondas de choque caem do céu e varrem a arena: tudo o que apanham perde o rumo e é arrastado em câmara lenta até ao Eclipse. Quando está tudo compactado, o núcleo larga uma só onda enorme, que corre o mapa todo e sai para lá dele: 3 de dano na primeira fila da muralha do rival, 2 na de trás e 1 nas seguintes.","a":"O ECLIPSE no fim da corrupção: já não é ele que segura a singularidade, é ela que o segura a ele. O peito rebentou e as veias acesas correm-lhe pelo corpo, entre os cornos brilha a lua de sangue e às costas gira um sol negro. A espada em espiral serve de cabo à Foice do Eclipse, maior do que ele.","w":"Foice do Eclipse"},"en":{"n":"CRIMSON ECLIPSE","u":"SINGULARITY","ut":"Three shockwaves fall from the sky and sweep the arena: everything they catch loses its course and is dragged in slow motion toward Eclipse. When it's all packed together, the core releases one huge wave that runs across the whole map and beyond: 3 damage to the front row of the rival's wall, 2 to the one behind and 1 to the rest.","a":"ECLIPSE at the end of the corruption: he no longer holds the singularity, it holds him. His chest has burst and glowing veins run through his body, the blood moon shines between his horns and a black sun spins on his back. The spiral sword is the shaft of the Eclipse Scythe, bigger than he is.","w":"Eclipse Scythe"}},{"c":"#3fb0ff","pt":{"n":"ROSCA TURBO","u":"SENTINELAS","ut":"Duas miniguns automáticas ficam de pé no meio do ringue. Disparam sozinhas, 2 de dano e sem ricochete, atacam a muralha do rival e metem golo se a baliza já estiver aberta. São resistentes — 5 vidas cada — mas estão expostas.","a":"Já não sabe quem é, só quer motores mais depressa. Tem um turbo de avião às costas, com quatro escapes de chama azul e dois braços a mais que acabam em serras circulares; um dos óculos estalou, o bigode ficou em lâminas e a chave inglesa ganhou dentes.","w":"Minigun de Rebites"},"en":{"n":"TURBO ROSCA","u":"SENTRIES","ut":"Two automatic miniguns stand in the middle of the ring. They fire on their own, 2 damage and no ricochet, attack the rival's wall and score if the goal is already open. They're tough — 5 lives each — but exposed.","a":"He no longer knows who he is, he just wants faster engines. A jet turbo roars on his back, with four blue-flame exhausts and two extra arms that end in circular saws; one lens is cracked, his moustache is blades and his wrench has grown teeth.","w":"Rivet Minigun"}},{"c":"#b45cff","pt":{"n":"FAÍSCA TEMPESTADE","u":"TROVOADA","ut":"Dois segundos de raios a cair ao acaso no campo do rival, 2 de dano cada.","a":"Já não há caçador, só o demónio do trovão. Máscara de oni com chifres e presas, seis tambores com espigões num aro de raios à volta das costas, dois sabres cruzados e cristais da singularidade a sair das ombreiras: a tempestade ficou à solta.","w":"Besta de Relâmpagos"},"en":{"n":"STORM FAÍSCA","u":"THUNDERSTORM","ut":"Two seconds of lightning striking at random on the rival's field, 2 damage each.","a":"The hunter is gone, only the thunder demon remains. An oni mask with horns and fangs, six spiked drums in a ring of lightning around his back, two crossed sabres and singularity crystals bursting from his shoulders: the storm is loose.","w":"Lightning Crossbow"}},{"c":"#ff4fb0","pt":{"n":"BATIDA NEON","u":"SOBRECARGA","ut":"Seis segundos com a manopla em sobrecarga: cada tiro teu sai turbinado, com 2 de dano, e a cadencia duplica.","a":"Com a memória foi-se a ternura: já não cura, faz experiências. É a médica louca, de bata preta rasgada e néon cor-de-rosa, com um sorriso cosido na máscara, cinco seringas enormes de soro tóxico em leque às costas e, na prancheta, a linha do coração parada.","w":"Seringa de Choque"},"en":{"n":"NEON BATIDA","u":"SURGE","ut":"Six seconds with the gauntlet in overdrive: every shot comes out boosted, with 2 damage, and the fire rate doubles.","a":"Her tenderness went with her memory: she no longer heals, she experiments. The mad doctor wears a torn black coat and pink neon, a smile stitched on her mask, five huge syringes of toxic serum fanned across her back and, on her clipboard, a flat heart line.","w":"Shock Syringe"}},{"c":"#2ee6a0","pt":{"n":"GANCHO NEGRO","u":"PILHAGEM","ut":"As duas muralhas cruzam-se no ar, tijolo a tijolo e cada um a sua velocidade, e assentam em espelho do lado contrario. Quando pousam, o que ele tinha passa a ser teu.","a":"O ECLIPSE apagou-lhe o sonho de ser capitão, e o que ficou foi um fantasma do fundo do mar com um navio que não existe. Bicórnio rasgado com a caveira acesa, um papagaio só de ossos ao ombro, os tentáculos do Kraken a sair das costas e, por capa, a bandeira pirata.","w":"Âncora de Guerra"},"en":{"n":"BLACK GANCHO","u":"PLUNDER","ut":"The two walls cross in the air, brick by brick, each at its own speed, and settle mirrored on the opposite side. When they land, what they had becomes yours.","a":"ECLIPSE wiped out his dream of being a captain; what is left is a ghost from the bottom of the sea with a ship that does not exist. A torn bicorne with a glowing skull, a parrot of bare bones on his shoulder, the Kraken's tentacles rising from his back and the pirate flag for a cape.","w":"War Anchor"}},{"c":"#ff6a2a","pt":{"n":"HÉLIO POENTE","u":"COROA SOLAR","ut":"Um raio de sol grosso que atravessa a arena e segue para lá dela: 2 de dano em tudo o que apanha, largo o bastante para quatro tijolos em fila.","a":"O sol a pôr-se: o cavaleiro em vermelho de poente, ouro queimado e obsidiana. A auréola partiu-se, as penas arderam e no lugar do sol do peito há um buraco negro; a luz foge-lhe pelas rachas da armadura e às costas gira um sol negro enorme. A espada fez-se em chama: a Lança do Poente.","w":"Lança do Poente"},"en":{"n":"SUNSET HÉLIO","u":"SOLAR CROWN","ut":"A thick sunbeam that crosses the arena and carries on beyond it: 2 damage to everything it catches, wide enough for four bricks in a row.","a":"The setting sun: the knight in sunset red, burnt gold and obsidian. His halo broke, his feathers burned and a black hole sits where the sun on his chest used to be; light escapes through the cracks in his armour and a huge black sun turns on his back. His sword became a flame: the Sunset Lance.","w":"Sunset Lance"}},{"c":"#ffe45c","pt":{"n":"BIT DE ELITE","u":"RAIO DE ELITE","ut":"O raio solar que o HÉLIO ensinou ao BIT: da largura de dois tijolos: em cada fila que atravessa acerta nos dois tijolos mais perto do raio, 2 de dano, e dura tanto como o raio solar original.","a":"O mesmo estudante, depois de o HÉLIO o chamar para a equipa Raio Solar: blusão azul-petróleo com néon dourado, o sol da equipa no peito, um escudo de luz em forma de transferidor no braço e asas de lâminas acesas que se abrem quando dispara o raio. O canhão tem mais uma bobina e abre a boca como um sol.","w":"Canhão de Elite"},"en":{"n":"ELITE BIT","u":"ELITE BEAM","ut":"The sunbeam HÉLIO taught BIT: two bricks wide; in each row it crosses it hits the two bricks nearest the beam for 2 damage, and it lasts as long as the original sunbeam.","a":"The same student, after HÉLIO called him up to the Solar Ray team: a petrol-blue jacket with golden neon, the team's sun on his chest, a protractor-shaped shield of light on his arm and wings of glowing blades that open when he fires the ray. His cannon has one more coil and a mouth that opens like a sun.","w":"Elite Cannon"}},{"c":"#ffcf4a","pt":{"n":"MAGNUS IMPERADOR","u":"BAZUCA IMPERIAL","ut":"O braço transforma-se numa bazuca e dispara um foguete pela mira: rebenta no primeiro tijolo que encontra e dá 2 de dano numa área grande.","a":"A forma verdadeira do MAGNUS, o antigo braço direito do HÉLIO na equipa Raio Solar: marfim e ouro, o sol aceso no peito, a auréola inteira, a coroa de raios e a capa da equipa. Livre do ECLIPSE, luta ao lado do BIT.","w":"Bazuca Solar"},"en":{"n":"EMPEROR MAGNUS","u":"IMPERIAL BAZOOKA","ut":"The arm turns into a bazooka and fires a rocket down the sights: it bursts on the first brick it meets and deals 2 damage over a large area.","a":"MAGNUS's true form, once HÉLIO's right hand in the Solar Ray team: ivory and gold, the sun alight on his chest, the halo whole again, a crown of rays and the team's cape. Free of ECLIPSE, he fights at BIT's side.","w":"Solar Bazooka"}}];
+const ARENAS = [{"id":"treino","en":"Aurora Circuit","pt":"Circuito Aurora","who":"BIT","who_en":"BIT"},{"id":"oficina","en":"Clockwork Workshop","pt":"Oficina do Relógio","who":"ROSCA","who_en":"ROSCA"},{"id":"farol","en":"Lighthouse Bay","pt":"Baía do Farol","who":"SALVO","who_en":"SALVO"},{"id":"mina","en":"Deep Mine","pt":"Mina Profunda","who":"BIGORNA","who_en":"BIGORNA"},{"id":"laboratorio","en":"Crystal Lab","pt":"Laboratório de Cristal","who":"BATIDA","who_en":"BATIDA"},{"id":"estufa","en":"Hanging Greenhouse","pt":"Estufa Suspensa","who":"BROTO","who_en":"BROTO"},{"id":"recife","en":"Hook Reef","pt":"Recife dos Ganchos","who":"GANCHO","who_en":"GANCHO"},{"id":"observatorio","en":"Lunar Observatory","pt":"Observatório Lunar","who":"ÓRBITA","who_en":"ÓRBITA"},{"id":"tempestade","en":"Storm Tower","pt":"Torre da Tempestade","who":"FAÍSCA","who_en":"FAÍSCA"},{"id":"posto_05","en":"Eclipse Outpost","pt":"Posto Eclipse","who":"MAGNUS","who_en":"MAGNUS"},{"id":"coroa","en":"Solar Crown","pt":"Coroa Solar","who":"HÉLIO","who_en":"HÉLIO"},{"id":"santuario","en":"Eclipse Sanctuary","pt":"Santuário Eclipse","who":"ECLIPSE","who_en":"ECLIPSE"}];
+const $ = id => document.getElementById(id), root = document.documentElement;
+let lang = "en", chosen = 10;
+// Dark ink on a light colour, white on a dark one.
+const ink = c => { const [r, g, b] = [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16)); return r * .3 + g * .59 + b * .11 > 135 ? "#14110d" : "#ffffff"; };
+function show(i) {
+  chosen = i;
+  const r = ROBOTS[i], t = r[lang];
+  root.style.setProperty("--sun", r.c);
+  root.style.setProperty("--on-sun", ink(r.c));
+  $("r-pic").src = "img/robots/" + i + ".webp";
+  $("r-pic").alt = t.n;
+  $("r-name").textContent = t.n;
+  $("r-weapon").textContent = t.w;
+  $("r-about").textContent = t.a;
+  $("r-ult").hidden = !t.u;
+  $("r-ultname").textContent = t.u;
+  $("r-ulttext").textContent = t.ut;
+  document.querySelectorAll("#cast button").forEach((b, k) => b.setAttribute("aria-pressed", String(k === i)));
 }
-const reel = document.getElementById("reel");
-SHOTS.forEach(s => reel.appendChild(phone(s)));
-const wg = document.getElementById("worlds-grid");
-WORLDS.forEach(s => wg.appendChild(phone(s)));
-const roster = document.getElementById("roster");
-CAST.forEach(c => {
-  const a = document.createElement("article");
-  a.className = "bot"; a.style.setProperty("--tint", c.tint);
-  a.innerHTML = '<div class="pic"><img src="img/cast/' + c.i + '.webp" alt="' + c.n + '" loading="lazy" width="1024" height="1280"></div>' +
-    '<div class="txt"><h3>' + c.n + '</h3>' +
-    '<span class="w"><span class="en">' + c.w[0] + '</span><span class="pt">' + c.w[1] + '</span></span>' +
-    '<span class="u">★ <span class="en">' + c.u[0] + '</span><span class="pt">' + c.u[1] + '</span></span>' +
-    '<p><span class="en">' + c.d[0] + '</span><span class="pt">' + c.d[1] + '</span></p></div>';
-  roster.appendChild(a);
+ROBOTS.forEach((r, i) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.style.setProperty("--c", r.c); b.setAttribute("aria-label", r.en.n);
+  const p = new Image(200, 165); p.src = "img/robots/mini/" + i + ".webp"; p.alt = ""; p.loading = "lazy";
+  b.append(p); b.addEventListener("click", () => show(i)); $("cast").append(b);
 });
-
-function setLang(l) {
-  document.documentElement.lang = l;
+ARENAS.forEach(a => {
+  const f = document.createElement("figure"); f.className = "arena";
+  const p = new Image(960, 540); p.src = "img/arenas/" + a.id + ".jpg"; p.alt = a.en; p.loading = "lazy";
+  const c = document.createElement("figcaption");
+  c.innerHTML = `<b><span class="en">${a.en}</span><span class="pt">${a.pt}</span></b><span><span class="en">Home of ${a.who_en}</span><span class="pt">Casa de ${a.who}</span></span>`;
+  f.append(p, c); $("arena-grid").append(f);
+});
+function speak(l) {
+  lang = l; root.lang = l;
   document.querySelectorAll(".lang button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === l)));
   try { localStorage.setItem("ca-lang", l); } catch (e) {}
+  show(chosen);
 }
-document.querySelectorAll(".lang button").forEach(b => b.addEventListener("click", () => setLang(b.dataset.lang)));
-let start = "en";
-try { start = localStorage.getItem("ca-lang") || ((navigator.language || "").toLowerCase().startsWith("pt") ? "pt" : "en"); } catch (e) {}
-setLang(start);
-
-const lb = document.getElementById("lb"), lbImg = document.getElementById("lb-img"), lbCap = document.getElementById("lb-cap");
-document.addEventListener("click", e => {
-  const p = e.target.closest(".phone");
-  if (!p) return;
-  lbImg.src = p.dataset.full;
-  lbImg.alt = p.dataset.capEn || "";
-  lbCap.textContent = (lang() === "pt" ? p.dataset.capPt : p.dataset.capEn) + " · 2160×3840";
-  lb.hidden = false;
-  document.getElementById("lb-close").focus();
-});
-function closeLb() { lb.hidden = true; lbImg.removeAttribute("src"); }
-document.getElementById("lb-close").addEventListener("click", closeLb);
-lb.addEventListener("click", e => { if (e.target === lb) closeLb(); });
-document.addEventListener("keydown", e => { if (e.key === "Escape" && !lb.hidden) closeLb(); });
-document.getElementById("sound").addEventListener("click", () => { const v = document.getElementById("trailer"); v.currentTime = 0; v.play().catch(() => {}); });
-document.querySelectorAll('a[href="/privacy"]').forEach(a => a.addEventListener("click", () => { document.querySelector(".privacy").open = true; }));
+document.querySelectorAll(".lang button").forEach(b => b.addEventListener("click", () => speak(b.dataset.lang)));
+let first = (navigator.language || "").toLowerCase().startsWith("pt") ? "pt" : "en";
+try { first = localStorage.getItem("ca-lang") || first; } catch (e) {}
+speak(first === "pt" ? "pt" : "en");
 </script>
-
 </body>
 </html>
