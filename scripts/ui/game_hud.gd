@@ -55,6 +55,7 @@ signal difficulty_changed(level: int)
 signal guide_changed(on: bool)
 signal sensitivity_changed(level: int)
 signal view_changed(seat: int)
+signal mouse_only_changed(on: bool)       # o jogo todo só com o rato (só no PC)
 signal feedback_changed(camera: int, haptics: bool, automatic: bool, volume: float)
 signal place_volume_changed(volume: float)
 signal effects_changed(full: bool)
@@ -211,6 +212,8 @@ var difficulty_buttons: Array = []
 var guide_choice: CheckButton
 var sensitivity_choice: OptionButton
 var view_choice: OptionButton              # onde fica a câmara numa partida (só no PC)
+var mouse_choice: OptionButton             # rato e teclado, ou só rato (só no PC)
+var mouse_only := false
 var viewer_audio: AudioStreamPlayer
 var viewer_sound_pending = false
 var font: Font
@@ -3808,6 +3811,11 @@ func build_video_menu() -> void:
 		controls.add_child(keys)
 		view_choice = video_option(controls, "Câmara", ["3.ª pessoa", "1.ª pessoa", "Campo todo"])
 		view_choice.item_selected.connect(func(index): view_changed.emit(index))
+		mouse_choice = video_option(controls, "Jogar com", ["Rato e teclado", "Só rato"])
+		mouse_choice.item_selected.connect(func(index): mouse_only_changed.emit(index == 1))
+		var alone = label("Só rato: mexe para correr e apontar. Botão esquerdo dispara, o direito é a abilidade 1, o clique na roda a 2, a roda para a frente a ultimate e para trás a pausa.", 20, WHITE)
+		alone.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		controls.add_child(alone)
 	fire_control_choice.item_selected.connect(select_fire_mode)
 	fire_size_slider.value_changed.connect(fire_slider_changed)
 	fire_x_slider.value_changed.connect(fire_slider_changed)
@@ -4156,6 +4164,8 @@ func sync_game(settings) -> void:
 	guide_choice.set_pressed_no_signal(settings.aim_guide)
 	if is_instance_valid(view_choice):
 		view_choice.select(settings.pc_view)
+		mouse_choice.select(1 if settings.pc_mouse else 0)
+		mouse_only = settings.pc_mouse
 	if is_instance_valid(sensitivity_choice):
 		sensitivity_choice.select(settings.joystick_sensitivity)
 	refresh_option_chips()
@@ -4557,6 +4567,14 @@ func power_at(point: Vector2) -> int:
 		if point.distance_to(power_centers[index]) <= power_button_radius(index) + 8:
 			return index
 	return -1
+
+## Charged, and neither cooling nor frozen.
+func power_ready(index: int) -> bool:
+	if not match_data.has("powers") or team >= match_data.powers.size():
+		return false
+	var state: Dictionary = match_data.powers[team]
+	var cost: int = int(Powers.entry(match_loadout(team, index)).get("charge", 0))
+	return cost > 0 and int(state.charge[index]) >= cost and (not state.has("cool") or float(state.cool[index]) <= 0.0) and float(state.get("freeze_time", 0.0)) <= 0.0
 
 func request_power(index: int) -> void:
 	# Held until the next match tick reads it, so a tap is never lost between frames.
@@ -5230,11 +5248,17 @@ func say_view(text: String) -> void:
 	fade.tween_interval(0.9)
 	fade.tween_property(view_note, "modulate:a", 0.0, 0.35)
 
+## Which button of the mouse each power is on, when it is played with nothing else.
+const MOUSE_CAPS := ["DIREITO", "RODA", "RODA ↑"]
+
 func draw_desk_keys() -> void:
 	var y: float = size.y - 26.0
 	var x := 28.0
 	var on_pilot: bool = arena_view != null and is_instance_valid(arena_view) and arena_view.chase
-	for item in [["RATO", "MIRAR"] if on_pilot else ["W  S", "MOVER"], ["CLIQUE", "DISPARAR"], ["1  2  3", "ABILIDADES"], ["V", "CÂMARA"]]:
+	var keys := [["RATO", "MIRAR"] if on_pilot else ["W  S", "MOVER"], ["CLIQUE", "DISPARAR"], ["1  2  3", "ABILIDADES"], ["V", "CÂMARA"]]
+	if mouse_only:
+		keys = [["RATO", "MIRAR"], ["CLIQUE", "DISPARAR"], ["DIREITO", "ABILIDADE 1"], ["RODA", "ABILIDADE 2"], ["RODA ↑", "ULTIMATE"], ["RODA ↓", "PAUSA"]]
+	for item in keys:
 		if item[1] == "DISPARAR" and auto_fire:
 			continue
 		var cap: String = tr(item[0])
@@ -5303,7 +5327,7 @@ func draw_powers() -> void:
 			icon_marks.append([base, at + Vector2(0, -span * 0.24), mark_ink, span * 1.04])
 		if ready and power_shop != null and not power_shop.tutorial_done:
 			coach_at = center
-			coach_words = "PODER PRONTO! TOCA AQUI" if not desk() else tr("PODER PRONTO! TECLA %d") % (index + 1)
+			coach_words = "PODER PRONTO! TOCA AQUI" if not desk() else (tr("PODER PRONTO! TECLA %d") % (index + 1) if not mouse_only else tr("PODER PRONTO!") + " " + tr(MOUSE_CAPS[index]))
 		elif linked and power_shop != null and power_shop.combos_done.is_empty() and coach_at.x < 0:
 			# Nobody is born knowing: until the first combo, the bubble says when.
 			coach_at = center
@@ -5327,10 +5351,11 @@ func draw_powers() -> void:
 		small_centered(Rules.power_label(id), center + Vector2(0, span + 20), 15, Color(WHITE, 0.95 if ready or pressed else 0.65), 4)
 		draw_timing(index, center, span)
 		if desk():
-			var cap := Rect2(center + Vector2(-span - 7.0, -span - 7.0), Vector2(23.0, 21.0))
+			var number: String = tr(MOUSE_CAPS[index]) if mouse_only else str(index + 1)
+			var wide: float = maxf(23.0, UiKit.key_font().get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 14.0)
+			var cap := Rect2(center + Vector2(-span - 7.0, -span - 7.0), Vector2(wide, 21.0))
 			UiKit.slab(self, cap, Color(UiKit.WHITE, 0.95 if ready else 0.6), 4.0)
-			var number := str(index + 1)
-			later(func(): draw_string(UiKit.key_font(), cap.position + Vector2(0, 16), number, HORIZONTAL_ALIGNMENT_CENTER, 23.0, 14, UiKit.NIGHT))
+			later(func(): draw_string(UiKit.key_font(), cap.position + Vector2(0, 16), number, HORIZONTAL_ALIGNMENT_CENTER, wide, 14, UiKit.NIGHT))
 	if coach_at.x >= 0:
 		draw_power_coach(coach_at)
 

@@ -251,6 +251,7 @@ func _ready() -> void:
 	hud.guide_changed.connect(change_guide)
 	hud.sensitivity_changed.connect(change_sensitivity)
 	hud.view_changed.connect(change_pc_view)
+	hud.mouse_only_changed.connect(change_mouse_only)
 	hud.feedback_changed.connect(change_feedback)
 	hud.place_volume_changed.connect(change_place_volume)
 	hud.effects_changed.connect(change_effects)
@@ -1744,6 +1745,16 @@ func computer_input(event: InputEvent) -> bool:
 			mouse_leads = true
 	elif event is InputEventMouseButton and event.pressed:
 		mouse_at = event.position
+		if game_settings.pc_mouse and MOUSE_POWERS.has(event.button_index):
+			# The mouse alone: its other buttons are the powers. The wheel turns easily, so the ultimate only hears it when ready.
+			var power: int = MOUSE_POWERS[event.button_index]
+			if power < 2 or hud.power_ready(power):
+				hud.request_power(power)
+			return true
+		if game_settings.pc_mouse and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			if not pve_paused and not hud.menu_overlay_open():
+				request_menu()
+			return true
 		match event.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
 				hud.camera_zoom *= 1.07
@@ -1768,6 +1779,13 @@ const MOUSE_TILT := 0.0014
 # The mouse never gets more than this ahead of the pilot along the arc: it is a runner, not a turret.
 const MOUSE_AHEAD := 0.42
 var mouse_goal := 0.0
+
+const MOUSE_POWERS := {MOUSE_BUTTON_RIGHT: 0, MOUSE_BUTTON_MIDDLE: 1, MOUSE_BUTTON_WHEEL_UP: 2}
+
+func change_mouse_only(on: bool) -> void:
+	game_settings.pc_mouse = on
+	hud.mouse_only = on
+	save_game_settings()
 
 func on_pilot() -> bool:
 	return arena.chase and arena.chase_seat != arena.Seat.BEHIND

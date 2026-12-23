@@ -32,6 +32,8 @@ var pc_view = 0
 # How steeply (0: as it comes) and from how far the first of them looks.
 var pc_tilt = 0.0
 var pc_reach = 1.0
+# And it can be played with the mouse alone: the powers and the pause go on its other buttons.
+var pc_mouse = false
 # Tutorials already seen on this device: the lobby tour and the first quick match.
 var tutorial_lobby = false
 var tutorial_match = false
@@ -71,6 +73,7 @@ func load_preferences() -> void:
 	pc_view = clampi(int(config.get_value("game", "pc_view", 0)), 0, 2)
 	pc_tilt = float(config.get_value("game", "pc_tilt", 0.0))
 	pc_reach = float(config.get_value("game", "pc_reach", 1.0))
+	pc_mouse = bool(config.get_value("game", "pc_mouse", false))
 	tutorial_lobby = bool(config.get_value("game", "tutorial_lobby", false))
 	tutorial_match = bool(config.get_value("game", "tutorial_match", false))
 	tutorial_shop = bool(config.get_value("game", "tutorial_shop", false))
@@ -93,6 +96,7 @@ func save_preferences() -> Error:
 	config.set_value("game", "pc_view", pc_view)
 	config.set_value("game", "pc_tilt", pc_tilt)
 	config.set_value("game", "pc_reach", pc_reach)
+	config.set_value("game", "pc_mouse", pc_mouse)
 	config.set_value("game", "tutorial_lobby", tutorial_lobby)
 	config.set_value("game", "tutorial_match", tutorial_match)
 	config.set_value("game", "tutorial_shop", tutorial_shop)

@@ -58,6 +58,7 @@ func run() -> void:
 	if game.hud.tutorial_running():
 		game.hud.tutorial.close(true)
 	game.skins.unlock_all = true
+	game.skins.selected = 10          # (BIT has no ultimate)
 	game.start_pve(game.Campaign.quick_map("farol"), 6)
 	game.rules.phase = "play"
 	for k in 3:
@@ -129,6 +130,29 @@ func run() -> void:
 	hud.power_request = -1
 	click.position = hud.size * 0.5
 	check(not game.computer_input(click), "Anywhere else it is a shot")
+	# With the mouse alone, its other buttons are the powers and the pause.
+	game.change_mouse_only(true)
+	hud.power_request = -1
+	click.button_index = MOUSE_BUTTON_RIGHT
+	check(game.computer_input(click) and hud.power_request == 0, "Mouse only: the right button is the first ability")
+	click.button_index = MOUSE_BUTTON_MIDDLE
+	check(game.computer_input(click) and hud.power_request == 1, "The wheel's click is the second")
+	hud.power_request = -1
+	click.button_index = MOUSE_BUTTON_WHEEL_UP
+	check(game.computer_input(click) and hud.power_request == -1, "Rolling it forward does nothing while the ultimate charges")
+	game.rules.powers[0].charge[2] = 999
+	for k in 4:
+		await process_frame
+	var primed: bool = hud.power_ready(2)
+	game.computer_input(click)
+	check(primed and hud.power_request == 2, "And is the ultimate once it is ready")
+	hud.power_request = -1
+	click.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	game.computer_input(click)
+	check(game.pve_paused, "Rolling it back pauses")
+	game.resume_pve()
+	game.change_mouse_only(false)
+	click.button_index = MOUSE_BUTTON_LEFT
 	# Seen from the other end, the same.
 	arena.set_view_team(1)
 	game.frame_arena()
