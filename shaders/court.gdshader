@@ -18,6 +18,8 @@ uniform vec4 inlay : source_color = vec4(0.79, 0.63, 0.29, 1.0);
 uniform sampler2D shade : hint_default_white, repeat_disable, filter_linear;
 uniform vec4 shade_box = vec4(-8.0, -12.0, 16.0, 24.0);
 uniform sampler2D surface_grain : filter_linear_mipmap_anisotropic, repeat_enable;
+// The field seen from its long side (the PC build): the crest turns to whoever looks, 1 from one side and -1 from the other.
+uniform float deitado = 0.0;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -81,7 +83,7 @@ void fragment() {
 	float ticks = step(0.78, fract(atan(p.y, p.x) * 24.0 / 6.28318)) * ring_line(rad, 2.55, 0.06);
 	float mid = (1.0 - smoothstep(0.014, 0.014 + fwidth(p.y), abs(p.y))) * step(0.45, fract(p.x * 1.3));
 	// A custom champion shield, with a three-point energy crown.
-    vec2 crest = p / 0.85;
+    vec2 crest = (abs(deitado) > 0.5 ? vec2(-p.y, p.x) * deitado : p) / 0.85;
     float shield_edge = max(abs(crest.x) * 0.85 + max(-crest.y, 0.0) * 0.55, abs(crest.y) * 0.8);
     float shield = (1.0 - smoothstep(0.9, 0.94, shield_edge)) * smoothstep(0.76, 0.80, shield_edge);
     float crown_top = 0.18 + 0.34 * abs(crest.x) / 0.60 + 0.40 * max(0.0, 1.0 - abs(crest.x) / 0.20);
@@ -104,5 +106,10 @@ void fragment() {
 	if (own > 0.5) {
 		METALLIC = max(METALLIC, seam * 0.75);
 		ROUGHNESS = mix(0.24, 0.34, seam);
+	}
+	if (abs(deitado) > 0.5) {
+		// On a computer the stone is waxed: it mirrors the walls, the robots and the lights (pc_look.gd).
+		ROUGHNESS = mix(ROUGHNESS * 0.42, ROUGHNESS, paint * 0.5) + pick * 0.05;
+		SPECULAR = 0.95;
 	}
 }

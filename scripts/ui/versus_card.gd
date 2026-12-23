@@ -15,6 +15,7 @@ const ART := "res://art/ui/cards/vs/cast_%d.png"      # tools/render_vs.gd e too
 const YOURS := Color("22c8ff")
 const RIVAL := Color("ff3b4f")
 const LEAN := -0.235                 # a inclinação da racha
+const LEAN_WIDE := PI * 0.5 + 0.24   # num ecrã deitado racha-se de alto a baixo: tu à esquerda, o rival à direita
 const SLAM := 0.20                   # quando as metades se batem
 const OPEN_SECONDS := 0.36
 const ART_BODY := 0.553              # onde está o corpo do lutador na largura da imagem
@@ -120,17 +121,23 @@ func open_doors() -> void:
 func since() -> float:
 	return clock - SLAM
 
+func wide() -> bool:
+	return size.x > size.y
+
 func unit() -> float:
-	return minf(size.x / 720.0, size.y / 1480.0)
+	return minf(size.x / 1480.0, size.y / 830.0) if wide() else minf(size.x / 720.0, size.y / 1480.0)
 
 func middle() -> Vector2:
-	return Vector2(size.x * 0.5, size.y * 0.47)
+	return Vector2(size.x * 0.5, size.y * (0.5 if wide() else 0.47))
+
+func lean() -> float:
+	return LEAN_WIDE if wide() else LEAN
 
 func along() -> Vector2:
-	return Vector2.from_angle(LEAN)
+	return Vector2.from_angle(lean())
 
 func down() -> Vector2:
-	return Vector2.from_angle(LEAN + PI * 0.5)
+	return Vector2.from_angle(lean() + PI * 0.5)
 
 ## Quanto as metades estão afastadas da racha, em píxeis.
 func gap() -> float:
@@ -139,7 +146,7 @@ func gap() -> float:
 		apart = pow(clampf(opening / OPEN_SECONDS, 0.0, 1.0), 2.2)
 	elif clock < SLAM:
 		apart = 1.0 - pow(clock / SLAM, 2.6)
-	return apart * size.y * 0.66
+	return apart * (size.x * 0.62 if wide() else size.y * 0.66)
 
 func _process(dt: float) -> void:
 	clock += minf(dt, 0.05)            # (a partida monta-se por baixo: um solavanco não salta a animação)
@@ -178,7 +185,7 @@ func place() -> void:
 	back.size = size + Vector2.ONE * 60.0
 	_give(back, {"box": back.size, "middle": c - back.position, "along": along(), "gap": part, "clock": clock, "hit": hit})
 	# Os lutadores: o do rival cortado pela racha, tu por cima dela; avançam um para o outro no embate e ficam a respirar.
-	var tall := 660.0 * u
+	var tall := 900.0 * u if wide() else 660.0 * u
 	var lunge := (54.0 * exp(-maxf(hit, 0.0) * 6.0) * cos(maxf(hit, 0.0) * 17.0) if hit >= 0.0 else 70.0) * u
 	for side in 2:
 		var body := fighters[side]
@@ -191,13 +198,17 @@ func place() -> void:
 		var at_x := (104.0 if side == 0 else -112.0) * u
 		var seam := at_x * tan(LEAN)
 		var at := c + Vector2(at_x, seam + (-tall * 0.5 + 34.0 * u if side == 0 else tall * 0.5 + 52.0 * u))
-		at += down() * part * (-1.0 if side == 0 else 1.0) + along() * lunge * (-1.0 if side == 0 else 1.0)
+		if wide():
+			at = c + Vector2(size.x * (0.255 if side == 0 else -0.255), 46.0 * u)
+			at += down() * part * (-1.0 if side == 0 else 1.0) + Vector2(lunge * (1.0 if side == 0 else -1.0), 0.0)
+		else:
+			at += down() * part * (-1.0 if side == 0 else 1.0) + along() * lunge * (-1.0 if side == 0 else 1.0)
 		body.position = at - body.pivot_offset
-		_give(body, {"clock": clock + side * 3.0, "flash": exp(-hit * 12.0) if hit >= 0.0 else 0.0, "middle": c + stage.position, "down": down(), "sink": size.y - 60.0 * u + part})
+		_give(body, {"clock": clock + side * 3.0, "flash": exp(-hit * 12.0) if hit >= 0.0 else 0.0, "middle": c + stage.position, "down": down(), "sink": size.y + 30.0 * u if wide() else size.y - 60.0 * u + part})
 	_give(fighters[0], {"cut": part})
 	bolt.size = Vector2(size.length() * 1.1, 420.0 * u)
 	bolt.pivot_offset = bolt.size * 0.5
-	bolt.rotation = LEAN
+	bolt.rotation = lean()
 	bolt.position = c - bolt.size * 0.5
 	_give(bolt, {"box": bolt.size, "clock": clock, "hit": hit, "power": (1.0 + knock) * (1.0 - clampf(opening / OPEN_SECONDS * 1.4, 0.0, 1.0))})
 	ink.size = size
@@ -219,7 +230,7 @@ func throw_sparks(count: int) -> void:
 		var up: bool = randf() < 0.5
 		var speed := down() * randf_range(220.0, 1050.0) * (-1.0 if up else 1.0) + along() * randf_range(-620.0, 620.0)
 		var life := randf_range(0.35, 1.0)
-		sparks.append([middle() + along() * randf_range(-0.52, 0.52) * size.x, speed * unit(), life, life, RIVAL if up else YOURS])
+		sparks.append([middle() + along() * randf_range(-0.52, 0.52) * minf(size.x, size.y * 1.05), speed * unit(), life, life, RIVAL if up else YOURS])
 
 func _step_sparks(dt: float) -> void:
 	_spark_in -= dt
@@ -286,15 +297,21 @@ func _draw_ink() -> void:
 		for word in words:
 			big = minf(big, _fitted(UiKit.title_font(), word, big, room))
 		var base := Vector2(34.0 * u - (1.0 - slide) * 420.0 * u, c.y - 508.0 * u) - push if side == 0 else Vector2(size.x - 34.0 * u + (1.0 - slide) * 420.0 * u, c.y + 372.0 * u) + push
+		# Quem fica encostado à esquerda e quem à direita: deitado, é ao contrário.
+		var left_hand: bool = (side == 0) != wide()
+		if wide():
+			room = size.x * 0.30
+			big = minf(big, 88.0 * u)
+			base = Vector2(48.0 * u - (1.0 - slide) * 420.0 * u, c.y + 196.0 * u) + push if side == 1 else Vector2(size.x - 48.0 * u + (1.0 - slide) * 420.0 * u, c.y + 196.0 * u) - push
 		var tag := tr("RIVAL") if side == 0 else tr("TU")
 		var tag_wide := UiKit.key_font().get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, int(23.0 * u)).x + 34.0 * u
-		var plate := Rect2(base + Vector2(0.0 if side == 0 else -tag_wide, 0.0), Vector2(tag_wide, 36.0 * u))
+		var plate := Rect2(base + Vector2(0.0 if left_hand else -tag_wide, 0.0), Vector2(tag_wide, 36.0 * u))
 		UiKit.slab(ink, plate, Color(tone, snappedf(gone, 0.1)), 9.0 * u)
 		ink.draw_string(UiKit.key_font(), plate.position + Vector2(0.0, 27.0 * u), tag, HORIZONTAL_ALIGNMENT_CENTER, tag_wide, int(23.0 * u), Color("0a0d14", gone))
 		var y := plate.end.y + big * 0.98
 		for word in words:
-			var wide := UiKit.title_font().get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, int(big)).x
-			var at := Vector2(base.x if side == 0 else base.x - wide, y)
+			var span := UiKit.title_font().get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, int(big)).x
+			var at := Vector2(base.x if left_hand else base.x - span, y)
 			ink.draw_string_outline(UiKit.title_font(), at + Vector2(0, 3.0 * u), word, HORIZONTAL_ALIGNMENT_LEFT, -1, int(big), int(17.0 * u), Color(0.02, 0.03, 0.06, 0.92 * gone))
 			ink.draw_string(UiKit.title_font(), at + Vector2(3.5, 3.5) * u, word, HORIZONTAL_ALIGNMENT_LEFT, -1, int(big), Color(tone, gone))
 			ink.draw_string(UiKit.title_font(), at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, int(big), Color(1, 1, 1, gone))
@@ -304,7 +321,7 @@ func _draw_ink() -> void:
 			var arm := tr(String(Skins.CATALOG[skin].weapon)).to_upper()
 			var small := _fitted(UiKit.label_font(), arm, 23.0 * u, room)
 			var arm_wide := UiKit.label_font().get_string_size(arm, HORIZONTAL_ALIGNMENT_LEFT, -1, int(small)).x
-			_write(Vector2(base.x if side == 0 else base.x - arm_wide, y - big * 1.02 + 34.0 * u), arm, UiKit.label_font(), small, Color(tone.lerp(Color.WHITE, 0.82), gone), room + 8.0)
+			_write(Vector2(base.x if left_hand else base.x - arm_wide, y - big * 1.02 + 34.0 * u), arm, UiKit.label_font(), small, Color(tone.lerp(Color.WHITE, 0.82), gone), room + 8.0)
 	# Em baixo, a dica e a barra.
 	var foot := size.y - safe_bottom - 40.0 * u
 	if progress >= 0.0:

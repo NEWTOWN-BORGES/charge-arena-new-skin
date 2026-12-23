@@ -4,6 +4,7 @@ extends "res://scripts/ui/voltara_menu.gd"
 ## interface do mapa 2D (scripts/ui/voltara.gd): setup, play, choose, point, magnify, zoom e as
 ## listas da base comum. Vai no S23 e no PC; os outros telemóveis ficam com o mapa 2D.
 const VideoSettings = preload("res://scripts/settings/video_settings.gd")
+const PcLook = preload("res://scripts/presentation/pc_look.gd")
 const Lobby = preload("res://scripts/ui/lobby.gd")
 const Campaign = preload("res://scripts/progression/campaign.gd")
 const MapKey = preload("res://scripts/ui/map_key.gd")
@@ -218,6 +219,16 @@ func _ready():
 	cam.far = 6000.0
 	world.add_child(cam)
 	cam.current = true
+	PcLook.window(view)
+	if PcLook.on():
+		sun = DirectionalLight3D.new()
+		sun.look_at_from_position(Vector3.ZERO, Vector3(0.3716, -0.6691, -0.6436), Vector3.UP)
+		PcLook.sun(sun, 2000.0)
+		sun.light_angular_distance = 0.6
+		sun.directional_shadow_pancake_size = 400.0
+		sun.shadow_bias = 0.1
+		sun.shadow_normal_bias = 1.5
+		world.add_child(sun)
 	pin_root = Node3D.new()
 	world.add_child(pin_root)
 	ink = Control.new()
@@ -668,7 +679,7 @@ func build_world() -> void:
 		# vidro) e a água sabe a profundidade.
 		var noise: Texture2D = load(DIR + "ruido.png")
 		baked = ShaderMaterial.new()
-		baked.shader = preload("res://shaders/voltara_baked_hd.gdshader")
+		baked.shader = preload("res://shaders/voltara_baked_hd.gdshader") if not PcLook.on() else load(PcLook.CITY)
 		baked.set_shader_parameter("ruido", noise)
 		leafy = baked.duplicate()
 		leafy.set_shader_parameter("foliage", 1.0)
@@ -1111,6 +1122,8 @@ func apply_season() -> void:
 # ------------------------------------------------------------------------------------
 # A câmara
 # ------------------------------------------------------------------------------------
+var sun: DirectionalLight3D
+
 func distance() -> float:
 	return FAR * pow(NEAR / FAR, zoom)
 
@@ -1146,6 +1159,9 @@ func update_camera() -> void:
 		cam.look_at_from_position(eye, target, Vector3.UP)
 	else:
 		cam.position = eye
+	if sun != null:
+		# O mapa de sombras cobre o que se vê, e não mais: ao aproximar, ficam mais finas.
+		sun.directional_shadow_max_distance = d * 1.9 + 150.0
 	# As nuvens a passar ficam em silhueta quando se aproxima (nunca desaparecem de todo);
 	# as que tapam os sítios fechados ficam mais cheias.
 	update_trees()

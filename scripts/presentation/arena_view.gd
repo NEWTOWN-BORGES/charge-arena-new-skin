@@ -40,6 +40,7 @@ const PowerLooks = preload("res://scripts/presentation/power_looks.gd")
 const VOID_WAVE = preload("res://shaders/void_wave.gdshader")
 const ArenaFinish = preload("res://scripts/presentation/arena_finish.gd")
 const ArtStyle = preload("res://scripts/presentation/art_style.gd")
+const PcLook = preload("res://scripts/presentation/pc_look.gd")
 const GRASS = preload("res://shaders/grass_painted.gdshader")
 const GLASS = preload("res://shaders/glass.gdshader")
 const GUIDE_DOTS = 74
@@ -466,7 +467,7 @@ func set_quality(level: int) -> void:
 	# Keep them in the two prettier profiles and remove them entirely on Leve.
 	for node in soft_disc_nodes:
 		if is_instance_valid(node):
-			node.visible = quality_level > 0
+			node.visible = quality_level > 0 and not PcLook.on()
 	show_home(lobby_view)
 	for mat in materials.values():
 		if mat is StandardMaterial3D:
@@ -629,6 +630,7 @@ func build(new_map: Dictionary = {}) -> void:
 	secondary_light.rotation_degrees = Vector3(-30, 145, 0)
 	secondary_light.light_color = theme.get("fill", Color("e4ecf6"))
 	secondary_light.light_energy = float(theme.get("fill_energy", 0.35))
+	PcLook.fill(secondary_light)
 	add_child(secondary_light)
 	ArtStyle.floodlights(self)
 	capture_mood_base()
@@ -659,7 +661,7 @@ func build(new_map: Dictionary = {}) -> void:
 	# Floating plinth silhouette and a painted hexagon floor without coplanar seams.
 	var court = platform(walls, 0.0, 0.28, Color.WHITE)
 	# On the Galaxy A15 its paint comes ready in a picture (ArenaDiorama.field).
-	court_material = ArenaDiorama.field(ArenaTheme.id_for(map), String(map.get("corrupted", ""))) if dressing == "cozida" else null
+	court_material = ArenaDiorama.field(ArenaTheme.id_for(map), String(map.get("corrupted", ""))) if dressing == "cozida" and not PcLook.on() else null
 	court_painted = court_material != null
 	if not court_painted:
 		court_material = court_paint(dressing)
@@ -829,7 +831,7 @@ func batch_bricks() -> void:
 		batch.material_override = group[0].part.material_override
 		# The walls keep their soft contact shade: hundreds of bricks in the shadow map cost
 		# more than their shadows show.
-		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if PcLook.on() else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(batch)
 		brick_batches.append(batch)
 		if group[0].part.get_parent().name == "Plate":
@@ -1665,10 +1667,15 @@ func turn_world() -> void:
 func orient_labels() -> void:
 	# The words painted on the floor turn to face whoever is looking.
 	for label in find_children("*", "Label3D", true, false):
-		var facing = PI if view_team == 1 else 0.0
+		var facing = (PI if view_team == 1 else 0.0) + (PI * 0.5 if sideways else 0.0)
 		if not label.has_meta("base_yaw"):
 			label.set_meta("base_yaw", label.rotation.y)
+			label.set_meta("base_spot", label.position)
 		label.rotation.y = float(label.get_meta("base_yaw")) + facing
+		# The word under the crest stays under it, whichever side it is read from.
+		var spot: Vector3 = label.get_meta("base_spot")
+		if absf(spot.z) < 3.0 and absf(spot.x) < 0.01:
+			label.position = spot.rotated(Vector3.UP, facing) if sideways else spot
 
 # The camera stick (like a MOBA camera): the player turns the match camera up to 61 degrees
 # either way round the arena - enough to look along either side, never enough to sit on the
@@ -1693,7 +1700,7 @@ func unsteer() -> void:
 	# Back on the framed seat before the framing measures the arena through the camera.
 	if match_seat and camera_home != Vector3.ZERO:
 		camera.position = camera_home
-		camera.look_at(VIEW_PIVOT)
+		camera.look_at(seat_pivot)
 
 # Third person: the camera behind the player's own pilot, following it and looking the way
 # it aims. Entered by pulling the zoom in past its closest; the framed seat returns on exit.
@@ -1734,7 +1741,7 @@ func steer_view(yaw: float, zoom: float) -> void:
 	view_zoom = clampf(zoom, VIEW_ZOOM_MIN, VIEW_ZOOM_MAX)
 
 func place_match_seat(shake: Vector3) -> void:
-	var rel: Vector3 = Basis(Vector3.UP, view_yaw) * (camera_home - VIEW_PIVOT)
+	var rel: Vector3 = Basis(Vector3.UP, view_yaw) * (camera_home - seat_pivot)
 	var focus = Vector3.ZERO
 	var closer = clampf((view_zoom - 1.0) / (VIEW_ZOOM_MAX - 1.0), 0.0, 1.0)
 	if closer > 0.0 and is_instance_valid(units[view_team]):
@@ -1749,11 +1756,13 @@ func place_match_seat(shake: Vector3) -> void:
 		camera.size = seat_size / reach
 		camera.h_offset = seat_offset.x / reach
 		camera.v_offset = seat_offset.y / reach
-	camera.global_transform = Transform3D(Basis.looking_at(-rel, Vector3.UP), VIEW_PIVOT + focus + rel + shake)
+	camera.global_transform = Transform3D(Basis.looking_at(-rel, Vector3.UP), seat_pivot + focus + rel + shake)
 
 func frame_landscape(h_offset: float) -> void:
 	lobby_view = false
 	show_home(false)
+	if sideways:
+		lie_down(false)
 	# Wide screens keep the original lean, which reads more like a stadium seen from a seat.
 	if camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -1782,28 +1791,61 @@ const LEAN_MARGIN = 1.05
 func leaning() -> bool:
 	return map.get("lean", false)
 
-func frame_leaning(rect: Rect2, screen: Vector2) -> void:
+## The PC build on a wide screen: the field lies down along it, you on the left and the rival on the right, seen from its long side
+## in a real perspective. The worlds were made for tall phones, much longer than wide: like this they fill the picture.
+const DESK_DIR = Vector3(0.66, 0.75, 0)
+const DESK_FOV = 30.0
+var sideways := false
+# What the framed seat looks at.
+var seat_pivot := VIEW_PIVOT
+
+func frame_desk(rect: Rect2, screen: Vector2) -> void:
+	lobby_view = false
+	show_home(false)
+	PcLook.no_lens(camera)
+	frame_leaning(rect, screen, DESK_DIR, DESK_FOV, 0.97)
+	seat_pivot = camera.position - camera.global_transform.basis.z * camera.position.y / maxf(camera.global_transform.basis.z.y, 0.1)
+	view_bounds = Rect2()
+	lie_down(true)
+
+## The words and the crest painted on the floor read from whichever side the camera is on, and what stands between it and the
+## field opens up.
+func lie_down(on: bool) -> void:
+	sideways = on
+	if not on:
+		seat_pivot = VIEW_PIVOT
+	orient_labels()
+	var side := (-1.0 if view_team == 1 else 1.0) if on else 0.0
+	if court_material != null:
+		court_material.set_shader_parameter("deitado", side)
+	var baked: Node3D = get_node_or_null("BakedWorld")
+	if baked != null and PcLook.on():
+		for piece in baked.find_children("*", "MeshInstance3D", true, false):
+			if piece.material_override is ShaderMaterial:
+				piece.material_override.set_shader_parameter("corte", absf(side))
+
+func frame_leaning(rect: Rect2, screen: Vector2, lean_dir := LEAN_DIR, lean_fov := LEAN_FOV, margin := LEAN_MARGIN) -> void:
 	# There is no closed form for fitting a perspective view to a rectangle — how big the
 	# stadium comes out depends on how far each corner is — so the seat is found by
 	# repeatedly projecting it, pulling back to fit and sliding sideways to centre.
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
-	camera.fov = LEAN_FOV
+	camera.fov = lean_fov
 	camera.h_offset = 0.0
 	camera.v_offset = 0.0
-	var direction: Vector3 = turned(LEAN_DIR).normalized()
+	var direction: Vector3 = turned(lean_dir).normalized()
 	var pivot := Vector3(0, 0.3, 0)
 	var distance := 34.0
 	for step in range(6):
 		camera.position = pivot + direction * distance
 		camera.look_at(pivot)
 		var shot: Rect2 = projected_bounds(screen)
-		distance *= maxf(shot.size.x / rect.size.x, shot.size.y / rect.size.y) * LEAN_MARGIN
+		distance *= maxf(shot.size.x / rect.size.x, shot.size.y / rect.size.y) * margin
 		camera.position = pivot + direction * distance
 		camera.look_at(pivot)
 		shot = projected_bounds(screen)
 		var delta: Vector2 = rect.get_center() - shot.get_center()
 		var basis = camera.global_transform.basis
-		var per_unit: float = 2.0 * distance * tan(deg_to_rad(LEAN_FOV) * 0.5) / screen.y
+		var per_unit: float = 2.0 * distance * tan(deg_to_rad(lean_fov) * 0.5) / screen.y
 		pivot += (basis.y * delta.y - basis.x * delta.x) * per_unit
 	camera.position = pivot + direction * distance
 	camera.look_at(pivot)
@@ -2066,6 +2108,7 @@ func place_lobby_camera() -> void:
 		distance *= float(home.spec.back) * 0.84      # no seu mundo, o robô fica maior: não há chefe atrás para mostrar
 	camera.position = focus + Vector3(sin(yaw), rise, cos(yaw)).normalized() * distance
 	camera.look_at(focus)
+	PcLook.lens(camera, distance)
 	camera_home = camera.position
 	# Slide the picture so the pilot stands in the middle of its band.
 	var per_pixel = 2.0 * distance * tan_half / lobby_screen.y
@@ -2075,6 +2118,9 @@ func place_lobby_camera() -> void:
 func frame_rect(rect: Rect2, screen: Vector2, is_menu: bool = false) -> void:
 	lobby_view = false
 	show_home(false)
+	PcLook.no_lens(camera)
+	if sideways:
+		lie_down(false)
 	# Fit the stadium inside the viewport band between top cards and bottom controls.
 	# In menu mode, restore the original camera seat so demo maps look as they did before.
 	# In match portrait mode, frame the arena closely without cutting off the sides.
@@ -2575,6 +2621,8 @@ const SHOT_HEIGHT = 0.3
 const LAUNCH_BLEND = 0.22
 var projectile_launch: Dictionary = {}
 
+var lit_shots_made := 0
+
 func take_lamp() -> Node3D:
 	# A real light in every round: it washes the court, the bricks and the robots it flies past.
 	var root: Node3D
@@ -2590,6 +2638,8 @@ func take_lamp() -> Node3D:
 			lamp.omni_range = 3.2
 			lamp.omni_attenuation = 1.4
 			lamp.light_energy = 1.6
+			PcLook.lamp(lamp, lit_shots_made < PcLook.LAMP_SHADOWS)
+			lit_shots_made += 1
 			root.add_child(lamp)
 	root.show()
 	return root
@@ -2725,7 +2775,7 @@ func flash(at: Vector3, color: Color, energy: float, life: float, reach: float =
 	lamp.light_color = color
 	lamp.light_energy = energy
 	lamp.omni_range = reach
-	lamp.shadow_enabled = false
+	lamp.shadow_enabled = PcLook.on()
 	effects.append({"node": lamp, "light_pool": true, "v": Vector3.ZERO, "ttl": life, "life": life, "gravity": false, "base": Vector3.ONE, "keep": true, "lamp": energy})
 
 func dim_beam_lamps(team: int) -> void:
@@ -4097,11 +4147,11 @@ func float_number(text: String, at: Vector3, color: Color, size: int, life: floa
 func stand_for_camera(label: Label3D) -> void:
 	# From above, the numbers lie on the field like paint. In third person they stand up and
 	# turn to the camera like a third-person game's, at a size read from close by.
-	if not chase:
+	if not chase and not sideways:
 		return
 	label.rotation = Vector3.ZERO
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.pixel_size = 0.0042
+	label.pixel_size = 0.0042 if chase else 0.0075
 
 func damage_mark(team: int, at: Vector2, bite: int) -> void:
 	# What a single brick took, floating off it. A power hits a whole wall at once and the

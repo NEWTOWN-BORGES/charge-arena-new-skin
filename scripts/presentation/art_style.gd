@@ -17,6 +17,7 @@ static var current := "melhorado"
 static var off: Array = []
 # The player's choice in Options (VideoSettings.shadows): real sun shadows or the soft discs.
 static var real_shadows := false
+const PcLook = preload("res://scripts/presentation/pc_look.gd")
 
 const SHADERS = {
 	"militar": preload("res://shaders/robot_paint_militar.gdshader"),
@@ -110,7 +111,7 @@ static func eyes() -> String:
 	return String(look().get("eyes", ""))
 
 static func shadows() -> bool:
-	return bool(look().get("shadows", false)) and not "shadows" in off
+	return PcLook.on() or (bool(look().get("shadows", false)) and not "shadows" in off)
 
 static func finish(role: String, value: float) -> float:
 	# Neon: the trims are lights, not paint.
@@ -137,6 +138,12 @@ static func environment(env: Environment) -> void:
 		env.glow_hdr_threshold = grade.glow_threshold
 
 static func key_light(light: DirectionalLight3D, quality: int = 2) -> void:
+	if PcLook.on():
+		# A computer: soft shadows of the sun, unless they are switched off in Options.
+		light.shadow_enabled = false
+		if real_shadows:
+			PcLook.sun(light)
+		return
 	if not look().has("key"):
 		return
 	# Real shadows draw the lit scene again: only when the player has them on in Options.

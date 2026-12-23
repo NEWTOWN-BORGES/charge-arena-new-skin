@@ -8,6 +8,7 @@ const ComicLook = preload("res://scripts/presentation/comic_look.gd")
 const HUD = preload("res://scripts/ui/game_hud.gd")
 const MatchIntro = preload("res://scripts/ui/match_intro.gd")
 const VideoSettings = preload("res://scripts/settings/video_settings.gd")
+const PcLook = preload("res://scripts/presentation/pc_look.gd")
 const Palco = preload("res://scripts/presentation/palco.gd")
 const ScreenRate = preload("res://scripts/settings/screen_rate.gd")
 const Music = preload("res://scripts/audio/music_player.gd")
@@ -142,6 +143,7 @@ func configure_test_access(enabled: bool) -> void:
 	cosmetics.unlock_all = true
 
 func _ready() -> void:
+	PcLook.start(get_viewport())
 	# The look is chosen before anything is built (the comic look on trial, from Options).
 	VideoSettings.early_look()
 	ComicLook.refresh(get_tree())
@@ -172,6 +174,8 @@ func _ready() -> void:
 	seat_arena()
 	# The home screen's own arena, built once and already in the chosen quality.
 	video.load_preferences()
+	if PcLook.build() and not video.fullscreen:
+		PcLook.place_window(get_window(), false)
 	campaign.load_preferences()
 	menu_level = Campaign.menu_level(campaign.suggested_level())
 	arena.quality_level = video.effective_quality()
@@ -198,6 +202,7 @@ func _ready() -> void:
 	hud.privacy_chosen.connect(choose_privacy)
 	hud.language_chosen.connect(choose_language)
 	hud.video_opened.connect(sync_privacy)
+	hud.fullscreen_changed.connect(func(on): set_fullscreen(on))
 	hud.online_requested.connect(join_online)
 	hud.video_changed.connect(change_video)
 	hud.battery_saver_changed.connect(change_battery_saver)
@@ -1710,7 +1715,58 @@ func _input(event: InputEvent) -> void:
 			return
 		mouse_firing = false
 
+## On a computer the pilot runs to where the mouse is; a movement key takes over, and the mouse takes it back when it moves.
+var mouse_leads := false
+var mouse_travel := 0.0
+var mouse_at := Vector2.ZERO
+
+func computer_input(event: InputEvent) -> bool:
+	if not PcLook.build() or mode == "menu":
+		return false
+	if event is InputEventMouseMotion:
+		mouse_at = event.position
+		mouse_travel += event.relative.length()
+		if mouse_travel > 14.0:
+			mouse_leads = true
+	elif event is InputEventMouseButton and event.pressed:
+		mouse_at = event.position
+		match event.button_index:
+			MOUSE_BUTTON_WHEEL_UP:
+				hud.camera_zoom *= 1.07
+				return true
+			MOUSE_BUTTON_WHEEL_DOWN:
+				hud.camera_zoom /= 1.07
+				return true
+			MOUSE_BUTTON_MIDDLE:
+				hud.camera_reset = true
+				return true
+			MOUSE_BUTTON_LEFT:
+				var slot: int = hud.power_at(event.position)
+				if slot >= 0:
+					hud.request_power(slot)
+					return true
+	return false
+
+## Which way, and how fast, the pilot has to run to stand under the mouse.
+func mouse_pull() -> float:
+	var camera: Camera3D = arena.camera
+	var pilot: Node3D = arena.units[local_team]
+	if not is_instance_valid(camera) or not is_instance_valid(pilot):
+		return 0.0
+	var away := 0.0
+	if arena.sideways and not arena.chase:
+		# The field lies along the screen: where the mouse touches the floor.
+		var from: Vector3 = camera.project_ray_origin(mouse_at)
+		var way: Vector3 = camera.project_ray_normal(mouse_at)
+		away = from.x + way.x * (from.y - pilot.global_position.y) / maxf(-way.y, 0.05) - pilot.global_position.x
+	else:
+		var depth: float = -(camera.global_transform.affine_inverse() * pilot.global_position).z
+		away = camera.project_position(mouse_at, depth).x - pilot.global_position.x
+	return 0.0 if absf(away) < 0.06 else clampf(away * 1.9, -1.0, 1.0)
+
 func _unhandled_input(event: InputEvent) -> void:
+	if computer_input(event):
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		# Touch is emulated into mouse clicks so the menu buttons work on a phone.
 		# The HUD already reads the real touches, so ignore the emulated copies.
@@ -1721,6 +1777,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			pending_clicks += 1
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if PcLook.build() and event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_F11 or (event.keycode == KEY_ENTER and event.alt_pressed)):
+		set_fullscreen(not video.fullscreen)
+		return
 	if event.is_pressed() and event is InputEventKey and mode == "menu" and not hud.menu_overlay_open():
 		if event.keycode == KEY_LEFT or event.keycode == KEY_RIGHT:
 			step_menu_level(-1 if event.keycode == KEY_LEFT else 1)
@@ -1731,6 +1790,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			return
 		# On a PC the three powers are on the number keys; phones use the HUD buttons.
 		var slot = [KEY_1, KEY_2, KEY_3].find(event.keycode)
+		if slot < 0 and PcLook.build():
+			slot = [KEY_Q, KEY_E, KEY_R].find(event.keycode)
 		if slot < 0:
 			slot = [KEY_KP_1, KEY_KP_2, KEY_KP_3].find(event.keycode)
 		if slot >= 0:
@@ -2138,6 +2199,8 @@ func frame_arena() -> void:
 		arena.frame_lobby(hud.lobby_stage(), hud.size)
 	elif hud.vertical:
 		arena.frame_rect(hud.arena_rect, hud.size, hud.mode == "menu")
+	elif hud.desk():
+		arena.frame_desk(hud.arena_rect, hud.size)
 	else:
 		arena.frame_landscape(-4.5 if hud.mode == "menu" else 0.0)
 	arena.match_seat = hud.mode != "menu"
@@ -2389,6 +2452,13 @@ func change_floor_marks(on: bool) -> void:
 func change_battery_saver(on: bool) -> void:
 	video.battery_saver = on
 	change_video(video.fps, video.quality, video.vsync, video.show_fps, video.shadows)
+
+## The PC build: the whole screen or a window (Options, F11 or Alt+Enter).
+func set_fullscreen(on: bool) -> void:
+	video.fullscreen = on
+	video.save_preferences()
+	PcLook.place_window(get_window(), on)
+	hud.sync_video(video)
 
 func change_video(fps: int, quality: int, sync: bool, counter: bool, shadows: bool = false) -> void:
 	video.configure(fps, quality, sync, counter, 1 if shadows else 0)
@@ -2690,6 +2760,15 @@ func local_command() -> Dictionary:
 	var move = Vector2(response, 0)
 	if DisplayServer.get_name() != "headless":
 		var keys = Vector2(float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)), float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
+		if PcLook.build():
+			if arena.sideways and not arena.chase:
+				# The field lies along the screen: the pilot runs up and down it.
+				keys.x = clampf(keys.x + keys.y, -1.0, 1.0)
+			if keys.x != 0.0:
+				mouse_leads = false
+				mouse_travel = 0.0
+			elif mouse_leads and is_zero_approx(stick):
+				move = Vector2(mouse_pull(), 0)
 		move += keys * screen_side
 	# Manual fire: every tap is one shot, from the button, the joystick, the mouse or the
 	# space bar.
@@ -2968,6 +3047,9 @@ func idle_frame_rate() -> void:
 		wanted = maxi(mini(video.target_fps(), 60), IDLE_FPS)
 	if palco != null:
 		wanted = ScreenRate.limit(wanted)
+	if PcLook.build():
+		# A computer has no battery to spare: the menus move as smoothly as a match.
+		wanted = video.runtime_fps
 	if Engine.max_fps != wanted:
 		Engine.max_fps = wanted
 	# A match open on the Wi-Fi keeps the screen on too: asleep, the phone would drop out of the other one's list.

@@ -11,6 +11,7 @@ const SURFACES = {
 # How many metres one tile of each texture covers in the world.
 const TILE_METRES = {"panel": 2.0, "alloy": 1.5, "graphite": 1.2, "grass": 2.5, "stone": 3.0}
 const ArtStyle = preload("res://scripts/presentation/art_style.gd")
+const PcLook = preload("res://scripts/presentation/pc_look.gd")
 static var studio_sky: Sky
 # A weak phone GPU (two-core Mali, old Adreno): the surfaces keep their texture but drop the
 # normal and roughness maps and the anisotropic filter, which were most of the fill cost.
@@ -81,6 +82,7 @@ static func environment(env: Environment, quality: int) -> void:
 	env.adjustment_brightness = 1.0
 	env.adjustment_color_correction = null
 	ArtStyle.environment(env)
+	PcLook.environment(env, quality)
 	if raw:
 		env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 		env.tonemap_exposure = 1.0

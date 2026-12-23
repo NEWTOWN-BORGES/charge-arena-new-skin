@@ -180,7 +180,8 @@ void fragment() {
 			texture_amount = texture(surface_grain, surface_uv * repeat_scale).r;
 		}
 		// The contact shadows baked in Blender: every gap, rivet and joint darkens as in the renders.
-		float occlusion = mix(1.0, UV2.x, UV2.y);
+		// (held in range: at the edge of a multisampled triangle the value runs a hair below zero, and its power is no number)
+		float occlusion = clamp(mix(1.0, UV2.x, UV2.y), 0.0, 1.0);
 		float shade = glow ? 1.0 : mix(1.0, pow(occlusion, ao_curve), ao_strength);
 		ALBEDO = paint * (1.0 - grime) * (0.96 + 0.06 * texture_amount) * shade;
 		// The finish of the Blender renders (design_sheet.materials): satin paint, polished metal,

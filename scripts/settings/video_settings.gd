@@ -17,6 +17,18 @@ const RENDER_SCALES = [1.0, 1.0, 1.0]
 const RECOVER_WINDOWS = 12
 const CONFIG_PATH = "user://video_settings.cfg"
 const ArtStyle = preload("res://scripts/presentation/art_style.gd")
+const PcLook = preload("res://scripts/presentation/pc_look.gd")
+## A versão para PC (pc_look.gd): o limite de imagens chega onde chegam os ecrãs de computador; com o VSync ligado, 240 quer
+## dizer «as que o ecrã mostrar».
+const PC_FPS = [60, 120, 144, 240]
+
+static func fps_options() -> Array:
+	return PC_FPS if PcLook.build() else FPS_OPTIONS
+
+## O que a versão para PC escolhe de início: tudo no máximo, em ecrã inteiro.
+static func pc_profile() -> Dictionary:
+	return {"fps": 240, "quality": 2, "shadows": true}
+
 ## A versão feita para o Samsung Galaxy A15 (marca "a15" na exportação): um pouco mais potente que o
 ## Redmi 15C, por isso mais bonita e a 60 FPS (sem o perfil de telemóvel fraco, que o modelo "SM-A15…"
 ## e a GPU Mali-G57 lhe davam). `features` vazio: as marcas desta versão.
@@ -65,6 +77,8 @@ static func is_budget_phone() -> bool:
 	return low_end() or weak_gpu()
 
 static func default_fps() -> int:
+	if PcLook.build():
+		return int(pc_profile().fps)
 	if not OS.has_feature("mobile") or is_strong_build():
 		return 60
 	if is_budget_phone():
@@ -156,7 +170,9 @@ var vsync = true
 var show_fps = false
 # Real shadows from the sun (robots and the court furniture). They draw the lit scene again,
 # so a phone starts without them and can switch them on in Options; a computer has them.
-var shadows = is_strong_build()
+var shadows = is_strong_build() or PcLook.build()
+# Whole screen or a window (the PC build).
+var fullscreen = true
 # Battery saver: 30 FPS and the light picture whatever was chosen above, which stays
 # remembered for when it is switched off.
 const SAVER_FPS = 30
@@ -230,6 +246,7 @@ func load_preferences(path: String = CONFIG_PATH) -> void:
 		saved_fps = int(s23.fps)
 		saved_quality = int(s23.quality)
 		saved_shadows = bool(s23.shadows)
+	fullscreen = bool(config.get_value("video", "fullscreen", true))
 	configure(saved_fps, saved_quality, bool(config.get_value("video", "vsync", true)), bool(config.get_value("video", "show_fps", false)), int(saved_shadows))
 	battery_saver = bool(config.get_value("video", "battery_saver", false))
 	comic = bool(config.get_value("video", "comic", false))
@@ -276,7 +293,7 @@ func configure(new_fps: int, new_quality: int, sync: bool, counter: bool, real_s
 	if real_shadows >= 0:
 		shadows = real_shadows == 1
 	# A setting saved by an older build may still say 120; it lands on 60.
-	fps = new_fps if new_fps in FPS_OPTIONS else 60
+	fps = new_fps if new_fps in fps_options() else 60
 	quality = clampi(new_quality, 0, QUALITY_NAMES.size() - 1)
 	vsync = sync
 	show_fps = counter
@@ -298,6 +315,8 @@ func save_preferences(path: String = CONFIG_PATH) -> Error:
 	config.set_value("video", "battery_saver", battery_saver)
 	config.set_value("video", "comic", comic)
 	config.set_value("video", "floor_marks", floor_marks)
+	if PcLook.build():
+		config.set_value("video", "fullscreen", fullscreen)
 	config.set_value("video", "performance_version", 2)
 	config.set_value("video", "presentation_version", 3)
 	config.set_value("video", "low_end_version", 1)
@@ -338,6 +357,8 @@ func apply(viewport: Viewport, arena) -> void:
 	viewport.use_debanding = level > 0
 	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	viewport.scaling_3d_scale = runtime_scale
+	PcLook.window(viewport)
+	PcLook.sharpen(viewport, level)
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
 	arena.effect_limit = EFFECT_LIMITS[level]
@@ -360,6 +381,8 @@ func step_up(current: int) -> int:
 	return fps
 
 func adapt(viewport: Viewport, measured_fps: float, force_mobile: bool = false) -> bool:
+	if PcLook.build() and not force_mobile:
+		return PcLook.adapt(viewport, measured_fps, effective_quality())
 	if (not OS.has_feature("mobile") and not force_mobile) or target_fps() < 60:
 		return false
 	var expected = float(runtime_fps)

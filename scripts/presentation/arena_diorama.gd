@@ -6,6 +6,7 @@ extends RefCounted
 const WORLD = "res://art/worlds/jardim.glb"
 
 const ArtStyle = preload("res://scripts/presentation/art_style.gd")
+const PcLook = preload("res://scripts/presentation/pc_look.gd")
 static var baked_material: ShaderMaterial
 
 static func material() -> ShaderMaterial:
@@ -44,12 +45,15 @@ static func stage(view, id: String, theme: Dictionary) -> void:
 		leaves.set_shader_parameter("proprio", 0.80)
 	elif preload("res://scripts/presentation/arena_finish.gd").raw:
 		leaves.shader = preload("res://shaders/cenario_leve.gdshader")
+	if PcLook.on():
+		leaves.shader = load(PcLook.SCENERY)
 	var solid: ShaderMaterial = leaves.duplicate()
 	solid.shader = Shader.new()
 	solid.shader.code = leaves.shader.code.replace("cull_disabled", "cull_back")
 	for node in world.find_children("*", "MeshInstance3D", true, false):
 		node.material_override = leaves if String(node.name).begins_with("folhas") else solid
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		PcLook.scenery(node)
 
 ## The light that reaches its court, for the court's own shader: x, z, width and depth of the picture in the arena.
 const COURT_BOX := Vector4(-8.0, -12.0, 16.0, 24.0)

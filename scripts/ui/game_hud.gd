@@ -17,6 +17,9 @@ const POWER_RADIUS = 48.0
 const ULTIMATE_RADIUS = 62.0
 
 func power_button_radius(index: int) -> float:
+	if desk():
+		# Nobody has to hit them with a thumb: small, out of the way of the field.
+		return 41.0 if index == Rules.POWER_SLOTS - 1 else 33.0
 	return ULTIMATE_RADIUS if index == Rules.POWER_SLOTS - 1 else POWER_RADIUS
 const POWER_GAP = 100.0
 const POWER_RISE = 176.0
@@ -117,6 +120,7 @@ const MapGuard = preload("res://scripts/ui/map_guard.gd")
 const MapKey = preload("res://scripts/ui/map_key.gd")
 const ArenaFinish = preload("res://scripts/presentation/arena_finish.gd")
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
+const VideoSettings = preload("res://scripts/settings/video_settings.gd")
 # Every menu comes in like the training room's: rising out of the dark (scripts/ui/ui_motion.gd).
 const UiMotion = preload("res://scripts/ui/ui_motion.gd")
 const Online = preload("res://scripts/network/online.gd")
@@ -227,6 +231,8 @@ var quality_choice: OptionButton
 var sync_choice: CheckButton
 var counter_choice: CheckButton
 var shadow_choice: CheckButton
+var screen_choice: CheckButton
+signal fullscreen_changed(on: bool)
 var video_note: Label
 var fps_label: Label
 var style_cache: Dictionary = {}
@@ -708,7 +714,6 @@ func build_skin_strip(column: Container) -> void:
 		skin_thumbs.append(thumb)
 
 func build_skin_viewer() -> void:
-	const VideoSettings = preload("res://scripts/settings/video_settings.gd")
 	viewer = Control.new()
 	viewer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	viewer.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -724,6 +729,7 @@ func build_skin_viewer() -> void:
 	# O mesmo antisserrilhado do lobby.
 	viewport.msaa_3d = VideoSettings.antialiasing(2)
 	viewer_viewport = viewport
+	VideoSettings.PcLook.window(viewport)
 	if ArenaFinish.raw:
 		# The Galaxy A15: as in the arena's window (palco.gd), the colour comes with the picture and the edges are multisampled.
 		viewer_frame.material = preload("res://scripts/presentation/palco.gd").look()
@@ -957,6 +963,7 @@ func frame_viewer() -> void:
 	# (A wide one does not fill the height: it stands low, near its name, with the light above.)
 	var spare: float = maxf(room.size.y - viewer_tall / per_pixel, 0.0) * 0.28 if viewer_zoom >= 0.95 else 0.0
 	viewer_camera.v_offset = (room.get_center().y + spare - viewer.size.y * 0.5) * per_pixel
+	VideoSettings.PcLook.lens(viewer_camera, distance)
 
 ## How tall and how wide what stands on the turntable is, in world units.
 func measure_viewer_pilot() -> void:
@@ -3820,8 +3827,8 @@ func build_video_menu() -> void:
 	saver_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	image.add_child(saver_note)
 	picture = option_section(option_pages[2], "IMAGEM")
-	quality_choice = video_option(picture, "Qualidade", ["Leve", "Médio", "Alto"])
-	fps_choice = video_option(picture, "Limite de FPS", ["30", "45", "60", "90"])
+	quality_choice = video_option(picture, "Qualidade", ["Leve", "Médio", "Máximo" if VideoSettings.PcLook.build() else "Alto"])
+	fps_choice = video_option(picture, "Limite de FPS", VideoSettings.fps_options().map(func(n): return str(n)))
 	marks_choice = big_toggle(picture, "Marcas no chão")
 	marks_choice.toggled.connect(func(on): floor_marks_changed.emit(on))
 	var marks_note = label("As ondas, o gelo e os raios de luz que os poderes deixam no chão. Sem elas, o jogo fica mais leve.", 17, MUTED)
@@ -3829,8 +3836,11 @@ func build_video_menu() -> void:
 	picture.add_child(marks_note)
 	sync_choice = big_toggle(picture, "VSync")
 	shadow_choice = big_toggle(picture, "Sombras reais (mais pesado)")
-	# Real shadows are gone from the game: the toggle stays built but hidden.
-	shadow_choice.visible = false
+	# Real shadows are gone from the phones: there the toggle stays built but hidden.
+	shadow_choice.visible = VideoSettings.PcLook.build()
+	screen_choice = big_toggle(picture, "Ecrã inteiro")
+	screen_choice.visible = VideoSettings.PcLook.build()
+	screen_choice.toggled.connect(func(on): fullscreen_changed.emit(on))
 	counter_choice = big_toggle(picture, "Mostrar FPS")
 	# The comic look (ArtStyle "bd"), on trial: chosen as the world is built, so the game
 	# starts again to apply it.
@@ -4118,7 +4128,8 @@ func emit_audio() -> void:
 	audio_changed.emit(music_choice.button_pressed, music_volume.value / 100.0)
 
 func sync_video(settings) -> void:
-	fps_choice.select([30, 45, 60, 90].find(settings.fps))
+	fps_choice.select(VideoSettings.fps_options().find(settings.fps))
+	screen_choice.set_pressed_no_signal(settings.fullscreen)
 	quality_choice.select(settings.quality)
 	sync_choice.set_pressed_no_signal(settings.vsync)
 	counter_choice.set_pressed_no_signal(settings.show_fps)
@@ -4212,7 +4223,7 @@ func answer_privacy(analytics: bool) -> void:
 	privacy_chosen.emit(analytics, true, "first_launch")
 
 func emit_video() -> void:
-	video_changed.emit([30, 45, 60, 90][fps_choice.selected], quality_choice.selected, sync_choice.button_pressed, counter_choice.button_pressed, shadow_choice.button_pressed)
+	video_changed.emit(VideoSettings.fps_options()[fps_choice.selected], quality_choice.selected, sync_choice.button_pressed, counter_choice.button_pressed, shadow_choice.button_pressed)
 
 func open_video() -> void:
 	reset_touch()
@@ -4275,6 +4286,8 @@ func layout() -> void:
 		message_center = size * 0.5
 		arena_rect = Rect2(Vector2.ZERO, size)
 		touch_top = size.y * 0.42
+		if desk():
+			layout_desk()
 	# Powers: a row between the thumb controls on a phone, where the band under the arena is
 	# free; on a wide screen that band is the stadium itself, so they take the pocket under
 	# your own card, clear of the arena on the right and of the movement stick below.
@@ -4287,11 +4300,47 @@ func layout() -> void:
 		reach += button
 		power_centers[index] = Vector2(reach, row_y)
 		reach += button + 14.0
+	if desk():
+		# In the right corner, from the edge inwards, each with the number of its key.
+		var from: float = size.x - 26.0
+		for index in range(power_centers.size() - 1, -1, -1):
+			var button: float = power_button_radius(index)
+			power_centers[index] = Vector2(from - button, size.y - 32.0 - power_button_radius(power_centers.size() - 1))
+			from -= button * 2.0 + 20.0
 	place_result_buttons()
 	if lobby != null:
 		lobby.arrange()
 	queue_redraw()
 	layout_changed.emit()
+
+## The PC build on its wide screen: no thumbs to make room for.
+func desk() -> bool:
+	return not vertical and VideoSettings.PcLook.build()
+
+## What there is to know sits in one band along the top, you on the left and the rival on the right, each with its wall under the
+## name; the arena has all the rest.
+func layout_desk() -> void:
+	var tall := 74.0
+	score_rect = Rect2(size.x * 0.5 - 92.0, 14.0, 184.0, tall)
+	var wide := minf(size.x * 0.5 - 100.0 - 106.0, 640.0)
+	card_rects = [Rect2(score_rect.position.x - 8.0 - wide, 14.0, wide, tall), Rect2(score_rect.end.x + 8.0, 14.0, wide, tall)]
+	arena_rect = Rect2(24.0, 100.0, size.x - 48.0, size.y - 112.0)
+
+## One pilot's half of the band.
+func player_card_desk(rect: Rect2, t: int, pilot: String, color: Color, stunned: bool, health: int, capacity: int, open_goal: bool) -> void:
+	var is_left: bool = rect.get_center().x < size.x * 0.5
+	panel(rect, UiKit.GLASS)
+	UiKit.fill(self, Rect2(rect.position.x if is_left else rect.end.x - 5.0, rect.position.y + (12.0 if is_left else 0.0), 5.0, rect.size.y - 12.0), color)
+	portrait(Vector2(rect.position.x + 50.0 if is_left else rect.end.x - 50.0, rect.position.y + 39.0), pilot_hue(t, color), stunned, team_skins[t], null, team_tints[t], 0.74)
+	var from: float = rect.position.x + (98.0 if is_left else 14.0)
+	var to: float = rect.end.x - (14.0 if is_left else 98.0)
+	var words: String = tr("⚡ ATORDOADO %.1fs") % match_data.players[t].stun if stunned else tr(pilot)
+	var wide: float = UiKit.label_font().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
+	small_words(words, Vector2(from if is_left else to - wide, rect.position.y + 29.0), 21, UiKit.SUN_INK if stunned else WHITE)
+	player_life_bar_compact(Vector2(to - 107.0 if is_left else from, rect.position.y + 16.0), match_data.players[t].hp, color)
+	if t != team and match_data.has("powers") and t < match_data.powers.size():
+		power_pips(Vector2(from + 122.0, rect.position.y + 27.0), t)
+	wall_life_bar(Rect2(from, rect.position.y + 40.0, to - from, 24.0), t, health, capacity, color, open_goal)
 
 ## The match's own key, up in the corner: the pause (which has the options in it) against the AI; MENU and OPÇÕES in a
 ## match with another person, that no one can stop.
@@ -4751,8 +4800,9 @@ func player_card(rect: Rect2, side: int, t: int) -> void:
 	var color = CYAN if t == 0 else CORAL
 	var at = rect.position
 	var is_left = rect.get_center().x < size.x * 0.5
-	panel(rect, UiKit.GLASS)
-	UiKit.fill(self, Rect2(at.x if is_left else rect.end.x - 5.0, at.y + (12.0 if is_left else 0.0), 5.0, rect.size.y - 12.0), color)
+	if not desk():
+		panel(rect, UiKit.GLASS)
+		UiKit.fill(self, Rect2(at.x if is_left else rect.end.x - 5.0, at.y + (12.0 if is_left else 0.0), 5.0, rect.size.y - 12.0), color)
 	var pilot = "NOVA" if t == 0 else "EMBER"
 	if side == 1 and not level_info.is_empty():
 		pilot = level_info.boss_name
@@ -4768,6 +4818,9 @@ func player_card(rect: Rect2, side: int, t: int) -> void:
 		health += data.hp
 	var capacity = per_team * int(match_data.get("brick_lives", 3))
 	var stunned: bool = match_data.players[t].stun > 0
+	if desk():
+		player_card_desk(rect, t, pilot, color, stunned, health, capacity, count == 0)
+		return
 	if vertical:
 		# (The rival's card is yours seen in a mirror.)
 		var avatar := Vector2(at.x + 54.0 if is_left else rect.end.x - 54.0, at.y + 50.0)
@@ -4904,6 +4957,9 @@ func draw_hud() -> void:
 		centered(str(match_data.scores[0]) + "  :  " + str(match_data.scores[1]), Vector2(mid, s.y + 50), 38, WHITE, true)
 		# The match clock, counting up while the ball is in play.
 		small_centered(clock_text(), Vector2(mid, s.y + 78), 18, MUTED)
+	elif desk():
+		centered(str(match_data.scores[0 if team == 0 else 1]) + "  :  " + str(match_data.scores[1 if team == 0 else 0]), Vector2(mid, s.y + 42), 38, WHITE, true)
+		small_centered(clock_text(), Vector2(mid, s.y + 65), 17, MUTED)
 	else:
 		centered(str(match_data.scores[0]) + "  :  " + str(match_data.scores[1]), Vector2(mid, s.y + 45), 34, WHITE, true)
 		small_words(clock_text(), s + Vector2(24, 37), 18, MUTED)
@@ -4926,7 +4982,10 @@ func draw_hud() -> void:
 		small_centered(tr("PARALISADO   %.1f s") % p.stun, Vector2(banner.get_center().x, banner.get_center().y + 7), 20, UiKit.SUN_INK)
 	draw_moment()
 	var result_up: bool = result_bar_top >= 0.0 and (next_button.visible or replay.visible or levels_button.visible)
-	if not result_up:
+	if desk():
+		if not result_up and power_shop != null and not power_shop.tutorial_done:
+			draw_desk_keys()
+	elif not result_up:
 		draw_stick()
 	if defense_notice_time > 0 and match_data.phase == "play":
 		# A warning, not news: red plate, white capitals, and it sits over your own half.
@@ -5087,6 +5146,21 @@ func draw_stick() -> void:
 			UiKit.ring(self, fire_center, r + 6 + (1.0 - ready_pulse) * 10.0, Color(WHITE, ready_pulse * 0.7))
 		small_centered("TIRO", fire_center + Vector2(0, 8), 23, UiKit.ON_SUN)
 
+## The keys, said until the first power is used.
+func draw_desk_keys() -> void:
+	var y: float = size.y - 26.0
+	var x := 28.0
+	for item in [["W  S", "MOVER"], ["CLIQUE", "DISPARAR"], ["1  2  3", "ABILIDADES"]]:
+		if item[1] == "DISPARAR" and auto_fire:
+			continue
+		var cap: String = tr(item[0])
+		var wide: float = UiKit.key_font().get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 26.0
+		UiKit.slab(self, Rect2(x, y - 21.0, wide, 30.0), Color(UiKit.WHITE, 0.92), 6.0)
+		draw_string(UiKit.key_font(), Vector2(x, y), cap, HORIZONTAL_ALIGNMENT_CENTER, wide, 16, UiKit.NIGHT)
+		x += wide + 10.0
+		small_words(tr(item[1]), Vector2(x, y), 17, WHITE, 5)
+		x += UiKit.label_font().get_string_size(tr(item[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 26.0
+
 func stun_banner_rect() -> Rect2:
 	# Over the thumb band on a phone, under the score on a wide screen.
 	var mid = size.x * 0.5
@@ -5145,7 +5219,7 @@ func draw_powers() -> void:
 			icon_marks.append([base, at + Vector2(0, -span * 0.24), mark_ink, span * 1.04])
 		if ready and power_shop != null and not power_shop.tutorial_done:
 			coach_at = center
-			coach_words = "PODER PRONTO! TOCA AQUI"
+			coach_words = "PODER PRONTO! TOCA AQUI" if not desk() else tr("PODER PRONTO! TECLA %d") % (index + 1)
 		elif linked and power_shop != null and power_shop.combos_done.is_empty() and coach_at.x < 0:
 			# Nobody is born knowing: until the first combo, the bubble says when.
 			coach_at = center
@@ -5164,10 +5238,15 @@ func draw_powers() -> void:
 			words = "%.1f s" % lasting
 		var zoom = span / POWER_RADIUS
 		var timer: bool = cool > 0 or charging or running
-		small_centered(words, at + Vector2(0, span * 0.62), roundi((20 if timer else 16) * zoom), face_ink)
+		small_centered(words, at + Vector2(0, span * 0.62), maxi(roundi((20 if timer else 16) * zoom), 13), face_ink)
 		# The name goes under the button, not inside it.
 		small_centered(Rules.power_label(id), center + Vector2(0, span + 20), 15, Color(WHITE, 0.95 if ready or pressed else 0.65), 4)
 		draw_timing(index, center, span)
+		if desk():
+			var cap := Rect2(center + Vector2(-span - 7.0, -span - 7.0), Vector2(23.0, 21.0))
+			UiKit.slab(self, cap, Color(UiKit.WHITE, 0.95 if ready else 0.6), 4.0)
+			var number := str(index + 1)
+			later(func(): draw_string(UiKit.key_font(), cap.position + Vector2(0, 16), number, HORIZONTAL_ALIGNMENT_CENTER, 23.0, 14, UiKit.NIGHT))
 	if coach_at.x >= 0:
 		draw_power_coach(coach_at)
 

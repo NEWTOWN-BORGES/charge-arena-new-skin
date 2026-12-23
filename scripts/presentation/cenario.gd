@@ -18,6 +18,7 @@ const SKY = preload("res://shaders/cenario_ceu.gdshader")
 const SEA = preload("res://shaders/cenario_mar.gdshader")
 const FLAME = preload("res://shaders/cenario_chama.gdshader")
 const DIR := "res://art/cenarios/"
+const PcLook = preload("res://scripts/presentation/pc_look.gd")
 
 ## O cenário de cada robô de origem (0 a 11: BIT, SALVO, ÓRBITA, BROTO, BIGORNA, ECLIPSE, ROSCA, FAÍSCA, BATIDA, GANCHO,
 ## HÉLIO, MAGNUS). O BIT DE ELITE e o MAGNUS IMPERADOR estão na equipa do HÉLIO, no templo dele.
@@ -137,6 +138,8 @@ func setup(p_id: String, p_skin: int, grade: Environment) -> void:
 	tone = neon
 	mat = ShaderMaterial.new()
 	mat.shader = SHADER if corrupted or not preload("res://scripts/presentation/arena_finish.gd").raw else preload("res://shaders/cenario_leve.gdshader")
+	if PcLook.on():
+		mat.shader = load(PcLook.SCENERY)
 	mat.set_shader_parameter("luz", load(DIR + id + ".jpg"))
 	mat.set_shader_parameter("corrompido", 1.0 if corrupted else 0.0)
 	mat.set_shader_parameter("neon", Vector3(neon.r, neon.g, neon.b))
@@ -145,11 +148,35 @@ func setup(p_id: String, p_skin: int, grade: Environment) -> void:
 	for node in model.find_children("*", "MeshInstance3D", true, false):
 		node.material_override = mat
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		PcLook.scenery(node)
 		parts[String(node.name)] = node
+	_widen()
 	_air(grade, neon)
 	if spec.has("sea"):
 		_water(neon)
 	build()
+
+## Num ecrã deitado (a versão para PC), o cenário, feito para um telemóvel ao alto, acabava a meio: de cada lado continua num
+## reflexo dele, a partir da borda do seu chão. O barco não: à volta dele é mar.
+const EDGE := {"garagem": 4.2, "posto": 6.0, "lua": 4.5, "estufa": 3.0, "forja": 3.5, "santuario": 4.4, "oficina": 2.7, "telhado": 3.1,
+	"enfermaria": 2.7, "templo": 2.8, "hangar_magnetico": 3.4}
+
+func _widen() -> void:
+	if not PcLook.on() or not EDGE.has(id):
+		return
+	var edge: float = EDGE[id]
+	mat.set_shader_parameter("faixa", Vector2(-edge, edge))
+	for side in [-1.0, 1.0]:
+		var twin: Node3D = (load(DIR + id + ".glb") as PackedScene).instantiate()
+		twin.scale.x = -1.0
+		twin.position.x = 2.0 * edge * side
+		add_child(twin)
+		var paint: ShaderMaterial = mat.duplicate()
+		paint.set_shader_parameter("faixa", Vector2(edge, 99.0) if side > 0.0 else Vector2(-99.0, -edge))
+		for node in twin.find_children("*", "MeshInstance3D", true, false):
+			node.material_override = paint
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			PcLook.scenery(node)
 
 func _color(hex: String, neon: Color, amount: float = 0.16) -> Vector3:
 	var c := Color(hex)
@@ -186,6 +213,11 @@ func _air(grade: Environment, neon: Color) -> void:
 		lamp.light_color = Color(String(item[1][1])).lerp(neon, (0.25 if item[0] == "sun" else 0.8) if corrupted else 0.0)
 		lamp.light_energy = float(item[1][2]) * ((0.50 if item[0] == "sun" else 1.3) if corrupted else 1.0)
 		lamp.transform = Transform3D(Basis.looking_at(-(item[1][0] as Vector3).normalized(), Vector3.UP), Vector3.ZERO)
+		if PcLook.on():
+			if item[0] == "sun":
+				PcLook.sun(lamp, 24.0)
+			else:
+				PcLook.fill(lamp)
 		add_child(lamp)
 		lights.append(lamp)
 
