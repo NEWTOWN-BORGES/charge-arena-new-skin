@@ -10,6 +10,8 @@ uniform float strength = 1.0;
 // 0..1: how much of the shield has risen from the ground (by height in the mesh).
 uniform float rise = 1.0;
 uniform float cells = 9.0;
+// Seen from behind the pilot (the build for computers) its far rim crosses the whole field: it thins out to a line.
+uniform float thin = 0.0;
 // World position and start time of the last blow it took (time < 0: none).
 uniform vec3 ripple_at = vec3(0.0);
 uniform float ripple_time = -10.0;
@@ -38,7 +40,7 @@ void fragment() {
 	float aa = max(fwidth(edge_dist), 0.004);
 	float lattice = 1.0 - smoothstep(0.018, 0.018 + aa * 1.5, edge_dist);
 	float facing = abs(dot(normalize(NORMAL), VIEW));
-	float rim = pow(1.0 - facing, 2.2);
+	float rim = pow(1.0 - facing, mix(2.2, 7.0, thin)) * mix(1.0, 0.75, thin);
 	// The band of light running up the shield.
 	float height = n.y * 0.5 + 0.5;
 	float scan = smoothstep(0.08, 0.0, abs(height - fract(TIME * 0.45)));
@@ -57,7 +59,7 @@ void fragment() {
 	vec3 vivid = clamp(mix(vec3(grey), tint.rgb, 1.35), 0.0, 1.0);
 	vec3 hot = mix(vivid, vec3(1.0, 0.99, 0.95), 0.7);
 	// A clear centre keeps the robot visible; the perimeter and hits carry the shield.
-	float light = 0.045 + lattice * 0.42 + rim * 0.82 + scan * 0.22 + ring * 1.2 + lip * 1.5;
+	float light = 0.045 + lattice * mix(0.42, 0.26, thin) + rim * 0.82 + scan * 0.22 + ring * 1.2 + lip * 1.5;
 	ALBEDO = mix(vivid, hot, clamp(lattice * 0.4 + ring + lip + scan * 0.3, 0.0, 1.0));
 	ALPHA = clamp(light * strength * front, 0.0, 1.0);
 }

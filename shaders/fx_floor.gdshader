@@ -1,6 +1,6 @@
 shader_type spatial;
 // As marcas de energia que os poderes deixam no chão (light_shapes.gd: mark), numa carta deitada. UV de -1 a 1.
-//   0 onda de choque, 1 geada, 2 selo de quem lança, 3 queimadura em brasa, 4 turbilhão, 5 teia elétrica, 6 campo de colmeia, 7 flores
+//   0 onda de choque, 1 geada, 2 selo de quem lança, 3 queimadura em brasa, 4 turbilhão, 5 teia elétrica, 6 campo de colmeia, 7 flores, 8 poça de ácido
 // `progress` (0..1) é o tempo de vida; só somam luz: nenhuma escurece o chão.
 render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shadows_disabled;
 
@@ -132,6 +132,23 @@ void fragment() {
 		float rim = 1.0 - smoothstep(0.0, 0.05, min(1.0 - abs(q.x), 1.0 - abs(q.y)) * 1.0);
 		body = (smoothstep(0.07, 0.02, hex) * (0.42 + wave * 1.1) + wave * 0.28 + 0.13 + 0.10 * step(0.86, fract(cell + TIME * 0.12))) * border + rim * 0.85;
 		core = smoothstep(0.035, 0.0, hex) * wave * border + rim * 0.4;
+	} else if (style == 8) {
+		// A poça de ácido: alastra do meio às golfadas, com a borda a brilhar e bolhas a encher e a rebentar.
+		vec2 way = q / max(d, 0.001);
+		float lobes = (noise(way * 2.1 + seed * 9.0) - 0.5) * 0.62 + (noise(way * 5.3 - seed * 5.0) - 0.5) * 0.26;
+		float shore = (0.70 + lobes * 0.55) * smoothstep(0.0, 0.24, k) * (1.0 - 0.18 * smoothstep(0.6, 1.0, k));
+		float inside = smoothstep(shore + 0.012, shore - 0.030, d);
+		float thick = noise(q * 4.6 + vec2(TIME * 0.35, seed * 7.0)) * 0.6 + noise(q * 11.0 - TIME * 0.5) * 0.4;
+		vec2 p = q * cells * 0.62 + seed * 3.0;
+		vec2 i = floor(p);
+		float beat = fract(TIME * 0.9 + hash(i) * 7.0);
+		vec2 c = fract(p) - 0.5 - (hash2(i + 2.0) - 0.5) * 0.45;
+		float size_ = mix(0.06, 0.30, hash(i + 4.0)) * smoothstep(0.0, 0.7, beat);
+		float skin = smoothstep(0.045, 0.0, abs(length(c) - size_)) * smoothstep(1.0, 0.72, beat) * step(0.35, hash(i + 6.0));
+		body = inside * (0.34 + smoothstep(0.45, 0.75, thick) * 0.42 + skin * 0.8) + smoothstep(0.050, 0.0, abs(d - shore)) * 0.95 * step(0.03, k);
+		core = inside * (skin * 0.55 + smoothstep(0.70, 0.86, thick) * 0.35) + smoothstep(0.016, 0.0, abs(d - shore)) * 0.5 * step(0.03, k);
+		body *= 1.0 - smoothstep(0.7, 1.0, k);
+		core *= 1.0 - smoothstep(0.7, 1.0, k);
 	} else {
 		// Flores de luz a abrir pelo chão.
 		vec2 p = q * cells * 0.55;

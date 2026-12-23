@@ -54,6 +54,7 @@ var skin_music_note: Label
 signal difficulty_changed(level: int)
 signal guide_changed(on: bool)
 signal sensitivity_changed(level: int)
+signal view_changed(seat: int)
 signal feedback_changed(camera: int, haptics: bool, automatic: bool, volume: float)
 signal place_volume_changed(volume: float)
 signal effects_changed(full: bool)
@@ -209,6 +210,7 @@ var power_flash: Array = [0.0, 0.0, 0.0]
 var difficulty_buttons: Array = []
 var guide_choice: CheckButton
 var sensitivity_choice: OptionButton
+var view_choice: OptionButton              # onde fica a câmara numa partida (só no PC)
 var viewer_audio: AudioStreamPlayer
 var viewer_sound_pending = false
 var font: Font
@@ -3801,9 +3803,11 @@ func build_video_menu() -> void:
 		fire_preview.hide()
 		for slider in [fire_size_slider, fire_x_slider, fire_y_slider]:
 			(slider.get_parent() as Control).hide()
-		var keys = label("Mover: rato, W e S ou setas. Disparar: clique ou espaço. Abilidades: 1, 2, 3 ou Q, E, R. Câmara: V muda a vista; a roda do rato aproxima. Pausa: Esc. Ecrã inteiro: F11.", 20, WHITE)
+		var keys = label("Mover: rato, A e D ou setas. Disparar: clique ou espaço. Abilidades: 1, 2, 3 ou Q, E, R. Câmara: V muda a vista; a roda do rato aproxima. Pausa: Esc. Ecrã inteiro: F11.", 20, WHITE)
 		keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		controls.add_child(keys)
+		view_choice = video_option(controls, "Câmara", ["3.ª pessoa", "1.ª pessoa", "Campo todo"])
+		view_choice.item_selected.connect(func(index): view_changed.emit(index))
 	fire_control_choice.item_selected.connect(select_fire_mode)
 	fire_size_slider.value_changed.connect(fire_slider_changed)
 	fire_x_slider.value_changed.connect(fire_slider_changed)
@@ -4150,6 +4154,8 @@ func sync_game(settings) -> void:
 	for level in range(difficulty_buttons.size()):
 		difficulty_buttons[level].set_pressed_no_signal(level == settings.difficulty)
 	guide_choice.set_pressed_no_signal(settings.aim_guide)
+	if is_instance_valid(view_choice):
+		view_choice.select(settings.pc_view)
 	if is_instance_valid(sensitivity_choice):
 		sensitivity_choice.select(settings.joystick_sensitivity)
 	refresh_option_chips()

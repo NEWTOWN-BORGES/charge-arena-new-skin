@@ -95,6 +95,7 @@ var turn_rate := 0.0        # a rodar (rad/s, + = para a esquerda)
 var mantle_t := -1.0        # a escalar: progresso 0..1 (-1 = não)
 var roll_t := -1.0          # cambalhota: progresso 0..1 (-1 = não)
 var kick := 0.0             # recuo do cano (m)
+var punch := 0.0            # visto de perto (o PC em 3.ª pessoa): 1 = o corpo todo leva o coice e firma-se para disparar
 var ads := 0.0              # a mirar: 0..1
 var aim_yaw := 0.0          # para onde aponta em relação ao corpo (+ = para a esquerda)
 var stun := 0.0             # atordoado: 0..1
@@ -342,6 +343,8 @@ func update(dt: float, velocity: Vector3, grounded: bool, crouch: float, sliding
 		_p.mix(_q, _mantle)
 	_absorb(_p)
 	_weapon(_p, dt, aim_pitch, sprint * move)
+	if punch > 0.0:
+		_firm(_p, move)
 	_gesture(_p, dt, move)
 	if stage.is_valid():
 		stage.call(_p, dt, self)
@@ -769,6 +772,30 @@ func _weapon(p: Pose, dt: float, aim_pitch: float, sprint: float) -> void:
 	p.head.x += clampf(aim_pitch, -0.7, 0.7) * 0.8 - kick * 0.25
 	p.head.z -= 0.07 * sight
 	p.head.y += aim_yaw * 0.7
+
+## De arma apontada: joelhos dobrados, um pé à frente e o tronco por cima da arma; a cada tiro o braço sobe, o ombro vai atrás e o
+## peso passa para a perna de trás. A andar de lado, as pernas cruzam por baixo e o tronco fica na mira.
+func _firm(p: Pose, move: float) -> void:
+	var ready: float = maxf(_fight, _ease(ads)) * (1.0 - _slide) * (1.0 - _air) * (1.0 - _roll) * (1.0 - _mantle) * punch
+	if ready <= 0.001:
+		return
+	var still: float = 1.0 - move
+	p.at.y -= (0.050 + 0.020 * move) * ready
+	p.at.z -= 0.030 * ready * still
+	p.foot_l += Vector3(-0.035, 0, -0.130) * ready * still
+	p.foot_r += Vector3(0.045, 0, 0.130) * ready * still
+	p.sole_r.y += 0.25 * ready * still
+	p.chest.x -= 0.085 * ready
+	p.head.x += 0.060 * ready
+	var shot: float = clampf(kick, 0.0, 0.14) * ready
+	p.at.z += shot * 0.55
+	p.arm_r.x += shot * 2.3
+	p.bend_r += shot * 3.4
+	p.arm_l.x += shot * 1.1
+	p.chest.y -= shot * 1.5
+	p.chest.x += shot * 1.1
+	p.hips.y -= shot * 0.6
+	p.head.x -= shot * 0.5
 
 func _deployed() -> float:
 	return clampf(float(body.get_meta("deploy", 1.0)), 0.0, 1.0)

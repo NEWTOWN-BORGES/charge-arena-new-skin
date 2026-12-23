@@ -6,7 +6,7 @@ const LIGHT = preload("res://shaders/fx_light.gdshader")
 const FLOOR = preload("res://shaders/fx_floor.gdshader")
 const SPREAD := 4.2                         # a carta tem esta largura, em meias larguras do corpo: o resto é halo
 const STEPS := 72
-enum Mark {SHOCK, FROST, SEAL, BURN, VORTEX, WEB, FIELD, BLOSSOM}
+enum Mark {SHOCK, FROST, SEAL, BURN, VORTEX, WEB, FIELD, BLOSSOM, ACID}
 
 static var meshes: Dictionary = {}
 

@@ -586,6 +586,11 @@ func build(new_map: Dictionary = {}) -> void:
 	map = new_map if not new_map.is_empty() else Rules.default_map()
 	Rules.apply_stretch(map)
 	walls = Rules.map_outline(map)
+	var higher: bool = PcLook.build() and not bake_export and not map.get("squad", false)
+	stand = PcLook.STAND if higher else 0.0
+	tall = PcLook.TALL if higher else 1.0
+	ring_tall = PcLook.RING if higher else 1.0
+	flight = PcLook.FLIGHT if higher else SHOT_HEIGHT
 	theme = ArenaTheme.for_map(map)
 	var environment = WorldEnvironment.new()
 	environment.environment = Environment.new()
@@ -685,6 +690,7 @@ func build(new_map: Dictionary = {}) -> void:
 			ArenaDiorama.stage(self, ArenaTheme.id_for(map), theme)
 			if PcLook.on() and has_node("BakedWorld"):
 				far_sky = PcLook.world_around(get_node("BakedWorld"), ArenaTheme.id_for(map), theme, key_light.basis.z)
+				PcLook.raise_ring(get_node("BakedWorld"), walls, ring_tall)
 		"sky":
 			# The floating sky arena: deck, hull, armoured walls and deck furniture from the kit.
 			ArenaSky.build(self, theme)
@@ -732,6 +738,7 @@ func build(new_map: Dictionary = {}) -> void:
 			gait_side.append(0.0)
 			shot_age.append(1.0)
 	build_bricks()
+	build_stands()
 	build_boosters()
 	build_obstacles()
 	build_barriers()
@@ -1070,12 +1077,14 @@ func build_goal(team: int) -> void:
 	shader.shader = preload("res://shaders/energy_gate.gdshader")
 	shader.set_shader_parameter("tint", color)
 	gate.material_override = shader
+	gate.scale.y = ring_tall
 	goals.append(gate)
 	build_goal_show(team, center, color)
 	for endpoint in [points.front(), points.back()]:
 		var post = Node3D.new()
 		add_child(post)
 		post.position = endpoint
+		post.scale.y = ring_tall
 		Robots.prop(self, post, "goal_post", ["goal_post"], {"shell": theme.block_alt, "trim": theme.block, "dark": theme.frame, "metal": Color("9aa7b5"), "glow": color, "team": color})
 	# (The arch over each goal is gone: seen from behind the pilot it filled the view.)
 	world_label("01" if team == 0 else "02", Vector3(0, 0.05, center.y * 0.89), color, 49)
@@ -1098,6 +1107,51 @@ func build_bricks() -> void:
 	for data in Rules.map_bricks(map):
 		brick_nodes.append(make_brick(self, data, 0))
 
+## The block under each brick, on a computer: one draw for all of them. A block goes down into the floor when its brick is gone, and
+## comes back up with it.
+var stands: MultiMesh
+var stand_up: PackedFloat32Array = []
+
+func build_stands() -> void:
+	stands = null
+	if stand <= 0.0:
+		return
+	var steel := ShaderMaterial.new()
+	steel.shader = load("res://shaders/pc/bloco.gdshader")
+	steel.set_shader_parameter("alto", stand)
+	stands = MultiMesh.new()
+	stands.transform_format = MultiMesh.TRANSFORM_3D
+	stands.use_colors = true
+	stands.mesh = beveled_shape(Vector3(Rules.BRICK_EXTENT.x * 2.0 + 0.05, stand, Rules.BRICK_EXTENT.y * 2.0 + 0.06), 0.03)
+	stands.instance_count = brick_nodes.size()
+	stand_up.resize(brick_nodes.size())
+	var node := MultiMeshInstance3D.new()
+	node.name = "Stands"
+	node.multimesh = stands
+	node.material_override = steel
+	add_child(node)
+	var layout: Array = Rules.map_bricks(map)
+	for i in brick_nodes.size():
+		stands.set_instance_color(i, CYAN if int(layout[i].team) == 0 else CORAL)
+		stand_up[i] = 1.0
+		place_stand(i)
+
+func place_stand(index: int) -> void:
+	var brick: Node3D = brick_nodes[index]
+	var up: float = maxf(stand_up[index], 0.001)
+	var turned := Basis(Vector3.UP, brick.rotation.y).scaled_local(Vector3(Rules.narrow_of(map), up, 1.0))
+	stands.set_instance_transform(index, Transform3D(turned, Vector3(brick.position.x, stand * up * 0.5, brick.position.z)))
+
+func move_stands(rules, dt: float) -> void:
+	if stands == null:
+		return
+	var crossing: bool = rules.plunder_progress() > 0.0
+	for i in mini(rules.bricks.size(), stand_up.size()):
+		var goal: float = 1.0 if rules.bricks[i].alive and not crossing else 0.0
+		if stand_up[i] != goal or crossing:
+			stand_up[i] = move_toward(stand_up[i], goal, dt * (5.0 if goal > 0.0 else 7.0))
+			place_stand(i)
+
 func brick_skin(skin: int) -> int:
 	# The 3 v 3 arena's six hundred bricks are always the light soft brick: the themed ones
 	# carry up to two thousand triangles each.
@@ -1108,7 +1162,7 @@ func make_brick(parent: Node3D, data: Dictionary, skin: int, tint: bool = false,
 	var team_color = CYAN if data.team == 0 else CORAL
 	var brick = Node3D.new()
 	parent.add_child(brick)
-	brick.position = Vector3(data.p.x, 0, data.p.y)
+	brick.position = Vector3(data.p.x, stand if parent == self else 0.0, data.p.y)
 	brick.rotation.y = -data.rotation
 	# A tall map pulls its sides in and the bricks come in with it, exactly as the collision
 	# box does. Left at full width a bank would read as one solid bar.
@@ -1250,7 +1304,7 @@ func build_boosters() -> void:
 		var turned := Basis(Vector3(pad.along.x, 0, pad.along.y), Vector3.UP, Vector3(pad.n.x, 0, pad.n.y))
 		var root = Node3D.new()
 		add_child(root)
-		root.transform = Transform3D(turned, Vector3(pad.p.x, 0, pad.p.y))
+		root.transform = Transform3D(turned.scaled_local(Vector3(1.0, ring_tall, 1.0)), Vector3(pad.p.x, 0, pad.p.y))
 		Robots.prop(self, root, "tijolo_acelerador", ["tijolo_acelerador"], paint.duplicate())
 		booster_nodes.append(root)
 		boost_arrows.set_instance_transform(i, Transform3D(turned, Vector3(pad.p.x, 0.026, pad.p.y) + turned.z * (Rules.PERIMETER_RADIUS + 0.85)))
@@ -1350,6 +1404,7 @@ func build_obstacles() -> void:
 		var node = Node3D.new()
 		add_child(node)
 		node.position = Vector3(pos.x, 0, pos.y)
+		node.scale.y = tall
 		var size = radius / Rules.OBSTACLE_RADIUS
 		soft_disc(node, Vector3(0.06, 0.025, 0.09), Vector2(1.9, 1.6) * size, Color(0.005, 0.018, 0.024, 0.8))
 		# An industrial hex pylon from the kit; fixed pillars wear the accent colour, moving
@@ -1719,6 +1774,7 @@ func set_chase(on: bool) -> void:
 		camera_home = Vector3.ZERO
 		view_bounds = Rect2()
 		lasers.bulk = 1.0
+		thin_shields(false)
 		chase_seat = Seat.BEHIND
 		show_own_head()
 
@@ -1752,10 +1808,16 @@ func sit(seat: int) -> void:
 	chase = true
 	chase_seat = seat
 	lasers.bulk = 1.4
+	thin_shields(true)
 	chase_settled = 0.0
 	show_own_head()
 
 ## Through its eyes the pilot's own head would be in the way.
+func thin_shields(on: bool) -> void:
+	for shell in find_children("Shell", "MeshInstance3D", true, false):
+		if shell.material_override is ShaderMaterial and shell.material_override.shader == SHIELD:
+			shell.material_override.set_shader_parameter("thin", 1.0 if on else 0.0)
+
 func show_own_head() -> void:
 	for piece in unseen:
 		if is_instance_valid(piece):
@@ -1763,11 +1825,24 @@ func show_own_head() -> void:
 	unseen.clear()
 
 func hide_own_head(unit: Node3D) -> void:
-	var head: Node = unit.find_child("Head", true, false)
-	for piece in (head if head != null else unit).find_children("*", "GeometryInstance3D", true, false):
-		if piece.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+	var body: Node3D = unit.get_node_or_null("Body")
+	if body == null:
+		return
+	for piece in body.find_children("*", "GeometryInstance3D", true, false):
+		var part: Node = piece
+		var in_hand := false
+		while part != body and not in_hand:
+			in_hand = String(part.name) in ["UpperR", "RForearm", "Gun"]
+			part = part.get_parent()
+		if not in_hand and piece.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
 			piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			unseen.append(piece)
+	# All the eyes are at the same height, over the bricks: the arm of a short robot comes up to where they see it.
+	arm_lift = 0.0
+	if body.has_meta("limbs"):
+		arm_lift = clampf(EYE_HEIGHT - 0.34 - float(body.get_meta("limbs").shoulder_r[1]) * body.scale.y, -0.4, 0.9)
+
+var arm_lift := 0.0
 
 func place_seat(rules, team: int, forward: Vector3, dt: float) -> void:
 	var pilot: Vector3 = units[team].global_position
@@ -1808,6 +1883,11 @@ func place_seat(rules, team: int, forward: Vector3, dt: float) -> void:
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	camera.h_offset = 0.0
 	camera.v_offset = 0.0
+	# Each shot knocks the camera back a hair and lifts it.
+	var knock := maxf(recoil_curve(shot_age[team]), 0.0)
+	eye -= forward * 0.06 * knock
+	look += Vector3.UP * 0.006 * knock * (look - eye).length()
+	camera.fov += 0.7 * knock
 	chase_settled = minf(chase_settled + dt * 1.3, 1.0)
 	var hold := lerpf(5.0, 40.0 if chase_seat == Seat.EYES else 17.0, chase_settled * chase_settled)
 	camera.global_transform = camera.global_transform.interpolate_with(Transform3D(Basis.looking_at(look - eye, Vector3.UP), eye), 1.0 - exp(-dt * hold))
@@ -1822,7 +1902,7 @@ var sight_age := 0.0
 func sight(rules, team: int) -> Vector2:
 	var aim: Vector2 = rules.players[team].aim
 	var at: Vector3 = units[team].global_position + Vector3(aim.x, 0.0, aim.y).normalized() * sight_reach
-	return camera.unproject_position(Vector3(at.x, SHOT_HEIGHT, at.z))
+	return camera.unproject_position(Vector3(at.x, flight, at.z))
 
 func place_chase_camera(rules, team: int, dt: float) -> void:
 	if team >= units.size() or not is_instance_valid(units[team]):
@@ -2340,11 +2420,12 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 			var brick: Node3D = brick_nodes[id]
 			# A brick near the end jumps harder: its lives are read from how it takes a hit.
 			var worn = clampf((Rules.BRICK_LIVES - float(brick.get_meta("hp", Rules.BRICK_LIVES))) * 2.0 / (Rules.BRICK_LIVES - 1), 0.0, 2.0)
-			brick.position.y = sin(maxf(0.0, brick_reactions[id]) / 0.14 * PI) * 0.065 * (1.0 + worn * 0.45)
+			brick.position.y = stand + sin(maxf(0.0, brick_reactions[id]) / 0.14 * PI) * 0.065 * (1.0 + worn * 0.45)
 			update_brick_batch(id)
 		if brick_reactions[id] <= 0.0:
 			brick_reactions.erase(id)
 	step_tallies(dt)
+	move_stands(rules, dt)
 	trail_timer += dt
 	var interpolate = not previous_motion.is_empty() and previous_motion.phase == rules.phase
 	if map.has("snake") and not wall_segments.is_empty():
@@ -2389,7 +2470,7 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 			var node: Node3D = brick_nodes[i]
 			# An arc, not a slide: sin gives it the whole hop in the length of the flight.
 			var hop: float = sin(pow(clampf(crossing, 0.0, 1.0), 0.62 + Rules.float_scatter(i, 12.9898) * 0.95) * PI)
-			node.position = Vector3(data.p.x, hop * (0.5 + Rules.float_scatter(i, 45.164) * 1.1), data.p.y)
+			node.position = Vector3(data.p.x, stand + hop * (0.5 + Rules.float_scatter(i, 45.164) * 1.1), data.p.y)
 			node.rotation.y = -data.rotation + hop * (Rules.float_scatter(i, 91.7) - 0.5) * 3.4
 			update_brick_batch(i)
 	for pilot in range(mini(units.size(), rules.players.size())):
@@ -2414,6 +2495,8 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 		var mover = Motion.of(body)
 		if mover != null:
 			drive_pilot(mover, pilot, team, rules, data, body, step_vector, facing, dt)
+			if chase_seat == Seat.EYES and pilot == local_team:
+				body.position.y += arm_lift
 		else:
 			side_step(pilot, team, body, data, step_vector, speed, dt)
 		var overload: Node3D = node.get_node_or_null("Surge")
@@ -2511,25 +2594,25 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 			if looks.from_drone(rules, ball):
 				# The drone's copies leave from its own little cannon.
 				if int(ball.get("bounces", 0)) <= 0:
-					launch = looks.barrel(int(ball.owner)) - Vector3(ball.p.x, SHOT_HEIGHT, ball.p.y)
+					launch = looks.barrel(int(ball.owner)) - Vector3(ball.p.x, flight, ball.p.y)
 			elif int(ball.get("bounces", 0)) == 0 and is_instance_valid(owner_unit):
 				var flash: Node3D = owner_unit.get_node_or_null("Body/Gun/Flash")
 				if flash != null and flash.is_inside_tree():
-					launch = flash.global_position - Vector3(ball.p.x, SHOT_HEIGHT, ball.p.y)
+					launch = flash.global_position - Vector3(ball.p.x, flight, ball.p.y)
 					# Only the height and the distance ahead: the gun hangs at the robot's side,
 					# and a round that started there curved in to the centre line on its way out.
 					var ahead = Vector3(ball.v.x, 0, ball.v.y).normalized()
-					if ahead != Vector3.ZERO:
+					if ahead != Vector3.ZERO and chase_seat == Seat.BEHIND:
 						launch = ahead * launch.dot(ahead) + Vector3(0, launch.y, 0)
 			projectile_launch[ball.id] = [launch, 0.0]
 		var node: Node3D = projectiles[ball.id]
-		var head := Vector3(ball.p.x, SHOT_HEIGHT, ball.p.y)
+		var head := Vector3(ball.p.x, flight, ball.p.y)
 		if interpolate and previous_motion.balls.has(ball.id):
 			var old: Dictionary = previous_motion.balls[ball.id]
 			# Do not cut through walls when interpolating across a ricochet.
 			if old.bounces == ball.bounces:
 				var pos: Vector2 = old.p.lerp(ball.p, motion_alpha)
-				head = Vector3(pos.x, SHOT_HEIGHT, pos.y)
+				head = Vector3(pos.x, flight, pos.y)
 		if projectile_launch.has(ball.id):
 			var launch_state: Array = projectile_launch[ball.id]
 			launch_state[1] += dt
@@ -2734,6 +2817,11 @@ func warm_shaders() -> void:
 # Rounds fly at brick height; a new one starts at its gun's muzzle and blends down onto its
 # path over LAUNCH_BLEND seconds. projectile_launch: id -> [muzzle offset, age].
 const SHOT_HEIGHT = 0.3
+# On a computer everything on the court stands higher, and the rounds fly at chest height (pc_look.gd, STAND).
+var flight := SHOT_HEIGHT
+var stand := 0.0
+var tall := 1.0
+var ring_tall := 1.0
 const LAUNCH_BLEND = 0.22
 var projectile_launch: Dictionary = {}
 
@@ -2811,7 +2899,7 @@ func update_aim_guide(rules, local_team: int, dt: float) -> void:
 		var length = points[i].distance_to(points[i - 1])
 		while next_dot <= travelled + length and shown < GUIDE_DOTS:
 			var at = points[i - 1].lerp(points[i], (next_dot - travelled) / maxf(length, 0.0001))
-			guide_dots.multimesh.set_instance_transform(shown, Transform3D(Basis.IDENTITY, Vector3(at.x, 0.035, at.y)))
+			guide_dots.multimesh.set_instance_transform(shown, Transform3D(Basis.IDENTITY, Vector3(at.x, 0.035 if chase_seat == Seat.BEHIND else flight, at.y)))
 			guide_dots.multimesh.set_instance_color(shown, Color(CREAM, lerpf(0.85, 0.25, next_dot / maxf(total, 0.001))))
 			shown += 1
 			next_dot += 0.34
@@ -2823,7 +2911,7 @@ func update_aim_guide(rules, local_team: int, dt: float) -> void:
 	match outcome.get("kind", ""):
 		"brick":
 			var brick: Dictionary = rules.bricks[outcome.target]
-			guide_marker.position = Vector3(brick.p.x, 0.05, brick.p.y)
+			guide_marker.position = Vector3(brick.p.x, 0.05 if stand == 0.0 else stand + 0.62, brick.p.y)
 			guide_marker.material_override = material(LIME, true)
 		"goal":
 			var end: Vector2 = points[points.size() - 1]
@@ -3069,6 +3157,9 @@ func drive_pilot(mover, pilot: int, team: int, rules, data: Dictionary, body: No
 	mover.stun = move_toward(mover.stun, 1.0 if data.stun > 0 else 0.0, dt * 6.0)
 	mover.kick = maxf(recoil_curve(shot_age[pilot]), 0.0) * feel.get_value("fire_recoil_strength")
 	# Seen from this close, whoever plays keeps the gun up and pointed, between shots too.
+	# And runs in one long stride: the frozen leaps are for a phone, seen from above.
+	mover.snap = chase_seat == Seat.BEHIND
+	mover.punch = 0.0 if chase_seat == Seat.BEHIND else 1.0
 	mover.ads = move_toward(mover.ads, 0.36 if chase_seat != Seat.BEHIND and rules.phase == "play" and data.stun <= 0 else 0.0, dt * 2.5)
 	var over: bool = rules.phase == "goal" or rules.phase == "finished"
 	var won: bool = over and rules.winner == team
@@ -3286,6 +3377,7 @@ func shader_time() -> float:
 func shield_material(color: Color, cells: float, strength: float = 1.0) -> ShaderMaterial:
 	var mat = ShaderMaterial.new()
 	mat.shader = SHIELD
+	mat.set_shader_parameter("thin", 0.0 if chase_seat == Seat.BEHIND else 1.0)
 	mat.set_shader_parameter("tint", color)
 	mat.set_shader_parameter("cells", cells)
 	mat.set_shader_parameter("strength", strength)
@@ -4980,7 +5072,7 @@ func update_power_effects(rules, dt: float) -> void:
 			# Rise out of the floor in the first third of a second, sink back at the end.
 			var elapsed: float = Rules.WALLS_SECONDS - state.walls_time
 			var height = clampf(minf(elapsed / 0.3, state.walls_time / 0.45), 0.04, 1.0)
-			walls.scale = Vector3(1, height, 1)
+			walls.scale = Vector3(1, height * lerpf(1.0, tall, 0.6), 1)
 			walls.position.y = (height - 1.0) * 0.55
 			# SALA DE ESPELHOS: the raised walls are lit, because they hand the rounds back.
 			walls.get_node("Mirrors").visible = state.mirror_time > 0 or rules.combo_on(team, "mirror_walls")
@@ -5137,12 +5229,12 @@ func lay_beam(beam: Node3D, path: Array, muzzle: Vector3, state: Dictionary, lam
 		var from: Vector2 = path[leg]
 		# The first leg leaves the barrel and dips to the bricks' height; every leg
 		# after it runs at that height, so the beam meets small bricks too.
-		var start_y: float = SHOT_HEIGHT
+		var start_y: float = flight
 		if leg == 0:
 			from = Vector2(muzzle.x, muzzle.z)
 			start_y = muzzle.y
 		var travel: Vector2 = path[leg + 1] - from
-		var drop: float = SHOT_HEIGHT - start_y
+		var drop: float = flight - start_y
 		# Each leg is modelled from 0 to 1 along +X, so it grows out of its corner.
 		limb.position = Vector3(from.x, start_y, from.y)
 		limb.rotation = Vector3(0.0, -travel.angle(), atan2(drop, travel.length()))
@@ -5159,7 +5251,7 @@ func lay_beam(beam: Node3D, path: Array, muzzle: Vector3, state: Dictionary, lam
 			# Where it lands: small yellow and orange sparks, thrown back off the hit.
 			var hit: Vector2 = path[leg + 1]
 			var back = Vector3(-travel.x, 0.6, -travel.y).normalized()
-			var spot = Vector3(hit.x, SHOT_HEIGHT, hit.y)
+			var spot = Vector3(hit.x, flight, hit.y)
 			fx.star(spot, Color("ffd0c0"), 2.2, 0.12)
 			fx.glow(spot, hue, 1.9, 0.14, 1.1)
 			fx.emit("fire", spot, back * 1.2 + Vector3(0, 0.8, 0), Color("ff4a2a") if dye == "laser" else hue, 0.4, 1.0, 0.26, 0.0, 2.0, 0.0, 0.4, randf_range(-3.0, 3.0))
@@ -5406,9 +5498,14 @@ func shot_feedback(team: int, local: bool = false, pilot: int = -1) -> void:
 	var direction = ahead_of(units[pilot])
 	if fx != null:
 		var spark_count = int(feel.get_value("muzzle_spark_amount") * (1.0 if local else 0.6))
-		fx.muzzle(origin, direction, shot_colors[team], feel.get_value("muzzle_flash_duration"), spark_count, feel.get_value("muzzle_flash_size") * (1.0 if local else 0.8))
+		fx.muzzle(origin, direction, shot_colors[team], feel.get_value("muzzle_flash_duration") * (1.3 if chase_seat != Seat.BEHIND else 1.0), spark_count, feel.get_value("muzzle_flash_size") * (1.0 if local else 0.8) * (1.25 if chase_seat != Seat.BEHIND else 1.0))
+		if chase_seat != Seat.BEHIND:
+			fx.smoke(origin + direction * 0.12, Color("cfd4da"), 1, 0.16, 0.55, 0.03, 0.7)
+	if chase_seat != Seat.BEHIND:
+		# From this close the flash lights the robot, its bricks and the floor.
+		flash(origin + direction * 0.25, shot_colors[team], 2.6 if local else 1.8, 0.07, 4.6)
 	# A lamp for a few frames, where the budget allows (never on a phone's lighter profiles).
-	if local and light_cap() >= 2:
+	elif local and light_cap() >= 2:
 		flash(origin, shot_colors[team], 1.1, 0.05, 3.0)
 	if local:
 		shake_level(GameFeel.Level.SHOT, -direction)
@@ -5509,5 +5606,5 @@ func hologram(parent: Node3D, brick: Dictionary, size: Vector3, color: Color) ->
 	skin.material_override = materials["holo" + str(color)]
 	skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(skin)
-	skin.position = Vector3(brick.p.x, size.y * 0.5 + 0.02, brick.p.y)
+	skin.position = Vector3(brick.p.x, stand + size.y * 0.5 + 0.02, brick.p.y)
 	skin.rotation.y = -brick.rotation

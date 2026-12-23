@@ -139,7 +139,7 @@ func acid_flash(at: Vector2, pilot: int) -> void:
 	# A arma enche-se de verde: salpica e escorre para o chão à volta do robô.
 	var color: Color = view.deep(Rules.power_color("acid"))
 	var origin: Vector3 = view.cast_origin(at, pilot)
-	view.floor_mark(at, 3.4, Light.Mark.BLOSSOM, color, 0.8)
+	view.floor_mark(at, 3.4, Light.Mark.ACID, color, 1.1)
 	if view.fx != null:
 		view.fx.star(origin, Color("f4ffd0"), 1.8, 0.25)
 		for k in 14:

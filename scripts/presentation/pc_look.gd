@@ -41,11 +41,22 @@ const AROUND := {
 	"recife": {"mar": -3.0, "agua": ["0c7a8c", "45cfc0"], "serra": ["7f9fb4", 0.055], "nuvens": 0.8},
 	"estufa": {"chao": [-0.07, "5da84a", "4a9440"], "serra": ["8fb4c4", 0.10], "nuvens": 0.8},
 	"coroa": {"chao": [-7.05, "9cc97e", "84b86c"], "serra": ["8fb0d0", 0.13], "monte": ["93c084", 0.050], "nuvens": 0.85},
-	"posto_05": {"chao": [-0.86, "39406a", "2f3560"], "serra": ["3c4478", 0.085], "monte": ["262b50", 0.060], "nuvens": 0.35, "estrelas": 0.5, "sol": 0.0},
-	"tempestade": {"serra": ["1b2154", 0.090], "nuvens": 0.55, "estrelas": 0.25, "sol": 0.0},
+	"posto_05": {"mar": -0.8, "agua": ["16205c", "3f5cc4"], "serra": ["343c70", 0.085], "nuvens": 0.35, "estrelas": 0.5, "sol": 0.0},
+	"tempestade": {"abaixo": "0a0f2c", "cidade": 1.0, "nuvens": 0.55, "estrelas": 0.25, "sol": 0.0},
 	"observatorio": {"nuvens": 0.0, "estrelas": 1.5, "sol": 0.0},
 	"santuario": {"nuvens": 0.0, "estrelas": 1.3, "sol": 0.0},
 }
+
+## As paredes do campo vêm cozidas no cenário: quem as sobe é o sombreador dele, que sabe por onde passa o contorno.
+static func raise_ring(world: Node3D, outline: Array, times: float) -> void:
+	var points := PackedVector2Array(outline.slice(0, 16))
+	var count := points.size()
+	points.resize(16)
+	for piece in world.find_children("*", "MeshInstance3D", true, false):
+		if piece.material_override is ShaderMaterial:
+			piece.material_override.set_shader_parameter("anel", points)
+			piece.material_override.set_shader_parameter("anel_n", count)
+			piece.material_override.set_shader_parameter("muro", times)
 
 static func _paint(shader: String, colors: Dictionary) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
@@ -75,9 +86,13 @@ static func world_around(world: Node3D, id: String, theme: Dictionary, sun_way: 
 	var dim := func(c: String) -> Color:
 		var tone := Color(c)
 		return tone.darkened(0.72).lerp(theme.sky_low, 0.25) if night else tone
-	var sky := {"alto": theme.sky_top, "meio": theme.sky_mid, "baixo": theme.sky_low, "sol": sun_way,
+	# A névoa: entre a cor do horizonte e a do céu, para o chão se perder nela sem ficar branco.
+	var air: Color = (theme.sky_low as Color).lerp(theme.sky_mid, 0.42)
+	var sky := {"alto": theme.sky_top, "meio": theme.sky_mid, "baixo": air, "abaixo": Color(spec.abaixo) if spec.has("abaixo") else air, "sol": sun_way,
 		"nuvens": float(spec.get("nuvens", 0.0)) * (0.5 if night else 1.0), "estrelas": maxf(float(spec.get("estrelas", 0.0)), float(theme.get("stars", 0.0)) if night else 0.0),
 		"sol_forca": 0.0 if night else float(spec.get("sol", 1.0))}
+	if spec.has("cidade"):
+		sky["cidade"] = spec.cidade
 	if night or float(spec.get("sol", 1.0)) == 0.0:
 		sky["nuvem"] = (theme.sky_low as Color).lightened(0.10)
 		sky["nuvem_sombra"] = (theme.sky_mid as Color).darkened(0.25)
@@ -87,14 +102,14 @@ static func world_around(world: Node3D, id: String, theme: Dictionary, sun_way: 
 			sky[ridge[1]] = spec[ridge[0]][1]
 	if spec.has("mar"):
 		var level: float = spec.mar
-		_spread(world, _paint("mar", {"fundo": dim.call(spec.agua[0]), "raso": dim.call(spec.agua[1]), "alto": theme.sky_mid, "ar": theme.sky_low, "sol": sun_way, "brilho": 0.0 if night else 1.0}), level)
+		_spread(world, _paint("mar", {"fundo": dim.call(spec.agua[0]), "raso": dim.call(spec.agua[1]), "alto": theme.sky_mid, "ar": air, "sol": sun_way, "brilho": 0.0 if night else float(spec.get("sol", 1.0))}), level)
 		world.get_child(world.get_child_count() - 1).material_override.render_priority = -20
 		# O mar pintado do cenário sai: fica este.
 		for piece in world.find_children("*", "MeshInstance3D", true, false):
 			if piece.material_override is ShaderMaterial:
 				piece.material_override.set_shader_parameter("seco", level + 0.04)
 	if spec.has("chao"):
-		_spread(world, _paint("longe", {"cor_a": dim.call(spec.chao[1]), "cor_b": dim.call(spec.chao[2]), "ar": theme.sky_low}), float(spec.chao[0]))
+		_spread(world, _paint("longe", {"cor_a": dim.call(spec.chao[1]), "cor_b": dim.call(spec.chao[2]), "ar": air}), float(spec.chao[0]))
 	var dome := SphereMesh.new()
 	dome.radius = 900.0
 	dome.height = 1800.0
@@ -104,10 +119,18 @@ static func world_around(world: Node3D, id: String, theme: Dictionary, sun_way: 
 	far.name = "Ceu"
 	far.mesh = dome
 	far.material_override = _paint("ceu", sky)
+	far.material_override.render_priority = -100          # (não escreve profundidade: vai com os transparentes, antes de todos)
 	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	far.custom_aabb = AABB(Vector3.ONE * -900.0, Vector3.ONE * 1800.0)
 	world.add_child(far)
 	return far
+
+## Em 3.ª pessoa vê-se o campo de baixo: no PC cada tijolo assenta num bloco, os obstáculos e as paredes são mais altos e os tiros
+## voam à altura do peito, em vez de rasparem o chão. Só o que se vê: as regras são as de todos.
+const STAND := 0.42
+const TALL := 1.7           # os obstáculos
+const RING := 1.4           # as paredes do campo, com os aceleradores e as balizas
+const FLIGHT := 0.72
 
 ## O que se pede ao motor uma vez, ao abrir.
 static func start(root: Viewport) -> void:

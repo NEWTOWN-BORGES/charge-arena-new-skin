@@ -24,6 +24,10 @@ uniform vec2 faixa = vec2(-999.0, 999.0);
 uniform float teto = 999.0;
 // E a partir de que altura: o mar pintado dá lugar ao verdadeiro (mar.gdshader).
 uniform float seco = -999.0;
+// As paredes do campo (o contorno, em x e z) sobem até esta vez a altura delas: em 3.ª pessoa os tiros voam à altura do peito.
+uniform vec2 anel[16];
+uniform int anel_n = 0;
+uniform float muro = 1.0;
 
 varying vec3 at;
 varying float do_sol;
@@ -34,6 +38,16 @@ vec3 decode(vec3 c) {
 }
 
 void vertex() {
+	if (anel_n > 1 && VERTEX.y > 0.0) {
+		float perto = 99.0;
+		for (int k = 0; k < anel_n; k++) {
+			vec2 a = anel[k];
+			vec2 ab = anel[(k + 1) % anel_n] - a;
+			vec2 ap = VERTEX.xz - a;
+			perto = min(perto, length(ap - ab * clamp(dot(ap, ab) / max(dot(ab, ab), 0.0001), 0.0, 1.0)));
+		}
+		VERTEX.y *= mix(1.0, muro, smoothstep(0.66, 0.54, perto));
+	}
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	altura = VERTEX.y;
 	float w = COLOR.g * vento * 0.035;

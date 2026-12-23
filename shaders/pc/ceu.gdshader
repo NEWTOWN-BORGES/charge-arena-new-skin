@@ -5,6 +5,8 @@ render_mode unshaded, cull_front, depth_draw_never, shadows_disabled, fog_disabl
 uniform vec3 alto : source_color = vec3(0.2, 0.5, 0.85);
 uniform vec3 meio : source_color = vec3(0.5, 0.75, 0.9);
 uniform vec3 baixo : source_color = vec3(0.85, 0.92, 0.95);
+// Por baixo do horizonte (de um telhado vê-se lá para baixo): a cor em que se perde.
+uniform vec3 abaixo : source_color = vec3(0.85, 0.92, 0.95);
 uniform float estrelas = 0.0;
 uniform float nuvens = 0.8;
 uniform vec3 nuvem : source_color = vec3(1.0);
@@ -17,6 +19,9 @@ uniform vec3 serra : source_color = vec3(0.5, 0.65, 0.75);
 uniform float serra_alta = 0.0;
 uniform vec3 monte : source_color = vec3(0.4, 0.6, 0.4);
 uniform float monte_alto = 0.0;
+// A cidade de noite, vista de um telhado: duas filas de prédios com as janelas acesas (0 = não há).
+uniform float cidade = 0.0;
+uniform vec3 predio : source_color = vec3(0.05, 0.07, 0.18);
 uniform sampler2D ruido : filter_linear_mipmap, repeat_enable;
 varying vec3 dir;
 
@@ -26,7 +31,7 @@ void vertex() {
 
 float crista(vec2 em_volta, float passo, float outro) {
 	vec2 p = em_volta * passo + outro;
-	return textureLod(ruido, p * 0.11, 0.0).r * 0.60 + textureLod(ruido, p * 0.31, 0.0).g * 0.28 + textureLod(ruido, p * 0.90, 0.0).b * 0.12;
+	return textureLod(ruido, p * 0.040, 2.0).r * 0.66 + textureLod(ruido, p * 0.105, 1.0).g * 0.27 + textureLod(ruido, p * 0.260, 0.0).b * 0.07;
 }
 
 float dado(vec3 p) {
@@ -40,11 +45,34 @@ float estrela(vec3 d, float malha, float raras) {
 	return step(raras, dado(c)) * smoothstep(0.17, 0.02, length(q - c - 0.5 - fora)) * (0.35 + 0.65 * dado(c + 3.3));
 }
 
+float acaso(vec2 p) {
+	return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453);
+}
+
+// Uma fila de prédios: `quantos` à volta, até à altura `alta`; por cima deles vê-se o que já lá estava.
+vec3 predios(vec3 c, float volta, float h, float quantos, float alta, float brilho, float fila) {
+	float x = volta * quantos;
+	float qual = floor(x);
+	float topo = alta * mix(0.15, 1.0, pow(acaso(vec2(qual, fila)), 1.6)) - 0.055;
+	if (h > topo) {
+		return c;
+	}
+	float lado = fract(x);
+	vec3 corpo = predio * mix(0.75, 1.6, acaso(vec2(qual, fila + 3.0))) * mix(1.0, 0.82, step(0.62, lado));
+	vec2 grelha = vec2(lado * 7.0, h * 330.0);
+	vec2 janela = floor(grelha);
+	vec2 dentro = fract(grelha) - 0.5;
+	float acesa = step(0.60, acaso(janela + vec2(qual * 7.0, fila * 11.0))) * step(abs(dentro.x), 0.28) * step(abs(dentro.y), 0.30) * step(0.5, janela.x) * step(janela.x, 5.5);
+	vec3 cor = mix(vec3(1.0, 0.72, 0.36), vec3(0.45, 0.85, 1.0), step(0.70, acaso(vec2(qual, fila + 8.0))));
+	return mix(corpo + cor * acesa * brilho, abaixo, smoothstep(-0.06, -0.34, h));
+}
+
 void fragment() {
 	vec3 d = normalize(dir);
 	float h = d.y;
 	vec3 c = mix(baixo, meio, smoothstep(-0.01, 0.20, h));
 	c = mix(c, alto, smoothstep(0.14, 0.72, h));
+	c = mix(c, abaixo, smoothstep(0.02, -0.16, h));
 	float ao_sol = max(dot(d, normalize(sol)), 0.0);
 	c += sol_cor * (pow(ao_sol, 8.0) * 0.10 + pow(ao_sol, 60.0) * 0.22) * sol_forca;
 	c = mix(c, vec3(1.0, 0.97, 0.9) * 6.0, smoothstep(0.99930, 0.99965, ao_sol) * min(sol_forca, 1.0));
@@ -74,6 +102,11 @@ void fragment() {
 		float borda = max(fwidth(h), 0.0008);
 		vec3 perto = mix(monte, baixo, 0.34 - 0.24 * clamp(h / max(topo, 0.001), 0.0, 1.0));
 		c = mix(c, perto, smoothstep(borda, -borda, h - topo));
+	}
+	if (cidade > 0.0) {
+		float volta = atan(d.x, d.z) / 6.2831853 + 0.5;
+		c = predios(c, volta, h, 150.0, 0.115, 0.55, 1.0);
+		c = predios(c, volta + 0.003, h, 84.0, 0.075, 1.0, 2.0);
 	}
 	ALBEDO = c;
 }

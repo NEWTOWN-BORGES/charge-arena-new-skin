@@ -250,6 +250,7 @@ func _ready() -> void:
 	hud.difficulty_changed.connect(change_difficulty)
 	hud.guide_changed.connect(change_guide)
 	hud.sensitivity_changed.connect(change_sensitivity)
+	hud.view_changed.connect(change_pc_view)
 	hud.feedback_changed.connect(change_feedback)
 	hud.place_volume_changed.connect(change_place_volume)
 	hud.effects_changed.connect(change_effects)
