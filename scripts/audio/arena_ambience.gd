@@ -13,7 +13,7 @@ const SPOTS = 3
 const WAIT := Vector2(13.0, 26.0)
 const FIRST := Vector2(4.0, 8.0)
 ## With the volume all the way up the loudest thing here is as loud as the music, on a phone; as the game comes it is some
-## 9 dB under it and the bed some 18. (They were made too loud once: levelled by their energy, they came out over the music.)
+## 9 dB under it and the bed some 15. (They were made too loud once: levelled by their energy, they came out over the music.)
 const TOP_DB = -11.0
 ## With the music off there is nothing to stay under.
 const ALONE_DB = 3.0
@@ -24,7 +24,7 @@ const FADE_OUT = 0.7
 ## How far round the court the things are heard from.
 const AROUND = 17.0
 
-var volume := 0.6
+var volume := 0.5
 var alone := false
 var hushed := false
 ## Where one is and whether it is corrupted; what is wanted takes over when the last one has faded out.

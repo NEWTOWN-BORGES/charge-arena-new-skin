@@ -1895,6 +1895,11 @@ func change_feedback(camera: int, haptics: bool, automatic: bool, volume: float)
 	clear_shots()
 	save_game_settings()
 
+## The music and the arena have just been stopped (each player does it as it leaves): the sound's own thread gets the moment it
+## needs to let go of them, or the engine closes with their files still open.
+func _exit_tree() -> void:
+	OS.delay_msec(45)
+
 func change_place_volume(volume: float) -> void:
 	game_settings.place_volume = volume
 	place.volume = volume

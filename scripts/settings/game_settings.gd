@@ -21,7 +21,7 @@ var fire_x = 0.95
 var fire_y = 0.99
 var sfx_volume = 0.85
 # The sound of the arena itself (the sea, the clock, the rain), apart from the shots.
-var place_volume = 0.6
+var place_volume = 0.5
 # The match camera the player steered with the camera stick: turn (radians) and zoom.
 var view_yaw = 0.0
 var view_zoom = 1.0
@@ -57,7 +57,7 @@ func load_preferences() -> void:
 	fire_x = clampf(float(config.get_value("game", "fire_x", 0.95)), 0.0, 1.0)
 	fire_y = clampf(float(config.get_value("game", "fire_y", 0.99)), 0.0, 1.0)
 	sfx_volume = clampf(float(config.get_value("game", "sfx_volume", 0.85)), 0.0, 1.0)
-	place_volume = clampf(float(config.get_value("game", "place_volume", 0.6)), 0.0, 1.0)
+	place_volume = clampf(float(config.get_value("game", "place_volume", 0.5)), 0.0, 1.0)
 	# The turn always swings back, so a match starts square on; the zoom and third person
 	# are kept. "view_zoom_v2": everyone starts once more from the standard top view.
 	view_yaw = 0.0

@@ -53,7 +53,7 @@ func run() -> void:
 	place.volume = 0.0
 	for step in 30: place._process(0.05)
 	check(place.bed.volume_db < -80.0, "With its volume at zero it is silent")
-	place.volume = 0.6
+	place.volume = 0.5
 	# Things heard now and then: never the same one twice running, from every side.
 	var said: Array = []
 	var sides: Array = []
@@ -99,14 +99,14 @@ func run() -> void:
 	game.hud.open_video()
 	await process_frame
 	check(not game.place.hushed, "In the options it is as loud as it will be: its volume is chosen there")
-	check(is_equal_approx(game.hud.place_slider.value, 60.0), "Its volume comes at 60%% (%d)" % int(game.hud.place_slider.value))
+	check(is_equal_approx(game.hud.place_slider.value, 50.0), "Its volume comes at 50%% (%d)" % int(game.hud.place_slider.value))
 	game.hud.place_slider.value = 25
 	await process_frame
 	check(is_equal_approx(game.place.volume, 0.25) and is_equal_approx(game.game_settings.place_volume, 0.25) and not is_equal_approx(game.game_settings.sfx_volume, 0.25), "and it has a volume of its own")
 	var kept = load("res://scripts/settings/game_settings.gd").new()
 	kept.load_preferences()
 	check(is_equal_approx(kept.place_volume, 0.25), "which is remembered")
-	game.hud.place_slider.value = 60
+	game.hud.place_slider.value = 50
 	game.hud.close_video()
 	game.resume_pve()
 	# Out of the match there is only the music: on the map of Voltara too.
@@ -116,7 +116,7 @@ func run() -> void:
 	check(game.hud.bosses_overlay.visible and game.place.world == "" and [game.place.bed, game.place.anomaly, game.place.spot].all(func(p): return not p.playing), "The map of Voltara has only its music")
 	game.hud.place_slider.value = 65
 	check(game.place.spot.playing, "Choosing the volume there plays a bell at that volume")
-	game.hud.place_slider.value = 60
+	game.hud.place_slider.value = 50
 	game.place.spot.stop()
 	game.hud.close_bosses()
 	game.start_pve()
