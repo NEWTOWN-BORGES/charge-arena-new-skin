@@ -1,7 +1,7 @@
 extends ColorRect
 ## A sala de um duelo por Wi-Fi, entre a ligação e a partida, janela a janela: cada um escolhe o seu robô, depois as suas duas
-## abilidades, sem ver o que o outro escolhe; quando os dois acabam, os robôs mostram-se frente a frente, com o que trazem; e o
-## anfitrião escolhe o mapa, com um vídeo de cada um. O convidado vê no seu telemóvel o mapa que está a ser visto.
+## abilidades, sem ver o que o outro escolhe; quando os dois acabam, batem-se no cartão VS de sempre e ficam frente a frente, com o
+## que trazem; e o anfitrião escolhe o mapa, com um vídeo de cada um. O convidado vê no seu telemóvel o mapa que está a ser visto.
 ## main.gd (SALA DO DUELO) diz-lhe o que chega do outro lado e ouve o que aqui se escolhe.
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
 const UiMotion = preload("res://scripts/ui/ui_motion.gd")
@@ -11,12 +11,13 @@ const Powers = preload("res://scripts/gameplay/powers.gd")
 const Campaign = preload("res://scripts/progression/campaign.gd")
 const Combos = preload("res://scripts/gameplay/combos.gd")
 const ComboBook = preload("res://scripts/ui/combo_book.gd")
+const MatchIntro = preload("res://scripts/ui/match_intro.gd")
 const ART := "res://art/ui/cards/vs/cast_%d.png"
 const FILM := "res://art/ui/mapas/%s.ogv"
 const YOURS := Color("22c8ff")
 const RIVAL := Color("ff3b4f")
-## Quanto tempo se veem os dois antes de aparecer o mapa.
-const SHOWDOWN := 2.8
+## Quanto tempo se veem os dois lado a lado, depois do cartão VS, antes de aparecer o mapa.
+const SHOWDOWN := 2.6
 
 signal ready_with(skin: int, kit: Array)
 signal place_shown(place: String)
@@ -33,6 +34,7 @@ var sent := false
 var place := ""
 var clock := 0.0
 var shown := 0.0                   # há quanto tempo os dois estão frente a frente
+var clash: Control                 # o cartão VS (versus_card.gd), enquanto está no ecrã
 var pages := {}
 var pictures := {}
 var score: Array = [0, 0]          # os duelos ganhos: os meus, os do rival
@@ -276,8 +278,7 @@ func draw_duel(on: Control) -> void:
 func draw_pair(on: Control, area: Rect2, big: float) -> void:
 	var lean := area.size.y * 0.16
 	var half := area.size.x * 0.5
-	var known: bool = not rival.is_empty()
-	var arrive := ease(clampf(shown / 0.34, 0.0, 1.0), 0.32) if known else 0.0
+	var known := met()
 	for side in 2:
 		var mine := side == 0
 		var hue: Color = YOURS if mine else RIVAL
@@ -292,33 +293,28 @@ func draw_pair(on: Control, area: Rect2, big: float) -> void:
 			var edge := cut + lean * (0.5 - (y - area.position.y) / area.size.y)
 			return (area.position.x + edge) * 0.5 if mine else (edge + area.end.x) * 0.5
 		if mine or known:
-			var slide := 0.0 if mine else (1.0 - arrive) * half
 			var stand := area.position.y + (area.size.y - 150.0 * big) * 0.62
-			fighter(on, who, Rect2(middle.call(stand) - half * 0.5 + slide, area.position.y, half, area.size.y - 150.0 * big), not mine, shape)
+			fighter(on, who, Rect2(middle.call(stand) - half * 0.5, area.position.y, half, area.size.y - 150.0 * big), not mine, shape)
 			var bag: Array = (kit if mine else rival.kit).slice(0, 2) + [String(Skins.CATALOG[who].ultimate)]
-			var seen := 1.0 if mine else arrive
 			# Por baixo dos dois, uma faixa escura onde se lê.
 			var band := Geometry2D.intersect_polygons(shape, PackedVector2Array([Vector2(area.position.x, foot - 18.0 * big), Vector2(area.end.x, foot - 18.0 * big), area.end, Vector2(area.position.x, area.end.y)]))
 			for piece in band:
 				shape_in(on, piece, Color(UiKit.NIGHT, 0.72))
-			write(on, UiKit.key_font(), Vector2(middle.call(foot), foot + 24.0 * big), String(Skins.CATALOG[who].name), half - 56.0, int(38 * big), Color(UiKit.WHITE, seen), true)
+			write(on, UiKit.key_font(), Vector2(middle.call(foot), foot + 24.0 * big), String(Skins.CATALOG[who].name), half - 56.0, int(38 * big), UiKit.WHITE, true)
 			var won := str(int(score[side]))
 			write(on, UiKit.title_font(), Vector2(area.position.x + 52.0 * big if mine else area.end.x - 52.0 * big, area.position.y + 92.0 * big), won, 160.0, int(84 * big), UiKit.WHITE, true, 7)
 			for k in 3:
 				var y := foot + 82.0 * big
 				var at := Vector2(middle.call(y) + (k - 1) * 98.0 * big, y)
-				power_plate(on, at, String(bag[k]), 33.0 * big, Color(hue_of(who) if k == 2 else UiKit.WHITE, seen))
-				write(on, UiKit.label_font(), Vector2(at.x - lean * 0.10, foot + 140.0 * big), power_name(String(bag[k])), 94.0 * big, int(15 * big), Color(UiKit.WHITE, 0.9 * seen), true)
+				power_plate(on, at, String(bag[k]), 33.0 * big, hue_of(who) if k == 2 else UiKit.WHITE)
+				write(on, UiKit.label_font(), Vector2(at.x - lean * 0.10, foot + 140.0 * big), power_name(String(bag[k])), 94.0 * big, int(15 * big), Color(UiKit.WHITE, 0.9), true)
 		else:
 			var beat := 0.55 + 0.25 * sin(clock * 3.0)
 			write(on, UiKit.title_font(), Vector2(middle.call(area.get_center().y), area.get_center().y - 10.0), "?", half, int(190 * big), Color(UiKit.WHITE, beat), true)
 			write(on, UiKit.label_font(), Vector2(middle.call(foot + 30.0), foot + 60.0 * big), tr("O RIVAL ESTÁ A ESCOLHER"), half - 56.0, int(20 * big), Color(UiKit.WHITE, 0.9), true)
 	var line := [Vector2(area.position.x + half + lean * 0.5, area.position.y), Vector2(area.position.x + half - lean * 0.5, area.end.y)]
 	on.draw_line(line[0], line[1], UiKit.SUN, 7.0 * big, true)
-	var pop := 1.0 + 0.55 * clampf(1.0 - shown / 0.30, 0.0, 1.0) if known else 1.0
-	write(on, UiKit.title_font(), area.get_center() + Vector2(0, 8.0 * big), "VS", 300.0, int(104 * big * pop), UiKit.SUN, true, 14)
-	if known and shown < 0.22:
-		on.draw_rect(area, Color(1, 1, 1, 0.75 * (1.0 - shown / 0.22)))
+	write(on, UiKit.title_font(), area.get_center() + Vector2(0, 8.0 * big), "VS", 300.0, int(104 * big), UiKit.SUN, true, 14)
 
 # --- 4. O mapa ---------------------------------------------------------------------------------
 func build_maps() -> void:
@@ -393,6 +389,7 @@ func open(p_host: bool, p_skin: int, p_kit: Array, first_place: String) -> void:
 	host = p_host
 	skin = p_skin
 	kit = [String(p_kit[0]), String(p_kit[1])]
+	end_clash()
 	rival = {}
 	sent = false
 	shown = 0.0
@@ -408,6 +405,7 @@ func open(p_host: bool, p_skin: int, p_kit: Array, first_place: String) -> void:
 		show_place(first_place)
 
 func close() -> void:
+	end_clash()
 	film.stop()
 	film.stream = null
 	step = ""
@@ -425,11 +423,30 @@ func go(id: String) -> void:
 		roll_film()
 	refresh()
 
-## O outro também já escolheu: mostram-se os dois.
+## O outro também já escolheu: os dois batem-se no cartão VS, o mesmo de todas as partidas; ele abre-se e ficam lado a lado.
 func reveal(p_rival: Dictionary) -> void:
+	end_clash()
 	rival = p_rival
 	shown = 0.0
+	var who := int(rival.skin)
+	var home := ""
+	for id in Campaign.ARENAS:
+		if Campaign.owner_of(id) == who:
+			home = String(id)
+	clash = MatchIntro.card_for({"you": skin, "rival": who, "title": tr("DUELO WI-FI"), "world": home if home != "" else place}, hud)
+	clash.opened.connect(end_clash)
+	add_child(clash)
+	clash.mouse_filter = Control.MOUSE_FILTER_STOP
 	refresh()
+
+func end_clash() -> void:
+	if is_instance_valid(clash):
+		clash.queue_free()
+	clash = null
+
+## Já se sabe quem é o outro (e, com o cartão VS a chegar, já foi o embate).
+func met() -> bool:
+	return not rival.is_empty() and (clash == null or clash.since() > 0.0)
 
 func refresh() -> void:
 	power_ready.disabled = kit.has("")
@@ -449,12 +466,15 @@ func _process(dt: float) -> void:
 		return
 	clock += dt
 	if step == "duelo":
-		if not rival.is_empty():
+		if clash != null:
+			if clash.clock > MatchIntro.HOLD:
+				clash.open_doors()
+		elif not rival.is_empty():
 			shown += dt
 			if shown > SHOWDOWN:
 				go("mapa")
 				return
-		if rival.is_empty() or shown < 0.6:
+		if shown == 0.0:
 			duel_card.queue_redraw()
 	elif step == "mapa":
 		if film.stream != null:

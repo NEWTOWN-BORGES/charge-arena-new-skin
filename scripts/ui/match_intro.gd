@@ -31,26 +31,31 @@ func _ready() -> void:
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(panel)
 	var tip: String = String(info.get("tip", ""))
-	var data := {"you": info.get("you", 0), "rival": info.get("rival", 0), "title": info.get("title", ""), "place": info.get("line", ""),
-		"tip": tr(tip) if tip != "" else tr(TIPS[randi() % TIPS.size()])}
-	if info.has("rival_name"):
-		data["rival_name"] = info.rival_name
-	card = VersusCard.new()
-	if _hud != null:
-		var scene: String = _hud.arena_scene(String(info.get("world", "")), bool(info.get("night", false)))
+	card = card_for(info.merged({"tip": tr(tip) if tip != "" else tr(TIPS[randi() % TIPS.size()])}, true), _hud)
+	card.progress = 0.0
+	card.opened.connect(queue_free)
+	panel.add_child(card)
+
+## O cartão já vestido: a imagem da arena, o retrato de quem não tem pose de combate, o som e as margens do telemóvel. É o mesmo
+## antes de uma partida e na sala de um duelo por Wi-Fi (duel_room.gd).
+static func card_for(what: Dictionary, hud) -> Control:
+	var data := {"you": what.get("you", 0), "rival": what.get("rival", 0), "title": what.get("title", ""), "place": what.get("line", ""), "tip": what.get("tip", "")}
+	if what.has("rival_name"):
+		data["rival_name"] = what.rival_name
+	var made := VersusCard.new()
+	if hud != null:
+		var scene: String = hud.arena_scene(String(what.get("world", "")), bool(what.get("night", false)))
 		if ResourceLoader.exists(scene):
 			data["picture"] = load(scene)
 		data["art"] = func(skin: int) -> Texture2D:
-			var art: Texture2D = _hud.robot_art.get(skin)
-			return art if art != null else _hud.robot_portrait(skin, false)
-		card.safe_top = _hud.safe_top
-		card.safe_bottom = _hud.safe_bottom
-		card.volume_db = _hud.story_voice_db
-		card.haptics = _hud.story_haptics
-	card.progress = 0.0
-	card.setup(data)
-	card.opened.connect(queue_free)
-	panel.add_child(card)
+			var art: Texture2D = hud.robot_art.get(skin)
+			return art if art != null else hud.robot_portrait(skin, false)
+		made.safe_top = hud.safe_top
+		made.safe_bottom = hud.safe_bottom
+		made.volume_db = hud.story_voice_db
+		made.haptics = hud.story_haptics
+	made.setup(data)
+	return made
 
 ## Acaba: o cartão abre-se ao meio e sai.
 func close() -> void:

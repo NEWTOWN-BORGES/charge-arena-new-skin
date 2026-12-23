@@ -72,7 +72,10 @@ func as_host() -> void:
 	check(game.hud.room().step == "duelo" and game.hud.room().rival.is_empty(), "Done choosing, the rival is still a question mark")
 	check(await until(func(): return not game.hud.room().rival.is_empty(), 15.0), "The guest is done: the two are shown")
 	check(int(game.hud.room().rival.skin) == 6 and game.hud.room().rival.kit == ["freeze", "ghost"], "With its robot and its abilities")
-	check(await until(func(): return game.hud.room().step == "mapa", 6.0), "And then the map")
+	var clash = game.hud.room().clash
+	check(clash != null and clash.get_script() == load("res://scripts/ui/versus_card.gd") and int(clash.info.you) == 3 and int(clash.info.rival) == 6, "They clash on the same VS card as in every other match")
+	check(await until(func(): return game.hud.room().clash == null, 8.0) and game.hud.room().step == "duelo" and game.hud.room().met(), "It opens on the two side by side")
+	check(await until(func(): return game.hud.room().step == "mapa", 8.0), "And then the map")
 	check(not game.duel_open, "Nothing starts before the host says where")
 	game.hud.room().map_tiles[3].pressed.emit()
 	var place: String = game.hud.room().place
@@ -92,9 +95,11 @@ func as_host() -> void:
 	check(game.hud.replay.visible and game.hud.levels_button.visible and game.hud.home_button.visible, "Three ways out: again, other robots, home")
 	check(await until(func(): return game.hud.in_room(), 12.0), "The guest wants a rematch")
 	check(game.hud.room().step == "mapa" and int(game.hud.room().rival.skin) == 6 and game.hud.room().score == [1, 0], "Straight to the map, with the same two and the count on show")
+	await create_timer(1.0).timeout      # (and has to see the room before it closes)
 	game.hud.room().map_go.pressed.emit()
 	check(await until(duel_is_on, 25.0), "And it starts")
 	check(int(game.arena.unit_skins[0]) == 3 and int(game.arena.unit_skins[1]) == 6 and game.rules.loadouts[1].slice(0, 2) == ["freeze", "ghost"], "With the same robots and abilities")
+	await create_timer(1.0).timeout
 	game.rules.scores[1] = game.Rules.WIN_SCORE
 	game.rules.winner = 1
 	game.rules.phase = "finished"
