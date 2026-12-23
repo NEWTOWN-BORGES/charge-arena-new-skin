@@ -92,6 +92,17 @@ var stun := 0.0             # atordoado: 0..1
 var cheer := 0.0            # a festejar aos saltos: 0..1
 var sag := 0.0              # derrotado, cabisbaixo: 0..1
 var kneel := 0.0            # e de joelho em terra: 0..1
+## O cenário (cenario.gd): `stage` (pose, dt, este animador) mexe na pose a cada imagem; cada mão vai a um sítio do mundo
+## (`grab_l`, `grab_r`) com a força `..._w`, e a cabeça olha para `gaze`. As forças gastam-se em cada update: quem as quer
+## volta a dizê-las.
+var stage := Callable()
+var grab_l := Vector3.ZERO
+var grab_l_w := 0.0
+var grab_r := Vector3.ZERO
+var grab_r_w := 0.0
+var gaze := Vector3.ZERO
+var gaze_w := 0.0
+var miss := Vector2.ZERO           # quanto faltou à mão esquerda e à direita para chegarem ao que agarram (m; os testes leem-no)
 
 # O corpo
 var _legs: Array = []
@@ -316,6 +327,8 @@ func update(dt: float, velocity: Vector3, grounded: bool, crouch: float, sliding
 	_absorb(_p)
 	_weapon(_p, dt, aim_pitch, sprint * move)
 	_gesture(_p, dt, move)
+	if stage.is_valid():
+		stage.call(_p, dt, self)
 	_shake(_p, dt)
 	var spin := Transform3D.IDENTITY
 	if _roll > 0.001:
@@ -785,6 +798,8 @@ func _apply(p: Pose, spin: Transform3D, aim_pitch: float, sprint: float) -> void
 		_leg(i, p, pelvis, spin, home)
 	if _head != null:
 		_head.basis = chest_basis.inverse() * spin.basis * Basis.from_euler(p.head)
+		if gaze_w > 0.001 and body.is_inside_tree():
+			_look_to_gaze()
 	# Os braços.
 	var left := Basis(Vector3.RIGHT, p.arm_l.x) * Basis(Vector3.BACK, -p.arm_l.z) * Basis(Vector3.UP, -p.arm_l.y)
 	var fold: float = p.bend_l
@@ -807,7 +822,82 @@ func _apply(p: Pose, spin: Transform3D, aim_pitch: float, sprint: float) -> void
 		_right_fore(p, right, chest_basis, aim_pitch, sprint)
 		if _hold > 0.01:
 			_brace(left, fold)
+	miss = Vector2.ZERO
+	if body.is_inside_tree():
+		if grab_l_w > 0.001:
+			_reach(0, grab_l, grab_l_w)
+		if grab_r_w > 0.001 and _fore_r != null:
+			_reach(1, grab_r, grab_r_w)
+	grab_l_w = 0.0
+	grab_r_w = 0.0
+	gaze_w = 0.0
 	Robots.carry_gun(body)
+
+## Um ponto do mundo à volta de um ombro: `dir` no mundo, `k` = quanto se estica o braço (1 = todo). Serve a robôs de
+## qualquer tamanho, para os gestos que não agarram nada.
+func arm_point(side: int, dir: Vector3, k: float) -> Vector3:
+	var shoulder: Vector3 = (_upper[side] as Node3D).position
+	var bone: Vector3 = _fore_l.position if side == 0 else _elbow - shoulder
+	var long: float = (bone.length() + _hand_l.position.length() + _tall * 0.045) * body.global_transform.basis.get_scale().y
+	return _arms.global_transform * shoulder + dir.normalized() * long * k
+
+## A palma da mão esquerda, no mundo.
+func palm() -> Vector3:
+	return _hand_l.global_transform * Vector3(0, -_tall * 0.045, 0)
+
+## A cabeça vira-se para uma coisa do cenário, até onde o pescoço deixa.
+func _look_to_gaze() -> void:
+	var there: Vector3 = body.global_transform.affine_inverse() * gaze - _head.position
+	if there.length() < 0.05:
+		return
+	there = there.normalized()
+	var yaw: float = clampf(atan2(-there.x, -there.z), -1.15, 1.15)
+	var pitch: float = clampf(asin(clampf(there.y, -1.0, 1.0)), -0.65, 0.55)
+	_head.basis = _head.basis.orthonormalized().slerp(Basis.from_euler(Vector3(pitch, yaw, 0)), gaze_w)
+
+## Uma mão chega a um ponto do mundo (IK): o ombro e o cotovelo saem daí, com o cotovelo para fora e para baixo.
+func _reach(side: int, point: Vector3, weight: float) -> void:
+	var upper: Node3D = _upper[side]
+	var fore: Node3D = _fore_l if side == 0 else _fore_r
+	var out: float = -1.0 if side == 0 else 1.0
+	var spot: Vector3 = _arms.global_transform.affine_inverse() * point
+	var shoulder: Vector3 = upper.position
+	# Os ossos no modelo: do ombro ao cotovelo e daí à palma (a direita é o espelho da esquerda).
+	var bone: Vector3 = _fore_l.position if side == 0 else _elbow - shoulder
+	var a: float = bone.length()
+	var b: float = _hand_l.position.length() + _tall * 0.045
+	var line: Vector3 = spot - shoulder
+	var far: float = clampf(line.length(), absf(a - b) + 0.02, (a + b) * 0.995)
+	if weight > 0.95:
+		miss[side] = line.length() - (a + b)
+	var way: Vector3 = line.normalized()
+	var pole := Vector3(out * 0.55, -1.0, 0.45)
+	pole = (pole - way * pole.dot(way)).normalized()
+	var open: float = acos(clampf((a * a + far * far - b * b) / (2.0 * a * far), -1.0, 1.0))
+	var down: Vector3 = (way * cos(open) + pole * sin(open)).normalized()
+	var lower: Vector3 = (way * far - down * a).normalized()
+	var bend: Vector3 = lower - down * lower.dot(down)
+	if bend.length() < 0.004:
+		bend = Vector3(0, 0, -1) - down * -down.z
+	var hinge: Vector3 = down.cross(bend.normalized()).normalized()
+	var rest: Vector3 = bone.normalized()
+	var across: Vector3 = (Vector3.RIGHT - rest * rest.x).normalized()
+	var turn: Basis = (Basis(hinge, down, hinge.cross(down)) * Basis(across, rest, across.cross(rest)).inverse()).orthonormalized()
+	var fold: float = down.angle_to(lower)
+	if side == 0:
+		upper.basis = upper.basis.orthonormalized().slerp(turn, weight)
+		fore.basis = fore.basis.orthonormalized().slerp(Basis(Vector3.RIGHT, fold - _bent), weight)
+	else:
+		var was: Vector3 = shoulder + upper.basis * bone
+		upper.basis = upper.basis.orthonormalized().slerp(turn, weight)
+		var joint: Vector3 = shoulder + upper.basis * bone
+		var from: Vector3 = (fore.basis * _barrel).normalized()
+		var goal: Vector3 = (spot - joint).normalized()
+		var swing := Basis.IDENTITY
+		if from.dot(goal) > -0.985:
+			swing = Basis(Quaternion.IDENTITY.slerp(Quaternion(from, goal), weight))
+		fore.transform = Transform3D(swing, joint) * Transform3D(Basis.IDENTITY, -was) * fore.transform
+	(_pads[side] as Node3D).basis = Basis.IDENTITY.slerp(upper.basis.orthonormalized(), float(style.get("pads", PAD_FOLLOW)))
 
 ## O antebraço direito, com a arma: vai com o ombro, dobra pelo cotovelo e, com a arma feita, aponta a direito.
 func _right_fore(p: Pose, right: Basis, chest_basis: Basis, aim_pitch: float, sprint: float) -> void:

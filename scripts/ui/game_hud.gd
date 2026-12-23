@@ -333,8 +333,11 @@ var arena_view: Node3D
 var viewer: Control
 var viewer_frame: SubViewportContainer
 var viewer_stage: Node3D
-var viewer_set: Node3D               # o palco do lobby (arena_view.lobby_set), refeito se a arena mudar
-var viewer_set_of := 0
+const Cenario = preload("res://scripts/presentation/cenario.gd")
+var viewer_set: Node3D               # o mundo do robô (cenario.gd) ou, sem ele, o palco do lobby (arena_view.lobby_set)
+var viewer_set_of := ""
+var viewer_near: Dictionary = {}     # os cenários dos pilotos do lado: {caminho: recurso, ou null enquanto vem do disco}
+var viewer_scene_t := 0.0            # há quanto tempo a cena corre: de vez em quando pára e o braço mostra o mecanismo
 var viewer_can_move := false
 var viewer_tall := 1.7               # a altura e a meia largura do robô que lá está
 var viewer_wide := 0.6
@@ -696,16 +699,59 @@ func fit_viewer() -> void:
 		viewer_viewport.scaling_3d_scale = get_viewport().scaling_3d_scale
 	frame_viewer()
 
-## O palco do lobby à volta do robô: o mesmo céu, as mesmas luzes e o mesmo pedestal
-## (arena_view.lobby_set). Refaz-se quando a arena de trás é outra.
+## O sítio onde o robô está: o mundo dele (cenario.gd), que é o que vai com ele para o lobby. Quem ainda não tem o seu, os
+## que falta vencer e a montra dos tijolos ficam no palco azul do lobby (arena_view.lobby_set).
 func dress_viewer() -> void:
-	if is_instance_valid(viewer_set) and viewer_set_of == arena_view.get_instance_id():
+	var plain: bool = viewer_brick_mode or (skins_progress != null and not skins_progress.is_unlocked(preview_index))
+	var place: String = "" if plain else Cenario.of(preview_index)
+	var key: String = "%s|%d" % [place, preview_index] if place != "" else "arena|%d" % arena_view.get_instance_id()
+	if is_instance_valid(viewer_set) and viewer_set_of == key:
 		return
 	if is_instance_valid(viewer_set):
 		viewer_set.free()
-	viewer_set = arena_view.lobby_set()
-	viewer_set_of = arena_view.get_instance_id()
+	viewer_set_of = key
+	viewer_scene_t = 0.0
+	if place == "":
+		viewer_set = arena_view.lobby_set()
+		viewer_stage.add_child(viewer_set)
+		return
+	viewer_set = Cenario.make(place)
 	viewer_stage.add_child(viewer_set)
+	viewer_set.setup(place, preview_index, arena_view.presentation_environment)
+	viewer_set.own_window()
+	fetch_neighbours()
+
+## Os cenários dos pilotos do lado vêm do disco noutra linha, enquanto se olha para este: passar ao seguinte não engasga.
+func fetch_neighbours() -> void:
+	var wanted: Dictionary = {}
+	for dir in [1, -1]:
+		for path in Cenario.files(Cenario.of(wrapi(preview_index + dir, 0, Skins.CATALOG.size()))):
+			wanted[path] = true
+	for path in viewer_near.keys():
+		if not wanted.has(path) and viewer_near[path] != null:
+			viewer_near.erase(path)
+	for path in wanted:
+		if not viewer_near.has(path):
+			viewer_near[path] = null
+			ResourceLoader.load_threaded_request(path)
+
+func collect_neighbours(wait: bool = false) -> void:
+	for path in viewer_near:
+		if viewer_near[path] == null and (wait or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS):
+			viewer_near[path] = ResourceLoader.load_threaded_get(path)
+
+func _exit_tree() -> void:
+	collect_neighbours(true)          # nenhum fica a meio
+	viewer_near.clear()
+
+## Para onde o robô fica virado quando ninguém lhe mexe.
+func viewer_front() -> float:
+	return PI + float(viewer_set.spec.yaw) if viewer_set is Cenario else VIEWER_FRONT
+
+## O robô está a viver a cena dele: ninguém lhe mexe nem lhe pediu um movimento. De vez em quando (6 s em cada 36) pára e
+## o braço mostra como se transforma.
+func viewer_acting() -> bool:
+	return viewer_set is Cenario and viewer_move == "" and not viewer_brick_mode and viewer_idle > VIEWER_SETTLE and fmod(viewer_scene_t, 36.0) < 29.0
 
 # ---- os movimentos, no hangar ----
 const Motion = preload("res://scripts/presentation/robot_motion.gd")
@@ -835,6 +881,9 @@ func frame_viewer() -> void:
 	var distance: float = (back + 0.15) * viewer_zoom
 	# Seen from as high as in the lobby, and swaying as slowly as there.
 	var tilt: float = VIEWER_TILT + viewer_pitch
+	if viewer_set is Cenario:
+		tilt = maxf(float(viewer_set.spec.tilt) + viewer_pitch, 0.02)      # nunca por baixo do chão dele
+		distance *= float(viewer_set.spec.back)
 	var yaw: float = sin(viewer_clock * 0.2) * 0.10
 	var focus := Vector3(0, middle, 0)
 	viewer_camera.transform = Transform3D(Basis(), focus + Vector3(sin(yaw) * cos(tilt), sin(tilt), cos(yaw) * cos(tilt)) * distance).looking_at(focus, Vector3.UP)
@@ -892,6 +941,7 @@ func build_viewer_pilot() -> void:
 	Robots.shadow_build = false
 	viewer_pilot.position = Vector3.ZERO
 	viewer_pilot.visible = not showcase
+	viewer_pilot.get_node("TeamRing").visible = not viewer_set is Cenario
 	if is_instance_valid(viewer_showcase):
 		viewer_showcase.queue_free()
 	if showcase:
@@ -988,6 +1038,7 @@ func pinch_span() -> float:
 func animate_viewer(dt: float) -> void:
 	viewer_clock += dt
 	viewer_idle += dt
+	collect_neighbours()
 	# O robô desliza para o espaço que lhe fica quando a ficha ou a oficina abrem.
 	var goal := viewer_goal()
 	var ease_: float = 1.0 - exp(-dt * 9.0)
@@ -999,11 +1050,20 @@ func animate_viewer(dt: float) -> void:
 			viewer_yaw += dt * 0.6
 		viewer_fire_timer = 1.0
 	elif viewer_idle > VIEWER_SETTLE:
-		viewer_yaw = lerp_angle(viewer_yaw, VIEWER_FRONT + viewer_rig_turn * smoothstep(0.0, 0.35, viewer_rig_k), minf(dt * 2.5, 1.0))
+		viewer_yaw = lerp_angle(viewer_yaw, viewer_front() + viewer_rig_turn * smoothstep(0.0, 0.35, viewer_rig_k), minf(dt * 2.5, 1.0))
 	viewer_turntable.rotation.y = viewer_yaw
 	var body: Node3D = viewer_pilot.get_node("Body")
 	var mover = Motion.of(body)
-	if mover == null or (viewer_move == "" and not mover.wants_hand()):
+	var acting: bool = mover != null and viewer_acting()
+	if viewer_set is Cenario:
+		viewer_scene_t += dt
+		viewer_set.animate(dt, viewer_camera, mover, acting)
+	if acting:
+		body.set_meta("deploy", move_toward(float(body.get_meta("deploy", 1.0)), 0.0, dt * 1.6))
+		viewer_rig_k = 1.0
+		viewer_rig_turn = 0.0
+		viewer_rig_t = 2.4 + VIEWER_RIG_SPAN      # a seguir, o mecanismo começa pela mão
+	elif mover == null or (viewer_move == "" and not mover.wants_hand()):
 		viewer_rig_k = animate_viewer_rig(body, dt)
 	else:
 		viewer_rig_k = 1.0 - clampf(float(body.get_meta("deploy", 1.0)) * 1.02, 0.0, 1.0)
@@ -1496,7 +1556,7 @@ func open_skins() -> void:
 ## O piloto seguinte ou o anterior, a rodar para dentro do palco.
 func step_pilot(dir: int) -> void:
 	preview_skin(wrapi(preview_index + dir, 0, Skins.CATALOG.size()))
-	viewer_yaw = VIEWER_FRONT - dir * 1.1
+	viewer_yaw = viewer_front() - dir * 1.1
 	viewer_idle = 9.0
 
 ## Abre ou fecha os movimentos ou a ficha, no pé do ecrã.
@@ -1700,11 +1760,11 @@ func open_skin_detail(index: int) -> void:
 	skins_panel.show()
 	if is_instance_valid(viewer_viewport):
 		viewer_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	viewer_yaw = VIEWER_FRONT
 	viewer_zoom = 1.0
 	viewer_pitch = 0.0
 	viewer_room = Rect2()
 	preview_skin(index)
+	viewer_yaw = viewer_front()
 	arrange_hangar()
 	UiMotion.enter(skins_panel)
 
@@ -3807,9 +3867,14 @@ func draw_lobby_backdrop() -> void:
 	var top_h: float = safe_top + 210.0
 	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, top_h), Vector2(0, top_h)]),
 		PackedColorArray([Color(night, 0.82), Color(night, 0.82), clear, clear]))
+	# Two steps at the bottom: half dark already under the pilot's name, which has to read on the white floor of the
+	# infirmary as well as on the night of the old stage.
 	var from_y: float = menu.position.y - (180.0 if vertical else 120.0)
-	draw_polygon(PackedVector2Array([Vector2(0, from_y), Vector2(size.x, from_y), Vector2(size.x, size.y), Vector2(0, size.y)]),
-		PackedColorArray([clear, clear, Color(night, 0.95), Color(night, 0.95)]))
+	var name_y: float = menu.position.y - (70.0 if vertical else 40.0)
+	var half := Color(night, 0.56)
+	draw_polygon(PackedVector2Array([Vector2(0, from_y), Vector2(size.x, from_y), Vector2(size.x, name_y), Vector2(0, name_y)]), PackedColorArray([clear, clear, half, half]))
+	draw_polygon(PackedVector2Array([Vector2(0, name_y), Vector2(size.x, name_y), Vector2(size.x, size.y), Vector2(0, size.y)]),
+		PackedColorArray([half, half, Color(night, 0.95), Color(night, 0.95)]))
 
 func draw_menu_level() -> void:
 	# The lobby's stage is your pilot; the words under it say who it is.

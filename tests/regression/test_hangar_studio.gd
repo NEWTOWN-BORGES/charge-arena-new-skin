@@ -1,6 +1,6 @@
 extends SceneTree
-## O hangar mostra o robô como o lobby: no mesmo palco, com as mesmas luzes e o mesmo céu, desenhado nos
-## píxeis do ecrã (e não nos 720 de largura dos menus), a encher o ecrã e com poucos botões à volta.
+## O hangar mostra o robô como o lobby: no mesmo sítio (o mundo dele ou, se falta vencê-lo, o palco azul), com as mesmas
+## luzes e o mesmo céu, desenhado nos píxeis do ecrã (e não nos 720 de largura dos menus) e com poucos botões à volta.
 const Robots = preload("res://scripts/presentation/robots.gd")
 
 var failures := 0
@@ -39,8 +39,16 @@ func run() -> void:
 	# Os píxeis do ecrã, como o lobby.
 	check(hud.viewer_viewport.size == root.size, "desenhado nos píxeis do ecrã: %s em %s" % [hud.viewer_viewport.size, root.size])
 	check(is_equal_approx(hud.viewer_viewport.scaling_3d_scale, root.scaling_3d_scale), "com a mesma escala do 3D do lobby")
-	# O mesmo palco.
+	# O mesmo sítio: o mundo do piloto, com o mesmo céu e as mesmas luzes que tem no lobby.
 	var arena = game.arena
+	var home = arena.home
+	check(is_instance_valid(home) and hud.viewer_set.id == home.id and hud.viewer_set.skin == home.skin, "no hangar está o mundo que ele tem no lobby")
+	check(hud.viewer_set.get_node("SkyLayer/Sky").material.shader == home.sky.shader and hud.viewer_set.env.ambient_light_color == home.env.ambient_light_color and hud.viewer_set.lights[0].transform.is_equal_approx(home.lights[0].transform) and is_equal_approx(hud.viewer_set.lights[0].light_energy, home.lights[0].light_energy), "o mesmo céu, o mesmo ar e o mesmo sol")
+	# Quem falta vencer está no palco azul do lobby.
+	game.skins.unlock_all = false
+	hud.open_skin_detail(11)
+	await frames(3)
+	check(hud.viewer_locked, "o último piloto ainda está por vencer")
 	var air: Environment = hud.viewer_set.get_node("Air").environment
 	var there: Environment = arena.presentation_environment
 	check(is_equal_approx(air.tonemap_exposure, there.tonemap_exposure) and is_equal_approx(air.adjustment_saturation, there.adjustment_saturation) and is_equal_approx(air.ambient_light_energy, there.ambient_light_energy) and air.background_mode == there.background_mode, "a mesma exposição, a mesma cor e o mesmo ambiente")
@@ -50,6 +58,7 @@ func run() -> void:
 	check(hud.viewer_set.find_children("*", "OmniLight3D", true, false).size() == 2, "as duas lâmpadas do pedestal")
 	var sky: ShaderMaterial = hud.viewer_set.get_node("SkyLayer/Sky").material
 	check(sky.shader == arena.backdrop_mat.shader and float(sky.get_shader_parameter("lobby_mode")) == 1.0, "o mesmo céu azul")
+	game.skins.unlock_all = true
 	# Grande: mais de metade do ecrã, e sem sair dele.
 	for skin in [0, 1, 4, 10, 20]:
 		hud.open_skin_detail(skin)

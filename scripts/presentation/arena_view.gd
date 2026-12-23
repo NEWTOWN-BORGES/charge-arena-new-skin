@@ -447,8 +447,7 @@ func set_quality(level: int) -> void:
 	for node in soft_disc_nodes:
 		if is_instance_valid(node):
 			node.visible = quality_level > 0
-	if is_instance_valid(secondary_light):
-		secondary_light.visible = quality_level > 0
+	show_home(lobby_view)
 	for mat in materials.values():
 		if mat is StandardMaterial3D:
 			# Leve lights per vertex: the studio's soft volume without per-pixel light.
@@ -498,6 +497,7 @@ func build(new_map: Dictionary = {}) -> void:
 	environment.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.environment.ambient_light_color = Color("b0c6c5")
 	presentation_environment = environment.environment
+	air_node = environment
 	ArenaFinish.environment(presentation_environment, quality_level)
 	ArenaFinish.fog(presentation_environment, theme.get("fog", {}))
 	# The season-two worlds bring their own night light (dawn, dusk or midnight).
@@ -523,6 +523,7 @@ func build(new_map: Dictionary = {}) -> void:
 	background.material = bg_mat
 	backdrop_mat = bg_mat
 	background_layer.add_child(background)
+	backdrop_rect = background
 	# Studio light: a large warm key from the upper left and a cool, gentle fill from behind
 	# on the right. The grey dome of the environment does the rest.
 	var light = DirectionalLight3D.new()
@@ -1286,7 +1287,7 @@ func build_player(color: Color, team: int, skin: int = 0, parent: Node3D = null,
 	root.position.z = Rules.track_position(team, 0).y
 	# Soft contact shadow under the pilot, a little towards the back right, away from the key.
 	soft_disc(root, Vector3(0.12, 0.024, 0.14), Vector2(1.8, 1.45), Color(0.07, 0.08, 0.1, 0.55))
-	torus(root, Vector3(0, 0.043, 0), 0.53, 0.018, Color(color, 0.72))
+	torus(root, Vector3(0, 0.043, 0), 0.53, 0.018, Color(color, 0.72)).name = "TeamRing"
 	var body = Node3D.new()
 	body.name = "Body"
 	root.add_child(body)
@@ -1624,6 +1625,7 @@ func place_match_seat(shake: Vector3) -> void:
 
 func frame_landscape(h_offset: float) -> void:
 	lobby_view = false
+	show_home(false)
 	tour_view = false
 	# Wide screens keep the original lean, which reads more like a stadium seen from a seat.
 	if camera.projection != Camera3D.PROJECTION_ORTHOGONAL:
@@ -1695,6 +1697,13 @@ var showroom: Node3D
 var showroom_pilot: Node3D
 var showroom_boss: Node3D
 var showroom_skins = [-1, -1, false]
+# O mundo do piloto equipado (cenario.gd), no lugar do palco azul: vem com ele do hangar para o lobby.
+const Cenario = preload("res://scripts/presentation/cenario.gd")
+var home: Node3D
+var home_of := ""
+var plain_stage: Node3D
+var air_node: WorldEnvironment
+var backdrop_rect: ColorRect
 var showroom_turn = 0.0
 # Dragging on the stage turns the pilot; it eases back to turning on its own.
 var showroom_drag = 0.0
@@ -1705,10 +1714,12 @@ func build_showroom() -> void:
 	showroom.name = "Showroom"
 	showroom.position = SHOWROOM
 	add_child(showroom)
-	dress_showroom(showroom)
+	plain_stage = Node3D.new()
+	showroom.add_child(plain_stage)
+	dress_showroom(plain_stage)
 	# The boss's plinth, lower and a shade darker.
-	cylinder(showroom, BOSS_SPOT + Vector3(0, 0.12, 0), 1.1, 0.24, Color("6e273d"))
-	torus(showroom, BOSS_SPOT + Vector3(0, 0.24, 0), 1.1, 0.02, Color(CORAL, 0.9))
+	cylinder(plain_stage, BOSS_SPOT + Vector3(0, 0.12, 0), 1.1, 0.24, Color("6e273d"))
+	torus(plain_stage, BOSS_SPOT + Vector3(0, 0.24, 0), 1.1, 0.02, Color(CORAL, 0.9))
 
 ## The set your pilot stands on: the floor, the pedestal and its two lamps. The hangar stands its
 ## pilots on the same one (lobby_set), so they look there exactly as they do in the lobby.
@@ -1792,6 +1803,41 @@ func show_showroom(skin: int, boss: int, boss_dark: bool, paint: Dictionary = {}
 		showroom_boss.scale = Vector3.ONE * 0.9
 		showroom_boss.rotation.y = PI - 0.45
 	showroom_skins = [skin, boss, boss_dark]
+	dress_home(skin)
+
+## O cenário do piloto equipado à volta dele; sem cenário, o palco azul com o chefe atrás.
+func dress_home(skin: int) -> void:
+	var place: String = Cenario.of(skin)
+	var key := "%s|%d" % [place, skin]
+	if key != home_of or (place != "" and not is_instance_valid(home)):
+		home_of = key
+		if is_instance_valid(home):
+			home.queue_free()
+		home = null
+		if place != "":
+			home = Cenario.make(place)
+			home.position = Vector3(0, PEDESTAL_TOP, 0)
+			showroom.add_child(home)
+			home.setup(place, skin, presentation_environment)
+	plain_stage.visible = home == null
+	showroom_pilot.get_node("TeamRing").visible = home == null          # o anel da equipa é das partidas, não do mundo dele
+	if is_instance_valid(showroom_boss):
+		showroom_boss.visible = home == null
+	show_home(lobby_view)
+
+## No lobby, o ar, o céu e as luzes são os do cenário; fora dele, os da arena.
+func show_home(on: bool) -> void:
+	on = on and is_instance_valid(home)
+	if is_instance_valid(home):
+		home.visible = on
+	if air_node != null:
+		air_node.environment = home.env if on else presentation_environment
+	if backdrop_rect != null:
+		backdrop_rect.material = home.sky if on else backdrop_mat
+	if is_instance_valid(key_light):
+		key_light.visible = not on
+	if is_instance_valid(secondary_light):
+		secondary_light.visible = not on and quality_level > 0
 
 func animate_showroom(dt: float) -> void:
 	if not is_instance_valid(showroom_pilot):
@@ -1800,7 +1846,7 @@ func animate_showroom(dt: float) -> void:
 	showroom_idle += dt
 	# A pilot faces down -z: turned round to face the camera. A finger turns it all the way
 	# round; left alone it stays where it was put (its routine does the moving).
-	showroom_pilot.rotation.y = PI + showroom_turn
+	showroom_pilot.rotation.y = PI + showroom_turn + (float(home.spec.yaw) if is_instance_valid(home) else 0.0)
 	for pilot in [showroom_pilot, showroom_boss]:
 		if not is_instance_valid(pilot):
 			continue
@@ -1815,6 +1861,16 @@ const LOBBY_ROUTINE = 12.0
 func live_on_pedestal(pilot: Node3D, offset: float, dt: float = 0.016) -> void:
 	var body: Node3D = pilot.get_node("Body")
 	var mover = Motion.of(body)
+	if pilot == showroom_pilot and is_instance_valid(home):
+		# No seu mundo: a cena dele (cenario.gd), até alguém o rodar com o dedo.
+		var alone: bool = absf(wrapf(showroom_turn, -PI, PI)) < 0.35 and showroom_idle > 1.2
+		home.animate(dt, camera, mover, alone)
+		if mover != null and home.weight > 0.0:
+			body.set_meta("deploy", move_toward(float(body.get_meta("deploy", 1.0)), 0.0, dt * 1.6))
+			mover.update(dt, Vector3.ZERO, true, 0.0, false, 0.0)
+			body.get_node("Gun/Flash").scale = Vector3.ONE * 0.001
+			spin_parts(body, clock)
+			return
 	if mover != null:
 		# Um robô novo tem as suas manias (robot_clips.gd): respira, olha em volta, ajeita os óculos, faz continência.
 		body.set_meta("deploy", move_toward(float(body.get_meta("deploy", 1.0)), 0.0 if mover.wants_hand() else 1.0, dt * 1.6))
@@ -1868,6 +1924,7 @@ var tour_idle = 9.0
 
 func start_tour() -> void:
 	lobby_view = false
+	show_home(false)
 	tour_view = true
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	camera.fov = 44.0
@@ -1910,6 +1967,7 @@ func frame_lobby(rect: Rect2, screen: Vector2) -> void:
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	camera.fov = LOBBY_FOV
 	view_bounds = Rect2()
+	show_home(true)
 	place_lobby_camera()
 
 func place_lobby_camera() -> void:
@@ -1918,7 +1976,12 @@ func place_lobby_camera() -> void:
 	# The pilot fills most of its band: it is what the lobby is for.
 	var distance = LOBBY_PILOT_HEIGHT / 0.8 / (2.0 * tan_half) * (lobby_screen.y / maxf(lobby_rect.size.y, 1.0))
 	var yaw = sin(clock * 0.2) * 0.12 - 0.12
-	camera.position = focus + Vector3(sin(yaw), 0.34, cos(yaw)).normalized() * distance
+	var rise = 0.34
+	if is_instance_valid(home):
+		yaw = sin(clock * 0.2) * 0.08
+		rise = tan(float(home.spec.tilt))
+		distance *= float(home.spec.back) * 0.84      # no seu mundo, o robô fica maior: não há chefe atrás para mostrar
+	camera.position = focus + Vector3(sin(yaw), rise, cos(yaw)).normalized() * distance
 	camera.look_at(focus)
 	camera_home = camera.position
 	# Slide the picture so the pilot stands in the middle of its band.
@@ -1928,6 +1991,7 @@ func place_lobby_camera() -> void:
 
 func frame_rect(rect: Rect2, screen: Vector2, is_menu: bool = false) -> void:
 	lobby_view = false
+	show_home(false)
 	tour_view = false
 	# Fit the stadium inside the viewport band between top cards and bottom controls.
 	# In menu mode, restore the original camera seat so demo maps look as they did before.
