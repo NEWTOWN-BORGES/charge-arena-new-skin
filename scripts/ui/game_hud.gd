@@ -1942,7 +1942,13 @@ func _process(dt: float) -> void:
 		# The stadium is hidden, not the whole 3D of the window: switching the window's 3D
 		# off could take the hangar's own viewer with it on a phone.
 		arena_view.visible = not hide_world
-	if coach_at.x >= 0:
+	for mark in timing_marks:
+		if not mark.is_empty():
+			mark[2] += dt
+			if mark[2] >= TIMING_SHOWN:
+				mark.clear()
+			queue_redraw()
+	if coach_at.x >= 0 or (mode != "menu" and combo_waiting()):
 		queue_redraw()
 	if powers_overlay != null and powers_overlay.visible:
 		demo_clock += dt
@@ -2385,8 +2391,8 @@ func build_powers_menu() -> void:
 	powers_wallet.custom_minimum_size.y = 46
 	powers_wallet.draw.connect(func(): brick_mark(powers_wallet, Vector2(-20, powers_wallet.size.y * 0.5 + 1.0)))
 	page.head.add_child(powers_wallet)
-	power_tabs = make_tabs(page.body, ["TODOS", "ATAQUE", "DEFESA"], set_power_filter)
-	# Twenty-four cards do not fit a phone screen, so the grid scrolls.
+	power_tabs = make_tabs(page.body, ["TODOS", "ATAQUE", "DEFESA", "COMBOS"], set_power_filter)
+	# So many cards do not fit a phone screen: the grid scrolls.
 	shop_scroll = ScrollContainer.new()
 	shop_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	shop_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -2414,6 +2420,21 @@ func build_powers_menu() -> void:
 			preview_power(index)
 			open_power_sheet())
 		power_cards.append(card)
+	# The last tab: the book of combos.
+	combo_book = ComboBook.new(self)
+	combo_book.hide()
+	page.body.add_child(combo_book)
+	combo_book.carry.connect(carry_combo)
+	combo_book.wanted.connect(func(id: String):
+		preview_power(Powers.index_of(id))
+		open_power_sheet())
+	# What the three things you take into a match do together, right over the key that shows them.
+	kit_links = Control.new()
+	kit_links.custom_minimum_size.y = 34
+	kit_links.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	MapKey.icon_filter(kit_links)
+	kit_links.draw.connect(draw_kit_links)
+	page.body.add_child(kit_links)
 	# The pair you carry: the key that ends the visit.
 	power_backpack = dock_key(page.dock, "")
 	power_backpack.pressed.connect(close_powers)
@@ -2472,6 +2493,16 @@ func build_power_sheet() -> void:
 			step_clock = 0.0
 			demo_clock = 0.0)
 	sheet_list.add_child(power_demo)
+	# Its other halves: a card for each combo it makes; a tap goes to the partner.
+	sheet_list.add_child(caption("COMBINA COM", 18))
+	partner_scroll = ScrollContainer.new()
+	partner_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	partner_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	partner_scroll.custom_minimum_size.y = ComboBook.CHIP.y
+	sheet_list.add_child(partner_scroll)
+	partner_row = HBoxContainer.new()
+	partner_row.add_theme_constant_override("separation", 4)
+	partner_scroll.add_child(partner_row)
 	# The bar: COMPRAR until it is yours; then the two slots.
 	power_actions = make_dock(close_power_sheet)
 	sheet_list.add_child(power_actions)
@@ -2483,6 +2514,74 @@ func build_power_sheet() -> void:
 			power_equipped.emit(slot, String(shop_entries()[shop_index].id))
 			hero_pop = 1.0)
 		power_slot_buttons.append(equip)
+
+# --- the shop's combos ----------------------------------------------------------------------
+const ComboBook = preload("res://scripts/ui/combo_book.gd")
+var combo_book: ComboBook
+var kit_links: Control
+var partner_scroll: ScrollContainer
+var partner_row: HBoxContainer
+var partners_of := ""
+
+func own_ultimate() -> String:
+	# The ultimate of the robot you are playing with: the third thing in the kit.
+	if skins_progress == null:
+		return ""
+	return String(Skins.CATALOG[clampi(int(skins_progress.selected), 0, Skins.CATALOG.size() - 1)].get("ultimate", ""))
+
+func refresh_partners() -> void:
+	# The cards of COMBINA COM on the sheet of the power being looked at.
+	if partner_row == null:
+		return
+	var id := String(shop_entries()[shop_index].id)
+	if partners_of != id:
+		partners_of = id
+		for old in partner_row.get_children():
+			old.queue_free()
+		partner_scroll.scroll_horizontal = 0
+		for found in Combos.with(id):
+			var chip := ComboBook.bare_button()
+			chip.custom_minimum_size = ComboBook.CHIP
+			var face: Control = chip.get_child(0)
+			face.draw.connect(func(): combo_book.draw_chip(face, found, id))
+			chip.pressed.connect(func():
+				var other := Combos.partner(found, id)
+				if not Powers.is_ultimate(other):
+					preview_power(Powers.index_of(other)))
+			partner_row.add_child(chip)
+		if partner_row.get_child_count() == 0 or Combos.with(id).is_empty():
+			# ECO has no pair of its own: it goes with whatever came before it.
+			var free := label("Com tudo: repete o que usaste por último, e o combo conta outra vez.", 17, Color(WHITE, 0.85))
+			free.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			free.custom_minimum_size = Vector2(minf(size.x - UiKit.SIDE * 2.0, 640.0), ComboBook.CHIP.y)
+			partner_row.add_child(free)
+	for chip in partner_row.get_children():
+		if chip is Button:
+			chip.get_child(0).queue_redraw()
+
+func carry_combo(ids: Array) -> void:
+	# LEVAR: both halves into the two slots, or the only one that is bought into the first slot that is not part of it.
+	if ids.size() == 2:
+		if power_shop.kit[0] == ids[1] or power_shop.kit[1] == ids[0]:
+			ids = [ids[1], ids[0]]
+		power_equipped.emit(0, ids[0])
+		power_equipped.emit(1, ids[1])
+	elif ids.size() == 1 and not power_shop.kit.has(ids[0]):
+		power_equipped.emit(0 if Combos.in_kit([power_shop.kit[1], own_ultimate()]).size() > 0 else 1, ids[0])
+
+func draw_kit_links() -> void:
+	var c := kit_links
+	var found: Array = Combos.in_kit(ComboBook.carried(power_shop, own_ultimate()))
+	var font := UiKit.label_font()
+	var words := "  ·  ".join(found.map(func(entry): return tr(String(entry.name)))) if not found.is_empty() else tr("Estas duas não fazem combo. Procura as argolas.")
+	var letters := 19
+	while letters > 12 and font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x > c.size.x - 52.0:
+		letters -= 1
+	var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x + 38.0
+	var from := (c.size.x - wide) * 0.5
+	var ink := UiKit.SUN_INK if not found.is_empty() else MUTED
+	MapKey.draw_power(c, Vector2(from + 13.0, c.size.y * 0.5), "combo", ink, 26.0)
+	c.draw_string(font, Vector2(from + 36.0, c.size.y * 0.5 + letters * 0.36), words, HORIZONTAL_ALIGNMENT_LEFT, -1, letters, ink)
 
 # --- the shop's show piece and lesson ------------------------------------------------------
 const TUTORIAL_STEPS = ["CARREGA", "TOCA", "EFEITO"]
@@ -2621,6 +2720,12 @@ func refresh_powers() -> void:
 		button.visible = owned
 	for card in power_cards:
 		card.get_child(0).queue_redraw()
+	refresh_partners()
+	if combo_book != null:
+		combo_book.refresh()
+		kit_links.queue_redraw()
+		# How many of them you have already pulled off.
+		power_tabs[POWER_KINDS.size()].text = "%s %d/%d" % [tr("COMBOS"), power_shop.combos_done.size(), Combos.LIST.size()]
 	if power_backpack != null:
 		var pair: Array = []
 		for id in power_shop.kit.slice(0, Powers.KIT_SIZE):
@@ -3101,13 +3206,49 @@ func draw_demo(panel: Control, id: String) -> void:
 				var y = lerpf(area.position.y + 4, mine_y - 40, fall)
 				c.draw_circle(Vector2(x, y), 5.0, Rules.power_color("meteors"), true, -1, smooth)
 			centered_on(c, "ULTIMATES NÃO PASSAM", Vector2(area.get_center().x, mine_y - 54), 11, color)
-		"slow":
-			demo_bricks(c, area, CORAL, enemy_y)
+		"echo":
+			# The same burst twice: the second one paler, out of the rings of the first.
+			demo_bricks(c, area, CORAL, enemy_y, [3, 5] if u > 0.86 else ([5] if u > 0.42 else []))
 			demo_bricks(c, area, CYAN, mine_y)
-			var half_y = area.get_center().y
-			c.draw_rect(Rect2(Vector2(area.position.x, half_y), Vector2(area.size.x, mine_y - half_y + 10)), Color(color, 0.14), true)
-			var rival_ball = u * 2.0 if u < 0.5 else 1.0 + (u - 0.5) * 0.9
-			demo_ball(c, their_pilot.lerp(demo_brick_row(area, 4, false), clampf(rival_ball / 1.45, 0, 1)), CORAL, 5.0)
+			for turn in range(2):
+				var since: float = u - turn * 0.44
+				if since <= 0.0 or since > 0.44:
+					continue
+				var fly: float = minf(since / 0.40, 1.0)
+				for k in range(3):
+					demo_ball(c, my_pilot.lerp(demo_brick_row(area, (5 if turn == 0 else 3) + k - 1, true), maxf(0.0, fly - k * 0.06)), Color(color, 1.0 - turn * 0.35), 5.0 - turn)
+				if turn == 1:
+					for k in range(3):
+						c.draw_arc(my_pilot, 12.0 + k * 11.0 + since * 46.0, 0, TAU, 32, Color(color, maxf(0.0, 0.8 - since * 1.8 - k * 0.15)), 2.4, smooth)
+		"drone":
+			demo_bricks(c, area, CORAL, enemy_y, [1, 7] if u > 0.8 else [])
+			demo_bricks(c, area, CYAN, mine_y)
+			var shooter: Vector2 = my_pilot - Vector2(56, 0)
+			var flier: Vector2 = my_pilot + Vector2(56, -8.0 + sin(demo_clock * 5.0) * 2.0 - 60.0 * (1.0 - clampf(u / 0.16, 0.0, 1.0)))
+			for arm in [Vector2(-9, -7), Vector2(9, -7), Vector2(-9, 7), Vector2(9, 7)]:
+				c.draw_line(flier, flier + arm, CERAMIC, 2.0, smooth)
+				c.draw_arc(flier + arm, 5.5, 0, TAU, 18, color, 2.0, smooth)
+			c.draw_circle(flier, 4.5, CERAMIC, true, -1, smooth)
+			for k in range(3):
+				var fly: float = fmod(u * 1.7 + k / 3.0, 1.0)
+				if u > 0.2:
+					demo_ball(c, shooter.lerp(demo_brick_row(area, 1, true), fly), CYAN, 4.5)
+					demo_ball(c, flier.lerp(demo_brick_row(area, 7, true), fly), color, 4.5)
+			demo_pilot(c, shooter, CYAN)
+			demo_pilot(c, their_pilot, CORAL)
+			return
+		"acid":
+			# The first round eats the brick; the next one takes twice as much from it.
+			demo_bricks(c, area, CORAL, enemy_y, [4] if u > 0.78 else [])
+			demo_bricks(c, area, CYAN, mine_y)
+			var eaten := demo_brick_row(area, 4, true)
+			if u > 0.34 and u <= 0.78:
+				c.draw_rect(Rect2(eaten - Vector2(14, 8), Vector2(28, 13)), Color(color, 0.9), true)
+				for k in range(3):
+					c.draw_line(eaten + Vector2(-8 + k * 8, 4), eaten + Vector2(-8 + k * 8, 9.0 + 4.0 * sin(demo_clock * 4.0 + k)), color, 4.0, smooth)
+			demo_ball(c, my_pilot.lerp(eaten, u / 0.34 if u < 0.34 else clampf((u - 0.44) / 0.34, 0.0, 1.0)), color, 5.5)
+			if u > 0.78:
+				centered_on(c, "×2", eaten + Vector2(0, 22), 16, color)
 		"sponge":
 			demo_bricks(c, area, CORAL, enemy_y)
 			demo_bricks(c, area, CYAN, mine_y)
@@ -3121,11 +3262,17 @@ func draw_demo(panel: Control, id: String) -> void:
 		"immune":
 			demo_bricks(c, area, CORAL, enemy_y)
 			demo_bricks(c, area, CYAN, mine_y)
-			c.draw_arc(my_pilot, 20, 0, TAU, 32, Color(color, 0.9), 3.0, smooth)
-			if u < 0.5:
-				demo_ball(c, their_pilot.lerp(my_pilot, u * 2.0), Rules.power_color("freeze"), 6.0)
-			else:
-				centered_on(c, "IMUNE", my_pilot + Vector2(40, -6), 12, color)
+			# Up and down the arc at a run, firing twice as fast, with the heart going.
+			var runner: Vector2 = my_pilot + Vector2(sin(demo_clock * 4.2) * 92.0, 0)
+			for k in range(6):
+				var fly: float = fmod(u * 2.4 + k / 6.0, 1.0)
+				demo_ball(c, Vector2(my_pilot.x + sin((demo_clock - fly * 0.55) * 4.2) * 92.0, lerpf(my_pilot.y, enemy_y, fly)), color, 4.5)
+			for k in range(3):
+				c.draw_line(runner - Vector2(cos(demo_clock * 4.2) * (22.0 + k * 9.0), -4.0 + k * 4.0), runner - Vector2(cos(demo_clock * 4.2) * (12.0 + k * 6.0), -4.0 + k * 4.0), Color(color, 0.7 - k * 0.2), 2.4, smooth)
+			c.draw_arc(runner, 16.0 + fmod(demo_clock * 2.3, 1.0) * 16.0, 0, TAU, 32, Color(color, 1.0 - fmod(demo_clock * 2.3, 1.0)), 3.0, smooth)
+			demo_pilot(c, runner, CYAN)
+			demo_pilot(c, their_pilot, CORAL)
+			return
 		_:
 			demo_bricks(c, area, CORAL, enemy_y)
 			demo_bricks(c, area, CYAN, mine_y)
@@ -3188,6 +3335,14 @@ func layout_power_sheet() -> void:
 func set_power_filter(index: int) -> void:
 	power_filter = index
 	choose_tab(power_tabs, index)
+	var book: bool = index == POWER_KINDS.size()
+	combo_book.visible = book
+	shop_scroll.visible = not book
+	if book:
+		combo_book.scroll_vertical = 0
+		combo_book.refresh()
+		UiMotion.cascade(combo_book.rows.slice(0, 9), 0.0)
+		return
 	var entries: Array = shop_entries()
 	for i in range(power_cards.size()):
 		var kind := String(entries[i].kind)
@@ -3207,6 +3362,9 @@ func draw_power_tile(canvas: Control, index: int) -> void:
 	UiKit.slab(canvas, face, UiKit.CARD_HI if slot >= 0 else UiKit.CARD, 16.0, SUN if slot >= 0 else Color.TRANSPARENT, 5)
 	var s: Vector2 = canvas.size
 	MapKey.draw_power(canvas, Vector2(s.x * 0.5, s.y * 0.38), String(entry.id), SUN if slot >= 0 else (WHITE if owned else Color(WHITE, 0.34)), minf(s.x, s.y) * 0.46)
+	if slot < 0 and not Combos.in_kit([entry.id, power_shop.kit[0] if power_shop != null else "", power_shop.kit[1] if power_shop != null else "", own_ultimate()]).filter(func(found): return found.of.has(entry.id)).is_empty():
+		# It makes a combo with something you carry.
+		MapKey.draw_power(canvas, Vector2(s.x - 26.0, 22.0), "combo", SUN, 25.0)
 	var name := tr(String(entry.short))
 	var font_small := UiKit.label_font()
 	var big := 20
@@ -4422,6 +4580,13 @@ func update_match(rules, status: String) -> void:
 			wall_display[t] = float(hp)
 			wall_trail[t] = float(hp)
 		wall_health[t] = hp
+	for index in range(combo_keys.size()):
+		var before: Dictionary = combo_keys[index]
+		var frame: Dictionary = rules.combo_beat(team, index) if not spectating and rules.can_activate_power(team, index) else {}
+		combo_keys[index] = frame
+		# A soft tick as the frame touches the key: the beat can be heard as well as seen.
+		if not frame.is_empty() and not before.is_empty() and floorf(frame.since / frame.beat) > floorf(before.since / before.beat) and frame.since >= before.since:
+			combo_tick.emit()
 	network_status = status
 	if is_instance_valid(host_ai_button):
 		host_ai_button.visible = (mode == "host" and (network_status.begins_with("IP:") or network_status == "À espera do rival…")) or offer_ai
@@ -4857,7 +5022,15 @@ func draw_powers() -> void:
 		# Frost shuts the whole kit, so no button reads as ready while it holds.
 		var frozen: float = state.freeze_time if state.has("freeze_time") else 0.0
 		var ready: bool = cost > 0 and charge >= cost and cool <= 0 and frozen <= 0
-		var running: bool = (Powers.base_id(id) == "rapid" and state.rapid_time > 0) or (Powers.base_id(id) == "laser" and state.laser_time > 0)
+		var base: String = Powers.base_id(id)
+		# ECO has nothing to give before the first power of the match.
+		var repeated: String = String(state.get("last", "")) if base == "echo" else ""
+		if base == "echo" and repeated == "":
+			ready = false
+		# How long what it does goes on: the other half of a combo has to come in before that. (Frozen is what the rival does.)
+		var lasting: float = float(state.get(base + "_time", 0.0)) if base != "freeze" else 0.0
+		var running: bool = lasting > 0
+		var linked: bool = not combo_keys[index].is_empty() if index < combo_keys.size() else false
 		var charging: bool = Powers.is_ultimate(id) and state.get("ultimate_windup", 0.0) > 0
 		var pressed: bool = power_flash[index] > 0
 		var at: Vector2 = center + Vector2(0, 2.0 if pressed else 0.0)
@@ -4866,11 +5039,25 @@ func draw_powers() -> void:
 		var filled: float = (1.0 - frozen / Rules.FREEZE_SECONDS) if frozen > 0 else ((1.0 - cool / wait) if cool > 0 else (float(charge) / maxi(cost, 1)))
 		if charging:
 			filled = clampf(1.0 - state.ultimate_windup / Rules.ULTIMATE_WINDUP, 0.0, 1.0)
+		var now: bool = false
+		if linked:
+			now = draw_beat(at, span, combo_keys[index])
 		var face_ink: Color = draw_power_key(self, at, span, filled if cost > 0 else 0.0, ready, pressed)
-		icon_marks.append([Powers.base_id(id), at + Vector2(0, -span * 0.24), face_ink if ready or pressed or charging else Color(WHITE, 0.85), span * 1.04])
+		var mark_ink: Color = face_ink if ready or pressed or charging else Color(WHITE, 0.85)
+		if repeated != "":
+			# ECO shows what it would repeat, with its own waves small in the corner.
+			icon_marks.append([Powers.base_id(repeated), at + Vector2(0, -span * 0.24), mark_ink, span * 0.96])
+			icon_marks.append(["echo", at + Vector2(span * 0.64, -span * 0.62), mark_ink, span * 0.50])
+		else:
+			icon_marks.append([base, at + Vector2(0, -span * 0.24), mark_ink, span * 1.04])
 		if ready and power_shop != null and not power_shop.tutorial_done:
 			coach_at = center
-		var words = "PRONTO" if ready else "%d/%d" % [charge, cost]
+			coach_words = "PODER PRONTO! TOCA AQUI"
+		elif linked and power_shop != null and power_shop.combos_done.is_empty() and coach_at.x < 0:
+			# Nobody is born knowing: until the first combo, the bubble says when.
+			coach_at = center
+			coach_words = "CARREGA QUANDO O ARO TOCAR!"
+		var words = (("JÁ!" if now else ("X3" if combo_keys[index].chain else "COMBO")) if linked else "PRONTO") if ready else ("%d/%d" % [charge, cost] if base != "echo" or charge < cost else "USA OUTRA")
 		if cool > 0:
 			# Counting down: whole seconds while there is time, tenths in the last one.
 			words = ("%.0f s" % ceilf(cool)) if cool >= 1.0 else ("%.1f s" % cool)
@@ -4881,12 +5068,13 @@ func draw_powers() -> void:
 		elif charging:
 			words = "%.1f s" % state.ultimate_windup
 		elif running:
-			words = "%.1f s" % (state.laser_time if id == "laser" else state.rapid_time)
+			words = "%.1f s" % lasting
 		var zoom = span / POWER_RADIUS
 		var timer: bool = cool > 0 or charging or running
 		small_centered(words, at + Vector2(0, span * 0.62), roundi((20 if timer else 16) * zoom), face_ink)
 		# The name goes under the button, not inside it.
 		small_centered(Rules.power_label(id), center + Vector2(0, span + 20), 15, Color(WHITE, 0.95 if ready or pressed else 0.65), 4)
+		draw_timing(index, center, span)
 	if coach_at.x >= 0:
 		draw_power_coach(coach_at)
 
@@ -4895,20 +5083,23 @@ func draw_power_coach(at: Vector2) -> void:
 	# over it says what to do, with an arrow bouncing at the key, until a power is used once.
 	var bounce = absf(sin(Time.get_ticks_msec() * 0.006)) * 10.0
 	var tip = at + Vector2(0, -POWER_RADIUS - 14 - bounce)
-	var text = tr("PODER PRONTO! TOCA AQUI")
+	var text = tr(coach_words)
 	var f := UiKit.key_font()
 	var width = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 48
 	var box = Rect2(Vector2(clampf(tip.x - width * 0.5, 12, size.x - width - 12), tip.y - 66), Vector2(width, 46))
 	UiKit.slab(self, box, SUN, 8.0)
 	draw_string(f, box.position + Vector2(0, 31), text, HORIZONTAL_ALIGNMENT_CENTER, width, 18, UiKit.ON_SUN)
 	draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-12, -22), tip + Vector2(12, -22)]), SUN)
-	draw_arc(at, POWER_RADIUS + 6 + bounce * 0.6, 0, TAU, 48, Color(SUN, 0.9 - bounce * 0.05), 4.0, smooth)
+	if coach_words.begins_with("PODER"):
+		# (A combo's key has its own frame closing on it.)
+		draw_arc(at, POWER_RADIUS + 6 + bounce * 0.6, 0, TAU, 48, Color(SUN, 0.9 - bounce * 0.05), 4.0, smooth)
 
 # --- the powers' symbols (MapKey.draw_power) ---------------------------------------------------
 var icon_layer: Control
 var icon_marks: Array = []
 # Where the tutorial bubble points this frame (x < 0: nowhere).
 var coach_at := Vector2(-1, -1)
+var coach_words := "PODER PRONTO! TOCA AQUI"
 
 func build_icon_layer() -> void:
 	# The symbols of the match keys, above their plates and under every overlay (the pause screen and the menus cover it).
@@ -4923,6 +5114,76 @@ func build_icon_layer() -> void:
 				MapKey.draw_power(icon_layer, mark[1], mark[0], mark[2], mark[3]))
 	add_child(icon_layer)
 	move_child(icon_layer, 0)
+	combo_splash = ComboSplash.new()
+	add_child(combo_splash)
+	move_child(combo_splash, 1)
+
+# --- combos (gameplay/combos.gd) ---------------------------------------------------------------
+const Combos = preload("res://scripts/gameplay/combos.gd")
+const ComboSplash = preload("res://scripts/ui/combo_splash.gd")
+var combo_splash: ComboSplash
+# The frame closing on each key: which combo it would make and how far it has got (empty: none). See arena_rules.gd, combo_beat.
+var combo_keys: Array = [{}, {}, {}]
+signal combo_tick
+# What the last press on each key was worth (CEDO, TARDE, BOM, PERFEITO): [words, good or not, age].
+var timing_marks: Array = [[], [], []]
+const TIMING_SHOWN := 0.75
+
+func splash_spot(own: bool) -> Vector2:
+	return Vector2(size.x * 0.5, arena_rect.position.y + arena_rect.size.y * (0.60 if own else 0.34))
+
+func announce_combo(id: String, by: int, grade: int = 1, first: bool = false) -> void:
+	# The name of a combo, on the half of whoever made it.
+	if mode == "menu" or not is_instance_valid(combo_splash):
+		return
+	var own: bool = by == team and not spectating
+	combo_splash.announce(id, own, splash_spot(own), grade, first)
+
+func announce_chain(ids: Array, by: int, grade: int = 1) -> void:
+	if mode == "menu" or not is_instance_valid(combo_splash):
+		return
+	var own: bool = by == team and not spectating
+	combo_splash.announce_chain(ids, own, splash_spot(own), grade)
+
+func show_timing(index: int, words: String, good: bool) -> void:
+	if index >= 0 and index < timing_marks.size():
+		timing_marks[index] = [words, good, 0.0]
+		queue_redraw()
+
+func draw_beat(at: Vector2, span: float, frame: Dictionary) -> bool:
+	# The frame of a combo: it opens wide round the key, closes on it once a beat, and the press counts as it touches. True
+	# while pressing would make it.
+	var turn: float = frame.beat
+	var off: float = frame.since - maxf(roundf(frame.since / turn), 1.0) * turn
+	var hit: bool = absf(off) <= Rules.COMBO_GOOD
+	var closing: float = 1.0 if off >= 0.0 and hit else fposmod(frame.since, turn) / turn
+	var box := Rect2(at - Vector2(span, span * 0.94), Vector2(span * 2.0, span * 1.88))
+	var hue: Color = UiKit.GOLD if frame.chain else WHITE
+	if hit:
+		var glow := box.grow(9.0 - absf(off) * 24.0)
+		UiKit.slab(self, glow, SUN if not frame.chain else UiKit.GOLD, glow.size.y * UiKit.KEY_SKEW)
+	# Where it has to touch, and the frame on its way.
+	for ring in [[4.0, Color(hue, 0.55), 2.5], [4.0 + span * 1.15 * (1.0 - closing), Color(SUN if hit else hue, 0.45 + 0.55 * closing), 6.5 if hit else 5.0]]:
+		var edge: Rect2 = box.grow(ring[0])
+		var points := UiKit.slab_points(edge, edge.size.y * UiKit.KEY_SKEW)
+		points.append(points[0])
+		var tint: Color = ring[1]
+		var thick: float = ring[2]
+		later(func():
+			draw_polyline(points, Color(UiKit.NIGHT, tint.a * 0.45), thick + 4.0, smooth)
+			draw_polyline(points, tint, thick, smooth))
+	return hit
+
+func draw_timing(index: int, at: Vector2, span: float) -> void:
+	var mark: Array = timing_marks[index]
+	if mark.is_empty():
+		return
+	var t: float = float(mark[2]) / TIMING_SHOWN
+	var lift: float = 14.0 + 26.0 * (1.0 - pow(1.0 - t, 3.0))
+	small_centered(mark[0], at + Vector2(0, -span * 0.94 - lift), 24 if mark[1] else 20, Color(SUN if mark[1] else MUTED, 1.0 - t * t), 6)
+
+func combo_waiting() -> bool:
+	return combo_keys.any(func(found): return not found.is_empty())
 
 ## The key of a power: a leaning plate that fills from the bottom with the colour of the action while it charges or cools
 ## down, and is all of that colour when it is ready. Returns the ink that reads on it.
@@ -5155,29 +5416,23 @@ func map_needs_loading() -> bool:
 func load_map() -> void:
 	map_loading = true
 	map_flat = MapGuard.tripped()
-	var veil := ColorRect.new()
-	veil.color = UiKit.NIGHT
-	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var veil = preload("res://scripts/ui/loading_veil.gd").new("A ABRIR O MAPA…")
 	add_child(veil)
-	var text = caption("", 22, WHITE)
-	text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	veil.add_child(text)
 	var held: Array = []
 	if not map_flat:
 		MapGuard.arm()
 		# (Os APKs só com os robôs novos não levam as miniaturas antigas.)
 		var pieces := MAP_PIECES.map(func(p): return "res://art/voltara/" + p).filter(func(p): return ResourceLoader.exists(p))
 		for k in pieces.size():
-			text.text = "%s %d/%d" % [tr("A ABRIR O MAPA…"), k + 1, pieces.size()]
+			veil.part = float(k) / pieces.size()
 			var path: String = pieces[k]
 			if ResourceLoader.load_threaded_request(path) != OK:
 				continue
 			while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				await get_tree().process_frame
 			held.append(ResourceLoader.load_threaded_get(path))
-	text.text = tr("A ABRIR O MAPA…")
+	veil.part = 1.0
+	veil.shown = maxf(veil.shown, 0.9)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	build_bosses_menu()
@@ -5360,6 +5615,7 @@ func shop_steps() -> Array:
 		{"title": "Vídeo demonstrativo", "text": "Este vídeo mostra a habilidade em ação, sempre em repetição, para veres o que faz antes de gastares os tijolos.", "target": control_rect(power_demo)},
 		{"title": "Comprar", "text": "Gostaste? Carrega em COMPRAR · (preço) TIJOLOS. Se o botão estiver apagado é porque ainda não tens tijolos que cheguem; se disser COMPRADO, já é tua.", "target": control_rect(power_buy)},
 		{"title": "Levar para o combate", "text": "Depois de comprada, põe-na no SLOT 1 ou no SLOT 2: são os dois botões de habilidade que levas para a partida. A ultimate (slot 3) vem com a skin que vestes.", "target": slots},
+		{"title": "Combos", "text": "Algumas habilidades fazem COMBO: usa a primeira e carrega na segunda quando o aro se fechar no botão dela. As argolas marcam as que combinam com o que levas; no separador COMBOS estão todos.", "target": control_rect(power_tabs[POWER_KINDS.size()])},
 		{"title": "Tudo pronto!", "text": "Podes rever este tutorial em OPÇÕES › JOGO › REVER TUTORIAIS. Boas compras!", "target": null},
 	]
 

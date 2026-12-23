@@ -145,7 +145,8 @@ const POWER_SHEET := preload("res://art/ui/icones/poderes.png")
 const POWER_CELL := 160
 const POWER_ORDER := ["blast", "rapid", "air", "ghost", "laser", "rebuild", "mirror", "walls", "stun", "weld", "thorns", "freeze",
 	"magnet", "pierce", "sniper", "cluster", "drain", "ricochet", "emp", "mortar", "dome", "slow", "sponge", "immune",
-	"sun_ray", "sun_beam", "meteors", "thunder", "singularity", "sentries", "bloom", "plunder", "surge", "volley", "plating", "b_forge"]
+	"sun_ray", "sun_beam", "meteors", "thunder", "singularity", "sentries", "bloom", "plunder", "surge", "volley", "plating", "b_forge",
+	"echo", "drone", "acid", "combo"]
 # As ultimates simples levam o símbolo do poder de que são feitas.
 const POWER_LIKE := {"b_charge": "blast", "b_quick": "rapid", "b_fan": "air", "b_salvo": "volley", "b_hail": "meteors",
 	"b_spark": "thunder", "b_patch": "weld", "b_bar": "walls", "b_push": "stun", "b_slow": "freeze", "b_aim": "sniper", "b_drill": "pierce"}

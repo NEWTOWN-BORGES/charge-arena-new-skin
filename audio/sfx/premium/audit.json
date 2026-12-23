@@ -2,8 +2,8 @@
   "sample_rate": 32000,
   "channels": 2,
   "bits": 16,
-  "asset_count": 98,
-  "total_bytes": 10170108,
+  "asset_count": 106,
+  "total_bytes": 11132856,
   "maximum_peak_dbfs": -2.05,
   "assets": [
     {
@@ -652,10 +652,10 @@
     },
     {
       "name": "ability_immune.wav",
-      "seconds": 1.64,
-      "peak_dbfs": -7.47,
-      "rms_dbfs": -22.61,
-      "sha256": "b28a2a969bd82e3551dd3eb1151408a7089fc8c225a6c9f04bd64fb24c9265be"
+      "seconds": 1.29,
+      "peak_dbfs": -5.88,
+      "rms_dbfs": -20.34,
+      "sha256": "943c74daddc244e876f8359a53566e7ee6b295f322bb9c05156b320c05d7a9e4"
     },
     {
       "name": "vs.wav",
@@ -691,6 +691,62 @@
       "peak_dbfs": -5.71,
       "rms_dbfs": -20.42,
       "sha256": "b374f6f9edb95f33af228ccdcb5da92890e9674ccaf6201c79c7966fca002cbf"
+    },
+    {
+      "name": "combo.wav",
+      "seconds": 1.42,
+      "peak_dbfs": -3.71,
+      "rms_dbfs": -17.99,
+      "sha256": "c41592ac5057a141fbd4970d5ef7a12d0d49147fd112d5b708e61f1ffa8d22a1"
+    },
+    {
+      "name": "corrode.wav",
+      "seconds": 0.37,
+      "peak_dbfs": -12.65,
+      "rms_dbfs": -29.34,
+      "sha256": "6889173e5e9a27cd0da34bf9967622307ce961dc57499bffae77d25241487954"
+    },
+    {
+      "name": "ability_echo.wav",
+      "seconds": 1.41,
+      "peak_dbfs": -10.44,
+      "rms_dbfs": -25.84,
+      "sha256": "8cf2f2bd42bc7d350f2bbc4df3b1ecc0cfefc26fe2cdbe24932fc9c5138edde1"
+    },
+    {
+      "name": "ability_drone.wav",
+      "seconds": 1.24,
+      "peak_dbfs": -7.69,
+      "rms_dbfs": -20.54,
+      "sha256": "5e9bd14e5da619db3e805a09dce83ed20ff2672563b5fb078c29219283364fa7"
+    },
+    {
+      "name": "ability_acid.wav",
+      "seconds": 1.08,
+      "peak_dbfs": -7.52,
+      "rms_dbfs": -22.29,
+      "sha256": "7c2965210b1401602d7e046fa54b02ba6849adf72696b6e690abfaebeb41ab2d"
+    },
+    {
+      "name": "combo_perfect.wav",
+      "seconds": 2.01,
+      "peak_dbfs": -3.74,
+      "rms_dbfs": -18.37,
+      "sha256": "da443c22bc48a54b16b7992c30bf8fe97b966159fe681f6c229c2121c6b4d5ff"
+    },
+    {
+      "name": "beat.wav",
+      "seconds": 0.11,
+      "peak_dbfs": -9.06,
+      "rms_dbfs": -23.71,
+      "sha256": "9bc324102e488e1acc2b90716ec778ff9e86c785f7e188ebc4c71cb617fbacc3"
+    },
+    {
+      "name": "beat_miss.wav",
+      "seconds": 0.24,
+      "peak_dbfs": -10.81,
+      "rms_dbfs": -22.18,
+      "sha256": "8d9459596565db17cdfd0712e7f8af95b1fec05543103ea1748ca1ff006e48ba"
     }
   ]
 }

@@ -25,7 +25,8 @@ func run() -> void:
 	var game = current_scene
 	check(game != boot and game != null and game.get("hud") != null, "The game is the current scene")
 	check(game != null and game.get("hud") != null and game.hud.lobby.visible, "and the lobby is up under the entry screen")
-	check(int(boot.get("_tex").size()) == 5, "All five pictures joined the show")
+	check(int(boot.get("_tex").size()) == boot.IMAGES.size() and boot.IMAGES.size() >= 3, "All the pictures joined the show")
+	check(boot.art.order.size() == load("res://scripts/gameplay/combos.gd").LIST.size(), "and the combos pass under them")
 	# A tap: it fades out and goes away.
 	var tap := InputEventMouseButton.new()
 	tap.button_index = MOUSE_BUTTON_LEFT

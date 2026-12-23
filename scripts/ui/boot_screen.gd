@@ -1,23 +1,17 @@
 extends Node
-## O ecrã de entrada, a seguir ao ecrã do Godot: imagens do jogo a passar em fundo (a aproximar
-## devagar e a trocar a cada poucos segundos), o logótipo, a barra de carregamento com uma dica e,
-## quando o jogo está pronto, TOCA PARA JOGAR. Carrega o jogo (main.tscn) numa thread; o lobby
-## monta-se por baixo deste ecrã, que só se apaga quando se toca. Ao alto, como os menus (e também
-## se vê bem deitado, no computador).
+## O ecrã de entrada, a seguir ao ecrã do Godot: os robôs do jogo em imagens que passam em fundo (a aproximar
+## devagar e a trocar a cada poucos segundos), o logótipo, e em baixo um combo para experimentar com a barra de
+## carregamento; quando o jogo está pronto, a barra dá lugar à tecla TOCA PARA JOGAR (loading_art.gd). Carrega o
+## jogo (main.tscn) numa thread; o lobby monta-se por baixo deste ecrã, que só se apaga quando se toca. Ao alto,
+## como os menus (e também se vê bem deitado, no computador).
 
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
+const LoadingArt = preload("res://scripts/ui/loading_art.gd")
 
 const MAIN := "res://scenes/main.tscn"
-const IMAGES := ["res://art/ui/entrada/entrada_1.jpg", "res://art/ui/entrada/entrada_2.jpg",
-	"res://art/ui/entrada/entrada_3.jpg", "res://art/ui/entrada/entrada_4.jpg", "res://art/ui/entrada/entrada_5.jpg"]
-const SLIDE := 3.8                 # cada imagem (s)
-const FADE := 0.9                  # a passagem de uma para a outra
-const TIPS := ["SOBRECARGA: leva a Carga ao núcleo inimigo. Três sobrecargas ganham.",
-	"No hangar, o braço de cada robô mostra a mecânica: o BIT faz mão, o GANCHO faz âncora.",
-	"Parte os tijolos do castelo inimigo: cada um dá moedas para a loja.",
-	"O gancho do GANCHO puxa quem leva a Carga e fica com ela.",
-	"Com a Carga, o botão PASSAR atira-a a um colega.",
-	"Escolhe duas abilidades e a ultimate do teu robô antes de entrar."]
+const IMAGES := LoadingArt.PICTURES
+const SLIDE := 4.6                 # cada imagem (s)
+const FADE := 0.7                  # a passagem de uma para a outra
 
 var layer: CanvasLayer
 var panel: Control
@@ -29,7 +23,7 @@ var _ready_at := -1.0              # quando ficou pronto para tocar
 var _leaving := -1.0               # a apagar-se (s), depois do toque
 var _tex: Array = []
 var _pending: Array = []           # as imagens que ainda estão a carregar (numa thread)
-var _tip := 0
+var art := LoadingArt.new()
 var _step := "1/3"                 # o passo do arranque (pequeno, em baixo: se prender, vê-se onde)
 var _title: Font
 var _strong: Font
@@ -61,7 +55,6 @@ func _ready() -> void:
 			_tex.append(load(path))
 		elif ResourceLoader.load_threaded_request(path) == OK:
 			_pending.append(path)
-	_tip = randi() % TIPS.size()
 	if ResourceLoader.load_threaded_request(MAIN, "", true) != OK:
 		_open_game(load(MAIN))
 
@@ -136,39 +129,23 @@ func _draw() -> void:
 	var s: Vector2 = panel.size
 	panel.draw_rect(Rect2(Vector2.ZERO, s), UiKit.NIGHT)
 	_slides(s)
-	# O escuro em cima e em baixo, para se lerem o logótipo e a barra.
-	var top := Color(UiKit.NIGHT, 0.78)
-	var clear := Color(UiKit.NIGHT, 0.0)
-	var bottom := Color(UiKit.NIGHT, 0.94)
-	panel.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(s.x, 0), Vector2(s.x, s.y * 0.36), Vector2(0, s.y * 0.36)]), PackedColorArray([top, top, clear, clear]))
-	panel.draw_polygon(PackedVector2Array([Vector2(0, s.y * 0.5), Vector2(s.x, s.y * 0.5), Vector2(s.x, s.y), Vector2(0, s.y)]), PackedColorArray([clear, clear, bottom, bottom]))
 	var arrive: float = 1.0 - pow(1.0 - clampf(_clock / 0.6, 0.0, 1.0), 3.0)
 	var k: float = clampf(minf(s.x / 720.0, s.y / 1100.0), 0.6, 1.6)
-	_logo(Vector2(s.x * 0.5, s.y * 0.17 + (1.0 - arrive) * 20.0 * k), k, arrive)
-	# Em baixo: a barra e a dica; pronto, o TOCA PARA JOGAR.
-	var w: float = minf(s.x - 64.0 * k, 560.0 * k)
-	var bar := Rect2(Vector2(s.x * 0.5 - w * 0.5, s.y - 150.0 * k), Vector2(w, 10.0 * k))
+	var safe: Vector4 = UiKit.safe_margins(s)
+	# Em baixo, sempre no mesmo sítio: o combo que está a passar e, por baixo, a barra ou a tecla.
+	var wide: float = minf(s.x - 48.0 * k, 660.0 * k)
+	var foot := Rect2(s.x * 0.5 - wide * 0.5, s.y - safe.w - 46.0 * k - 84.0 * k, wide, 84.0 * k)
+	var card := Rect2(foot.position.x, foot.position.y - 22.0 * k - 96.0 * k, wide, 96.0 * k)
+	LoadingArt.shade(panel, s, card.position.y)
+	_logo(Vector2(s.x * 0.5, safe.y + 96.0 * k - (1.0 - arrive) * 24.0 * k), k, arrive)
+	art.card(panel, card, k, _clock, arrive)
 	if _ready_at < 0.0:
-		bar.size.y = 6.0 * k
-		UiKit.fill(panel, bar, Color(UiKit.WHITE, 0.18))
-		UiKit.fill(panel, Rect2(bar.position, Vector2(bar.size.x * _bar, bar.size.y)), UiKit.SUN)
-		_center(Vector2(s.x * 0.5, bar.position.y - 16.0 * k), tr("A PREPARAR A ARENA… %d%%") % int(round(_bar * 100.0)), int(20 * k), Color(UiKit.WHITE, 0.9 * arrive), UiKit.label_font())
+		LoadingArt.bar(panel, foot.grow_individual(0, -10.0 * k, 0, -10.0 * k), k, tr("A PREPARAR A ARENA…"), _bar, arrive)
 	else:
-		var pulse: float = 0.5 + 0.5 * sin((_clock - _ready_at) * 4.0)
-		var t: float = clampf((_clock - _ready_at) / 0.35, 0.0, 1.0)
-		var size: int = int(36.0 * k)
-		_center(Vector2(s.x * 0.5, bar.position.y + 4.0 * k), tr("TOCA PARA JOGAR"), size, Color(UiKit.SUN.lerp(Color.WHITE, 0.25 * pulse), t), _title)
-	# The pictures' dots: which of them is showing.
-	if _tex.size() > 1:
-		var n: int = _tex.size()
-		var shown: int = int(_clock / SLIDE) % n
-		for i in n:
-			var dot := Vector2(s.x * 0.5 + (float(i) - float(n - 1) * 0.5) * 24.0 * k, bar.position.y + 28.0 * k)
-			UiKit.fill(panel, Rect2(dot - Vector2(8.0, 1.5) * k, Vector2(16.0, 3.0) * k), Color(UiKit.SUN, 0.95 * arrive) if i == shown else Color(UiKit.WHITE, 0.3 * arrive))
-	panel.draw_multiline_string(_strong, Vector2(s.x * 0.5 - w * 0.5, bar.position.y + 58.0 * k), tr(TIPS[_tip]), HORIZONTAL_ALIGNMENT_CENTER, w, int(15 * k), 2, Color(UiKit.MUTED, 0.85 * arrive))
+		LoadingArt.key(panel, foot, k, tr("TOCA PARA JOGAR"), _clock - _ready_at)
 	var version: String = String(ProjectSettings.get_setting("application/config/version", ""))
 	if version != "":
-		_center(Vector2(s.x * 0.5, s.y - 22.0 * k), "v%s" % version + ("" if _ready_at >= 0.0 else " · " + _step), int(12 * k), Color(UiKit.MUTED, 0.45), _strong)
+		_center(Vector2(s.x * 0.5, s.y - safe.w - 18.0 * k), "v%s" % version + ("" if _ready_at >= 0.0 else " · " + _step), int(12 * k), Color(UiKit.MUTED, 0.55), _strong)
 
 ## As imagens do jogo: cada uma aproxima-se devagar; a seguinte aparece por cima a acender.
 func _slides(s: Vector2) -> void:
@@ -182,19 +159,24 @@ func _slides(s: Vector2) -> void:
 		var a: float = (t - (SLIDE - FADE)) / FADE
 		UiKit.cover(panel, _tex[(i + 1) % n], Rect2(Vector2.ZERO, s), 0.5, Color(1, 1, 1, a), 1.0)
 
-## O logótipo: CHARGE ARENA em duas linhas, inclinado, com o traço da cor da ação por baixo.
+## O logótipo numa linha só, para a imagem ficar à vista, com o traço da cor da ação e o lema por baixo.
 func _logo(c: Vector2, k: float, a: float) -> void:
-	var size: int = int(92.0 * k)
-	var y: float = c.y - 34.0 * k
-	var widest := 0.0
-	for word in ["CHARGE", "ARENA"]:
-		var w: float = _title.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-		widest = maxf(widest, w)
-		panel.draw_string_outline(_title, Vector2(c.x - w * 0.5, y), word, HORIZONTAL_ALIGNMENT_LEFT, -1, size, int(12 * k), Color(UiKit.NIGHT, 0.4 * a))
-		panel.draw_string(_title, Vector2(c.x - w * 0.5, y), word, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(UiKit.WHITE, a))
-		y += 92.0 * k
-	UiKit.fill(panel, Rect2(c.x - widest * 0.5, y - 74.0 * k, widest, 7.0 * k), Color(UiKit.SUN, a))
-	_center(Vector2(c.x, y - 38.0 * k), tr("ROBÔS · TIJOLOS · CASTELOS"), int(20 * k), Color(UiKit.WHITE, 0.85 * a), UiKit.label_font())
+	var size: int = int(104.0 * k)
+	var word := "CHARGE ARENA"
+	var w: float = _title.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var most: float = panel.size.x - 72.0 * k
+	if w > most:
+		size = int(size * most / w)
+		w = _title.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var at := Vector2(c.x - w * 0.5, c.y + size * 0.30)
+	panel.draw_string_outline(_title, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, size, int(14 * k), Color(UiKit.NIGHT, 0.75 * a))
+	panel.draw_string(_title, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(UiKit.WHITE, a))
+	UiKit.slab(panel, Rect2(at.x, at.y + 16.0 * k, w, 9.0 * k), Color(UiKit.SUN, a), 5.0 * k)
+	var motto := tr("ROBÔS · TIJOLOS · COMBOS")
+	var small: Font = UiKit.label_font()
+	var line: float = small.get_string_size(motto, HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * k)).x
+	panel.draw_string_outline(small, Vector2(c.x - line * 0.5, at.y + 52.0 * k), motto, HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * k), int(7 * k), Color(UiKit.NIGHT, 0.7 * a))
+	_center(Vector2(c.x, at.y + 52.0 * k), motto, int(20 * k), Color(UiKit.WHITE, 0.95 * a), small)
 
 func _center(at: Vector2, text: String, size: int, color: Color, font: Font) -> void:
 	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x

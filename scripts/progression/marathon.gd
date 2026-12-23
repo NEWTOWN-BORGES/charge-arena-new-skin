@@ -8,7 +8,7 @@ const Skins = preload("res://scripts/progression/skins.gd")
 const SecurityGuard = preload("res://systems/security/SecurityGuard.gd")
 const CAST = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 # Two abilities drawn at random for each rival, from the same pool as the 3 v 3 arena.
-const ABILITIES = ["blast", "rapid", "air", "laser", "pierce", "sniper", "cluster", "ricochet", "mortar", "drain", "emp", "walls", "mirror", "weld", "freeze", "stun", "thorns", "dome", "slow", "immune", "magnet", "rebuild", "sponge", "ghost"]
+const ABILITIES = ["blast", "rapid", "air", "laser", "pierce", "sniper", "cluster", "ricochet", "mortar", "drain", "emp", "walls", "mirror", "weld", "freeze", "stun", "thorns", "dome", "drone", "immune", "magnet", "rebuild", "sponge", "ghost", "acid"]
 # Ultimates pool for random assignment in Marathon mode.
 const ULTIMATES = ["sun_ray", "sun_beam", "meteors", "thunder", "singularity", "sentries", "bloom", "plunder", "surge", "volley", "plating", "b_charge", "b_quick", "b_fan", "b_salvo", "b_hail", "b_spark", "b_patch", "b_bar", "b_push", "b_slow", "b_forge", "b_aim", "b_drill"]
 # Past the eleventh round the AI keeps tightening, down to this share of its gaps.

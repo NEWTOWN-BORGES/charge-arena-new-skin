@@ -54,8 +54,8 @@ func run() -> void:
 	shop.owned = Powers.STARTER_KIT.duplicate()
 	shop.bricks = 0
 	shop.config_path = TMP
-	check(Powers.CATALOG.size() == 24 and Powers.CATALOG.all(func(e): return e.has("short") and e.about != "" and e.charge > 0), "The 3.44 catalog has 24 named powers with charge costs and descriptions")
-	check(Powers.CATALOG.filter(func(e): return e.kind == "defesa").size() == 9, "The expanded catalog includes nine defensive powers")
+	check(Powers.CATALOG.size() == 26 and Powers.CATALOG.all(func(e): return e.has("short") and e.about != "" and e.charge > 0), "The catalog has 26 named powers with charge costs and descriptions")
+	check(Powers.CATALOG.filter(func(e): return e.kind == "defesa").size() == 7 and Powers.CATALOG.filter(func(e): return e.kind == "buff").size() == 6, "Seven powers that defend and six that change what you fire")
 	var families: Array = Powers.CATALOG.map(func(e): return String(e.kind))
 	check(["ataque", "defesa", "vida", "buff", "debuff"].all(func(k): return families.has(k)), "Every family has at least one power in it")
 	check(shop.owned == Powers.STARTER_KIT and shop.kit == Powers.STARTER_KIT and shop.bricks == 0, "A new pilot owns the starter kit and no bricks")
@@ -123,7 +123,7 @@ func run() -> void:
 
 	# ---------------------------------------------------------------- laser
 	r = playing(["laser", "blast", ""])
-	check(r.power_charge_cost(0, 0) == 11 and Powers.CATALOG.all(func(e): return e.charge <= 11), "The laser is the dearest power to charge")
+	check(r.power_charge_cost(0, 0) == int(Powers.entry("laser").charge) and Powers.CATALOG.all(func(e): return e.charge <= 11), "The laser charges at its own cost, and none costs more than eleven bricks")
 	# An angle whose straight beam crosses the rival's bank; a ball there would ricochet first.
 	r.players[0].angle = -0.34
 	r.players[0].p = Rules.track_position(0, -0.34)

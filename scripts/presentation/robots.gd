@@ -275,7 +275,7 @@ const ECLIPSE := 5
 const WORN_WITH := {"magnus_solar": "magnus_novo", "helio_poente": "helio_novo", "salvo_blindado": "salvo_novo", "orbita_dourada": "orbita_novo",
 	"broto_selvagem": "broto_novo", "bigorna_forja": "bigorna_novo", "eclipse_rubro": "eclipse_novo", "rosca_turbo": "rosca_novo",
 	"faisca_tempestade": "faisca_novo", "batida_neon": "batida_novo", "gancho_negro": "gancho_novo", "bit_elite": "bit_novo"}
-const NEW_KITS := {"tijolo": "tijolos", "bitn": "bitnovo", "broton": "brotonovo", "roscan": "roscanovo", "bigornan": "bigornanovo", "salvon": "salvonovo",
+const NEW_KITS := {"tijolo": "tijolos", "drone": "drone", "bitn": "bitnovo", "broton": "brotonovo", "roscan": "roscanovo", "bigornan": "bigornanovo", "salvon": "salvonovo",
 	"batidan": "batidanovo", "ganchon": "ganchonovo", "orbitan": "orbitanovo", "faiscan": "faiscanovo", "magnusn": "magnusnovo", "magnuss": "magnusnovo",
 	"helion": "helionovo", "heliop": "helionovo", "eclipsen": "eclipsenovo", "bite": "bitelite", "eclipser": "eclipserubro",
 	"salvoz": "salvoblindado", "orbitad": "orbitadourada", "brotos": "brotoselvagem", "bigornaf": "bigornaforja", "roscat": "roscaturbo",

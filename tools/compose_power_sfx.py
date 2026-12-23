@@ -739,9 +739,89 @@ def ability_sponge():
     return room(mix(gulp * 0.9, lowpass(noise(0.45), 800) * env(0.45, 0.01, 9) * 0.7, shimmer(0.6, [64, 71, 76], 0.7, 5), boom(0.3, 130, 62, 13) * 0.5), 0.5, 0.24)
 
 
+def blip(freq, seconds=0.09):
+    """A bubble bursting: a short note whose pitch runs up."""
+    t = t_of(seconds)
+    return np.sin(2 * np.pi * np.cumsum(freq * (1 + 1.1 * t / seconds)) / SR) * env(seconds, 0.004, 14)
+
+
 def ability_immune():
-    """A clean, high light that nothing sticks to."""
-    return room(mix(shimmer(1.15, [60, 67, 72, 76, 84], 1.1, 2), boom(0.4, 110, 56, 9) * 0.5, whoosh(0.8, 300, 3200) * 0.4, at(1.15, clank(1500, 0.4) * 0.12, 0.10)), 1.1, 0.36)
+    """Adrenaline: a breath in and the heart going faster and faster, with the current climbing behind it."""
+    total = 1.15
+    beats = []
+    start, gap = 0.0, 0.30
+    for k in range(4):
+        beats += [at(total, boom(0.22, 150, 62, 15) * (0.9 + 0.12 * k), start), at(total, boom(0.18, 190, 84, 18) * 0.7, start + 0.09)]
+        start, gap = start + gap, gap * 0.78
+    t = t_of(total)
+    climb = np.tanh(np.sin(2 * np.pi * np.cumsum(180 + 900 * (t / total) ** 2) / SR) * 1.5) * np.clip(t / 0.8, 0, 1) ** 2 * env(total, 0.02, 0.8)
+    return room(mix(*beats, lowpass(climb, 3400) * 0.26, whoosh(0.9, 260, 4200) * 0.55, at(total, crackle(0.4, 160, 1500, 6500, 5) * 0.5, 0.70)), 0.5, 0.18)
+
+
+def ability_echo():
+    """The same note four times, each one further away."""
+    t = t_of(0.34)
+    note = (np.sin(2 * np.pi * np.cumsum(520 + 260 * np.exp(-t * 14)) / SR) + 0.4 * np.sin(2 * np.pi * np.cumsum(1040 + 300 * np.exp(-t * 14)) / SR)) * env(0.34, 0.003, 11)
+    total = 1.35
+    calls = mix(at(total, note, 0.0), at(total, lowpass(note, 2200) * 0.62, 0.19), at(total, lowpass(note, 1400) * 0.42, 0.38), at(total, lowpass(note, 900) * 0.28, 0.57))
+    return room(mix(calls, whoosh(0.7, 240, 1800) * 0.35, shimmer(total, [64, 71, 76], 0.45, 2.4)), 1.0, 0.34)
+
+
+def ability_drone():
+    """Four small rotors coming down and catching, and the lens locking on."""
+    total = 1.1
+    t = t_of(total)
+    f = 95 + 75 * np.clip(t / 0.4, 0, 1) - 18 * np.exp(-((t - 0.5) / 0.08) ** 2)
+    turn = 2 * np.pi * np.cumsum(f) / SR
+    blades = np.tanh(np.sin(turn) * 1.8 + 0.6 * np.sin(turn * 2.02) + 0.4 * np.sin(turn * 3.97))
+    chop = 0.65 + 0.35 * np.sin(turn * 0.25)
+    swell = env(total, 0.10, 1.9)
+    beep = lambda note: np.sin(2 * np.pi * note * t_of(0.07)) * env(0.07, 0.004, 18)
+    return room(mix(band(blades * chop, 220, 3200) * swell * 0.9, band(noise(total), 1400, 5200) * chop * swell * 0.16, at(total, clank(820, 0.25) * 0.35, 0.46),
+                    at(total, beep(1180) * 0.28, 0.56), at(total, beep(1570) * 0.30, 0.66)), 0.5, 0.16)
+
+
+def ability_acid():
+    """The valve opens: it hisses, spits and bubbles."""
+    total = 1.0
+    bubbles = [at(total, blip(rng.uniform(240, 640), rng.uniform(0.06, 0.11)) * rng.uniform(0.35, 0.8), s) for s in np.sort(rng.uniform(0.03, 0.72, 12))]
+    return room(mix(band(noise(total), 2200, 7600) * env(total, 0.02, 3.4) * 0.5, crackle(0.8, 260, 1800, 6800, 3.2) * 0.5, *bubbles, boom(0.3, 140, 70, 13) * 0.6), 0.5, 0.2)
+
+
+def corrode():
+    """A brick starting to melt: a spit of steam and two bubbles."""
+    total = 0.36
+    return mix(band(noise(total), 2400, 7800) * env(total, 0.003, 9) * 0.6, at(total, blip(420, 0.07) * 0.6, 0.03), at(total, blip(610, 0.06) * 0.5, 0.12))
+
+
+def combo():
+    """Two powers locking into one: a hit, a second one higher on its heels, and the chord they make together, ringing over a drop."""
+    total = 1.5
+    hit = lambda note, sub: mix(clank(note, 0.35) * 0.7, snap(0.03) * 0.9, boom(0.35, sub, sub * 0.42, 10) * 1.1)
+    chord = np.tanh(sum(np.sin(2 * np.pi * 440 * 2 ** ((n - 69) / 12) * t_of(1.2) + k) for k, n in enumerate([48, 55, 60, 64, 67, 72])) * 0.55) * env(1.2, 0.006, 3.0)
+    return room(mix(at(total, hit(520, 150), 0.0), at(total, hit(780, 190), 0.11), at(total, lowpass(chord, 4200) * 0.62, 0.12), at(total, shimmer(1.2, [72, 76, 79, 84], 0.9, 2.6), 0.13),
+                    at(total, boom(0.9, 130, 36, 4.6) * 1.2, 0.12), at(total, whoosh(0.7, 500, 5200) * 0.45, 0.0), at(total, crackle(0.6, 200, 1600, 6800, 5) * 0.5, 0.14)), 0.9, 0.26)
+
+
+def beat():
+    """The frame touching the key: a dry wooden tick, short enough to tap a foot to."""
+    t = t_of(0.09)
+    wood = np.sin(2 * np.pi * np.cumsum(1250 + 500 * np.exp(-t * 90)) / SR) * env(0.09, 0.001, 42)
+    return mix(wood, np.sin(2 * np.pi * 620 * t) * env(0.09, 0.001, 50) * 0.6, snap(0.008) * 0.35)
+
+
+def beat_miss():
+    """Out of time: the same tick with a hand over it, going down."""
+    t = t_of(0.22)
+    dull = np.sin(2 * np.pi * np.cumsum(420 * np.exp(-t * 5.5) + 120) / SR) * env(0.22, 0.002, 14)
+    return mix(dull, lowpass(noise(0.12), 900) * env(0.12, 0.001, 30) * 0.5)
+
+
+def combo_perfect():
+    """Right on the dot: the two hits and the chord of a combo, and over them a bell run up to the top."""
+    total = 1.9
+    bells = [at(total, clank(f, 0.55) * 0.42 * (0.9 ** k), 0.13 + 0.055 * k) for k, f in enumerate((784, 988, 1175, 1568, 1976))]
+    return room(mix(at(total, combo(), 0.0), *bells, at(total, shimmer(1.5, [79, 84, 88, 91], 1.1, 1.9), 0.36), at(total, whoosh(0.8, 900, 7200) * 0.5, 0.10)), 1.1, 0.30)
 
 
 def blast():
@@ -770,7 +850,7 @@ def vs():
 LOUD = {
     "shot_": -20.5, "hit_": -25.0, "break_": -21.0, "ricochet": -21.0, "metal": -22.0, "shield": -24.0, "sentry": -23.0,
     "ability_": -18.0, "laser_tick": -19.5, "sun_tick": -19.0, "meteors": -17.0, "meteor": -19.0, "charging": -22.0, "blast": -19.0, "stun": -19.0,
-    "boost": -16.0, "ready": -17.0, "bloom": -15.5, "volley": -15.5, "plunder": -15.0,
+    "boost": -16.0, "ready": -17.0, "combo_perfect": -13.0, "combo": -14.5, "corrode": -25.0, "beat_miss": -23.0, "beat": -25.0, "bloom": -15.5, "volley": -15.5, "plunder": -15.0,
 }
 # name: (what makes it, how full it is in dBFS rms, how wide). The levels keep the old balance: the shots, heard all match
 # long, sit under the powers, and the ultimates over everything.
@@ -785,9 +865,11 @@ SOUNDS = {
     "void_wave": (void_wave, -15.0, 0.4), "void_burst": (void_burst, -14.5, 0.45), "sentries": (sentries, -17.0, 0.35), "sentry": (sentry, -19.5, 0.25),
     "bloom": (bloom, -16.0, 0.45), "plunder": (plunder, -15.5, 0.4), "surge": (surge, -14.5, 0.35), "volley": (volley, -16.0, 0.35),
     "plating": (plating, -16.5, 0.4), "b_forge": (b_forge, -15.5, 0.35), "vs": (vs, -18.0, 0.35),
+    "combo": (combo, -14.5, 0.45), "corrode": (corrode, None, 0.3),
+    "combo_perfect": (combo_perfect, -14.5, 0.5), "beat": (beat, None, 0.15), "beat_miss": (beat_miss, None, 0.2),
 }
 for name in ("blast", "rapid", "air", "ghost", "laser", "rebuild", "mirror", "walls", "stun", "weld", "thorns", "freeze", "magnet", "pierce",
-             "sniper", "cluster", "drain", "ricochet", "emp", "mortar", "dome", "slow", "sponge", "immune"):
+             "sniper", "cluster", "drain", "ricochet", "emp", "mortar", "dome", "slow", "sponge", "immune", "echo", "drone", "acid"):
     SOUNDS["ability_" + name] = (globals()["ability_" + name], -16.5, 0.38)
 for robot in range(len(SHOTS)):
     for variant in range(3):

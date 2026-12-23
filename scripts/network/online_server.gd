@@ -200,6 +200,8 @@ func start_match(first: int, second: int) -> void:
 	var game = Match.new()
 	game.peers = [first, second]
 	game.rules = Rules.new()
+	# Both of them are far away: the beat of a combo is a little wider than on one phone.
+	game.rules.timing_slack = [0.06, 0.06]
 	game.rules.set_map(Rules.pvp_map())
 	for team in range(2):
 		var info: Dictionary = peers[game.peers[team]]

@@ -83,7 +83,7 @@ func run() -> void:
 	shop.bricks = cheapest - 1
 	check(not shop.buy("rapid") or cheapest != 120, "A power cannot be bought without the bricks for it")
 	shop.bricks = dearest
-	check(shop.buy("laser") and shop.is_owned("laser") and shop.bricks == dearest - 420, "Paying for one takes the bricks and hands it over")
+	check(shop.buy("laser") and shop.is_owned("laser") and shop.bricks == dearest - int(Powers.entry("laser").price), "Paying for one takes the bricks and hands it over")
 	check(shop.equip(0, "laser") and shop.kit[0] == "laser", "And it can go straight into the kit")
 	check(not shop.buy("laser"), "Nothing is bought twice")
 

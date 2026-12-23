@@ -209,6 +209,7 @@ func _ready() -> void:
 	hud.sync_powers(power_shop)
 	hud.power_bought.connect(buy_power)
 	hud.power_equipped.connect(equip_power)
+	hud.combo_tick.connect(func(): play_tone("beat"))
 	hud.team_skins = arena.unit_skins
 	hud.team_tints = arena.unit_tints
 	hud.arena_view = arena
@@ -435,7 +436,7 @@ func start_squad(watch: bool = true) -> void:
 	hud.team_skins = arena.unit_skins
 
 # What the AI's robots may take into a 3 v 3 match besides their ultimate.
-const SQUAD_ABILITIES = ["blast", "rapid", "air", "laser", "pierce", "sniper", "cluster", "ricochet", "mortar", "drain", "emp", "walls", "mirror", "weld", "freeze", "stun", "thorns", "dome", "slow", "immune", "magnet", "rebuild", "sponge", "ghost"]
+const SQUAD_ABILITIES = ["blast", "rapid", "air", "laser", "pierce", "sniper", "cluster", "ricochet", "mortar", "drain", "emp", "walls", "mirror", "weld", "freeze", "stun", "thorns", "dome", "drone", "immune", "magnet", "rebuild", "sponge", "ghost", "acid", "echo"]
 
 func start_level(index: int) -> void:
 	story_run = {}
@@ -2103,7 +2104,7 @@ func play_events() -> void:
 			arena.shake_level(GameFeel.Level.POWER)
 			if int(event.team) == local_team: haptic(int(feel.get_value("haptic_power_ms")), feel.get_value("haptic_power_strength"))
 		elif event.kind == "laser":
-			arena.laser_beam(event.p, event.heading, event.team)
+			arena.laser_beam(event.p, event.heading, event.team, bool(event.get("drone", false)))
 			play_tone("laser_tick", -2.0)
 		elif event.kind == "rebuild":
 			var back: Array = event.bricks.map(func(i): return rules.bricks[i].p)
@@ -2241,6 +2242,38 @@ func play_events() -> void:
 			play_tone("shield", -3.0, true)
 		elif event.kind == "immune":
 			arena.immune_flash(event.p, true)
+		elif event.kind == "drone":
+			arena.looks.drone_arrives(event.p, int(event.team))
+		elif event.kind == "drone_shot":
+			arena.looks.drone_shot(int(event.team), event.heading)
+			play_tone("sentry", -6.0, true)
+		elif event.kind == "acid":
+			arena.looks.acid_flash(event.p, ArenaView.CombatFinish.event_pilot(arena, event, rules))
+		elif event.kind == "corrode":
+			arena.looks.corrode(event)
+			play_tone("corrode", -4.0, true)
+		elif event.kind == "echo":
+			arena.looks.echo_flash(event.p, String(event.get("id", "")), ArenaView.CombatFinish.event_pilot(arena, event, rules))
+		elif event.kind == "combo":
+			# Two powers that were made for each other: the arena stops for a blink and the name of it fills the screen.
+			arena.looks.combo_burst(event)
+			arena.shake_level(GameFeel.Level.ULTIMATE)
+			var grade: int = int(event.get("grade", 1))
+			hud.announce_combo(String(event.id), int(event.team), grade, int(event.team) == local_team and not hud.spectating and power_shop.learn_combo(String(event.id), grade))
+			play_tone("combo_perfect" if grade >= 2 else "combo", 0.0 if int(event.team) == local_team else -4.0)
+			if int(event.team) == local_team: haptic(70 if grade >= 2 else 45, 0.95 if grade >= 2 else 0.7)
+		elif event.kind == "chain":
+			# The third link, on a beat of its own: the biggest thing two thumbs can do.
+			arena.looks.chain_burst(event)
+			arena.shake_level(GameFeel.Level.DECISIVE)
+			hud.announce_chain(event.get("ids", []), int(event.team), int(event.get("grade", 1)))
+			play_tone("combo_perfect", 1.5 if int(event.team) == local_team else -4.0, false, 1.12)
+			if int(event.team) == local_team: haptic(110, 1.0)
+		elif event.kind == "combo_hit" and int(event.team) == local_team:
+			hud.show_timing(int(event.get("power", 0)), "PERFEITO" if int(event.get("grade", 1)) >= 2 else "BOM", true)
+		elif event.kind == "combo_miss" and int(event.team) == local_team:
+			hud.show_timing(int(event.get("power", 0)), "TARDE" if event.get("late", false) else "CEDO", false)
+			play_tone("beat_miss", -2.0)
 		elif event.kind == "immune_block":
 			arena.immune_block(int(event.team), event.p)
 			play_tone("shield")
@@ -2444,6 +2477,10 @@ func _physics_process(dt: float) -> void:
 		var remote_tap = false if (not stale and remote_command.fire) else take_queued_shot(1 - local_team)
 		other = {"move": Vector2.ZERO if stale else remote_command.move, "fire": (false if stale else remote_command.fire) or remote_tap, "manual": remote_tap, "power": remote_slot}
 	arena.capture_motion(rules)
+	# A guest's finger reaches the host a moment late: the beat of a combo is that much wider for it.
+	rules.timing_slack = [0.0, 0.0]
+	if mode == "host":
+		rules.timing_slack[1 - local_team] = 0.05
 	rules.step(dt, [command, other])
 	if story_run.has("episode"):
 		step_filler()
@@ -2506,6 +2543,7 @@ func receive_state(data: Dictionary) -> void:
 	# Left in place until the next packet overwrites them: they are what the arena and the
 	# HUD read to know what just happened.
 	rules.events = carried if typeof(carried) == TYPE_ARRAY else []
+	rules.catch_up(rules.events)
 	play_events()
 	visual_packet_age = 0.0
 	packets_received += 1

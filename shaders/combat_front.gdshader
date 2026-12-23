@@ -143,7 +143,12 @@ float cast_emblem(vec2 p, float kind, float aa, float t) {
 		icon += chevron(p + vec2(0.0, 0.28), 0.025, aa) + chevron(-p + vec2(0.0, 0.28), 0.025, aa);
 		icon += chevron(vec2(p.y, p.x) + vec2(0.0, 0.28), 0.025, aa) + chevron(vec2(-p.y, -p.x) + vec2(0.0, 0.28), 0.025, aa);
 	} else if (kind < 24.5) {
-		icon = shield_edge(p, aa) + cross_mask(p, 0.12, aa) * 0.9;
+		// Adrenaline: a heart with its own beat drawn across it.
+		vec2 q = vec2(abs(p.x), p.y + 0.02) * 3.0;
+		float heart = q.y + q.x > 1.0 ? length(q - vec2(0.25, 0.75)) - 0.35355 : sqrt(min(dot(q - vec2(0.0, 1.0), q - vec2(0.0, 1.0)), dot(q - 0.5 * max(q.x + q.y, 0.0), q - 0.5 * max(q.x + q.y, 0.0)))) * sign(q.x - q.y);
+		icon = band(heart / 3.0, 0.0, 0.022, aa);
+		icon += stroke(p, vec2(-0.20, 0.10), vec2(-0.06, 0.10), 0.014, aa) + stroke(p, vec2(-0.06, 0.10), vec2(-0.01, 0.20), 0.014, aa);
+		icon += stroke(p, vec2(-0.01, 0.20), vec2(0.05, 0.00), 0.014, aa) + stroke(p, vec2(0.05, 0.00), vec2(0.09, 0.10), 0.014, aa) + stroke(p, vec2(0.09, 0.10), vec2(0.20, 0.10), 0.014, aa);
 	} else if (kind < 25.5) {
 		float rays = pow(max(cos(angle * (rank > 0.0 ? 6.0 : 8.0)), 0.0), 20.0);
 		icon = band(r, 0.17, 0.023, aa) + rays * smoothstep(0.24, 0.28, r) * (1.0 - smoothstep(0.36, 0.4, r));
@@ -164,6 +169,22 @@ float cast_emblem(vec2 p, float kind, float aa, float t) {
 		icon = bolt(p, aa) + band(r, 0.38, 0.019, aa) * step(0.0, cos(angle * 6.0 - t * 2.0));
 	} else if (kind < 31.5) {
 		icon = chevron(p - vec2(0.0, 0.22), 0.027, aa) + chevron(p, 0.027, aa) + chevron(p + vec2(0.0, 0.22), 0.027, aa);
+	} else if (kind > 34.5) {
+		// Acid: a drop, and two small ones falling after it.
+		vec2 q = p - vec2(0.0, -0.06);
+		float drop = q.y > 0.0 ? length(vec2(q.x, max(q.y * 0.55 - abs(q.x) * 0.2, 0.0))) + abs(q.x) * smoothstep(0.0, 0.36, q.y) * 1.6 : length(q);
+		icon = band(drop, 0.20, 0.024, aa) + band(length(q - vec2(0.07, -0.05)), 0.07, 0.016, aa) * step(0.0, q.x);
+		icon += (1.0 - smoothstep(0.045, 0.045 + aa, length(p - vec2(-0.27, 0.20)))) + (1.0 - smoothstep(0.034, 0.034 + aa, length(p - vec2(0.27, 0.12))));
+	} else if (kind > 33.5) {
+		// The drone from above: four rotors in a cross and the body between them.
+		vec2 q = abs(p) - vec2(0.21);
+		icon = band(length(q), 0.105, 0.022, aa) + (1.0 - smoothstep(0.075, 0.075 + aa, r));
+		icon += stroke(abs(p), vec2(0.05), vec2(0.13), 0.020, aa);
+	} else if (kind > 32.5) {
+		// Echo: the same wave three times, each one fainter.
+		float right = smoothstep(0.35, 0.55, cos(angle));
+		icon = (band(r, 0.13, 0.024, aa) + band(r, 0.24, 0.022, aa) * 0.8 + band(r, 0.35, 0.020, aa) * 0.6) * right;
+		icon += (1.0 - smoothstep(0.052, 0.052 + aa, length(p + vec2(0.10, 0.0))));
 	} else {
 		// Three bent accretion arms and a negative-space event horizon.
 		float arms = pow(max(cos(angle * 3.0 + r * 11.0 - t * 2.0), 0.0), 18.0);

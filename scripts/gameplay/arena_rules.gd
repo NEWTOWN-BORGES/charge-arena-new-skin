@@ -72,6 +72,7 @@ const BOOST_HALF = 1.10
 const BOOST_RAIL_SPACING = 3.4
 const BALL_RADIUS = 0.14
 const Powers = preload("res://scripts/gameplay/powers.gd")
+const Combos = preload("res://scripts/gameplay/combos.gd")
 # Each pilot carries three powers (see Powers.CATALOG): two from the kit and, later, the
 # skin's ultimate. The empty third slot is simply never ready.
 const POWER_SLOTS = 3
@@ -149,24 +150,58 @@ const BLOOM_HEAL = 2
 # The second shelf of the shop: six to attack and four to defend, each an answer to
 # something (an ultimate, a buff, a pilot) or half of a combination.
 const SNIPER_SPEED = 2.1
-const SNIPER_DAMAGE = 3
+# What a brick does not need of it goes on into the one behind.
+const SNIPER_DAMAGE = 5
 const SNIPER_STUN = 1.2
-const CLUSTER_SHARDS = 6
+const CLUSTER_SHARDS = 8
 const CLUSTER_SPEED = 0.8
 const DRAIN_STEAL = 4
 const RICOCHET_EXTRA = 4
+# Off bricks too, this many times, before it is spent.
+const RICOCHET_HOPS = 3
+const RICOCHET_LEAP = 3.2
 const EMP_DELAY = 5.0
 const MORTAR_FLIGHT = 0.9
 const MORTAR_RADIUS = 1.05
 const MORTAR_DAMAGE = 2
 const DOME_SECONDS = 6.0
-const SLOW_SECONDS = 6.0
-const SLOW_FACTOR = 0.5
+# ECO: the last power or ultimate again, at half its strength.
+const ECHO_STRENGTH = 0.5
 const SPONGE_SECONDS = 5.0
+# ADRENALINA: nothing freezes or dazes the pilot, who fires and walks faster while it lasts.
 const IMMUNE_SECONDS = 6.0
+const ADRENALINE_FIRE = 0.55
+const ADRENALINE_WALK = 1.25
+# DRONE: a small gun on the other side of the arc that copies every round the pilot throws.
+const DRONE_SECONDS = 7.0
+const DRONE_GAP = 1.4
+# ACIDO: what the pilot hits stays eaten for a while, and takes double from the next blow on.
+const ACID_SECONDS = 8.0
+const ACID_HOLD = 6.0
+const ACID_BITE_AFTER = 2.0
+# The lance burns two bricks deep, and dies on the first thing that would stop a round.
+const LASER_DEPTH = 2
+# What the combos add (combos.gd says what each one is; combo() below, what it does).
+const SWARM_TURN = 2.6
+const SWARM_REACH = 1.7
+const COMBO_HOLD = 8.0
+# How close to the beat the second key has to be pressed: on the dot (PERFEITO) or close enough.
+const COMBO_PERFECT = 0.085
+const COMBO_GOOD = 0.16
+# On the dot, the two of them come back sooner; the third link of a chain comes out stronger, and brings the whole kit back.
+const PERFECT_COOL = 0.6
+const CHAIN_COOL = 0.5
+const CHAIN_STRENGTH = 1.5
+const ICE_STUN = 3.0
+const ULTIMATE_HALF = 7
+const STORM_ROUNDS = 8
+const MASTER_BRICKS = 14
+const NURSE_EVERY = 2.0
 const BRICK_MAX_LIVES = 5
-const EXPLOSION_RADIUS = 1.65
+const EXPLOSION_RADIUS = 1.2
 const EXPLOSION_DAMAGE = 2
+# The full blow only near the middle; out at the rim it takes one life less.
+const EXPLOSION_HEART = 0.55
 # A single stream: ten rounds, one behind the other, at one round every six physics
 # frames (0.1 s). RAPID_SECONDS is exactly ten of those.
 const RAPID_INTERVAL = 0.09
@@ -240,16 +275,16 @@ const FREEZE_FIRE = 2.0
 # Iman: your rounds bend towards whichever enemy brick is nearest to their heading, hard
 # enough to save a shot that would have grazed and never enough to shoot for you.
 const MAGNET_SECONDS = 7.0
-const MAGNET_TURN = 2.2
+const MAGNET_TURN = 2.8
 const MAGNET_REACH = 4.5
 # Perfurante: a round that breaks a brick carries on through it instead of stopping.
-const PIERCE_SECONDS = 6.0
+const PIERCE_SECONDS = 8.0
 # Espinhos: while they are out, every enemy round that breaks against your wall costs the
 # pilot that fired it a life of its own.
 const THORNS_SECONDS = 8.0
 const THORNS_BITE = 1
 # How many numbers each side's power state takes in a network packet.
-const POWER_FIELDS = 28
+const POWER_FIELDS = 30
 # A shot ends on a target or after MAX_BOUNCES ricochets: walls, shields, boosters,
 # barriers and bumpers all reflect it. This lifetime is only a safety net for a shot caught in a repeating path
 # that would otherwise bounce for the rest of the match.
@@ -267,6 +302,8 @@ const AI_LEVELS = [
 	{"fire_gap": 0.0, "move": 1.0, "dodge": true, "power_gap": 0.5, "ultimate_wait": 2.5, "charge_tick": 0.55, "ultimate_gap": 9.0, "ultimate_rate": 2.0, "boosts": true},
 ]
 const AI_POWER_GAP = 5.0
+# How long a rival that knows the combos waits before going for another one.
+const AI_COMBO_GAP = 14.0
 const WALLS = [Vector2(0, -BASE_HALF_LENGTH), Vector2(HALF_WIDTH, -BASE_HALF_LENGTH / 2), Vector2(HALF_WIDTH, BASE_HALF_LENGTH / 2), Vector2(0, BASE_HALF_LENGTH), Vector2(-HALF_WIDTH, BASE_HALF_LENGTH / 2), Vector2(-HALF_WIDTH, -BASE_HALF_LENGTH / 2)]
 # Inner rounded walls: half thickness of the visible barrier.
 const BARRIER_RADIUS = 0.16
@@ -300,6 +337,7 @@ var ai_next_decision = 0.0
 var ai_charge_time = 0.0
 var ai_charge_steps = 0
 var ai_next_ultimate = 0.0
+var ai_next_combo = 0.0
 var ai_level = 2
 # Campaign levels pass their own AI pace; empty uses AI_LEVELS[ai_level].
 var ai_profile: Dictionary = {}
@@ -812,8 +850,11 @@ static func new_power_state() -> Dictionary:
 		"laser_time": 0.0, "laser_tick": 0.0, "mirror_time": 0.0, "walls_time": 0.0,
 		"surge_time": 0.0, "plating_time": 0.0, "plunder_time": 0.0,
 		"freeze_time": 0.0, "magnet_time": 0.0, "pierce_time": 0.0, "thorns_time": 0.0,
-		"ultimate_windup": 0.0, "ultimate_time": 0.0, "ultimate_tick": 0.0, "ultimate_shots": 0, "ultimate_id": "",
-		"dome_time": 0.0, "slow_time": 0.0, "sponge_time": 0.0, "immune_time": 0.0, "mortar_time": 0.0, "mortar_x": 0.0, "mortar_y": 0.0}
+		"ultimate_windup": 0.0, "ultimate_time": 0.0, "ultimate_tick": 0.0, "ultimate_shots": 0, "ultimate_id": "", "ultimate_strength": 1.0,
+		# last: the power ECO would repeat. used: when each one was fired. combo: seconds left of each combo.
+		# pressed: when each key was pressed, which is what the beat is counted from. chain: the links made so far.
+		"last": "", "used": {}, "pressed": {}, "combo": {}, "shells": [], "chain_at": -100.0, "chain_ids": [],
+		"dome_time": 0.0, "drone_time": 0.0, "acid_time": 0.0, "sponge_time": 0.0, "immune_time": 0.0, "mortar_time": 0.0, "mortar_x": 0.0, "mortar_y": 0.0}
 
 # Set by the arena for the skins in the match: a hard-mode skin repaints its ultimate.
 static var color_overrides: Dictionary = {}
@@ -871,6 +912,18 @@ func reset_round() -> void:
 		state.ultimate_tick = 0.0
 		state.ultimate_shots = 0
 		state.ultimate_id = ""
+		state.ultimate_strength = 1.0
+		state.used = {}
+		state.pressed = {}
+		state.chain_at = -100.0
+		state.chain_ids = []
+		state.combo = {}
+		state.shells = []
+		state.drone_time = 0.0
+		state.acid_time = 0.0
+	for brick in bricks:
+		brick.erase("acid")
+	acid_bites.clear()
 	caster = [0, 1]
 	ai_target_angle = 0.0
 	ai_next_scan = 0.0
@@ -883,6 +936,7 @@ func reset_round() -> void:
 	ai_charge_time = 0.0
 	ai_charge_steps = 0
 	ai_next_ultimate = 0.0
+	ai_next_combo = 0.0
 	players = [
 		{"p": track_position(0, 0), "angle": 0.0, "aim": Vector2.UP, "hp": PLAYER_LIVES, "stun": 0.0, "cooldown": 0.0},
 		{"p": track_position(1, 0), "angle": 0.0, "aim": Vector2.DOWN, "hp": PLAYER_LIVES, "stun": 0.0, "cooldown": 0.0}
@@ -1072,18 +1126,34 @@ func step(dt: float, commands: Array) -> void:
 		obstacle.v = (obstacle.p - obstacle.previous) / maxf(dt, 0.000001)
 	if map.has("snake"):
 		walls = snake_walls(map, obstacle_time)
+	step_acid(dt)
 	for team in range(2):
 		var p: Dictionary = players[team]
 		# Snapping the last sliver keeps the burst a whole number of frames long: the
 		# accumulated float residue would otherwise buy it one extra round.
 		var burst_left: float = powers[team].rapid_time - dt
 		powers[team].rapid_time = 0.0 if burst_left < dt * 0.5 else burst_left
-		for timer_name in ["ghost_time", "mirror_time", "walls_time", "surge_time", "plating_time", "freeze_time", "magnet_time", "pierce_time", "thorns_time", "dome_time", "slow_time", "sponge_time", "immune_time"]:
+		for timer_name in ["ghost_time", "mirror_time", "walls_time", "surge_time", "plating_time", "freeze_time", "magnet_time", "pierce_time", "thorns_time", "dome_time", "sponge_time", "immune_time", "drone_time", "acid_time"]:
 			powers[team][timer_name] = maxf(0.0, powers[team][timer_name] - dt)
 		if powers[team].mortar_time > 0:
 			powers[team].mortar_time = maxf(0.0, powers[team].mortar_time - dt)
 			if powers[team].mortar_time <= 0:
 				as_caster(team, func(): mortar_land(team))
+		for id in powers[team].combo.keys():
+			powers[team].combo[id] = maxf(0.0, float(powers[team].combo[id]) - dt)
+		if combo_on(team, "dome_weld") and powers[team].dome_time > 0:
+			# ESTUFA: the dome mends what is under it, a life at a time.
+			powers[team].nurse = float(powers[team].get("nurse", NURSE_EVERY)) - dt
+			if powers[team].nurse <= 0:
+				powers[team].nurse = NURSE_EVERY
+				weld_bricks(team, 1.0)
+		for index in range(powers[team].shells.size() - 1, -1, -1):
+			# The other shells of a BOMBARDEAMENTO, each with its own mark.
+			var shell: Dictionary = powers[team].shells[index]
+			shell.t -= dt
+			if shell.t <= 0:
+				powers[team].shells.remove_at(index)
+				as_caster(team, func(): mortar_hit(team, shell.at, 0.5))
 		if powers[team].plunder_time > 0:
 			# The two walls land the moment the flight ends, and that is when the lives
 			# change hands: swapping them at take-off would give the theft away early.
@@ -1111,7 +1181,7 @@ func step(dt: float, commands: Array) -> void:
 		var move: Vector2 = cmd.get("move", Vector2.ZERO)
 		# Horizontal input moves along a fixed arc; vertical input never leaves it.
 		# Walking speed is set along the rail, so a wider rail is not also a faster one.
-		var frost: float = FREEZE_WALK if powers[team].freeze_time > 0 else 1.0
+		var frost: float = FREEZE_WALK if powers[team].freeze_time > 0 else (ADRENALINE_WALK if powers[team].immune_time > 0 else 1.0)
 		p.angle = clampf(p.angle + clampf(move.x, -1, 1) * SPEED * frost / TRACK_WIDTH * dt, -track_limit, track_limit)
 		p.p = track_position(team, p.angle)
 		p.aim = forward_direction(team, p.angle)
@@ -1125,7 +1195,7 @@ func step(dt: float, commands: Array) -> void:
 			# ordinary rounds underneath it, and those are what people saw ricocheting.
 			shoot(team)
 			if cmd.get("manual", false):
-				p.cooldown = minf(p.cooldown, TAP_INTERVAL * (FREEZE_FIRE if powers[team].freeze_time > 0 else 1.0))
+				p.cooldown = minf(p.cooldown, TAP_INTERVAL * fire_pace(team))
 	for index in range(2, players.size()):
 		step_wingman(index, dt, commands[index] if index < commands.size() else {})
 	var pace: Dictionary = ai_profile if not ai_profile.is_empty() else AI_LEVELS[clampi(ai_level, 0, AI_LEVELS.size() - 1)]
@@ -1164,10 +1234,7 @@ func step(dt: float, commands: Array) -> void:
 					explode(ball)
 				balls.erase(ball)
 			else:
-				# Slow field: the rival's rounds crawl through the defended half.
-				var defender: int = 1 - int(ball.owner)
-				var slowed: bool = powers[defender].slow_time > 0 and signf(ball.p.y) == signf(players[defender].p.y)
-				advance_ball(ball, dt * (SLOW_FACTOR if slowed else 1.0), true)
+				advance_ball(ball, dt, true)
 
 func with_pilot(index: int, action: Callable):
 	# A wingman uses its kit through the team's power machinery: for the length of the call
@@ -1251,7 +1318,10 @@ func can_activate_power(team: int, index: int) -> bool:
 		return false
 	if power_id(team, index) == "" or not map.get("powers", true):
 		return false
-	if phase != "play" or players[team].stun > 0 or running_power(team):
+	if phase != "play" or players[team].stun > 0:
+		return false
+	# One thing at a time, except the one that closes a combo with what is running.
+	if running_power(team) and combo_ready(team, index).is_empty() and not chain_open(team, index):
 		return false
 	# Frozen solid: the pilot still walks and still shoots, both at half of nothing, but
 	# the kit is shut. Five seconds without a power is what makes the frost worth its cost.
@@ -1261,19 +1331,287 @@ func can_activate_power(team: int, index: int) -> bool:
 	# The bricks open it once; after that it is the clock that says when it comes back.
 	if powers[team].cool[index] > 0:
 		return false
+	if Powers.base_id(power_id(team, index)) == "echo" and String(powers[team].last) == "":
+		# Nothing to repeat yet.
+		return false
 	return powers[team].charge[index] >= power_charge_cost(team, index)
+
+func fire_pace(team: int) -> float:
+	# How the kit stretches or shortens the wait between two shots.
+	return FREEZE_FIRE if powers[team].freeze_time > 0 else (ADRENALINE_FIRE if powers[team].immune_time > 0 else 1.0)
+
+# ------------------------------------------------------------------ combos
+func combo_on(team: int, id: String) -> bool:
+	return float(powers[team].combo.get(id, 0.0)) > 0.0
+
+func hot(team: int, id: String) -> bool:
+	# Still running, or fired so recently that its other half can still join it.
+	var state: Dictionary = powers[team]
+	if id == "freeze":
+		if powers[1 - team].freeze_time > 0:
+			return true
+	elif id == "sentries":
+		if turrets.any(func(t): return t.alive and int(t.team) == team):
+			return true
+	elif state.has(id + "_time") and float(state[id + "_time"]) > 0:
+		return true
+	if String(state.ultimate_id) == id and (state.ultimate_windup > 0 or state.ultimate_time > 0):
+		return true
+	return elapsed - float(state.used.get(id, -100.0)) <= Combos.WINDOW
+
+func key_id(team: int, index: int) -> String:
+	# What pressing this key fires: ECO counts as whatever it repeats.
+	var id := Powers.base_id(power_id(team, index))
+	return String(powers[team].last) if id == "echo" else id
+
+func combo_ready(team: int, index: int) -> Dictionary:
+	# The combo this key could close now, if it is pressed on the beat; nothing if its other half is not there.
+	var id := key_id(team, index)
+	if id == "":
+		return {}
+	for entry in Combos.with(id):
+		if not combo_on(team, entry.id) and hot(team, Combos.partner(entry, id)):
+			return entry
+	return {}
+
+func chain_open(team: int, index: int) -> bool:
+	# A combo has just been made and this is the key left over: for three quick beats it can be the third link.
+	var state: Dictionary = powers[team]
+	return elapsed - float(state.chain_at) <= Combos.CHAIN_BEAT * Combos.CHAIN_TURNS + COMBO_GOOD and not state.chain_ids.has(Powers.base_id(power_id(team, index)))
+
+func combo_beat(team: int, index: int) -> Dictionary:
+	## The frame that is closing on this key, for whoever draws it: {entry, chain, beat (how long it takes), since (counted from
+	## the first key)}. Empty: there is none.
+	if chain_open(team, index):
+		return {"entry": combo_ready(team, index), "chain": true, "beat": Combos.CHAIN_BEAT, "since": elapsed - float(powers[team].chain_at)}
+	var entry := combo_ready(team, index)
+	if entry.is_empty():
+		return {}
+	var other := Combos.partner(entry, key_id(team, index))
+	return {"entry": entry, "chain": false, "beat": Combos.beat(entry), "since": elapsed - float(powers[team].pressed.get(other, powers[team].used.get(other, elapsed)))}
+
+# How much wider the beat is for each side: a guest's finger arrives late through the network.
+var timing_slack := [0.0, 0.0]
+
+func on_beat(team: int, frame: Dictionary) -> Dictionary:
+	# How well a press right now meets the closing frame: grade 2 on the dot, 1 close enough, 0 out of time (early or late).
+	var turn: float = maxf(roundf(float(frame.since) / float(frame.beat)), 1.0)
+	var off: float = float(frame.since) - turn * float(frame.beat)
+	var slack: float = timing_slack[team]
+	return {"grade": 2 if absf(off) <= COMBO_PERFECT + slack else (1 if absf(off) <= COMBO_GOOD + slack else 0), "late": off > 0.0}
+
+func judge(team: int, index: int) -> Dictionary:
+	# Read before the power is cast: which combos this press closes, and how well. `shown`: there was a frame to hit.
+	var frame := combo_beat(team, index)
+	if frame.is_empty():
+		return {"grade": 0, "shown": false, "chain": false, "late": false, "entries": []}
+	var mark := on_beat(team, frame)
+	return {"grade": mark.grade, "shown": true, "chain": frame.chain, "late": mark.late, "entries": [frame.entry] if not frame.entry.is_empty() else []}
+
+func settle_combo(team: int, index: int, verdict: Dictionary) -> void:
+	# The power is out: now the beat pays, or says why it did not.
+	var state: Dictionary = powers[team]
+	var raw := Powers.base_id(power_id(team, index))
+	var id := key_id(team, index)
+	if verdict.grade > 0:
+		events.append({"kind": "combo_hit", "team": team, "power": index, "grade": verdict.grade, "p": players[team].p})
+		for entry in verdict.entries:
+			combo(team, entry, verdict.grade)
+			state.chain_ids = [Combos.partner(entry, id), raw] if not verdict.chain else state.chain_ids
+		if verdict.chain:
+			state.chain_ids.append(raw)
+			events.append({"kind": "chain", "team": team, "ids": state.chain_ids.duplicate(), "grade": verdict.grade, "p": players[team].p, "pilot": acting if acting >= 0 else team})
+			hurry(team, state.chain_ids, CHAIN_COOL)
+			state.chain_at = -100.0
+		else:
+			state.chain_at = elapsed
+			if verdict.grade == 2:
+				hurry(team, state.chain_ids, PERFECT_COOL)
+	elif verdict.shown:
+		events.append({"kind": "combo_miss", "team": team, "power": index, "late": verdict.late, "p": players[team].p})
+	state.pressed[id] = elapsed
+
+func hurry(team: int, ids: Array, share: float) -> void:
+	# These keys come back in a share of their wait.
+	for slot in range(POWER_SLOTS):
+		if ids.has(Powers.base_id(power_id(team, slot))):
+			powers[team].cool[slot] *= share
+
+func catch_up(heard: Array) -> void:
+	# A guest's phone does not simulate: what its buttons and its arena need to know about combos comes with the events.
+	for event in heard:
+		var team := int(event.get("team", -1))
+		if team < 0 or team >= powers.size():
+			continue
+		match String(event.get("kind", "")):
+			"power", "ultimate":
+				var id := Powers.base_id(String(event.get("id", "")))
+				powers[team].used[id] = elapsed
+				if String(event.kind) == "power":
+					powers[team].pressed[id] = elapsed
+			"combo":
+				powers[team].combo[String(event.get("id", ""))] = COMBO_HOLD
+				powers[team].chain_at = elapsed
+				powers[team].chain_ids = Array(event.get("ids", []))
+			"chain":
+				powers[team].chain_at = -100.0
+			"corrode":
+				var index := int(event.get("brick_id", -1))
+				if index >= 0 and index < bricks.size():
+					bricks[index]["acid"] = elapsed + float(event.get("seconds", ACID_HOLD))
+
+func mark_balls(team: int, power: int, flags: Dictionary) -> int:
+	# Writes something on the rounds of this pilot that are in the air. Returns how many.
+	var count := 0
+	for ball in balls:
+		if int(ball.owner) == team and int(ball.get("power", 0)) == power:
+			ball.merge(flags, true)
+			count += 1
+	return count
+
+func carry(team: int, power: int, flags: Dictionary) -> void:
+	# The rounds of that power carry it; if they are gone already, one more leaves with it.
+	if mark_balls(team, power, flags) == 0:
+		match power:
+			1:
+				shoot(team, 1)
+			4, 6:
+				spawn_ball(team, assist_heading(team), power, SNIPER_DAMAGE if power == 4 else 1)
+				if power == 4:
+					balls.back().v *= SNIPER_SPEED
+				else:
+					balls.back().bounces = -RICOCHET_EXTRA
+				events.append({"kind": "shot", "p": players[team].p, "team": team, "power": power})
+		mark_balls(team, power, flags)
+
+func combo(team: int, entry: Dictionary, grade: int = 1) -> void:
+	var state: Dictionary = powers[team]
+	# An ultimate still glowing takes its share when it lands (fire_ultimate reads the combo); one already falling, now.
+	var falling: bool = state.ultimate_windup <= 0 and state.ultimate_time > 0
+	state.combo[entry.id] = COMBO_HOLD
+	events.append({"kind": "combo", "id": entry.id, "team": team, "grade": grade, "ids": entry.of.duplicate(), "p": players[team].p, "pilot": acting if acting >= 0 else team})
+	match String(entry.id):
+		"air_blast":
+			# Whichever came second carries the fireworks.
+			mark_balls(team, 3, {"burst": true})
+			mark_balls(team, 1, {"fan": true})
+			state.combo[entry.id] = 0.1
+		"ghost_rapid":
+			state.rapid_time += RAPID_INTERVAL * 6.0
+			mark_balls(team, 2, {"ghost": true})
+			state.combo[entry.id] = state.rapid_time
+		"ghost_laser":
+			state.laser_time += 1.0
+			state.combo[entry.id] = state.laser_time
+		"ghost_sniper":
+			carry(team, 4, {"ghost": true, "spectral": true})
+			state.combo[entry.id] = 0.1
+		"magnet_rapid":
+			mark_balls(team, 2, {"swarm": true})
+			state.rapid_time = maxf(state.rapid_time, RAPID_SECONDS * 0.6)
+			state.combo[entry.id] = state.rapid_time
+		"magnet_ricochet":
+			carry(team, 6, {"cue": true})
+			state.combo[entry.id] = 0.1
+		"magnet_mortar":
+			more_mortars(team, 2)
+			state.combo[entry.id] = 0.1
+		"pierce_laser":
+			state.laser_time = maxf(state.laser_time, LASER_SECONDS * 0.7)
+			state.combo[entry.id] = state.laser_time
+		"pierce_blast":
+			carry(team, 1, {"blast": 1.55})
+			state.combo[entry.id] = 0.1
+		"freeze_sniper":
+			carry(team, 4, {"ice": true})
+			state.combo[entry.id] = 0.1
+		"mirror_walls":
+			state.combo[entry.id] = state.walls_time
+		"sponge_thorns":
+			state.combo[entry.id] = state.sponge_time
+		"rebuild_weld":
+			var raised: Array = range(bricks.size()).filter(func(n): return bricks[n].team == team and bricks[n].alive and bricks[n].hp < BRICK_MAX_LIVES)
+			raised.sort_custom(func(a, b): return bricks[a].hp < bricks[b].hp)
+			raised = raised.slice(0, MASTER_BRICKS)
+			for index in raised:
+				bricks[index].hp += 1
+			events.append({"kind": "weld", "team": team, "bricks": raised, "heal": 1, "p": players[team].p})
+			state.combo[entry.id] = 0.1
+		"stun_magnet":
+			# A fan of hunters out of the pulse, whichever of the two came second.
+			for k in range(STORM_ROUNDS):
+				spawn_ball(team, forward_direction(team, players[team].angle).rotated(lerpf(-1.05, 1.05, k / float(STORM_ROUNDS - 1))), 0)
+				balls.back()["swarm"] = true
+			state.combo[entry.id] = 0.1
+		"freeze_drain":
+			if powers[1 - team].freeze_time > 0:
+				powers[1 - team].freeze_time += 2.0
+			drain_ultimate(team)
+			state.combo[entry.id] = 0.1
+		"dome_weld":
+			state.nurse = NURSE_EVERY * 0.5
+			state.combo[entry.id] = maxf(state.dome_time, 0.1)
+		"immune_rapid":
+			state.rapid_time += RAPID_SECONDS
+			state.combo[entry.id] = state.rapid_time
+		"drone_laser":
+			state.combo[entry.id] = maxf(state.laser_time, LASER_SECONDS)
+		"acid_rapid":
+			state.rapid_time = maxf(state.rapid_time, RAPID_SECONDS * 0.6)
+			state.combo[entry.id] = maxf(state.rapid_time, RAPID_SECONDS) + 0.8
+		"sun_beam_rapid":
+			if falling:
+				state.ultimate_shots += 2
+				state.ultimate_time += SUN_RAY_TICK * 2.0
+		"meteors_magnet":
+			if falling:
+				state.ultimate_shots += 6
+				state.ultimate_time += METEOR_SECONDS / METEOR_COUNT * 6.0
+		"sentries_ghost":
+			for turret in turrets:
+				if int(turret.team) == team:
+					turret["ghost"] = true
+		"bloom_thorns":
+			state.thorns_time = THORNS_SECONDS * 2.0
+			events.append({"kind": "thorns", "team": team, "p": players[team].p, "seconds": THORNS_SECONDS * 2.0})
+		"plating_mirror":
+			state.mirror_time = maxf(state.mirror_time, state.plating_time)
+		"b_forge_pierce":
+			for rocket in rockets:
+				if int(rocket.team) == team and String(rocket.kind) == "bazooka":
+					rocket.radius = BAZOOKA_RADIUS * 1.35
 
 func activate_power(team: int, index: int) -> bool:
 	if not can_activate_power(team, index):
 		return false
 	var slot_id = power_id(team, index)
 	var id = Powers.base_id(slot_id)
-	var strength := 2 if slot_id != id else 1
+	var strength := 2.0 if slot_id != id else 1.0
 	# The charge stays where it is: it was paid for once and it is not asked for again.
 	powers[team].cool[index] = power_wait(team, index)
+	var verdict: Dictionary = judge(team, index)
+	if verdict.grade > 0 and verdict.chain:
+		strength *= CHAIN_STRENGTH
+	events.append({"kind": "power", "power": index, "id": id, "team": team, "p": players[team].p, "pilot": acting if acting >= 0 else team})
+	if id == "echo":
+		var last := String(powers[team].last)
+		events.append({"kind": "echo", "id": last, "team": team, "p": players[team].p})
+		cast_power(team, last, ECHO_STRENGTH * strength)
+	else:
+		cast_power(team, id, strength)
+	settle_combo(team, index, verdict)
+	return true
+
+static func times(count: int, strength: float) -> int:
+	# A whole number of something, stretched by how strong the power came out.
+	return maxi(1, roundi(count * strength))
+
+func cast_power(team: int, id: String, strength: float) -> void:
+	# What each power does. `strength`: 1 as bought, 2 out of a relic, a half as an echo.
 	var p: Dictionary = players[team]
 	var heading = forward_direction(team, p.angle)
-	events.append({"kind": "power", "power": index, "id": id, "team": team, "p": p.p, "pilot": acting if acting >= 0 else team})
+	var first: int = next_id
+	drone_waits = true
 	match id:
 		"blast":
 			shoot(team, 1)
@@ -1283,10 +1621,11 @@ func activate_power(team: int, index: int) -> bool:
 			p.cooldown = 0.0
 		"air":
 			# Stratified random spread leaves a useful fan, even on unlucky rolls.
-			for pellet in range(AIR_PELLETS):
-				var angle = lerpf(-AIR_SPREAD, AIR_SPREAD, pellet / float(AIR_PELLETS - 1))
+			var pellets: int = AIR_PELLETS if strength >= 1.0 else 3
+			for pellet in range(pellets):
+				var angle = lerpf(-AIR_SPREAD, AIR_SPREAD, pellet / float(pellets - 1))
 				angle += power_rng.randf_range(-0.055, 0.055)
-				spawn_ball(team, heading.rotated(angle), 3, AIR_DAMAGE * strength)
+				spawn_ball(team, heading.rotated(angle), 3, times(AIR_DAMAGE, maxf(strength, 1.0)))
 			p.cooldown = FIRE_INTERVAL
 		"ghost":
 			powers[team].ghost_time = GHOST_SECONDS * strength
@@ -1323,7 +1662,7 @@ func activate_power(team: int, index: int) -> bool:
 			events.append({"kind": "thorns", "team": team, "p": p.p, "seconds": THORNS_SECONDS * strength})
 		"sniper":
 			# One round, twice as fast, three lives and no ricochet; a pilot it hits goes down.
-			spawn_ball(team, assist_heading(team), 4, SNIPER_DAMAGE * strength)
+			spawn_ball(team, assist_heading(team), 4, times(SNIPER_DAMAGE, strength))
 			balls.back().v *= SNIPER_SPEED
 			balls.back().bounces = max_bounces
 			p.cooldown = FIRE_INTERVAL
@@ -1340,7 +1679,7 @@ func activate_power(team: int, index: int) -> bool:
 		"ricochet":
 			# A round with four ricochets to spare, twice as hard once it has bounced.
 			spawn_ball(team, assist_heading(team), 6, 1)
-			balls.back().bounces = -RICOCHET_EXTRA * strength
+			balls.back().bounces = -times(RICOCHET_EXTRA, strength)
 			p.cooldown = FIRE_INTERVAL
 			events.append({"kind": "shot", "p": p.p, "team": team, "power": 6})
 		"emp":
@@ -1351,12 +1690,15 @@ func activate_power(team: int, index: int) -> bool:
 		"dome":
 			powers[team].dome_time = DOME_SECONDS * strength
 			events.append({"kind": "dome", "team": team, "p": p.p, "seconds": DOME_SECONDS * strength})
-		"slow":
-			powers[team].slow_time = SLOW_SECONDS * strength
-			events.append({"kind": "slow_field", "team": team, "p": p.p, "seconds": SLOW_SECONDS * strength})
+		"drone":
+			powers[team].drone_time = DRONE_SECONDS * strength
+			events.append({"kind": "drone", "team": team, "p": drone_place(team), "seconds": DRONE_SECONDS * strength})
+		"acid":
+			powers[team].acid_time = ACID_SECONDS * strength
+			events.append({"kind": "acid", "team": team, "p": p.p, "seconds": ACID_SECONDS * strength})
 		"sponge":
-			powers[team].sponge_time = SPONGE_SECONDS
-			events.append({"kind": "sponge", "team": team, "p": p.p, "seconds": SPONGE_SECONDS})
+			powers[team].sponge_time = SPONGE_SECONDS * minf(strength, 1.0)
+			events.append({"kind": "sponge", "team": team, "p": p.p, "seconds": SPONGE_SECONDS * minf(strength, 1.0)})
 		"immune":
 			# Shakes off the frost and the daze, and nothing puts it down again for a while.
 			powers[team].immune_time = IMMUNE_SECONDS * strength
@@ -1365,11 +1707,54 @@ func activate_power(team: int, index: int) -> bool:
 			events.append({"kind": "immune", "team": team, "p": p.p, "seconds": IMMUNE_SECONDS * strength})
 		_:
 			if Powers.is_ultimate(id):
-				# Ultimates take two seconds of glow before they land.
+				# Ultimates take two seconds of glow before they land; an echo of one, half of that.
 				powers[team].ultimate_id = id
-				powers[team].ultimate_windup = ULTIMATE_WINDUP
+				powers[team].ultimate_strength = minf(strength, CHAIN_STRENGTH)
+				powers[team].ultimate_windup = ULTIMATE_WINDUP * minf(strength, 1.0)
 			events.append({"kind": "ultimate_charge", "id": id, "team": team, "p": p.p, "pilot": acting if acting >= 0 else team})
-	return true
+			drone_waits = false
+			return
+	drone_waits = false
+	# An ultimate says so when it lands; everything else, here.
+	powers[team].last = id
+	powers[team].used[id] = elapsed
+	drone_copy(team, first)
+
+# ------------------------------------------------------------------ drone
+var drone_waits := false        # a power is still building its rounds: they are copied together at the end
+
+func drone_angle(team: int) -> float:
+	# Across the arc from the pilot; next to it when the pilot stands in the middle.
+	var angle: float = -float(players[team].angle)
+	if absf(angle - players[team].angle) * TRACK_WIDTH < DRONE_GAP:
+		angle = players[team].angle + DRONE_GAP / TRACK_WIDTH * (1.0 if players[team].angle <= 0 else -1.0)
+	return clampf(angle, -track_limit, track_limit)
+
+func drone_place(team: int) -> Vector2:
+	return track_position(team, drone_angle(team))
+
+func drone_copy(team: int, first: int) -> void:
+	if powers[team].drone_time <= 0:
+		return
+	var angle: float = drone_angle(team)
+	var at: Vector2 = track_position(team, angle)
+	var way: Vector2 = forward_direction(team, angle)
+	var ahead: Vector2 = forward_direction(team, players[team].angle)
+	var fired: Array = balls.filter(func(b): return int(b.id) >= first and int(b.owner) == team and int(b.get("power", 0)) != 7)
+	for ball in fired:
+		while balls.size() >= MAX_BALLS:
+			balls.remove_at(0)
+		var twin: Dictionary = ball.duplicate()
+		var lean: float = ahead.angle_to(ball.v)
+		var heading: Vector2 = way.rotated(-lean)
+		twin.id = next_id
+		twin.p = at + heading * 0.64
+		twin.v = heading * ball.v.length()
+		twin["drone"] = true
+		balls.append(twin)
+		next_id += 1
+	if not fired.is_empty():
+		events.append({"kind": "drone_shot", "team": team, "p": at, "heading": way})
 
 func step_ultimate(team: int, dt: float) -> void:
 	var state: Dictionary = powers[team]
@@ -1431,47 +1816,58 @@ func step_ultimate(team: int, dt: float) -> void:
 func fire_ultimate(team: int) -> void:
 	var state: Dictionary = powers[team]
 	var id = String(state.ultimate_id)
-	events.append({"kind": "ultimate", "id": id, "team": team, "p": players[team].p, "pilot": acting if acting >= 0 else team})
+	var part: float = float(state.ultimate_strength)
+	events.append({"kind": "ultimate", "id": id, "team": team, "p": players[team].p, "pilot": acting if acting >= 0 else team, "echo": part < 1.0})
+	state.last = id
+	state.used[id] = elapsed
 	match id:
 		"sun_ray":
 			# The first bite lands with the flash; the rest are counted out after it.
 			state.ultimate_time = SUN_RAY_SECONDS
 			state.ultimate_tick = SUN_RAY_TICK
-			state.ultimate_shots = roundi(SUN_RAY_SECONDS / SUN_RAY_TICK) - 1
+			state.ultimate_shots = times(roundi(SUN_RAY_SECONDS / SUN_RAY_TICK), part) - 1
 			sun_ray_bite(team)
 		"sun_beam":
-			state.ultimate_time = SUN_BEAM_SECONDS
+			var bites: int = times(roundi(SUN_BEAM_SECONDS / SUN_RAY_TICK), part) + (2 if combo_on(team, "sun_beam_rapid") else 0)
+			state.ultimate_time = SUN_RAY_TICK * bites
 			state.ultimate_tick = SUN_RAY_TICK
-			state.ultimate_shots = roundi(SUN_BEAM_SECONDS / SUN_RAY_TICK) - 1
+			state.ultimate_shots = bites - 1
 			sun_beam_bite(team)
 		"meteors":
-			state.ultimate_time = METEOR_SECONDS
+			var rain: int = times(METEOR_COUNT, part) + (6 if combo_on(team, "meteors_magnet") else 0)
+			state.ultimate_time = METEOR_SECONDS / METEOR_COUNT * rain
 			state.ultimate_tick = METEOR_SECONDS / METEOR_COUNT
-			state.ultimate_shots = METEOR_COUNT - 1
+			state.ultimate_shots = rain - 1
 			sky_strike(team, "meteor", METEOR_DAMAGE, METEOR_RADIUS)
 		"thunder":
-			state.ultimate_time = THUNDER_SECONDS
+			state.ultimate_time = THUNDER_SECONDS * part
 			state.ultimate_tick = THUNDER_SECONDS / THUNDER_COUNT
-			state.ultimate_shots = THUNDER_COUNT - 1
+			state.ultimate_shots = times(THUNDER_COUNT, part) - 1
 			sky_strike(team, "thunder", THUNDER_DAMAGE, THUNDER_RADIUS)
 		"singularity":
 			state.ultimate_time = SINGULARITY_PULL
 			state.ultimate_shots = 0
+			state.swallowed = 0
 			events.append({"kind": "singularity", "team": team, "p": players[team].p, "seconds": SINGULARITY_PULL})
 		"sentries":
-			deploy_turrets(team)
+			deploy_turrets(team, part)
 		"bloom":
-			bloom_bricks(team)
+			bloom_bricks(team, times(BLOOM_HEAL, part))
 		"plunder":
-			state.plunder_time = PLUNDER_SWAP
+			if part < 1.0:
+				# Swapping the walls again would only give them back: the echo picks pockets instead.
+				pick_pockets(team)
+			else:
+				state.plunder_time = PLUNDER_SWAP
 		"surge":
-			state.surge_time = SURGE_SECONDS
+			state.surge_time = SURGE_SECONDS * part
 			players[team].cooldown = 0.0
-			events.append({"kind": "surge", "team": team, "p": players[team].p, "seconds": SURGE_SECONDS, "gain": BOOST_DAMAGE - 1})
+			events.append({"kind": "surge", "team": team, "p": players[team].p, "seconds": SURGE_SECONDS * part, "gain": BOOST_DAMAGE - 1})
 		"volley":
-			state.ultimate_time = MISSILE_GAP * MISSILE_COUNT + MISSILE_FLIGHT
+			var salvo: int = times(MISSILE_COUNT, part)
+			state.ultimate_time = MISSILE_GAP * salvo + MISSILE_FLIGHT
 			state.ultimate_tick = MISSILE_GAP
-			state.ultimate_shots = MISSILE_COUNT - 1
+			state.ultimate_shots = salvo - 1
 			launch_missile(team)
 		"b_charge":
 			shoot(team, 1)
@@ -1523,10 +1919,14 @@ func fire_ultimate(team: int) -> void:
 		"b_drill":
 			state.pierce_time = PIERCE_SECONDS * 1.2
 		"plating":
-			state.plating_time = PLATING_SECONDS
-			events.append({"kind": "plating", "team": team, "p": players[team].p, "seconds": PLATING_SECONDS, "gain": PLATING_SOAK})
+			state.plating_time = PLATING_SECONDS * part
+			if combo_on(team, "plating_mirror"):
+				state.mirror_time = maxf(state.mirror_time, state.plating_time)
+			events.append({"kind": "plating", "team": team, "p": players[team].p, "seconds": PLATING_SECONDS * part, "gain": PLATING_SOAK})
 
 func sun_ray_bite(team: int, half_width: float = SUN_RAY_HALF_WIDTH) -> void:
+	if combo_on(team, "sun_ray_laser"):
+		half_width *= 1.4
 	ultimate_blow = true
 	# A band as wide as four bricks, straight out of the pilot and past the wall.
 	var origin: Vector2 = players[team].p
@@ -1616,6 +2016,12 @@ func sky_hit(team: int, kind: String, damage: int, radius: float, at: Vector2) -
 	ultimate_blow = false
 	if players[enemy].p.distance_to(at) <= radius:
 		ultimate_hit_player(enemy, damage, players[enemy].p)
+	if kind == "thunder" and combo_on(team, "thunder_emp"):
+		for slot in range(POWER_SLOTS - 1):
+			powers[enemy].cool[slot] += 1.0
+	if kind == "missile" and combo_on(team, "volley_cluster"):
+		# Each missile spills three shards back towards the rest of the wall.
+		shed_shards(team, at, Vector2(0, 1 if enemy == 1 else -1), 3)
 	events.append({"kind": kind, "team": team, "p": at, "radius": radius})
 
 # Rockets in the air: {team, at, t (seconds to impact), damage, radius, kind}. The damage
@@ -1672,7 +2078,7 @@ func fire_bazooka(team: int) -> void:
 		best = nearest_along
 	if best != INF and best > 0.0:
 		# It punches into the wall before it bursts, so the blast takes rows, not a corner.
-		best += 0.8
+		best += 1.5 if combo_on(team, "b_forge_pierce") else 0.8
 	if best == INF:
 		best = 0.0
 		for step in range(1, 80):
@@ -1681,7 +2087,7 @@ func fire_bazooka(team: int) -> void:
 			best = step * 0.25
 	var at: Vector2 = origin + heading * best
 	var flight = BAZOOKA_WINDUP + best / BAZOOKA_SPEED
-	rockets.append({"team": team, "at": at, "t": flight, "damage": BAZOOKA_DAMAGE, "radius": BAZOOKA_RADIUS, "kind": "bazooka"})
+	rockets.append({"team": team, "at": at, "t": flight, "damage": BAZOOKA_DAMAGE, "radius": BAZOOKA_RADIUS * (1.35 if combo_on(team, "b_forge_pierce") else 1.0) * lerpf(0.7, 1.0, float(powers[team].ultimate_strength)), "kind": "bazooka"})
 	powers[team].ultimate_time = flight + 0.2
 	events.append({"kind": "bazooka_fire", "team": team, "p": origin, "at": at, "heading": heading, "seconds": flight, "windup": BAZOOKA_WINDUP})
 
@@ -1767,6 +2173,7 @@ func singularity_pull(team: int, dt: float) -> void:
 		if distance <= SINGULARITY_SWALLOW:
 			balls.remove_at(index)
 			powers[team].ultimate_shots = mini(powers[team].ultimate_shots + 1, SINGULARITY_HOLD)
+			powers[team].swallowed = int(powers[team].get("swallowed", 0)) + 1
 			events.append({"kind": "swallow", "team": team, "p": core})
 			index -= 1
 			continue
@@ -1818,8 +2225,11 @@ func shock_wave(team: int) -> void:
 	# Nothing is spared: the wave is one blow across the whole wall, and the rows behind the
 	# front are sheltered by taking less, not by being missed.
 	var marks: Array = []
+	# SUPERNOVA: what the vortex ate comes back in the blow, up to two more lives on every row.
+	var more: int = mini(2, ceili(int(powers[team].get("swallowed", 0)) / 4.0)) if combo_on(team, "singularity_rapid") else 0
 	for rank in rows.keys():
 		var bite: int = SHOCK_FRONT if int(rank) == 0 else (SHOCK_SECOND if int(rank) == 1 else SHOCK_REST)
+		bite = times(bite, float(powers[team].ultimate_strength)) + more
 		for index in rows[rank]:
 			marks.append({"p": bricks[index].p, "bite": bite})
 			ultimate_blow = true
@@ -1834,13 +2244,14 @@ func shock_wave(team: int) -> void:
 			ball.ttl = BALL_LIFE
 	events.append({"kind": "shock_wave", "team": team, "p": core, "marks": marks})
 
-func deploy_turrets(team: int) -> void:
+func deploy_turrets(team: int, part: float = 1.0) -> void:
 	# Two platforms in the middle of the ring, one on each side of the centre. They stand
 	# in the open on purpose: they shoot for you, and they can be shot.
-	for spot in TURRET_SPOTS:
-		turrets.append({"id": next_id, "team": team, "p": spot, "hp": TURRET_LIVES, "cooldown": TURRET_INTERVAL * 0.5, "alive": true, "aim": forward_direction(team, 0.0)})
+	var spots: Array = TURRET_SPOTS if part >= 1.0 else TURRET_SPOTS.slice(0, 1)
+	for spot in spots:
+		turrets.append({"id": next_id, "team": team, "p": spot, "hp": TURRET_LIVES, "cooldown": TURRET_INTERVAL * 0.5, "alive": true, "aim": forward_direction(team, 0.0), "ghost": combo_on(team, "sentries_ghost")})
 		next_id += 1
-	events.append({"kind": "sentries", "team": team, "spots": TURRET_SPOTS.duplicate()})
+	events.append({"kind": "sentries", "team": team, "spots": spots.duplicate()})
 
 func clear_line(from: Vector2, to: Vector2, team: int, watch_pilot: bool = false) -> bool:
 	# Nothing of that team's wall standing between these two points — and, when it matters,
@@ -1894,7 +2305,7 @@ func step_turrets(dt: float) -> void:
 			balls.remove_at(0)
 		# The sentry's round: two of damage, standard rate, and no ricochet at all.
 		balls.append({"id": next_id, "owner": int(turret.team), "p": turret.p + turret.aim * (TURRET_RADIUS + 0.22), "v": turret.aim * BALL_SPEED,
-			"bounces": max_bounces, "boosted": false, "damage": TURRET_DAMAGE, "ttl": BALL_LIFE, "power": 0, "ghost": false, "held": false})
+			"bounces": max_bounces, "boosted": false, "damage": TURRET_DAMAGE, "ttl": BALL_LIFE, "power": 0, "ghost": turret.get("ghost", false) or powers[int(turret.team)].ghost_time > 0, "held": false})
 		next_id += 1
 		events.append({"kind": "turret_shot", "team": int(turret.team), "p": turret.p, "heading": turret.aim})
 
@@ -1906,7 +2317,7 @@ func damage_turret(index: int, damage: int, at: Vector2) -> void:
 	turret.alive = turret.hp > 0
 	events.append({"kind": "turret_down" if not turret.alive else "turret_hit", "team": int(turret.team), "p": at, "hp": turret.hp})
 
-func weld_bricks(team: int, strength: int = 1) -> void:
+func weld_bricks(team: int, strength: float = 1.0) -> void:
 	# One life back on every brick of yours that has taken a hit, and nothing at all for the
 	# ones already down: a patch between rounds, not a wall raised from rubble.
 	var mended: Array = []
@@ -1914,18 +2325,18 @@ func weld_bricks(team: int, strength: int = 1) -> void:
 		var brick: Dictionary = bricks[index]
 		if brick.team != team or not brick.alive or brick.hp >= brick_lives:
 			continue
-		brick.hp = mini(brick.hp + WELD_HEAL * strength, brick_lives)
+		brick.hp = mini(brick.hp + times(WELD_HEAL, strength), brick_lives)
 		mended.append(index)
-	events.append({"kind": "weld", "team": team, "bricks": mended, "heal": WELD_HEAL * strength, "p": players[team].p})
+	events.append({"kind": "weld", "team": team, "bricks": mended, "heal": times(WELD_HEAL, strength), "p": players[team].p})
 
 func steer_magnets(dt: float) -> void:
 	# A magnet bends its owner's rounds towards the nearest enemy brick ahead of them. It
 	# turns, it never steers: a round pointed at the wrong half of the arena stays wrong.
 	for team in range(2):
-		if powers[team].magnet_time <= 0:
-			continue
+		var pulling: bool = powers[team].magnet_time > 0
 		for ball in balls:
-			if ball.owner != team or ball.get("held", false):
+			var swarm: bool = ball.get("swarm", false)
+			if ball.owner != team or ball.get("held", false) or not (pulling or swarm):
 				continue
 			var heading: Vector2 = ball.v.normalized()
 			var best: Vector2 = Vector2.ZERO
@@ -1935,7 +2346,7 @@ func steer_magnets(dt: float) -> void:
 					continue
 				var offset: Vector2 = brick.p - ball.p
 				var reach: float = offset.length()
-				if reach > MAGNET_REACH or offset.dot(heading) <= 0:
+				if reach > MAGNET_REACH * (SWARM_REACH if swarm else 1.0) or offset.dot(heading) <= 0:
 					continue
 				var gap: float = absf(angle_difference(heading.angle(), offset.angle())) * reach
 				if gap < best_gap:
@@ -1943,20 +2354,20 @@ func steer_magnets(dt: float) -> void:
 					best = brick.p
 			if best == Vector2.ZERO:
 				continue
-			var pull: float = MAGNET_TURN * dt
+			var pull: float = MAGNET_TURN * (SWARM_TURN if swarm else 1.0) * dt
 			var wanted: float = (best - ball.p).angle()
 			ball.v = ball.v.rotated(clampf(angle_difference(ball.v.angle(), wanted), -pull, pull))
 
-func bloom_bricks(team: int) -> void:
+func bloom_bricks(team: int, heal: int = BLOOM_HEAL) -> void:
 	# Two lives back on every brick; the ones already whole grow instead.
 	var healed: Array = []
 	for index in range(bricks.size()):
 		var brick: Dictionary = bricks[index]
 		if brick.team != team or not brick.alive:
 			continue
-		brick.hp = mini(brick.hp + BLOOM_HEAL, BRICK_MAX_LIVES)
+		brick.hp = mini(brick.hp + heal, BRICK_MAX_LIVES)
 		healed.append(index)
-	events.append({"kind": "bloom", "team": team, "bricks": healed, "heal": BLOOM_HEAL, "p": players[team].p})
+	events.append({"kind": "bloom", "team": team, "bricks": healed, "heal": heal, "p": players[team].p})
 
 func plunder_bricks(team: int) -> void:
 	# Swap the two walls, brick for brick: the layout is already mirrored, so the same
@@ -1970,9 +2381,28 @@ func plunder_bricks(team: int) -> void:
 		theirs.hp = keep
 		mine.alive = mine.hp > 0
 		theirs.alive = theirs.hp > 0
+		if theirs.hp > 1 and combo_on(team, "plunder_thorns"):
+			# A gift with a needle in it: whole enough to be taken, one life short.
+			theirs.hp -= 1
 	events.append({"kind": "plunder", "team": team, "p": players[team].p})
 
-func shock_pulse(team: int, strength: int = 1) -> void:
+func pick_pockets(team: int) -> void:
+	# The echo of a plunder: a life out of each of the rival's six strongest bricks, into your six weakest.
+	var mine: Array = []
+	var theirs: Array = []
+	for index in range(bricks.size()):
+		if bricks[index].alive:
+			(mine if bricks[index].team == team else theirs).append(index)
+	mine.sort_custom(func(a, b): return bricks[a].hp < bricks[b].hp)
+	theirs.sort_custom(func(a, b): return bricks[a].hp > bricks[b].hp)
+	for index in theirs.slice(0, 6):
+		damage_brick(index, 1, team, bricks[index].p, true)
+	var mended: Array = mine.slice(0, 6)
+	for index in mended:
+		bricks[index].hp = mini(bricks[index].hp + 1, BRICK_MAX_LIVES)
+	events.append({"kind": "weld", "team": team, "bricks": mended, "heal": 1, "p": players[team].p})
+
+func shock_pulse(team: int, strength: float = 1.0) -> void:
 	# Sweeps the field clean and leaves the rival on the floor for a few seconds.
 	var enemy = 1 - team
 	balls.clear()
@@ -2010,19 +2440,19 @@ static func team_walls(team: int, layout: Dictionary = {}) -> Array:
 		var left = min_x - BRICK_EXTENT.x * narrow_of(layout) - WALL_OVERHANG
 		var right = max_x + BRICK_EXTENT.x * narrow_of(layout) + WALL_OVERHANG
 		if right - left <= WALL_MAX_SPAN:
-			slabs.append({"a": Vector2(left, y), "b": Vector2(right, y)})
+			slabs.append({"a": Vector2(left, y), "b": Vector2(right, y), "team": team})
 			continue
 		# A wide bank keeps a hole in the middle: the rival still has a line, with work.
 		var middle = (left + right) * 0.5
-		slabs.append({"a": Vector2(left, y), "b": Vector2(middle - WALL_SPLIT_GAP * 0.5, y)})
-		slabs.append({"a": Vector2(middle + WALL_SPLIT_GAP * 0.5, y), "b": Vector2(right, y)})
+		slabs.append({"a": Vector2(left, y), "b": Vector2(middle - WALL_SPLIT_GAP * 0.5, y), "team": team})
+		slabs.append({"a": Vector2(middle + WALL_SPLIT_GAP * 0.5, y), "b": Vector2(right, y), "team": team})
 	return slabs
 
-func drain_ultimate(team: int, strength: int = 1) -> void:
+func drain_ultimate(team: int, strength: float = 1.0) -> void:
 	# Pulls charge out of the rival's ultimate into your own, and breaks a wind-up in half:
 	# the answer to an ultimate you can see coming.
 	var enemy = 1 - team
-	var steal: int = mini(DRAIN_STEAL * strength, int(powers[enemy].charge[POWER_SLOTS - 1]))
+	var steal: int = mini(times(DRAIN_STEAL, strength), int(powers[enemy].charge[POWER_SLOTS - 1]))
 	powers[enemy].charge[POWER_SLOTS - 1] -= steal
 	var cost = power_charge_cost(team, POWER_SLOTS - 1)
 	if cost > 0:
@@ -2033,12 +2463,13 @@ func drain_ultimate(team: int, strength: int = 1) -> void:
 		powers[enemy].ultimate_id = ""
 	events.append({"kind": "drain", "team": team, "p": players[team].p, "from": players[enemy].p, "stolen": steal, "interrupted": broke})
 
-func emp_pulse(team: int, strength: int = 1) -> void:
+func emp_pulse(team: int, strength: float = 1.0) -> void:
 	# Switches off everything the rival has running and sets the kit back: mirror, walls,
 	# plating, thorns, magnet, piercing, ghost rounds, overload, the new shields.
 	var enemy = 1 - team
-	for timer_name in ["mirror_time", "walls_time", "plating_time", "thorns_time", "magnet_time", "pierce_time", "ghost_time", "surge_time", "dome_time", "slow_time", "sponge_time", "immune_time", "rapid_time", "laser_time"]:
+	for timer_name in ["mirror_time", "walls_time", "plating_time", "thorns_time", "magnet_time", "pierce_time", "ghost_time", "surge_time", "dome_time", "sponge_time", "immune_time", "rapid_time", "laser_time", "drone_time", "acid_time"]:
 		powers[enemy][timer_name] = 0.0
+	powers[enemy].combo = {}
 	for slot in range(POWER_SLOTS - 1):
 		powers[enemy].cool[slot] += EMP_DELAY * strength
 	events.append({"kind": "emp", "team": team, "p": players[team].p, "target": players[enemy].p})
@@ -2065,26 +2496,48 @@ func launch_mortar(team: int) -> void:
 	events.append({"kind": "mortar_launch", "team": team, "p": players[team].p, "target": at, "flight": MORTAR_FLIGHT})
 
 func mortar_land(team: int) -> void:
-	var at = Vector2(powers[team].mortar_x, powers[team].mortar_y)
+	mortar_hit(team, Vector2(powers[team].mortar_x, powers[team].mortar_y))
+
+func mortar_hit(team: int, at: Vector2, part: float = 1.0) -> void:
+	var damage: int = times(MORTAR_DAMAGE, part * float(powers[team].get("mortar_strength", 1.0)))
 	for index in range(bricks.size()):
 		var brick: Dictionary = bricks[index]
 		if brick.alive and brick.team != team and brick.p.distance_to(at) <= MORTAR_RADIUS:
-			damage_brick(index, (MORTAR_DAMAGE * int(powers[team].get("mortar_strength", 1))), team, brick.p, true)
+			damage_brick(index, damage, team, brick.p, true)
 	var enemy = 1 - team
 	if players[enemy].p.distance_to(at) <= MORTAR_RADIUS:
-		damage_player(enemy, (MORTAR_DAMAGE * int(powers[team].get("mortar_strength", 1))), at)
+		damage_player(enemy, damage, at)
 	events.append({"kind": "mortar", "team": team, "p": at, "radius": MORTAR_RADIUS})
 
+func more_mortars(team: int, count: int) -> void:
+	# BOMBARDEAMENTO: the next strongest bricks get a shell each, away from the ones already marked.
+	var marks: Array = [Vector2(powers[team].mortar_x, powers[team].mortar_y)]
+	var strongest: Array = bricks.filter(func(b): return b.alive and b.team != team)
+	strongest.sort_custom(func(a, b): return a.hp * 10.0 + absf(a.p.y) > b.hp * 10.0 + absf(b.p.y))
+	for brick in strongest:
+		if marks.size() > count:
+			break
+		if marks.any(func(at): return at.distance_to(brick.p) < MORTAR_RADIUS):
+			continue
+		marks.append(brick.p)
+		var flight: float = MORTAR_FLIGHT + 0.16 * (marks.size() - 1)
+		powers[team].shells.append({"at": brick.p, "t": flight})
+		events.append({"kind": "mortar_launch", "team": team, "p": players[team].p, "target": brick.p, "flight": flight})
+
 func cluster_burst(ball: Dictionary) -> void:
-	# The shell breaks into shards that fan out from where it struck, one bounce each.
-	var back: Vector2 = -ball.v.normalized()
-	for k in range((CLUSTER_SHARDS * int(ball.get("strength", 1)))):
-		var heading: Vector2 = back.rotated(lerpf(-1.3, 1.3, k / float((CLUSTER_SHARDS * int(ball.get("strength", 1))) - 1)))
+	# The shell goes off where it struck, and its shards leave all around, one bounce each.
+	pop(ball)
+	shed_shards(int(ball.owner), ball.p, -ball.v.normalized(), times(CLUSTER_SHARDS, float(ball.get("strength", 1.0))), ball.get("ghost", false), PI)
+	events.append({"kind": "cluster", "team": ball.owner, "p": ball.p})
+
+func shed_shards(team: int, at: Vector2, back: Vector2, count: int, ghost: bool = false, open: float = 1.3) -> void:
+	for k in range(count):
+		# (A full circle does not throw two down the same line.)
+		var heading: Vector2 = back.rotated(lerpf(-open, open, k / float(maxi(count - (0 if open >= PI else 1), 1))))
 		while balls.size() >= MAX_BALLS:
 			balls.remove_at(0)
-		balls.append({"id": next_id, "owner": ball.owner, "p": ball.p + heading * 0.2, "v": heading * BALL_SPEED * 0.85, "bounces": max_bounces - 1, "boosted": false, "damage": 1, "ttl": 0.9, "power": 7, "ghost": false})
+		balls.append({"id": next_id, "owner": team, "p": at + heading * 0.2, "v": heading * BALL_SPEED * 0.85, "bounces": max_bounces - 1, "boosted": false, "damage": 1, "ttl": 0.9, "power": 7, "ghost": ghost})
 		next_id += 1
-	events.append({"kind": "cluster", "team": ball.owner, "p": ball.p})
 
 func absorb_ball(ball: Dictionary, defender: int) -> void:
 	# The sponge swallows the round and turns it into charge for every button.
@@ -2095,8 +2548,11 @@ func absorb_ball(ball: Dictionary, defender: int) -> void:
 			if powers[defender].charge[index] == cost:
 				events.append({"kind": "power_ready", "power": index, "team": defender, "p": players[defender].p})
 	events.append({"kind": "absorb", "team": defender, "p": ball.p})
+	if combo_on(defender, "sponge_thorns") or (powers[defender].sponge_time > 0 and powers[defender].thorns_time > 0):
+		damage_player(int(ball.owner), THORNS_BITE, ball.p)
+		events.append({"kind": "thorns_bite", "team": defender, "p": ball.p})
 
-func rebuild_bricks(team: int, strength: int = 1) -> void:
+func rebuild_bricks(team: int, strength: float = 1.0) -> void:
 	# Bring fallen bricks back whole, starting with the ones closest to the goal.
 	var fallen: Array = []
 	for index in range(bricks.size()):
@@ -2104,7 +2560,7 @@ func rebuild_bricks(team: int, strength: int = 1) -> void:
 			fallen.append(index)
 	fallen.sort_custom(func(a, b): return absf(bricks[a].p.y) > absf(bricks[b].p.y))
 	var restored: Array = []
-	for index in fallen.slice(0, REBUILD_BRICKS * strength):
+	for index in fallen.slice(0, times(REBUILD_BRICKS, strength)):
 		bricks[index].hp = brick_lives
 		bricks[index].alive = true
 		restored.append(index)
@@ -2132,14 +2588,50 @@ func laser_length(origin: Vector2, heading: Vector2) -> float:
 			reach = minf(reach, contact.t * limit)
 	return reach
 
-func laser_path(origin: Vector2, heading: Vector2) -> Array:
+func laser_stop(team: int, origin: Vector2, heading: Vector2, reach: float) -> float:
+	# How far the lance gets: it dies on the first barrier, bumper or raised wall in its way, unless this pilot is firing
+	# ghost rounds, and on the second brick, unless it is piercing.
+	var travel: Vector2 = heading * reach
+	var best := 1.0
+	if powers[team].ghost_time <= 0:
+		var fences: Array = barriers + (wall_slabs[1 - team] if powers[1 - team].walls_time > 0 else [])
+		for fence in fences:
+			best = minf(best, sweep_capsule(origin, travel, fence.a, fence.b, BARRIER_RADIUS + LASER_WIDTH * 0.5).t)
+		for obstacle in obstacles:
+			var t: float = segment_circle(origin, travel, obstacle.p, float(obstacle.get("radius", OBSTACLE_RADIUS)) + LASER_WIDTH * 0.5)
+			if t >= 0.0:
+				best = minf(best, t)
+	if powers[team].pierce_time <= 0:
+		var met: Array = laser_bricks(team, origin, travel)
+		if met.size() >= LASER_DEPTH and met[LASER_DEPTH - 1][0] < best:
+			best = minf(best, met[LASER_DEPTH - 1][0] + 0.3 / reach)
+	return reach * best
+
+func laser_bricks(team: int, from: Vector2, travel: Vector2) -> Array:
+	# The rival's bricks on this line, nearest first: [how far along, which].
+	var met: Array = []
+	for index in range(bricks.size()):
+		var brick: Dictionary = bricks[index]
+		if not brick.alive or brick.team == team:
+			continue
+		var extent = brick_extent * brick_scale(brick.hp) + Vector2.ONE * LASER_WIDTH * (2.0 if combo_on(team, "pierce_laser") else 1.0)
+		var t = segment_box((from - brick.p).rotated(-brick.rotation), travel.rotated(-brick.rotation), Vector2.ZERO, extent)
+		if t >= 0:
+			met.append([t, index])
+	met.sort_custom(func(a, b): return a[0] < b[0])
+	return met
+
+func laser_path(origin: Vector2, heading: Vector2, team: int = -1) -> Array:
 	# The whole folded beam: the corner it meets, the one after that, and so on. Reflected
-	# off the arena outline the same way a shot is, up to LASER_BOUNCES times.
+	# off the arena outline the same way a shot is, up to LASER_BOUNCES times. With a `team`, only as far as that pilot's
+	# lance really gets.
 	var points: Array = [origin]
 	var at = origin
 	var way = heading
 	for fold in range(LASER_BOUNCES + 1):
 		var reach = laser_length(at, way)
+		if team >= 0:
+			reach = laser_stop(team, at, way, reach)
 		var hit = at + way * reach
 		points.append(hit)
 		if fold == LASER_BOUNCES:
@@ -2164,30 +2656,30 @@ func laser_path(origin: Vector2, heading: Vector2) -> Array:
 	return points
 
 func fire_laser(team: int) -> void:
-	var origin: Vector2 = players[team].p
-	var heading: Vector2 = forward_direction(team, players[team].angle)
-	var path: Array = laser_path(origin, heading)
+	laser_bite(team, players[team].p, forward_direction(team, players[team].angle))
+	if combo_on(team, "drone_laser") and powers[team].drone_time > 0:
+		var angle: float = drone_angle(team)
+		laser_bite(team, track_position(team, angle), forward_direction(team, angle), true)
+
+func laser_bite(team: int, origin: Vector2, heading: Vector2, drone: bool = false) -> void:
+	var path: Array = laser_path(origin, heading, team)
 	var hit: Array = []
 	var enemy = 1 - team
 	var caught_pilot = false
 	for leg in range(path.size() - 1):
 		var from: Vector2 = path[leg]
 		var travel: Vector2 = path[leg + 1] - from
-		for index in range(bricks.size()):
-			var brick: Dictionary = bricks[index]
-			if not brick.alive or brick.team == team or hit.has(index):
-				continue
-			var extent = brick_extent * brick_scale(brick.hp) + Vector2.ONE * LASER_WIDTH
-			var t = segment_box((from - brick.p).rotated(-brick.rotation), travel.rotated(-brick.rotation), Vector2.ZERO, extent)
-			if t >= 0:
-				hit.append(index)
+		for met in laser_bricks(team, from, travel):
+			if not hit.has(met[1]) and (hit.size() < LASER_DEPTH or powers[team].pierce_time > 0):
+				hit.append(met[1])
 		if segment_circle(from, travel, players[enemy].p, 0.43 + LASER_WIDTH) >= 0:
 			caught_pilot = true
-	for index in hit:
-		damage_brick(index, LASER_DAMAGE, team, bricks[index].p, true)
+	for n in range(hit.size()):
+		# Past its own depth (only a piercing lance gets there) it burns half as hard.
+		damage_brick(hit[n], LASER_DAMAGE if n < LASER_DEPTH else 1, team, bricks[hit[n]].p, true)
 	if caught_pilot:
 		damage_player(enemy, 1, players[enemy].p)
-	events.append({"kind": "laser", "team": team, "p": origin, "heading": heading, "length": origin.distance_to(path[1]), "path": path})
+	events.append({"kind": "laser", "team": team, "p": origin, "heading": heading, "length": origin.distance_to(path[1]), "path": path, "drone": drone})
 
 func credit_destroyed_brick(team: int) -> void:
 	powers[team].destroyed += 1
@@ -2223,6 +2715,20 @@ func absorb(team: int, damage: int) -> int:
 	shield_carry[team] = maxf(0.0, kept - whole)
 	return whole
 
+# The bricks the acid is still working on, and whether the blow being dealt is its own.
+var acid_bites: Array = []
+var acid_blow := false
+
+func step_acid(dt: float) -> void:
+	for n in range(acid_bites.size() - 1, -1, -1):
+		var bite: Dictionary = acid_bites[n]
+		bite.t -= dt
+		if bite.t <= 0:
+			acid_bites.remove_at(n)
+			acid_blow = true
+			damage_brick(int(bite.index), 1, int(bite.team), bricks[int(bite.index)].p, true)
+			acid_blow = false
+
 func damage_brick(index: int, damage: int, owner: int, at: Vector2, mark: bool = false, incoming: Vector2 = Vector2.ZERO) -> void:
 	var brick: Dictionary = bricks[index]
 	if not brick.alive or brick.team == owner:
@@ -2232,6 +2738,14 @@ func damage_brick(index: int, damage: int, owner: int, at: Vector2, mark: bool =
 		if damage <= 0:
 			events.append({"kind": "brick_hit", "p": at, "team": brick.team, "soaked": true, "bite": 0, "brick_id": index, "heading": incoming, "defense_open": false})
 			return
+	if float(brick.get("acid", 0.0)) > elapsed and not acid_blow:
+		damage *= 2
+	if powers[owner].acid_time > 0 and owner != brick.team and not acid_blow:
+		# Eaten from this blow on: the next one takes double, and the acid takes a life of its own in a while.
+		if float(brick.get("acid", 0.0)) <= elapsed:
+			acid_bites.append({"t": ACID_BITE_AFTER, "index": index, "team": owner})
+			events.append({"kind": "corrode", "team": brick.team, "p": brick.p, "brick_id": index, "seconds": 999.0 if combo_on(owner, "acid_rapid") else ACID_HOLD})
+		brick["acid"] = INF if combo_on(owner, "acid_rapid") else elapsed + ACID_HOLD
 	# Crystal plating soaks a life off every blow that lands, whatever threw it.
 	var bite: int = maxi(0, damage - (PLATING_SOAK if powers[brick.team].plating_time > 0 else 0))
 	brick.hp = maxi(0, brick.hp - bite)
@@ -2267,14 +2781,47 @@ func damage_player(index: int, damage: int, at: Vector2) -> void:
 		events.append({"kind": "stun", "p": at, "team": team, "pilot": index})
 
 func explode(ball: Dictionary) -> void:
+	var radius: float = EXPLOSION_RADIUS * float(ball.get("blast", 1.0))
+	var damage: int = times(EXPLOSION_DAMAGE, float(ball.get("strength", 1.0)))
 	for index in range(bricks.size()):
 		var brick: Dictionary = bricks[index]
-		if brick.alive and brick.team != ball.owner and brick.p.distance_to(ball.p) <= EXPLOSION_RADIUS:
-			damage_brick(index, (EXPLOSION_DAMAGE * int(ball.get("strength", 1))), ball.owner, brick.p, true)
+		if not brick.alive or brick.team == ball.owner:
+			continue
+		var gap: float = brick.p.distance_to(ball.p)
+		if gap <= radius:
+			damage_brick(index, damage if gap <= radius * EXPLOSION_HEART else maxi(1, damage - 1), ball.owner, brick.p, true)
 	var enemy: int = 1 - int(ball.owner)
-	if players[enemy].p.distance_to(ball.p) <= EXPLOSION_RADIUS:
-		damage_player(enemy, (EXPLOSION_DAMAGE * int(ball.get("strength", 1))), ball.p)
-	events.append({"kind": "explosion", "p": ball.p, "team": ball.owner, "radius": EXPLOSION_RADIUS})
+	if players[enemy].p.distance_to(ball.p) <= radius:
+		damage_player(enemy, damage, ball.p)
+	events.append({"kind": "explosion", "p": ball.p, "team": ball.owner, "radius": radius})
+	if ball.get("fan", false):
+		# FOGO DE ARTIFICIO with the shell thrown last: it opens into the fan's five.
+		shed_shards(int(ball.owner), ball.p, -ball.v.normalized(), AIR_PELLETS)
+
+func pop(ball: Dictionary) -> void:
+	# The small blast some rounds carry: the fan's fireworks and the ice of a QUEBRA-GELO.
+	explode({"p": ball.p, "v": ball.v, "owner": ball.owner, "strength": 0.5, "blast": 0.62})
+
+func cue_ball(ball: Dictionary, normal: Vector2) -> void:
+	# BILHAR: off the cushion and straight at the nearest brick the cushion leaves room for.
+	var best := Vector2.INF
+	for brick in bricks:
+		if not brick.alive or brick.team == ball.owner or (brick.p - ball.p).normalized().dot(normal) <= 0.08:
+			continue
+		if best == Vector2.INF or brick.p.distance_squared_to(ball.p) < best.distance_squared_to(ball.p):
+			best = brick.p
+	if best != Vector2.INF:
+		ball.v = (best - ball.p).normalized() * ball.v.length()
+
+func hop_target(ball: Dictionary, from: int) -> int:
+	# Where the ricochet round jumps next: one of the bricks within reach, never the one it has just struck.
+	var reach: Array = []
+	for index in range(bricks.size()):
+		if index != from and bricks[index].alive and bricks[index].team != ball.owner:
+			var gap: float = bricks[index].p.distance_to(ball.p)
+			if gap > 0.8 and gap < RICOCHET_LEAP:
+				reach.append(index)
+	return reach[int(float_scatter(int(ball.id) * 7 + int(ball.get("hops", 0)), 12.9898) * reach.size()) % reach.size()] if not reach.is_empty() else -1
 
 func aim_error(team: int, angle: float, target: Vector2) -> float:
 	# How far the pilot standing at this point of the rail is turned away from the target.
@@ -2366,12 +2913,15 @@ func shoot(team: int, power: int = 0) -> void:
 		var pilot: Dictionary = players[team]
 		pilot.cooldown = RAPID_INTERVAL
 		spawn_ball(team, assist_heading(team), power, bite, surged)
+		drone_copy(team, next_id - 1)
 		events.append({"kind": "shot", "p": pilot.p, "team": team, "power": power, "pilot": acting if acting >= 0 else team})
 		return
 	var p: Dictionary = players[team]
 	p.aim = forward_direction(team, p.angle)
-	p.cooldown = (SURGE_INTERVAL if surged else FIRE_INTERVAL) * (FREEZE_FIRE if powers[team].freeze_time > 0 else 1.0)
+	p.cooldown = (SURGE_INTERVAL if surged else FIRE_INTERVAL) * fire_pace(team)
 	spawn_ball(team, assist_heading(team), power, bite, surged)
+	if not drone_waits:
+		drone_copy(team, next_id - 1)
 	events.append({"kind": "shot", "p": p.p, "team": team, "power": power, "pilot": acting if acting >= 0 else team})
 
 func spawn_ball(team: int, heading: Vector2, power: int, damage: int = 1, boosted: bool = false) -> void:
@@ -2380,6 +2930,9 @@ func spawn_ball(team: int, heading: Vector2, power: int, damage: int = 1, booste
 	while balls.size() >= MAX_BALLS:
 		balls.remove_at(0)
 	balls.append({"id": next_id, "owner": team, "pilot": acting if acting >= 0 else team, "p": players[team].p + heading * 0.64, "v": heading * BALL_SPEED, "bounces": 0, "boosted": boosted, "damage": damage, "ttl": BALL_LIFE, "power": power, "ghost": powers[team].ghost_time > 0})
+	# The swarm: every round of the burst (or of the overload) hunts, not only the ones already flying.
+	if (power == 2 and combo_on(team, "magnet_rapid")) or (powers[team].surge_time > 0 and combo_on(team, "surge_magnet")):
+		balls.back()["swarm"] = true
 	next_id += 1
 
 func target_bricks(owner: int) -> Dictionary:
@@ -2410,6 +2963,12 @@ func advance_ball(ball: Dictionary, dt: float, sweep_obstacles: bool = false, pr
 		var best = 1.01
 		var kind = ""
 		var struck_boost := false
+		var raised_by := -1
+		# A ricochet round in the middle of a jump flies over every brick but the one it is going to.
+		var leaping: int = int(ball.get("hop_to", -1))
+		if leaping >= 0 and not bricks[leaping].alive:
+			ball.erase("hop_to")
+			leaping = -1
 		var target = -1
 		var normal = Vector2.ZERO
 		var surface_velocity = Vector2.ZERO
@@ -2433,7 +2992,7 @@ func advance_ball(ball: Dictionary, dt: float, sweep_obstacles: bool = false, pr
 							continue
 						for i in bucket:
 							var brick: Dictionary = bricks[i]
-							if not brick.alive or brick.team == ball.owner:
+							if not brick.alive or brick.team == ball.owner or (leaping >= 0 and leaping != i):
 								continue
 							var t = segment_box((start - brick.p).rotated(-brick.rotation), travel.rotated(-brick.rotation), Vector2.ZERO, brick_extent * brick_scale(brick.hp) + Vector2.ONE * BALL_RADIUS)
 							if t >= 0 and t < best:
@@ -2455,7 +3014,7 @@ func advance_ball(ball: Dictionary, dt: float, sweep_obstacles: bool = false, pr
 					target = targets.index[k]
 		else:
 			for i in range(bricks.size()):
-				if not bricks[i].alive or bricks[i].team == ball.owner:
+				if not bricks[i].alive or bricks[i].team == ball.owner or (leaping >= 0 and leaping != i):
 					continue
 				var brick: Dictionary = bricks[i]
 				if brick.p.x < bounds_min.x or brick.p.x > bounds_max.x or brick.p.y < bounds_min.y or brick.p.y > bounds_max.y:
@@ -2530,6 +3089,7 @@ func advance_ball(ball: Dictionary, dt: float, sweep_obstacles: bool = false, pr
 				best = contact.t
 				kind = "wall"
 				normal = contact.normal
+				raised_by = int(barrier.get("team", -1))
 		var rim := false
 		for i in range(walls.size()):
 			var a: Vector2 = walls[i]
@@ -2547,6 +3107,7 @@ func advance_ball(ball: Dictionary, dt: float, sweep_obstacles: bool = false, pr
 				kind = "wall"
 				normal = contact.normal
 				rim = true
+				raised_by = -1
 		if rim:
 			var touch: Vector2 = start + travel * best
 			for pad in boost_pads:
@@ -2562,11 +3123,12 @@ func advance_ball(ball: Dictionary, dt: float, sweep_obstacles: bool = false, pr
 			return {"kind": kind, "target": target, "damage": ball.get("damage", 1)}
 		match kind:
 			"brick":
-				if not preview and powers[bricks[target].team].sponge_time > 0:
+				var spectral: bool = ball.get("spectral", false)
+				if not preview and not spectral and powers[bricks[target].team].sponge_time > 0:
 					absorb_ball(ball, bricks[target].team)
 					balls.erase(ball)
 					return {"kind": "absorbed", "target": target}
-				if powers[bricks[target].team].mirror_time > 0:
+				if not spectral and powers[bricks[target].team].mirror_time > 0:
 					# The cape hands the shot back as a boosted round: faster, harder and
 					# out of ricochets, so it has to find a target on the way home.
 					ball.owner = bricks[target].team
@@ -2579,7 +3141,9 @@ func advance_ball(ball: Dictionary, dt: float, sweep_obstacles: bool = false, pr
 						events.append({"kind": "mirror", "p": ball.p, "team": bricks[target].team})
 					remaining *= 1.0 - best
 					continue
+				ball.erase("hop_to")
 				var was_alive: bool = bricks[target].alive
+				var spare: int = int(ball.get("damage", 1)) - int(bricks[target].hp)
 				if not preview and int(ball.get("power", 0)) == 4:
 					events.append({"kind": "sniper_hit", "team": ball.owner, "p": ball.p, "heading": ball.v.normalized()})
 				# A round thrown by a power, or turbocharged by a bumper, says what it took;
@@ -2590,11 +3154,31 @@ func advance_ball(ball: Dictionary, dt: float, sweep_obstacles: bool = false, pr
 					# Thorns: breaking against this wall costs the pilot that threw it.
 					damage_player(ball.owner, THORNS_BITE, ball.p)
 					events.append({"kind": "thorns_bite", "team": bricks[target].team, "p": ball.p})
+				if not preview and (ball.get("burst", false) or ball.get("ice", false)):
+					pop(ball)
 				if powers[ball.owner].pierce_time > 0 and was_alive and not bricks[target].alive:
 					# Armour piercing: the round carries on through the brick it broke.
 					ball.p += ball.v.normalized() * 0.08
 					remaining *= 1.0 - best
 					continue
+				if ball.get("power", 0) == 4 and spare > 0 and not bricks[target].alive:
+					# The marksman's round takes what is left of its bite to the brick behind.
+					ball.damage = spare
+					ball.p += ball.v.normalized() * 0.08
+					remaining *= 1.0 - best
+					continue
+				if ball.get("power", 0) == 6 and int(ball.get("hops", 0)) < RICOCHET_HOPS:
+					# The ricochet round is not spent on a brick: it jumps to another one a few steps away, over the ones
+					# between, and hits harder from there on.
+					var next: int = hop_target(ball, target)
+					if next >= 0:
+						ball["hops"] = int(ball.get("hops", 0)) + 1
+						ball["hop_to"] = next
+						ball.damage = 2
+						ball.v = (bricks[next].p - ball.p).normalized() * ball.v.length()
+						events.append({"kind": "bounce", "p": ball.p, "team": ball.owner, "surface": "wall", "heading": ball.v.normalized(), "power": 6})
+						remaining *= 1.0 - best
+						continue
 				if ball.get("power", 0) == 1:
 					explode(ball)
 				elif ball.get("power", 0) == 5 and not preview:
@@ -2616,9 +3200,10 @@ func advance_ball(ball: Dictionary, dt: float, sweep_obstacles: bool = false, pr
 					explode(ball)
 				elif ball.get("power", 0) == 4:
 					# The marksman's round puts the pilot down.
+					var daze: float = ICE_STUN if ball.get("ice", false) and powers[hit_team].freeze_time > 0 else SNIPER_STUN
 					damage_player(target, 2, ball.p)
-					if not preview and powers[hit_team].immune_time <= 0 and players[target].stun < SNIPER_STUN:
-						players[target].stun = SNIPER_STUN
+					if not preview and powers[hit_team].immune_time <= 0 and players[target].stun < daze:
+						players[target].stun = daze
 						events.append({"kind": "stun", "p": ball.p, "team": hit_team, "pilot": target})
 					elif not preview and powers[hit_team].immune_time > 0:
 						events.append({"kind": "immune_block", "team": hit_team, "p": players[target].p})
@@ -2626,6 +3211,8 @@ func advance_ball(ball: Dictionary, dt: float, sweep_obstacles: bool = false, pr
 						events.append({"kind": "sniper_hit", "team": ball.owner, "p": ball.p, "heading": ball.v.normalized()})
 				else:
 					damage_player(target, 1, ball.p)
+					if ball.get("burst", false) and not preview:
+						pop(ball)
 					if ball.get("power", 0) == 5 and not preview:
 						cluster_burst(ball)
 				balls.erase(ball)
@@ -2639,6 +3226,17 @@ func advance_ball(ball: Dictionary, dt: float, sweep_obstacles: bool = false, pr
 				balls.clear()
 				return {"kind": kind, "target": target}
 			"wall", "boost", "obstacle":
+				if raised_by >= 0 and (combo_on(raised_by, "mirror_walls") or powers[raised_by].mirror_time > 0) and not preview:
+					# SALA DE ESPELHOS: the raised walls hand the round back too, faster and heavier.
+					ball.owner = raised_by
+					ball.v = ball.v.bounce(normal).normalized() * BALL_SPEED * BOOST_SPEED
+					ball.boosted = true
+					ball.damage = BOOST_DAMAGE
+					ball.bounces = max_bounces
+					ball.p += normal * 0.02
+					events.append({"kind": "mirror", "p": ball.p, "team": raised_by})
+					remaining *= 1.0 - best
+					continue
 				if ball.get("power", 0) == 5 and not preview:
 					# The shell does not bounce: it bursts on the first thing it meets.
 					cluster_burst(ball)
@@ -2672,6 +3270,8 @@ func advance_ball(ball: Dictionary, dt: float, sweep_obstacles: bool = false, pr
 					ball.boosted = true
 					ball.damage = BOOST_DAMAGE
 				ball.p += normal * 0.005
+				if not preview and ball.get("cue", false):
+					cue_ball(ball, normal)
 				if not preview:
 					events.append({"kind": "boost" if kind == "boost" else "bounce", "p": ball.p, "team": ball.owner, "surface": kind, "heading": ball.v.normalized(), "power": int(ball.get("power", 0))})
 				remaining *= 1.0 - best
@@ -2744,6 +3344,7 @@ func ai_command() -> Dictionary:
 		var aimed = shot_value(outcome) > 0
 		if ai_level > 0 and team_health(1) < wall_health_full(1) * 0.45:
 			power = ai_defensive_power(level)
+		if power < 0: power = ai_combo(level)
 		if power < 0: power = ai_ultimate(level, aimed)
 		if power < 0 and ai_level > 0: power = ai_defensive_power(level)
 		if power < 0: power = ai_power(outcome, level)
@@ -2767,9 +3368,29 @@ func ai_power(outcome: Dictionary, level: Dictionary) -> int:
 	if elapsed < ai_next_power or outcome.get("kind", "") not in ["brick", "goal"]:
 		return -1
 	# Heavier powers first, so a cheap one does not keep the expensive kit idle.
-	var wanted = ["pierce", "rapid", "magnet", "stun", "blast", "ghost"]
+	var wanted = ["pierce", "drone", "acid", "rapid", "magnet", "mortar", "stun", "cluster", "blast", "ricochet", "sniper", "ghost", "immune", "echo"]
+	if ai_level > 0 and int(powers[0].charge[POWER_SLOTS - 1]) >= ULTIMATE_HALF: wanted.append("drain")
 	if ai_beam_target(): wanted.push_front("laser")
 	return ai_slot(wanted, level)
+
+func ai_combo(level: Dictionary) -> int:
+	# The other half of a combo, on the beat like anyone else: only the rivals of the hard level know the trick, and they miss too.
+	if ai_level < 2 or elapsed < ai_next_combo or not level.get("combos", true):
+		return -1
+	for index in range(POWER_SLOTS):
+		if not can_activate_power(1, index):
+			continue
+		var frame := combo_beat(1, index)
+		if frame.is_empty() or frame.chain:
+			continue
+		if on_beat(1, frame).grade > 0:
+			if randf() > float(level.get("combo_skill", 0.5)):
+				ai_next_combo = elapsed + 0.5
+				return -1
+			ai_next_combo = elapsed + AI_COMBO_GAP
+			ai_next_power = maxf(ai_next_power, elapsed + 1.0)
+			return index
+	return -1
 
 func ai_ultimate(level: Dictionary, aimed: bool) -> int:
 	# Check availability and tactical value independently from the basic weapon.
@@ -2842,6 +3463,11 @@ func ai_slot(wanted: Array, level: Dictionary) -> int:
 	for id in wanted:
 		for index in range(POWER_SLOTS):
 			if power_id(1, index) == id and can_activate_power(1, index):
+				if ai_level >= 2 and level.get("combos", true) and elapsed >= ai_next_combo:
+					# One beat of patience: this key could close a combo (ai_combo presses it).
+					var frame := combo_beat(1, index)
+					if not frame.is_empty() and not frame.chain and frame.since < frame.beat + COMBO_GOOD:
+						return -1
 				ai_next_power = elapsed + float(level.get("power_gap", AI_POWER_GAP))
 				return index
 	return -1
@@ -2854,6 +3480,16 @@ func ai_defensive_power(level: Dictionary) -> int:
 	var health: float = float(team_health(1)) / float(maxi(wall_health_full(1), 1))
 	var incoming_threat: bool = balls.any(func(b): return b.owner == 0 and b.v.y > 0)
 	var wanted: Array = []
+	if ai_level > 0:
+		if powers[0].ultimate_windup > 0:
+			# An ultimate on its way: broken in half if it can be, or taken under the dome.
+			wanted.append("drain")
+			if String(powers[0].ultimate_id) in ["sun_ray", "sun_beam", "meteors", "thunder", "singularity", "volley", "b_hail", "b_spark", "b_forge"]:
+				wanted.append("dome")
+		if fortified(0):
+			wanted.append("emp")
+		if incoming_threat and health < 0.98:
+			wanted.append("sponge")
 	if left <= 0.2:
 		wanted.append("rebuild")
 	if left <= (0.9 if ai_level > 0 else 0.35) or (ai_level > 0 and incoming_threat):
@@ -2866,16 +3502,17 @@ func ai_defensive_power(level: Dictionary) -> int:
 		wanted.append_array(["freeze", "stun"])
 	return ai_slot(wanted, level)
 
+func fortified(team: int) -> bool:
+	# Something running on that side that an EMP would switch off.
+	var state: Dictionary = powers[team]
+	return ["mirror_time", "walls_time", "plating_time", "thorns_time", "dome_time", "sponge_time", "surge_time", "drone_time"].any(func(timer_name): return float(state[timer_name]) > 0)
+
 func ai_beam_target() -> bool:
+	# Something of the rival's within reach of the lance, barriers and all.
 	var origin: Vector2 = players[1].p
 	var heading = forward_direction(1, players[1].angle)
-	var side = Vector2(-heading.y, heading.x)
-	for brick in bricks:
-		if brick.team != 0 or not brick.alive: continue
-		var offset: Vector2 = brick.p - origin
-		if offset.dot(heading) > 0 and absf(offset.dot(side)) < brick_extent.x + 0.2:
-			return true
-	return false
+	var path: Array = laser_path(origin, heading, 1)
+	return not laser_bricks(1, origin, Vector2(path[1]) - origin).is_empty()
 
 func ai_angle_score(angle: float) -> float:
 	var distance = absf(angle - players[1].angle)
@@ -3070,8 +3707,8 @@ func network_snapshot() -> Dictionary:
 		power_data.append_array([state.charge[0], state.charge[1], state.charge[2], state.cool[0], state.cool[1], state.cool[2], state.destroyed, state.rapid_time,
 			state.ghost_time, state.laser_time, state.mirror_time, state.walls_time, state.surge_time, state.plating_time,
 			state.plunder_time, state.freeze_time, state.magnet_time, state.pierce_time, state.thorns_time,
-			state.ultimate_windup, state.ultimate_time, state.dome_time, state.slow_time, state.sponge_time, state.immune_time,
-			state.mortar_time, state.mortar_x, state.mortar_y])
+			state.ultimate_windup, state.ultimate_time, state.dome_time, state.drone_time, state.sponge_time, state.immune_time,
+			state.mortar_time, state.mortar_x, state.mortar_y, state.acid_time, Powers.number_of(String(state.last))])
 	# Sentries: team, place, health and reload, so the client draws and predicts the same.
 	var turret_data = PackedFloat32Array()
 	for turret in turrets:
@@ -3137,12 +3774,14 @@ func apply_network_snapshot(data: Dictionary) -> bool:
 		powers[team].ultimate_windup = clampf(power_data[base + 19], 0, ULTIMATE_WINDUP)
 		powers[team].ultimate_time = clampf(power_data[base + 20], 0, maxf(THUNDER_SECONDS, SINGULARITY_PULL))
 		powers[team].dome_time = clampf(power_data[base + 21], 0, DOME_SECONDS)
-		powers[team].slow_time = clampf(power_data[base + 22], 0, SLOW_SECONDS)
+		powers[team].drone_time = clampf(power_data[base + 22], 0, DRONE_SECONDS * 2.0)
 		powers[team].sponge_time = clampf(power_data[base + 23], 0, SPONGE_SECONDS)
 		powers[team].immune_time = clampf(power_data[base + 24], 0, IMMUNE_SECONDS)
 		powers[team].mortar_time = clampf(power_data[base + 25], 0, MORTAR_FLIGHT)
 		powers[team].mortar_x = power_data[base + 26]
 		powers[team].mortar_y = power_data[base + 27]
+		powers[team].acid_time = clampf(power_data[base + 28], 0, ACID_SECONDS * 2.0)
+		powers[team].last = Powers.id_at(int(power_data[base + 29]))
 		powers[team].ultimate_id = power_id(team, 2)
 		var angle = clampf(player_data[team * 4], -track_limit, track_limit)
 		players[team].angle = angle
@@ -3173,6 +3812,13 @@ func apply_network_snapshot(data: Dictionary) -> bool:
 	phase = phases[clampi(int(match_data[3]), 0, phases.size() - 1)]
 	timer = match_data[4]
 	winner = int(match_data[5])
+	for state in powers:
+		# The combos heard in the events (catch_up) run down here, since nothing else does on a guest's phone.
+		for id in state.combo.keys():
+			state.combo[id] = maxf(0.0, float(state.combo[id]) - maxf(0.0, match_data[6] - elapsed)) if phase == "play" else 0.0
+	if phase != "play":
+		for brick in bricks:
+			brick.erase("acid")
 	elapsed = match_data[6]
 	obstacle_stun = clampf(match_data[7], 0, STUN_POWER_SECONDS)
 	match_clock = maxf(0.0, match_data[8])
