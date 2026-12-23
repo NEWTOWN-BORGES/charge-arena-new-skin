@@ -11,6 +11,9 @@
 
 O prólogo e os capítulos 1 a 3 estão aprovados. A derrota no treino é um extra independente.
 
+Os capítulos 1 e 3 e a derrota foram redesenhados com os robôs de agora ([como se fazem](../../../tools/bd/README.md)). O prólogo, o
+capítulo 2 e o PDF ainda têm o BIT antigo.
+
 Leitura de cima para baixo. Cada página mede 1080 × 2340. A numeração dos quadros indica a ordem de leitura.
 
 ## NAS SOMBRAS
