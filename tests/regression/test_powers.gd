@@ -133,13 +133,18 @@ func run() -> void:
 	r.explode({"owner": 0, "p": centre, "power": 1})
 	var hurt = 0
 	var outside = 0
+	var graded = true
 	for brick in r.bricks:
 		if brick.team == 1 and brick.hp < Rules.BRICK_LIVES:
 			hurt += 1
-			if brick.p.distance_to(centre) > Rules.EXPLOSION_RADIUS:
+			var gap: float = brick.p.distance_to(centre)
+			if gap > Rules.EXPLOSION_RADIUS:
 				outside += 1
+			# The heart of the blast bites whole; its rim only grazes.
+			var bite: int = Rules.EXPLOSION_DAMAGE if gap <= Rules.EXPLOSION_RADIUS * Rules.EXPLOSION_HEART else maxi(1, Rules.EXPLOSION_DAMAGE - 1)
+			graded = graded and brick.hp == Rules.BRICK_LIVES - bite
 	check(hurt >= 2 and outside == 0, "The blast damages several enemy bricks, none beyond its radius (%d bricks)" % hurt)
-	check(team_health(r, 1) == before_enemy - hurt * Rules.EXPLOSION_DAMAGE and team_health(r, 0) == before_own, "Each brick in the blast loses 2 lives and allied bricks are untouched")
+	check(graded and team_health(r, 1) < before_enemy and team_health(r, 0) == before_own, "The heart of the blast takes 2 lives, its rim 1, and allied bricks are untouched")
 	check(r.events.any(func(e): return e.kind == "explosion" and is_equal_approx(e.radius, Rules.EXPLOSION_RADIUS)), "The blast reports its radius for the effect")
 	r = playing()
 	var near_goal = Rules.track_position(1, 0.0)
