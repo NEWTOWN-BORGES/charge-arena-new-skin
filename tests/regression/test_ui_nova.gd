@@ -1,0 +1,111 @@
+extends SceneTree
+## A interface: "voltar" é a mesma tecla no mesmo canto (em baixo, à esquerda) em todos os ecrãs; o hangar só tem o mínimo e
+## não diz o nome do robô; o jogador escolhe a cor do jogo, que muda na hora e fica guardada; e a luz não se perde quando se
+## desce e se volta a subir a qualidade da imagem.
+const UiKit = preload("res://scripts/ui/ui_kit.gd")
+var failures := 0
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		failures += 1
+		push_error("FAIL: " + message)
+	else:
+		print("ok  ", message)
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func back_of(node: Node) -> Button:
+	for key in node.find_children("Voltar", "Button", true, false):
+		if key.is_visible_in_tree():
+			return key
+	return null
+
+func run() -> void:
+	root.size = Vector2i(720, 1560)
+	var before: String = UiKit.palette
+	UiKit.use_palette("ambar")
+	var game = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	await process_frame
+	var hud = game.hud
+	if hud.privacy_prompt_open():
+		hud.answer_privacy(false)
+	game.game_settings.tutorial_lobby = true
+	game.game_settings.tutorial_shop = true
+	if hud.tutorial_running():
+		hud.tutorial.close(true)
+	game.configure_test_access(true)
+	await process_frame
+	# Voltar: o mesmo canto e o mesmo tamanho, em todos os ecrãs.
+	var corner := Rect2()
+	for page in [["hangar", hud.open_skins, hud.close_skins, "skins_overlay"], ["coleção", func(): hud.open_skins(); hud.show_hangar_grid(), hud.close_skins, "skins_overlay"],
+			["poderes", hud.open_powers, hud.close_powers, "powers_overlay"], ["um poder", func(): hud.open_powers(); hud.open_power_sheet(), hud.close_powers, "power_sheet"],
+			["opções", hud.open_video, hud.close_video, "video_overlay"], ["PvP", hud.open_pvp, hud.close_pvp, "pvp_overlay"],
+			["arenas", hud.open_levels, hud.close_levels, "levels_overlay"], ["escolher o mapa", hud.open_map_picker, hud.close_map_picker, "map_overlay"],
+			["créditos", hud.open_credits, func(): hud.credits_overlay.hide(), "credits_overlay"], ["ranqueada", hud.open_ranked, func(): hud.ranked_screen.close(true), "ranked_screen"],
+			["mapa", game.open_bosses, hud.close_bosses, "bosses_overlay"], ["pausa", func(): hud.show_pause(true), func(): hud.show_pause(false), "pause_overlay"]]:
+		page[1].call()
+		await create_timer(0.45).timeout
+		var key := back_of(hud.get(page[3]))
+		check(key != null, "%s: tem voltar" % page[0])
+		if key != null:
+			var r := key.get_global_rect()
+			if not corner.has_area():
+				corner = r
+				check(r.position.x < 60.0 and r.end.y > hud.size.y - 60.0, "voltar está em baixo, à esquerda (%s)" % r)
+			check(r.position.distance_to(corner.position) < 2.0 and r.size.distance_to(corner.size) < 2.0, "%s: voltar no sítio de sempre (%s)" % [page[0], r.position])
+		page[2].call()
+		await process_frame
+	# O hangar: o robô, as setas, voltar, EQUIPAR e o menu. O nome só na ficha.
+	hud.open_skins()
+	await process_frame
+	var keys: Array = hud.skins_panel.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree())
+	check(keys.size() == 5, "o hangar tem só cinco teclas: %d" % keys.size())
+	var words: Array = hud.skins_panel.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree() and l.text != "")
+	check(words.is_empty(), "e nenhum texto, nem o nome do robô")
+	hud.open_hangar_sheet("info")
+	check(hud.skin_name.is_visible_in_tree(), "o nome está na ficha")
+	hud.close_skins()
+	# A cor do jogo.
+	hud.open_video()
+	hud.show_options_tab(1)
+	await process_frame
+	check(UiKit.palette == "ambar" and hud.palette_row.get_child_count() == UiKit.PALETTES.size() and hud.palette_row.is_visible_in_tree(), "âmbar por omissão e seis cores nas opções")
+	for entry in UiKit.PALETTES:
+		hud.choose_palette(entry.id)
+		var play: StyleBoxFlat = hud.campaign_button.get_theme_stylebox("normal")
+		check(play.bg_color.is_equal_approx(Color(String(entry.sun))) and hud.campaign_button.get_theme_color("font_color").is_equal_approx(Color(String(entry.ink)))
+			and hud.video_overlay.color.is_equal_approx(Color(String(entry.night))), "%s: muda as teclas, as letras e o fundo na hora" % entry.id)
+	var file := ConfigFile.new()
+	check(file.load(UiKit.PALETTE_FILE) == OK and file.get_value("interface", "palette") == UiKit.PALETTES[-1].id, "e fica guardada")
+	hud.choose_palette("ambar")
+	hud.close_video()
+	# A luz, depois de descer e subir a qualidade: igual ao que era, de dia e nos mundos de noite, mesmo a meio de uma ultimate.
+	for world in ["aurora", "cidade_negra"]:
+		hud.map_chosen.emit(world)
+		await process_frame
+		game.change_video(60, 2, true, false, false)
+		await create_timer(0.9).timeout
+		var arena = game.arena
+		var light := func() -> Array:
+			var env: Environment = arena.presentation_environment
+			return [env.ambient_light_energy, env.ambient_light_color, env.reflected_light_source, env.ambient_light_source, arena.key_light.light_energy, arena.secondary_light.light_energy, arena.secondary_light.visible]
+		var was: Array = light.call()
+		var sky: Sky = arena.presentation_environment.sky
+		arena.hold_mood(5.0)
+		for i in 60: arena.apply_mood(game.rules, 1.0 / 60.0)
+		check(arena.key_light.light_energy < was[4] * 0.95, "%s: a ultimate escurece a arena" % world)
+		for level in [0, 1, 2]:
+			game.change_video(60, level, true, false, false)
+		arena.mood_hold = 0.0
+		check(light.call() == was, "%s: a luz fica como estava (%s, era %s)" % [world, light.call(), was])
+		await create_timer(0.9).timeout
+		check(arena.presentation_environment.sky != sky and arena.presentation_environment.sky != null, "%s: o céu que ilumina os robôs volta a ser feito" % world)
+		game.return_to_menu()
+		await process_frame
+		hud.close_bosses()
+	UiKit.use_palette(before)
+	print("UI NOVA: %d falhas" % failures)
+	quit(1 if failures > 0 else 0)

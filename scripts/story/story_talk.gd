@@ -98,17 +98,11 @@ func _ready() -> void:
 	right_face.flip_h = true
 	right_holder.add_child(right_face)
 	box = PanelContainer.new()
-	var glass = StyleBoxFlat.new()
-	glass.bg_color = Color(0.04, 0.05, 0.09, 0.9)
-	glass.set_corner_radius_all(20)
-	glass.border_color = Color(1, 1, 1, 0.08)
-	glass.set_border_width_all(1)
+	var glass: StyleBoxFlat = UiKit.flat(Color(UiKit.NIGHT, 0.92), Color.TRANSPARENT, 30).duplicate()
 	glass.content_margin_left = 28
 	glass.content_margin_right = 28
 	glass.content_margin_top = 34
 	glass.content_margin_bottom = 40
-	glass.shadow_color = Color(0, 0, 0, 0.45)
-	glass.shadow_size = 18
 	box.add_theme_stylebox_override("panel", glass)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
@@ -126,7 +120,7 @@ func _ready() -> void:
 	tag_label.add_theme_font_override("font", UiKit.title_font())
 	tag_label.add_theme_font_size_override("font_size", 21)
 	tag.add_child(tag_label)
-	caption = label(UiKit.strong_font(), 23, Color("f3eedd"))
+	caption = label(UiKit.body_font(), 23, UiKit.WHITE)
 	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(caption)
@@ -136,7 +130,7 @@ func _ready() -> void:
 	over = layer(draw_over)
 	for top in [box, tag, caption, hint, over]:
 		top.z_index = 3
-	title_chapter = label(UiKit.strong_font(), 18, UiKit.SUN)
+	title_chapter = label(UiKit.label_font(), 21, UiKit.SUN)
 	title_name = label(UiKit.title_font(), 54, Color.WHITE)
 	title_place = label(UiKit.body_font(), 19, Color(1, 1, 1, 0.75))
 	for l in [title_chapter, title_name, title_place]:
@@ -146,17 +140,10 @@ func _ready() -> void:
 		add_child(l)
 	skip_button = Button.new()
 	skip_button.text = "SALTAR  ▶▶"
-	skip_button.custom_minimum_size = Vector2(140, 46)
-	skip_button.add_theme_font_override("font", UiKit.title_font())
-	skip_button.add_theme_font_size_override("font_size", 16)
-	var skip_style = StyleBoxFlat.new()
-	skip_style.bg_color = Color(0, 0, 0, 0.45)
-	skip_style.set_corner_radius_all(23)
-	skip_style.border_color = Color(1, 1, 1, 0.35)
-	skip_style.set_border_width_all(1)
-	for s in ["normal", "hover", "pressed", "focus"]:
-		skip_button.add_theme_stylebox_override(s, skip_style)
-	skip_button.add_theme_color_override("font_color", Color.WHITE)
+	skip_button.custom_minimum_size = Vector2(150, 52)
+	skip_button.add_theme_font_override("font", UiKit.key_font())
+	skip_button.add_theme_font_size_override("font_size", 17)
+	UiKit.paint_key(skip_button, "secondary")
 	skip_button.pressed.connect(func(): close(true))
 	skip_button.z_index = 5
 	add_child(skip_button)
@@ -313,13 +300,9 @@ func show_entry() -> void:
 		var shadow = bool(opts.get("shadow", false))
 		tag_label.text = "???" if shadow else Story.speaker_name(shown)
 		tag_label.add_theme_color_override("font_color", INK if accent.get_luminance() > 0.5 else Color.WHITE)
-		var tag_style = StyleBoxFlat.new()
-		tag_style.bg_color = accent
-		tag_style.set_corner_radius_all(8)
-		tag_style.content_margin_left = 18
-		tag_style.content_margin_right = 18
-		tag_style.content_margin_top = 5
-		tag_style.content_margin_bottom = 5
+		var tag_style: StyleBoxFlat = UiKit.key_box(accent)
+		tag_style.content_margin_top = 0
+		tag_style.content_margin_bottom = 2
 		tag.add_theme_stylebox_override("panel", tag_style)
 		var mood = String(opts.get("mood", ""))
 		if dark and mood == "":

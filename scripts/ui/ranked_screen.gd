@@ -33,27 +33,12 @@ var busy := false
 func setup(hud_ref, ranked_ref) -> void:
 	hud = hud_ref
 	ranked = ranked_ref
-	color = Color(UiKit.NIGHT, 0.95)
+	color = UiKit.NIGHT
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	panel = PanelContainer.new()
-	hud.sheet_backdrop(self)
-	hud.sheet_style(panel, UiKit.SUN)
-	add_child(panel)
-	var list := VBoxContainer.new()
+	var page: Dictionary = hud.make_page(self, "RANQUEADA", "1 contra 1 no jogo original · de Ferro a Soberano", func(): close())
+	panel = page.panel
+	var list: VBoxContainer = page.body
 	list.add_theme_constant_override("separation", 10)
-	panel.add_child(list)
-	var bar := HBoxContainer.new()
-	bar.add_theme_constant_override("separation", 14)
-	list.add_child(bar)
-	var back: Button = hud.make_back_button()
-	back.pressed.connect(func(): close())
-	bar.add_child(back)
-	var titles := VBoxContainer.new()
-	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	titles.add_theme_constant_override("separation", -2)
-	bar.add_child(titles)
-	titles.add_child(hud.label("RANQUEADA", 38, UiKit.WHITE, true))
-	titles.add_child(hud.label("1 contra 1 no jogo original · de Ferro a Soberano", 15, UiKit.MUTED))
 	# O palco: um halo redondo na cor do escalão por trás do emblema 3D (o clarão da subida).
 	var box := Control.new()
 	box.custom_minimum_size = Vector2(0, 280)
@@ -88,32 +73,24 @@ func setup(hud_ref, ranked_ref) -> void:
 	viewport.own_world_3d = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	holder.add_child(viewport)
-	title_label = hud.label("", 34, UiKit.WHITE, true)
+	title_label = hud.label("", 32, UiKit.WHITE, true)
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	list.add_child(title_label)
-	event_label = hud.label("", 17, UiKit.SUN, true)
+	event_label = hud.caption("", 20, UiKit.SUN)
 	event_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	list.add_child(event_label)
 	info = Control.new()
 	info.custom_minimum_size = Vector2(0, 112)
 	info.draw.connect(_draw_info)
 	list.add_child(info)
-	var play: Button = hud.make_button("JOGAR OFFLINE · CONTRA BOTS", true)
-	play.pressed.connect(func():
-		if busy:
-			return
-		close()
-		play_offline.emit())
-	list.add_child(play)
-	var online: Button = hud.make_button("ONLINE · EM BREVE", false)
-	online.disabled = true
+	var online: Label = hud.caption("ONLINE · EM BREVE", 17)
+	online.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	online.tooltip_text = "O ranqueado online chega numa próxima versão."
-	list.add_child(online)
 	# A escada dos escalões, em duas filas: Ferro a Esmeralda, e Diamante a Soberano.
 	ladder = GridContainer.new()
 	ladder.columns = 6
-	ladder.add_theme_constant_override("h_separation", 8)
-	ladder.add_theme_constant_override("v_separation", 6)
+	ladder.add_theme_constant_override("h_separation", 0)
+	ladder.add_theme_constant_override("v_separation", 8)
 	ladder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	list.add_child(ladder)
 	for i in Ranked.TIERS.size():
@@ -122,21 +99,24 @@ func setup(hud_ref, ranked_ref) -> void:
 		var index := i
 		rung.draw.connect(func(): _draw_rung(rung, index))
 		ladder.add_child(rung)
+	list.add_child(online)
+	var play: Button = hud.dock_key(page.dock, "JOGAR CONTRA BOTS")
+	play.pressed.connect(func():
+		if busy:
+			return
+		close()
+		play_offline.emit())
 	resized.connect(_layout)
 	hide()
 
-## O ecrã inteiro, como as outras folhas: a largura toda (até 1100) entre as margens seguras.
+## A moldura é a dos outros ecrãs (hud.make_page); aqui só se mede a escada.
 func _layout() -> void:
 	if panel == null or hud == null:
 		return
-	var top := float(hud.safe_top)
-	var bottom := float(hud.safe_bottom)
-	var width := minf(size.x - 32.0, 1100.0)
-	panel.size = Vector2(width, size.y - top - bottom - 32.0)
-	panel.position = Vector2((size.x - width) * 0.5, top + 16.0)
-	var rung_w := floorf(minf(128.0, (width - 56.0 - 5.0 * 8.0) / 6.0))
+	hud.layout_pages()
+	var rung_w := floorf(minf(128.0, hud.page_rect().size.x / 6.0))
 	for rung in ladder.get_children():
-		rung.custom_minimum_size = Vector2(rung_w, rung_w + 20.0)
+		rung.custom_minimum_size = Vector2(rung_w, rung_w + 22.0)
 
 # ======================================================================================
 # O palco 3D do emblema (carregado ao abrir e largado ao fechar: um telemóvel fraco não o guarda)
@@ -380,7 +360,7 @@ func _draw_info() -> void:
 	var c := info
 	var w := c.size.x
 	var tone := Color(String(ranked.tier_info().color))
-	var f := UiKit.strong_font()
+	var f := UiKit.label_font()
 	if ranked.by_points():
 		var next_points := -1
 		for i in range(ranked.tier + 1, Ranked.TIERS.size()):
@@ -389,34 +369,30 @@ func _draw_info() -> void:
 		var text := tr("%d PONTOS DE VITÓRIA") % ranked.points
 		if next_points > 0:
 			text += " · " + tr("%d PARA SUBIR") % (next_points - ranked.points)
-		c.draw_string(f, Vector2(0, 26), text, HORIZONTAL_ALIGNMENT_CENTER, w, 18, UiKit.WHITE)
+		c.draw_string(f, Vector2(0, 26), text, HORIZONTAL_ALIGNMENT_CENTER, w, 21, UiKit.WHITE)
 	elif not ranked.series.is_empty():
-		c.draw_string(f, Vector2(0, 22), tr("SÉRIE DE PROMOÇÃO"), HORIZONTAL_ALIGNMENT_CENTER, w, 15, UiKit.SUN)
+		c.draw_string(f, Vector2(0, 22), tr("SÉRIE DE PROMOÇÃO"), HORIZONTAL_ALIGNMENT_CENTER, w, 18, UiKit.SUN)
 		for k in 3:
 			var at := Vector2(w * 0.5 + (k - 1) * 44, 44)
 			var won: int = int(ranked.series.get("wins", 0))
 			var lost: int = int(ranked.series.get("losses", 0))
-			var fill := UiKit.MINT if k < won else (UiKit.DANGER if k < won + lost else UiKit.FIELD)
-			UiKit.disc(c, at, 15, fill)
-			UiKit.ring(c, at, 15, UiKit.WHITE)
+			var fill := UiKit.MINT if k < won else (UiKit.DANGER if k < won + lost else UiKit.CARD_HI)
+			UiKit.slab(c, Rect2(at - Vector2(19, 13), Vector2(38, 26)), fill, 6.0)
 	else:
 		var need: int = ranked.marks_needed()
 		for k in need:
 			var at := Vector2(w * 0.5 + (k - (need - 1) * 0.5) * 40, 30)
-			var diamond := PackedVector2Array([at + Vector2(0, -14), at + Vector2(12, 0), at + Vector2(0, 14), at + Vector2(-12, 0)])
-			c.draw_colored_polygon(diamond, tone if k < ranked.marks else UiKit.FIELD)
-			c.draw_polyline(diamond + PackedVector2Array([diamond[0]]), Color(UiKit.WHITE, 0.85), 2.0, true)
+			UiKit.slab(c, Rect2(at - Vector2(19, 13), Vector2(38, 26)), tone if k < ranked.marks else UiKit.CARD_HI, 6.0)
 	# A barra de Firmeza e o escudo.
-	var bar := Rect2(w * 0.12, 66, w * 0.62, 14)
-	UiKit.box(c, bar, UiKit.FIELD, Color(UiKit.WHITE, 0.4))
-	UiKit.fill(c, Rect2(bar.position, Vector2(bar.size.x * ranked.fortitude / float(Ranked.FORTITUDE_MAX), bar.size.y)), UiKit.CYAN)
-	c.draw_string(f, Vector2(bar.position.x, bar.position.y - 4), tr("FIRMEZA"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, UiKit.MUTED)
+	var bar := Rect2(w * 0.12, 70, w * 0.64, 6)
+	UiKit.fill(c, bar, UiKit.CARD_HI)
+	UiKit.fill(c, Rect2(bar.position, Vector2(bar.size.x * ranked.fortitude / float(Ranked.FORTITUDE_MAX), bar.size.y)), UiKit.WHITE)
+	c.draw_string(f, Vector2(bar.position.x, bar.position.y - 4), tr("FIRMEZA"), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UiKit.MUTED)
 	var shield := Vector2(bar.end.x + 26, bar.get_center().y)
 	var outline := PackedVector2Array([shield + Vector2(-11, -12), shield + Vector2(11, -12), shield + Vector2(11, 2), shield + Vector2(0, 13), shield + Vector2(-11, 2)])
-	c.draw_colored_polygon(outline, UiKit.CYAN if ranked.shields > 0 else UiKit.FIELD)
-	c.draw_polyline(outline + PackedVector2Array([outline[0]]), UiKit.WHITE, 2.0, true)
+	c.draw_colored_polygon(outline, UiKit.WHITE if ranked.shields > 0 else UiKit.CARD_HI)
 	c.draw_string(f, Vector2(0, 106), tr("%d VITÓRIAS · %d DERROTAS · BOT A %d%%") % [ranked.wins, ranked.losses, int(round(ranked.difficulty() * 100.0))],
-		HORIZONTAL_ALIGNMENT_CENTER, w, 14, UiKit.MUTED)
+		HORIZONTAL_ALIGNMENT_CENTER, w, 17, UiKit.MUTED)
 
 func _icon(tier: int) -> Texture2D:
 	if not icons.has(tier):
@@ -427,11 +403,11 @@ func _icon(tier: int) -> Texture2D:
 func _draw_rung(c: Control, tier: int) -> void:
 	var reached: bool = tier <= maxi(ranked.tier, ranked.best)
 	var current: bool = tier == ranked.tier
-	var face := Rect2(Vector2(4, 0), Vector2(c.size.x - 8, c.size.x - 8))
+	var face := Rect2(Vector2(10, 4), Vector2(c.size.x - 20, c.size.x - 20))
 	if current:
-		UiKit.box(c, face.grow(2), Color(String(ranked.tier_info().color), 0.18), Color(String(ranked.tier_info().color), 0.9))
+		UiKit.slab(c, Rect2(Vector2.ZERO, c.size), UiKit.CARD_HI, 10.0, Color(String(ranked.tier_info().color)), 4)
 	var tex := _icon(tier)
 	if tex != null:
 		c.draw_texture_rect(tex, face, false, Color.WHITE if reached else Color(0.25, 0.27, 0.33, 0.9))
-	c.draw_string(UiKit.strong_font(), Vector2(0, c.size.y - 4), tr(String(Ranked.TIERS[tier].name)), HORIZONTAL_ALIGNMENT_CENTER, c.size.x, 11,
+	c.draw_string(UiKit.label_font(), Vector2(0, c.size.y - 10), tr(String(Ranked.TIERS[tier].name)), HORIZONTAL_ALIGNMENT_CENTER, c.size.x - 6.0, 15,
 		UiKit.WHITE if current else (UiKit.MUTED if reached else Color(UiKit.MUTED, 0.5)))

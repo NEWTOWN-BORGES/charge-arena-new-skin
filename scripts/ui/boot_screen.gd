@@ -149,10 +149,10 @@ func _draw() -> void:
 	var w: float = minf(s.x - 64.0 * k, 560.0 * k)
 	var bar := Rect2(Vector2(s.x * 0.5 - w * 0.5, s.y - 150.0 * k), Vector2(w, 10.0 * k))
 	if _ready_at < 0.0:
-		UiKit.box(panel, bar.grow(3.0 * k), Color(UiKit.PANEL, 0.9), Color(UiKit.PANEL_EDGE, 0.9), true)
-		if _bar > 0.01:
-			UiKit.box(panel, Rect2(bar.position, Vector2(maxf(bar.size.x * _bar, 10.0 * k), bar.size.y)), UiKit.SUN, Color.TRANSPARENT, true)
-		_center(Vector2(s.x * 0.5, bar.position.y - 16.0 * k), tr("A PREPARAR A ARENA… %d%%") % int(round(_bar * 100.0)), int(16 * k), Color(UiKit.WHITE, 0.9 * arrive), _strong)
+		bar.size.y = 6.0 * k
+		UiKit.fill(panel, bar, Color(UiKit.WHITE, 0.18))
+		UiKit.fill(panel, Rect2(bar.position, Vector2(bar.size.x * _bar, bar.size.y)), UiKit.SUN)
+		_center(Vector2(s.x * 0.5, bar.position.y - 16.0 * k), tr("A PREPARAR A ARENA… %d%%") % int(round(_bar * 100.0)), int(20 * k), Color(UiKit.WHITE, 0.9 * arrive), UiKit.label_font())
 	else:
 		var pulse: float = 0.5 + 0.5 * sin((_clock - _ready_at) * 4.0)
 		var t: float = clampf((_clock - _ready_at) / 0.35, 0.0, 1.0)
@@ -163,8 +163,8 @@ func _draw() -> void:
 		var n: int = _tex.size()
 		var shown: int = int(_clock / SLIDE) % n
 		for i in n:
-			var dot := Vector2(s.x * 0.5 + (float(i) - float(n - 1) * 0.5) * 16.0 * k, bar.position.y + 28.0 * k)
-			panel.draw_circle(dot, (4.0 if i == shown else 3.0) * k, Color(UiKit.SUN, 0.95 * arrive) if i == shown else Color(UiKit.WHITE, 0.35 * arrive))
+			var dot := Vector2(s.x * 0.5 + (float(i) - float(n - 1) * 0.5) * 24.0 * k, bar.position.y + 28.0 * k)
+			UiKit.fill(panel, Rect2(dot - Vector2(8.0, 1.5) * k, Vector2(16.0, 3.0) * k), Color(UiKit.SUN, 0.95 * arrive) if i == shown else Color(UiKit.WHITE, 0.3 * arrive))
 	panel.draw_multiline_string(_strong, Vector2(s.x * 0.5 - w * 0.5, bar.position.y + 58.0 * k), tr(TIPS[_tip]), HORIZONTAL_ALIGNMENT_CENTER, w, int(15 * k), 2, Color(UiKit.MUTED, 0.85 * arrive))
 	var version: String = String(ProjectSettings.get_setting("application/config/version", ""))
 	if version != "":
@@ -173,7 +173,6 @@ func _draw() -> void:
 ## As imagens do jogo: cada uma aproxima-se devagar; a seguinte aparece por cima a acender.
 func _slides(s: Vector2) -> void:
 	if _tex.is_empty():
-		UiKit.glow(panel, s * 0.5, s.length() * 0.45, UiKit.CYAN, 0.03)
 		return
 	var n: int = _tex.size()
 	var i: int = int(_clock / SLIDE) % n
@@ -183,20 +182,19 @@ func _slides(s: Vector2) -> void:
 		var a: float = (t - (SLIDE - FADE)) / FADE
 		UiKit.cover(panel, _tex[(i + 1) % n], Rect2(Vector2.ZERO, s), 0.5, Color(1, 1, 1, a), 1.0)
 
-## O logótipo: o raio no ecrã redondo e CHARGE ARENA, como no jogo, em grande.
+## O logótipo: CHARGE ARENA em duas linhas, inclinado, com o traço da cor da ação por baixo.
 func _logo(c: Vector2, k: float, a: float) -> void:
-	var r: float = 34.0 * k
-	UiKit.glow(panel, c + Vector2(0, 6.0 * k), 200.0 * k, UiKit.SUN, 0.03 * a)
-	UiKit.disc(panel, c + Vector2(0, -52.0 * k), r, Color(UiKit.PANEL, 0.95 * a))
-	UiKit.ring(panel, c + Vector2(0, -52.0 * k), r, Color(UiKit.SUN, 0.9 * a))
-	var b: Vector2 = c + Vector2(0, -52.0 * k)
-	var kk: float = r / 14.0
-	panel.draw_polyline(PackedVector2Array([b + Vector2(4, -10) * kk, b + Vector2(-5, 1) * kk, b + Vector2(3, 1) * kk, b + Vector2(-3, 10) * kk]), Color(UiKit.SUN, a), 2.6 * kk, true)
-	var size: int = int(58.0 * k)
-	var w: float = _title.get_string_size("CHARGE ARENA", HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	panel.draw_string_outline(_title, Vector2(c.x - w * 0.5, c.y + 30.0 * k), "CHARGE ARENA", HORIZONTAL_ALIGNMENT_LEFT, -1, size, int(10 * k), Color(UiKit.NIGHT, 0.85 * a))
-	panel.draw_string(_title, Vector2(c.x - w * 0.5, c.y + 30.0 * k), "CHARGE ARENA", HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(UiKit.WHITE, a))
-	_center(Vector2(c.x, c.y + 60.0 * k), tr("ROBÔS · TIJOLOS · CASTELOS"), int(15 * k), Color(UiKit.SUN, 0.95 * a), _strong)
+	var size: int = int(92.0 * k)
+	var y: float = c.y - 34.0 * k
+	var widest := 0.0
+	for word in ["CHARGE", "ARENA"]:
+		var w: float = _title.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		widest = maxf(widest, w)
+		panel.draw_string_outline(_title, Vector2(c.x - w * 0.5, y), word, HORIZONTAL_ALIGNMENT_LEFT, -1, size, int(12 * k), Color(UiKit.NIGHT, 0.4 * a))
+		panel.draw_string(_title, Vector2(c.x - w * 0.5, y), word, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(UiKit.WHITE, a))
+		y += 92.0 * k
+	UiKit.fill(panel, Rect2(c.x - widest * 0.5, y - 74.0 * k, widest, 7.0 * k), Color(UiKit.SUN, a))
+	_center(Vector2(c.x, y - 38.0 * k), tr("ROBÔS · TIJOLOS · CASTELOS"), int(20 * k), Color(UiKit.WHITE, 0.85 * a), UiKit.label_font())
 
 func _center(at: Vector2, text: String, size: int, color: Color, font: Font) -> void:
 	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x

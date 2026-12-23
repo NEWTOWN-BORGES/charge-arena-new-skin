@@ -552,7 +552,6 @@ func _draw_tall() -> void:
 	if _net_live() and net.connected:
 		play_label = ("À ESPERA DO P2" if net.is_host() else "À ESPERA DO P1") if bool(net.me.ready) else ("JOGAR" if net.is_host() else "PRONTO")
 	var play := Rect2(Vector2(236, h - 140), Vector2(464, 88))
-	UiKit.halo(panel, play, _clock, ACCENT, 18)
 	_key(play, play_label, "play", ACCENT, 34 if play_label.length() < 8 else 24, true)
 	if _msg_t > 0.0:
 		var a: float = clampf(_msg_t / 0.4, 0.0, 1.0)
@@ -572,7 +571,6 @@ func _tab_robot(overload: bool) -> void:
 	var entry: Dictionary = Skins.CATALOG[skin]
 	var hero := Rect2(Vector2(20, 214), Vector2(680, 300))
 	_box(hero, Color(0.07, 0.09, 0.155, 0.97), Color(BLUE, 0.4), 18, 2)
-	UiKit.glow(panel, Vector2(150, 370), 190.0, BLUE)
 	var tex: Texture2D = _portrait(skin)
 	if tex != null:
 		panel.draw_texture_rect(tex, Rect2(Vector2(28, 226), Vector2(256, 256)), false)

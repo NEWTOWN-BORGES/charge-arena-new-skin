@@ -10,11 +10,11 @@ var rows: Dictionary = {}
 var panel: PanelContainer
 
 func _ready() -> void:
-	color = Color(UiKit.NIGHT, 0.9)
+	color = UiKit.NIGHT
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = UiKit.theme()
 	panel = PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", UiKit.panel_style())
+	panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	add_child(panel)
 	var list = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 10)
@@ -65,12 +65,15 @@ func _ready() -> void:
 		sliders.add_child(row)
 		rows[key] = [slider, value_label]
 	var buttons = HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 10)
+	buttons.add_theme_constant_override("separation", 0)
 	list.add_child(buttons)
-	for entry in [["GUARDAR", "primary"], ["REPOR", "secondary"], ["FECHAR", "secondary"]]:
+	var back = preload("res://scripts/ui/map_key.gd").make("key", "voltar")
+	back.pressed.connect(hide)
+	buttons.add_child(back)
+	for entry in [["REPOR", "secondary"], ["GUARDAR", "primary"]]:
 		var button = Button.new()
 		button.text = entry[0]
-		button.custom_minimum_size.y = 56
+		button.custom_minimum_size.y = UiKit.DOCK
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UiKit.paint_key(button, entry[1])
 		buttons.add_child(button)
@@ -81,8 +84,6 @@ func _ready() -> void:
 				button.pressed.connect(func():
 					feel.reset()
 					sync())
-			"FECHAR":
-				button.pressed.connect(hide)
 	resized.connect(arrange)
 	arrange()
 
@@ -97,6 +98,6 @@ func sync() -> void:
 		rows[key][1].text = str(snappedf(feel.get_value(key), 0.001))
 
 func arrange() -> void:
-	var margin = 16.0
-	panel.position = Vector2(margin, margin + 20)
-	panel.size = Vector2(size.x - margin * 2, size.y - margin * 2 - 40)
+	var safe := UiKit.safe_margins(size)
+	panel.position = Vector2(UiKit.SIDE, safe.y + 22.0)
+	panel.size = Vector2(size.x - UiKit.SIDE * 2.0, size.y - safe.w - UiKit.UNDER - panel.position.y)

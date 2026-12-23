@@ -1,6 +1,6 @@
 extends Control
 ## A written, step-by-step tutorial over whatever screen is showing: the rest of the screen
-## dims, the thing each step talks about is ringed in gold, and a card says what it is.
+## dims, the thing each step talks about is ringed in the action's colour, and a card says what it is.
 ## SEGUINTE moves on, SALTAR ends it; either way `finished` says whether it was skipped.
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
 
@@ -22,23 +22,21 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	theme = UiKit.theme()
 	card = PanelContainer.new()
-	card.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.PANEL, UiKit.SUN, 22))
-	# The stripe on top of the plate, as on the training room's panels.
-	card.draw.connect(func(): card.draw_rect(Rect2(Vector2(18, 0), Vector2(card.size.x - 36, 5)), UiKit.SUN))
+	card.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.PANEL, Color.TRANSPARENT, 30))
 	add_child(card)
 	var stack = VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 10)
 	card.add_child(stack)
-	counter = label(13, UiKit.SUN_INK, UiKit.strong_font())
+	counter = label(17, UiKit.MUTED, UiKit.label_font())
 	stack.add_child(counter)
-	heading = label(24, UiKit.WHITE, UiKit.title_font())
+	heading = label(26, UiKit.WHITE, UiKit.title_font())
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stack.add_child(heading)
 	body = label(18, UiKit.WHITE, UiKit.body_font())
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stack.add_child(body)
 	var row = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
+	row.add_theme_constant_override("separation", 0)
 	stack.add_child(row)
 	skip_button = key("SALTAR", "secondary")
 	skip_button.pressed.connect(func(): close(true))
@@ -59,10 +57,10 @@ func label(font_size: int, color: Color, font: Font) -> Label:
 func key(text: String, kind: String) -> Button:
 	var b = Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(0, 62)
+	b.custom_minimum_size = Vector2(0, 76)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.add_theme_font_override("font", UiKit.title_font())
-	b.add_theme_font_size_override("font_size", 20)
+	b.add_theme_font_override("font", UiKit.key_font())
+	b.add_theme_font_size_override("font_size", 22)
 	UiKit.paint_key(b, kind)
 	return b
 
@@ -111,7 +109,7 @@ func target_rect() -> Rect2:
 func arrange() -> void:
 	if card == null or steps.is_empty():
 		return
-	var width = minf(size.x - 32.0, 560.0)
+	var width = minf(size.x - UiKit.SIDE * 2.0, 672.0)
 	# Wrapped text must be told how wide it may be; left to itself it measures one letter
 	# per line and the card grows taller than the screen, with the words pushed out of it.
 	var inner = width - 48.0
@@ -134,7 +132,7 @@ func arrange() -> void:
 func _draw() -> void:
 	if steps.is_empty():
 		return
-	var shade = Color(0.04, 0.05, 0.08, 0.62)
+	var shade = Color(UiKit.NIGHT, 0.72)
 	var focus = target_rect()
 	if not focus.has_area():
 		draw_rect(Rect2(Vector2.ZERO, size), shade)
@@ -144,5 +142,4 @@ func _draw() -> void:
 	draw_rect(Rect2(0, focus.end.y, size.x, size.y - focus.end.y), shade)
 	draw_rect(Rect2(0, focus.position.y, focus.position.x, focus.size.y), shade)
 	draw_rect(Rect2(focus.end.x, focus.position.y, size.x - focus.end.x, focus.size.y), shade)
-	draw_rect(focus, UiKit.SUN, false, 5.0)
-	draw_rect(focus.grow(6), Color(UiKit.SUN, 0.35), false, 3.0)
+	draw_rect(focus, UiKit.SUN, false, 4.0)

@@ -66,8 +66,8 @@ func run() -> void:
 		var tall: float = height_on_screen(hud)
 		check(tall > 0.44 and tall < 0.9, "piloto %d: ocupa %d%% da altura do ecrã" % [skin, roundi(tall * 100.0)])
 	# Poucos botões, pequenos, e nenhum em cima do outro.
-	var keys: Array = hud.hangar_keys.values().filter(func(k): return k.visible)
-	check(keys.size() <= 7, "só %d botões pequenos à volta do robô" % keys.size())
+	var keys: Array = hud.hangar_keys.values().filter(func(k): return k.is_visible_in_tree())
+	check(keys.size() == 4, "só %d botões pequenos à volta do robô, além de EQUIPAR" % keys.size())
 	var screen: Rect2 = Rect2(Vector2.ZERO, hud.size)
 	var rects: Array = (keys + [hud.skin_action]).map(func(k): return k.get_global_rect())
 	var clash := 0
@@ -85,10 +85,12 @@ func run() -> void:
 	hud.hangar_keys.antes.pressed.emit()
 	check(hud.preview_index == 0, "a da esquerda volta")
 	# O que não se vê está a um toque: os movimentos, a ficha e a oficina, e voltar fecha um de cada vez.
-	check(not hud.viewer_moves.visible and not hud.hangar_card.visible, "em repouso só se vê o robô, o nome e EQUIPAR")
+	check(not hud.viewer_moves.visible and not hud.hangar_card.visible, "em repouso só se vê o robô e EQUIPAR")
 	var alone: float = height_on_screen(hud)
+	hud.hangar_keys.menu.pressed.emit()
+	check(hud.hangar_drawer.visible and hud.hangar_keys.movimentos.is_visible_in_tree() and hud.hangar_keys.menu.chosen, "o menu abre as quatro linhas")
 	hud.hangar_keys.movimentos.pressed.emit()
-	check(hud.viewer_moves.visible and hud.hangar_keys.movimentos.chosen, "os movimentos abrem no seu botão")
+	check(hud.viewer_moves.visible and not hud.hangar_drawer.visible, "os movimentos abrem na sua linha, e o menu fecha")
 	hud.show_move("correr")
 	hud.hangar_keys.info.pressed.emit()
 	await frames(3)
@@ -98,10 +100,10 @@ func run() -> void:
 	check(hud.viewer_goal().end.y < hud.hangar_foot.position.y + 20.0 and height_on_screen(hud) < alone, "o robô encolhe para o espaço que lhe fica, não fica tapado")
 	check(hud.hangar_back() and not hud.hangar_card.visible and hud.skins_panel.visible, "voltar fecha a ficha")
 	hud.set_workshop(true)
-	check(hud.workshop_scroll.is_visible_in_tree() and hud.workshop_action.visible and not hud.skin_action.visible, "a oficina abre no pincel")
+	check(hud.workshop_scroll.is_visible_in_tree() and hud.workshop_action.visible and not hud.skin_action.visible, "a oficina abre na sua linha")
 	check(hud.hangar_back() and not hud.workshop_mode, "voltar fecha a oficina")
 	hud.hangar_keys.grelha.pressed.emit()
-	check(hud.hangar_grid.visible and not hud.skins_panel.visible, "a coleção abre na grelha")
+	check(hud.hangar_grid.visible and not hud.skins_panel.visible, "a coleção abre na sua linha")
 	check(hud.hangar_back() and hud.skins_panel.visible, "voltar da coleção é ao piloto")
 	check(not hud.hangar_back(), "e daí voltar fecha o hangar")
 	# Dois toques enquadram outra vez (o antigo botão ENQUADRAR); a roda e os dois dedos aproximam.

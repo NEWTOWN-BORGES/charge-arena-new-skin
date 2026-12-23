@@ -66,53 +66,50 @@ func _process(dt: float) -> void:
 
 func _draw() -> void:
 	var s: Vector2 = panel.size
-	panel.draw_rect(Rect2(Vector2.ZERO, s), Color(0.035, 0.045, 0.09))
+	panel.draw_rect(Rect2(Vector2.ZERO, s), UiKit.NIGHT)
 	_k = minf(s.x / W, s.y / H_MIN)
 	_h = clampf(s.y / _k, H_MIN, H_MAX)
 	_o = Vector2((s.x - W * _k) * 0.5, (s.y - _h * _k) * 0.5)
 	panel.draw_set_transform(_o, 0.0, Vector2(_k, _k))
 	var arrive: float = 1.0 - pow(1.0 - clampf(_clock / 0.4, 0.0, 1.0), 3.0)
-	# A arena, em cima, com o modo por cima da imagem.
-	var pic_rect := Rect2(Vector2(20, 24), Vector2(680, 430))
+	# A arena, em cima, de um lado ao outro, a desfazer-se no carvão, com o modo por cima da imagem.
 	var pic: Texture2D = _hud.world_picture(String(info.get("world", "aurora"))) if _hud != null else null
-	UiKit.cover_round(panel, pic, pic_rect, 22, 0.5, Color.WHITE, 1.0 + _clock * 0.02)
-	var dark := Color(0.02, 0.03, 0.07, 0.85)
-	panel.draw_polygon(PackedVector2Array([pic_rect.position + Vector2(0, 220), pic_rect.position + Vector2(680, 220), pic_rect.end, Vector2(pic_rect.position.x, pic_rect.end.y)]),
-		PackedColorArray([Color(dark, 0.0), Color(dark, 0.0), dark, dark]))
+	var pic_rect := Rect2(Vector2(-_o.x / _k, -_o.y / _k), Vector2(s.x / _k, 500.0 + _o.y / _k))
+	UiKit.cover(panel, pic, pic_rect, 0.5, Color.WHITE, 1.0 + _clock * 0.02)
+	var clear := Color(UiKit.NIGHT, 0.0)
+	panel.draw_polygon(PackedVector2Array([Vector2(pic_rect.position.x, 180), Vector2(pic_rect.end.x, 180), pic_rect.end, Vector2(pic_rect.position.x, pic_rect.end.y)]),
+		PackedColorArray([clear, clear, UiKit.NIGHT, UiKit.NIGHT]))
 	var title: String = String(info.get("title", ""))
-	_text(pic_rect.position + Vector2(28, 380), title, _fit(UiKit.title_font(), title, 38, 620.0), Color.WHITE, UiKit.title_font())
+	_text(Vector2(36, 404), title, _fit(UiKit.title_font(), title, 44, 640.0), UiKit.WHITE, UiKit.title_font())
 	var line: String = String(info.get("line", ""))
 	if line != "":
-		_text(pic_rect.position + Vector2(30, 412), line, _fit(UiKit.strong_font(), line, 16, 620.0), Color(1, 1, 1, 0.8), UiKit.strong_font())
+		_text(Vector2(36, 436), line, _fit(UiKit.label_font(), line, 21, 640.0), Color(UiKit.WHITE, 0.75), UiKit.label_font())
 	# TU contra o rival: o corpo inteiro de cada um, a entrar dos lados.
 	# Num telemóvel mais comprido, os lutadores crescem (e o resto não fica a boiar).
 	var mid: float = 470.0 + (_h - H_MIN) * 0.12
-	var fh: float = 470.0 + (_h - H_MIN) * 0.55
+	var fh: float = 500.0 + (_h - H_MIN) * 0.55
 	var you: int = int(info.get("you", 0))
 	var rival: int = int(info.get("rival", 0))
-	_fighter(Rect2(Vector2(20 - (1.0 - arrive) * 120.0, mid), Vector2(330, fh)), you, UiKit.CYAN, tr("TU"))
-	_fighter(Rect2(Vector2(370 + (1.0 - arrive) * 120.0, mid), Vector2(330, fh)), rival, UiKit.CORAL, tr("RIVAL"))
-	var vs := Vector2(360, mid + (fh - 130.0) * 0.55)
-	panel.draw_circle(vs, 50.0, Color(0, 0, 0, 0.45))
-	panel.draw_circle(vs, 44.0, Color(0.05, 0.06, 0.11))
-	panel.draw_arc(vs, 44.0, 0.0, TAU, 48, UiKit.SUN, 4.0, true)
-	_center(vs + Vector2(0, 14), tr("VS"), 40, Color.WHITE, UiKit.title_font())
+	_fighter(Rect2(Vector2(22 - (1.0 - arrive) * 120.0, mid), Vector2(356, fh)), you, UiKit.CYAN, tr("TU"))
+	_fighter(Rect2(Vector2(342 + (1.0 - arrive) * 120.0, mid), Vector2(356, fh)), rival, UiKit.CORAL, tr("RIVAL"))
+	var vs := Vector2(360, mid + fh * 0.46)
+	var word := tr("VS")
+	var wide: float = UiKit.title_font().get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 84).x
+	panel.draw_string_outline(UiKit.title_font(), vs + Vector2(-wide * 0.5, 30), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 84, 26, UiKit.NIGHT)
+	_center(vs + Vector2(0, 30), word, 84, UiKit.WHITE, UiKit.title_font())
 	# Em baixo: a dica e a barra.
-	panel.draw_multiline_string(UiKit.strong_font(), Vector2(40, _h - 190), _tip, HORIZONTAL_ALIGNMENT_CENTER, 640, 16, 3, Color(0.7, 0.75, 0.86))
-	var bar := Rect2(Vector2(60, _h - 84), Vector2(600, 10))
-	UiKit.flat(Color(1, 1, 1, 0.12), Color.TRANSPARENT, 5).draw(panel.get_canvas_item(), bar)
-	if progress > 0.01:
-		UiKit.flat(UiKit.SUN, Color.TRANSPARENT, 5).draw(panel.get_canvas_item(), Rect2(bar.position, Vector2(maxf(bar.size.x * progress, 10.0), bar.size.y)))
-	_center(Vector2(360, _h - 100), tr("A PREPARAR A ARENA… %d%%") % int(progress * 100.0), 15, Color(1, 1, 1, 0.85), UiKit.strong_font())
+	panel.draw_multiline_string(UiKit.body_font(), Vector2(40, _h - 176), _tip, HORIZONTAL_ALIGNMENT_CENTER, 640, 18, 3, UiKit.MUTED)
+	var bar := Rect2(Vector2(40, _h - 60), Vector2(640, 6))
+	UiKit.fill(panel, bar, Color(UiKit.WHITE, 0.16))
+	UiKit.fill(panel, Rect2(bar.position, Vector2(bar.size.x * progress, bar.size.y)), UiKit.SUN)
+	_center(Vector2(360, _h - 76), tr("A PREPARAR A ARENA… %d%%") % int(progress * 100.0), 18, Color(UiKit.WHITE, 0.85), UiKit.label_font())
 	panel.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-## Um lutador: o corpo inteiro (ou o retrato, para os pilotos de posto) sobre um brilho na cor da
-## equipa, o nome em baixo e quem é (TU ou RIVAL).
+## Um lutador: o corpo inteiro (ou o retrato, para os pilotos de posto) numa placa inclinada com o traço da cor da equipa, o
+## nome em baixo e quem é (TU ou RIVAL).
 func _fighter(r: Rect2, skin: int, color: Color, who: String) -> void:
-	UiKit.flat(Color(0.07, 0.09, 0.155, 0.97), Color(color, 0.55), 22).draw(panel.get_canvas_item(), r)
-	panel.draw_rect(Rect2(r.position + Vector2(22, 0), Vector2(r.size.x - 44, 5)), color)
-	var art_h: float = r.size.y - 130.0
-	UiKit.glow(panel, r.position + Vector2(r.size.x * 0.5, art_h * 0.55), 170.0, color)
+	UiKit.slab(panel, r, UiKit.CARD, 44.0, color, 8)
+	var art_h: float = r.size.y - 118.0
 	var art: Texture2D = null
 	if _hud != null:
 		art = _hud.robot_art.get(skin)
@@ -127,8 +124,9 @@ func _fighter(r: Rect2, skin: int, color: Color, who: String) -> void:
 	var robot_name: String = String(Skins.CATALOG[skin].name) if skin >= 0 and skin < Skins.CATALOG.size() else String(info.get("rival_name", "?"))
 	if skin == int(info.get("rival", -1)) and info.has("rival_name"):
 		robot_name = String(info.rival_name)
-	_center(r.position + Vector2(r.size.x * 0.5, r.size.y - 70.0), robot_name, _fit(UiKit.title_font(), robot_name, 30, r.size.x - 24.0), Color.WHITE, UiKit.title_font())
-	_center(r.position + Vector2(r.size.x * 0.5, r.size.y - 38.0), who, 16, color.lightened(0.2), UiKit.strong_font())
+	var foot: float = r.position.x + r.size.x * 0.5 - 14.0
+	_center(Vector2(foot, r.end.y - 58.0), robot_name, _fit(UiKit.title_font(), robot_name, 27, r.size.x - 70.0), UiKit.WHITE, UiKit.title_font())
+	_center(Vector2(foot, r.end.y - 28.0), who, 18, color, UiKit.label_font())
 
 func _fit(font: Font, text: String, size: int, width: float) -> int:
 	var s := size

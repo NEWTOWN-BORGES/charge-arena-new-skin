@@ -127,6 +127,9 @@ var spot_extra: HBoxContainer
 var tags: Array = []
 var taken: Array[Rect2] = []
 var badge_at := {}
+var badge_box := {}        # onde está a placa de cada marca, para lhe tocar
+var badge_glow := {}       # quanto cada uma está acesa (0 a 1)
+var badge_clock := 0
 # Os botões do mapa (os ícones, as setas): nenhuma placa passa por baixo deles.
 var reserved: Array[Rect2] = []
 var drifting: Array = []
@@ -196,6 +199,7 @@ func _ready():
 	pin_root = Node3D.new()
 	world.add_child(pin_root)
 	ink = Control.new()
+	MapKey.icon_filter(ink)
 	ink.mouse_filter = MOUSE_FILTER_IGNORE
 	ink.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	ink.draw.connect(paint)
@@ -271,6 +275,11 @@ func spot_mode_entry(id: String) -> Dictionary:
 	return {"id": id, "name": id.to_upper(), "about": ""}
 
 func spot_at(pos: Vector2, reach: float) -> Dictionary:
+	# Tocar na placa de uma marca; a acesa, que está por cima, primeiro.
+	var plates: Array = badge_box.keys().filter(func(k): return (badge_box[k] as Rect2).grow(10.0).has_point(pos))
+	if not plates.is_empty():
+		plates.sort_custom(func(a, b): return float(badge_glow.get(a, 0.0)) > float(badge_glow.get(b, 0.0)))
+		return spots[plates[0]]
 	var best := {}
 	var best_d := reach
 	for k in spots.size():
@@ -295,6 +304,30 @@ func set_lens(which: String) -> void:
 		pin_root.visible = lens == "historia"
 	badge_at.clear()
 	sync()
+	if lens == "modos" and not spots.is_empty():
+		look_at_spot()
+
+## Ao passar para os MODOS, há sempre um sítio de jogo à frente: se não há nenhum perto do meio do ecrã, a câmara vai ao
+## mais próximo.
+func look_at_spot() -> void:
+	var middle := size * Vector2(0.5, 0.45)
+	var best: Dictionary = spots[0]
+	for spot in spots:
+		var p: Vector3 = spot.pos + Vector3(0, 10, 0)
+		if visible_at(p) and point(p).distance_to(middle) < minf(size.x, size.y) * 0.45:
+			return
+		if aim_at(spot.pos, zoom).distance_to(focus) < aim_at(best.pos, zoom).distance_to(focus):
+			best = spot
+	glide(aim_at(best.pos, zoom), zoom)
+
+## Para onde a câmara olha para pôr um sítio um pouco acima do meio do ecrã. O que está no alto de uma torre, ou a flutuar,
+## vê-se para lá do chão que tem por baixo.
+func aim_at(p: Vector3, at_zoom: float) -> Vector2:
+	var pitch := deg_to_rad(lerpf(64.0, 44.0, at_zoom))
+	var aim := Vector2(p.x, p.z + 40.0)
+	for i in 3:
+		aim.y = p.z + 40.0 - maxf(p.y - ground_y(aim.x, aim.y), 0.0) / tan(pitch)
+	return aim
 
 ## Os sítios por onde andam as setas: os de jogo, ou as batalhas abertas por ordem.
 func stops() -> Array:
@@ -368,7 +401,7 @@ func open_spot(spot: Dictionary, seconds: float = 0.55) -> void:
 			stop = k
 	var mode := spot_mode_entry("bosses" if story_step else String(spot.modo))
 	var colour: Color = MODE_COLORS.get(spot.modo, UiKit.SUN)
-	spot_title.text = tr(String(spot.nome))
+	spot_title.text = tr(String(spot.nome)).to_upper()
 	spot_mode.text = tr(String(mode.name))
 	spot_mode.add_theme_color_override("font_color", colour)
 	spot_about.text = tr(String(mode.get("about", "")))
@@ -391,14 +424,15 @@ func open_spot(spot: Dictionary, seconds: float = 0.55) -> void:
 		if art != null:
 			spot_picture.texture = art
 			spot_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	spot_picture.custom_minimum_size.y = 190 if story_step else 130
+	spot_picture.custom_minimum_size.y = 220 if story_step else 170
 	spot_skip.visible = story_step and hud != null and hud.story_can_skip
 	spot_extra.visible = spot_skip.visible
 	spot_picture.visible = spot_picture.texture != null
 	spot_card.show()
 	arrange_spot_card()
 	# A câmara aproxima-se do sítio (que fica por cima do cartão).
-	glide(Vector2(spot.pos.x, spot.pos.z + 40.0), maxf(zoom, 0.52), seconds)
+	var closer := maxf(zoom, 0.52)
+	glide(aim_at(spot.pos, closer), closer, seconds)
 
 func close_spot() -> void:
 	spot_open = {}
@@ -407,30 +441,41 @@ func close_spot() -> void:
 
 func build_spot_card() -> void:
 	spot_card = PanelContainer.new()
-	spot_card.add_theme_stylebox_override("panel", UiKit.panel_style(Color(UiKit.PANEL, 0.97), Color(UiKit.SUN, 0.4), 22))
+	var face: StyleBoxFlat = UiKit.panel_style(UiKit.PANEL, Color.TRANSPARENT, 30).duplicate()
+	face.corner_radius_top_left = 0          # a imagem enche o cartão até à borda
+	face.set_content_margin_all(0)
+	face.content_margin_bottom = 16
+	spot_card.add_theme_stylebox_override("panel", face)
 	add_child(spot_card)
-	var column = VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
-	spot_card.add_child(column)
+	var sheet = VBoxContainer.new()
+	sheet.add_theme_constant_override("separation", 12)
+	spot_card.add_child(sheet)
 	spot_picture = TextureRect.new()
 	spot_picture.custom_minimum_size = Vector2(0, 120)
 	spot_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	spot_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	spot_picture.clip_contents = true
-	column.add_child(spot_picture)
-	spot_mode = hud.label("", 15, UiKit.SUN, true)
+	sheet.add_child(spot_picture)
+	var inside = MarginContainer.new()
+	for edge in ["margin_left", "margin_right"]:
+		inside.add_theme_constant_override(edge, 20)
+	sheet.add_child(inside)
+	var column = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 4)
+	inside.add_child(column)
+	spot_mode = hud.caption("", 19)
 	column.add_child(spot_mode)
-	spot_title = hud.label("", 26, UiKit.WHITE, true)
+	spot_title = hud.label("", 27, UiKit.WHITE, true)
 	spot_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(spot_title)
-	spot_about = hud.label("", 15, UiKit.MUTED)
+	spot_about = hud.label("", 17, UiKit.MUTED)
 	spot_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(spot_about)
 	spot_extra = HBoxContainer.new()
-	spot_extra.add_theme_constant_override("separation", 10)
+	spot_extra.add_theme_constant_override("separation", 0)
 	column.add_child(spot_extra)
 	spot_skip = hud.make_button("SALTAR BATALHA", false)
-	spot_skip.custom_minimum_size = Vector2(0, 56)
+	spot_skip.custom_minimum_size = Vector2(0, 64)
 	spot_skip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spot_skip.pressed.connect(func():
 		var step := int(spot_open.get("step", -1))
@@ -439,19 +484,11 @@ func build_spot_card() -> void:
 			skip(step))
 	spot_extra.add_child(spot_skip)
 	var row = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
+	# (Fecha-se com o voltar da barra do mapa, ou tocando no mapa.)
 	column.add_child(row)
-	# Fechar: o ✕ redondo no canto do cartão (tocar no mapa também o fecha).
-	var corner = Control.new()
-	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	spot_card.add_child(corner)
-	var back = MapKey.make("round", "fechar")
-	back.pressed.connect(close_spot)
-	corner.add_child(back)
-	corner.resized.connect(func(): back.position = Vector2(corner.size.x - 62.0, -6.0))
 	var go = hud.make_button("JOGAR", true)
 	spot_go = go
-	go.custom_minimum_size = Vector2(0, 72)
+	go.custom_minimum_size = Vector2(0, UiKit.DOCK)
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	go.size_flags_stretch_ratio = 1.6
 	go.add_theme_font_size_override("font_size", 30)
@@ -470,7 +507,7 @@ func arrange_spot_card() -> void:
 		return
 	# Preso ao fundo e a crescer para cima: o Godot dá a largura às linhas com quebra e a altura
 	# do cartão segue o texto (medida à mão, as linhas sem largura davam um cartão do ecrã todo).
-	var side := maxf(12.0, (size.x - 640.0) * 0.5)
+	var side := maxf(UiKit.SIDE, (size.x - 760.0) * 0.5)
 	spot_card.anchor_left = 0.0
 	spot_card.anchor_right = 1.0
 	spot_card.anchor_top = 1.0
@@ -555,14 +592,15 @@ func build_world() -> void:
 				arena_nodes[name] = mi
 	build_outer_world()
 	build_courts()
-	var robots = load(DIR + "robos.glb") as PackedScene
-	if robots != null:
-		var tmp: Node = robots.instantiate()
+	# As miniaturas antigas só servem a quem ainda não tem a nova: um APK só com robôs novos não as leva.
+	var old_minis := ResourceLoader.exists(DIR + "robos.glb")
+	if old_minis:
+		var tmp: Node = (load(DIR + "robos.glb") as PackedScene).instantiate()
 		for node in tmp.find_children("robo_*", "MeshInstance3D", true, false):
 			robot_meshes[int(String(node.name).trim_prefix("robo_"))] = (node as MeshInstance3D).mesh
 		tmp.free()
 	# No S23 e no PC, quem está redesenhado no jogo também o está no mapa.
-	if level >= 2 and ResourceLoader.exists(DIR + "robos_novos.glb"):
+	if (level >= 2 or not old_minis) and ResourceLoader.exists(DIR + "robos_novos.glb"):
 		var fresh: Node = (load(DIR + "robos_novos.glb") as PackedScene).instantiate()
 		for node in fresh.find_children("robo_*", "MeshInstance3D", true, false):
 			var skin := int(String(node.name).get_slice("_", 1))
@@ -969,7 +1007,7 @@ func update_camera() -> void:
 	if cam == null:
 		return
 	var half: float = float(data.get("meia", 600.0))
-	var margin := lerpf(half * 0.55, 40.0, zoom)
+	var margin := lerpf(half * 0.4, 0.0, zoom)          # à volta da ilha há mais mundo: pode-se chegar à borda
 	focus = focus.clamp(Vector2(-half + margin, -half + margin), Vector2(half - margin, half - margin))
 	var d := distance()
 	var pitch := deg_to_rad(lerpf(64.0, 44.0, zoom))
@@ -1157,12 +1195,13 @@ func plaque(at: Vector2, text: String, color: Color, px: int = 15, weight: int =
 func flush_tags() -> void:
 	var order := range(tags.size())
 	order.sort_custom(func(a, b): return tags[a][0] > tags[b][0] or (tags[a][0] == tags[b][0] and a < b))
-	var font = UiKit.strong_font()
+	var font = UiKit.label_font()
 	for k in order:
 		var tag: Array = tags[k]
 		var solid: bool = tag[0] >= 4
 		var high := 24.0 if solid else 18.0
-		var w: float = font.get_string_size(tag[2], HORIZONTAL_ALIGNMENT_LEFT, -1, tag[4]).x + (22.0 if solid else 6.0)
+		var big: int = tag[4] + 3
+		var w: float = font.get_string_size(tag[2], HORIZONTAL_ALIGNMENT_LEFT, -1, big).x + (26.0 if solid else 6.0)
 		var box := Rect2(tag[1] - Vector2(w / 2, high * 0.5), Vector2(w, high))
 		if box.end.x < 0.0 or box.position.x > size.x:
 			continue
@@ -1173,12 +1212,12 @@ func flush_tags() -> void:
 				continue
 			taken.append(spot)
 			if solid:
-				UiKit.flat(Color(MapKey.GLASS, 0.84), Color(tag[3], 0.6), 12).draw(ink.get_canvas_item(), spot)
-				ink.draw_string(font, spot.position + Vector2(11, 17), tag[2], HORIZONTAL_ALIGNMENT_LEFT, -1, tag[4], tag[3])
+				UiKit.slab(ink, spot, UiKit.GLASS, 5.0)
+				ink.draw_string(font, spot.position + Vector2(13, 18), tag[2], HORIZONTAL_ALIGNMENT_LEFT, -1, big, tag[3])
 			else:
 				var at := spot.position + Vector2(3, 14)
-				ink.draw_string_outline(font, at, tag[2], HORIZONTAL_ALIGNMENT_LEFT, -1, tag[4], 7, Color(UiKit.NIGHT, 0.82))
-				ink.draw_string(font, at, tag[2], HORIZONTAL_ALIGNMENT_LEFT, -1, tag[4], tag[3])
+				ink.draw_string_outline(font, at, tag[2], HORIZONTAL_ALIGNMENT_LEFT, -1, big, 6, Color(UiKit.NIGHT, 0.75))
+				ink.draw_string(font, at, tag[2], HORIZONTAL_ALIGNMENT_LEFT, -1, big, tag[3])
 			break
 	tags.clear()
 
@@ -1260,7 +1299,7 @@ func paint():
 			for i in ROAD.size():
 				if visible_at(ROAD[i]):
 					dots[i] = point(ROAD[i])
-			spread(dots, 36.0)
+			spread(dots, 46.0)
 			for i in dots:
 				step_dot(i, dots[i])
 			for band in active:
@@ -1296,19 +1335,23 @@ func paint():
 				plaque(point(at) + Vector2(0, 18), tr(a.nome), Color("ffe3a0"), 12)
 	flush_tags()
 
-## De longe, cada batalha é um número na linha do tempo; a próxima é maior e tem um anel.
+## De longe, cada batalha é um número na linha do tempo: feita, na cor da ação; a próxima, maior e a branco, com um anel; a
+## do cartão aberto, a maior de todas.
 func step_dot(i: int, at: Vector2) -> void:
 	var open: bool = entries[i].open
 	var next: bool = open and not entries[i].beaten and (i == 0 or entries[i - 1].beaten)
-	var r := 19.0 if next else 15.0
-	if next:
+	var picked: bool = int(spot_open.get("step", -1)) == i
+	var r := 30.0 if picked else 25.0 if next else 18.0
+	if next or picked:
 		var beat := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 260.0) if level >= 2 else 0.6
-		ink.draw_arc(at, r + 5.0 + 3.0 * beat, 0, TAU, 36, Color(UiKit.SUN, 0.9 - 0.5 * beat), 3.0, true)
-	ink.draw_circle(at + Vector2(0, 2), r + 2.5, Color(0, 0, 0, 0.3))
-	ink.draw_circle(at, r + 2.0, UiKit.WHITE if next else UiKit.NIGHT)
-	ink.draw_circle(at, r, UiKit.MINT if entries[i].beaten else UiKit.SUN if open else Color("8d95a8"))
-	ink.draw_string(UiKit.title_font(), at + Vector2(-r, 6), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 17, UiKit.NIGHT)
-	taken.append(Rect2(at - Vector2(r + 2, r + 2), Vector2(r + 2, r + 2) * 2.0))
+		UiKit.slab(ink, Rect2(at - Vector2(r + 10.0, r + 5.0) - Vector2.ONE * 3.0 * beat, (Vector2(r + 10.0, r + 5.0) + Vector2.ONE * 3.0 * beat) * 2.0), Color(UiKit.SUN, snappedf(0.85 - 0.5 * beat, 0.05)), 10.0)
+	var done: bool = entries[i].beaten or open
+	var face: Color = UiKit.SUN if picked else UiKit.WHITE if next else UiKit.SUN if done else UiKit.CARD_HI
+	UiKit.slab(ink, Rect2(at - Vector2(r + 5.0, r), Vector2(r + 5.0, r) * 2.0), face, 9.0)
+	var ink_on: Color = UiKit.ON_SUN if picked else UiKit.INK if next else UiKit.ON_SUN if done else UiKit.MUTED
+	var big := int(r * 1.05)
+	ink.draw_string(UiKit.key_font(), at + Vector2(-r, big * 0.42), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, big, ink_on)
+	taken.append(Rect2(at - Vector2(r + 6, r + 2), Vector2(r + 6, r + 2) * 2.0))
 
 func paint_story() -> void:
 	for i in ROAD.size():
@@ -1317,7 +1360,7 @@ func paint_story() -> void:
 		var top := head(ROAD[i])
 		if not visible_at(top):
 			continue
-		var tone = UiKit.MINT if entries[i].beaten else UiKit.SUN if entries[i].open else UiKit.MUTED
+		var tone = UiKit.SUN if entries[i].beaten else UiKit.WHITE if entries[i].open else UiKit.MUTED
 		plaque(point(top) + Vector2(0, -16), str(i + 1) + " · " + tr(entries[i].name), tone, 15, 5)
 		if zoom > 0.55 and entries[i].open:
 			plaque(point(ROAD[i]) + Vector2(0, 22), tr(entries[i].arena), UiKit.WHITE, 13, 3)
@@ -1328,10 +1371,8 @@ func paint_story() -> void:
 		var district = Story.DISTRICTS.get(band, [])
 		var title = tr(district[1]) if district else tr("FILLER") + (" · GANCHO" if band == "gancho" else " · ECLIPSE")
 		var n = pins[band].filter(func(i): return entries[i].beaten).size()
-		ink.draw_circle(at + Vector2(0, 3), 25, Color(0, 0, 0, 0.28))
-		ink.draw_circle(at, 24, Color(MapKey.GLASS, 0.9))
-		ink.draw_arc(at, 23.5, 0, TAU, 40, Color(UiKit.CYAN, 0.85), 2.0, true)
-		ink.draw_string(UiKit.title_font(), at + Vector2(-20, 6), "%d/%d" % [n, pins[band].size()], HORIZONTAL_ALIGNMENT_CENTER, 40, 16, UiKit.WHITE)
+		UiKit.slab(ink, Rect2(at - Vector2(28, 22), Vector2(56, 44)), UiKit.GLASS, 8.0, UiKit.CYAN)
+		ink.draw_string(UiKit.key_font(), at + Vector2(-24, 7), "%d/%d" % [n, pins[band].size()], HORIZONTAL_ALIGNMENT_CENTER, 48, 17, UiKit.WHITE)
 		taken.append(Rect2(at - Vector2(26, 26), Vector2(52, 52)))
 		plaque(at + Vector2(0, 40), title, UiKit.CYAN, 15, 4)
 
@@ -1348,34 +1389,72 @@ func spread(at: Dictionary, gap: float) -> void:
 					at[a] -= push
 					at[b] += push
 
-## As insígnias dos sítios de jogo: o ícone do modo (o do lobby), pequeno de longe; de perto
-## também o nome do modo e o do sítio. As vizinhas afastam-se.
+## As marcas dos sítios de jogo: uma placa com o símbolo do modo, espetada no sítio. A escolhida (ou, sem cartão aberto, a
+## que está mais perto do meio do ecrã, que é para onde se olha) cresce, acende na cor da ação e diz o nome do modo e do
+## sítio; as outras ficam mais pequenas, a escuro, com o traço da cor do modo.
 func paint_spots(far: bool) -> void:
 	badge_at.clear()
+	badge_box.clear()
 	for k in spots.size():
 		var p: Vector3 = spots[k].pos + Vector3(0, 10, 0)
 		if visible_at(p):
 			badge_at[k] = point(p)
-	var gap := 34.0 if far else 60.0
-	spread(badge_at, gap)
+	spread(badge_at, 76.0 if far else 124.0)
+	var lit := lit_spot()
+	var now := Time.get_ticks_msec()
+	var step: float = clampf((now - badge_clock) / 1000.0, 0.0, 0.1) * 6.0
+	badge_clock = now
+	var moving := false
+	# As apagadas primeiro: a acesa fica por cima.
+	var order: Array = badge_at.keys()
+	order.sort_custom(func(a, b): return float(badge_glow.get(a, 0.0)) < float(badge_glow.get(b, 0.0)))
+	for k in order:
+		var aim := 1.0 if k == lit else 0.0
+		var glow: float = move_toward(float(badge_glow.get(k, 0.0)), aim, step)
+		badge_glow[k] = glow
+		moving = moving or not is_equal_approx(glow, aim)
+		paint_badge(k, badge_at[k], far, snappedf(glow * glow * (3.0 - 2.0 * glow), 0.05))
+	if moving:
+		ink.queue_redraw.call_deferred()
+
+## O sítio em destaque: o do cartão aberto; sem ele, o mais perto do meio do ecrã. -1 se não há nenhum à vista.
+func lit_spot() -> int:
+	if not spot_open.is_empty():
+		for k in spots.size():
+			if same_stop(spots[k], spot_open):
+				return k
+		return -1
+	var middle := Vector2(size.x * 0.5, size.y * 0.45)
+	var best := -1
+	var near := INF
+	var screen := Rect2(Vector2(40.0, 120.0), size - Vector2(80.0, 240.0))
 	for k in badge_at:
-		var spot: Dictionary = spots[k]
-		var at: Vector2 = badge_at[k]
-		var colour: Color = MODE_COLORS.get(spot.modo, UiKit.SUN)
-		if far:
-			if hud != null and hud.lobby != null:
-				ink.draw_set_transform(at, 0.0, Vector2(0.68, 0.68))
-				hud.lobby.mode_glyph(ink, Vector2.ZERO, String(spot.modo), colour)
-				ink.draw_set_transform(Vector2.ZERO)
-			else:
-				ink.draw_circle(at, 13, UiKit.NIGHT)
-				ink.draw_circle(at, 10, colour)
-			taken.append(Rect2(at - Vector2(17, 17), Vector2(34, 34)))
-			continue
-		if hud != null and hud.lobby != null:
-			hud.lobby.mode_glyph(ink, at, String(spot.modo), colour)
-		else:
-			ink.draw_circle(at, 24, colour)
-		taken.append(Rect2(at - Vector2(26, 26), Vector2(52, 52)))
-		if zoom > NAME_ZOOM:
-			plaque(at + Vector2(0, 42), tr(String(spot_mode_entry(String(spot.modo)).name)), colour, 13, 3)
+		var d: float = badge_at[k].distance_to(middle)
+		if d < near and screen.has_point(badge_at[k]):
+			near = d
+			best = k
+	return best
+
+func paint_badge(k: int, at: Vector2, far: bool, lit: float) -> void:
+	var spot: Dictionary = spots[k]
+	var big: float = lerpf(60.0 if far else 82.0, 100.0 if far else 122.0, lit)
+	var box := Rect2(at - Vector2(big * 0.58, big + 14.0), Vector2(big * 1.16, big))
+	var face: Color = UiKit.NIGHT.lerp(UiKit.SUN, lit)
+	ink.draw_colored_polygon(PackedVector2Array([Vector2(at.x - 10.0, box.end.y - 1.0), Vector2(at.x + 10.0, box.end.y - 1.0), at]), face)
+	UiKit.slab(ink, box, Color(face, 0.95), big * 0.16, MODE_COLORS.get(spot.modo, UiKit.SUN) if lit < 0.5 else Color.TRANSPARENT, 5)
+	MapKey.draw_glyph(ink, box.get_center() - Vector2(0, 2.0 * (1.0 - lit)), String(spot.modo), UiKit.WHITE.lerp(UiKit.ON_SUN, lit), big / 34.0 * 0.66)
+	badge_box[k] = box
+	taken.append(Rect2(box.position, box.size + Vector2(0, 14)))
+	var mode: String = tr(String(spot_mode_entry(String(spot.modo)).name))
+	if lit < 0.3:
+		if not far and zoom > NAME_ZOOM:
+			plaque(Vector2(at.x, box.position.y - 12.0), mode, UiKit.WHITE, 14, 3)
+		return
+	# O nome, por cima da placa: o modo em grande e o sítio.
+	var place: String = tr(String(spot.nome))
+	var wide: float = maxf(UiKit.key_font().get_string_size(mode, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x, UiKit.label_font().get_string_size(place, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x) + 44.0
+	var sign := Rect2(Vector2(clampf(at.x - wide * 0.5, 8.0, maxf(8.0, size.x - wide - 8.0)), box.position.y - 72.0), Vector2(wide, 62.0))
+	UiKit.slab(ink, sign, Color(UiKit.NIGHT, snappedf(0.92 * lit, 0.1)), 10.0)
+	ink.draw_string(UiKit.key_font(), Vector2(sign.position.x, sign.position.y + 30.0), mode, HORIZONTAL_ALIGNMENT_CENTER, wide, 24, Color(UiKit.WHITE, lit))
+	ink.draw_string(UiKit.label_font(), Vector2(sign.position.x, sign.position.y + 52.0), place, HORIZONTAL_ALIGNMENT_CENTER, wide, 17, Color(UiKit.MUTED, lit))
+	taken.append(sign)

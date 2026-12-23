@@ -36,9 +36,9 @@ func drawn_arena(game) -> Rect2:
 	return result
 
 func control_rects(hud) -> Array:
-	# The stick disc with the captions under it, and each power key beside it.
+	# The stick disc and each power key beside it.
 	var stick = hud.STICK_RADIUS
-	var rects = [Rect2(hud.move_home - Vector2(stick, stick), Vector2(stick * 2, stick + 124))]
+	var rects = [Rect2(hud.move_home - Vector2(stick, stick), Vector2(stick * 2, stick * 2))]
 	for spot in hud.power_centers:
 		var span: float = hud.power_button_radius(hud.power_centers.find(spot))
 		rects.append(Rect2(spot - Vector2.ONE * span, Vector2.ONE * span * 2))
@@ -71,7 +71,7 @@ func run() -> void:
 	var scale_to_hud: float = hud.size.y / float(root.size.y)
 	check(game.arena.lobby_view and stage.grow(4).has_point(feet * scale_to_hud) and stage.grow(4).has_point(head * scale_to_hud), "Lobby: the pilot stands inside its band")
 	check(screen.encloses(hud.menu.get_rect()), "Menu: the panel fits on screen")
-	check(stage.end.y + 50 <= hud.menu.position.y, "Lobby: the pilot's name has room between the pilot and the dock")
+	check(stage.end.y <= hud.menu.position.y + 8.0, "Lobby: the pilot's band ends where its name and the keys begin")
 
 	for size in [Vector2i(720, 1600), Vector2i(720, 1280)]:
 		root.size = size
@@ -83,7 +83,9 @@ func run() -> void:
 		var card_player: Rect2 = hud.card_rects[0]
 		var card_rival: Rect2 = hud.card_rects[1]
 		var controls = control_rects(hud)
-		check(hud.back.get_rect().end.y <= hud.score_rect.position.y and hud.video_button.get_rect().end.y <= hud.score_rect.position.y, tag + "MENU and OPÇÕES buttons sit above the score")
+		var pause: Rect2 = hud.back.get_rect()
+		check(hud.back.visible and not hud.video_button.visible and screen.encloses(pause) and pause.position.x > screen.size.x * 0.5 and [hud.score_rect, card_player, card_rival].all(func(r): return not pause.intersects(r)) and controls.all(func(r): return not pause.intersects(r)),
+			tag + "Against the AI there is one key, the pause, in the right corner and clear of the score, the cards and the thumbs")
 		check(hud.score_rect.end.y <= arena.position.y, tag + "Score sits above the stadium")
 		check(card_player.end.y <= arena.position.y and card_rival.end.y <= arena.position.y, tag + "Both player cards sit above the stadium without overlap")
 		check(arena.end.y <= controls[0].position.y and arena.end.y <= controls[1].position.y, tag + "Stadium sits above the thumb controls")
@@ -128,6 +130,6 @@ func run() -> void:
 	# The dock comes in with the menu's motion (UiMotion: a short step, then 0.3 s growing
 	# from 96.5%): its resting place is what is measured, so the motion ends first.
 	await create_timer(0.5).timeout
-	check(game.arena.lobby_view and hud.menu.position.x == 124 and is_equal_approx(hud.menu.get_rect().end.y, 680), "Landscape lobby: the dock sits bottom-left, within thumb reach, right of the rail, with the pilot to its right")
+	check(game.arena.lobby_view and hud.menu.position.x == 40 and is_equal_approx(hud.menu.get_rect().end.y, 692), "Landscape lobby: the dock sits bottom-left, within thumb reach, with the pilot to its right")
 	print("PORTRAIT_RESULT failures=", failures)
 	quit(failures)

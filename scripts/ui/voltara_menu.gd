@@ -60,14 +60,12 @@ func open_list(heading: String, description: String) -> VBoxContainer:
 	close_list()
 	menu = PanelContainer.new()
 	add_child(menu)
-	menu.add_theme_stylebox_override("panel", UiKit.panel_style(Color(UiKit.PANEL, 0.97), Color(UiKit.SUN, 0.4), 22))
+	menu.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.PANEL, Color.TRANSPARENT, 30))
 	var col = VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
 	menu.add_child(col)
-	var title = hud.label(heading,22,UiKit.SUN,true)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(title)
-	var hint = hud.label(description,16,UiKit.WHITE)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(hud.label(heading,26,UiKit.WHITE,true))
+	var hint = hud.label(description,17,UiKit.MUTED)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.visible = not description.is_empty()
 	col.add_child(hint)
@@ -79,9 +77,7 @@ func open_list(heading: String, description: String) -> VBoxContainer:
 	var stack = VBoxContainer.new()
 	stack.size_flags_horizontal = SIZE_EXPAND_FILL
 	scroll.add_child(stack)
-	var back = hud.make_button("VOLTAR",false)
-	back.pressed.connect(close_list)
-	col.add_child(back)
+	# (Fecha-se com o voltar da barra do mapa.)
 	if hud.has_method("cover_hub"):
 		hud.cover_hub(true)
 	fit_list.call_deferred(scroll, stack)
@@ -94,14 +90,14 @@ func fit_list(scroll: ScrollContainer, stack: Control) -> void:
 		return
 	var top: float = get("safe_top") if "safe_top" in self else 0.0
 	var bottom: float = get("safe_bottom") if "safe_bottom" in self else 0.0
-	var side := maxf(12.0, (size.x - 640.0) * 0.5)
+	var side := maxf(UiKit.SIDE, (size.x - 760.0) * 0.5)
 	menu.set_anchors_preset(PRESET_BOTTOM_WIDE)
 	menu.grow_vertical = GROW_DIRECTION_BEGIN
 	menu.offset_left = side
 	menu.offset_right = -side
 	menu.offset_bottom = -(bottom + 14.0)
 	menu.offset_top = menu.offset_bottom
-	scroll.custom_minimum_size.y = maxf(120.0, minf(stack.get_combined_minimum_size().y, size.y - top - bottom - 230.0))
+	scroll.custom_minimum_size.y = maxf(120.0, minf(stack.get_combined_minimum_size().y, size.y - top - bottom - 150.0))
 
 func list_chapters(step: int = -1):
 	var chapters: Array = hud.bosses_entries.chapters[int(hard)]
@@ -117,9 +113,11 @@ func list_chapters(step: int = -1):
 		var chapter = chapters[i]
 		var title = tr(chapter.lines[0][1])
 		var seen = read_chapters[int(hard)].has(i)
-		var button = hud.make_button("%02d   %s%s" % [i + 1, title, "   ✓" if seen else ""], not seen)
-		button.custom_minimum_size.y = 56
-		button.add_theme_font_size_override("font_size", 18)
+		var button = hud.make_button("%02d   %s%s" % [i + 1, title, "   ✓" if seen else ""], false)
+		button.custom_minimum_size.y = 62
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.clip_text = true
+		button.add_theme_font_size_override("font_size", 19)
 		button.pressed.connect(read_chapter.bind(i))
 		stack.add_child(button)
 

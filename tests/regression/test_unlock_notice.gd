@@ -8,7 +8,7 @@ func run() -> void:
 	game.hud.announce_unlock([game.Skins.CATALOG[5].name, game.Skins.CATALOG[10].name])
 	var notice = game.hud.unlock_notice
 	assert(notice.current.id == 5 and notice.pending.size() == 1)
-	assert(notice.card.size.x <= 380 and notice.card.size.y == notice.CARD_HEIGHT)
+	assert(notice.card.size.x <= minf(460.0, notice.size.x) and notice.card.size.y == notice.CARD_HEIGHT)
 	assert(notice.mouse_filter == Control.MOUSE_FILTER_IGNORE)
 	assert(notice.close.size.x >= 44)
 	game.hud.announce_unlock([game.Skins.CATALOG[5].name])

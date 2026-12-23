@@ -156,8 +156,6 @@ func _draw() -> void:
 		var gap: float = (spare - (ph - PANEL_MIN) * 2.0) / 3.0
 		var top_you: float = 330.0 + gap
 		var top_bot: float = top_you + ph + 52.0 + gap
-		UiKit.glow(panel, Vector2(190, top_you + ph * 0.5), 330.0, UiKit.CYAN)
-		UiKit.glow(panel, Vector2(530, top_bot + ph * 0.5), 330.0, UiKit.CORAL)
 		_header()
 		_rooms()
 		_player(Rect2(32, top_you, 656, ph), "TU", "A TUA EQUIPA · AZUL", UiKit.CYAN, you, "you", 0.0)
@@ -165,8 +163,6 @@ func _draw() -> void:
 		_versus(Vector2(360, top_you + ph + 26.0 + gap * 0.5))
 		_footer()
 		return
-	UiKit.glow(panel, Vector2(316, 470), 330.0, UiKit.CYAN)
-	UiKit.glow(panel, Vector2(964, 470), 330.0, UiKit.CORAL)
 	_header()
 	_rooms()
 	_player(Rect2(36, 262, 560, 344), "TU", "A TUA EQUIPA · AZUL", UiKit.CYAN, you, "you", 0.0)
@@ -267,7 +263,6 @@ func _footer() -> void:
 	# toca. Ao alto, a toda a largura.
 	var r := Rect2(32, _h - 134.0, 656, 84) if _tall else Rect2(924, 628, 320, 70)
 	var sink: float = 4.0 if _press >= 0.0 else 0.0
-	UiKit.halo(panel, r, _clock, UiKit.SUN, 18)
 	_box(Rect2(r.position + Vector2(0, 7), r.size), UiKit.SUN_LIP, Color.TRANSPARENT, 18, 0)
 	var face := Rect2(r.position + Vector2(0, sink), r.size)
 	_box(face, UiKit.SUN, Color.TRANSPARENT, 18, 0)

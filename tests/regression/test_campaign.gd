@@ -258,7 +258,7 @@ func run() -> void:
 	check(game.campaign.unlocked == 2 and hud.level_result == "won" and hud.level_opened, "Winning the level unlocks the next one")
 	check(hud.next_button.visible and hud.replay.visible and hud.levels_button.visible and hud.replay.text == "REPETIR NÍVEL", "The win screen offers next level, replay and the level list")
 	check(hud.next_button.position.y < hud.replay.position.y and hud.replay.position.y < hud.levels_button.position.y, "Result buttons stack under the message")
-	check(hud.next_button.get_theme_color("font_color") == hud.INK and hud.replay.get_theme_color("font_color") == hud.WHITE, "Only the next-level button is highlighted")
+	check(hud.next_button.get_theme_color("font_color") == preload("res://scripts/ui/ui_kit.gd").ON_SUN and hud.replay.get_theme_color("font_color") == hud.WHITE, "Only the next-level button is highlighted")
 
 	hud.next_button.pressed.emit()
 	await process_frame

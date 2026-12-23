@@ -76,9 +76,9 @@ func run() -> void:
 	await process_frame
 	var map = hud.city_map
 	check(hud.bosses_overlay.visible and map.get_global_rect().size.is_equal_approx(hud.size), "JOGAR abre o mapa no ecrã todo")
-	check(hud.hub_bar.is_visible_in_tree() and hud.hub_season.is_visible_in_tree() and not hud.hub_drawer.visible, "Por cima do mapa: voltar, MODOS | HISTÓRIA, \"mais\" e a temporada")
+	check(hud.hub_bar.is_visible_in_tree() and hud.hub_bar.get_child_count() == 4 and not hud.hub_drawer.visible, "Em baixo, no mapa: voltar, MODOS, HISTÓRIA e o menu")
 	hud.hub_more.pressed.emit()
-	check(hud.hub_drawer.is_visible_in_tree() and hud.hub_drawer.get_child_count() == 4, "\"Mais\" abre os tijolos, a loja, a caderneta e os capítulos")
+	check(hud.hub_drawer.is_visible_in_tree() and hud.hub_season.is_visible_in_tree() and hud.hub_drawer.get_child_count() == 3, "O menu abre a temporada, a loja (com os tijolos) e os capítulos")
 	hud.hub_more.pressed.emit()
 	check(not hud.hub_drawer.visible, "Outro toque fecha")
 	# O mapa desenha-se nos píxeis do ecrã, e não nos 720 dos menus.
@@ -90,8 +90,33 @@ func run() -> void:
 	await process_frame
 	hud.layout_bosses()
 	var screen: Rect2 = hud.bosses_overlay.get_global_rect().grow(1.0)
-	check(not hud.hub_bar.get_global_rect().intersects(hud.hub_season.get_global_rect()), "A temporada não tapa a barra do mapa")
-	check(screen.encloses(hud.hub_bar.get_global_rect()) and screen.encloses(hud.hub_season.get_global_rect()), "A barra e a temporada cabem no ecrã")
+	hud.open_hub_drawer(true)
+	await process_frame
+	check(not hud.hub_bar.get_global_rect().intersects(hud.hub_drawer.get_global_rect()), "A gaveta não tapa a barra do mapa")
+	check(screen.encloses(hud.hub_bar.get_global_rect()) and screen.encloses(hud.hub_drawer.get_global_rect()), "A barra e a gaveta cabem no ecrã")
+	hud.leave_map()
+	check(hud.bosses_overlay.visible and not hud.hub_drawer.visible, "Voltar fecha primeiro a gaveta")
+	# A marca para onde se olha (a do meio do ecrã) cresce e acende; a do cartão aberto também.
+	hud.set_hub_lens("modos")
+	if map.glide_tween != null:
+		map.glide_tween.kill()
+	var stadium := spot_for(map, "ranked")
+	map.zoom = 0.5
+	map.focus = Vector2(stadium.pos.x, stadium.pos.z + 30.0)
+	map.sync()
+	for i in 12: await process_frame
+	check(map.lit_spot() == map.spots.find(stadium), "A marca no meio do ecrã é a que se destaca")
+	map.open_spot(spot_for(map, "pvp"), 0.0)
+	check(map.lit_spot() == map.spots.find(spot_for(map, "pvp")), "Com um cartão aberto, destaca-se a marca dele")
+	hud.leave_map()
+	check(map.spot_open.is_empty() and hud.bosses_overlay.visible, "Voltar fecha primeiro o cartão")
+	# Aberto o cartão, a marca fica à vista por cima dele, também a da arena no alto da torre.
+	for spot in map.spots:
+		map.open_spot(spot, 0.0)
+		for i in 3: await process_frame
+		var tip: Vector2 = map.point(spot.pos + Vector3(0, 10, 0))
+		check(tip.x > 60.0 and tip.x < map.size.x - 60.0 and tip.y > 220.0 and tip.y < map.spot_card.position.y, "%s: a marca vê-se por cima do cartão (%s)" % [spot.nome, tip])
+	hud.leave_map()
 	# As montanhas de fora não são maiores do que as do mapa.
 	var ring = map.world.find_child("mundo", false, false)
 	check(ring != null, "O mundo à volta da ilha está no mapa")
@@ -137,16 +162,17 @@ func run() -> void:
 					if map.taken[a].size.y in [24.0, 18.0] and map.taken[b].size.y in [24.0, 18.0] and map.taken[a].intersects(map.taken[b]):
 						clash += 1
 			check(clash == 0, "%s, zoom %.2f: nenhuma placa tapa outra (%d)" % [lens, z, clash])
-	# Uma lista abre por baixo da barra (que lhe tapava as primeiras linhas) e sem ícones por cima.
-	var band: String = map.active.keys()[0]
-	map.list_band(band)
+	# Uma lista assenta na barra, sem a tapar, e o voltar fecha-a.
+	check(map.active.is_empty() and map.entries.size() == map.ROAD.size(), "Só as onze batalhas da História: os episódios dos fillers saíram com eles")
+	var rows: VBoxContainer = map.open_list("CAPÍTULOS", "")
+	for i in 30: rows.add_child(hud.make_button("%02d" % i, false))
 	for i in 3: await process_frame
 	var sheet: Rect2 = map.menu.get_global_rect()
 	var bar: Rect2 = hud.hub_bar.get_global_rect()
-	check(sheet.position.y >= bar.end.y and sheet.end.y <= map.get_global_rect().end.y and sheet.size.x > 300.0, "A lista não fica tapada pela barra")
-	check(not hud.hub_side.visible and not hud.hub_arrows[0].visible, "Com uma lista aberta, os ícones e as setas saem da frente")
-	map.close_list()
-	check(hud.hub_side.visible and hud.hub_arrows[0].visible, "Fechada a lista, os ícones e as setas voltam")
+	check(sheet.position.y >= 0.0 and sheet.end.y <= bar.position.y + 1.0 and sheet.size.x > 300.0, "A lista cabe entre o topo e a barra")
+	check(not hud.hub_arrows[0].visible, "Com uma lista aberta, as setas saem da frente")
+	hud.leave_map()
+	check(hud.hub_arrows[0].visible and hud.bosses_overlay.visible, "Voltar fecha a lista e as setas voltam")
 	hud.set_hub_lens("modos")
 	# Um sítio para cada modo.
 	var modes := {}

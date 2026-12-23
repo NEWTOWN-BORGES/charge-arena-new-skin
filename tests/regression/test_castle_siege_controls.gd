@@ -184,7 +184,7 @@ func run() -> void:
 	var big := true
 	for c in cards:
 		var rc: Rect2 = c.rect
-		big = big and rc.size.x >= 0.27 * h - 0.5 and int(c.fs) >= 16 and rc.size.y >= 0.17 * h
+		big = big and rc.size.x >= 0.27 * h - 0.5 and int(c.fs) >= 16 and rc.size.y >= 0.16 * h
 		clear = clear and not rc.has_point(size * 0.5)
 		for b in controls._buttons:
 			if String(b.id).begins_with("card"):

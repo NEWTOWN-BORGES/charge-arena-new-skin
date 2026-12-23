@@ -1,11 +1,11 @@
 extends Control
-## The lobby around the previewed arena: your profile and wallet on top, the pilot big in the
-## middle, and at the bottom the dock (the AI level, the mode you will play and one big PLAY
-## key) over a bar of large shortcut keys (hangar, powers, arenas, PvP). On a wide screen the
-## shortcuts stand in a rail down the left instead. The mode card opens a sheet with the four
-## ways to play; PLAY then starts whichever is chosen.
+## What stands round the home screen's pilot. The screen itself shows only the pilot in its world, its name and three keys
+## (game_hud.gd, build_menu): the profile, the shortcut keys and the sheet of the modes live here for the places that still
+## ask for them, out of sight, because every mode has its place on the map of Voltara. The version is in the corner of the
+## test builds, so it is plain at a glance whether a new one went in.
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
 const UiMotion = preload("res://scripts/ui/ui_motion.gd")
+const MapKey = preload("res://scripts/ui/map_key.gd")
 const Skins = preload("res://scripts/progression/skins.gd")
 const Campaign = preload("res://scripts/progression/campaign.gd")
 const Powers = preload("res://scripts/gameplay/powers.gd")
@@ -43,6 +43,7 @@ var hud
 var mode_id = "mapa"
 # What the story says right now, filled in by main.sync_story().
 var profile: Button
+var tag: Label
 var gear: Button
 var rail: VBoxContainer
 var navbar: HBoxContainer
@@ -106,6 +107,13 @@ func _ready() -> void:
 	# in the mode list.
 	rail_keys.story.pressed.connect(func(): hud.bosses_requested.emit())
 	build_sheet()
+	profile.hide()
+	var version := String(ProjectSettings.get_setting("application/config/version", ""))
+	if version != "" and OS.has_feature("open_test"):
+		tag = hud.caption("v" + version, 15, Color(UiKit.WHITE, 0.6))
+		tag.name = "Version"
+		tag.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		add_child(tag)
 
 func build_mode_card() -> Button:
 	# Lives in the dock (the HUD's menu panel); drawn here because it reads lobby state.
@@ -128,16 +136,9 @@ func build_sheet() -> void:
 	sheet.gui_input.connect(func(event):
 		if event is InputEventMouseButton and event.pressed:
 			close_sheet())
-	# The training room's backdrop behind the list: a soft cyan glow and a coral one.
-	sheet.draw.connect(func():
-		UiKit.glow(sheet, Vector2(sheet.size.x * 0.22, sheet.size.y * 0.3), 360.0, UiKit.CYAN, 0.02)
-		UiKit.glow(sheet, Vector2(sheet.size.x * 0.8, sheet.size.y * 0.72), 360.0, UiKit.CORAL, 0.02))
 	add_child(sheet)
 	sheet_panel = PanelContainer.new()
-	sheet_panel.add_theme_stylebox_override("panel", UiKit.panel_style(Color(UiKit.PANEL, 0.97), Color(UiKit.SUN, 0.35), 22))
-	sheet_panel.draw.connect(func():
-		# The stripe on top of the plate, as on the training room's panels.
-		sheet_panel.draw_rect(Rect2(Vector2(18, 0), Vector2(sheet_panel.size.x - 36, 5)), UiKit.SUN))
+	sheet_panel.add_theme_stylebox_override("panel", UiKit.panel_style(UiKit.PANEL, Color.TRANSPARENT, 30))
 	sheet.add_child(sheet_panel)
 	var list = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 12)
@@ -188,6 +189,8 @@ func arrange() -> void:
 	# O emblema da RANQUEADA segue o teu escalão (muda depois das partidas).
 	load_mode_pictures()
 	var top: float = hud.safe_top + 14.0
+	if tag != null:
+		tag.position = Vector2(size.x - UiKit.SIDE - tag.get_combined_minimum_size().x, top)
 	profile.position = Vector2(16, top)
 	profile.size = Vector2(minf(380.0, size.x * 0.52), 76)
 	gear.position = Vector2(size.x - 88, top)
@@ -223,7 +226,7 @@ func arrange() -> void:
 		for card in sheet_cards.values():
 			card.custom_minimum_size.y = SHEET_CARD.x + floorf(grow)
 	sheet_panel.size = sheet_panel.get_combined_minimum_size().max(Vector2(panel_width, 0))
-	sheet_panel.position = hud.thumb_panel_position(sheet_panel.size)
+	sheet_panel.position = Vector2((size.x - sheet_panel.size.x) * 0.5, maxf(top, size.y - hud.safe_bottom - UiKit.UNDER - sheet_panel.size.y))
 	queue_redraw()
 
 func refresh() -> void:
@@ -237,7 +240,7 @@ func refresh() -> void:
 	rail_keys.story.text = "HISTÓRIA"
 	rail_keys.hangar.set_meta("dot", fresh)
 	rail_keys.powers.set_meta("dot", buyable)
-	rail_keys.hangar.set_meta("count", "%d/%d" % [skins.unlocked_count() if skins != null else 0, Skins.CATALOG.size()])
+	rail_keys.hangar.set_meta("count", "%d/%d" % [skins.unlocked_count() if skins != null else 0, Skins.in_game])
 	rail_keys.powers.set_meta("count", "%d/%d" % [shop.owned.size() if shop != null else 0, Powers.CATALOG.size()])
 	for key in rail_keys.values():
 		key.queue_redraw()
@@ -247,23 +250,6 @@ func refresh() -> void:
 	queue_redraw()
 
 # --- drawing ---------------------------------------------------------------------------------
-func _draw() -> void:
-	# The wallet: bricks earned in matches, which buy powers.
-	var shop = hud.power_shop
-	var bricks: int = shop.bricks if shop != null else 0
-	var text = str(bricks)
-	var f = UiKit.title_font()
-	var width = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 62
-	var chip = Rect2(gear.position.x - width - 12, gear.position.y + 12, width, 48)
-	UiKit.flat(Color(UiKit.GLASS, 0.42), Color.TRANSPARENT, 24).draw(get_canvas_item(), chip)
-	brick_glyph(self, chip.position + Vector2(24, 24), 1.0)
-	draw_string(f, chip.position + Vector2(44, 33), tr(text), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, UiKit.SUN)
-
-func brick_glyph(c: CanvasItem, at: Vector2, k: float) -> void:
-	UiKit.box(c, Rect2(at + Vector2(-11, -6) * k, Vector2(22, 14) * k), UiKit.SUN_LIP, Color.TRANSPARENT, true)
-	UiKit.box(c, Rect2(at + Vector2(-11, -9) * k, Vector2(22, 13) * k), UiKit.SUN, Color.TRANSPARENT, true)
-	UiKit.fill(c, Rect2(at + Vector2(-1, -9) * k, Vector2(2, 13) * k), UiKit.SUN_LIP)
-
 func draw_profile() -> void:
 	# The training room's pilot, small: the portrait rising out of its disc, a cyan rim round it.
 	var skins = hud.skins_progress
@@ -341,28 +327,10 @@ func draw_rail_icon(key: Button, kind: String) -> void:
 		UiKit.disc(key, Vector2(key.size.x - 12, 12), 7, UiKit.DANGER)
 		UiKit.ring(key, Vector2(key.size.x - 12, 12), 7, UiKit.WHITE)
 
-func mode_glyph(c: CanvasItem, at: Vector2, id: String, color: Color) -> void:
-	UiKit.disc(c, at, 24, UiKit.FIELD)
-	UiKit.ring(c, at, 24, Color(color, 0.7))
-	match id:
-		"quick":
-			c.draw_colored_polygon(PackedVector2Array([at + Vector2(3, -13), at + Vector2(-8, 2), at + Vector2(0, 2), at + Vector2(-3, 13), at + Vector2(9, -3), at + Vector2(1, -3)]), color)
-		"story", "bosses":
-			UiKit.box(c, Rect2(at + Vector2(-8, -11), Vector2(16, 12)), color, Color.TRANSPARENT, true)
-			UiKit.fill(c, Rect2(at + Vector2(-1.5, 1), Vector2(3, 6)), color)
-			UiKit.box(c, Rect2(at + Vector2(-7, 7), Vector2(14, 4)), color, Color.TRANSPARENT, true)
-		"ranked":
-			# Um brasão com uma divisa: o escalão.
-			c.draw_colored_polygon(PackedVector2Array([at + Vector2(-10, -11), at + Vector2(10, -11), at + Vector2(10, 2), at + Vector2(0, 12), at + Vector2(-10, 2)]), color)
-			c.draw_polyline(PackedVector2Array([at + Vector2(-6, -1), at + Vector2(0, -6), at + Vector2(6, -1)]), UiKit.FIELD, 3.0, true)
-		"marathon":
-			# Three chevrons climbing: one rival after another.
-			for step in range(3):
-				var y = 9.0 - step * 8.0
-				c.draw_polyline(PackedVector2Array([at + Vector2(-9, y + 4), at + Vector2(0, y - 3), at + Vector2(9, y + 4)]), color, 3.0, true)
-		"pvp":
-			c.draw_line(at + Vector2(-9, -9), at + Vector2(9, 9), UiKit.CORAL, 4.0, true)
-			c.draw_line(at + Vector2(9, -9), at + Vector2(-9, 9), UiKit.CYAN, 4.0, true)
+## The badge of a mode on its card: a dark plate with the sign in white and the mode's colour under it.
+func mode_glyph(c: CanvasItem, at: Vector2, id: String, tone: Color) -> void:
+	UiKit.slab(c, Rect2(at - Vector2(28, 24), Vector2(56, 48)), Color(UiKit.NIGHT, 0.9), 8.0, tone, 5)
+	MapKey.draw_glyph(c, at - Vector2(0, 2), "bosses" if id == "story" else id, UiKit.WHITE)
 
 ## The pictures of the modes, loaded with the sheet: a texture loaded in the middle of a draw
 ## comes out blank on that draw.

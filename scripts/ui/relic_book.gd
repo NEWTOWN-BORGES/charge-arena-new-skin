@@ -21,13 +21,13 @@ func open(owner_hud, prizes: Array, platinum: bool):
 	hud = owner_hud
 	pages = prizes.duplicate()
 	trophy = platinum
-	color = Color("10192b", 0.99)
+	color = UiKit.NIGHT
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var margin = MarginContainer.new()
 	add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for edge in ["top", "bottom", "left", "right"]:
-		margin.add_theme_constant_override("margin_" + edge, 20 + int(hud.safe_top if edge == "top" else hud.safe_bottom if edge == "bottom" else 0))
+		margin.add_theme_constant_override("margin_" + edge, int(UiKit.SIDE) + int(hud.safe_top if edge == "top" else hud.safe_bottom if edge == "bottom" else 0))
 	var stack = VBoxContainer.new()
 	margin.add_child(stack)
 	var scroll = ScrollContainer.new()
@@ -38,9 +38,10 @@ func open(owner_hud, prizes: Array, platinum: bool):
 	column.size_flags_horizontal = SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 12)
 	scroll.add_child(column)
-	var button = hud.make_button("OK", true)
-	button.pressed.connect(next)
-	stack.add_child(button)
+	# Voltar, no canto de sempre, e a tecla que passa ao prémio seguinte.
+	var dock = hud.make_dock(func(): get_parent().queue_free())
+	stack.add_child(dock)
+	hud.dock_key(dock, "OK").pressed.connect(next)
 	if not pages.is_empty() or trophy:
 		next()
 	else:
@@ -54,10 +55,10 @@ func line(text: String, pixels: int, ink: Color):
 
 func book():
 	var progress = hud.skins_progress
-	line(tr("CADERNETA") + "   %d / 72" % progress.unlocked_count(), 28, UiKit.SUN)
-	line(tr("PLATINA · Reúne os 72 robôs."), 16, UiKit.WHITE)
+	line(tr("CADERNETA") + "   %d / %d" % [progress.unlocked_count(), Skins.in_game], 28, UiKit.WHITE)
+	line(tr("PLATINA · Vence todos os robôs."), 17, UiKit.MUTED)
 	var groups := {}
-	for i in range(24, Skins.CATALOG.size()):
+	for i in range(24, Skins.in_game):
 		var band = Skins.CATALOG[i].band
 		if not groups.has(band):
 			groups[band] = []
@@ -65,9 +66,9 @@ func book():
 	for band in groups:
 		var ids: Array = groups[band]
 		var count = ids.filter(func(i): return progress.is_unlocked(i)).size()
-		line(tr(band_name(band)) + "   %d/%d" % [count, ids.size()], 21, UiKit.SUN if count == ids.size() else UiKit.CYAN)
+		line(tr(band_name(band)) + "   %d/%d" % [count, ids.size()], 21, UiKit.SUN if count == ids.size() else UiKit.WHITE)
 		var location = "Porto de Voltara" if band == "gancho" else "Oficinas do Circuito" if band == "eclipse" else Story.DISTRICTS[band][1]
-		line(tr(location), 16, UiKit.WHITE)
+		line(tr(location), 17, UiKit.MUTED)
 		var grid = HFlowContainer.new()
 		grid.alignment = FlowContainer.ALIGNMENT_CENTER
 		column.add_child(grid)
@@ -80,7 +81,8 @@ func book():
 			card.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 			card.expand_icon = true
 			card.text = Skins.CATALOG[i].name if unlocked else "???"
-			card.add_theme_font_size_override("font_size", 12)
+			card.add_theme_font_override("font", UiKit.label_font())
+			card.add_theme_font_size_override("font_size", 15)
 			card.disabled = not unlocked
 			card.pressed.connect(func():
 				hud.show_relics([i]))
@@ -93,7 +95,7 @@ func next():
 	if not pages.is_empty():
 		var i = pages.pop_front()
 		var entry: Dictionary = Skins.CATALOG[i]
-		line(tr(band_name(entry.band)), 20, UiKit.CYAN)
+		line(tr(band_name(entry.band)), 20, UiKit.MUTED)
 		show_robot(i)
 		line(entry.name, 32, Color(entry.light))
 		line(tr(entry.about), 18, UiKit.WHITE)
@@ -101,8 +103,8 @@ func next():
 			line(tr("TÍTULO") + " · " + tr(band_name(entry.band)), 20, UiKit.SUN)
 	elif trophy:
 		trophy = false
-		line("★   72 / 72   ★", 34, UiKit.SUN)
-		line("PLATINA", 48, UiKit.CYAN)
+		line("★   %d / %d   ★" % [Skins.in_game, Skins.in_game], 34, UiKit.SUN)
+		line("PLATINA", 48, UiKit.WHITE)
 		show_robot(0, hud.Cosmetics.paint_entry("platina").palette)
 		line(tr("Pintura Platina na Oficina e título no perfil."), 20, UiKit.WHITE)
 	else:
