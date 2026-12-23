@@ -1,57 +1,74 @@
 extends SceneTree
-# The app icon: BIT's face, front on, rendered from the real model (needs a GPU; omit --headless).
-#   godot -s tools/render_icon.gd      # writes art/icon/bit_face.png (512 x 512, transparent)
+# The face for the app icon, rendered from the real model under the studio light of the Blender renders (needs a GPU;
+# under xvfb it renders in software):
+#   godot --rendering-driver opengl3 -s tools/render_icon.gd      # writes art/icon/broto_face.png (864 x 864, transparent)
+#   SKIN=0 NOME=bit godot ...                                     # another robot
+# The picture is the whole canvas of Android's adaptive icon, drawn at twice its size: the head fills the middle, which every
+# phone shows, and the shoulders run off the edges. tools/make_icon.py puts it on its background.
 const View = preload("res://scripts/presentation/arena_view.gd")
 const Robots = preload("res://scripts/presentation/robots.gd")
-const OUT = "res://art/icon/bit_face.png"
+const Motion = preload("res://scripts/presentation/robot_motion.gd")
+const SIDE := 864
 
 func _initialize() -> void:
 	call_deferred("run")
 
+func setting(name: String, otherwise: String) -> String:
+	return OS.get_environment(name) if OS.get_environment(name) != "" else otherwise
+
 func run() -> void:
-	root.size = Vector2i(512, 512)
+	var skin := int(setting("SKIN", "3"))
+	Robots.force_new = Robots.NEW_ROBOTS.values()
+	root.size = Vector2i(SIDE, SIDE)
 	root.transparent_bg = true
 	root.use_hdr_2d = false
+	root.msaa_3d = Viewport.MSAA_4X
 	var world = WorldEnvironment.new()
 	world.environment = Environment.new()
 	world.environment.background_mode = Environment.BG_CLEAR_COLOR
-	world.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	world.environment.ambient_light_color = Color("c3c9cf")
-	world.environment.ambient_light_energy = 0.9
 	world.environment.tonemap_mode = Environment.TONE_MAPPER_AGX
 	root.add_child(world)
 	RenderingServer.set_default_clear_color(Color(0, 0, 0, 0))
-	var key = DirectionalLight3D.new()
-	key.rotation_degrees = Vector3(-30, 200, 0)
-	key.light_energy = 1.2
-	root.add_child(key)
+	# From where the camera looks: a little to one side and a little above, so the head has volume.
+	var way := Vector3(float(setting("LADO", "-0.14")), float(setting("ALTO", "0.10")), -1.0).normalized()
+	load("res://tools/render_robot_cards.gd").blender_studio(root, way, world.environment)
 	var view = View.new()
 	view.quality_level = 2
 	root.add_child(view)
 	var stage = Node3D.new()
 	root.add_child(stage)
-	var pilot: Node3D = view.build_player(Color("72ddc6"), 0, 0, stage)
+	var pilot: Node3D = view.build_player(Color("72ddc6"), 0, skin, stage)
 	for node in pilot.get_children():
 		if node.name != "Body":
 			node.hide()
 	var body: Node3D = pilot.get_node("Body")
-	Robots.set_mood(body, 1)
+	Robots.carry_gun(body)
+	await process_frame
+	Robots.carry_gun(body)
+	var mover = Motion.of(body)
+	if mover != null:
+		mover.pose_for_photo()
+	Robots.set_mood(body, int(setting("CARA", "1")))
+	# Framed on the head: its screen in the middle, and what it wears around it inside what the phone shows.
+	var head: Node3D = body.get_node("Head")
+	var box := AABB()
+	for node in head.find_children("*", "MeshInstance3D", true, false):
+		if (node as MeshInstance3D).is_visible_in_tree():
+			var part: AABB = node.global_transform * node.get_aabb()
+			box = part if not box.has_volume() else box.merge(part)
+	var focus := box.get_center() + Vector3(0, box.size.y * float(setting("SOBE", "-0.035")), 0)
+	var span: float = maxf(box.size.x, box.size.y) * float(setting("LONGE", "1.13"))
 	var camera = Camera3D.new()
-	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.fov = 22
 	root.add_child(camera)
-	# Robots face -Z: the camera stands in front, a touch above, and frames the head.
-	# Framed from the real top of the head (the pilots are small in game units).
-	var top = 0.0
-	for node in body.find_children("*", "MeshInstance3D", true, false):
-		top = maxf(top, (node.global_transform * node.get_aabb()).end.y)
-	# The screen of the head sits about a sixth of the way down from the antenna tip.
-	var focus = Vector3(0, top * 0.8, 0)
-	camera.size = top * 0.5
-	camera.position = focus + Vector3(0.0, top * 0.05, -4.0)
+	camera.position = focus + way * span * 0.5 / tan(deg_to_rad(camera.fov * 0.5))
 	camera.look_at(focus)
 	camera.current = true
-	for i in range(6):
+	print("CABEÇA ", box)
+	for i in 6:
 		await process_frame
 	await RenderingServer.frame_post_draw
-	print("ICON ", root.get_texture().get_image().save_png(OUT))
+	var image = preload("res://tools/straight_alpha.gd").fix(root.get_texture().get_image())
+	var out := setting("SAIDA", "res://art/icon/%s_face.png" % setting("NOME", "broto"))
+	print("ICON ", out, " ", image.save_png(out))
 	quit()

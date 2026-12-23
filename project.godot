@@ -5,7 +5,7 @@ config_version=5
 config/name="Charge Arena"
 run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
-config/icon="res://art/icon/bit_icon.png"
+config/icon="res://art/icon/broto_icon.png"
 
 [display]
 window/size/viewport_width=1280

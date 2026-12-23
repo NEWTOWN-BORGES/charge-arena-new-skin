@@ -1,55 +1,63 @@
-"""Ícone da app a partir do rosto do BIT (art/icon/bit_face.png, de tools/render_icon.gd).
+"""Ícone da app a partir de um rosto (art/icon/<nome>_face.png, de tools/render_icon.gd).
 
-    python3 tools/make_icon.py
+    python3 tools/make_icon.py [nome]        # por omissão, broto
 
-Escreve o ícone adaptativo do Android (frente e fundo, 432 px) e o ícone clássico de 192 px.
+O rosto vem na tela inteira do ícone adaptativo do Android, ao dobro do tamanho: a cabeça ao meio, onde todos os telemóveis a
+mostram, e os ombros e as folhas a sair pelas bordas. Escreve a frente, o fundo e a versão de uma cor só (432 px) e o ícone
+clássico de 192 px.
 """
+import math
+import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
 ICON = ROOT / "art" / "icon"
+SIDE = 432
+SHOWN = 288                       # o que um telemóvel mostra, no máximo: o meio da tela
+LIGHT, WARM, DEEP = (255, 226, 138), (250, 178, 48), (226, 112, 22)     # o âmbar do jogo, da luz por trás da cabeça à borda
 
 
 def background(size):
-    # A vivid teal-to-blue gradient with a soft light behind the head.
-    bg = Image.new("RGBA", (size, size))
-    top, bottom = (47, 196, 165), (35, 92, 196)
-    d = ImageDraw.Draw(bg)
+    bg = Image.new("RGB", (size, size))
+    put = bg.load()
     for y in range(size):
-        t = y / (size - 1)
-        d.line([(0, y), (size, y)], fill=tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3)) + (255,))
-    glow = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
-    r = int(size * 0.34)
-    for k in range(r, 0, -2):
-        gd.ellipse([size / 2 - k, size * 0.46 - k, size / 2 + k, size * 0.46 + k], fill=(255, 255, 255, int(90 * (1 - k / r))))
-    return Image.alpha_composite(bg, glow)
+        for x in range(size):
+            d = math.hypot(x / size - 0.5, y / size - 0.46) / 0.52
+            a, b, t = (LIGHT, WARM, d / 0.55) if d < 0.55 else (WARM, DEEP, min((d - 0.55) / 0.55, 1.0))
+            t = t * t * (3 - 2 * t)
+            put[x, y] = tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
+    return bg.convert("RGBA")
 
 
 def main():
-    face = Image.open(ICON / "bit_face.png").convert("RGBA")
-    # The render cuts the body off square at the bottom: fade the lowest third out.
+    name = sys.argv[1] if len(sys.argv) > 1 else "broto"
+    face = Image.open(ICON / f"{name}_face.png").convert("RGBA")
     alpha = face.getchannel("A")
-    w, h = face.size
-    fade = Image.new("L", face.size, 255)
-    for y in range(int(h * 0.62), h):
-        fade.paste(int(255 * (1 - (y - h * 0.62) / (h * 0.38))), (0, y, w, y + 1))
-    face.putalpha(Image.composite(alpha, Image.new("L", face.size, 0), fade))
-    # Adaptive foreground: the face inside the central safe zone.
-    fg = Image.new("RGBA", (432, 432), (0, 0, 0, 0))
-    fg.alpha_composite(face.resize((280, 280), Image.LANCZOS), (76, 76))
-    fg.save(ICON / "bit_foreground.png")
-    background(432).save(ICON / "bit_background.png")
-    full = background(192)
-    full.alpha_composite(face.resize((160, 160), Image.LANCZOS), (16, 16))
-    mask = Image.new("L", (192, 192), 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, 191, 191], 42, fill=255)
+    # Pequeno no ecrã do telemóvel, o rosto pede mais cor e contraste do que no jogo.
+    rgb = ImageEnhance.Contrast(ImageEnhance.Color(face.convert("RGB")).enhance(1.55)).enhance(1.10)
+    face = Image.merge("RGBA", (*rgb.split(), alpha))
+    # Uma sombra quente por trás solta a cabeça do fundo.
+    shade = Image.new("RGBA", face.size, (96, 40, 4, 0))
+    shade.putalpha(ImageChops.offset(alpha, 0, 14).filter(ImageFilter.GaussianBlur(20)).point(lambda v: int(v * 0.55)))
+    front = Image.alpha_composite(shade, face).resize((SIDE, SIDE), Image.LANCZOS)
+    front.save(ICON / f"{name}_foreground.png")
+    back = background(SIDE)
+    back.save(ICON / f"{name}_background.png")
+    # De uma cor só (os ícones com o tema do Android): o ecrã da cara fica vazado, com os olhos e a boca.
+    seen = rgb.convert("L").point(lambda v: max(0, min(255, int((v - 40) * 3.2))))
+    mono = Image.new("RGBA", face.size, (255, 255, 255, 0))
+    mono.putalpha(ImageChops.multiply(alpha, seen))
+    mono.resize((SIDE, SIDE), Image.LANCZOS).save(ICON / f"{name}_monochrome.png")
+    edge = (SIDE - SHOWN) // 2
+    whole = Image.alpha_composite(back, front).crop((edge, edge, SIDE - edge, SIDE - edge)).resize((192, 192), Image.LANCZOS)
+    mask = Image.new("L", (768, 768), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, 767, 767], 168, fill=255)
     icon = Image.new("RGBA", (192, 192), (0, 0, 0, 0))
-    icon.paste(full, (0, 0), mask)
-    icon.save(ICON / "bit_icon.png")
-    print("ICON", ICON / "bit_icon.png")
+    icon.paste(whole, (0, 0), mask.resize((192, 192), Image.LANCZOS))
+    icon.save(ICON / f"{name}_icon.png")
+    print("ICON", ICON / f"{name}_icon.png")
 
 
 if __name__ == "__main__":

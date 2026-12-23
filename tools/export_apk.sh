@@ -7,7 +7,7 @@
 #   versão     por omissão o hash curto do commit
 #   features   por omissão nenhuma; "open_test" faz a versão LAB (tudo desbloqueado)
 #              "open_test,story_lab,redmi15c" abre a leitura por capítulos sem combates.
-#   ícone      por omissão "bit"; usa art/icon/<ícone>_icon.png, _foreground e _background
+#   ícone      por omissão "broto"; usa art/icon/<ícone>_icon.png, _foreground e _background
 #   arq        por omissão "arm64" (arm64-v8a); "arm32" faz o APK para telemóveis com Android
 #              de 32 bits (armeabi-v7a), como os Android Go (ex.: Redmi A3); "all" leva os dois
 #              (a versão para a loja: tools/build_aab.sh)
@@ -30,7 +30,7 @@ label="${3:-Charge Arena Teste}"
 root="$(git rev-parse --show-toplevel)"
 version="${4:-$(git -C "$root" rev-parse --short HEAD)}"
 features="${5:-}"
-icon="${6:-bit}"
+icon="${6:-broto}"
 arch="${7:-arm64}"
 keystore="${HOME}/.local/share/godot/keystores/debug.keystore"
 
