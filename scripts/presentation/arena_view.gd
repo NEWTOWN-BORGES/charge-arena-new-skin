@@ -40,7 +40,7 @@ const ArenaFinish = preload("res://scripts/presentation/arena_finish.gd")
 const ArtStyle = preload("res://scripts/presentation/art_style.gd")
 const GRASS = preload("res://shaders/grass_painted.gdshader")
 const GLASS = preload("res://shaders/glass.gdshader")
-const GUIDE_DOTS = 30
+const GUIDE_DOTS = 74
 # Projectile size per power: normal, explosive, machine-gun round, air pellet.
 # Plain, blast, machine gun, fan, marksman, cluster shell, ricochet, shard.
 const POWER_BALL_SCALE = [1.0, 1.4, 0.95, 0.7, 0.85, 1.6, 1.0, 0.7]
@@ -641,7 +641,7 @@ func build(new_map: Dictionary = {}) -> void:
 		"baked":
 			ArenaDiorama.build(self, theme, baked_world)
 		"cozida":
-			ArenaDiorama.stage(self, String(map.id))
+			ArenaDiorama.stage(self, String(map.id), theme)
 		"sky":
 			# The floating sky arena: deck, hull, armoured walls and deck furniture from the kit.
 			ArenaSky.build(self, theme)
@@ -1176,34 +1176,66 @@ func set_brick_theme(team: int, skin: int, tint: bool = false) -> void:
 	brick_instances.clear()
 	batch_bricks()
 
+const BOOST_ARROWS = preload("res://shaders/acelerador.gdshader")
+const BOOST_GOLD := Color("ffbe2e")
+var boost_arrows: MultiMesh = null
+var boost_glow := PackedFloat32Array()
+
 func build_boosters() -> void:
-	for center in Rules.booster_centers(map):
+	# The accelerators: a lit block set in the wall, and arrows running from it into the court.
+	# The same gold in every arena, so they read as the thing to aim at. The arrows are one
+	# draw for all of them, and the one a ball hits lights up (boost_hit).
+	var pads: Array = Rules.booster_pads(map)
+	boost_glow.resize(pads.size())
+	boost_glow.fill(0.0)
+	if pads.is_empty():
+		return
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(Rules.BOOST_HALF * 1.9, 1.7)
+	boost_arrows = MultiMesh.new()
+	boost_arrows.transform_format = MultiMesh.TRANSFORM_3D
+	boost_arrows.use_custom_data = true
+	boost_arrows.mesh = plane
+	boost_arrows.instance_count = pads.size()
+	var paint = {"shell": Color("cfd8e4"), "trim": BOOST_GOLD, "dark": Color("262b3a"), "metal": Color("8e9cb0"), "glow": BOOST_GOLD, "team": BOOST_GOLD, "wear": 0.2}
+	for i in range(pads.size()):
+		var pad: Dictionary = pads[i]
+		# X runs along the wall and Z into the court.
+		var turned := Basis(Vector3(pad.along.x, 0, pad.along.y), Vector3.UP, Vector3(pad.n.x, 0, pad.n.y))
 		var root = Node3D.new()
 		add_child(root)
-		# Each accelerator stands at its own depth along the wall. The pieces below are laid
-		# out around depth 0, so the root carries the depth: without it every accelerator of
-		# the rail was drawn on top of the middle one, and the ones the rules had at the other
-		# depths were there to hit but never seen.
-		root.position.z = center.y
-		var sign_x = 1 if center.x > 0 else -1
-		var side = absf(center.x) - 0.75
-		var limit = acos((absf(center.x) - side) / Rules.BOOST_RADIUS)
-		var curve: Array = []
-		var upper: Array = []
-		var lower: Array = []
-		for i in range(49):
-			var angle = lerpf(-limit, limit, float(i) / 48)
-			var p = Vector3(center.x - sign_x * cos(angle) * Rules.BOOST_RADIUS, 0.30, sin(angle) * Rules.BOOST_RADIUS)
-			curve.append(p)
-			upper.append(p + Vector3.UP * 0.32)
-			lower.append(p - Vector3.UP * 0.21)
-		arc_ribbon(root, curve, 0.15, 0.6, theme.frame, false)
-		arc_ribbon(root, upper, 0.075, 0.055, theme.accent)
-		arc_ribbon(root, lower, 0.09, 0.07, theme.line)
-		soft_disc(root, Vector3(sign_x * (side - 0.25), 0.012, 0), Vector2(1.8, 2.8), Color(theme.accent, 0.32))
-		var label = world_label("BOOST", Vector3(sign_x * (side + 0.42), 0.5, 0), theme.accent, 29)
-		label.rotation.y = -sign_x * PI * 0.5
+		root.transform = Transform3D(turned, Vector3(pad.p.x, 0, pad.p.y))
+		Robots.prop(self, root, "tijolo_acelerador", ["tijolo_acelerador"], paint.duplicate())
 		booster_nodes.append(root)
+		boost_arrows.set_instance_transform(i, Transform3D(turned, Vector3(pad.p.x, 0.026, pad.p.y) + turned.z * (Rules.PERIMETER_RADIUS + 0.85)))
+		boost_arrows.set_instance_custom_data(i, Color(0, 0, 0, 0))
+	var arrows := MultiMeshInstance3D.new()
+	arrows.name = "BoostArrows"
+	arrows.multimesh = boost_arrows
+	arrows.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var light := ShaderMaterial.new()
+	light.shader = BOOST_ARROWS
+	light.set_shader_parameter("cor", BOOST_GOLD)
+	arrows.material_override = light
+	add_child(arrows)
+
+func boost_hit(at: Vector2) -> void:
+	# The accelerator that took this ball flares.
+	var nearest := -1
+	var closest := 2.2
+	for i in range(booster_nodes.size()):
+		var gap: float = Vector2(booster_nodes[i].position.x, booster_nodes[i].position.z).distance_to(at)
+		if gap < closest:
+			closest = gap
+			nearest = i
+	if nearest >= 0:
+		boost_glow[nearest] = 1.0
+
+func fade_boosters(dt: float) -> void:
+	for i in range(boost_glow.size()):
+		if boost_glow[i] > 0.0:
+			boost_glow[i] = maxf(0.0, boost_glow[i] - dt * 2.6)
+			boost_arrows.set_instance_custom_data(i, Color(boost_glow[i], 0, 0, 0))
 
 func build_neon_rim() -> void:
 	# Season two: a neon tube round the court, on the floor at the foot of the walls, and a
@@ -1286,12 +1318,12 @@ func build_obstacles() -> void:
 		var shell = Node3D.new()
 		node.add_child(shell)
 		shell.scale = Vector3(radius / 0.44, 1.0, radius / 0.44)
-		Robots.prop(self, shell, "bumper_body", ["bumper_body"], paint)
+		Robots.prop(self, shell, "tijolo_pino", ["tijolo_pino"], paint)
 		var core = Node3D.new()
 		core.name = "Core"
 		core.scale = shell.scale
 		node.add_child(core)
-		Robots.prop(self, core, "bumper_core", ["bumper_core"], paint.duplicate())
+		Robots.prop(self, core, "tijolo_pino_roda", ["tijolo_pino_roda"], paint.duplicate())
 		# Stars for the shock pulse, hidden until the bumper seizes up.
 		var dazed = Node3D.new()
 		dazed.name = "Stun"
@@ -2073,6 +2105,7 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 		pass  # The scenery stands still (clouds, fish, asteroids): a static world.
 	advance_fx_clock(dt)
 	if fx != null: fx.tick(fx_clock)
+	fade_boosters(dt)
 	if lobby_view:
 		place_lobby_camera()
 		animate_showroom(dt)

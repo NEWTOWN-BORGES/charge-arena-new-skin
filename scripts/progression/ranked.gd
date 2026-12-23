@@ -200,6 +200,7 @@ static func ai_profile_for(d: float) -> Dictionary:
 		else:
 			out[key] = lerpf(float(hard[key]), float(top[key]), (d - split) / (1.0 - split))
 	out["dodge"] = d >= 0.22
+	out["boosts"] = d >= split
 	return out
 
 func ai_profile() -> Dictionary:

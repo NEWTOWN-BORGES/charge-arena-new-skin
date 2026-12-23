@@ -40,7 +40,7 @@ func run() -> void:
 		brick.hp = 0
 	var brick = r.bricks[0]
 	# Between two bumpers of the side rail, so the wall behind really is bare wall.
-	brick.p = Vector2(Rules.HALF_WIDTH - 0.7, 1.7)
+	brick.p = Vector2(Rules.side_x(r.map.outline) - 0.7, 2.5)
 	brick.hp = 3
 	brick.alive = true
 	var shot = ball(r, 0, brick.p - Vector2(0.8, 0), Vector2(10, 0))

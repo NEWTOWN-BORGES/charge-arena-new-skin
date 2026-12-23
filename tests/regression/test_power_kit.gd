@@ -113,7 +113,7 @@ func run() -> void:
 	barrier_rules.balls = [solid]
 	barrier_rules.advance_ball(solid, 0.06)
 	check(solid.v.y < 0 and solid.bounces == 1, "A normal round still bounces off that barrier")
-	var wall = {"id": 3, "owner": 0, "p": Vector2(Rules.HALF_WIDTH - 0.2, 1.4), "v": Vector2.RIGHT * Rules.BALL_SPEED, "bounces": 0, "boosted": false, "damage": 1, "ttl": 3.0, "power": 0, "ghost": true}
+	var wall = {"id": 3, "owner": 0, "p": Vector2(Rules.side_x(barrier_rules.map.outline) - 0.2, 2.4), "v": Vector2.RIGHT * Rules.BALL_SPEED, "bounces": 0, "boosted": false, "damage": 1, "ttl": 3.0, "power": 0, "ghost": true}
 	barrier_rules.balls = [wall]
 	barrier_rules.advance_ball(wall, 0.05)
 	check(wall.v.x < 0, "The arena wall still reflects a ghost round")

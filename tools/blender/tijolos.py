@@ -309,6 +309,57 @@ def neon(p):
         mbox(p, "glow", T(s * (W / 2 - 0.012), 0.098, 0), (0.012, 0.012, D - 0.010), 0.0, 1)
 
 
+@tijolo
+def acelerador(p):
+    """O acelerador das paredes (arena_view.gd, build_boosters): o bloco embutido na parede, com as setas a apontar ao campo.
+    X ao longo da parede, +Z para o campo; a origem é o contorno do campo, no chão (a face da parede fica a 0,28 dele)."""
+    mbox(p, "dark", T(0, 0.335, 0.135), (2.10, 0.670, 0.330), 0.030, 1)
+    mbox(p, "dark", T(0, 0.765, 0.085), (2.20, 0.130, 0.440), 0.040, 2)
+    mbox(p, "metal", T(0, 0.690, 0.110), (2.14, 0.030, 0.430), 0.0, 1)
+    # As setas de cima, para quem vê o campo de longe, e o fio de luz da frente.
+    seta = [(-0.160, -0.150), (0.0, 0.030), (0.160, -0.150), (0.160, -0.030), (0.0, 0.150), (-0.160, -0.030)]
+    for k in range(5):
+        extruded(p, "glow", deitado((k - 2) * 0.355, 0.836, 0.085, 180.0), seta, 0.024)
+    mbox(p, "glow", T(0, 0.765, 0.310), (1.86, 0.046, 0.018), 0.0, 1)
+    mbox(p, "glow", T(0, 0.300, 0.306), (1.70, 0.090, 0.018), 0.0, 1)
+    for x in (-0.68, -0.23, 0.23, 0.68):
+        mbox(p, "metal", T(x, 0.350, 0.300), (0.070, 0.520, 0.070), 0.016, 1)
+    # Os grampos das pontas, com a bobina de cada lado.
+    for x in (-1, 1):
+        mbox(p, "shell", T(x * 1.100, 0.440, 0.105), (0.230, 0.880, 0.500), 0.055, 2)
+        mbox(p, "trim", T(x * 1.100, 0.440, 0.350), (0.120, 0.560, 0.030), 0.012, 1)
+        lathe(p, "metal", T(x * 1.100, 0.870, 0.105), [(0.092, 0.0), (0.092, 0.040), (0.070, 0.055)], 12)
+        lathe(p, "glow", T(x * 1.100, 0.920, 0.105), [(0.068, 0.0), (0.060, 0.030), (0.0, 0.040)], 12)
+
+
+@tijolo
+def pino(p):
+    """O obstáculo do meio do campo (arena_view.gd, build_obstacles), de raio 0,44: um pino de flippers com a cinta de borracha onde
+    a bola bate, o tambor na cor da arena e o fio de luz. A roda de cima é a peça "pino_roda"."""
+    o = T(0, 0, 0)
+    lathe(p, "dark", o, [(0.0, 0.0), (0.405, 0.0), (0.440, 0.030), (0.440, 0.085), (0.395, 0.125), (0.380, 0.125)], 26)
+    lathe(p, "trim", o, [(0.385, 0.110), (0.430, 0.135), (0.452, 0.185), (0.455, 0.225), (0.440, 0.275), (0.390, 0.310), (0.372, 0.310)], 26)
+    lathe(p, "shell", o, [(0.378, 0.305), (0.385, 0.330), (0.385, 0.440), (0.362, 0.490), (0.300, 0.520), (0.285, 0.520)], 26)
+    lathe(p, "glow", o, [(0.386, 0.362), (0.393, 0.366), (0.393, 0.402), (0.386, 0.406)], 26)
+    lathe(p, "metal", o, [(0.300, 0.512), (0.296, 0.548), (0.262, 0.560), (0.248, 0.530), (0.0, 0.530)], 26)
+    for k in range(8):
+        a = math.tau * k / 8
+        m = Matrix.Rotation(a, 4, "Y")
+        mbox(p, "metal", m @ T(0, 0.222, 0.438), (0.075, 0.150, 0.046), 0.014, 1)
+        lathe(p, "dark", m @ T(0, 0.496, 0.335), [(0.020, 0.0), (0.016, 0.012), (0.0, 0.014)], 6)
+
+
+@tijolo
+def pino_roda(p):
+    """A roda que gira no topo do pino: o cubo, três braços e as luzes das pontas."""
+    lathe(p, "dark", T(0, 0.528, 0), [(0.105, 0.0), (0.105, 0.050), (0.085, 0.070), (0.0, 0.072)], 18)
+    lathe(p, "glow", T(0, 0.600, 0), [(0.060, 0.0), (0.054, 0.018), (0.0, 0.026)], 14)
+    for k in range(3):
+        m = Matrix.Rotation(math.tau * k / 3, 4, "Y")
+        mbox(p, "trim", m @ T(0, 0.560, 0.135), (0.092, 0.040, 0.160), 0.016, 1, taper=(0.74, 1.0))
+        mbox(p, "glow", m @ T(0, 0.584, 0.170), (0.040, 0.012, 0.070), 0.0, 1)
+
+
 def build():
     kit.PARTS.clear()
     for name, fn in TIJOLOS.items():

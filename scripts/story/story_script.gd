@@ -378,10 +378,6 @@ const HELIO_POENTE = 21
 const BATIDA_NEON = 19
 const ORDER_HARD = [MAGNUS, ROSCA, SALVO, BIGORNA, BROTO, GANCHO, ORBITA, FAISCA, BATIDA, ECLIPSE, HELIO]
 const FINAL_HARD = HELIO
-# Where each season-two fight happens: the corrupted worlds (arena_theme.gd DARK_THEMES).
-const S2_WORLD = {MAGNUS: "cidade_negra", ROSCA: "vale_corrompido", SALVO: "abismo_neon", BIGORNA: "vale_corrompido",
-	BROTO: "aurora_sombria", GANCHO: "abismo_neon", ORBITA: "eclipse_orbital", FAISCA: "aurora_sombria",
-	BATIDA: "cidade_negra", ECLIPSE: "eclipse_orbital", HELIO: "aurora_sombria"}
 const DARK = {"face": "dark"}
 
 const S2_INTRO = [

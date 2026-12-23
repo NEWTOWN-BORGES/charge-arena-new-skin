@@ -27,21 +27,15 @@ const GOAL_RADIUS = 1.65
 # matter how roomy the arena was — the reach was capped by the rail itself, not by the map.
 const TRACK_RADIUS = 2.6
 const TRACK_WIDTH = 4.6
-# How far along its arc a pilot may walk. The arc is a circle around its own goal, so this
-# cannot grow much further: at 0.95 the pilot already clips the hexagon's wall, and at 0.85
-# there is 0.51 of clearance against a pilot radius of 0.43. Walking out this far is what
-# puts the side boosters back within reach.
-# The longest arc any arena may give a pilot. Each map gets its own, measured against its
-# own walls in set_map: the hexagon and the pinched arena only take 0.80, but the octagon
-# and the colosseum have a flat back and take the full 1.25, which is what lets the pilot
-# walk out to the side boosters there.
+# The whole arc: how far along it a pilot walks from its middle to either end. Every ring
+# in RINGS has a back wide enough to give all of it; an outline that has not gives a shorter
+# walk, measured against its own walls in set_map.
 const TRACK_LIMIT = 1.25
 const TRACK_LIMIT_MIN = 0.6
 const TRACK_CLEARANCE = 0.52
-# Aim assist: how far the shot may be nudged to line up with a brick, and how finely the
-# nearby angles are sampled looking for one.
-const ASSIST_ANGLE = 0.10
-const ASSIST_STEPS = 12
+# Aim assist: how far (radians) a shot may be nudged to line up with a brick or with the
+# middle of an accelerator.
+const ASSIST_ANGLE = 0.022
 const SPEED = 5.0
 const BALL_SPEED = 15.5
 const FIRE_INTERVAL = 0.42
@@ -49,16 +43,15 @@ const FIRE_INTERVAL = 0.42
 const TAP_INTERVAL = 0.14
 const PLAYER_LIVES = 5
 const STUN_SECONDS = 0.5
-# How far across the far end of the arena the pilot's aim sweeps as it walks its rail.
-# Wider than the arena itself, so the ends of the rail still cover the far corners.
-const AIM_SPAN = 8.6
-const FACING_FACTOR = 1.35
-# The turn saturates instead of running on: the pilot never faces more than this far off
-# the arena's axis, so cornered against a wall it still fires down the field rather than
-# 46 degrees into the side. The curve has to stay strictly increasing — a facing that
-# turned back on itself would leave two arc positions aiming the same way, and every
-# solver in here, the aiming and the AI included, would have nothing to converge on.
-const FACING_LIMIT = 0.50
+# Where the gun points along the arc: straight down the field in the middle, opening to 55
+# degrees at either end, so walking the arc from end to end sweeps everything - the rival's
+# bricks in the middle of it, then the side wall from the far corner to the one beside the
+# pilot, accelerators included. It opens slowly over the bricks, where a shot has to be
+# placed, and quickly towards the ends. In degrees: the straight, the cubed and the
+# fifth-power shares of the way along the arc. The curve is strictly increasing: a facing
+# that turned back on itself would leave two places on the arc aiming the same way, and
+# every solver in here, the AI included, would have nothing to converge on.
+const AIM_SWEEP = Vector3(14.0, 24.0, 17.0)
 ## A generous default keeps the arena readable: obstacles create interesting
 ## ricochets without closing the player's firing lanes.
 const OBSTACLE_RADIUS = 0.46
@@ -73,9 +66,10 @@ const BRICK_LIVES = 3
 const BRICK_EXTENT = Vector2(0.27, 0.14)
 const BOOST_SPEED = 1.65
 const BOOST_DAMAGE = 2
-const BOOST_RADIUS = 1.10
+# The accelerators are flat pads set in the side walls: half of one's length, and how far
+# apart they stand on an outline that does not say (RING_BOOSTS).
+const BOOST_HALF = 1.10
 const BOOST_RAIL_SPACING = 3.4
-const BOOST_CENTERS = [Vector2(-HALF_WIDTH - 0.75, 0), Vector2(HALF_WIDTH + 0.75, 0)]
 const BALL_RADIUS = 0.14
 const Powers = preload("res://scripts/gameplay/powers.gd")
 # Each pilot carries three powers (see Powers.CATALOG): two from the kit and, later, the
@@ -270,7 +264,7 @@ const PERIMETER_RADIUS = 0.28 # Half of the visible 0.56-wide arena wall.
 const AI_LEVELS = [
 	{"fire_gap": 1.8, "move": 0.45, "dodge": false, "power_gap": 8.0, "ultimate_wait": 20.0, "charge_tick": 2.4, "ultimate_gap": 30.0, "ultimate_rate": 1.0},
 	{"fire_gap": 0.30, "move": 0.88, "dodge": true, "power_gap": 1.0, "ultimate_wait": 5.0, "charge_tick": 0.85, "ultimate_gap": 12.0, "ultimate_rate": 2.0},
-	{"fire_gap": 0.0, "move": 1.0, "dodge": true, "power_gap": 0.5, "ultimate_wait": 2.5, "charge_tick": 0.55, "ultimate_gap": 9.0, "ultimate_rate": 2.0},
+	{"fire_gap": 0.0, "move": 1.0, "dodge": true, "power_gap": 0.5, "ultimate_wait": 2.5, "charge_tick": 0.55, "ultimate_gap": 9.0, "ultimate_rate": 2.0, "boosts": true},
 ]
 const AI_POWER_GAP = 5.0
 const WALLS = [Vector2(0, -BASE_HALF_LENGTH), Vector2(HALF_WIDTH, -BASE_HALF_LENGTH / 2), Vector2(HALF_WIDTH, BASE_HALF_LENGTH / 2), Vector2(0, BASE_HALF_LENGTH), Vector2(-HALF_WIDTH, BASE_HALF_LENGTH / 2), Vector2(-HALF_WIDTH, -BASE_HALF_LENGTH / 2)]
@@ -315,7 +309,8 @@ var assist_team = -1
 # shared; maps change the outline, boosters, obstacles, barriers and brick layout.
 var map: Dictionary = {}
 var walls: Array = WALLS.duplicate()
-var boost_centers: Array = BOOST_CENTERS.duplicate()
+# This map's accelerators: {"p": on the wall, "n": its inward normal, "along": its direction}.
+var boost_pads: Array = []
 var turrets: Array = []
 var track_limit: float = TRACK_LIMIT
 # How many lives each brick of this arena starts with; boss rounds ask for more.
@@ -363,7 +358,7 @@ func _init() -> void:
 
 static func default_map() -> Dictionary:
 	return {
-		"id": "aurora", "outline": "stadium", "boosters": true, "bricks": "banks", "barriers": [],
+		"id": "aurora", "outline": "estadio", "boosters": true, "bricks": "banks", "barriers": [],
 		"obstacles": [
 			{"kind": "slide", "center": Vector2(0, -1.25), "axis": Vector2.RIGHT, "travel": OBSTACLE_TRAVEL, "frequency": OBSTACLE_FREQUENCY, "phase": 0.0},
 			{"kind": "slide", "center": Vector2(0, 1.25), "axis": Vector2.RIGHT, "travel": OBSTACLE_TRAVEL, "frequency": OBSTACLE_FREQUENCY, "phase": PI},
@@ -371,10 +366,8 @@ static func default_map() -> Dictionary:
 	}
 
 static func tower_map() -> Dictionary:
-	# Narrow and long, shaped for a phone held upright: the wide arenas leave bands of dead
-	# screen above and below, because seen from this camera they come out wider than tall.
 	return {
-		"id": "torre", "name": "Torre Aurora", "outline": "torre", "boosters": true, "bricks": "torre", "barriers": [], "lean": true,
+		"id": "torre", "name": "Torre Aurora", "outline": "estadio", "boosters": true, "bricks": "torre", "barriers": [], "lean": true,
 		"obstacles": [
 			{"kind": "slide", "center": Vector2(0, -2.6), "axis": Vector2.RIGHT, "travel": 2.4, "frequency": 0.55, "phase": 0.0, "radius": 0.42},
 			{"kind": "slide", "center": Vector2(0, 2.6), "axis": Vector2.RIGHT, "travel": 2.4, "frequency": 0.55, "phase": PI, "radius": 0.42},
@@ -382,16 +375,23 @@ static func tower_map() -> Dictionary:
 	}
 
 static func quick_map(world: String) -> Dictionary:
-	# Quick play in the world chosen before the match: the tall tower layout, dressed as that
-	# world (arena_theme.gd maps the id to it). The sky keeps the original "torre" id.
+	# Quick play in the world chosen before the match: the tower layout, dressed as that world
+	# (arena_theme.gd maps the id to it) and in a ring of its own. The sky keeps the original
+	# "torre" id.
 	var layout = tower_map()
 	if world != "aurora":
 		layout.id = "torre_" + world
+	layout.outline = QUICK_RINGS.get(world, layout.outline)
 	return layout
+
+const QUICK_RINGS = {
+	"terra": "barril", "oceano": "oval", "orbita": "losango", "cidade": "coliseu", "jardim": "torre",
+	"cidade_negra": "octogono", "aurora_sombria": "cintura", "vale_corrompido": "barril", "abismo_neon": "oval", "eclipse_orbital": "losango",
+}
 
 static func pvp_map() -> Dictionary:
 	return {
-		"id": "colosseum", "name": "Coliseu Retangular", "tall": true, "lean": true, "outline": "colosseum", "boosters": true, "bricks": "colosseum", "barriers": [],
+		"id": "colosseum", "name": "Coliseu Retangular", "tall": true, "lean": true, "outline": "coliseu", "boosters": true, "bricks": "colosseum", "barriers": [],
 		"obstacles": [
 			{"kind": "slide", "center": Vector2(-2.2, -1.1), "axis": Vector2.RIGHT, "travel": 1.8, "frequency": 0.55, "phase": 0.0},
 			{"kind": "slide", "center": Vector2(2.2, 1.1), "axis": Vector2.RIGHT, "travel": 1.8, "frequency": 0.55, "phase": PI},
@@ -503,7 +503,7 @@ func set_map(new_map: Dictionary) -> void:
 	map = new_map
 	apply_stretch(map)
 	walls = map_outline(map)
-	boost_centers = booster_centers(map)
+	boost_pads = booster_pads(map)
 	barriers = map_barriers(map)
 	obstacle_specs = map_obstacles(map)
 	obstacle_home = PackedVector2Array()
@@ -521,7 +521,45 @@ func set_map(new_map: Dictionary) -> void:
 	cached_firing_angles.clear()
 	reset_match()
 
+# The rings. In every one of them the pilot can walk the whole arc and aim at practically all
+# of the walls: nothing juts in to hide a stretch of them, and the sides send a bank shot on
+# towards the rival's bricks (tests/regression/test_alcance.gd holds them to it). A quarter of
+# each, from the back wall to the middle of the side: (half width, share of the half length).
+# They are drawn to size, so "tall" does not narrow them.
+const RINGS = {
+	# Long parallel sides: the ball zigzags at a constant angle.
+	"estadio": [Vector2(5.0, 1.0), Vector2(6.25, 0.82)],
+	# Broad corners cut across, which turn a long shot into the bricks from the side.
+	"coliseu": [Vector2(5.0, 1.0), Vector2(6.45, 0.655)],
+	# Slanting sides nearly all the way, and a short straight belly.
+	"octogono": [Vector2(5.2, 1.0), Vector2(6.85, 0.38)],
+	# Curved sides: whatever it hits, a shot off the wall comes together over the rival's bricks.
+	"oval": [Vector2(4.95, 1.0), Vector2(6.0, 0.80), Vector2(6.62, 0.56), Vector2(6.98, 0.336), Vector2(7.1, 0.112)],
+	# Two long facets that open to the middle and close again.
+	"losango": [Vector2(4.95, 1.0), Vector2(5.95, 0.82), Vector2(7.15, 0.12)],
+	# A barrel: wide ends, a gentle belly.
+	"barril": [Vector2(5.25, 1.0), Vector2(6.25, 0.69), Vector2(6.85, 0.24)],
+	# A light waist: the near wall throws the ball across, the far one gathers it in.
+	"cintura": [Vector2(5.1, 1.0), Vector2(6.55, 0.80), Vector2(6.05, 0.112)],
+}
+# Where each ring carries its accelerators, always whole on a flat stretch of wall.
+const RING_BOOSTS = {
+	"estadio": [-5.0, 0.0, 5.0], "coliseu": [-5.0, 0.0, 5.0], "octogono": [-3.1, 0.0, 3.1], "oval": [-5.2, 0.0, 5.2],
+	"losango": [-5.0, 0.0, 5.0], "barril": [-5.4, 0.0, 5.4], "cintura": [-5.0, 0.0, 5.0],
+}
+
+static func ring_points(kind: String) -> Array:
+	# The whole outline from its quarter, wound like every other one (see outline_points).
+	var right: Array = []
+	for p in RINGS[kind]: right.append(Vector2(p.x, -p.y * HALF_LENGTH))
+	for i in range(right.size() - 1, -1, -1): right.append(Vector2(right[i].x, -right[i].y))
+	var out: Array = [Vector2(-right[0].x, right[0].y)] + right
+	for i in range(right.size() - 1, 0, -1): out.append(Vector2(-right[i].x, right[i].y))
+	return out
+
 static func outline_points(kind: String, narrow: float = 1.0) -> Array:
+	if RINGS.has(kind):
+		return ring_points(kind)
 	if not is_equal_approx(narrow, 1.0):
 		var pulled: Array = []
 		for point in outline_points(kind):
@@ -582,6 +620,8 @@ static func outline_points(kind: String, narrow: float = 1.0) -> Array:
 	return WALLS.duplicate()
 
 static func side_x(kind: String, narrow: float = 1.0) -> float:
+	if RINGS.has(kind):
+		return RINGS[kind].back().x
 	return {"pinch": HALF_WIDTH - 1.9, "wide": HALF_WIDTH + 1.3, "gorge": HALF_WIDTH - 1.7, "lens": HALF_WIDTH + 1.0, "torre": TOWER_HALF_WIDTH, "squad": SQUAD_HALF_WIDTH}.get(kind, HALF_WIDTH) * narrow
 
 static func narrow_of(layout: Dictionary) -> float:
@@ -726,19 +766,30 @@ static func track_limit_for(layout: Dictionary) -> float:
 		angle += 0.02
 	return best
 
-static func booster_centers(layout: Dictionary) -> Array:
-	# A rail of bumpers down each side wall instead of a single one at mid-field. With the
-	# turn eased off at the ends of the arc, a shot from the corner no longer crosses the
-	# middle of the side wall, and one lonely bumper there was simply never reached.
+static func booster_pads(layout: Dictionary) -> Array:
+	# One accelerator in each side wall at every depth. A shot that meets the wall there leaves
+	# at the angle any other stretch of wall would give it, only faster and biting harder, so
+	# an accelerator can be aimed at like any bank shot.
 	if not layout.get("boosters", true):
 		return []
 	var outline: Array = map_outline(layout)
-	var centers: Array = []
-	for depth in layout.get("boost_depths", [-BOOST_RAIL_SPACING, 0.0, BOOST_RAIL_SPACING]):
-		var side = outline_x_at(outline, depth)
-		centers.append(Vector2(-side - 0.75, depth))
-		centers.append(Vector2(side + 0.75, depth))
-	return centers
+	var depths: Array = layout.get("boost_depths", RING_BOOSTS.get(String(layout.get("outline", "")), [-BOOST_RAIL_SPACING, 0.0, BOOST_RAIL_SPACING]))
+	var pads: Array = []
+	for depth in depths:
+		for side in [-1.0, 1.0]:
+			var best: Dictionary = {}
+			for i in range(outline.size()):
+				var a: Vector2 = outline[i]
+				var b: Vector2 = outline[(i + 1) % outline.size()]
+				if (a.y - depth) * (b.y - depth) > 0.0 or absf(b.y - a.y) < 0.00001:
+					continue
+				var at := Vector2(lerpf(a.x, b.x, (depth - a.y) / (b.y - a.y)), depth)
+				if at.x * side > 0.0 and (best.is_empty() or absf(at.x) > absf(best.p.x) + 0.0001):
+					var along: Vector2 = (b - a).normalized()
+					best = {"p": at, "n": Vector2(-along.y, along.x), "along": along}
+			if not best.is_empty():
+				pads.append(best)
+	return pads
 
 static func outline_x_at(points: Array, y: float) -> float:
 	# Widest boundary crossing at a given depth, for placing decoration outside the walls.
@@ -888,13 +939,10 @@ static func track_position(team: int, angle: float) -> Vector2:
 	return goal_center(team) + Vector2(sin(angle) * TRACK_WIDTH, -cos(angle) * TRACK_RADIUS * (1 if team == 0 else -1))
 
 static func forward_direction(team: int, angle: float) -> Vector2:
-	# The pilot looks at a point that slides across the far end of the arena as it walks,
-	# so the aim is always pointed into the field. A fixed multiple of the rail angle used
-	# to work only because the rail was tiny: on a wide rail it turned the pilot outwards,
-	# straight into the side wall.
-	var from = track_position(team, angle)
-	var mark = Vector2(sin(angle) * AIM_SPAN, goal_center(1 - team).y)
-	return (mark - from).normalized()
+	# Walking is aiming: each place on the arc is one line of fire (AIM_SWEEP).
+	var s: float = clampf(angle / TRACK_LIMIT, -1.0, 1.0)
+	var turn: float = deg_to_rad(s * (AIM_SWEEP.x + s * s * (AIM_SWEEP.y + s * s * AIM_SWEEP.z)))
+	return Vector2(sin(turn), -cos(turn) * (1.0 if team == 0 else -1.0))
 
 static func obstacle_position(index: int, time: float) -> Vector2:
 	# Default arena's sliders; maps use obstacle_at.
@@ -2296,20 +2344,34 @@ func firing_angles(team: int, _samples: int = 0) -> Array:
 	cached_firing_angles[team] = found
 	return found
 
+func boost_angles(team: int) -> Array:
+	# The places on the arc from which the pilot points at the middle of each accelerator.
+	var found: Array = []
+	for pad in boost_pads:
+		var mark: Vector2 = pad.p + pad.n * (PERIMETER_RADIUS + BALL_RADIUS)
+		var angle: float = direct_angle(team, mark)
+		if absf(aim_error(team, angle, mark)) < 0.002:
+			found.append(angle)
+	return found
+
 func assist_heading(team: int) -> Vector2:
-	# Small magnetism: if a brick sits within a few hundredths of a radian of where the
-	# pilot points, the round leaves on that angle instead. Pure geometry, no prediction.
+	# Small magnetism: if a brick, or the middle of an accelerator, sits within a degree or so
+	# of where the pilot points, the round leaves straight at it. Pure geometry, no prediction.
 	var player: Dictionary = players[team]
 	if team != assist_team:
 		return player.aim
-	var best = INF
-	var best_gap = ASSIST_ANGLE
-	for option in firing_angles(team):
-		var gap: float = absf(option.angle - player.angle)
+	var best: Vector2 = player.aim
+	var best_gap: float = ASSIST_ANGLE
+	var marks: Array = []
+	for option in firing_angles(team): marks.append(option.p)
+	for pad in boost_pads: marks.append(pad.p + pad.n * (PERIMETER_RADIUS + BALL_RADIUS))
+	for mark in marks:
+		var way: Vector2 = (mark - player.p).normalized()
+		var gap: float = absf(player.aim.angle_to(way))
 		if gap < best_gap:
 			best_gap = gap
-			best = option.angle
-	return forward_direction(team, best) if best != INF else player.aim
+			best = way
+	return best
 
 func shoot(team: int, power: int = 0) -> void:
 	# The machine gun keeps the cadence of its own stream; every other shot is single.
@@ -2459,15 +2521,6 @@ func advance_ball(ball: Dictionary, dt: float, sweep_obstacles: bool = false, pr
 				struck_boost = obstacle.get("boost", false)
 				normal = (start + travel * t - (obstacle_start + movement * t)).normalized()
 				surface_velocity = movement / remaining if preview else (obstacle.v if sweep_obstacles else Vector2.ZERO)
-		# Curved lateral accelerators reflect on their surface normal, not on a flat wall.
-		for center in boost_centers:
-			if center.x < low.x - 1.3 or center.x > high.x + 1.3 or center.y < low.y - 1.3 or center.y > high.y + 1.3:
-				continue
-			var t = segment_circle(start, travel, center, BOOST_RADIUS + BALL_RADIUS)
-			if t >= 0 and t < best:
-				best = t
-				kind = "boost"
-				normal = (start + travel * t - center).normalized()
 		# The goal shield becomes a scoring zone after BOTH enemy banks are cleared.
 		for team in range(2):
 			var t = segment_circle(start, travel, goal_center(team), GOAL_RADIUS + BALL_RADIUS)
@@ -2492,6 +2545,7 @@ func advance_ball(ball: Dictionary, dt: float, sweep_obstacles: bool = false, pr
 				best = contact.t
 				kind = "wall"
 				normal = contact.normal
+		var rim := false
 		for i in range(walls.size()):
 			var a: Vector2 = walls[i]
 			var b: Vector2 = walls[(i + 1) % walls.size()]
@@ -2507,6 +2561,14 @@ func advance_ball(ball: Dictionary, dt: float, sweep_obstacles: bool = false, pr
 				best = contact.t
 				kind = "wall"
 				normal = contact.normal
+				rim = true
+		if rim:
+			var touch: Vector2 = start + travel * best
+			for pad in boost_pads:
+				var off: Vector2 = touch - pad.p
+				if absf(off.dot(pad.along)) <= BOOST_HALF and absf(off.dot(pad.n)) < 0.7:
+					kind = "boost"
+					break
 		if kind == "":
 			ball.p += travel
 			return {}
@@ -2844,7 +2906,10 @@ func shot_value(outcome: Dictionary) -> float:
 		"brick":
 			var brick: Dictionary = bricks[outcome.target]
 			if brick.team == 0:
-				return 10.0 + mini(brick.hp, outcome.damage) * 3.0 + (4.0 if brick.hp <= outcome.damage else 0.0)
+				# Only the hardest rivals set out to use the accelerators; the others just meet them.
+				var pace: Dictionary = ai_profile if not ai_profile.is_empty() else AI_LEVELS[clampi(ai_level, 0, 2)]
+				var bite: int = int(outcome.damage) if pace.get("boosts", false) else 1
+				return 10.0 + mini(brick.hp, bite) * 3.0 + (4.0 if brick.hp <= bite else 0.0)
 		"player":
 			if outcome.target == 1:
 				return -100.0

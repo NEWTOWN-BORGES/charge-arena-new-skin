@@ -32,7 +32,7 @@ func run():
 	r.bricks.clear()
 	r.obstacles.clear()
 	r.barriers.clear()
-	r.boost_centers.clear()
+	r.boost_pads.clear()
 	var ball = {"id":999, "owner":0, "p":Vector2(2, Rules.HALF_LENGTH - 1), "v":Vector2(0, 100), "bounces":0, "boosted":false, "damage":1, "ttl":3.0, "ghost":true}
 	r.advance_ball(ball, 0.02)
 	check(ball.v.y < 0 and ball.p.y <= Rules.HALF_LENGTH - Rules.PERIMETER_RADIUS - Rules.BALL_RADIUS, "Fast ghost projectile bounces on inner rear wall")

@@ -25,7 +25,7 @@ static func baked_path(map_id: String) -> String:
 ## court); the leaves show both and sway.
 const ARENAS := "res://art/arenas/"
 
-static func stage(view, id: String) -> void:
+static func stage(view, id: String, theme: Dictionary) -> void:
 	var scene: PackedScene = load(ARENAS + id + ".glb")
 	if scene == null:
 		return
@@ -35,6 +35,13 @@ static func stage(view, id: String) -> void:
 	var leaves := ShaderMaterial.new()
 	leaves.shader = preload("res://shaders/cenario.gdshader")
 	leaves.set_shader_parameter("luz", load(ARENAS + id + ".jpg"))
+	if theme.has("corrupted"):
+		var neon: Color = (theme.corrupted as Color).srgb_to_linear()
+		leaves.set_shader_parameter("corrompido", 1.0)
+		leaves.set_shader_parameter("neon", Vector3(neon.r, neon.g, neon.b))
+		# (An arena that is dark by day gives up less light: "corrupted_gain" makes up for it.)
+		leaves.set_shader_parameter("ganho", float(theme.get("corrupted_gain", 1.9)))
+		leaves.set_shader_parameter("proprio", 0.80)
 	var solid: ShaderMaterial = leaves.duplicate()
 	solid.shader = Shader.new()
 	solid.shader.code = leaves.shader.code.replace("cull_disabled", "cull_back")

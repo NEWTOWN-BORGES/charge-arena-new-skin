@@ -52,6 +52,10 @@ func run() -> void:
 	game.hud.move_vector = Vector2.ZERO
 	check(absf(pull) > 0.0 and absf(pull) < 0.4, "Standing beside a target, the pilot is eased onto it (%.2f)" % pull)
 	check(is_equal_approx(pushed, 1.0), "A real push of the stick is never fought by the magnetism")
+	var stops: Array = game.rules.boost_angles(0)
+	check(stops.size() == game.rules.boost_pads.size(), "Every accelerator has its own place on the arc (%d)" % stops.size())
+	game.rules.players[0].angle = stops.max() + 0.02
+	check(game.local_command().move.x < 0.0, "Beside the one that points at an accelerator, the pilot is eased onto it too")
 	game.return_to_menu()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
 	print("WALK_RANGE_RESULT failures=", failures)

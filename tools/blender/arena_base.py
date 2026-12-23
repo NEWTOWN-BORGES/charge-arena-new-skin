@@ -26,6 +26,19 @@ def arena(fn):
     return fn
 
 
+FACE = 0.26                               # metade da parede do jogo (arena_rules.gd, PERIMETER_RADIUS), para dentro do contorno
+DA_BORDA = set()                          # as peças que são da borda e do chão: podem encostar ao campo
+
+
+def _da_borda(fn):
+    def dentro(*a, **k):
+        n = len(K.PARTS)
+        out = fn(*a, **k)
+        DA_BORDA.update(range(n, len(K.PARTS)))
+        return out
+    return dentro
+
+
 class Campo:
     """O campo de um mapa: o contorno no sentido dos ponteiros (para fora = à esquerda de quem anda) e o que se mede dele."""
 
@@ -34,6 +47,9 @@ class Campo:
         pts = [Vector((x, -z)) for x, z in d["contorno"]]
         area = sum(a.x * b.y - b.x * a.y for a, b in zip(pts, pts[1:] + pts[:1]))
         self.rim = pts if area < 0 else pts[::-1]
+        # A face da borda fica onde a bola faz tabela: o contorno do jogo é o meio da parede.
+        self.rim = self.grow(-FACE)
+        self.pads = [Vector((x, -z)) for x, z in d.get("aceleradores", [])]
         c = d["camara"]
         self.eye = Vector((c["em"][0], -c["em"][2], c["em"][1]))
         self.way = Vector((c["para"][0], -c["para"][2], c["para"][1]))
@@ -68,6 +84,10 @@ class Campo:
                 inside = not inside
         return -best if inside else best
 
+    def pad(self, p):
+        """Se o acelerador do jogo tapa a borda neste sítio."""
+        return any((Vector(p[:2]) - q).length < 1.55 for q in self.pads)
+
     def panels(self, step):
         """O contorno aos troços de mais ou menos `step`: (matriz com X ao longo, Y para fora e Z para cima, comprimento, lado)."""
         for a, b in self.edges():
@@ -80,6 +100,7 @@ class Campo:
                 yield m, d.length / n, 1 if q.y > 0 else -1
 
 
+@_da_borda
 def faixa(inner, outer, z, m, **k):
     """O chão entre dois contornos."""
     bm = bmesh.new()
@@ -95,6 +116,7 @@ def faixa(inner, outer, z, m, **k):
     return K.from_bm(bm, m, k.pop("group", "fixo"), k.pop("pri", 1.0), 0.0, None, None)
 
 
+@_da_borda
 def terreno(outline, holes, z, m, pri=0.5):
     """Um chão com buracos."""
     bm = bmesh.new()
@@ -269,6 +291,7 @@ def luzes(forca=1.15):
     return {1: mat("luz_coral", "#ff2a1c", emit=forca, tint=0.0), -1: mat("luz_ciano", "#08a8ff", emit=forca, tint=0.0)}
 
 
+@_da_borda
 def borda(c, step, base, painel, almofada, corrimao, luz, alto=0.70, fundo=0.62, topo=None, folga=0.26, tampa=None):
     """A borda do campo aos troços: soco, painel com almofada, o fio de luz da equipa e o corrimão. `topo(k, m, ln, side)` põe
     o resto, no referencial do troço (x ao longo, y para fora)."""
@@ -282,13 +305,18 @@ def borda(c, step, base, painel, almofada, corrimao, luz, alto=0.70, fundo=0.62,
             box((ln - 0.02, 0.08, alto - 0.20), (0, fundo, alto / 2), tampa, bevel=0, at=m)
         box((ln - 0.02, 0.24, 0.10), (0, 0.10, alto), corrimao, bevel=0.03, seg=1, at=m, pri=1.3)
         box((ln - 0.16, 0.025, 0.045), (0, -0.008, alto - 0.115), luz[side], bevel=0, at=m)
-        if topo:
+        if topo and not c.pad(m.translation):
             topo(k, m, ln, side)
 
 
+@_da_borda
 def postes(c, fn, fora=0.30):
-    """Um poste em cada canto do campo: fn(ponto, lado)."""
-    for p in c.rim:
+    """Um poste em cada canto do campo: fn(ponto, lado). Onde a parede só encurva não há canto."""
+    n = len(c.rim)
+    for i, p in enumerate(c.rim):
+        a, b = p - c.rim[i - 1], c.rim[(i + 1) % n] - p
+        if abs(a.angle(b)) < math.radians(12):
+            continue
         q = Vector((p.x, p.y))
         q += q.normalized() * fora
         fn((q.x, q.y, 0.0), 1 if p.y > 0 else -1)
@@ -310,6 +338,22 @@ def lancil(c, d, m, alto=0.20, fora=None, passo=0.8, w=0.17):
             q = a + v * ((i + 0.5) / n)
             if not (fora and fora(q.x, q.y)):
                 box((v.length / n - 0.03, w, alto), (q.x, q.y, alto * 0.35), m, rot=(0, 0, math.atan2(v.y, v.x)), bevel=0)
+
+
+def em_cima(c, folga=0.72):
+    """As peças do cenário que ficaram em cima da borda ou dentro do campo: (sítio, distância ao campo), para as afastar."""
+    out = []
+    for i, part in enumerate(K.PARTS):
+        if i in DA_BORDA:
+            continue
+        o = part[0]
+        vs = [o.matrix_world @ v.co for v in o.data.vertices]
+        low = [v for v in vs if 0.03 < v.z < 2.2]
+        near = min((c.away(v) for v in low), default=9.0)
+        if near < folga:
+            q = sum(vs, Vector()) / len(vs)
+            out.append((round(q.x, 1), round(q.y, 1), round(q.z, 1), round(near, 2)))
+    return out
 
 
 def rect(x0, y0, x1, y1, z, m, pri=0.8):

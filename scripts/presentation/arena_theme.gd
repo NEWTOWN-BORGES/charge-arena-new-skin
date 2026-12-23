@@ -1,5 +1,6 @@
 extends RefCounted
-## Environments for the arenas. Every map belongs to one of five: the floating sky deck, the
+## Environments for the arenas. Each arena of the story is its boss's own world, baked in Blender (dressing "cozida",
+## tools/blender/arenas.py); the other maps belong to one of five: the floating sky deck, the
 ## countryside outpost, the seabed base, the orbital station and the city rooftop. Each colours
 ## the field and names the dressing that builds the world around it (scripts/presentation/arena_sky.gd,
 ## arena_ground.gd, arena_sea.gd, arena_space.gd, arena_city.gd). Rules never read this.
@@ -65,6 +66,94 @@ const THEMES = {
 		"sky_top": Color("6f9fbf"), "sky_mid": Color("86aecb"), "sky_low": Color("a9c6d8"),
 		"block": Color("fff4e2"), "block_alt": Color("ff7a3c"), "frame": Color("2a3140"), "accent": Color("ffd23f"),
 		"stand": Color("5d7f4f"), "crowd": [Color("ff7a3c"), Color("3fbfa0"), Color("ffd23f"), Color("fff4e2")],
+	},
+	"treino": {
+		"name": "Circuito Aurora",
+		# BIT: the street in front of the garage.
+		"dressing": "cozida",
+		"floor": Color("25464e"), "floor_alt": Color("2d545c"), "seam": Color("a8d8d0"), "line": Color("fff4e0"), "inlay": Color("5f7f84"),
+		"sky_top": Color("4f9fdc"), "sky_mid": Color("8cc7ec"), "sky_low": Color("e6f0dc"), "block": Color("f4ecdc"), "block_alt": Color("16a392"), "frame": Color("28323a"), "accent": Color("ff8a34"), "stand": Color("6f8f6a"),
+		"crowd": [Color("16a392"), Color("ff8a34"), Color("ffd23c"), Color("f4ecdc")],
+	},
+	"recife": {
+		"name": "Recife dos Ganchos",
+		# GANCHO: the deck of a galleon at the end of the afternoon.
+		"dressing": "cozida",
+		"floor": Color("43291d"), "floor_alt": Color("4e3123"), "seam": Color("d8b080"), "line": Color("fff0d0"), "inlay": Color("9a7638"),
+		"sky_top": Color("4a93c8"), "sky_mid": Color("9cc8dc"), "sky_low": Color("ffd9a4"), "block": Color("d9a263"), "block_alt": Color("b8452c"), "frame": Color("3a2418"), "accent": Color("e8b04a"), "stand": Color("7b4a2c"),
+		"crowd": [Color("b8452c"), Color("e8b04a"), Color("2f9fb0"), Color("fbf1dc")], "key": Color("ffe2b4"), "key_energy": 1.15,
+	},
+	"farol": {
+		"name": "Baía do Farol",
+		# SALVO: the coastal outpost, under its lighthouse.
+		"dressing": "cozida",
+		"floor": Color("363f2e"), "floor_alt": Color("414b37"), "seam": Color("b9b48a"), "line": Color("f4eccb"), "inlay": Color("7f7748"),
+		"sky_top": Color("5a9cc4"), "sky_mid": Color("9cc8d8"), "sky_low": Color("efe6cc"), "block": Color("c9c5b6"), "block_alt": Color("74824a"), "frame": Color("2c3226"), "accent": Color("f0b429"), "stand": Color("7d5c36"),
+		"crowd": [Color("74824a"), Color("f0b429"), Color("cf4330"), Color("f6f3e8")],
+	},
+	"mina": {
+		"name": "Mina Profunda",
+		# BIGORNA: the forge at the bottom of the mine, with the river of metal round the court.
+		"dressing": "cozida", "corrupted_gain": 4.2,
+		"floor": Color("2a2b33"), "floor_alt": Color("34353f"), "seam": Color("8f8a90"), "line": Color("ffd9a0"), "inlay": Color("a04e26"),
+		"sky_top": Color("15131c"), "sky_mid": Color("2a222c"), "sky_low": Color("5a3a34"), "block": Color("a3aab4"), "block_alt": Color("f7b71e"), "frame": Color("23252b"), "accent": Color("ff6a14"), "stand": Color("4a4c55"),
+		"crowd": [Color("f7b71e"), Color("ff6a14"), Color("a3aab4"), Color("6fd0ff")], "night": true, "key": Color("ffe4c4"), "key_energy": 0.95, "fill": Color("ff8a4a"), "fill_energy": 0.5, "ambient": Color("8a7a86"), "ambient_energy": 0.75,
+	},
+	"laboratorio": {
+		"name": "Laboratório de Cristal",
+		# BATIDA: the crystal lab.
+		"dressing": "cozida",
+		"floor": Color("1d4750"), "floor_alt": Color("24545c"), "seam": Color("a9f0e0"), "line": Color("ffffff"), "inlay": Color("4fa596"),
+		"sky_top": Color("9cd0e0"), "sky_mid": Color("c4e6ea"), "sky_low": Color("eef8f6"), "block": Color("eef4f4"), "block_alt": Color("5fd0b4"), "frame": Color("2f424e"), "accent": Color("f0465a"), "stand": Color("8fa8b0"),
+		"crowd": [Color("5fd0b4"), Color("f0465a"), Color("7ff0ff"), Color("ffffff")],
+	},
+	"oficina": {
+		"name": "Oficina do Relógio",
+		# ROSCA: the clock workshop.
+		"dressing": "cozida", "corrupted_gain": 2.3,
+		"floor": Color("28394f"), "floor_alt": Color("31455c"), "seam": Color("a9b6c4"), "line": Color("fff0c8"), "inlay": Color("94742f"),
+		"sky_top": Color("6b5a4e"), "sky_mid": Color("a08468"), "sky_low": Color("e8c89c"), "block": Color("aab6c0"), "block_alt": Color("2f74b8"), "frame": Color("24303e"), "accent": Color("ffc21a"), "stand": Color("8d6a4a"),
+		"crowd": [Color("2f74b8"), Color("ffc21a"), Color("d2452f"), Color("aab6c0")], "night": true, "key": Color("ffeed4"), "key_energy": 1.1, "ambient": Color("b8a894"), "ambient_energy": 0.95,
+	},
+	"tempestade": {
+		"name": "Torre da Tempestade",
+		# FAÍSCA: a skyscraper's roof on the night of the storm.
+		"dressing": "cozida", "corrupted_gain": 2.8,
+		"floor": Color("1b2342"), "floor_alt": Color("222c52"), "seam": Color("8fb0ff"), "line": Color("e8f4ff"), "inlay": Color("2a86a4"),
+		"sky_top": Color("0c1030"), "sky_mid": Color("2a2a62"), "sky_low": Color("5a4a94"), "block": Color("dfe6f6"), "block_alt": Color("3d4a78"), "frame": Color("212840"), "accent": Color("ffd21a"), "stand": Color("2c3550"),
+		"crowd": [Color("38e8ff"), Color("ffd21a"), Color("ff4fb0"), Color("dfe6f6")], "night": true, "key": Color("dbe6ff"), "key_energy": 0.95, "fill": Color("9a6bff"), "fill_energy": 0.5, "ambient": Color("7484c0"), "ambient_energy": 0.85,
+	},
+	"posto_05": {
+		"name": "Posto Eclipse V",
+		# MAGNUS: the magnet's yard, with the scrap that obeys him.
+		"dressing": "cozida", "corrupted_gain": 2.4,
+		"floor": Color("272b3f"), "floor_alt": Color("30354b"), "seam": Color("a99cd8"), "line": Color("fff0d0"), "inlay": Color("8a6a24"),
+		"sky_top": Color("3a4478"), "sky_mid": Color("6a6aa4"), "sky_low": Color("b08aa8"), "block": Color("b4bcc8"), "block_alt": Color("7650cc"), "frame": Color("262a36"), "accent": Color("f7c02c"), "stand": Color("4a4f64"),
+		"crowd": [Color("7650cc"), Color("f7c02c"), Color("d8352c"), Color("b4bcc8")], "night": true, "key": Color("f0e8ff"), "key_energy": 1.05, "fill": Color("a76bff"), "fill_energy": 0.4, "ambient": Color("8f92bc"), "ambient_energy": 0.90,
+	},
+	"observatorio": {
+		"name": "Observatório Lunar",
+		# ÓRBITA: the observatory on the moon.
+		"dressing": "cozida",
+		"floor": Color("2b2950"), "floor_alt": Color("343261"), "seam": Color("c0b8ff"), "line": Color("f6f2ff"), "inlay": Color("8a7240"),
+		"sky_top": Color("05050f"), "sky_mid": Color("14122e"), "sky_low": Color("3a3468"), "block": Color("f4f5fb"), "block_alt": Color("7a6fe0"), "frame": Color("1e2040"), "accent": Color("ffc857"), "stand": Color("938ba8"),
+		"crowd": [Color("7a6fe0"), Color("ffc857"), Color("7fe6ff"), Color("f4f5fb")], "stars": 1.0, "key": Color("fffaf2"), "key_energy": 1.15, "ambient": Color("a6a2d0"), "ambient_energy": 0.85,
+	},
+	"santuario": {
+		"name": "Santuário Eclipse",
+		# ECLIPSE: the shrine and its gate.
+		"dressing": "cozida", "corrupted_gain": 2.6,
+		"floor": Color("1c172e"), "floor_alt": Color("241e3a"), "seam": Color("a890ff"), "line": Color("efe6ff"), "inlay": Color("5f38ac"),
+		"sky_top": Color("08050f"), "sky_mid": Color("1d1438"), "sky_low": Color("4a2f80"), "block": Color("c9c4dc"), "block_alt": Color("5f567c"), "frame": Color("1b1726"), "accent": Color("a566ff"), "stand": Color("443c5e"),
+		"crowd": [Color("a566ff"), Color("c9c4dc"), Color("e08cff"), Color("6b6288")], "stars": 0.8, "key": Color("e0d6ff"), "key_energy": 0.95, "fill": Color("9a5cff"), "fill_energy": 0.6, "ambient": Color("7a6cae"), "ambient_energy": 0.85,
+	},
+	"coroa": {
+		"name": "Coroa Solar",
+		# HÉLIO: the temple of the sun.
+		"dressing": "cozida",
+		"floor": Color("213d69"), "floor_alt": Color("284779"), "seam": Color("c8d8ff"), "line": Color("fff6dc"), "inlay": Color("a98232"),
+		"sky_top": Color("4f9fe0"), "sky_mid": Color("94cdf0"), "sky_low": Color("fff0cc"), "block": Color("f7f1e4"), "block_alt": Color("2a5cc0"), "frame": Color("26324e"), "accent": Color("ffc93c"), "stand": Color("ddd0b8"),
+		"crowd": [Color("ffc93c"), Color("2a5cc0"), Color("ff8a14"), Color("f7f1e4")], "key": Color("fff4d6"), "key_energy": 1.15,
 	},
 	"estufa": {
 		"name": "Estufa Suspensa",
@@ -146,19 +235,20 @@ const FERRO_VELHO = {
 }
 const BY_MAP = {
 	"story_ferro_velho": "ferro_velho",
-	"aurora": "aurora", "torre": "aurora", "treino": "aurora",
-	"mina": "terra", "estufa": "estufa", "colosseum": "terra",
-	"farol": "oceano", "laboratorio": "oceano", "recife": "oceano",
-	"oficina": "cidade", "tempestade": "cidade",
-	"observatorio": "orbita", "santuario": "orbita", "coroa": "orbita",
+	"aurora": "aurora", "torre": "aurora", "treino": "treino",
+	"mina": "mina", "estufa": "estufa", "colosseum": "terra",
+	"farol": "farol", "laboratorio": "laboratorio", "recife": "recife",
+	"oficina": "oficina", "tempestade": "tempestade",
+	"observatorio": "observatorio", "santuario": "santuario", "coroa": "coroa", "posto_05": "posto_05",
 	"cidade_negra": "cidade_negra", "aurora_sombria": "aurora_sombria", "vale_corrompido": "vale_corrompido",
 	"abismo_neon": "abismo_neon", "eclipse_orbital": "eclipse_orbital",
 	"torre_terra": "terra", "torre_oceano": "oceano", "torre_orbita": "orbita", "torre_cidade": "cidade", "torre_jardim": "jardim",
 	"esquadrao": "aurora",
 }
-# The worlds in the order the map picker shows them, with the thumbnail of each.
+# The arenas in the order the map picker shows them, with the thumbnail of each: the rivals' own, then the open worlds.
 # Ilha Jardim is no longer offered (its world stays for the maps that name it).
-const WORLDS = ["aurora", "terra", "oceano", "orbita", "cidade", "cidade_negra", "aurora_sombria", "vale_corrompido", "abismo_neon", "eclipse_orbital"]
+const WORLDS = ["treino", "oficina", "farol", "mina", "laboratorio", "estufa", "recife", "observatorio", "tempestade", "posto_05", "coroa", "santuario",
+	"aurora", "terra", "oceano", "orbita", "cidade", "cidade_negra", "aurora_sombria", "vale_corrompido", "abismo_neon", "eclipse_orbital"]
 const WORLD_PICTURE = "res://art/ui/maps/%s.png"
 # The road stations between the bosses take the four ground-level worlds in turn; the sky
 # deck stays the home arena.
@@ -180,7 +270,25 @@ static func id_for(map: Dictionary) -> String:
 	return pool[posmod(id.hash(), pool.size())]
 
 static func for_map(map: Dictionary) -> Dictionary:
+	if map.has("corrupted"):
+		return _corrupted(theme(id_for(map)), Color(String(map.corrupted)))
 	return theme(id_for(map))
+
+## Whether a map has an arena of its own, baked in Blender.
+static func baked(map_id: String) -> bool:
+	return String(THEMES.get(String(BY_MAP.get(map_id, "")), {}).get("dressing", "")) == "cozida"
+
+## A baked arena in season two: the same place in the dark, in the neon of the corrupted robot that holds it.
+static func _corrupted(day: Dictionary, neon: Color) -> Dictionary:
+	var out: Dictionary = day.duplicate()
+	for key in ["floor", "floor_alt"]:
+		out[key] = (day[key] as Color).darkened(0.10).lerp(neon.darkened(0.62), 0.38).lerp(Color("20243c"), 0.30)
+	for key in ["block", "block_alt", "stand"]:
+		out[key] = (day[key] as Color).lerp(Color("2a2d44"), 0.72)
+	out.merge({"seam": neon.darkened(0.25), "line": neon.lightened(0.45), "inlay": neon.darkened(0.35), "accent": neon, "night": true, "corrupted": neon,
+		"sky_top": Color("05050f"), "sky_mid": Color("120f28").lerp(neon.darkened(0.75), 0.4), "sky_low": Color("2a2048").lerp(neon.darkened(0.5), 0.45), "stars": 0.6,
+		"key": Color("b8c4ff"), "key_energy": 0.60, "fill": neon, "fill_energy": 0.60, "ambient": Color("5a5a86").lerp(neon, 0.18), "ambient_energy": 0.60}, true)
+	return out
 
 static func theme(key: String) -> Dictionary:
 	if ArtStyle.current != "":

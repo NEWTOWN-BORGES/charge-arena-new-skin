@@ -3,6 +3,7 @@ const StoryScript = preload("res://scripts/story/story_script.gd")
 const ArenaTheme = preload("res://scripts/presentation/arena_theme.gd")
 const Rules = preload("res://scripts/gameplay/arena_rules.gd")
 const ArenaView = preload("res://scripts/presentation/arena_view.gd")
+const Cenario = preload("res://scripts/presentation/cenario.gd")
 const ComicLook = preload("res://scripts/presentation/comic_look.gd")
 const HUD = preload("res://scripts/ui/game_hud.gd")
 const MatchIntro = preload("res://scripts/ui/match_intro.gd")
@@ -162,7 +163,7 @@ func _ready() -> void:
 	fit_content_scale()
 	hud.play_requested.connect(start_pve)
 	hud.map_previewed.connect(preview_world)
-	hud.map_chosen.connect(func(world): with_intro(func(): return quick_intro(world, false), func(): start_pve(Rules.quick_map(world))))
+	hud.map_chosen.connect(func(world): with_intro(func(): return quick_intro(world, false), func(): start_pve(Campaign.quick_map(world))))
 	hud.map_picker_closed.connect(func():
 		# The picker toured other worlds in a rebuilt stadium: back in the lobby, put its
 		# stage back (the level's map, your pilot and the boss), or the lobby stood empty.
@@ -638,10 +639,11 @@ func sync_boss_skins() -> void:
 		hud.sync_skins(skins)
 
 func use_map(layout: Dictionary) -> void:
-	# Swap the rules layout and rebuild the stadium only when the map really changes.
-	if rules.map.get("id", "") != layout.get("id", ""):
+	# Swap the rules layout and rebuild the stadium only when the map really changes: the same
+	# arena in the light and corrupted are two, and so are two layouts played in one arena.
+	if rules.map.get("id", "") != layout.get("id", "") or rules.map.get("bricks", "") != layout.get("bricks", ""):
 		rules.set_map(layout)
-	if arena.map.get("id", "") == layout.get("id", ""):
+	if ["id", "bricks", "corrupted"].all(func(key): return arena.map.get(key, "") == layout.get(key, "")):
 		return
 	var old = arena
 	remove_child(old)
@@ -689,22 +691,26 @@ func story_level_of(boss: int, hard: bool = false) -> int:
 		return campaign_level_of(StoryScript.ROSCA)
 	# The arena: each boss plays at home. MAGNUS, ECLIPSE's henchman, guards the last Eclipse
 	# outpost; his kit is still the champion's (see story_kit_level).
-	if boss == StoryScript.MAGNUS:
-		for i in range(Campaign.LEVELS.size()):
-			if String(Campaign.LEVELS[i].name) == "Posto Eclipse V":
-				return i
-	return campaign_level_of(boss)
+	return Campaign.home_of(boss)
+
+# MAGNUS has no corrupted skin of his own to take a neon from: his is the violet of his magnet.
+const MAGNUS_NEON := "a76bff"
 
 func story_map(boss: int, hard: bool) -> Dictionary:
-	# Season two plays the same courts in the corrupted worlds, dark and lit by neon.
+	# Season two plays each rival's own court, corrupted: in the dark and lit by its neon. MAGNUS is loose in the city, so
+	# he fights on the roof of the tower, over its lights.
 	var layout: Dictionary = Campaign.LEVELS[story_level_of(boss, hard)].map.duplicate(true)
+	if hard and boss == StoryScript.MAGNUS:
+		var roof: Dictionary = Campaign.LEVELS[campaign_level_of(StoryScript.FAISCA)].map
+		layout.id = roof.id
+		layout.outline = roof.outline
 	if hard:
-		layout.id = String(StoryScript.S2_WORLD.get(boss, "cidade_negra"))
+		layout["corrupted"] = MAGNUS_NEON if boss == StoryScript.MAGNUS else Cenario.neon_of(Skins.hard_of_boss(boss))
 	return layout
 
 func story_place(boss: int, hard: bool) -> String:
-	if hard:
-		return String(ArenaTheme.theme(String(StoryScript.S2_WORLD.get(boss, "cidade_negra"))).name)
+	if hard and boss == StoryScript.MAGNUS:
+		return String(ArenaTheme.theme("cidade_negra").name)
 	return story_arena_name(boss)
 
 func story_kit_level(boss: int) -> int:
@@ -1736,7 +1742,7 @@ func fit_content_scale() -> void:
 
 func preview_world(world: String) -> void:
 	# The map picker shows the world it would play in, the camera touring it.
-	use_map(Rules.quick_map(world))
+	use_map(Campaign.quick_map(world))
 	arena.start_tour()
 
 func frame_arena() -> void:
@@ -2010,6 +2016,7 @@ func play_events() -> void:
 			play_tone("shot_%d_%d" % [skin, variant], (0.0 if mine else (-9.0 if rules.squad else (0.0 if team == local_team else -5.0))), true)
 		elif event.kind == "boost":
 			play_tone("boost")
+			arena.boost_hit(event.p)
 		elif event.kind in ["bounce", "spent"]:
 			# A ricochet tells the trajectory; it never competes with a break.
 			arena.impact_feedback(event)
@@ -2283,19 +2290,25 @@ func read_power() -> int:
 	held_power = -1
 	return ready
 
+# The arc's stops at this arena's accelerators: [[map, team], [angle...]].
+var boost_stops: Array = []
+
 func magnet_pull() -> float:
-	# With the thumb nearly still, the pilot eases onto the nearest firing angle instead
-	# of hovering a hair beside it. It never fights a real push of the stick.
+	# With the thumb nearly still, the pilot eases onto the nearest place that points at a
+	# brick or at an accelerator, instead of hovering a hair beside it. It never fights a
+	# real push of the stick.
 	if not game_settings.aim_assist or rules.players.size() <= local_team:
 		return 0.0
 	var player: Dictionary = rules.players[local_team]
 	var best = INF
 	var best_gap = MAGNET_ANGLE
-	for option in rules.firing_angles(local_team):
-		var gap: float = absf(option.angle - player.angle)
+	if boost_stops.is_empty() or boost_stops[0] != [rules.map.get("id", ""), local_team]:
+		boost_stops = [[rules.map.get("id", ""), local_team], rules.boost_angles(local_team)]
+	for angle in rules.firing_angles(local_team).map(func(option): return option.angle) + boost_stops[1]:
+		var gap: float = absf(angle - player.angle)
 		if gap < best_gap:
 			best_gap = gap
-			best = option.angle
+			best = angle
 	if best == INF:
 		return 0.0
 	return clampf((best - player.angle) * 5.0, -0.35, 0.35)

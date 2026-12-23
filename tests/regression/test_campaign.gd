@@ -94,14 +94,14 @@ func run() -> void:
 	check(range(1, bosses_only.size()).all(func(i): return levels[bosses_only[i]].tier > levels[bosses_only[i - 1]].tier), "Bosses get stronger level by level")
 	var outlines = levels.map(func(l): return l.map.outline)
 	var layouts = levels.map(func(l): return l.map.bricks)
-	# Every campaign arena has a broad flat end behind the goals, which is what gives the
-	# pilot a rail long enough to run out to the boosters.
-	check(outlines.all(func(o): return o in ["stadium", "octagon", "lens", "gorge", "colosseum"]) and outlines.filter(func(o): return outlines.count(o) == 1).size() + 4 >= 0 and ["stadium", "octagon", "lens", "gorge", "colosseum"].all(func(o): return outlines.has(o)) and ["banks", "wall", "arc", "islands", "chevron"].all(func(b): return layouts.has(b)), "Maps mix the five roomy outlines and all five brick layouts")
+	# Every campaign arena is one of the rings the pilot can aim all over from its whole arc
+	# (tests/regression/test_alcance.gd), and the campaign goes through them all.
+	check(outlines.all(func(o): return Rules.RINGS.has(o)) and Rules.RINGS.keys().all(func(o): return outlines.has(o)) and layouts.all(func(b): return layouts.count(b) >= 1) and range(layouts.size()).filter(func(i): return layouts.find(layouts[i]) == i).size() >= 5, "Maps go through every ring and five or more brick layouts")
 	var kinds: Array = []
 	for level in levels:
 		for spec in level.map.obstacles:
 			kinds.append(spec.kind)
-	check(kinds.has("fixed") and kinds.has("slide") and kinds.has("orbit") and levels.any(func(l): return not l.map.barriers.is_empty()), "Challenges use fixed pillars, sliders, orbits and inner barriers")
+	check(kinds.has("fixed") and kinds.has("slide") and kinds.has("orbit") and levels.all(func(l): return l.map.barriers.is_empty()), "Challenges use fixed pillars, sliders and orbits, and nothing juts out of the walls to hide them")
 
 	var worth: Array = []
 	for index in range(levels.size()):
@@ -129,19 +129,19 @@ func run() -> void:
 
 	var default_rules = Rules.new()
 	var same_obstacles = range(40).all(func(t): return default_rules.obstacle_at(0, t * 0.1).is_equal_approx(Rules.obstacle_position(0, t * 0.1)) and default_rules.obstacle_at(1, t * 0.1).is_equal_approx(Rules.obstacle_position(1, t * 0.1)))
-	check(default_rules.walls == Rules.outline_points(Rules.default_map().outline) and default_rules.boost_centers == Rules.booster_centers(Rules.default_map()) and default_rules.barriers.is_empty() and same_obstacles, "PvP keeps the original arena exactly")
+	check(default_rules.walls == Rules.outline_points(Rules.default_map().outline) and default_rules.boost_pads == Rules.booster_pads(Rules.default_map()) and default_rules.barriers.is_empty() and same_obstacles, "PvP keeps the original arena exactly")
 	# The tall arena is the one quick play opens, so it has to hold up on its own: a wall
 	# of forty inside the narrower walls, room on the rail, and bumpers within reach.
 	var tower = Rules.new()
 	tower.set_map(Rules.tower_map())
-	var half: float = Rules.side_x("torre")
+	var half: float = Rules.side_x(tower.map.outline)
 	var tower_bricks: Array = tower.bricks.filter(func(b): return b.team == 0)
 	check(tower_bricks.size() == 60 and tower.bricks.size() == 120, "Tall arena: sixty bricks a side, five rows of twelve (%d)" % tower_bricks.size())
 	check(tower.bricks.all(func(b): return Rules.point_inside(tower.walls, b.p)), "Tall arena: every brick stands inside the walls")
-	check(tower.boost_centers.size() == 6 and tower.boost_centers.all(func(c): return absf(c.x) > half), "Tall arena: the bumper rail sits outside each wall")
+	check(tower.boost_pads.size() == 6 and tower.boost_pads.all(func(pad): return is_equal_approx(absf(pad.p.x), half) and pad.n.x * pad.p.x < 0.0), "Tall arena: three accelerators set in each side wall, facing in")
 	var rail_reach: float = Rules.track_limit_for(Rules.tower_map())
 	var far: Vector2 = Rules.track_position(0, rail_reach)
-	check(rail_reach > 0.85 and absf(far.x) > half - 1.6, "Tall arena: the rail reaches the side walls (%.2f rad, x=%.2f de %.2f)" % [rail_reach, far.x, half])
+	check(rail_reach > Rules.TRACK_LIMIT - 0.03 and absf(far.x) > half - 2.0, "Tall arena: the pilot walks the whole arc (%.2f rad, x=%.2f de %.2f)" % [rail_reach, far.x, half])
 	var first = Campaign.ai_profile(0, 1)
 	var last = Campaign.ai_profile(9, 1)
 	check(first.fire_gap > last.fire_gap and first.move < last.move, "The first boss fires and moves far less than the last")

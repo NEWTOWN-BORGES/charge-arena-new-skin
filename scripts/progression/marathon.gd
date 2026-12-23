@@ -64,10 +64,7 @@ static func level_of(boss: int) -> int:
 	var base: int = boss
 	if boss >= 12 and boss < Skins.CATALOG.size():
 		base = int(Skins.CATALOG[boss].get("hard_of", boss))
-	for i in range(Campaign.LEVELS.size()):
-		if not Campaign.is_minor(i) and int(Campaign.LEVELS[i].boss) == base:
-			return i
-	return Campaign.LEVELS.size() - 1
+	return Campaign.home_of(base)
 
 # Random ultimate from the available pool.
 func random_ultimate(rng: RandomNumberGenerator = null) -> String:

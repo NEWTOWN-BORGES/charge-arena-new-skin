@@ -22,131 +22,129 @@ const TOP_TIER = 9
 const LEVELS = [
 	{"name": "Circuito Aurora", "tag": "Treino", "boss": 0, "tier": 0,
 		"challenge": "A arena de origem, sem obstáculos: aprende o arco, o ricochete e os aceleradores.",
-		"map": {"tall": true, "lean": true, "id": "treino", "outline": "stadium", "boosters": true, "bricks": "banks", "lives": 3, "barriers": [], "obstacles": []}},
+		"map": {"tall": true, "lean": true, "id": "treino", "outline": "estadio", "boosters": true, "bricks": "banks", "lives": 3, "barriers": [], "obstacles": []}},
 	{"name": "Baía do Farol", "tag": "Faróis giratórios", "boss": 1, "tier": 1,
 		"challenge": "Dois faróis giram encostados às paredes e devolvem os tiros largos.",
-		"map": {"tall": true, "lean": true, "id": "farol", "outline": "octagon", "boosters": true, "bricks": "wall", "lives": 3, "barriers": [],
+		"map": {"tall": true, "lean": true, "id": "farol", "outline": "octogono", "boosters": true, "bricks": "wall", "lives": 3, "barriers": [],
 			"obstacles": [
 				{"kind": "orbit", "center": Vector2(0, 0), "travel": 2.6, "frequency": 0.5, "phase": 0.0, "radius": 0.46},
 				{"kind": "orbit", "center": Vector2(0, 0), "travel": 2.6, "frequency": 0.5, "phase": PI, "radius": 0.46},
-				{"kind": "fixed", "center": Vector2(-6.9, -4.6), "radius": 0.44},
-				{"kind": "fixed", "center": Vector2(6.9, -4.6), "radius": 0.44},
-				{"kind": "fixed", "center": Vector2(-6.9, 4.6), "radius": 0.44},
-				{"kind": "fixed", "center": Vector2(6.9, 4.6), "radius": 0.44}]}},
+				{"kind": "fixed", "center": Vector2(-7.7, -5.1), "radius": 0.30},
+				{"kind": "fixed", "center": Vector2(7.7, -5.1), "radius": 0.30},
+				{"kind": "fixed", "center": Vector2(-7.7, 5.1), "radius": 0.30},
+				{"kind": "fixed", "center": Vector2(7.7, 5.1), "radius": 0.30}]}},
 	{"name": "Mina Profunda", "tag": "Vagonetas", "boss": 4, "tier": 2,
 		"challenge": "As vagonetas sobem e descem coladas às paredes do coliseu, longe da linha de tiro.",
-		"map": {"tall": true, "lean": true, "id": "mina", "outline": "colosseum", "boosters": true, "bricks": "chevron", "lives": 3, "barriers": [],
+		"map": {"tall": true, "lean": true, "id": "mina", "outline": "coliseu", "boosters": true, "bricks": "chevron", "lives": 3, "barriers": [],
 			"obstacles": [
 				{"kind": "slide", "center": Vector2(0, -1.7), "axis": Vector2(1, 0), "travel": 5.0, "frequency": 0.65, "phase": 0.0, "radius": 0.44},
 				{"kind": "slide", "center": Vector2(0, 1.7), "axis": Vector2(1, 0), "travel": 5.0, "frequency": 0.65, "phase": PI, "radius": 0.44}]}},
 	{"name": "Laboratório de Cristal", "tag": "Quatro cristais", "boss": 8, "tier": 3,
 		"challenge": "Quatro cristais orbitam junto às paredes: muito ricochete, nenhum corredor fechado.",
-		"map": {"tall": true, "lean": true, "id": "laboratorio", "outline": "gorge", "boosters": true, "bricks": "islands", "lives": 3, "barriers": [],
+		"map": {"tall": true, "lean": true, "id": "laboratorio", "outline": "losango", "boosters": true, "bricks": "islands", "lives": 3, "barriers": [],
 			"obstacles": [
 				{"kind": "orbit", "center": Vector2(0, 0), "travel": 2.2, "frequency": 0.5, "phase": 0.0, "radius": 0.4},
 				{"kind": "slide", "center": Vector2(0, 0), "axis": Vector2(1, 0), "travel": 4.0, "frequency": 0.4, "phase": PI / 2, "radius": 0.4}]}},
 	{"name": "Oficina do Relógio", "tag": "Deslizadores", "boss": 6, "tier": 4,
 		"challenge": "Duas engrenagens sobem e descem junto às paredes. A rota do meio fica toda tua.",
-		"map": {"tall": true, "lean": true, "id": "oficina", "outline": "stadium", "boosters": true, "bricks": "arc", "lives": 3, "barriers": [],
+		"map": {"tall": true, "lean": true, "id": "oficina", "outline": "octogono", "boosters": true, "bricks": "arc", "lives": 3, "barriers": [],
 			"obstacles": [
 				{"kind": "slide", "center": Vector2(0, -2.3), "axis": Vector2(1, 0), "travel": 4.4, "frequency": 0.6, "phase": 0.0, "radius": 0.44},
 				{"kind": "slide", "center": Vector2(0, 2.3), "axis": Vector2(1, 0), "travel": 4.4, "frequency": 0.6, "phase": PI, "radius": 0.44}]}},
 	{"name": "Estufa Suspensa", "tag": "Cintura estreita", "boss": 3, "tier": 5,
 		"challenge": "A arena aperta a meio, mas o fundo é largo: corre até ao canto para abrir ângulo.",
-		"map": {"tall": true, "lean": true, "id": "estufa", "outline": "gorge", "boosters": true, "bricks": "bulwark", "lives": 3, "barriers": [],
+		"map": {"tall": true, "lean": true, "id": "estufa", "outline": "cintura", "boosters": true, "bricks": "bulwark", "lives": 3, "barriers": [],
 			"obstacles": [
 				{"kind": "slide", "center": Vector2(0, -1.9), "axis": Vector2(1, 0), "travel": 3.6, "frequency": 0.55, "phase": 0.0, "radius": 0.42},
 				{"kind": "slide", "center": Vector2(0, 1.9), "axis": Vector2(1, 0), "travel": 3.6, "frequency": 0.55, "phase": PI, "radius": 0.42}]}},
 	{"name": "Recife dos Ganchos", "tag": "Coliseu", "boss": 9, "tier": 6,
 		"challenge": "O estádio retangular: cantos chanfrados, barris lentos junto às paredes e nada no meio.",
-		"map": {"tall": true, "lean": true, "id": "recife", "outline": "colosseum", "boosters": true, "bricks": "banks", "lives": 4, "barriers": [],
+		"map": {"tall": true, "lean": true, "id": "recife", "outline": "coliseu", "boosters": true, "bricks": "banks", "lives": 4, "barriers": [],
 			"obstacles": [
 				{"kind": "orbit", "center": Vector2(0, 0), "travel": 2.2, "frequency": 0.48, "phase": 0.0, "radius": 0.42},
 				{"kind": "orbit", "center": Vector2(0, 0), "travel": 2.2, "frequency": 0.48, "phase": PI, "radius": 0.42}]}},
 	{"name": "Torre da Tempestade", "tag": "Pára-raios", "boss": 7, "tier": 7,
 		"challenge": "Dois pára-raios varrem as bojudas laterais. Nada fechado, tudo para ricochetear.",
-		"map": {"tall": true, "lean": true, "id": "tempestade", "outline": "lens", "boosters": true, "bricks": "bulwark", "lives": 4, "barriers": [],
+		"map": {"tall": true, "lean": true, "id": "tempestade", "outline": "losango", "boosters": true, "bricks": "bulwark", "lives": 4, "barriers": [],
 			"obstacles": [
 				{"kind": "slide", "center": Vector2(0, -2.0), "axis": Vector2(1, 0), "travel": 4.8, "frequency": 0.72, "phase": 0.0, "radius": 0.43},
 				{"kind": "slide", "center": Vector2(0, 2.0), "axis": Vector2(1, 0), "travel": 4.8, "frequency": 0.72, "phase": PI, "radius": 0.43}]}},
 	{"name": "Observatório Lunar", "tag": "Duas luas", "boss": 2, "tier": 8,
 		"challenge": "Duas luas lentas correm pelas bojudas laterais; sem aceleradores, o ricochete é todo teu.",
-		"map": {"tall": true, "lean": true, "id": "observatorio", "outline": "lens", "boosters": false, "bricks": "fortress", "lives": 3, "barriers": [],
+		"map": {"tall": true, "lean": true, "id": "observatorio", "outline": "oval", "boosters": false, "bricks": "fortress", "lives": 3, "barriers": [],
 			"obstacles": [
 				{"kind": "orbit", "center": Vector2(0, 0), "travel": 2.4, "frequency": 0.36, "phase": 0.0, "radius": 0.43},
 				{"kind": "orbit", "center": Vector2(0, 0), "travel": 2.4, "frequency": 0.36, "phase": PI, "radius": 0.43}]}},
 	{"name": "Posto Eclipse I", "tag": "Piloto de posto", "boss": 100, "tier": 8, "minor": true, "music": 1, "hue": "ff8f5c", "ultimate": "b_salvo", "kit": ["blast", "air"],
 		"challenge": "Um piloto de posto, sem nome e sem skin: traz o seu ultimate e o que comprou.",
-		"map": {"tall": true, "lean": true, "id": "posto_01", "outline": "octagon", "boosters": true, "bricks": "wall", "lives": 3, "barriers": [],
+		"map": {"tall": true, "lean": true, "id": "posto_01", "outline": "octogono", "boosters": true, "bricks": "wall", "lives": 3, "barriers": [],
 			"obstacles": [
 				{"kind": "slide", "center": Vector2(0, -1.9), "axis": Vector2(1, 0), "travel": 3.6, "frequency": 0.6, "phase": 0.0, "radius": 0.42},
 				{"kind": "slide", "center": Vector2(0, 1.9), "axis": Vector2(1, 0), "travel": 3.6, "frequency": 0.6, "phase": PI, "radius": 0.42}]}},
 	{"name": "Posto Eclipse II", "tag": "Piloto de posto", "boss": 101, "tier": 8, "minor": true, "music": 2, "hue": "ffd06b", "ultimate": "b_hail", "kit": ["rapid", "walls"],
 		"challenge": "Um piloto de posto, sem nome e sem skin: traz o seu ultimate e o que comprou.",
-		"map": {"tall": true, "lean": true, "id": "posto_02", "outline": "stadium", "boosters": true, "bricks": "arc", "lives": 3, "barriers": [],
+		"map": {"tall": true, "lean": true, "id": "posto_02", "outline": "estadio", "boosters": true, "bricks": "arc", "lives": 3, "barriers": [],
 			"obstacles": [
 				{"kind": "slide", "center": Vector2(0, -2.4), "axis": Vector2(1, 0), "travel": 2.8, "frequency": 0.6, "phase": 0.0, "radius": 0.42},
 				{"kind": "slide", "center": Vector2(0, 2.4), "axis": Vector2(1, 0), "travel": 2.8, "frequency": 0.6, "phase": PI, "radius": 0.42}]}},
 	{"name": "Posto Eclipse III", "tag": "Piloto de posto", "boss": 102, "tier": 8, "minor": true, "music": 3, "hue": "a8e06b", "ultimate": "b_spark", "kit": ["blast", "weld"],
 		"challenge": "Um piloto de posto, sem nome e sem skin: traz o seu ultimate e o que comprou.",
-		"map": {"tall": true, "lean": true, "id": "posto_03", "outline": "colosseum", "boosters": true, "bricks": "chevron", "lives": 3, "barriers": [],
+		"map": {"tall": true, "lean": true, "id": "posto_03", "outline": "coliseu", "boosters": true, "bricks": "chevron", "lives": 3, "barriers": [],
 			"obstacles": [
 				{"kind": "slide", "center": Vector2(0, -1.9), "axis": Vector2(1, 0), "travel": 3.6, "frequency": 0.6, "phase": 0.0, "radius": 0.42},
 				{"kind": "slide", "center": Vector2(0, 1.9), "axis": Vector2(1, 0), "travel": 3.6, "frequency": 0.6, "phase": PI, "radius": 0.42}]}},
 	{"name": "Posto Eclipse IV", "tag": "Piloto de posto", "boss": 103, "tier": 8, "minor": true, "music": 4, "hue": "5fe0b4", "ultimate": "b_patch", "kit": ["air", "mirror"],
 		"challenge": "Um piloto de posto, sem nome e sem skin: traz o seu ultimate e o que comprou.",
-		"map": {"tall": true, "lean": true, "id": "posto_04", "outline": "gorge", "boosters": true, "bricks": "islands", "lives": 4, "barriers": [],
+		"map": {"tall": true, "lean": true, "id": "posto_04", "outline": "cintura", "boosters": true, "bricks": "islands", "lives": 4, "barriers": [],
 			"obstacles": [
 				{"kind": "slide", "center": Vector2(0, -2.4), "axis": Vector2(1, 0), "travel": 2.8, "frequency": 0.6, "phase": 0.0, "radius": 0.42},
 				{"kind": "slide", "center": Vector2(0, 2.4), "axis": Vector2(1, 0), "travel": 2.8, "frequency": 0.6, "phase": PI, "radius": 0.42}]}},
 	{"name": "Posto Eclipse V", "tag": "Piloto de posto", "boss": 104, "tier": 8, "minor": true, "music": 5, "hue": "5fc8ff", "ultimate": "b_bar", "kit": ["rapid", "stun"],
 		"challenge": "Um piloto de posto, sem nome e sem skin: traz o seu ultimate e o que comprou.",
-		"map": {"tall": true, "lean": true, "id": "posto_05", "outline": "lens", "boosters": true, "bricks": "banks", "lives": 4, "barriers": [],
+		"map": {"tall": true, "lean": true, "id": "posto_05", "outline": "barril", "boosters": true, "bricks": "banks", "lives": 4, "barriers": [],
 			"obstacles": [
 				{"kind": "slide", "center": Vector2(0, -1.9), "axis": Vector2(1, 0), "travel": 3.6, "frequency": 0.6, "phase": 0.0, "radius": 0.42},
 				{"kind": "slide", "center": Vector2(0, 1.9), "axis": Vector2(1, 0), "travel": 3.6, "frequency": 0.6, "phase": PI, "radius": 0.42}]}},
 	{"name": "Santuário Eclipse", "tag": "Quatro luas", "boss": 5, "tier": 9,
 		"challenge": "Quatro luas guardam os cantos. O centro continua aberto de ponta a ponta.",
-		"map": {"tall": true, "lean": true, "id": "santuario", "outline": "octagon", "boosters": true, "bricks": "fortress", "lives": 4, "barriers": [],
+		"map": {"tall": true, "lean": true, "id": "santuario", "outline": "barril", "boosters": true, "bricks": "fortress", "lives": 4, "barriers": [],
 			"obstacles": [
 				{"kind": "orbit", "center": Vector2(0, 0), "travel": 2.4, "frequency": 0.42, "phase": 0.0, "radius": 0.42},
 				{"kind": "orbit", "center": Vector2(0, 0), "travel": 2.4, "frequency": 0.28, "phase": PI, "radius": 0.42}]}},
 	{"name": "Posto Hélio I", "tag": "Piloto de posto", "boss": 105, "tier": 9, "minor": true, "music": 6, "hue": "b78fff", "ultimate": "b_push", "kit": ["blast", "freeze"],
 		"challenge": "Um piloto de posto, sem nome e sem skin: traz o seu ultimate e o que comprou.",
-		"map": {"tall": true, "lean": true, "id": "posto_06", "outline": "stadium", "boosters": true, "bricks": "wall", "lives": 4, "barriers": [],
+		"map": {"tall": true, "lean": true, "id": "posto_06", "outline": "estadio", "boosters": true, "bricks": "wall", "lives": 4, "barriers": [],
 			"obstacles": [
 				{"kind": "slide", "center": Vector2(0, -2.4), "axis": Vector2(1, 0), "travel": 2.8, "frequency": 0.6, "phase": 0.0, "radius": 0.42},
 				{"kind": "slide", "center": Vector2(0, 2.4), "axis": Vector2(1, 0), "travel": 2.8, "frequency": 0.6, "phase": PI, "radius": 0.42}]}},
 	{"name": "Posto Hélio II", "tag": "Piloto de posto", "boss": 106, "tier": 9, "minor": true, "music": 7, "hue": "ff6bb4", "ultimate": "b_slow", "kit": ["laser", "walls"],
 		"challenge": "Um piloto de posto, sem nome e sem skin: traz o seu ultimate e o que comprou.",
-		"map": {"tall": true, "lean": true, "id": "posto_07", "outline": "octagon", "boosters": true, "bricks": "arc", "lives": 4, "barriers": [],
+		"map": {"tall": true, "lean": true, "id": "posto_07", "outline": "octogono", "boosters": true, "bricks": "arc", "lives": 4, "barriers": [],
 			"obstacles": [
 				{"kind": "slide", "center": Vector2(0, -1.9), "axis": Vector2(1, 0), "travel": 3.6, "frequency": 0.6, "phase": 0.0, "radius": 0.42},
 				{"kind": "slide", "center": Vector2(0, 1.9), "axis": Vector2(1, 0), "travel": 3.6, "frequency": 0.6, "phase": PI, "radius": 0.42}]}},
 	{"name": "Posto Hélio III", "tag": "Piloto de posto", "boss": 107, "tier": 9, "minor": true, "music": 8, "hue": "ffe06b", "ultimate": "b_forge", "kit": ["pierce", "weld"],
 		"challenge": "Um piloto de posto, sem nome e sem skin: traz o seu ultimate e o que comprou.",
-		"map": {"tall": true, "lean": true, "id": "posto_08", "outline": "lens", "boosters": true, "bricks": "chevron", "lives": 4, "barriers": [],
+		"map": {"tall": true, "lean": true, "id": "posto_08", "outline": "oval", "boosters": true, "bricks": "chevron", "lives": 4, "barriers": [],
 			"obstacles": [
 				{"kind": "slide", "center": Vector2(0, -2.4), "axis": Vector2(1, 0), "travel": 2.8, "frequency": 0.6, "phase": 0.0, "radius": 0.42},
 				{"kind": "slide", "center": Vector2(0, 2.4), "axis": Vector2(1, 0), "travel": 2.8, "frequency": 0.6, "phase": PI, "radius": 0.42}]}},
 	{"name": "Posto Hélio IV", "tag": "Piloto de posto", "boss": 108, "tier": 9, "minor": true, "music": 9, "hue": "8fa8ff", "ultimate": "b_aim", "kit": ["rapid", "thorns"],
 		"challenge": "Um piloto de posto, sem nome e sem skin: traz o seu ultimate e o que comprou.",
-		"map": {"tall": true, "lean": true, "id": "posto_09", "outline": "colosseum", "boosters": true, "bricks": "banks", "lives": 4, "barriers": [],
+		"map": {"tall": true, "lean": true, "id": "posto_09", "outline": "coliseu", "boosters": true, "bricks": "banks", "lives": 4, "barriers": [],
 			"obstacles": [
 				{"kind": "slide", "center": Vector2(0, -1.9), "axis": Vector2(1, 0), "travel": 3.6, "frequency": 0.6, "phase": 0.0, "radius": 0.42},
 				{"kind": "slide", "center": Vector2(0, 1.9), "axis": Vector2(1, 0), "travel": 3.6, "frequency": 0.6, "phase": PI, "radius": 0.42}]}},
 	{"name": "Posto Hélio V", "tag": "Piloto de posto", "boss": 109, "tier": 9, "minor": true, "music": 10, "hue": "ff7d7d", "ultimate": "b_drill", "kit": ["laser", "magnet"],
 		"challenge": "Um piloto de posto, sem nome e sem skin: traz o seu ultimate e o que comprou.",
-		"map": {"tall": true, "lean": true, "id": "posto_10", "outline": "gorge", "boosters": true, "bricks": "islands", "lives": 4, "barriers": [],
+		"map": {"tall": true, "lean": true, "id": "posto_10", "outline": "cintura", "boosters": true, "bricks": "islands", "lives": 4, "barriers": [],
 			"obstacles": [
 				{"kind": "slide", "center": Vector2(0, -2.4), "axis": Vector2(1, 0), "travel": 2.8, "frequency": 0.6, "phase": 0.0, "radius": 0.42},
 				{"kind": "slide", "center": Vector2(0, 2.4), "axis": Vector2(1, 0), "travel": 2.8, "frequency": 0.6, "phase": PI, "radius": 0.42}]}},
 	{"name": "Coroa Solar", "tag": "Tudo junto", "boss": 10, "tier": 10,
 		"challenge": "O desafio final: seis corpos em movimento pelas paredes, o centro livre para o teu tiro.",
-		"map": {"tall": true, "lean": true, "id": "coroa", "outline": "stadium", "boosters": true, "bricks": "fortress", "lives": 4,
-			"barriers": [
-				{"a": Vector2(-7.2, -1.2), "b": Vector2(-6.5, 0)}, {"a": Vector2(-6.5, 0), "b": Vector2(-7.2, 1.2)},
-				{"a": Vector2(7.2, -1.2), "b": Vector2(6.5, 0)}, {"a": Vector2(6.5, 0), "b": Vector2(7.2, 1.2)}],
+		"map": {"tall": true, "lean": true, "id": "coroa", "outline": "oval", "boosters": true, "bricks": "fortress", "lives": 4,
+			"barriers": [],
 			"obstacles": [
 				{"kind": "slide", "center": Vector2(0, -2.6), "axis": Vector2(1, 0), "travel": 4.6, "frequency": 0.5, "phase": 0.0, "radius": 0.42},
 				{"kind": "slide", "center": Vector2(0, 2.6), "axis": Vector2(1, 0), "travel": 4.6, "frequency": 0.5, "phase": PI, "radius": 0.42},
@@ -186,6 +184,25 @@ static func menu_level(index: int) -> int:
 	for candidate in visible:
 		if candidate >= index: return candidate
 	return visible.back()
+
+# MAGNUS has no level of his own in the campaign: the last Eclipse outpost is his yard.
+const MAGNUS := 11
+const MAGNUS_HOME := "posto_05"
+
+static func home_of(boss: int) -> int:
+	# The level of a boss's own arena; the last one for whoever has none.
+	for i in range(LEVELS.size()):
+		if String(LEVELS[i].map.id) == MAGNUS_HOME if boss == MAGNUS else (not is_minor(i) and int(LEVELS[i].boss) == boss):
+			return i
+	return LEVELS.size() - 1
+
+static func quick_map(world: String) -> Dictionary:
+	# A quick match: the tower layout, in one of the open worlds or in a rival's own arena.
+	var layout: Dictionary = Rules.quick_map(world)
+	for level in LEVELS:
+		if String(level.map.id) == world:
+			layout.merge({"id": world, "name": level.name, "outline": level.map.outline, "boosters": level.map.boosters}, true)
+	return layout
 
 static func is_minor(index: int) -> bool:
 	# A station pilot: no skin of its own to win, and a plain ultimate.
@@ -247,6 +264,7 @@ static func ai_profile(index: int, difficulty: int) -> Dictionary:
 		profile.ultimate_rate = 2.0
 		profile.ultimate_wait = lerpf(8.0, 4.0, tier) if difficulty == 1 else lerpf(5.0, 2.0, tier)
 		profile.ultimate_gap = 14.0 if difficulty == 1 else 10.0
+	profile.boosts = difficulty == 2
 	return profile
 
 func is_unlocked(index: int) -> bool:

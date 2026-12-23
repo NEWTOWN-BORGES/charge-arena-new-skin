@@ -114,6 +114,11 @@ func run() -> void:
 	# Guide on a brick-bound angle: dots along the path and a ring on the target brick.
 	arena.guide_enabled = true
 	game.rules.phase = "play"
+	# (This arena is not the one above: look again for a place on the arc that lines up a brick.)
+	for i in range(61):
+		if game.rules.predict_path(0, -0.3 + i * 0.01).outcome.get("kind", "") == "brick":
+			aimed_at_brick = -0.3 + i * 0.01
+			break
 	game.rules.players[0].angle = aimed_at_brick
 	game.rules.players[0].p = Rules.track_position(0, aimed_at_brick)
 	var outcome: Dictionary = game.rules.predict_path(0, aimed_at_brick).outcome

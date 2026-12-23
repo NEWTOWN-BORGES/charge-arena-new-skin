@@ -119,6 +119,10 @@ func act(_p, _dt: float, _mover, _w: float) -> void:
 	pass
 
 ## Os ficheiros deste cenário, para quem os quiser ir buscar ao disco antes de fazer falta.
+## O néon de um corrompido, pelo robô (o branco se não o é).
+static func neon_of(p_skin: int) -> String:
+	return String(NEON.get(p_skin, "ffffff"))
+
 static func files(p_id: String) -> Array:
 	return [] if p_id == "" else [DIR + p_id + ".glb", DIR + p_id + ".jpg"]
 

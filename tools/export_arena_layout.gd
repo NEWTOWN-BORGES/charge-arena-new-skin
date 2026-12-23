@@ -19,7 +19,9 @@ func run() -> void:
 	var out := {}
 	for i in Campaign.LEVELS.size():
 		var level: Dictionary = Campaign.LEVELS[i]
-		if level.get("minor", false):
+		# O MAGNUS não tem nível de chefe: joga em casa no último posto do ECLIPSE (main.gd, story_level_of).
+		var magnus: bool = String(level.map.id) == "posto_05"
+		if level.get("minor", false) and not magnus:
 			continue
 		game.start_level(i)
 		for k in 2: await process_frame
@@ -29,7 +31,7 @@ func run() -> void:
 		var spots: Array = []
 		for spec in Rules.map_obstacles(a.map): spots.append(flat(spec.get("center", Vector2.ZERO)) + [spec.get("radius", Rules.OBSTACLE_RADIUS)])
 		var cam: Camera3D = a.camera
-		out[String(a.map.id)] = {"nivel": i, "chefe": int(level.boss), "nome": level.name, "contorno": a.walls.map(flat), "obstaculos": spots,
+		out[String(a.map.id)] = {"nivel": i, "chefe": 11 if magnus else int(level.boss), "nome": level.name, "contorno": a.walls.map(flat), "obstaculos": spots, "aceleradores": Rules.booster_pads(a.map).map(func(q): return flat(q.p)),
 			"camara": {"em": room(cam.global_position), "para": room(-cam.global_basis.z), "fov": cam.fov, "altura": cam.keep_aspect == Camera3D.KEEP_HEIGHT, "plana": cam.projection == Camera3D.PROJECTION_ORTHOGONAL, "tamanho": cam.size}}
 		if i == 0:
 			var box := AABB()

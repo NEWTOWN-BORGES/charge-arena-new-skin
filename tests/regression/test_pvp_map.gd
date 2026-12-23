@@ -16,10 +16,10 @@ func _initialize() -> void:
 
 func run() -> void:
 	var pvp = Rules.pvp_map()
-	check(pvp.id == "colosseum" and pvp.outline == "colosseum" and pvp.bricks == "colosseum", "PvP map definition is complete")
+	check(pvp.id == "colosseum" and pvp.outline == "coliseu" and pvp.bricks == "colosseum", "PvP map definition is complete")
 
 	# 1. Outline geometry: 8 vertices, chamfered corners, clockwise winding
-	var walls = Rules.outline_points("colosseum")
+	var walls = Rules.outline_points("coliseu")
 	check(walls.size() == 8, "Colosseum outline has 8 vertices (chamfered rectangle)")
 	var l = Rules.HALF_LENGTH
 	var w = Rules.HALF_WIDTH
