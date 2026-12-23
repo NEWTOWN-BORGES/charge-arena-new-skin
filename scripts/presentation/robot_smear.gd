@@ -12,7 +12,7 @@ const STEPS := 14             # ao longo do arco
 const BANDS := [0.42, 0.64, 0.84, 1.0]      # as tiras viradas para fora do arco, para se ver também de frente
 const LEAST := 0.45           # rad: abaixo disto o membro mal mexeu e não se desfaz
 
-var mover
+var mover                     # só durante follow(): guardado, os dois segurar-se-iam um ao outro e nunca saíam da memória
 var node: MeshInstance3D
 var hidden := [false, false, false, false]
 
@@ -22,14 +22,18 @@ var _from := PackedVector3Array()
 var _wide := [0.1, 0.1, 0.07, 0.07]
 var _seed := 0.0
 
-func _init(p_mover) -> void:
-	mover = p_mover
+func _init() -> void:
 	_now.resize(16)
 	_from.resize(16)
 
 ## A cada imagem, depois da pose. `at`: há quanto do estalo se partiu (0 a 1; mais de 1 = já acabou e a cauda vem atrás);
 ## `fresh`: começou agora um passo; `much`: 0 = a andar, sem estalo, 1 = a correr.
-func follow(at: float, fresh: bool, much: float) -> void:
+func follow(p_mover, at: float, fresh: bool, much: float) -> void:
+	mover = p_mover
+	_follow(at, fresh, much)
+	mover = null
+
+func _follow(at: float, fresh: bool, much: float) -> void:
 	if much < 0.05 or at > 1.25:
 		_joints()
 		_show(false)

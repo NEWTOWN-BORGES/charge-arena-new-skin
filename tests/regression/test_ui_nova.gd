@@ -126,6 +126,7 @@ func run() -> void:
 	check(row == [hud.hangar_key, hud.shop_key, hud.options_key], "LOJA fica entre HANGAR e OPÇÕES")
 	hud.close_video()
 	game.power_shop.bricks = 5000
+	game.power_shop.unlock_all = false
 	game.power_shop.owned = game.power_shop.kit.slice(0, 2)
 	hud.sync_powers(game.power_shop)
 	hud.shop_key.pressed.emit()

@@ -358,8 +358,8 @@ func update(dt: float, velocity: Vector3, grounded: bool, crouch: float, sliding
 		_touch_ground()
 	if _bound > 0.0 or smear != null:
 		if smear == null:
-			smear = Smear.new(self)
-		smear.follow(_snapping, _fresh, _bound)
+			smear = Smear.new()
+		smear.follow(self, _snapping, _fresh, _bound)
 
 ## A fase que se vê. Cada passo começa pelo estalo, que faz quase todo o caminho, e o resto do tempo é a pose aberta, a
 ## andar devagarinho no mesmo sentido.
