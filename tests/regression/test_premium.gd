@@ -55,7 +55,7 @@ func run():
 			check(ivory.normal_enabled == rich_surfaces and (ivory.normal_texture != null) == rich_surfaces and (ivory.roughness_texture != null) == rich_surfaces, "Profile %d retains relief and roughness only when the GPU budget permits" % quality)
 			check(ivory.clearcoat_enabled == (quality == 2) and ivory.clearcoat > 0.0 and ivory.clearcoat <= 1.0 and ivory.clearcoat_roughness > 0.0 and ivory.clearcoat_roughness <= 1.0, "Only the refined profile adds a bounded lacquer reflection")
 		check(ivory.albedo_color.is_equal_approx(View.CREAM), "Profile %d preserves the base armour colour" % quality)
-		var expected_aa = mini(Video.AA_LEVELS[quality], Viewport.MSAA_2X) if OS.has_feature("mobile") else Video.AA_LEVELS[quality]
+		var expected_aa = Video.antialiasing(quality)
 		check(view.presentation_environment.glow_enabled == (quality == 2 and not OS.has_feature("mobile")) and root.msaa_3d == expected_aa, "Profile %d applies glow and anti-aliasing within the platform budget" % quality)
 		var armour: MeshInstance3D = view.units[0].get_node("Body/Robot_paint")
 		var colours = armour.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]

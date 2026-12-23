@@ -252,9 +252,19 @@ func apply_look() -> void:
 
 static func antialiasing(profile: int, mobile: bool = OS.has_feature("mobile")) -> int:
 	# All viewports share the same policy. A menu must not silently override the choice.
-	var requested: int = AA_LEVELS[clampi(profile, 0, AA_LEVELS.size() - 1)]
-	# A phone stops at 2x, except the S23 build (a flagship: 4x on the top quality).
-	return mini(requested, Viewport.MSAA_2X) if mobile and not is_s23_build() else requested
+	# None on a phone: on Android, Godot 4.7.1 makes a new framebuffer on every frame for a multisampled view whose
+	# environment corrects its colours or glows (all of ours but the map's), and never deletes it
+	# (RenderSceneBuffersGLES3::_check_render_buffers). After some minutes the phone could make no more: whatever opened next
+	# stayed blank (the map of Voltara, 0.13.0 on the S23) and the robots lost their light when the quality changed.
+	return Viewport.MSAA_DISABLED if mobile else AA_LEVELS[clampi(profile, 0, AA_LEVELS.size() - 1)]
+
+## The map's window has no colour correction and no glow, so it is multisampled safely on a phone too.
+static func map_antialiasing() -> int:
+	return Viewport.MSAA_4X
+
+## The hangar's window, without multisampling, is drawn larger and brought down on a flagship: the same clean edges.
+static func window_scale(root_scale: float, mobile: bool = OS.has_feature("mobile")) -> float:
+	return 1.4 if mobile and is_s23_build() else root_scale
 
 func configure(new_fps: int, new_quality: int, sync: bool, counter: bool, real_shadows: int = -1) -> void:
 	if real_shadows >= 0:

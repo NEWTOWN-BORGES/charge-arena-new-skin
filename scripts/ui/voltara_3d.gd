@@ -174,7 +174,7 @@ func _ready():
 	level = detail()
 	view = SubViewport.new()
 	view.own_world_3d = true
-	view.msaa_3d = VideoSettings.antialiasing(2) if level >= 2 else Viewport.MSAA_DISABLED
+	view.msaa_3d = VideoSettings.map_antialiasing() if level >= 2 else Viewport.MSAA_DISABLED
 	if level < 2:
 		# O ecrã do mapa com menos píxeis no A15 (75%) e no 15C (60%).
 		view.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
@@ -216,6 +216,20 @@ func _ready():
 ## O mapa desenha-se nos píxeis do ecrã, e não nos 720 de largura dos menus (UiKit.sharpen).
 func fit_view() -> void:
 	density = UiKit.sharpen(holder, size, 2.0 if level >= 2 else 1.0)
+
+## A janela 3D não se desenhou (o telemóvel não conseguiu criá-la): vem vazia ou de uma cor só. Lê-se uma vez, ao abrir.
+func blank() -> bool:
+	if DisplayServer.get_name() == "headless":
+		return false
+	var shot: Image = view.get_texture().get_image()
+	if shot == null or shot.is_empty() or shot.get_width() < 8:
+		return true
+	var first := shot.get_pixel(shot.get_width() / 2, shot.get_height() / 2)
+	for i in 64:
+		var other := shot.get_pixel(int((i % 8 + 0.5) / 8.0 * shot.get_width()), int((i / 8 + 0.5) / 8.0 * shot.get_height()))
+		if not other.is_equal_approx(first):
+			return false
+	return true
 
 ## 30 FPS no A15 e no 15C enquanto o mapa está aberto (é um ecrã de menu); ao fechar, volta o
 ## ritmo das opções.

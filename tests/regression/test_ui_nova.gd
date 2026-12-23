@@ -58,6 +58,35 @@ func run() -> void:
 			check(r.position.distance_to(corner.position) < 2.0 and r.size.distance_to(corner.size) < 2.0, "%s: voltar no sítio de sempre (%s)" % [page[0], r.position])
 		page[2].call()
 		await process_frame
+	# Uma página abre por cima daquela de onde se abriu: as opções na pausa de uma partida ficavam por trás dela, à vista e
+	# sem se lhes chegar.
+	game.start_pve()
+	await process_frame
+	hud.show_pause(true)
+	var settings: Button = hud.pause_overlay.find_children("*", "Button", true, false).filter(func(b): return b.text == "OPÇÕES")[0]
+	settings.pressed.emit()
+	await create_timer(0.5).timeout
+	check(hud.video_overlay.visible and hud.pause_overlay.visible and hud.video_overlay.get_index() > hud.pause_overlay.get_index(), "na pausa, as opções abrem por cima dela")
+	var tab: Button = hud.video_overlay.find_children("*", "Button", true, false).filter(func(b): return b.text == "JOGO" and b.is_visible_in_tree())[0]
+	for down in [true, false]:
+		var tap := InputEventMouseButton.new()
+		tap.button_index = MOUSE_BUTTON_LEFT
+		tap.pressed = down
+		tap.position = root.get_final_transform() * tab.get_global_rect().get_center()
+		tap.global_position = tap.position
+		root.push_input(tap)
+		await process_frame
+	check(hud.palette_row.is_visible_in_tree(), "e respondem ao toque")
+	hud.close_video()
+	check(hud.pause_overlay.visible, "fechadas, volta-se à pausa")
+	hud.show_pause(false)
+	hud.open_video()
+	hud.open_credits()
+	check(hud.credits_overlay.get_index() > hud.video_overlay.get_index(), "e os créditos por cima das opções")
+	hud.credits_overlay.hide()
+	hud.close_video()
+	game.return_to_menu()
+	await process_frame
 	# O hangar: o robô, as setas, voltar, EQUIPAR e o menu. O nome só na ficha.
 	hud.open_skins()
 	await process_frame

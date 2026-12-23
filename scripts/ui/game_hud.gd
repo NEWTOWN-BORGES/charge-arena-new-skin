@@ -712,7 +712,7 @@ func build_skin_viewer() -> void:
 	var viewport = SubViewport.new()
 	viewport.own_world_3d = true
 	viewport.use_debanding = true
-	# O mesmo antisserrilhado do lobby: 4x no S23 e no PC, 2x nos outros telemóveis.
+	# O mesmo antisserrilhado do lobby.
 	viewport.msaa_3d = VideoSettings.antialiasing(2)
 	viewer_viewport = viewport
 	viewer_frame.add_child(viewport)
@@ -734,9 +734,11 @@ func fit_viewer() -> void:
 	if not is_instance_valid(viewer_frame):
 		return
 	UiKit.sharpen(viewer_frame, viewer.size)
-	if is_inside_tree() and not is_equal_approx(viewer_viewport.scaling_3d_scale, get_viewport().scaling_3d_scale):
-		viewer_viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-		viewer_viewport.scaling_3d_scale = get_viewport().scaling_3d_scale
+	if is_inside_tree():
+		var scale_3d: float = preload("res://scripts/settings/video_settings.gd").window_scale(get_viewport().scaling_3d_scale)
+		if not is_equal_approx(viewer_viewport.scaling_3d_scale, scale_3d):
+			viewer_viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+			viewer_viewport.scaling_3d_scale = scale_3d
 	frame_viewer()
 
 ## O sítio onde o robô está: o mundo dele (cenario.gd), que é o que vai com ele para o lobby. Quem ainda não tem o seu, os
@@ -1676,6 +1678,12 @@ func dock_key(dock: HBoxContainer, text: String, primary: bool = true) -> Button
 	dock.add_child(key)
 	return key
 
+## The page being opened goes on top of whatever it was opened from (the options from the pause, the credits from the
+## options, the shop from the map): the pages are drawn in the order they were built, which is not that one.
+func raise_page(overlay: Control) -> void:
+	if overlay.get_parent() == self:
+		move_child(overlay, -1)
+
 ## Where a page goes: the whole screen inside the margins and the phone's safe area.
 func page_rect() -> Rect2:
 	var top: float = safe_top + 22.0
@@ -1936,7 +1944,7 @@ func _process(dt: float) -> void:
 		animate_viewer(dt)
 	# The hangar covers the whole screen: drawing the arena underneath it every frame was half
 	# of what a weaker phone spent in there.
-	var hide_world = skins_overlay.visible or levels_overlay.visible
+	var hide_world = skins_overlay.visible or levels_overlay.visible or (bosses_overlay != null and bosses_overlay.visible)
 	if arena_view != null and is_instance_valid(arena_view) and arena_view.visible == hide_world:
 		# The stadium is hidden, not the whole 3D of the window: switching the window's 3D
 		# off could take the hangar's own viewer with it on a phone.
@@ -1998,6 +2006,7 @@ func open_credits() -> void:
 		scroll.add_child(body)
 		layout_pages()
 	move_child(credits_overlay, -1)
+	raise_page(credits_overlay)
 	credits_overlay.show()
 	UiMotion.enter(credits_overlay.get_child(0))
 
@@ -2263,6 +2272,7 @@ func open_map_picker() -> void:
 	reset_touch()
 	lobby.hide()
 	menu.hide()
+	raise_page(map_overlay)
 	map_overlay.show()
 	UiMotion.enter(map_panel)
 	layout()
@@ -2442,6 +2452,7 @@ func ensure_ranked_screen() -> void:
 func open_ranked() -> void:
 	ensure_ranked_screen()
 	if ranked_screen != null:
+		raise_page(ranked_screen)
 		ranked_screen.open()
 
 ## O que uma ranqueada mudou, numa linha (para o ecrã dos resultados).
@@ -2462,6 +2473,7 @@ func show_rank_change(change: Dictionary) -> void:
 
 func open_pvp() -> void:
 	reset_touch()
+	raise_page(pvp_overlay)
 	pvp_overlay.show()
 	UiMotion.enter(pvp_panel)
 
@@ -3250,8 +3262,7 @@ func centered_on(c: CanvasItem, text: String, at: Vector2, font_size: int, color
 
 func open_powers() -> void:
 	reset_touch()
-	# Always on top, also when it is opened from the story or a result screen.
-	move_child(powers_overlay, -1)
+	raise_page(powers_overlay)
 	powers_overlay.show()
 	UiMotion.enter(powers_panel)
 	refresh_powers()
@@ -3561,6 +3572,7 @@ func draw_lobby_backdrop() -> void:
 
 func open_levels() -> void:
 	reset_touch()
+	raise_page(levels_overlay)
 	levels_overlay.show()
 	UiMotion.enter(levels_panel)
 	UiMotion.cascade(level_cards, 0.08)
@@ -4072,6 +4084,7 @@ func layout_pages() -> void:
 func show_privacy_prompt() -> void:
 	reset_touch()
 	move_child(privacy_overlay, -1)
+	raise_page(privacy_overlay)
 	privacy_overlay.show()
 	UiMotion.enter(privacy_panel)
 	layout()
@@ -4089,6 +4102,7 @@ func emit_video() -> void:
 func open_video() -> void:
 	reset_touch()
 	show_options_tab(0)
+	raise_page(video_overlay)
 	video_overlay.show()
 	UiMotion.enter(video_panel)
 	video_opened.emit()
@@ -5578,6 +5592,13 @@ func watch_map() -> void:
 	for k in 20:
 		await get_tree().process_frame
 	MapGuard.clear()
+	# Um mapa vazio nunca fica à vista: se o telemóvel não conseguiu desenhar o 3D, abre-se o 2D.
+	if bosses_overlay != null and bosses_overlay.visible and city_map.has_method("blank") and city_map.blank():
+		map_flat = true
+		bosses_overlay.queue_free()
+		bosses_overlay = null
+		build_bosses_menu()
+		open_bosses(bosses_entries)
 
 func open_bosses(entries: Dictionary) -> void:
 	# entries: {"normal": [...], "hard": [...]}, each {"name", "skin", "beaten", "open", "prize"}.

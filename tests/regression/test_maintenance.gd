@@ -16,7 +16,7 @@ func _initialize() -> void:
 func run() -> void:
 	check("ChargeArenaQA" in OS.get_user_data_dir(), "Regression saves are isolated")
 	for quality in range(3):
-		check(Video.antialiasing(quality, true) <= Viewport.MSAA_2X, "Mobile AA stays within its budget: %d" % quality)
+		check(Video.antialiasing(quality, true) == Viewport.MSAA_DISABLED, "No multisampling on a phone where the engine leaks a framebuffer per frame: %d" % quality)
 		check(Video.antialiasing(quality, false) == Video.AA_LEVELS[quality], "Desktop profile remains explicit: %d" % quality)
 	var settings = Video.new()
 	settings.configure(60, 2, true, false, 1)
