@@ -1359,6 +1359,10 @@ func _notification(what: int) -> void:
 		if hud.story_talk_running():
 			hud.story_talk.close(true)
 			return
+		# On the map, back goes one step too: what is open over it (the drawer, a list, a place's card), then the home.
+		if hud.bosses_overlay.visible:
+			hud.leave_map()
+			return
 		# In the hangar, back goes one step: the workshop, then the pilot's page, then the collection.
 		if hud.skins_overlay.visible and hud.hangar_back():
 			return

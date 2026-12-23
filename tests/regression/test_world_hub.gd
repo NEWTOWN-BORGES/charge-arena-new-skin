@@ -108,8 +108,8 @@ func run() -> void:
 	check(map.lit_spot() == map.spots.find(stadium), "A marca no meio do ecrã é a que se destaca")
 	map.open_spot(spot_for(map, "pvp"), 0.0)
 	check(map.lit_spot() == map.spots.find(spot_for(map, "pvp")), "Com um cartão aberto, destaca-se a marca dele")
-	hud.leave_map()
-	check(map.spot_open.is_empty() and hud.bosses_overlay.visible, "Voltar fecha primeiro o cartão")
+	game._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(map.spot_open.is_empty() and hud.bosses_overlay.visible, "Voltar (também o do telemóvel) fecha primeiro o cartão")
 	# Aberto o cartão, a marca fica à vista por cima dele, também a da arena no alto da torre.
 	for spot in map.spots:
 		map.open_spot(spot, 0.0)
