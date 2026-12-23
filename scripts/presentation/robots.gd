@@ -37,8 +37,8 @@ const OUTLINE = preload("res://shaders/robot_outline.gdshader")
 const LEG_PIVOT = Vector3(0.19, 0.40, 0.0)
 const MUZZLE = Vector3(0.29, 0.70, -0.86)
 const STATION_SKIN = 100
-# Each robot's wall brick, by cast index: made to be read small and from above, its robot's thing in a frame of the team's
-# colour (tools/blender/tijolos.py). A hard skin uses its boss's brick in its own colours, with the neon kit on top.
+# Each robot's wall brick, by cast index: the robot's own thing, whatever its shape, on a base they all share, in the team's
+# colour (tools/blender/tijolos.py). A hard skin uses its boss's brick in its own colours, with a neon line round the base.
 const BRICKS = ["tijolo_bit", "tijolo_salvo", "tijolo_orbita", "tijolo_broto", "tijolo_bigorna", "tijolo_eclipse",
 	"tijolo_rosca", "tijolo_faisca", "tijolo_batida", "tijolo_gancho", "tijolo_helio", "tijolo_magnus"]
 const EYES = ["capsule", "dots", "bars", "square", "slant", "monocle", "visor", "equalizer", "single", "rings", "stars", "arcs", "slits", "sweet", "grandpa", "cabin", "veteran", "doctor", "astro", "ninja", "broken", "noble", "hero", "dusk", "void"]
@@ -594,7 +594,7 @@ static func brick(view, node: Node3D, skin: int, team: Color, tint: bool = false
 		var placed = [[detail_name(view, part), Transform3D.IDENTITY]]
 		var hard = ROSTER.data.cast[skin].has("base")
 		if hard:
-			placed.append(["brick_neon", Transform3D.IDENTITY])
+			placed.append(["tijolo_neon" if part.begins_with("tijolo_") else "brick_neon", Transform3D.IDENTITY])
 		_mount(view, node, "brick:%s:%s" % [placed[0][0], "neon" if hard else ""], placed, themed, false)
 		return true
 	var paint = colors(0, team, tint)

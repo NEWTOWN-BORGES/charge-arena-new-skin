@@ -53,6 +53,6 @@ func run() -> void:
 		var name: String = Robots.brick_part(int(skin))
 		var n := 0
 		for item in Robots.part(name): n += item[0].surface_get_array_index_len(0) / 3
-		check(name.begins_with("tijolo_") and n > 100 and n < 1000, "%s: tijolo %s, %d triângulos" % [Robots.cast()[skin].name, name, n])
+		check(name.begins_with("tijolo_") and n > 100 and n < 1200, "%s: tijolo %s, %d triângulos" % [Robots.cast()[skin].name, name, n])
 	print("TEST PASSED" if failed == 0 else "TEST FAILED")
 	quit(1 if failed > 0 else 0)

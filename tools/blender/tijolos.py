@@ -2,8 +2,8 @@
 
     python3 tools/blender/tijolos.py        # escreve art/robots/tijolos.glb: peças "tijolo_<robô>"
 
-Todos têm o mesmo pé (0,54 x 0,29) com a faixa da equipa, e a tampa com a moldura da equipa: de cima, a cor diz logo de quem é
-a muralha. Dentro da moldura está o que diz de que robô é, numa forma grande. As cores são os papéis de cada robô (roster.json).
+Todos têm a mesma base (0,54 x 0,29) com a faixa da equipa; em cima, cada robô tem o seu objeto, com forma própria e uma parte
+grande na cor da equipa, para de cima se ver logo de quem é a muralha. As cores são os papéis de cada robô (roster.json).
 Unidades do Godot: Y para cima, frente -Z."""
 import math
 import sys
@@ -33,21 +33,9 @@ def pe(p, dark="dark"):
     mbox(p, "team", T(0, 0.076, 0), (W - 0.016, 0.034, D - 0.016), 0.0, 1)
 
 
-def moldura(p, y, w=W - 0.02, d=D - 0.02, t=0.034, h=0.034, role="team"):
-    """Os quatro lados da tampa, na cor da equipa."""
-    for s in (-1, 1):
-        mbox(p, role, T(0, y, s * (d - t) / 2), (w, h, t), 0.008, 1)
-        mbox(p, role, T(s * (w - t) / 2, y, 0), (t, h, d - 2 * t + 0.01), 0.0, 1)
-
-
 def deitado(x, y, z, turn=0.0):
     """Um desenho plano visto de cima: o x e o y do contorno ficam no chão, com o cimo para o fundo."""
     return T(x, y, z) @ Matrix.Rotation(math.radians(turn), 4, "Y") @ Matrix.Rotation(math.radians(-90), 4, "X")
-
-
-def faces(fn):
-    for z in (-1, 1):
-        fn(z)
 
 
 def lamina(p, role, base, yaw, ln, w, rise=0.55, droop=0.75):
@@ -77,205 +65,248 @@ def estrela(n, r0, r1, start=90.0):
 
 @tijolo
 def bit(p):
-    """O computador do estudante: caixa creme de cantos redondos, com a cara do BIT no ecrã de cima."""
+    """A cabeça do BIT em ponto pequeno: ecrã com a cara dos dois lados, auscultadores e a antena da equipa."""
     pe(p)
-    mbox(p, "shell", T(0, 0.235, 0), (0.50, 0.29, 0.255), 0.035, 1)
+    lathe(p, "dark", T(0, 0.090, 0), [(0.130, 0.0), (0.090, 0.030), (0.080, 0.060)], 12)
+    mbox(p, "shell", T(0, 0.300, 0), (0.41, 0.300, 0.235), 0.060, 2)
+    mbox(p, "team", T(0, 0.452, 0), (0.27, 0.034, 0.150), 0.014, 1)
+    for z in (-1, 1):
+        mbox(p, "rubber", T(0, 0.295, z * 0.113), (0.310, 0.195, 0.022), 0.020, 1)
+        for x in (-1, 1):
+            mbox(p, "glow", T(x * 0.075, 0.318, z * 0.126), (0.040, 0.066, 0.006), 0.0, 1)
+            mbox(p, "glow", T(x * 0.036, 0.248, z * 0.126), (0.020, 0.018, 0.006), 0.0, 1)
+        mbox(p, "glow", T(0, 0.238, z * 0.126), (0.056, 0.016, 0.006), 0.0, 1)
     for x in (-1, 1):
-        for z in (-1, 1):
-            mbox(p, "trim", T(x * 0.232, 0.225, z * 0.110), (0.055, 0.25, 0.055), 0.012, 1)
-    moldura(p, 0.388)
-    mbox(p, "rubber", T(0, 0.386, 0), (0.46, 0.022, 0.205), 0.0, 1)
-    for x in (-1, 1):
-        mbox(p, "glow", T(x * 0.095, 0.400, -0.022), (0.052, 0.010, 0.074), 0.0, 1)
-    mbox(p, "glow", T(0, 0.400, 0.062), (0.090, 0.010, 0.020), 0.0, 1)
-    for x in (-1, 1):
-        mbox(p, "glow", T(x * 0.055, 0.400, 0.047), (0.024, 0.010, 0.020), 0.0, 1)
-    faces(lambda z: (mbox(p, "trim", T(-0.05, 0.215, z * 0.128), (0.26, 0.10, 0.012), 0.0, 1), mbox(p, "hazard", T(0.145, 0.215, z * 0.130), (0.045, 0.045, 0.014), 0.0, 1)))
+        ear = axis_frame((x * 0.212, 0.300, 0), "x")
+        mtube(p, "trim", ear, 0.074, 0.044, 14)
+        mtube(p, "hazard", ear, 0.036, 0.056, 10)
+    rod(p, "metal", (0.10, 0.460, 0), (0.10, 0.535, 0), 0.008, 6)
+    ball(p, "team", (0.10, 0.545, 0), 0.024, 8)
 
 
 @tijolo
 def salvo(p):
-    """O caixote das munições: oito obuses de pé, prontos a servir."""
+    """Três obuses de pé na grade, com a ponta da equipa."""
     pe(p)
-    mbox(p, "shell", T(0, 0.215, 0), (0.50, 0.25, 0.255), 0.014, 1)
-    for x in (-0.17, 0.17):
-        mbox(p, "trim", T(x, 0.215, 0), (0.050, 0.262, 0.270), 0.0, 1)
-    faces(lambda z: mbox(p, "label", T(0, 0.215, z * 0.130), (0.17, 0.09, 0.010), 0.0, 1))
-    moldura(p, 0.350)
-    mbox(p, "rubber", T(0, 0.342, 0), (0.46, 0.022, 0.205), 0.0, 1)
-    for i in range(4):
-        for s in (-1, 1):
-            at = T(-0.165 + i * 0.110, 0.350, s * 0.052)
-            lathe(p, "metal", at, [(0.041, 0.0), (0.041, 0.055)], 10)
-            lathe(p, "hazard", at, [(0.041, 0.055), (0.030, 0.090), (0.012, 0.112), (0.0, 0.114)], 10)
+    mbox(p, "shell", T(0, 0.160, 0), (0.49, 0.135, 0.245), 0.020, 1)
+    for z in (-1, 1):
+        mbox(p, "label", T(0, 0.160, z * 0.124), (0.16, 0.060, 0.010), 0.0, 1)
+        for x in (-0.190, 0.190):
+            mbox(p, "trim", T(x, 0.160, z * 0.124), (0.040, 0.145, 0.014), 0.0, 1)
+    for x in (-0.155, 0.0, 0.155):
+        lathe(p, "metal", T(x, 0.225, 0), [(0.070, 0.0), (0.070, 0.150), (0.064, 0.160)], 12)
+        lathe(p, "dark", T(x, 0.380, 0), [(0.071, 0.0), (0.071, 0.020), (0.062, 0.022)], 12)
+        lathe(p, "team", T(x, 0.400, 0), [(0.064, 0.0), (0.058, 0.055), (0.040, 0.105), (0.016, 0.140), (0.0, 0.146)], 12)
 
 
 @tijolo
 def orbita(p):
-    """O planetário de bolso: um planeta com o seu anel, a sair de uma cápsula violeta."""
+    """Um planeta no seu berço, com o anel inclinado e duas luas."""
     pe(p)
-    mbox(p, "shell", T(0, 0.225, 0), (0.50, 0.27, 0.255), 0.045, 1)
-    for x in (-0.215, 0.215):
-        mbox(p, "trim", T(x, 0.225, 0), (0.045, 0.20, 0.268), 0.012, 1)
-    faces(lambda z: mbox(p, "glow", T(0, 0.225, z * 0.130), (0.20, 0.022, 0.010), 0.0, 1))
-    moldura(p, 0.366)
-    mbox(p, "rust", T(0, 0.360, 0), (0.46, 0.020, 0.205), 0.0, 1)
-    ball(p, "hazard", (0, 0.400, 0), 0.082, 14)
-    ring = T(0, 0.405, 0) @ Matrix.Rotation(math.radians(16), 4, "Z")
-    lathe(p, "trim", ring, [(0.104, -0.006), (0.138, -0.006), (0.138, 0.006), (0.104, 0.006), (0.104, -0.006)], 22)
-    for x, z in ((-0.185, -0.055), (0.185, 0.055), (-0.17, 0.065), (0.18, -0.062)):
-        ball(p, "glow", (x, 0.375, z), 0.013, 6)
+    lathe(p, "dark", T(0, 0.090, 0), [(0.150, 0.0), (0.140, 0.025), (0.060, 0.050), (0.050, 0.100), (0.095, 0.150)], 14)
+    ball(p, "shell", (0, 0.330, 0), 0.142, 16)
+    tilt = T(0, 0.330, 0) @ Matrix.Rotation(math.radians(20), 4, "Z") @ Matrix.Rotation(math.radians(-8), 4, "X")
+    lathe(p, "team", tilt, [(0.172, -0.010), (0.232, -0.010), (0.232, 0.010), (0.172, 0.010), (0.172, -0.010)], 24)
+    lathe(p, "trim", tilt, [(0.238, -0.007), (0.256, -0.007), (0.256, 0.007), (0.238, 0.007), (0.238, -0.007)], 24)
+    lathe(p, "rust", tilt, [(0.1435, -0.050), (0.1465, 0.0), (0.1435, 0.050)], 16)
+    ball(p, "glow", (0.165, 0.500, 0.02), 0.026, 8)
+    ball(p, "hazard", (-0.190, 0.180, 0.05), 0.030, 8)
 
 
 @tijolo
 def broto(p):
-    """A floreira: barro, terra e uma planta com a flor dele."""
+    """O jarro redondo de sempre, mais limpo: cerâmica creme com cintas verdes, a janela de seiva, a gola da equipa e, em cima,
+    um rebento a sério com a flor dele."""
     pe(p)
-    mbox(p, "hazard", T(0, 0.205, 0), (0.47, 0.22, 0.225), 0.018, 1, taper=(1.08, 1.12))
-    faces(lambda z: mbox(p, "trim", T(0, 0.205, z * 0.124), (0.17, 0.095, 0.012), 0.0, 1))
-    moldura(p, 0.330, t=0.040, h=0.044)
-    mbox(p, "rubber", T(0, 0.325, 0), (0.45, 0.024, 0.20), 0.0, 1)
-    for cx, turn in ((-0.120, 0.3), (0.120, 1.1)):
-        for k in range(6):
-            lamina(p, "shell" if k % 2 else "label", (cx, 0.330, 0), turn + k * math.tau / 6, 0.150, 0.082, 0.95, 0.80)
-    for cx in (-0.120, 0.120):
-        extruded(p, "trim", deitado(cx, 0.418, 0, 12 * cx), estrela(6, 0.030, 0.062), 0.010)
-        lathe(p, "metal", T(cx, 0.420, 0), [(0.026, 0.0), (0.020, 0.016), (0.0, 0.020)], 8)
+    oval = Matrix.Diagonal((1.42, 1.0, 0.94, 1.0))
+    body = T(0, 0.090, 0) @ oval
+    lathe(p, "trim", body, [(0.088, 0.0), (0.130, 0.035), (0.148, 0.095), (0.146, 0.160), (0.126, 0.220), (0.098, 0.255)], 18)
+    for y, r in ((0.045, 0.137), (0.200, 0.137)):
+        mring(p, "shell", body @ Matrix.Translation((0, y, 0)), r, 0.011, 18, 4)
+    lathe(p, "team", T(0, 0.340, 0) @ oval, [(0.098, 0.0), (0.122, 0.012), (0.124, 0.036), (0.104, 0.048), (0.090, 0.040)], 18)
+    lathe(p, "rubber", T(0, 0.372, 0) @ oval, [(0.092, 0.0), (0.0, 0.012)], 14)
+    for z in (-1, 1):
+        lathe(p, "metal", axis_frame((0, 0.215, z * 0.134), "z" if z > 0 else "-z"), [(0.054, -0.010), (0.054, 0.010), (0.040, 0.014)], 14)
+        lathe(p, "glow", axis_frame((0, 0.215, z * 0.134), "z" if z > 0 else "-z"), [(0.041, 0.008), (0.0, 0.014)], 14)
+    for k in range(7):
+        lamina(p, "shell" if k % 2 else "label", (0, 0.375, 0), 0.35 + k * math.tau / 7, 0.215, 0.105, 1.00, 0.85)
+    extruded(p, "trim", deitado(0, 0.500, 0, 8), estrela(7, 0.034, 0.072), 0.012)
+    lathe(p, "hazard", T(0, 0.504, 0), [(0.030, 0.0), (0.022, 0.018), (0.0, 0.024)], 10)
 
 
 @tijolo
 def bigorna(p):
-    """O lingote do estaleiro, com a bigorna em relevo e as faixas de aviso."""
+    """Uma bigorna a sério, assente num cepo com as faixas de aviso; a mesa é da equipa."""
     pe(p)
-    mbox(p, "trim", T(0, 0.150, 0), (0.51, 0.13, 0.265), 0.014, 1)
-    mbox(p, "shell", T(0, 0.275, 0), (0.50, 0.14, 0.255), 0.020, 1, taper=(0.95, 0.92))
-    for x in (-0.17, 0.0, 0.17):
-        faces(lambda z, x=x: extruded(p, "hazard", T(x, 0.150, z * 0.134), [(-0.055, -0.055), (-0.005, -0.055), (0.055, 0.055), (0.005, 0.055)], 0.008))
-    moldura(p, 0.352, 0.50, 0.255)
-    mbox(p, "dark", T(0, 0.346, 0), (0.44, 0.020, 0.195), 0.0, 1)
-    shape = [(-0.150, 0.062), (0.095, 0.062), (0.175, 0.040), (0.095, 0.004), (0.045, -0.012), (0.045, -0.036), (0.090, -0.050), (0.090, -0.074), (-0.090, -0.074), (-0.090, -0.050), (-0.045, -0.036), (-0.045, -0.012), (-0.150, 0.014)]
-    extruded(p, "metal", deitado(0, 0.372, 0), shape, 0.036)
-    for x in (-1, 1):
-        for z in (-1, 1):
-            mtube(p, "metal", T(x * 0.232, 0.372, z * 0.110), 0.016, 0.014, 6)
+    mbox(p, "shell", T(0, 0.150, 0), (0.34, 0.115, 0.215), 0.016, 1)
+    for z in (-1, 1):
+        for x in (-0.095, 0.0, 0.095):
+            extruded(p, "dark", T(x, 0.150, z * 0.109), [(-0.036, -0.045), (-0.004, -0.045), (0.036, 0.045), (0.004, 0.045)], 0.006)
+    side = [(-0.150, 0.0), (0.150, 0.0), (0.135, 0.045), (0.062, 0.080), (0.062, 0.120), (0.150, 0.150), (0.150, 0.225), (-0.165, 0.225), (-0.165, 0.160), (-0.062, 0.120), (-0.062, 0.080), (-0.135, 0.045)]
+    extruded(p, "dark", T(0, 0.208, 0), side, 0.150)
+    horn = axis_frame((0.150, 0.396, 0), "x")
+    lathe(p, "metal", horn, [(0.062, 0.0), (0.054, 0.040), (0.030, 0.090), (0.0, 0.116)], 12)
+    mbox(p, "team", T(-0.010, 0.446, 0), (0.330, 0.034, 0.178), 0.010, 1)
+    mbox(p, "metal", T(-0.205, 0.405, 0), (0.090, 0.050, 0.110), 0.012, 1)
+    for x in (-0.120, 0.120):
+        for z in (-0.060, 0.060):
+            mtube(p, "metal", T(x, 0.250, z), 0.017, 0.018, 6)
 
 
 @tijolo
 def eclipse(p):
-    """A pedra do eclipse: obsidiana lapidada, com a lua crescente de prata a arder em violeta."""
+    """O eclipse de pé: a lua negra com a coroa violeta, agarrada por garras de prata, e a crista da equipa."""
     pe(p, "rubber")
-    mbox(p, "shell", T(0, 0.230, 0), (0.50, 0.28, 0.255), 0.040, 1, taper=(0.92, 0.88))
-    faces(lambda z: extruded(p, "glow", T(0, 0.225, z * 0.126), [(-0.012, -0.09), (0.012, -0.09), (0.030, 0.0), (0.012, 0.09), (-0.012, 0.09), (-0.030, 0.0)], 0.010))
+    mbox(p, "shell", T(0, 0.130, 0), (0.30, 0.080, 0.190), 0.020, 1, taper=(0.72, 0.72))
+    disc = axis_frame((0, 0.325, 0), "z")
+    lathe(p, "hazard", disc, [(0.0, -0.052), (0.080, -0.046), (0.128, -0.026), (0.136, 0.0), (0.128, 0.026), (0.080, 0.046), (0.0, 0.052)], 20)
+    mring(p, "glow", disc, 0.150, 0.015, 24, 5)
+    claw = []
+    for a in range(200, -21, -20):
+        claw.append((0.198 * math.cos(math.radians(a)), 0.198 * math.sin(math.radians(a))))
+    inner = [(0.170 * math.cos(math.radians(a)), 0.170 * math.sin(math.radians(a))) for a in range(-14, 195, 20)]
+    extruded(p, "trim", T(0, 0.325, 0) @ Matrix.Rotation(math.radians(180), 4, "Z"), claw + inner, 0.060)
+    for x, h, t in ((-0.105, 0.080, 24), (0.0, 0.110, 0), (0.105, 0.080, -24)):
+        m = T(x, 0.478 - abs(x) * 0.42, 0) @ Matrix.Rotation(math.radians(t), 4, "Z")
+        lathe(p, "team", m, [(0.040, 0.0), (0.0, h)], 4, cap_bottom=True)
+        lathe(p, "team", m, [(0.0, -0.030), (0.040, 0.0)], 4)
     for x in (-1, 1):
-        mbox(p, "trim", T(x * 0.236, 0.210, 0), (0.024, 0.20, 0.10), 0.008, 1)
-    moldura(p, 0.376, 0.49, 0.25)
-    mbox(p, "rubber", T(0, 0.370, 0), (0.43, 0.020, 0.19), 0.0, 1)
-    mtube(p, "glow", T(0, 0.383, 0), 0.066, 0.008, 18)
-    outer = [(0.090 * math.cos(math.radians(a)), 0.090 * math.sin(math.radians(a))) for a in range(40, 321, 20)]
-    inner = [(0.036 + 0.070 * math.cos(math.radians(a)), 0.070 * math.sin(math.radians(a))) for a in range(300, 59, -20)]
-    extruded(p, "trim", deitado(0, 0.394, 0), outer + inner, 0.022)
+        lathe(p, "shell", T(x * 0.215, 0.090, 0), [(0.036, 0.0), (0.026, 0.110), (0.0, 0.170)], 5)
 
 
 @tijolo
 def rosca(p):
-    """A caixa de velocidades: a roda dentada de latão à vista, com o parafuso no meio."""
+    """A roda dentada de latão a sair da caixa, com o cubo da equipa, e o pistão ao lado."""
     pe(p)
-    mbox(p, "shell", T(0, 0.225, 0), (0.50, 0.27, 0.255), 0.020, 1)
-    faces(lambda z: [mbox(p, "dark", T(x, 0.225, z * 0.129), (0.060, 0.14, 0.010), 0.0, 1) for x in (-0.13, -0.04, 0.05, 0.14)])
-    moldura(p, 0.366)
-    mbox(p, "dark", T(0, 0.360, 0), (0.46, 0.020, 0.205), 0.0, 1)
-    for cx, r, n, turn in ((-0.085, 0.092, 10, 0), (0.105, 0.068, 8, 14)):
+    mbox(p, "shell", T(0, 0.155, 0), (0.48, 0.125, 0.235), 0.024, 1)
+    for z in (-1, 1):
+        for x in (-0.165, -0.115):
+            mbox(p, "dark", T(x, 0.155, z * 0.118), (0.026, 0.080, 0.008), 0.0, 1)
+
+    def roda(cx, cy, r, n, w, turn=0.0):
         pts = []
         for k in range(n):
-            for a, rr in ((-0.30, 0.80), (-0.18, 1.0), (0.18, 1.0), (0.30, 0.80)):
-                t = math.tau * (k + a) / n
+            for a, rr in ((-0.30, 0.80), (-0.17, 1.0), (0.17, 1.0), (0.30, 0.80)):
+                t = math.tau * (k + a) / n + turn
                 pts.append((r * rr * math.cos(t), r * rr * math.sin(t)))
-        extruded(p, "trim", deitado(cx, 0.384, 0, turn), pts, 0.030)
-        mtube(p, "metal", T(cx, 0.402, 0), r * 0.40, 0.016, 6)
-        mtube(p, "dark", T(cx, 0.412, 0), r * 0.18, 0.006, 8)
+        extruded(p, "trim", T(cx, cy, 0), pts, w)
+    roda(-0.050, 0.315, 0.175, 11, 0.086)
+    for z in (-1, 1):
+        face = axis_frame((-0.050, 0.315, z * 0.043), "z" if z > 0 else "-z")
+        lathe(p, "metal", face, [(0.108, 0.0), (0.100, 0.010), (0.084, 0.010)], 16)
+        lathe(p, "team", face, [(0.076, 0.0), (0.072, 0.026), (0.040, 0.036), (0.0, 0.036)], 14)
+        mtube(p, "dark", sub(face, 0, 0.038, 0), 0.022, 0.010, 6)
+    roda(0.172, 0.262, 0.078, 8, 0.120, 0.2)
+    for z in (-1, 1):
+        mtube(p, "metal", axis_frame((0.172, 0.262, z * 0.064), "z"), 0.034, 0.014, 6)
 
 
 @tijolo
 def faisca(p):
-    """A bateria: duas bobinas a carregar e o raio aceso no meio."""
+    """A bobina de Tesla: o enrolamento, o anel da equipa em cima e a bola acesa; duas pontas ao lado."""
     pe(p)
-    mbox(p, "shell", T(0, 0.225, 0), (0.50, 0.27, 0.255), 0.022, 1)
+    mbox(p, "shell", T(0, 0.140, 0), (0.46, 0.095, 0.225), 0.020, 1)
+    for z in (-1, 1):
+        for i in range(4):
+            mbox(p, "glow", T(-0.075 + 0.05 * i, 0.140, z * 0.113), (0.028, 0.044, 0.008), 0.0, 1)
+    lathe(p, "dark", T(0, 0.185, 0), [(0.100, 0.0), (0.086, 0.030), (0.052, 0.034), (0.052, 0.210)], 12)
+    for k in range(5):
+        mring(p, "hazard" if k % 2 else "metal", T(0, 0.236 + k * 0.034, 0), 0.058, 0.014, 10, 3)
+    mring(p, "team", T(0, 0.428, 0), 0.098, 0.042, 14, 6)
+    lathe(p, "trim", T(0, 0.420, 0), [(0.066, 0.0), (0.060, 0.030), (0.030, 0.050)], 12)
+    ball(p, "glow", (0, 0.505, 0), 0.044, 10)
     for x in (-1, 1):
-        mbox(p, "trim", T(x * 0.215, 0.225, 0), (0.050, 0.285, 0.268), 0.012, 1)
-    faces(lambda z: [mbox(p, "glow", T(-0.105 + 0.07 * i, 0.225, z * 0.129), (0.042, 0.10, 0.010), 0.0, 1) for i in range(4)])
-    moldura(p, 0.372)
-    mbox(p, "rubber", T(0, 0.366, 0), (0.46, 0.020, 0.205), 0.0, 1)
-    extruded(p, "glow", deitado(0, 0.388, 0), [(-0.030, 0.092), (0.045, 0.092), (0.012, 0.020), (0.058, 0.020), (-0.028, -0.096), (-0.004, -0.014), (-0.052, -0.014)], 0.022)
-    for x in (-1, 1):
-        lathe(p, "metal", T(x * 0.150, 0.370, 0), [(0.052, 0.0), (0.052, 0.020), (0.034, 0.028), (0.046, 0.046), (0.030, 0.056), (0.038, 0.074), (0.0, 0.086)], 12)
-        mring(p, "hazard", T(x * 0.150, 0.394, 0), 0.044, 0.008, 12, 4)
+        rod(p, "trim", (x * 0.185, 0.180, 0), (x * 0.185, 0.330, 0), 0.015, 7)
+        ball(p, "glow", (x * 0.185, 0.350, 0), 0.030, 6)
+        mtube(p, "metal", T(x * 0.185, 0.200, 0), 0.032, 0.020, 8)
 
 
 @tijolo
 def batida(p):
-    """O estojo de primeiros socorros: branco, com a cruz e a pega."""
+    """A cápsula da médica, deitada no berço: metade branca com a cruz, metade da equipa."""
     pe(p)
-    mbox(p, "shell", T(0, 0.225, 0), (0.50, 0.27, 0.255), 0.040, 1)
-    mbox(p, "metal", T(0, 0.262, 0), (0.506, 0.016, 0.262), 0.0, 1)
-    faces(lambda z: [mbox(p, "dark", T(x, 0.262, z * 0.134), (0.044, 0.052, 0.014), 0.0, 1) for x in (-0.15, 0.15)])
-    moldura(p, 0.366)
-    mbox(p, "shell", T(0, 0.362, 0), (0.46, 0.022, 0.205), 0.0, 1)
-    mbox(p, "trim", T(0, 0.384, 0), (0.066, 0.034, 0.180), 0.008, 1)
-    mbox(p, "trim", T(0, 0.384, 0), (0.180, 0.034, 0.066), 0.008, 1)
-    for x in (-1, 1):
-        mtube(p, "glow", T(x * 0.165, 0.380, 0), 0.026, 0.016, 10)
+    for x in (-0.120, 0.120):
+        mbox(p, "metal", T(x, 0.135, 0), (0.050, 0.095, 0.200), 0.012, 1)
+    r, y = 0.142, 0.305
+    ax = axis_frame((0, y, 0), "x")
+    cap = [(r, 0.0), (r, 0.115), (r * 0.94, 0.160), (r * 0.76, 0.205), (r * 0.44, 0.238), (0.0, 0.250)]
+    lathe(p, "team", ax, cap, 18)
+    lathe(p, "shell", axis_frame((0, y, 0), "-x"), cap, 18)
+    mring(p, "metal", ax, r + 0.002, 0.012, 18, 4)
+    up = T(-0.110, y + r + 0.002, 0)
+    mbox(p, "trim", up, (0.036, 0.022, 0.120), 0.004, 1)
+    mbox(p, "trim", up, (0.120, 0.022, 0.036), 0.004, 1)
+    for z in (-1, 1):
+        f = T(-0.110, y, z * (r + 0.002))
+        mbox(p, "trim", f, (0.036, 0.120, 0.022), 0.004, 1)
+        mbox(p, "trim", f, (0.120, 0.036, 0.022), 0.004, 1)
 
 
 @tijolo
 def gancho(p):
-    """A arca do tesouro: madeira, cintas de latão e a tampa em abóbada."""
+    """A arca do tesouro entreaberta, a transbordar de ouro, com a tampa da equipa."""
     pe(p)
-    mbox(p, "rust", T(0, 0.185, 0), (0.50, 0.19, 0.250), 0.010, 1)
-    arc = [(0.128 * math.cos(math.radians(a)), 0.128 * math.sin(math.radians(a)) * 0.86) for a in range(0, 181, 20)]
-    lid = T(0, 0.280, 0) @ Matrix.Rotation(math.radians(90), 4, "Y")
-    extruded(p, "hazard", lid, arc, 0.495)
-    for x in (-0.205, 0.205):
-        extruded(p, "metal", T(x, 0.280, 0) @ Matrix.Rotation(math.radians(90), 4, "Y"), [(a * 1.07, b * 1.07) for a, b in arc], 0.050)
-        mbox(p, "metal", T(x, 0.185, 0), (0.050, 0.19, 0.262), 0.0, 1)
-    extruded(p, "team", T(0, 0.280, 0) @ Matrix.Rotation(math.radians(90), 4, "Y"), [(a * 1.06, b * 1.06) for a, b in arc], 0.165)
-    mbox(p, "team", T(0, 0.284, 0), (0.505, 0.022, 0.262), 0.0, 1)
-    faces(lambda z: (mbox(p, "metal", T(0, 0.255, z * 0.136), (0.080, 0.095, 0.018), 0.008, 1), mbox(p, "dark", T(0, 0.245, z * 0.146), (0.020, 0.034, 0.006), 0.0, 1)))
-    ball(p, "label", (0, 0.400, 0.006), 0.034, 8)
-    mbox(p, "label", T(0, 0.392, 0.044), (0.036, 0.014, 0.022), 0.0, 1)
+    mbox(p, "rust", T(0, 0.190, 0.004), (0.46, 0.190, 0.225), 0.014, 1, taper=(1.05, 1.04))
+    for x in (-0.170, 0.170):
+        mbox(p, "metal", T(x, 0.190, 0.004), (0.042, 0.200, 0.244), 0.0, 1, taper=(1.0, 1.04))
+    mbox(p, "metal", T(0, 0.272, 0.004), (0.490, 0.026, 0.244), 0.0, 1)
+    R_ = [(0.15, -0.05), (-0.15, 0.03), (0.05, 0.06), (-0.06, -0.04), (0.0, 0.01), (0.10, 0.02), (-0.11, 0.06), (0.17, 0.05), (-0.18, -0.03)]
+    lathe(p, "metal", T(0, 0.275, 0.01) @ Matrix.Diagonal((1.95, 1.0, 1.0, 1.0)), [(0.110, 0.0), (0.080, 0.040), (0.030, 0.062), (0.0, 0.066)], 12)
+    for k, (x, z) in enumerate(R_):
+        mtube(p, "glow", T(x, 0.300 + 0.030 * (1 - abs(x) * 4), z + 0.01) @ Matrix.Rotation(math.radians(20 * (k % 3 - 1)), 4, "X"), 0.026, 0.012, 7)
+    arc = [(0.122 * math.cos(math.radians(a)), 0.110 * math.sin(math.radians(a))) for a in range(0, 181, 22)]
+    lid = T(0, 0.290, -0.108) @ Matrix.Rotation(math.radians(-52), 4, "X") @ T(0, 0, 0.115) @ Matrix.Rotation(math.radians(90), 4, "Y")
+    extruded(p, "team", lid, arc, 0.480)
+    for x in (-0.170, 0.170):
+        extruded(p, "metal", lid @ T(0, 0, x), [(a * 1.07, b * 1.09) for a, b in arc], 0.042)
+    for z in (-1, 1):
+        ball(p, "label", (0, 0.225, z * 0.112 + 0.008), 0.040, 8)
+        mbox(p, "label", T(0, 0.182, z * 0.116 + 0.008), (0.040, 0.022, 0.034), 0.0, 1)
+        for x in (-1, 1):
+            mbox(p, "dark", T(x * 0.016, 0.224, z * 0.152 + 0.008), (0.014, 0.016, 0.010), 0.0, 1)
 
 
 @tijolo
 def helio(p):
-    """O marco do templo: pedra clara com o sol de ouro em relevo."""
+    """O sol de ouro num pedestal de mármore, com o anel da equipa à volta do núcleo aceso."""
     pe(p)
-    mbox(p, "shell", T(0, 0.225, 0), (0.49, 0.27, 0.250), 0.014, 1)
+    mbox(p, "shell", T(0, 0.120, 0), (0.42, 0.060, 0.220), 0.012, 1)
+    mbox(p, "shell", T(0, 0.170, 0), (0.28, 0.050, 0.170), 0.012, 1)
+    c = T(0, 0.350, 0)
+    extruded(p, "trim", c, estrela(12, 0.128, 0.205), 0.040)
+    extruded(p, "metal", c @ Matrix.Rotation(math.radians(15), 4, "Z"), estrela(12, 0.110, 0.160), 0.066)
+    for z in (-1, 1):
+        face = axis_frame((0, 0.350, z * 0.030), "z" if z > 0 else "-z")
+        lathe(p, "team", face, [(0.118, 0.0), (0.114, 0.024), (0.080, 0.030), (0.074, 0.020)], 20)
+        lathe(p, "glow", face, [(0.078, 0.014), (0.060, 0.038), (0.030, 0.052), (0.0, 0.056)], 16)
     for x in (-1, 1):
-        for z in (-1, 1):
-            mtube(p, "shell", T(x * 0.232, 0.225, z * 0.112), 0.026, 0.27, 10)
-            mbox(p, "trim", T(x * 0.232, 0.108, z * 0.112), (0.062, 0.030, 0.062), 0.0, 1)
-    faces(lambda z: extruded(p, "trim", T(0, 0.225, z * 0.128), estrela(8, 0.040, 0.075), 0.010))
-    moldura(p, 0.372)
-    mbox(p, "hazard", T(0, 0.366, 0), (0.46, 0.020, 0.205), 0.0, 1)
-    extruded(p, "trim", deitado(0, 0.384, 0), estrela(12, 0.058, 0.098), 0.022)
-    lathe(p, "glow", T(0, 0.392, 0), [(0.052, 0.0), (0.046, 0.014), (0.0, 0.022)], 16)
+        lathe(p, "hazard", T(x * 0.195, 0.150, 0), [(0.034, 0.0), (0.028, 0.050), (0.042, 0.064), (0.0, 0.110)], 8)
 
 
 @tijolo
 def magnus(p):
-    """O bloco do hangar: aço negro com o íman em ferradura."""
+    """O íman em ferradura, de pontas para cima, com a faísca entre elas."""
     pe(p, "rubber")
-    mbox(p, "shell", T(0, 0.225, 0), (0.50, 0.27, 0.255), 0.016, 1, taper=(0.96, 0.94))
-    faces(lambda z: mbox(p, "glow", T(0, 0.225, z * 0.128), (0.30, 0.018, 0.010), 0.0, 1))
+    mbox(p, "shell", T(0, 0.135, 0), (0.44, 0.085, 0.220), 0.020, 1, taper=(0.86, 0.80))
+    for z in (-1, 1):
+        mbox(p, "glow", T(0, 0.130, z * 0.106), (0.22, 0.016, 0.010), 0.0, 1)
+    out, inn = 0.172, 0.088
+    pts = [(out * math.cos(math.radians(a)), out * math.sin(math.radians(a))) for a in range(180, 361, 18)] + [(out, 0.085), (inn, 0.085)]
+    pts += [(inn * math.cos(math.radians(a)), inn * math.sin(math.radians(a))) for a in range(360, 179, -20)] + [(-inn, 0.085), (-out, 0.085)]
+    extruded(p, "trim", T(0, 0.335, 0), pts, 0.125)
+    extruded(p, "glow", T(0, 0.335, 0), [(x * (0.90 if abs(x) > 0.1 or y < -0.1 else 1.16), y * 0.90 if y < 0 else y - 0.02) for x, y in pts], 0.131)
     for x in (-1, 1):
-        mbox(p, "trim", T(x * 0.215, 0.200, 0), (0.060, 0.22, 0.272), 0.012, 1)
-    moldura(p, 0.368, 0.505, 0.262)
-    mbox(p, "rubber", T(0, 0.362, 0), (0.45, 0.020, 0.20), 0.0, 1)
-    outer = [(0.088 * math.cos(math.radians(a)) - 0.040, 0.082 * math.sin(math.radians(a))) for a in range(90, 271, 20)]
-    inner = [(0.044 * math.cos(math.radians(a)) - 0.040, 0.040 * math.sin(math.radians(a))) for a in range(270, 89, -20)]
-    m = deitado(0, 0.386, 0)
-    extruded(p, "glow", m, outer + [(0.045, -0.082), (0.045, -0.040)] + inner + [(0.045, 0.040), (0.045, 0.082)], 0.030)
+        mbox(p, "team", T(x * 0.130, 0.448, 0), (0.094, 0.066, 0.136), 0.010, 1)
+        mbox(p, "metal", T(x * 0.130, 0.500, 0), (0.090, 0.044, 0.130), 0.008, 1)
+    extruded(p, "glow", T(0, 0.485, 0), [(-0.082, 0.010), (-0.030, 0.026), (-0.010, -0.004), (0.036, 0.022), (0.082, 0.000), (0.034, 0.002), (0.002, -0.026), (-0.026, 0.004)], 0.018)
+
+
+@tijolo
+def neon(p):
+    """Para os corrompidos, por cima do deles: o fio de néon à volta da base."""
     for s in (-1, 1):
-        mbox(p, "metal", T(0.082, 0.386, s * 0.061), (0.075, 0.032, 0.043), 0.0, 1)
+        mbox(p, "glow", T(0, 0.098, s * (D / 2 - 0.012)), (W - 0.010, 0.012, 0.012), 0.0, 1)
+        mbox(p, "glow", T(s * (W / 2 - 0.012), 0.098, 0), (0.012, 0.012, D - 0.010), 0.0, 1)
 
 
 def build():
