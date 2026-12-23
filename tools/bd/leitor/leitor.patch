@@ -1,0 +1,1040 @@
+diff --git a/localization/translations.csv b/localization/translations.csv
+index 1e399587..3ac831df 100644
+--- a/localization/translations.csv
++++ b/localization/translations.csv
+@@ -743,7 +743,7 @@ MIRA ASSISTIDA,MIRA ASSISTIDA,AIM ASSIST,VISÉE ASSISTÉE,PUNTERÍA ASISTIDA,MIR
+ EM BREVE,EM BREVE,COMING SOON,BIENTÔT,PRÓXIMAMENTE,IN ARRIVO
+ PODER PRONTO! TOCA AQUI,PODER PRONTO! TOCA AQUI,POWER READY! TAP HERE,POUVOIR PRÊT ! TOUCHE ICI,¡PODER LISTO! TOCA AQUÍ,POTERE PRONTO! TOCCA QUI
+ MODO HISTÓRIA,MODO HISTÓRIA,STORY MODE,MODE HISTOIRE,MODO HISTORIA,MODALITÀ STORIA
+-VER HISTÓRIA  ▶,VER HISTÓRIA  ▶,WATCH STORY  ▶,VOIR L'HISTOIRE  ▶,VER HISTORIA  ▶,GUARDA LA STORIA  ▶
++VER HISTÓRIA,VER HISTÓRIA,WATCH STORY,VOIR L'HISTOIRE,VER HISTORIA,GUARDA LA STORIA
+ DIFÍCIL · %d/%d · os chefes lutam com as skins difíceis; vence um para ganhar a sua.,DIFÍCIL · %d/%d · os chefes lutam com as skins difíceis; vence um para ganhar a sua.,HARD · %d/%d · the bosses fight in their hard skins; beat one to win its skin.,DIFFICILE · %d/%d · les boss se battent avec leurs skins difficiles ; bats-en un pour gagner le sien.,DIFÍCIL · %d/%d · los jefes luchan con sus skins difíciles; vence a uno para ganar la suya.,DIFFICILE · %d/%d · i boss combattono con le skin difficili; battine uno per vincere la sua.
+ NORMAL · %d/%d · enfrenta os chefes por ordem. Vence um chefe para ganhar a sua skin.,NORMAL · %d/%d · enfrenta os chefes por ordem. Vence um chefe para ganhar a sua skin.,NORMAL · %d/%d · face the bosses in order. Beat a boss to win its skin.,NORMAL · %d/%d · affronte les boss dans l'ordre. Bats un boss pour gagner son skin.,NORMAL · %d/%d · enfréntate a los jefes por orden. Vence a un jefe para ganar su skin.,NORMALE · %d/%d · affronta i boss in ordine. Batti un boss per vincere la sua skin.
+ DIFÍCIL · BLOQUEADO · acaba primeiro a história no NORMAL (os %d adversários) para abrir o DIFÍCIL.,DIFÍCIL · BLOQUEADO · acaba primeiro a história no NORMAL (os %d adversários) para abrir o DIFÍCIL.,HARD · LOCKED · finish the story on NORMAL first (all %d opponents) to open HARD.,DIFFICILE · VERROUILLÉ · termine d'abord l'histoire en NORMAL (les %d adversaires) pour ouvrir le DIFFICILE.,DIFÍCIL · BLOQUEADO · termina primero la historia en NORMAL (los %d rivales) para abrir el DIFÍCIL.,DIFFICILE · BLOCCATO · finisci prima la storia in NORMALE (tutti i %d avversari) per aprire il DIFFICILE.
+@@ -1579,6 +1579,48 @@ SALTAR BATALHA,SALTAR BATALHA,SKIP BATTLE,PASSER LE COMBAT,SALTAR BATALLA,SALTA
+ BATALHA %d/%d,BATALHA %d/%d,BATTLE %d/%d,COMBAT %d/%d,BATALLA %d/%d,BATTAGLIA %d/%d
+ Foi por pouco. Tenta outra vez!,Foi por pouco. Tenta outra vez!,So close. Try again!,C'était presque ça. Réessaie !,Por poco. ¡Inténtalo otra vez!,C'eri quasi. Riprova!
+ "Lê a BD, joga a batalha e vê como acaba.","Lê a BD, joga a batalha e vê como acaba.","Read the comic, play the battle and see how it ends.","Lis la BD, joue le combat et découvre la fin.","Lee el cómic, juega la batalla y mira cómo acaba.","Leggi il fumetto, gioca la battaglia e scopri come finisce."
++BD_57,"Voltara. Cidade dos robôs. Fim de tarde, hora de ponta.",Voltara. City of robots. Sunset rush hour.,"Voltara. Ville des robots. Fin de journée, heure de pointe.",Voltara. Ciudad de robots. Atardece en hora punta.,Voltara. Città dei robot. Ora di punta al tramonto.
++BD_58,19:40. O BIT estuda engenharia na Universidade de Voltara. O projeto é para as oito.,7:40 pm. BIT studies engineering at Voltara University. His project is due at eight.,19 h 40. BIT étudie l’ingénierie à l’université de Voltara. Projet à rendre à 20 h.,19:40. BIT estudia ingeniería en la Universidad de Voltara. El proyecto es para las ocho.,19:40. BIT studia ingegneria all’Università di Voltara. Consegna alle otto.
++BD_60,Doze minutos de avenida. Oito com os verdes. Só mais um bocadinho…,Twelve minutes down the avenue. Eight on green. Just a little faster…,Douze minutes sur l’avenue. Huit si tout est vert. Encore un peu plus vite…,Doce minutos de avenida. Ocho en verde. Solo un poco más rápido…,Dodici minuti di viale. Otto col verde. Solo un po’ più veloce…
++BD_62,"Modelo BIT, encoste à direita. Desligue os propulsores.","Model BIT, pull over to the right. Cut the thrusters.","Modèle BIT, rangez-vous à droite. Coupez les propulseurs.","Modelo BIT, pare a la derecha. Apague los propulsores.","Modello BIT, accosti a destra. Spenga i propulsori."
++BD_63,"Eu sei que ia depressa, senhor agente. Mas às oito tenho de entregar…","I know I was speeding, officer. But at eight I have to hand in…","Je sais, j’allais trop vite, monsieur l’agent. Mais à vingt heures je dois rendre…","Sé que iba rápido, agente. Pero a las ocho tengo que entregar…","Lo so, correvo, agente. Ma alle otto devo consegnare…"
++BD_64,Ia a 92. O limite é 50. São 800 créditos. A pagar já.,92 in a 50 zone. 800 credits. Due now.,92 au lieu de 50. 800 crédits. À régler sur-le-champ.,Iba a 92. El límite es 50. Son 800 créditos. Ahora.,Andava a 92. Il limite è 50. Sono 800 crediti. Subito.
++BD_65,Oitocentos? É… é tudo o que tenho para as propinas.,Eight hundred? That’s… that’s all my tuition money.,Huit cents ? C’est… tout ce que j’ai pour mes frais de scolarité.,¿Ochocientos? Es… todo lo que tengo para la matrícula.,Ottocento? È… tutto quello che ho per la retta.
++BD_66,"Lamento, rapaz. A lei não sabe de propinas. Tenha cuidado na estrada.","Sorry, kid. The law knows nothing about tuition. Drive safely.","Désolé, petit. La loi ignore les frais de scolarité. Soyez prudent.","Lo siento, chico. La ley no entiende de matrículas. Conduce con cuidado.","Mi spiace, ragazzo. La legge non sa nulla di rette. Guidi con prudenza."
++BD_67,O BIT pagou.,BIT paid.,BIT a payé.,BIT pagó.,BIT pagò.
++BD_167,"Universidade, 20:05. O projeto ficou por entregar. Para o semestre, não sobrou nada.","University, 8:05 pm. Project unsubmitted. Nothing left for the semester.","Université, 20 h 05. Projet non rendu. Plus un sou pour le semestre.","Universidad, 20:05. Proyecto sin entregar. Ni un crédito para el semestre.","Università, 20:05. Progetto non consegnato. Non resta niente per il semestre."
++BD_83,"A horas, BIT. Já ganhaste uma.","On time, BIT. That’s one win already.","À l’heure, BIT. Déjà une victoire.","Puntual, BIT. Ya has ganado una.","Puntuale, BIT. Già una vittoria."
++BD_85,Circuito Aurora. É aqui que os pilotos treinam. Parte a minha muralha e marca na minha baliza.,Aurora Circuit. Pilots train here. Break my wall and score in my goal.,Circuit Aurora. Les pilotes s’entraînent ici. Brise mon mur et marque dans mon but.,Circuito Aurora. Aquí entrenan los pilotos. Rompe mi muro y marca en mi portería.,Circuito Aurora. Qui si allenano i piloti. Rompi il mio muro e segna nella mia porta.
++BD_86,Dois golos e ganhas. Hoje vou devagar. É para aprenderes.,Two goals to win. I’ll go easy today. You’re learning.,Deux buts pour gagner. J’y vais doucement. Tu apprends.,Dos goles para ganar. Hoy iré despacio. Estás aprendiendo.,Due gol per vincere. Oggi ci vado piano. Devi imparare.
++BD_87,Muralha. Bola. Baliza. Dois golos. Vamos a isso.,Wall. Ball. Goal. Score twice. Let’s go.,Mur. Ballon. But. Marquer deux fois. On y va.,Muro. Balón. Portería. Dos goles. Vamos.,Muro. Palla. Porta. Due gol. Andiamo.
++BD_92,À primeira… Ganhaste-me à primeira. Sabes há quanto tempo jogo aqui?,First try… You beat me on your first try. Know how long I’ve played here?,Du premier coup… Tu m’as battue du premier coup. Tu sais depuis quand je joue ici ?,A la primera… Me has ganado a la primera. ¿Sabes cuánto llevo jugando aquí?,Al primo colpo… Mi hai battuta al primo colpo. Sai da quanto gioco qui?
++BD_94,"«Só geometria.» Tens jeito, BIT. Muito jeito.","“Just geometry.” You’ve got talent, BIT. Real talent.","« Juste de la géométrie. » Tu as du talent, BIT. Beaucoup.","«Solo geometría». Tienes talento, BIT. Mucho.","«Solo geometria». Hai talento, BIT. Tanto."
++BD_102,Está decidido. Inscrevo-te hoje. Amanhã à noite é a abertura.,Settled. I’ll sign you up today. Opening ceremony tomorrow night.,C’est décidé. Je t’inscris aujourd’hui. Ouverture demain soir.,Decidido. Te inscribo hoy. Mañana por la noche es la inauguración.,È deciso. Ti iscrivo oggi. Domani sera c’è l’apertura.
++BD_97,Para uma estreia… Leste os ressaltos melhor do que muitos profissionais.,For a debut… You read the rebounds better than many pros.,Pour une première… Tu as mieux lu les rebonds que bien des pros.,Para ser tu debut… Leíste los rebotes mejor que muchos profesionales.,Per un debutto… Hai letto i rimbalzi meglio di tanti professionisti.
++BD_T1_C02_69,Propinas até dia 30. Saldo a zero. Plano… nenhum.,Tuition due on the 30th. Zero balance. Plan… none.,Frais à régler le 30 au plus tard. Solde à zéro. Un plan… aucun.,Matrícula antes de que acabe el día 30. Saldo cero. Plan… ninguno.,Retta entro il 30. Saldo a zero. Un piano… nessuno.
++BD_T1_C02_71A,Há uma pessoa que arranja sempre uma solução.,There’s one person who always finds a way.,Je connais quelqu’un qui trouve toujours une solution.,Hay alguien que siempre encuentra una solución.,C’è una persona che trova sempre una soluzione.
++BD_T1_C02_71B,Vou ligar à BATIDA.,I’ll call BATIDA.,Je vais appeler BATIDA.,Voy a llamar a BATIDA.,Chiamo BATIDA.
++BD_T1_C02_73,Só a carteira. Paguei uma multa com o dinheiro das propinas.,Just my wallet. I paid a fine with my tuition money.,Juste mon portefeuille. J’ai payé une amende avec l’argent de mes études.,Solo la cartera. Pagué una multa con el dinero de la matrícula.,Solo il portafoglio. Ho pagato una multa con i soldi della retta.
++BD_T1_C02_75A,Já te podes inscrever na TAÇA CHARGE ARENA.,Registration is open for the CHARGE ARENA CUP.,Les inscriptions à la COUPE CHARGE ARENA sont ouvertes.,Ya puedes apuntarte a la COPA CHARGE ARENA.,Sono aperte le iscrizioni alla COPPA CHARGE ARENA.
++BD_T1_C02_75B,O prémio deste ano paga-te o curso todo. E ainda sobra.,This year’s prize covers your entire degree. With money to spare.,"Cette année, le prix couvre toutes tes études. Et il en restera.",El premio de este año te paga toda la carrera. Y te sobra.,Il premio di quest’anno ti paga tutti gli studi. E avanza pure qualcosa.
++BD_T1_C02_76A,"A Taça? BATIDA, eu sou um robô de série.","The Cup? BATIDA, I’m a stock robot.","La Coupe ? BATIDA, je suis un robot de série.","¿La Copa? BATIDA, soy un robot de serie.","La Coppa? BATIDA, sono un robot di serie."
++BD_T1_C02_76B,Sem blindagem. Sem ultimate.,No armour. No ultimate.,Pas de blindage. Pas d’ultime.,Sin blindaje. Sin definitiva.,Niente corazza. Niente ultimate.
++BD_T1_C02_76C,Só tenho um canhão de fábrica e um portátil.,All I’ve got is a stock cannon and a laptop.,Je n’ai qu’un canon de série et un ordinateur portable.,Solo tengo un cañón de fábrica y un portátil.,Ho solo un cannone di serie e un portatile.
++BD_T1_C02_77A,Tens cabeça.,You’ve got brains.,Tu as de la jugeote.,Tienes cabeza.,Hai cervello.
++BD_T1_C02_77B,Trabalho na enfermaria do circuito. Já vi campeões perderem só por teimosia.,I work at the circuit clinic. I’ve seen champions lose out of sheer stubbornness.,Je travaille à l’infirmerie du circuit. J’ai vu des champions perdre par pur entêtement.,Trabajo en la enfermería del circuito. He visto a campeones perder por pura terquedad.,Lavoro nell’infermeria del circuito. Ho visto campioni perdere per pura testardaggine.
++BD_T1_C02_78A,"Na arena, cada tijolo que partes dá-te créditos.","In the arena, every brick you break earns you credits.","Dans l’arène, chaque brique cassée te rapporte des crédits.","En la arena, cada ladrillo que rompes te da créditos.","Nell’arena, ogni mattone che rompi ti dà crediti."
++BD_T1_C02_78B,Troca-os por habilidades na LOJA DE PODERES. Vais ficando mais forte.,Trade them for abilities at the POWER SHOP. You’ll get stronger.,Échange-les contre des capacités à la BOUTIQUE DE POUVOIRS. Tu progresseras.,Cámbialos por habilidades en la TIENDA DE PODERES. Te harás más fuerte.,Scambiali con abilità nel NEGOZIO DEI POTERI. Diventerai più forte.
++BD_T1_C02_80A,Então fazes figura de parvo com as propinas pagas.,Then you’ll look silly with your tuition paid.,"Alors tu auras l’air bête, mais tes études seront payées.",Pues harás el ridículo con la matrícula pagada.,Allora farai la figura dello scemo con la retta pagata.
++BD_T1_C02_80B,"Amanhã, às nove, no Circuito Aurora. Eu treino contigo.","Tomorrow at nine, Aurora Circuit. I’ll train with you.",Demain à neuf heures au Circuit Aurora. Je m’entraîne avec toi.,"Mañana a las nueve, en el Circuito Aurora. Entreno contigo.",Domani alle nove al Circuito Aurora. Mi alleno con te.
++Prévia da BD,Prévia da BD,Comic preview,Aperçu de la BD,Vista previa del cómic,Anteprima del fumetto
++Só para ler: aqui os combates são BD e o teu progresso não muda.,Só para ler: aqui os combates são BD e o teu progresso não muda.,Reading only: here the fights are comic pages and your progress does not change.,Lecture seule : ici les combats sont en BD et ta progression ne change pas.,Solo para leer: aquí los combates son cómic y tu progreso no cambia.,Solo lettura: qui i combattimenti sono a fumetti e i tuoi progressi non cambiano.
++%d páginas,%d páginas,%d pages,%d pages,%d páginas,%d pagine
++AINDA INDISPONÍVEL,AINDA INDISPONÍVEL,NOT AVAILABLE YET,PAS ENCORE DISPONIBLE,AÚN NO DISPONIBLE,NON ANCORA DISPONIBILE
++É a chamada em que o BIT e a BATIDA combinam o treino. A história continua no capítulo 3.,É a chamada em que o BIT e a BATIDA combinam o treino. A história continua no capítulo 3.,This is the call where BIT and BATIDA arrange the training. The story continues in chapter 3.,C’est l’appel où BIT et BATIDA organisent l’entraînement. L’histoire continue au chapitre 3.,Es la llamada en la que BIT y BATIDA acuerdan el entrenamiento. La historia sigue en el capítulo 3.,È la chiamata in cui BIT e BATIDA organizzano l’allenamento. La storia continua nel capitolo 3.
++FINAL ALTERNATIVO,FINAL ALTERNATIVO,ALTERNATE ENDING,FIN ALTERNATIVE,FINAL ALTERNATIVO,FINALE ALTERNATIVO
++DERROTA NO TREINO,DERROTA NO TREINO,DEFEAT IN TRAINING,DÉFAITE À L’ENTRAÎNEMENT,DERROTA EN EL ENTRENAMIENTO,SCONFITTA IN ALLENAMENTO
++ANTERIOR,ANTERIOR,PREVIOUS,PRÉCÉDENT,ANTERIOR,PRECEDENTE
++Esta página não abriu.,Esta página não abriu.,This page did not open.,Cette page ne s’est pas ouverte.,Esta página no se ha abierto.,Questa pagina non si è aperta.
+ "Corrompido, eu? Estudante… sou eu quem corrompe.","Corrompido, eu? Estudante… sou eu quem corrompe.","Corrupted, me? Student… I am the one who corrupts.","Corrompu, moi ? Étudiant… c'est moi qui corromps.","¿Corrompido, yo? Estudiante… soy yo quien corrompe.","Corrotto, io? Studente… sono io che corrompo."
+ Venceste… tarde demais. A semente já cresceu. Olhem para o sol.,Venceste… tarde demais. A semente já cresceu. Olhem para o sol.,You've won… too late. The seed has already grown. Look at the sun.,Tu as gagné… trop tard. La graine a déjà poussé. Regardez le soleil.,Has ganado… demasiado tarde. La semilla ya ha crecido. Mirad al sol.,Hai vinto… troppo tardi. Il seme è già cresciuto. Guardate il sole.
+ "Na final, deixei o HÉLIO engolir a minha singularidade. Ela precisava de uma casa. Escolhi a mais brilhante.","Na final, deixei o HÉLIO engolir a minha singularidade. Ela precisava de uma casa. Escolhi a mais brilhante.","In the final, I let HÉLIO swallow my singularity. It needed a home. I chose the brightest one.","En finale, j'ai laissé HÉLIO avaler ma singularité. Il lui fallait une maison. J'ai choisi la plus brillante.","En la final, dejé que HÉLIO se tragara mi singularidad. Necesitaba un hogar. Elegí el más brillante.",In finale ho lasciato che HÉLIO inghiottisse la mia singolarità. Le serviva una casa. Ho scelto la più luminosa.
+diff --git a/scripts/main.gd b/scripts/main.gd
+index bf265ab5..1c7f2dcb 100644
+--- a/scripts/main.gd
++++ b/scripts/main.gd
+@@ -1,5 +1,6 @@
+ extends Node3D
+ const StoryScript = preload("res://scripts/story/story_script.gd")
++const ComicStory = preload("res://scripts/story/comic_story.gd")
+ const ArenaTheme = preload("res://scripts/presentation/arena_theme.gd")
+ const Rules = preload("res://scripts/gameplay/arena_rules.gd")
+ const ArenaView = preload("res://scripts/presentation/arena_view.gd")
+@@ -311,6 +312,8 @@ func _ready() -> void:
+ 	var scroll_gestures = preload("res://scripts/ui/ui_scroll.gd").new()
+ 	scroll_gestures.name = "ScrollGestures"
+ 	scroll_gestures.surface = func():
++		# The comic pages scroll too, over everything else.
++		if hud.story_talk_running(): return hud.story_talk
+ 		# Topmost first: the shop can open over the story, both over the lobby. The
+ 		# quick-play map strip was missing, so its list would not drag.
+ 		for overlay in [hud.powers_overlay, hud.pause_overlay, hud.video_overlay, hud.bosses_overlay, hud.skins_overlay, hud.levels_overlay, hud.pvp_overlay]:
+@@ -1066,7 +1069,7 @@ func start_story(step: int, hard: bool, talk: bool = true) -> void:
+ 	if not hard and step == 0 and not story_trained():
+ 		# A new story: chapters 1 to 3 (the fine, the call, the way to training), then the
+ 		# training match with BATIDA, which is the game's tutorial.
+-		hud.play_story_talk(StoryScript.INTRO + [StoryScript.versus(StoryScript.BIT, StoryScript.BATIDA, -1, 0, "Circuito Aurora", false, "treino")], begin_training)
++		hud.play_story_talk(ComicStory.intro() + [StoryScript.versus(StoryScript.BIT, StoryScript.BATIDA, -1, 0, "Circuito Aurora", false, "treino")], begin_training)
+ 		return
+ 	if talk:
+ 		# The fight card closes every talk; the match begins when the talk ends (or is skipped).
+@@ -1156,7 +1159,7 @@ func skip_story(step: int, hard: bool) -> void:
+ 		return
+ 	var lines: Array = []
+ 	if not hard and step == 0 and not story_trained():
+-		lines += StoryScript.INTRO + StoryScript.TRAINING_WON + StoryScript.TRAINING_AFTER
++		lines += ComicStory.intro() + ComicStory.after_training(true)
+ 	lines += story_before(step, hard) + story_after(step, hard, true)
+ 	hud.play_story_talk(lines, func():
+ 		if not story_trained():
+@@ -1208,7 +1211,7 @@ func finish_training() -> void:
+ 	hud.level_opened = false
+ 	hud.level_info["has_next"] = true
+ 	# Treino feito: a BD do treino e de volta ao mapa, na primeira batalha da taça.
+-	var lines: Array = (StoryScript.TRAINING_WON if won else StoryScript.TRAINING_LOST) + StoryScript.TRAINING_AFTER
++	var lines: Array = ComicStory.after_training(won)
+ 	get_tree().create_timer(1.6).timeout.connect(func():
+ 		if mode == "pve" and bool(story_run.get("training", false)):
+ 			hud.play_story_talk(lines, story_to_map.bind(0, false)))
+diff --git a/scripts/story/comic_page.gd b/scripts/story/comic_page.gd
+new file mode 100644
+index 00000000..e235ff54
+--- /dev/null
++++ b/scripts/story/comic_page.gd
+@@ -0,0 +1,180 @@
++extends Control
++## Uma folha da BD de cada vez, já montada (o desenho e os balões na mesma imagem), à largura do
++## ecrã. Um toque na folha traz a seguinte e arrastar desliza-a; em baixo, a barra de todos os ecrãs:
++## voltar no canto, ANTERIOR e SEGUINTE. Um capítulo que falta é um cartão com aviso.
++const UiKit = preload("res://scripts/ui/ui_kit.gd")
++const MapKey = preload("res://scripts/ui/map_key.gd")
++const PAPER := Color("0c1629")
++const TURN_SECONDS := 0.22
++# O segundo toque de quem saltou o título ou uma fala não vira a primeira folha antes de se ver.
++const SETTLE_SECONDS := 0.5
++
++signal turned(step: int)
++signal left
++
++var page := {}
++var first := true
++var last := true
++var place: Label
++var scroll: ScrollContainer
++var sheet: Control
++var paper: TextureRect
++var card: VBoxContainer
++var card_title: Label
++var card_state: Label
++var card_note: Label
++var strip: Control
++var previous: Button
++var back: Button
++var next: Button
++var pressed_at := Vector2.INF
++var arriving := 0.0
++var settling := 0.0
++var side := 1.0
++
++func _ready() -> void:
++	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
++	mouse_filter = Control.MOUSE_FILTER_STOP
++	clip_contents = true
++	scroll = ScrollContainer.new()
++	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
++	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
++	add_child(scroll)
++	sheet = Control.new()
++	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	scroll.add_child(sheet)
++	paper = TextureRect.new()
++	paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
++	paper.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
++	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	sheet.add_child(paper)
++	card = VBoxContainer.new()
++	card.alignment = BoxContainer.ALIGNMENT_CENTER
++	card.add_theme_constant_override("separation", 14)
++	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	add_child(card)
++	card_title = words(46, UiKit.WHITE, UiKit.title_font(), card)
++	card_state = words(24, UiKit.SUN, UiKit.title_font(), card)
++	card_note = words(20, UiKit.MUTED, UiKit.body_font(), card)
++	for line in [card_title, card_state, card_note]:
++		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
++	strip = Control.new()
++	# Entre os botões não se vira a folha sem querer.
++	strip.mouse_filter = Control.MOUSE_FILTER_STOP
++	strip.draw.connect(func(): UiKit.slab(strip, Rect2(Vector2(0, 0), strip.size), Color(UiKit.NIGHT, 0.92), UiKit.CUT))
++	add_child(strip)
++	place = words(15, UiKit.MINT, UiKit.strong_font(), strip)
++	back = key("", "secondary", func(): left.emit())
++	MapKey.icon_filter(back)
++	# Na prévia é a tecla de voltar; na História, antes de uma batalha, diz SALTAR.
++	back.draw.connect(func():
++		if back.text == "":
++			MapKey.draw_glyph(back, back.size * 0.5, "voltar", UiKit.WHITE))
++	previous = key("ANTERIOR", "secondary", func(): turned.emit(-1))
++	next = key("SEGUINTE", "primary", func(): turned.emit(1))
++
++func words(px: int, colour: Color, font: Font, parent: Node) -> Label:
++	var line = Label.new()
++	line.add_theme_font_override("font", font)
++	line.add_theme_font_size_override("font_size", px)
++	line.add_theme_color_override("font_color", colour)
++	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
++	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	parent.add_child(line)
++	return line
++
++func key(text: String, kind: String, pressed: Callable) -> Button:
++	var button = Button.new()
++	button.text = text
++	button.focus_mode = Control.FOCUS_NONE
++	button.add_theme_font_override("font", UiKit.key_font())
++	button.add_theme_font_size_override("font_size", 20)
++	UiKit.paint_key(button, kind)
++	button.pressed.connect(pressed)
++	strip.add_child(button)
++	return button
++
++func open(new_page: Dictionary, is_first: bool, is_last: bool, forward: bool) -> void:
++	page = new_page
++	first = is_first
++	last = is_last
++	place.text = page.head + ("  ·  " + page.count if page.has("count") else "")
++	paper.texture = picture(page.get("file", ""))
++	scroll.visible = paper.texture != null
++	card.visible = not scroll.visible
++	if card.visible:
++		card_title.text = page.get("title", page.get("id", ""))
++		card_state.text = page.get("missing", tr("Esta página não abriu."))
++		card_note.text = page.get("note", "")
++	previous.disabled = first
++	next.disabled = last
++	scroll.scroll_vertical = 0
++	pressed_at = Vector2.INF
++	# A folha nova entra do lado para onde se vai.
++	arriving = 0.0 if visible else TURN_SECONDS
++	settling = 0.0 if visible else SETTLE_SECONDS
++	side = 1.0 if forward else -1.0
++	show()
++
++## Larga a imagem (uma folha aberta ocupa 13 MB).
++func clear() -> void:
++	paper.texture = null
++	hide()
++
++## As folhas leem-se do próprio ficheiro: em docs/ não há recursos importados.
++static func picture(path: String) -> Texture2D:
++	var image := Image.new()
++	if path == "" or not FileAccess.file_exists(path) or image.load_webp_from_buffer(FileAccess.get_file_as_bytes(path)) != OK:
++		return null
++	image.generate_mipmaps()
++	return ImageTexture.create_from_image(image)
++
++func _process(delta: float) -> void:
++	arriving = minf(TURN_SECONDS, arriving + delta)
++	settling = maxf(0.0, settling - delta)
++
++## Um toque (sem arrastar) traz a folha seguinte; na última, volta-se à lista.
++func _gui_input(event: InputEvent) -> void:
++	if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT:
++		return
++	accept_event()
++	if event.pressed:
++		pressed_at = event.position if settling == 0.0 else Vector2.INF
++		return
++	var tapped: bool = pressed_at.distance_to(event.position) < 10.0
++	pressed_at = Vector2.INF
++	if tapped and last:
++		left.emit()
++	elif tapped:
++		turned.emit(1)
++
++func arrange(safe_bottom: float) -> void:
++	var away := pow(1.0 - arriving / TURN_SECONDS, 3.0) * size.x * side
++	# À largura do ecrã; num monitor deitado, a coluna fica do tamanho de um telemóvel.
++	var wide := size.x if size.y >= size.x else minf(size.x, 720.0)
++	var foot := safe_bottom + UiKit.UNDER + UiKit.DOCK + 46.0
++	scroll.position = Vector2(away, 0)
++	scroll.size = size
++	if paper.texture != null:
++		var tall := wide * paper.texture.get_height() / paper.texture.get_width()
++		# Com espaço por baixo da folha, para o fim dela subir acima dos botões.
++		sheet.custom_minimum_size = Vector2(size.x, tall + foot)
++		paper.position = Vector2((size.x - wide) * 0.5, 0)
++		paper.size = Vector2(wide, tall)
++	card.position = Vector2(40 + away, 0)
++	card.size = Vector2(size.x - 80, size.y - foot)
++	# As teclas ficam onde estão as da barra de qualquer ecrã; por cima, onde se vai.
++	strip.position = Vector2(0, size.y - safe_bottom - UiKit.UNDER - UiKit.DOCK - 34.0)
++	strip.size = Vector2(size.x, size.y - strip.position.y)
++	place.position = Vector2(UiKit.SIDE, 6)
++	place.size = Vector2(strip.size.x - UiKit.SIDE * 2.0, 22)
++	var corner := UiKit.BACK.x if back.text == "" else 150.0
++	var room := (strip.size.x - UiKit.SIDE * 2.0 - corner) * 0.5
++	var at := UiKit.SIDE
++	for button: Button in [back, previous, next]:
++		button.position = Vector2(at, 34.0)
++		button.size = Vector2(corner if button == back else room, UiKit.DOCK)
++		at += button.size.x
++
++func _draw() -> void:
++	draw_rect(Rect2(Vector2.ZERO, size), PAPER)
+diff --git a/scripts/story/comic_page.gd.uid b/scripts/story/comic_page.gd.uid
+new file mode 100644
+index 00000000..e4c5c802
+--- /dev/null
++++ b/scripts/story/comic_page.gd.uid
+@@ -0,0 +1 @@
++uid://dwh2c4lpwcwtu
+diff --git a/scripts/story/comic_preview.gd b/scripts/story/comic_preview.gd
+new file mode 100644
+index 00000000..6f40386a
+--- /dev/null
++++ b/scripts/story/comic_preview.gd
+@@ -0,0 +1,94 @@
++extends RefCounted
++## A prévia da BD nova, em CAPÍTULOS: as 12 páginas aprovadas (docs/bd/paginas/README.md), com os
++## balões já montados na imagem. Só se lê: nada daqui começa partidas, dá prémios ou grava.
++## Os desenhos limpos (art/story/comic) e as falas (scripts/story/comic/*.json) ficam para a
++## integração definitiva.
++const Story = preload("res://scripts/story/story_script.gd")
++const UiKit = preload("res://scripts/ui/ui_kit.gd")
++const StoryRow = preload("res://scripts/ui/story_row.gd")
++# Um quadro de cada capítulo (tools/art/comic_thumbs.py): a prévia, os três capítulos e a derrota.
++const PICTURES := preload("res://art/ui/icones/capitulos.png")
++const PICTURE := Vector2(384, 232)
++const SOURCE := "res://docs/bd/paginas/%s/%s.webp"
++# A pasta docs não entra nos APK: tools/export_apk.sh leva para aqui as páginas desta lista.
++const PACKED := "res://art/story/comic/paginas/%s.page"
++# Só o que está aprovado, com os números verdadeiros. Um capítulo sem páginas aparece como falta.
++const CHAPTERS := [
++	{"id": "T1-C01", "chapter": "CAPÍTULO 1", "title": "A MULTA", "pages": 4},
++	{"id": "T1-C02", "chapter": "CAPÍTULO 2", "title": "UMA CHAMADA", "pages": 0,
++		"note": "É a chamada em que o BIT e a BATIDA combinam o treino. A história continua no capítulo 3."},
++	{"id": "T1-C03", "chapter": "CAPÍTULO 3", "title": "O TREINO", "pages": 6}]
++const EXTRA := {"id": "T1-C03-D", "chapter": "FINAL ALTERNATIVO", "title": "DERROTA NO TREINO", "pages": 2}
++
++static func words(text: String) -> String:
++	return String(TranslationServer.translate(text))
++
++static func file_of(chapter: String, page: String) -> String:
++	var source := SOURCE % [chapter, page]
++	return source if FileAccess.file_exists(source) else PACKED % page
++
++## As entradas do leitor para um capítulo: uma por página, ou o cartão do que ainda falta.
++static func entries(chapter: Dictionary) -> Array:
++	var head := words(chapter.chapter) + " · " + words(chapter.title)
++	if chapter.pages == 0:
++		return [[Story.COMIC, "", {"id": chapter.id, "head": head, "title": words(chapter.title),
++			"missing": words("AINDA INDISPONÍVEL"), "note": words(chapter.note)}]]
++	var out := []
++	for n in range(1, chapter.pages + 1):
++		var id := "%s-P%02d" % [chapter.id, n]
++		out.append([Story.COMIC, "", {"id": id, "head": head, "count": "%d/%d" % [n, chapter.pages], "file": file_of(chapter.id, id)}])
++	return out
++
++## A leitura seguida da história: entre a multa e o treino passa-se pelo capítulo que falta.
++static func story() -> Array:
++	var out := []
++	for chapter in CHAPTERS:
++		out += entries(chapter)
++	return out
++
++## O que o botão CAPÍTULOS abre: a História de sempre, com a prévia por cima.
++static func open_chapters(hud) -> void:
++	var stack: Container
++	if hud.story_lab:
++		hud.city_map.list_chapters()
++		stack = hud.city_map.menu.find_children("*", "ScrollContainer", true, false)[0].get_child(0)
++	else:
++		stack = hud.city_map.open_list(words("CAPÍTULOS"), "")
++		var whole = StoryRow.make({"title": words("VER HISTÓRIA"), "picture": load("res://art/ui/cards/modos/bosses.jpg")})
++		whole.pressed.connect(func(): hud.story_recap_requested.emit(hud.bosses_hard))
++		stack.add_child(whole)
++	var preview = card(0, {"title": words("Prévia da BD")})
++	preview.name = "PreviaDaBD"
++	preview.pressed.connect(open_list.bind(hud))
++	stack.add_child(preview)
++	stack.move_child(preview, 0)
++
++static func open_list(hud) -> void:
++	var stack: Container = hud.city_map.open_list(words("Prévia da BD"), words("Só para ler: aqui os combates são BD e o teu progresso não muda."))
++	hud.city_map.menu.set_meta("acima", open_chapters.bind(hud))
++	var at := 0
++	for chapter in CHAPTERS:
++		var there: bool = chapter.pages > 0
++		var button = card(1 + CHAPTERS.find(chapter), {"tag": words(chapter.chapter), "title": words(chapter.title),
++			"note": words("%d páginas") % chapter.pages if there else words("AINDA INDISPONÍVEL"), "mark": "direita" if there else "cadeado"})
++		button.pressed.connect(read.bind(hud, story(), at))
++		stack.add_child(button)
++		at += maxi(1, chapter.pages)
++	# A derrota fica à parte: não é o que vem a seguir ao treino.
++	var aside: Label = hud.label(words(EXTRA.chapter), 18, UiKit.CORAL, true)
++	aside.custom_minimum_size.y = 46
++	aside.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
++	stack.add_child(aside)
++	var extra = card(4, {"title": words(EXTRA.title), "note": words("%d páginas") % EXTRA.pages, "tone": UiKit.CORAL})
++	extra.pressed.connect(read.bind(hud, entries(EXTRA), 0))
++	stack.add_child(extra)
++
++## Abre o leitor da História nestas páginas; ao sair volta-se à lista da prévia.
++static func read(hud, pages: Array, from: int) -> void:
++	hud.city_map.close_list()
++	hud.play_story_talk(pages, open_list.bind(hud))
++	hud.story_talk.turn(from)
++
++## Um cartão com o quadro número `picture`.
++static func card(picture: int, info: Dictionary) -> Button:
++	return StoryRow.make(info.merged({"picture": PICTURES, "region": Rect2(Vector2(picture * PICTURE.x, 0.0), PICTURE)}))
+diff --git a/scripts/story/comic_preview.gd.uid b/scripts/story/comic_preview.gd.uid
+new file mode 100644
+index 00000000..3fcb344f
+--- /dev/null
++++ b/scripts/story/comic_preview.gd.uid
+@@ -0,0 +1 @@
++uid://qsm5ddyp0c26
+diff --git a/scripts/story/comic_story.gd b/scripts/story/comic_story.gd
+new file mode 100644
+index 00000000..58b7ba82
+--- /dev/null
++++ b/scripts/story/comic_story.gd
+@@ -0,0 +1,48 @@
++extends RefCounted
++## As folhas novas da BD na História jogada, no lugar das vinhetas antigas: a multa, o treino e a
++## derrota no treino. O prólogo e a chamada (capítulo 2) ficam como estavam até haver folhas.
++## Os balões estão em português: noutra língua, ou sem os ficheiros, corre a História de sempre,
++## que continua inteira em CAPÍTULOS → VER HISTÓRIA.
++const Story = preload("res://scripts/story/story_script.gd")
++const Preview = preload("res://scripts/story/comic_preview.gd")
++
++static func ready() -> bool:
++	return TranslationServer.get_locale().begins_with("pt") \
++		and FileAccess.file_exists(Preview.file_of("T1-C01", "T1-C01-P01"))
++
++## As folhas de um capítulo, da primeira à última pedidas (a contar de 1).
++static func sheets(chapter: Dictionary, from: int, to: int) -> Array:
++	var out := Preview.entries(chapter).slice(from - 1, to)
++	for entry in out:
++		entry[2]["story"] = true
++	return out
++
++## Antes do treino: no lugar das falas da multa e da chegada à arena, as folhas delas. O capítulo 3
++## para no «Vamos a isso»: os golos só se veem depois de jogar.
++static func intro() -> Array:
++	if not ready():
++		return Story.INTRO
++	var out := []
++	var drawn := false
++	for line in Story.INTRO:
++		if line[0] != Story.SCENE:
++			if not drawn: out.append(line)
++			continue
++		drawn = line[1] in ["A MULTA", "O TREINO"]
++		out.append(line)
++		match line[1]:
++			"A MULTA": out += sheets(Preview.CHAPTERS[0], 1, 4)
++			"O TREINO": out += sheets(Preview.CHAPTERS[2], 1, 2)
++	return out
++
++## Depois do treino: a luta que o BIT ganhou, ou a derrota; nos dois casos a BATIDA inscreve-o.
++static func after_training(won: bool) -> Array:
++	if not ready():
++		return (Story.TRAINING_WON if won else Story.TRAINING_LOST) + Story.TRAINING_AFTER
++	if won:
++		return sheets(Preview.CHAPTERS[2], 3, 6)
++	var out := sheets(Preview.EXTRA, 1, 2) + sheets(Preview.CHAPTERS[2], 6, 6)
++	for entry in out:
++		entry[2].head = out[-1][2].head
++		entry[2].erase("count")
++	return out
+diff --git a/scripts/story/comic_story.gd.uid b/scripts/story/comic_story.gd.uid
+new file mode 100644
+index 00000000..77a77234
+--- /dev/null
++++ b/scripts/story/comic_story.gd.uid
+@@ -0,0 +1 @@
++uid://cjogl0axh78f2
+diff --git a/scripts/story/story_script.gd b/scripts/story/story_script.gd
+index fcf2c99a..0fe54346 100644
+--- a/scripts/story/story_script.gd
++++ b/scripts/story/story_script.gd
+@@ -39,6 +39,8 @@ const SCENE = -3
+ # The fight card shown right before a match: [VERSUS, "", {"left", "right", "round", "place", ...}].
+ const VERSUS = -5
+ const PAGE = -6
++# Uma página da BD nova, já montada (scripts/story/comic_preview.gd).
++const COMIC = -7
+ const LOCUTOR = -4
+ const SHADOW = {"shadow": true}
+ 
+diff --git a/scripts/story/story_talk.gd b/scripts/story/story_talk.gd
+index 90e0cb9c..ea99e61f 100644
+--- a/scripts/story/story_talk.gd
++++ b/scripts/story/story_talk.gd
+@@ -24,6 +24,7 @@ const TITLE_SECONDS = 3.4
+ const FADE_SECONDS = 0.5
+ const VERSUS_SECONDS = 2.6
+ const INK = Color("0b0a12")
++const ComicPage = preload("res://scripts/story/comic_page.gd")
+ 
+ signal finished(skipped: bool)
+ 
+@@ -75,6 +76,9 @@ var title_chapter: Label
+ var title_name: Label
+ var title_place: Label
+ var skip_button: Button
++# A BD nova: uma página inteira com os seus botões, por cima do resto (só existe se se abrir).
++var comic: Control
++var comic_forward := true
+ var card: Control                 # the VS card (versus_card.gd), beside this page: it opens over the match once the talk is over
+ var voice: AudioStreamPlayer
+ var textures: Dictionary = {}
+@@ -252,6 +256,15 @@ func show_entry() -> void:
+ 	hold = 0.0
+ 	done_at = -1.0
+ 	panels.clear()
++	if speaker == Story.COMIC:
++		show_comic()
++		return
++	if comic != null:
++		# Atrás de uma folha não há cena: a que vem a seguir começa logo no escuro.
++		if comic.visible and speaker == Story.SCENE:
++			state_time = FADE_SECONDS
++			fade = 1.0
++		comic.clear()
+ 	if speaker == Story.PAGE:
+ 		for key in opts.panels:
+ 			panels.append(load("res://art/story/panels/%s.jpg" % key))
+@@ -329,6 +342,31 @@ func show_entry() -> void:
+ 	arrange()
+ 	call_deferred("arrange")
+ 
++# Uma folha da BD nova: um toque nela traz a seguinte, e tem os seus botões.
++func show_comic() -> void:
++	if comic == null:
++		comic = ComicPage.new()
++		comic.z_index = 6
++		comic.turned.connect(func(step): turn(index + step))
++		comic.left.connect(func(): close(true))
++		add_child(comic)
++	state = "comic"
++	fade = 0.0
++	voice.stop()
++	# Na História jogada, a última folha segue para o que vem depois e só se recua entre folhas.
++	var played := bool(options().get("story", false))
++	comic.back.text = skip_button.text if played else ""
++	comic.open(options(), index == 0 or int(lines[index - 1][0]) != Story.COMIC, index + 1 == lines.size() and not played, comic_forward)
++	arrange()
++
++func turn(to: int) -> void:
++	if to >= lines.size():
++		close(false)
++	elif to >= 0:
++		comic_forward = to >= index
++		index = to
++		show_entry()
++
+ func begin_scene() -> void:
+ 	var opts = options()
+ 	backdrop.texture = texture(SCENES % String(opts.get("bg", "estadio")))
+@@ -372,6 +410,9 @@ func arrange() -> void:
+ 	caption.visible = line_up and narrator
+ 	box.visible = line_up and not narrator
+ 	tag.visible = box.visible
++	skip_button.visible = state != "comic"
++	if state == "comic":
++		comic.arrange(safe_bottom)
+ 	hint.visible = line_up and typed >= (caption if narrator else text).get_total_character_count() and done_at >= 0.0 and state_time - done_at >= SETTLE_SECONDS
+ 	left_face.visible = line_up and left_who != -99 and not narrator
+ 	right_holder.visible = line_up and right_who != -99 and not narrator
+@@ -513,7 +554,7 @@ func _gui_input(event: InputEvent) -> void:
+ 		advance()
+ 
+ func advance() -> void:
+-	if lines.is_empty() or state == "fade":
++	if lines.is_empty() or state in ["fade", "comic"]:
+ 		return
+ 	if state == "page":
+ 		if revealed < panels.size():
+@@ -556,6 +597,8 @@ func next_entry() -> void:
+ 
+ func close(skipped: bool) -> void:
+ 	panels.clear()
++	if comic != null:
++		comic.clear()
+ 	over.queue_redraw()
+ 	hide()
+ 	lines = []
+@@ -625,6 +668,8 @@ func draw_over() -> void:
+ 	if lines.is_empty():
+ 		return
+ 	var c = over
++	if state == "comic":
++		return
+ 	if state == "page":
+ 		draw_page(c)
+ 		return
+diff --git a/scripts/ui/game_hud.gd b/scripts/ui/game_hud.gd
+index 2c34c4e8..6f10b70c 100644
+--- a/scripts/ui/game_hud.gd
++++ b/scripts/ui/game_hud.gd
+@@ -5377,11 +5377,9 @@ func build_bosses_menu() -> void:
+ 		hub_drawer.add_child(book)
+ 	# Toda a história em conversas, sem combates (no LAB, por capítulos).
+ 	var recap = MapKey.make("row", "capitulos", "CAPÍTULOS")
+-	recap.pressed.connect(func(): open_hub_drawer(false))
+-	if story_lab:
+-		recap.pressed.connect(city_map.list_chapters)
+-	else:
+-		recap.pressed.connect(func(): story_recap_requested.emit(bosses_hard))
++	recap.pressed.connect(func():
++		open_hub_drawer(false)
++		open_chapters())
+ 	hub_drawer.add_child(recap)
+ 	for part in hub_view_keys + hub_arrows:
+ 		part.visible = city_map.has_method("set_lens")
+@@ -5394,12 +5392,22 @@ func build_bosses_menu() -> void:
+ 	bosses_panel.add_child(bosses_note)
+ 	bosses_overlay.hide()
+ 
+-## Voltar, no mapa: fecha primeiro o que estiver aberto por cima dele (a gaveta, a lista, o cartão de um sítio).
++## CAPÍTULOS: a História de sempre e, por cima, a prévia da BD nova (só leitura).
++const ComicPreview = preload("res://scripts/story/comic_preview.gd")
++
++func open_chapters() -> void:
++	ComicPreview.open_chapters(self)
++
++## Voltar, no mapa: fecha primeiro o que estiver aberto por cima dele (a gaveta, a lista, o cartão de um sítio). Uma lista
++## aberta a partir de outra (a prévia da BD) volta à anterior: diz qual em "acima".
+ func leave_map() -> void:
+ 	if hub_drawer.visible:
+ 		open_hub_drawer(false)
+ 	elif is_instance_valid(city_map.menu):
++		var up: Callable = city_map.menu.get_meta("acima", Callable())
+ 		city_map.close_list()
++		if up.is_valid():
++			up.call()
+ 	elif "spot_open" in city_map and not city_map.spot_open.is_empty():
+ 		city_map.close_spot()
+ 	else:
+diff --git a/tests/regression/test_comic_preview.gd b/tests/regression/test_comic_preview.gd
+new file mode 100644
+index 00000000..a0262eb9
+--- /dev/null
++++ b/tests/regression/test_comic_preview.gd
+@@ -0,0 +1,245 @@
++extends SceneTree
++## A prévia da BD em CAPÍTULOS: as 12 páginas aprovadas pela ordem certa, com o capítulo 2
++## assinalado como falta, a derrota à parte, o caminho de volta passo a passo e nada gravado.
++## E a História jogada, com essas folhas no lugar das vinhetas antigas até ao treino.
++const Preview = preload("res://scripts/story/comic_preview.gd")
++const Story = preload("res://scripts/story/story_script.gd")
++const ComicStory = preload("res://scripts/story/comic_story.gd")
++const APPROVED := ["T1-C01-P01", "T1-C01-P02", "T1-C01-P03", "T1-C01-P04",
++	"T1-C03-P01", "T1-C03-P02", "T1-C03-P03", "T1-C03-P04", "T1-C03-P05", "T1-C03-P06"]
++const DEFEAT := ["T1-C03-D-P01", "T1-C03-D-P02"]
++var failures := 0
++var game
++var hud
++
++func _initialize() -> void: call_deferred("run")
++
++func check(ok: bool, what: String) -> void:
++	if not ok:
++		failures += 1
++		push_error("FAIL: " + what)
++
++func settle() -> void:
++	for i in 4: await process_frame
++	# (A primeira folha só aceita toques depois de assentar.)
++	while hud != null and is_instance_valid(hud.story_talk) and is_instance_valid(hud.story_talk.comic) and hud.story_talk.comic.visible and hud.story_talk.comic.settling > 0.0:
++		await process_frame
++
++func buttons(under: Node) -> Array:
++	return under.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree())
++
++func button(under: Node, words: String) -> Button:
++	for b in buttons(under):
++		# (No mapa novo o botão CAPÍTULOS é um ícone com legenda.)
++		if b.text.begins_with(words) or ("caption" in b and b.caption == words): return b
++	return null
++
++# Um toque a meio da folha: carregar e largar no mesmo sítio.
++func tap(comic, moved := 0.0) -> void:
++	for down in [true, false]:
++		var e := InputEventMouseButton.new()
++		e.button_index = MOUSE_BUTTON_LEFT
++		e.pressed = down
++		e.position = comic.size * 0.5 + Vector2(0, 0.0 if down else moved)
++		comic._gui_input(e)
++	await settle()
++
++# CAPÍTULOS está na gaveta do menu do mapa.
++func open_chapters_key() -> void:
++	hud.open_hub_drawer(true)
++	button(hud.bosses_overlay, "CAPÍTULOS").pressed.emit()
++
++func back() -> void:
++	game._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
++	await settle()
++
++# Tudo o que a leitura não pode mudar: os ficheiros do jogador e o estado do jogo.
++func state() -> String:
++	var files := []
++	for name in DirAccess.get_files_at("user://"):
++		files.append(name + FileAccess.get_md5("user://" + name))
++	files.sort()
++	return str([files, game.mode, game.story_run, game.skins.story_won, game.skins.defeated, game.skins.selected,
++		game.campaign.unlocked if "unlocked" in game.campaign else 0, hud.power_shop.bricks, hud.city_map.read_chapters])
++
++func run() -> void:
++	root.size = Vector2i(1080, 2340)
++	game = load("res://scenes/main.tscn").instantiate()
++	root.add_child(game)
++	await settle()
++	hud = game.hud
++	if hud.privacy_prompt_open(): hud.answer_privacy(false)
++	if hud.tutorial_running(): hud.tutorial.close(true)
++	game.configure_test_access(true)
++	hud.story_lab = true
++	game.open_bosses()
++	while not is_instance_valid(hud.city_map): await process_frame
++	await settle()
++	game.save_skins()
++	var before := state()
++
++	# O botão CAPÍTULOS: a prévia por cima e a História de sempre por baixo, inteira.
++	open_chapters_key()
++	await settle()
++	var map = hud.city_map
++	var listed: int = hud.bosses_entries.chapters[0].size()
++	var rows := buttons(map.menu)
++	check(rows[0].text == "Prévia da BD" and rows.size() == listed + 1, "A prévia entra por cima dos %d capítulos, sem tirar nenhum" % listed)
++	rows[0].pressed.emit()
++	await settle()
++	var one := button(map.menu, "CAPÍTULO 1 · A MULTA")
++	var two := button(map.menu, "CAPÍTULO 2 · UMA CHAMADA")
++	var three := button(map.menu, "CAPÍTULO 3 · O TREINO")
++	var defeat := button(map.menu, "DERROTA NO TREINO")
++	check(one != null and two != null and three != null and defeat != null, "Os capítulos com os números verdadeiros e a derrota à parte")
++	check(two.disabled and two.text.contains("AINDA INDISPONÍVEL") and not one.disabled and not three.disabled, "«Uma Chamada» está entre os dois e não se abre")
++	check(one.get_index() < two.get_index() and two.get_index() < three.get_index() and three.get_index() + 1 < defeat.get_index(), "A derrota fica separada, depois do seu título")
++
++	# Da multa ao treino: quatro páginas, o cartão do capítulo que falta e seis páginas.
++	one.pressed.emit()
++	await settle()
++	var talk = hud.story_talk
++	var comic = talk.comic
++	check(comic.visible and comic.previous.disabled and not talk.skip_button.visible, "Abre na primeira página, sem os botões da História")
++	var seen := []
++	var order := []
++	for step in 11:
++		order.append(comic.page.id)
++		if comic.scroll.visible:
++			seen.append(comic.page.id)
++			check(comic.paper.texture.get_size() == Vector2(1080, 2340), comic.page.id + " abre inteira")
++			check(absf(comic.paper.size.x - talk.size.x) < 1.0 and absf(comic.paper.size.y / comic.paper.size.x - 2340.0 / 1080.0) < 0.01, comic.page.id + " à largura do ecrã")
++			check(talk.get_children().filter(func(n): return n.get_script() == comic.get_script()).size() == 1 and comic.sheet.get_child_count() == 1, "Uma folha de cada vez")
++			check(comic.scroll.scroll_vertical == 0, comic.page.id + " começa em cima")
++			comic.scroll.scroll_vertical = 99999
++			await process_frame
++			check(comic.paper.get_global_rect().end.y <= comic.strip.get_global_rect().position.y, comic.page.id + " desliza até o fim ficar acima dos botões")
++		else:
++			check(comic.page.id == "T1-C02" and comic.card_state.text == "AINDA INDISPONÍVEL" and comic.place.text == "CAPÍTULO 2 · UMA CHAMADA", "O capítulo 2 é um aviso, sem quadros")
++		check(comic.next.disabled == (step == 10), "SEGUINTE só acaba na última página")
++		# Alterna-se o toque na folha com o botão: os dois trazem a seguinte.
++		if step == 10: break
++		if step % 2 == 0:
++			await tap(comic)
++		else:
++			comic.next.pressed.emit()
++			await settle()
++	check(seen == APPROVED and order[4] == "T1-C02", "As dez páginas pela ordem, com a falta entre a multa e o treino")
++	check(comic.page.id == "T1-C03-P06", "A última página do treino não passa à derrota")
++	await tap(comic, 60.0)
++	check(talk.visible and comic.page.id == "T1-C03-P06", "Arrastar a folha não a vira")
++	for step in 10:
++		comic.previous.pressed.emit()
++		await settle()
++	check(comic.page.id == "T1-C01-P01", "ANTERIOR volta até à primeira")
++	comic.back.pressed.emit()
++	await settle()
++	check(not talk.visible and button(map.menu, "CAPÍTULO 3 · O TREINO") != null, "VOLTAR regressa à lista da prévia")
++
++	# O treino abre na sua página, e recuando encontra-se o capítulo que falta.
++	button(map.menu, "CAPÍTULO 3 · O TREINO").pressed.emit()
++	await settle()
++	check(comic.page.id == "T1-C03-P01", "O capítulo 3 abre na primeira página do treino")
++	comic.previous.pressed.emit()
++	await settle()
++	check(comic.page.id == "T1-C02", "Antes do treino está a falta, não a multa")
++	await back()
++	check(not talk.visible and is_instance_valid(map.menu), "O voltar do telemóvel fecha a página e fica na lista")
++
++	# O final alternativo, sozinho e com o nome sempre à vista.
++	button(map.menu, "DERROTA NO TREINO").pressed.emit()
++	await settle()
++	var lost := []
++	for step in 2:
++		lost.append(comic.page.id)
++		check(comic.place.text.begins_with("FINAL ALTERNATIVO"), comic.page.id + " diz que é alternativo")
++		check(comic.previous.disabled == (step == 0) and comic.next.disabled == (step == 1), "A derrota tem princípio e fim")
++		if step == 0: await tap(comic)
++	check(lost == DEFEAT and talk.lines.size() == 2, "As duas páginas da derrota, sem se misturarem com a história")
++
++	# De volta, passo a passo, até ao mapa: na última folha, um toque sai (é onde está «Voltar ao mapa»).
++	await tap(comic)
++	check(not talk.visible, "Na última folha, um toque sai do leitor")
++	check(button(map.menu, "CAPÍTULO 1 · A MULTA") != null, "Da página à prévia")
++	await back()
++	check(buttons(map.menu).size() == listed + 1, "Da prévia aos capítulos")
++	check(state() == before, "Ler e fechar não grava nem muda nada")
++
++	# A História original abre e lê-se como sempre.
++	buttons(map.menu)[2].pressed.emit()
++	await settle()
++	check(talk.visible and talk.lines[0][0] == Story.SCENE and not talk.comic.visible and talk.skip_button.visible, "Os capítulos de sempre continuam a abrir no leitor deles")
++	talk.close(true)
++	await settle()
++	game.open_bosses()
++	hud.open_chapters()
++	await back()
++	check(not is_instance_valid(map.menu) and hud.bosses_overlay.visible, "Dos capítulos ao mapa")
++	check(game.mode == "menu" and game.story_run.is_empty(), "Nenhuma partida começou")
++	await played_story()
++	print("COMIC_PREVIEW failures=", failures)
++	quit(1 if failures else 0)
++
++func sheets(lines: Array) -> Array:
++	return lines.filter(func(l): return l[0] == Story.COMIC).map(func(l): return l[2].id)
++
++# Da multa ao treino jogado, a ganhar e a perder: as folhas novas, uma por toque.
++func played_story() -> void:
++	hud.story_lab = false
++	for won in [true, false]:
++		game.skins.story_won.clear()
++		game.skins.defeated.clear()
++		game.start_story(0, false)
++		await settle()
++		var talk = hud.story_talk
++		var titles: Array = talk.lines.filter(func(l): return l[0] == Story.SCENE).map(func(l): return l[1])
++		check(sheets(talk.lines) == APPROVED.slice(0, 6), "A História abre com as folhas da multa e as duas primeiras do treino")
++		check(titles == ["NAS SOMBRAS", "A MULTA", "UMA CHAMADA", "O TREINO"], "Os capítulos pela ordem")
++		check(talk.lines.any(func(l): return l[0] == Story.BATIDA and l[2].has("phone")) and not talk.lines.any(func(l): return l[0] == Story.AGENTE), "A chamada fica como estava; as falas da multa saem")
++		# Dois toques seguidos no título: o primeiro traz a folha, o segundo não a vira.
++		talk.turn(talk.lines.find_custom(func(l): return l[0] == Story.COMIC) - 1)
++		talk.state = "title"
++		talk.state_time = 1.0
++		talk.advance()
++		var comic = talk.comic
++		for down in [true, false]:
++			var e := InputEventMouseButton.new()
++			e.button_index = MOUSE_BUTTON_LEFT
++			e.pressed = down
++			e.position = comic.size * 0.5
++			comic._gui_input(e)
++			await process_frame
++		check(comic.visible and comic.page.id == "T1-C01-P01", "Dois toques no título não saltam a primeira folha")
++		await settle()
++		check(comic.visible and comic.page.id == "T1-C01-P01" and comic.previous.disabled and comic.back.text == talk.skip_button.text, "A primeira folha não recua para as falas e tem o SALTAR da História")
++		for step in 3: await tap(comic)
++		check(comic.page.id == "T1-C01-P04" and not comic.next.disabled, "Um toque, uma folha")
++		await tap(comic)
++		check(not comic.visible and talk.visible and talk.state == "title" and talk.title_name.text == "UMA CHAMADA", "Depois da multa, a chamada")
++		talk.turn(talk.lines.size() - 2)
++		await settle()
++		check(comic.visible and comic.page.id == "T1-C03-P02" and game.story_run.is_empty(), "A última folha antes do combate é o «Vamos a isso»")
++		await tap(comic)
++		check(talk.state == "versus" and not comic.visible, "Segue-se o cartão do combate")
++		talk.close(false)
++		await create_timer(0.3).timeout
++		check(bool(game.story_run.get("training", false)), "E o treino joga-se")
++		if hud.tutorial_running(): hud.tutorial.close(true)
++		game.rules.winner = 0 if won else 1
++		game.finish_level()
++		await create_timer(1.9).timeout
++		await settle()
++		check(talk.visible and sheets(talk.lines) == (APPROVED.slice(6) if won else DEFEAT + ["T1-C03-P06"]), "Depois do treino, as folhas de quem " + ("ganhou" if won else "perdeu"))
++		check(comic.visible and comic.place.text.begins_with("CAPÍTULO 3 · O TREINO") and comic.place.text.contains("/") == won, "Com o nome do capítulo")
++		for step in sheets(talk.lines).size() - 1: await tap(comic)
++		check(comic.page.id == "T1-C03-P06" and not comic.next.disabled, "Acaba na inscrição do BIT")
++		await tap(comic)
++		check(not comic.visible, "E um toque na última continua a História")
++		if talk.visible: talk.close(true)
++		await create_timer(0.3).timeout
++		game.return_to_menu()
++		await settle()
++	# As folhas só existem em português.
++	TranslationServer.set_locale("en")
++	check(ComicStory.intro() == Story.INTRO and ComicStory.after_training(true) == Story.TRAINING_WON + Story.TRAINING_AFTER, "Noutra língua corre a História de sempre")
++	TranslationServer.set_locale("pt")
+diff --git a/tests/regression/test_story_bosses.gd b/tests/regression/test_story_bosses.gd
+index 1edb20d2..585f8970 100644
+--- a/tests/regression/test_story_bosses.gd
++++ b/tests/regression/test_story_bosses.gd
+@@ -22,6 +22,7 @@ func run() -> void:
+ 	var Skins = game.Skins
+ 	var order: Array = game.story_bosses()
+ 	var Story = game.StoryScript
++	var ComicStory = game.ComicStory
+ 	check(order == [6, 1, 4, 8, 3, 9, 2, 7, 11, 10, 5], "The tournament order: ROSCA, SALVO, BIGORNA, BATIDA, BROTO, GANCHO, ÓRBITA, FAÍSCA, MAGNUS, HÉLIO, ECLIPSE")
+ 	for boss in order:
+ 		var hard = Skins.hard_of_boss(boss)
+@@ -59,7 +60,7 @@ func run() -> void:
+ 	# A new story: chapters 1 to 3, then the training match with BATIDA and the tutorial.
+ 	game.start_story(0, false)
+ 	await create_timer(0.2).timeout
+-	check(game.hud.story_talk_running() and game.hud.story_talk.lines.size() == Story.INTRO.size() + 1 and int(game.hud.story_talk.lines[-1][0]) == Story.VERSUS, "The story opens on the fine, the call and the way to training, and the BIT vs BATIDA card")
++	check(game.hud.story_talk_running() and game.hud.story_talk.lines.size() == ComicStory.intro().size() + 1 and int(game.hud.story_talk.lines[-1][0]) == Story.VERSUS, "The story opens on the fine, the call and the way to training, and the BIT vs BATIDA card")
+ 	check(game.story_run.is_empty(), "The match waits for the conversation")
+ 	game.hud.story_talk.close(true)
+ 	await create_timer(0.3).timeout
+@@ -71,7 +72,7 @@ func run() -> void:
+ 	game.finish_level()
+ 	await create_timer(1.8).timeout
+ 	var after: Array = game.hud.story_talk.lines
+-	check(game.hud.story_talk_running() and String(after[0][1]) == String(Story.TRAINING_LOST[0][1]), "Win or lose, BATIDA signs him up")
++	check(game.hud.story_talk_running() and String(after[0][2].id) == "T1-C03-D-P01", "Win or lose, BATIDA signs him up")
+ 	check(game.skins.story_won.has("treino"), "The training is remembered")
+ 	game.hud.story_talk.close(true)
+ 	await create_timer(0.3).timeout
+diff --git a/tests/regression/test_story_lab.gd b/tests/regression/test_story_lab.gd
+index f86f417c..739cd6df 100644
+--- a/tests/regression/test_story_lab.gd
++++ b/tests/regression/test_story_lab.gd
+@@ -39,6 +39,7 @@ func run():
+ 				if line[0] == Story.PAGE:
+ 					pages.append(line[2].panels[0])
+ 			while talk.visible:
++				assert(game.story_run.is_empty(), "A leitura de capítulos não inicia uma partida")
+ 				talk.next_entry()
+ 			assert(hud.bosses_overlay.visible and map.hard == (season == 1) and map.menu == null)
+ 			assert(map.read_chapters[season].has(i) and game.story_run.is_empty())
+@@ -57,6 +58,7 @@ func run():
+ 		var talk = hud.story_talk
+ 		assert(talk.lines == talk_lines)
+ 		while talk.visible:
++			assert(game.story_run.is_empty(), "A leitura de capítulos não inicia uma partida")
+ 			if talk.who() == Story.PAGE:
+ 				pages.append(talk.options().panels[0])
+ 			talk.next_entry()
+diff --git a/tests/regression/test_story_script.gd b/tests/regression/test_story_script.gd
+index 445d9243..673a161b 100644
+--- a/tests/regression/test_story_script.gd
++++ b/tests/regression/test_story_script.gd
+@@ -49,6 +49,24 @@ func translations() -> Dictionary:
+ 			rows[row[0]] = full
+ 	return rows
+ 
++func check_comic(known: Dictionary) -> void:
++	for chapter in ["T1-C01", "T1-C03", "T1-C03-D"]:
++		var path := "res://scripts/story/comic/%s.json" % chapter
++		var book = JSON.parse_string(FileAccess.get_file_as_string(path))
++		check(book is Dictionary and not book.get("quadros", []).is_empty(), path)
++		if not book is Dictionary:
++			continue
++		var ids := {}
++		for panel in book.quadros:
++			var id := str(panel.id)
++			check(not ids.has(id) and id.begins_with(chapter + "-P"), id)
++			ids[id] = true
++			var art := "res://art/story/comic/%s/%s.webp" % [chapter, id]
++			var image := Image.new()
++			check(panel.desenho == art and image.load_webp_from_buffer(FileAccess.get_file_as_bytes(art)) == OK, art)
++			for balloon in panel.baloes:
++				check(known.get(balloon.chave, false) and not balloon.original.is_empty(), id + " · " + balloon.chave)
++
+ func run() -> void:
+ 	var lines := every_line()
+ 	check(lines.size() > 300, "o guião tem as duas temporadas inteiras (%d falas)" % lines.size())
+@@ -58,6 +76,7 @@ func run() -> void:
+ 	var untranslated := []
+ 	var no_scene := []
+ 	var known := translations()
++	check_comic(known)
+ 	var pages = []
+ 	var panels := {}
+ 	var page_issues := []
+diff --git a/tools/art/comic_thumbs.py b/tools/art/comic_thumbs.py
+new file mode 100644
+index 00000000..1cfcbc12
+--- /dev/null
++++ b/tools/art/comic_thumbs.py
+@@ -0,0 +1,32 @@
++#!/usr/bin/env python3
++"""As imagens dos cartões da prévia da BD (scripts/story/comic_preview.gd): um quadro aprovado de cada capítulo, sem os balões.
++
++    python3 tools/art/comic_thumbs.py
++
++Escreve art/ui/icones/capitulos.png: quadrados de 384x232, em fila, pela ordem de PANELS.
++"""
++from pathlib import Path
++
++from PIL import Image
++
++ROOT = Path(__file__).resolve().parents[2]
++CELL = (384, 232)
++# quadro: centro do recorte e largura dele. Pela ordem: a prévia, os capítulos 1, 2 e 3 e a derrota no treino. (O 2 ainda não
++# está redesenhado: o cartão dele leva a BATIDA, que é quem telefona.)
++PANELS = [("T1-C03/T1-C03-P04-Q01", 470, 330, 900), ("T1-C01/T1-C01-P02-Q01", 540, 470, 1000), ("T1-C03/T1-C03-P05-Q03", 600, 330, 860),
++          ("T1-C03/T1-C03-P01-Q01", 560, 330, 900), ("T1-C03-D/T1-C03-D-P02-Q02", 560, 330, 900)]
++
++
++def main() -> None:
++    out = Image.new("RGB", (CELL[0] * len(PANELS), CELL[1]))
++    for k, (name, x, y, wide) in enumerate(PANELS):
++        art = Image.open(ROOT / f"docs/bd/paginas/{name}.webp").convert("RGB")
++        high = wide * CELL[1] // CELL[0]
++        left = min(max(0, x - wide // 2), art.width - wide)
++        top = min(max(0, y - high // 2), art.height - high)
++        out.paste(art.crop((left, top, left + wide, top + high)).resize(CELL, Image.LANCZOS), (k * CELL[0], 0))
++    out.save(ROOT / "art/ui/icones/capitulos.png", optimize=True)
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tools/export_apk.sh b/tools/export_apk.sh
+index df7b55b9..418ab716 100755
+--- a/tools/export_apk.sh
++++ b/tools/export_apk.sh
+@@ -37,6 +37,26 @@ keystore="${HOME}/.local/share/godot/keystores/debug.keystore"
+ work="$(mktemp -d)"
+ trap 'rm -r "$work"' EXIT
+ git -C "$root" archive HEAD | tar -x -C "$work"
++# As folhas aprovadas da BD (a lista está em comic_preview.gd): a pasta docs não entra no APK, por
++# isso vão em bruto para art/. Os desenhos limpos ficam só no projeto, para a integração definitiva.
++python3 - "$work" <<'EOF'
++import pathlib, re, shutil, sys
++work = pathlib.Path(sys.argv[1])
++preview = work / "scripts/story/comic_preview.gd"
++if preview.exists():
++    out = work / "art/story/comic/paginas"
++    out.mkdir(parents=True, exist_ok=True)
++    for chapter, pages in re.findall(r'"id": "([\w-]+)"[^{}]*?"pages": (\d+)', preview.read_text(encoding="utf-8")):
++        for n in range(1, int(pages) + 1):
++            name = f"{chapter}-P{n:02d}"
++            shutil.copy(work / f"docs/bd/paginas/{chapter}/{name}.webp", out / f"{name}.page")
++    presets = work / "export_presets.cfg"
++    text = presets.read_text(encoding="utf-8")
++    text = text.replace('include_filter="', 'include_filter="art/story/comic/paginas/*.page,')
++    text = text.replace('exclude_filter="', 'exclude_filter="art/story/comic/T1-*,')
++    presets.write_text(text, encoding="utf-8")
++    print("BD:", len(list(out.iterdir())), "folhas")
++EOF
+ python3 - "$work/export_presets.cfg" "$out" "$package" "$label" "$version" "$features" "$icon" "$arch" <<'EOF'
+ import re, sys
+ path, out, package, label, version, features, icon, arch = sys.argv[1:]
