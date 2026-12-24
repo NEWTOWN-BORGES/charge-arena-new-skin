@@ -118,12 +118,15 @@ h1 i{display:block;font-style:normal;color:var(--sun);transition:color .3s}
 .duel .l{justify-self:end;margin-right:-4%}
 .duel .r{justify-self:start;transform:scaleX(-1);margin-left:-10%}
 .duel .vs{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%) skewX(-10deg);font:400 clamp(90px,16vw,220px)/1 var(--title);color:var(--white);-webkit-text-stroke:10px var(--night);paint-order:stroke fill}
-.duelo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 56px;align-items:start}
-.duelo ul{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.duelo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 56px;align-items:center}
+.duelo ul{list-style:none;margin:30px 0 0;padding:0;display:grid;gap:14px}
+.phones{display:flex;justify-content:center;gap:clamp(12px,2vw,26px)}
+.phones img{width:min(46%,300px);border-radius:26px;border:7px solid #050506;box-shadow:0 0 0 1px #3a3a43,0 24px 60px rgba(0,0,0,.55)}
+.phones img:last-child{margin-top:44px}
 .duelo li{padding-left:24px;position:relative;color:var(--muted)}
 .duelo li::before{content:"";position:absolute;left:0;top:.45em;width:9px;height:14px;background:var(--sun);transform:skewX(-14deg)}
 .duelo li b{color:var(--white);font-weight:600}
-@media (max-width:860px){.duelo{grid-template-columns:1fr;gap:26px}}
+@media (max-width:860px){.duelo{grid-template-columns:1fr;gap:40px}.phones img{border-width:5px;border-radius:20px}}
 
 /* pc */
 .views{display:grid;grid-template-columns:1.7fr 1fr;grid-template-rows:1fr 1fr;gap:14px;margin-top:40px}
@@ -200,13 +203,15 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-bet
 
   <section class="duel" aria-hidden="true"><div class="wrap"><img class="l" src="img/robots/0.webp" alt="" width="900" height="740"><img class="r" src="img/robots/5.webp" alt="" width="900" height="740"><span class="vs">VS</span></div></section>
   <section id="duel"><div class="wrap duelo">
-    <div><h2><span class="en">Two phones, one Wi-Fi</span><span class="pt">Dois telemóveis, um Wi-Fi</span></h2><p class="lead"><span class="en">No account and no internet: one hosts, the other finds the match on the list.</span><span class="pt">Sem conta e sem internet: um cria a partida, o outro encontra-a na lista.</span></p></div>
+    <div><h2><span class="en">Two phones, one Wi-Fi</span><span class="pt">Dois telemóveis, um Wi-Fi</span></h2><p class="lead"><span class="en">No account and no internet: one hosts, the other finds the match on the list.</span><span class="pt">Sem conta e sem internet: um cria a partida, o outro encontra-a na lista.</span></p>
     <ul>
       <li><span class="en"><b>Pick in secret.</b> Robot and abilities stay hidden until both are ready.</span><span class="pt"><b>Escolhe em segredo.</b> O robô e as abilidades só se mostram quando os dois estão prontos.</span></li>
       <li><span class="en"><b>The host chooses the ground,</b> with a preview of each arena.</span><span class="pt"><b>Quem recebe escolhe o campo,</b> com um vídeo de cada arena.</span></li>
       <li><span class="en"><b>Rematch on the spot.</b> The room keeps count of the wins.</span><span class="pt"><b>Desforra na hora.</b> A sala vai contando as vitórias.</span></li>
       <li><span class="en"><b>Ranked, too:</b> twelve tiers from Iron to Sovereign, against bots.</span><span class="pt"><b>E há ranqueada:</b> doze escalões, de Ferro a Soberano, contra bots.</span></li>
     </ul>
+    </div>
+    <div class="phones"><img src="img/tel/helio.jpg" alt="A duel seen from HÉLIO's phone" loading="lazy" width="480" height="1040"><img src="img/tel/eclipse.jpg" alt="The same duel seen from ECLIPSE's phone" loading="lazy" width="480" height="1040"></div>
   </div></section>
 
   <section id="pc" style="padding-top:0"><div class="wrap">
