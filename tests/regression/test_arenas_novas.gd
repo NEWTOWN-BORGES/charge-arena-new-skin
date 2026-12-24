@@ -41,7 +41,9 @@ func run() -> void:
 		await process_frame
 		var world: Node3D = view.get_node("BakedWorld")
 		check(world.get_child_count() >= 1 and triangles(world) < 110000, "%s: %d triângulos à volta do campo" % [id, triangles(world)])
-		check(float(view.court_material.get_shader_parameter("own")) == 1.0 and view.court_material.get_shader_parameter("shade") != null, "%s: o chão leva a luz do sítio" % id)
+		# (Nos perfis leves o chão é outro sombreador, court_leve, que só tem a luz do sítio.)
+		var light_floor: bool = view.court_material.shader.resource_path.ends_with("court_leve.gdshader")
+		check((light_floor or view.court_material.get_shader_parameter("own") == 1.0) and view.court_material.get_shader_parameter("shade") != null, "%s: o chão leva a luz do sítio" % id)
 		# Nada da arena entra no campo acima do chão, onde a bola anda.
 		var inside := 0
 		var pit := PackedVector2Array()
