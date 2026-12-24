@@ -9,6 +9,10 @@ const BEATS := {1: 1.15, 2: 0.95, 3: 0.75}
 # A terceira do kit, encadeada num combo: uma batida só dela, mais rápida, durante três voltas.
 const CHAIN_BEAT := 0.70
 const CHAIN_TURNS := 3
+# Cada acerto apressa o seguinte: o aro fecha-se mais depressa e a margem aperta com ele, até um ritmo que ainda se consegue. Uma
+# falha volta ao princípio.
+const HURRY := 0.90
+const FASTEST := 0.58
 const LIST := [
 	{"id": "air_blast", "pace": 1, "of": ["air", "blast"], "name": "FOGO DE ARTIFÍCIO", "about": "As cinco balas do leque rebentam ao acertar."},
 	{"id": "ghost_rapid", "pace": 1, "of": ["ghost", "rapid"], "name": "RAJADA FANTASMA", "about": "Mais seis balas, e nenhuma pára nas barreiras."},
@@ -50,6 +54,10 @@ static func of(a: String, b: String) -> Dictionary:
 		if (entry.of[0] == a and entry.of[1] == b) or (entry.of[0] == b and entry.of[1] == a):
 			return entry
 	return {}
+
+## A parte do tempo que sobra depois de `run` acertos seguidos: 1 ao princípio, FASTEST no máximo.
+static func haste(run: int) -> float:
+	return maxf(pow(HURRY, run), FASTEST)
 
 ## De quanto em quanto tempo o aro deste combo se fecha.
 static func beat(found: Dictionary) -> float:

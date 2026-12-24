@@ -2790,7 +2790,9 @@ func play_events() -> void:
 			play_tone("combo_perfect", 1.5 if int(event.team) == local_team else -4.0, false, 1.12)
 			if int(event.team) == local_team: haptic(110, 1.0)
 		elif event.kind == "combo_hit" and int(event.team) == local_team:
-			hud.show_timing(int(event.get("power", 0)), "PERFEITO" if int(event.get("grade", 1)) >= 2 else "BOM", true)
+			# From the second in a row, how many: each one closes faster than the last.
+			var run: int = int(event.get("run", 1))
+			hud.show_timing(int(event.get("power", 0)), tr("PERFEITO" if int(event.get("grade", 1)) >= 2 else "BOM") + ("  ×%d" % run if run > 1 else ""), true)
 		elif event.kind == "combo_miss" and int(event.team) == local_team:
 			hud.show_timing(int(event.get("power", 0)), "TARDE" if event.get("late", false) else "CEDO", false)
 			play_tone("beat_miss", -2.0)

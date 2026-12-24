@@ -91,6 +91,32 @@ func run() -> void:
 	var slow_back: float = b.powers[0].cool[0]
 	press(b, 1)
 	check(b.powers[0].cool[0] < slow_back * 0.65 and b.powers[0].cool[1] < b.power_wait(0, 1) * 0.65, "PERFEITO brings the two of them back sooner")
+	# Cada acerto apressa o seguinte, até um máximo; uma falha volta ao princípio.
+	b = playing(["ghost", "rapid", ""])
+	var first_beat: float = Combos.beat(Combos.entry("ghost_rapid"))
+	var paces: Array = []
+	for go in 9:
+		b.powers[0] = Rules.new_power_state()
+		b.powers[0].charge = [99, 99, 99]
+		press(b, 0)
+		paces.append(float(b.combo_beat(0, 1).beat))
+		press(b, 1)
+	check(is_equal_approx(paces[0], first_beat) and paces[1] < paces[0] and paces[2] < paces[1] and b.combo_run[0] == 9, "Every combo made closes the next frame faster (%s)" % ", ".join(paces.map(func(x): return "%.2f" % x)))
+	check(is_equal_approx(paces[8], paces[7]) and is_equal_approx(paces[8], first_beat * Combos.FASTEST), "up to a pace that a thumb can still hit (%.2f s)" % paces[8])
+	check(Combos.LIST.all(func(c): return Combos.beat(c) * Combos.FASTEST >= 0.42), "no combo ever closes in less than four tenths of a second")
+	b.powers[0] = Rules.new_power_state()
+	b.powers[0].charge = [99, 99, 99]
+	press(b, 0)
+	var tight: Dictionary = b.combo_beat(0, 1)
+	check(float(tight.good) < Rules.COMBO_GOOD and float(tight.good) >= Rules.COMBO_GOOD_LEAST and float(tight.perfect) >= Rules.COMBO_PERFECT_LEAST, "and the margin tightens with it, never below what is possible")
+	press(b, 1, 0, 0.3)
+	check(b.combo_run[0] == 0, "A press out of time starts over")
+	var guest = playing(["ghost", "rapid", ""])
+	guest.catch_up([{"kind": "combo_hit", "team": 0, "run": 3}])
+	guest.activate_power(0, 0)
+	check(is_equal_approx(float(guest.combo_beat(0, 1).beat), first_beat * Combos.haste(3)), "A guest's phone draws the same pace as the host judges")
+	b.reset_match()
+	check(b.combo_run == [0, 0], "and a new match begins slow")
 	# A terceira.
 	b = playing(["ghost", "rapid", "volley"])
 	press(b, 0)

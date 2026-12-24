@@ -133,7 +133,7 @@ func draw_how() -> void:
 	var title := UiKit.title_font()
 	var words := how.tr("COMBO É NO TEMPO CERTO")
 	how.draw_string(title, Vector2(left, 42), words, HORIZONTAL_ALIGNMENT_LEFT, -1, Mark.fitted(title, words, wide, 25, 14), UiKit.WHITE)
-	write(how, UiKit.body_font(), Vector2(left, 66), how.tr("Usa a primeira. No botão da segunda fecha-se um aro: carrega quando ele lhe tocar. No ponto é PERFEITO, e as duas voltam mais depressa. Encadeia a terceira e sai o COMBO X3."), wide, 15, Color(UiKit.WHITE, 0.82), 6)
+	write(how, UiKit.body_font(), Vector2(left, 66), how.tr("Usa a primeira. No botão da segunda fecha-se um aro: carrega quando ele lhe tocar. No ponto é PERFEITO, e as duas voltam mais depressa. A cada acerto, o aro fecha-se mais rápido. Encadeia a terceira e sai o COMBO X3."), wide, 15, Color(UiKit.WHITE, 0.82), 6)
 
 static func star(on: CanvasItem, at: Vector2, r: float, color: Color) -> void:
 	var points := PackedVector2Array()

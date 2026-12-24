@@ -188,6 +188,9 @@ const COMBO_HOLD = 8.0
 # How close to the beat the second key has to be pressed: on the dot (PERFEITO) or close enough.
 const COMBO_PERFECT = 0.085
 const COMBO_GOOD = 0.16
+# However fast the frame gets, a thumb still has this much.
+const COMBO_PERFECT_LEAST = 0.055
+const COMBO_GOOD_LEAST = 0.10
 # On the dot, the two of them come back sooner; the third link of a chain comes out stronger, and brings the whole kit back.
 const PERFECT_COOL = 0.6
 const CHAIN_COOL = 0.5
@@ -847,6 +850,7 @@ func reset_match() -> void:
 	match_clock = 0.0
 	card_time = 0.0
 	powers = [new_power_state(), new_power_state()]
+	combo_run = [0, 0]
 	shield_carry = [0.0, 0.0]
 	rockets = []
 	reset_round()
@@ -1389,18 +1393,23 @@ func combo_ready(team: int, index: int) -> Dictionary:
 func chain_open(team: int, index: int) -> bool:
 	# A combo has just been made and this is the key left over: for three quick beats it can be the third link.
 	var state: Dictionary = powers[team]
-	return elapsed - float(state.chain_at) <= Combos.CHAIN_BEAT * Combos.CHAIN_TURNS + COMBO_GOOD and not state.chain_ids.has(Powers.base_id(power_id(team, index)))
+	return elapsed - float(state.chain_at) <= Combos.CHAIN_BEAT * Combos.haste(combo_run[team]) * Combos.CHAIN_TURNS + COMBO_GOOD and not state.chain_ids.has(Powers.base_id(power_id(team, index)))
 
 func combo_beat(team: int, index: int) -> Dictionary:
 	## The frame that is closing on this key, for whoever draws it: {entry, chain, beat (how long it takes), since (counted from
-	## the first key)}. Empty: there is none.
+	## the first key), run (combos made in a row), good and perfect (how close the press has to be)}. Empty: there is none.
+	var haste: float = Combos.haste(combo_run[team])
+	var pace := {"run": combo_run[team], "good": maxf(COMBO_GOOD * haste, COMBO_GOOD_LEAST), "perfect": maxf(COMBO_PERFECT * haste, COMBO_PERFECT_LEAST)}
 	if chain_open(team, index):
-		return {"entry": combo_ready(team, index), "chain": true, "beat": Combos.CHAIN_BEAT, "since": elapsed - float(powers[team].chain_at)}
+		return pace.merged({"entry": combo_ready(team, index), "chain": true, "beat": Combos.CHAIN_BEAT * haste, "since": elapsed - float(powers[team].chain_at)})
 	var entry := combo_ready(team, index)
 	if entry.is_empty():
 		return {}
 	var other := Combos.partner(entry, key_id(team, index))
-	return {"entry": entry, "chain": false, "beat": Combos.beat(entry), "since": elapsed - float(powers[team].pressed.get(other, powers[team].used.get(other, elapsed)))}
+	return pace.merged({"entry": entry, "chain": false, "beat": Combos.beat(entry) * haste, "since": elapsed - float(powers[team].pressed.get(other, powers[team].used.get(other, elapsed)))})
+
+# Combos made in a row by each side: every one hurries the next, a press out of time starts over.
+var combo_run := [0, 0]
 
 # How much wider the beat is for each side: a guest's finger arrives late through the network.
 var timing_slack := [0.0, 0.0]
@@ -1410,7 +1419,7 @@ func on_beat(team: int, frame: Dictionary) -> Dictionary:
 	var turn: float = maxf(roundf(float(frame.since) / float(frame.beat)), 1.0)
 	var off: float = float(frame.since) - turn * float(frame.beat)
 	var slack: float = timing_slack[team]
-	return {"grade": 2 if absf(off) <= COMBO_PERFECT + slack else (1 if absf(off) <= COMBO_GOOD + slack else 0), "late": off > 0.0}
+	return {"grade": 2 if absf(off) <= float(frame.perfect) + slack else (1 if absf(off) <= float(frame.good) + slack else 0), "late": off > 0.0}
 
 func judge(team: int, index: int) -> Dictionary:
 	# Read before the power is cast: which combos this press closes, and how well. `shown`: there was a frame to hit.
@@ -1426,7 +1435,8 @@ func settle_combo(team: int, index: int, verdict: Dictionary) -> void:
 	var raw := Powers.base_id(power_id(team, index))
 	var id := key_id(team, index)
 	if verdict.grade > 0:
-		events.append({"kind": "combo_hit", "team": team, "power": index, "grade": verdict.grade, "p": players[team].p})
+		combo_run[team] += 1
+		events.append({"kind": "combo_hit", "team": team, "power": index, "grade": verdict.grade, "run": combo_run[team], "p": players[team].p})
 		for entry in verdict.entries:
 			combo(team, entry, verdict.grade)
 			state.chain_ids = [Combos.partner(entry, id), raw] if not verdict.chain else state.chain_ids
@@ -1440,6 +1450,7 @@ func settle_combo(team: int, index: int, verdict: Dictionary) -> void:
 			if verdict.grade == 2:
 				hurry(team, state.chain_ids, PERFECT_COOL)
 	elif verdict.shown:
+		combo_run[team] = 0
 		events.append({"kind": "combo_miss", "team": team, "power": index, "late": verdict.late, "p": players[team].p})
 	state.pressed[id] = elapsed
 
@@ -1467,6 +1478,10 @@ func catch_up(heard: Array) -> void:
 				powers[team].chain_ids = Array(event.get("ids", []))
 			"chain":
 				powers[team].chain_at = -100.0
+			"combo_hit":
+				combo_run[team] = int(event.get("run", combo_run[team] + 1))
+			"combo_miss":
+				combo_run[team] = 0
 			"corrode":
 				var index := int(event.get("brick_id", -1))
 				if index >= 0 and index < bricks.size():
@@ -3490,7 +3505,7 @@ func ai_slot(wanted: Array, level: Dictionary) -> int:
 				if ai_level >= 2 and level.get("combos", true) and elapsed >= ai_next_combo:
 					# One beat of patience: this key could close a combo (ai_combo presses it).
 					var frame := combo_beat(1, index)
-					if not frame.is_empty() and not frame.chain and frame.since < frame.beat + COMBO_GOOD:
+					if not frame.is_empty() and not frame.chain and frame.since < frame.beat + frame.good:
 						return -1
 				ai_next_power = elapsed + float(level.get("power_gap", AI_POWER_GAP))
 				return index

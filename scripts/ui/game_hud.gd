@@ -5472,10 +5472,12 @@ func draw_beat(at: Vector2, span: float, frame: Dictionary) -> bool:
 	# while pressing would make it.
 	var turn: float = frame.beat
 	var off: float = frame.since - maxf(roundf(frame.since / turn), 1.0) * turn
-	var hit: bool = absf(off) <= Rules.COMBO_GOOD
+	var hit: bool = absf(off) <= float(frame.good)
 	var closing: float = 1.0 if off >= 0.0 and hit else fposmod(frame.since, turn) / turn
 	var box := Rect2(at - Vector2(span, span * 0.94), Vector2(span * 2.0, span * 1.88))
-	var hue: Color = UiKit.GOLD if frame.chain else WHITE
+	# The faster it gets, the redder it comes, until it cannot get any faster.
+	var hot: float = (1.0 - Combos.haste(int(frame.run))) / (1.0 - Combos.FASTEST)
+	var hue: Color = (UiKit.GOLD if frame.chain else WHITE).lerp(UiKit.CORAL, hot * 0.85)
 	if hit:
 		var glow := box.grow(9.0 - absf(off) * 24.0)
 		UiKit.slab(self, glow, SUN if not frame.chain else UiKit.GOLD, glow.size.y * UiKit.KEY_SKEW)
