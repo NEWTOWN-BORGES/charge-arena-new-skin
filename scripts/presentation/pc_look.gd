@@ -190,14 +190,15 @@ const FLIGHT := 0.72
 # desce ou sobe conforme os milissegundos que a placa leva em cada imagem. O degrau aprendido fica guardado de um dia para o outro.
 static var _steady := -1
 ## Por ordem do que menos falta faz: [tamanho da imagem, MSAA, luz refletida, espelho do chão, cantos escuros, lado das sombras do
-## sol, beira delas, tiros que fazem sombra].
+## sol, beira delas, tiros que fazem sombra]. (MSAA de 4 ou nenhum: com 2 a profundidade perdia-se, e com ela o espelho do chão e
+## a lente, que desfocava o próprio robô no início e no hangar.)
 const LADDER := [
 	[1.00, Viewport.MSAA_4X, true, true, true, 4096, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, 3],
-	[1.00, Viewport.MSAA_2X, true, true, true, 4096, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, 2],
-	[1.00, Viewport.MSAA_2X, false, true, true, 4096, RenderingServer.SHADOW_QUALITY_SOFT_LOW, 1],
-	[0.85, Viewport.MSAA_2X, false, true, true, 4096, RenderingServer.SHADOW_QUALITY_SOFT_LOW, 0],
-	[0.77, Viewport.MSAA_2X, false, false, true, 2048, RenderingServer.SHADOW_QUALITY_SOFT_LOW, 0],
-	[0.67, Viewport.MSAA_2X, false, false, true, 2048, RenderingServer.SHADOW_QUALITY_SOFT_LOW, 0],
+	[1.00, Viewport.MSAA_4X, false, true, true, 4096, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, 2],
+	[0.90, Viewport.MSAA_4X, false, true, true, 4096, RenderingServer.SHADOW_QUALITY_SOFT_LOW, 1],
+	[0.80, Viewport.MSAA_4X, false, true, true, 4096, RenderingServer.SHADOW_QUALITY_SOFT_LOW, 0],
+	[0.77, Viewport.MSAA_4X, false, false, true, 2048, RenderingServer.SHADOW_QUALITY_SOFT_LOW, 0],
+	[0.67, Viewport.MSAA_4X, false, false, true, 2048, RenderingServer.SHADOW_QUALITY_SOFT_LOW, 0],
 	[0.59, Viewport.MSAA_DISABLED, false, false, false, 2048, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, 0],
 	[0.50, Viewport.MSAA_DISABLED, false, false, false, 1024, RenderingServer.SHADOW_QUALITY_HARD, 0],
 ]
