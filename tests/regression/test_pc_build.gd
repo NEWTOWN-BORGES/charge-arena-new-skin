@@ -202,6 +202,7 @@ func run() -> void:
 		check(bad.is_empty(), "%s: the duel's pages and the ranks end on the screen (%s of %d)" % [screen, bad, hud.size.y])
 	# A card that struggles gives up pixels one step at a time, then the dearest lights.
 	check(PcLook.STEPS[0] == 1.0 and PcLook.STEPS[-1] < 0.5, "There is room to give")
+	sixty()
 	# The woods round an arena in the open are one mesh, however many trees.
 	var open := Node3D.new()
 	root.add_child(open)
@@ -210,3 +211,34 @@ func run() -> void:
 	PcLook.force = -1
 	print("RESULT failures=%d" % failures)
 	quit(1 if failures else 0)
+
+## Sixty frames a second on a laptop's card: the ladder of pc_look.gd against a card that takes a given time for the full picture.
+func sixty() -> void:
+	var cards := {"NVIDIA GeForce RTX 4070": 0, "AMD Radeon RX 7800 XT": 0, "NVIDIA GeForce GTX 1060 6GB": 1, "NVIDIA GeForce GTX 1650": 1, "NVIDIA GeForce GTX 1660 Ti": 1,
+		"NVIDIA GeForce RTX 3050 Laptop GPU": 1, "NVIDIA GeForce GTX 1050": 3, "NVIDIA GeForce MX250": 3, "Intel(R) UHD Graphics 630": 5}
+	for card in cards:
+		check(PcLook.first_rung(card) == cards[card], "%s starts at step %d (%d)" % [card, cards[card], PcLook.first_rung(card)])
+	check(PcLook.strong_card("NVIDIA GeForce RTX 3080") and not PcLook.strong_card("NVIDIA GeForce GTX 1660") and not PcLook.strong_card("NVIDIA GeForce RTX 3050"), "Only the biggest cards draw it all, larger than the screen")
+	# What each step takes on a card that needs `full` ms for the first one.
+	var cost := func(full: float, at: int) -> float:
+		var now: Array = PcLook.LADDER[at]
+		var pixels: float = now[0] * now[0]
+		return full * (pixels * (0.42 + (0.08 if now[1] == Viewport.MSAA_4X else 0.0) + (0.15 if now[2] else 0.0) + (0.12 if now[3] else 0.0) + (0.10 if now[4] else 0.0)) + 0.13 * now[5] / 4096.0)
+	for full in [6.0, 12.0, 18.0, 26.0, 40.0]:
+		PcLook.rung = 1
+		PcLook._wait = 12
+		PcLook._late_for = 0
+		PcLook._early_for = 0
+		PcLook._climbed = 99
+		var moves := 0
+		var settled := 0
+		for half in 1200:          # ten minutes, half a second at a time
+			var gpu: float = cost.call(full, PcLook.rung)
+			if PcLook.pace(minf(60.0, 1000.0 / gpu), gpu, 2):
+				moves += 1
+				settled = half
+		var at_last: float = cost.call(full, PcLook.rung)
+		check(at_last <= 16.6 or PcLook.rung == PcLook.LADDER.size() - 1, "A card that takes %.0f ms ends at step %d with %.1f ms" % [full, PcLook.rung, at_last])
+		check(moves <= 12, "without going up and down all the time (%d changes in ten minutes, the last after %d s)" % [moves, settled / 2])
+	PcLook.rung = 1
+

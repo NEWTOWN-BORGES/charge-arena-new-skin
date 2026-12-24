@@ -3363,6 +3363,7 @@ func _process(dt: float) -> void:
 		hud_timer = 0
 		hud.update_match(rules, network_status)
 	fps_timer += dt
+	VideoSettings.PcLook.sample()
 	if fps_timer >= 0.5:
 		fps_timer = 0
 		var measured = Engine.get_frames_per_second()
@@ -3374,11 +3375,14 @@ func _process(dt: float) -> void:
 			hud.fps_label.text = "%d FPS · %d Hz · %d%%" % [measured, roundi(ScreenRate.screen_hz()), roundi(palco.zoom * 100.0)]
 		else:
 			var was_lean: bool = PcLook.lean
-			if mode != "menu" and video.adapt(get_viewport(), measured):
+			var steady: bool = PcLook.steady()
+			if (mode != "menu" or steady) and video.adapt(get_viewport(), measured):
+				if steady:
+					VideoSettings.keep_rung()
 				if PcLook.lean != was_lean:
 					arena.ArenaFinish.environment(arena.presentation_environment, video.effective_quality())
 				hud.video_note.text = tr("Ajuste automático ativo: limite %d FPS.") % video.runtime_fps
-			hud.fps_label.text = tr("%d FPS  /  alvo %d") % [measured, video.runtime_fps]
+			hud.fps_label.text = PcLook.report(measured, video.effective_quality()) if steady else tr("%d FPS  /  alvo %d") % [measured, video.runtime_fps]
 	if rules.phase != last_phase:
 		if rules.phase == "finished":
 			count_duel()

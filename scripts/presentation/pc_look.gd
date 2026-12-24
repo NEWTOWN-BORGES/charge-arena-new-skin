@@ -184,9 +184,144 @@ const TALL := 1.7           # os obstáculos
 const RING := 1.4           # as paredes do campo, com os aceleradores e as balizas
 const FLIGHT := 0.72
 
+# ---- 60 imagens por segundo, seja qual for a placa ----
+# Só uma placa das maiores aguenta tudo no máximo e a imagem desenhada maior do que o ecrã. As outras (as dos portáteis: GTX 1050,
+# 1060, 1650, 1660, RTX 2050 a 3050…) ficam em 60: o mesmo aspeto, com os efeitos a meia resolução, e uma escada por onde se
+# desce ou sobe conforme os milissegundos que a placa leva em cada imagem. O degrau aprendido fica guardado de um dia para o outro.
+static var _steady := -1
+## Por ordem do que menos falta faz: [tamanho da imagem, MSAA, luz refletida, espelho do chão, cantos escuros, lado das sombras do
+## sol, beira delas, tiros que fazem sombra].
+const LADDER := [
+	[1.00, Viewport.MSAA_4X, true, true, true, 4096, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, 3],
+	[1.00, Viewport.MSAA_2X, true, true, true, 4096, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, 2],
+	[1.00, Viewport.MSAA_2X, false, true, true, 4096, RenderingServer.SHADOW_QUALITY_SOFT_LOW, 1],
+	[0.85, Viewport.MSAA_2X, false, true, true, 4096, RenderingServer.SHADOW_QUALITY_SOFT_LOW, 0],
+	[0.77, Viewport.MSAA_2X, false, false, true, 2048, RenderingServer.SHADOW_QUALITY_SOFT_LOW, 0],
+	[0.67, Viewport.MSAA_2X, false, false, true, 2048, RenderingServer.SHADOW_QUALITY_SOFT_LOW, 0],
+	[0.59, Viewport.MSAA_DISABLED, false, false, false, 2048, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, 0],
+	[0.50, Viewport.MSAA_DISABLED, false, false, false, 1024, RenderingServer.SHADOW_QUALITY_HARD, 0],
+]
+## O melhor degrau de cada escolha nas opções: Leve, Médio, Máximo.
+const BEST := [5, 3, 0]
+const LATE := 14.0          # ms por imagem: daqui para cima, a placa está no limite dos 60
+const EARLY := 8.6          # e daqui para baixo há folga para subir um degrau
+static var rung := 1
+static var _views: Array = []
+static var _airs: Array = []
+static var _spent := 0.0
+static var _frames := 0
+static var _late_for := 0
+static var _early_for := 0
+static var _wait := 12
+static var _climbed := 99
+## O que a placa levou, em média, no último meio segundo (ms), para o contador de imagens.
+static var gpu_ms := 0.0
+
+static func steady() -> bool:
+	if _steady < 0:
+		var card := RenderingServer.get_video_adapter_name()
+		_steady = 1 if on() and (OS.has_feature("pc_60") or (card != "" and not strong_card(card))) else 0
+		rung = first_rung(card)
+	return _steady == 1
+
+static func strong_card(card: String) -> bool:
+	return RegEx.create_from_string("(?i)RTX\\s*(2080|30[6-9]0|40[6-9]0|50[6-9]0)|RX\\s*(6[7-9]\\d\\d|7[6-9]\\d\\d|90\\d\\d)|Arc.*[AB](5[78]0|7[5-7]0)|Apple M").search(card) != null
+
+## Por onde se começa, antes de medir: as de portátil quase no topo; as mais antigas, a meio; as do processador, em baixo.
+static func first_rung(card: String) -> int:
+	if strong_card(card):
+		return 0
+	if RegEx.create_from_string("(?i)GTX\\s*(10[6-8]0|16\\d0)|RTX|RX\\s*\\d{4}|Arc").search(card) != null:
+		return 1
+	return 3 if RegEx.create_from_string("(?i)GeForce|Quadro|Radeon (RX|Pro)").search(card) != null else 5
+
+## O degrau em uso, com a qualidade escolhida nas opções.
+static func rung_now(quality: int) -> Array:
+	return LADDER[clampi(maxi(rung, BEST[clampi(quality, 0, 2)]), 0, LADDER.size() - 1)]
+
+## Em cada imagem: quanto levou a placa, somadas as janelas 3D que estão à vista.
+static func sample() -> void:
+	if not steady():
+		return
+	var total := 0.0
+	for ref in _views:
+		var view: Viewport = ref.get_ref()
+		if view == null or not view.is_inside_tree():
+			continue
+		if view is SubViewport and not (view.get_parent() is CanvasItem and (view.get_parent() as CanvasItem).is_visible_in_tree()):
+			continue
+		total += RenderingServer.viewport_get_measured_render_time_gpu(view.get_viewport_rid())
+	_spent += total
+	_frames += 1
+
+## Meio segundo depois do outro, em todo o lado (menus também): desce depressa quando a placa não chega, sobe devagar quando há
+## folga, e se a subida não se aguenta espera cada vez mais antes de tentar outra vez. Diz se mudou de degrau.
+static func pace(fps: float, gpu: float, quality: int) -> bool:
+	var low: int = BEST[clampi(quality, 0, 2)]
+	rung = clampi(rung, low, LADDER.size() - 1)
+	_climbed += 1
+	var known: bool = gpu > 0.4
+	var late: bool = gpu > LATE or (fps < 55.0 and (not known or gpu > 11.0))
+	var early: bool = known and gpu < EARLY and fps > 57.0
+	_late_for = _late_for + 1 if late else 0
+	_early_for = _early_for + 1 if early else 0
+	if _late_for >= 2 and rung < LADDER.size() - 1:
+		if _climbed < 14:
+			_wait = mini(_wait * 3, 720)          # a subida não se aguentou
+		rung = mini(rung + (2 if gpu > 24.0 or (not known and fps < 32.0) else 1), LADDER.size() - 1)
+		_late_for = 0
+		_early_for = 0
+		return true
+	if _early_for >= _wait and rung > low:
+		rung -= 1
+		_early_for = 0
+		_climbed = 0
+		return true
+	return false
+
+## Põe tudo no degrau de agora: o motor, as janelas 3D e o ar de cada cena.
+static func refit(quality: int) -> void:
+	var now := rung_now(quality)
+	RenderingServer.directional_shadow_atlas_set_size(now[5], true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(now[6])
+	RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW if now[7] > 0 else RenderingServer.SHADOW_QUALITY_HARD)
+	for k in range(_views.size() - 1, -1, -1):
+		var view: Viewport = _views[k].get_ref()
+		if view == null:
+			_views.remove_at(k)
+		else:
+			sharpen(view, quality)
+	for k in range(_airs.size() - 1, -1, -1):
+		var env: Environment = _airs[k].get_ref()
+		if env == null:
+			_airs.remove_at(k)
+		else:
+			trim(env, quality)
+
+## O que o degrau deixa ligado no ar de uma cena.
+static func trim(env: Environment, quality: int) -> void:
+	var now := rung_now(quality)
+	env.ssil_enabled = now[2]
+	env.ssr_enabled = now[3]
+	env.ssao_enabled = now[4]
+	env.ssr_max_steps = 48
+
+## Para o contador de imagens: a placa, o que ela leva e o tamanho a que se desenha.
+static func report(fps: float, quality: int) -> String:
+	return "%d FPS · %.1f ms · %d%% · %s" % [roundi(fps), gpu_ms, roundi(float(rung_now(quality)[0]) * 100.0), RenderingServer.get_video_adapter_name().replace("NVIDIA GeForce ", "").replace("(TM)", "").replace("(R)", "")]
+
 ## O que se pede ao motor uma vez, ao abrir.
 static func start(root: Viewport) -> void:
 	if not on():
+		return
+	if steady():
+		RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_MEDIUM, true, 0.5, 2, 50.0, 300.0)
+		RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_MEDIUM, true, 0.5, 4, 50.0, 300.0)
+		RenderingServer.environment_set_ssr_half_size(true)
+		RenderingServer.environment_glow_set_use_bicubic_upscale(true)
+		RenderingServer.camera_attributes_set_dof_blur_quality(RenderingServer.DOF_BLUR_QUALITY_LOW, false)
+		window(root)
+		refit(2)
 		return
 	RenderingServer.directional_shadow_atlas_set_size(8192, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
@@ -242,6 +377,17 @@ static func sight_art() -> ImageTexture:
 static func window(view: Viewport) -> void:
 	if not on():
 		return
+	if steady():
+		view.positional_shadow_atlas_size = 2048
+		view.positional_shadow_atlas_16_bits = true
+		view.mesh_lod_threshold = 0.5
+		view.anisotropic_filtering_level = Viewport.ANISOTROPY_8X
+		view.use_debanding = true
+		if not _views.any(func(ref): return ref.get_ref() == view):
+			_views.append(weakref(view))
+			RenderingServer.viewport_set_measure_render_time(view.get_viewport_rid(), true)
+		sharpen(view, 2)
+		return
 	view.positional_shadow_atlas_size = 4096
 	view.positional_shadow_atlas_16_bits = true
 	view.mesh_lod_threshold = 0.0
@@ -268,6 +414,12 @@ static func scale_now(lines: float, quality: int) -> float:
 static func sharpen(view: Viewport, quality: int) -> void:
 	if not on():
 		return
+	if steady():
+		var now := rung_now(quality)
+		view.msaa_3d = now[1]
+		view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if now[0] < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
+		view.scaling_3d_scale = now[0]
+		return
 	var scale := scale_now(view.get_visible_rect().size.y if view is SubViewport else float((view as Window).size.y), quality)
 	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if scale < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
 	view.scaling_3d_scale = scale
@@ -276,6 +428,14 @@ static func sharpen(view: Viewport, quality: int) -> void:
 static func adapt(view: Viewport, measured: float, quality: int) -> bool:
 	if not on():
 		return false
+	if steady():
+		gpu_ms = _spent / maxf(_frames, 1.0)
+		_spent = 0.0
+		_frames = 0
+		if not pace(measured, gpu_ms, quality):
+			return false
+		refit(quality)
+		return true
 	if measured < 50.0:
 		_slow += 1
 		_fast = 0
@@ -325,6 +485,10 @@ static func environment(env: Environment, quality: int) -> void:
 	env.glow_hdr_scale = 1.6
 	for level in 7:
 		env.set_glow_level(level, [0.0, 0.7, 1.0, 0.8, 0.5, 0.25, 0.0][level])
+	if steady():
+		trim(env, quality)
+		if not _airs.any(func(ref): return ref.get_ref() == env):
+			_airs.append(weakref(env))
 
 ## O sol, com sombras de beira suave: nítidas ao pé de quem as faz e mais largas ao longe.
 static func sun(light: DirectionalLight3D, reach := 60.0) -> void:
@@ -361,6 +525,9 @@ static var _casting := 0
 static func lamp(light: OmniLight3D, cast := true) -> void:
 	if not on():
 		return
+	if steady():
+		cast = cast and _casting < int(rung_now(2)[7])
+		_casting += 1 if cast else 0
 	light.shadow_enabled = cast
 	light.light_size = 0.12
 	light.shadow_blur = 1.2

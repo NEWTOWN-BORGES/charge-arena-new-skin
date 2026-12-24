@@ -780,7 +780,9 @@ func fit_viewer() -> void:
 	if not is_instance_valid(viewer_frame):
 		return
 	UiKit.sharpen(viewer_frame, viewer.size, 1.28 if ArenaFinish.raw else 2.0)
-	if is_inside_tree():
+	if VideoSettings.PcLook.steady():
+		VideoSettings.PcLook.sharpen(viewer_viewport, 2)
+	elif is_inside_tree():
 		var scale_3d: float = preload("res://scripts/settings/video_settings.gd").window_scale(get_viewport().scaling_3d_scale)
 		if not is_equal_approx(viewer_viewport.scaling_3d_scale, scale_3d):
 			viewer_viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
@@ -1996,6 +1998,9 @@ func _process(dt: float) -> void:
 		# The stadium is hidden, not the whole 3D of the window: switching the window's 3D
 		# off could take the hangar's own viewer with it on a phone.
 		arena_view.visible = not hide_world
+		# On a computer the screen's own 3D pass (its shadows, corners and reflections) stops with it: only the window on show pays.
+		if VideoSettings.PcLook.on():
+			get_viewport().disable_3d = hide_world
 	for mark in timing_marks:
 		if not mark.is_empty():
 			mark[2] += dt

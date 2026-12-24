@@ -27,7 +27,7 @@ static func fps_options() -> Array:
 
 ## O que a versão para PC escolhe de início: tudo no máximo, em ecrã inteiro.
 static func pc_profile() -> Dictionary:
-	return {"fps": 240, "quality": 2, "shadows": true}
+	return {"fps": 60 if PcLook.steady() else 240, "quality": 2, "shadows": true}
 
 ## A versão feita para o Samsung Galaxy A15 (marca "a15" na exportação): um pouco mais potente que o
 ## Redmi 15C, por isso mais bonita e a 60 FPS (sem o perfil de telemóvel fraco, que o modelo "SM-A15…"
@@ -246,6 +246,13 @@ func load_preferences(path: String = CONFIG_PATH) -> void:
 		saved_fps = int(s23.fps)
 		saved_quality = int(s23.quality)
 		saved_shadows = bool(s23.shadows)
+	# Uma placa de portátil passa uma vez aos 60 certos (pc_look.gd, steady), com o degrau que ela mostrou aguentar da última vez.
+	if PcLook.steady():
+		if int(config.get_value("video", "pc60_v1", 0)) < 1:
+			saved_fps = 60
+			saved_quality = 2
+			saved_shadows = true
+		PcLook.rung = clampi(int(config.get_value("video", "pc_rung", PcLook.rung)), 0, PcLook.LADDER.size() - 1)
 	fullscreen = bool(config.get_value("video", "fullscreen", true))
 	configure(saved_fps, saved_quality, bool(config.get_value("video", "vsync", true)), bool(config.get_value("video", "show_fps", false)), int(saved_shadows))
 	battery_saver = bool(config.get_value("video", "battery_saver", false))
@@ -317,6 +324,9 @@ func save_preferences(path: String = CONFIG_PATH) -> Error:
 	config.set_value("video", "floor_marks", floor_marks)
 	if PcLook.build():
 		config.set_value("video", "fullscreen", fullscreen)
+		if PcLook.steady():
+			config.set_value("video", "pc60_v1", 1)
+			config.set_value("video", "pc_rung", PcLook.rung)
 	config.set_value("video", "performance_version", 2)
 	config.set_value("video", "presentation_version", 3)
 	config.set_value("video", "low_end_version", 1)
@@ -327,6 +337,13 @@ func save_preferences(path: String = CONFIG_PATH) -> Error:
 	if is_s23_build():
 		config.set_value("video", "s23_v1", 1)
 	return config.save(path)
+
+## O degrau em que a placa do computador ficou, para a próxima vez começar já nele.
+static func keep_rung(path: String = CONFIG_PATH) -> void:
+	var config = ConfigFile.new()
+	config.load(path)
+	config.set_value("video", "pc_rung", PcLook.rung)
+	config.save(path)
 
 ## The size of the arena's window on the Galaxy A15 (palco.gd), kept from one day to the next: the first match after opening the
 ## game starts at the resolution the phone has already shown it can hold.
@@ -359,6 +376,11 @@ func apply(viewport: Viewport, arena) -> void:
 	viewport.scaling_3d_scale = runtime_scale
 	PcLook.window(viewport)
 	PcLook.sharpen(viewport, level)
+	if PcLook.steady():
+		PcLook.refit(level)
+		# Num ecrã de 60 Hz é o VSync que marca o compasso: um limite por cima dele faz tropeçar.
+		if vsync and DisplayServer.screen_get_refresh_rate() > 1.0 and DisplayServer.screen_get_refresh_rate() < runtime_fps + 8.0:
+			Engine.max_fps = 0
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
 	arena.effect_limit = EFFECT_LIMITS[level]
