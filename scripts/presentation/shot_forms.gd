@@ -14,6 +14,10 @@ const SIZE := {CUT: [0.62, 1.55, 0.0], DRILL: [2.05, 0.64, 1.30], NEEDLE: [1.80,
 	LEAF: [2.00, 0.68, 1.60], SCYTHE: [0.72, 1.75, 0.0], SPEAR: [0.62, 1.65, 0.0], NIGHT: [0.66, 1.60, 0.0]}
 # E de cada tipo de disparo (as abilidades mudam-no): quanto maior ou mais pequena vai.
 const KIND := [1.0, 1.32, 0.68, 0.74, 1.12, 0.66, 1.0, 0.50]
+# Um corte em C sai grande e grosso e vai apertando: quantas vezes o tamanho acima ao sair, ao fim, e a que distância (m) chega ao fim.
+const FIRST := 1.55
+const LAST := 0.58
+const REACHED := 12.0
 # Até onde chega a lâmina de quem corta, a contar do meio do corpo.
 const REACH := {CUT: 1.42, SCYTHE: 1.75, SPEAR: 1.50, NIGHT: 1.48}
 

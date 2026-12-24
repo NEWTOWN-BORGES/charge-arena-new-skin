@@ -105,12 +105,23 @@ func run() -> void:
 	var lasers = Bolts.new()
 	root.add_child(lasers)
 	var dt := 1.0 / 60.0
+	var born: Dictionary = {}
 	for step in 24:
 		for id in 120:
 			var out := Vector3(1, 0, -1).normalized() if step < 12 else Vector3(-1, 0, -1).normalized()
 			var spot := Vector3(id * 0.1, 0.4, 0) + Vector3(1, 0, -1).normalized() * 15.5 * dt * mini(step, 12) + (Vector3(-1, 0, -1).normalized() * 15.5 * dt * maxi(step - 12, 0))
 			lasers.fly(id, spot, out * 15.5, 0 if step < 12 else 1, id % 8, Color.WHITE, Color.WHITE, id % 3 == 0, false, dt, 1 + id % 9, 1.0 if id % 2 == 0 else -1.0)
 		lasers.settle(dt)
+		if step == 2:
+			for id in 9:
+				born[id] = lasers.look_of(id).radius
+	# A cut leaves the blade big and thick and tightens as it goes; what is thrown whole keeps its size.
+	for id in 9:
+		var now: float = lasers.look_of(id).radius
+		if Forms.blade(1 + id % 9):
+			check(now < born[id] * 0.85 and lasers.look_of(id).worn > 0.3, "The %s tightens as it goes (%.2f to %.2f m)" % [Forms.NAMES[1 + id % 9], born[id], now])
+		else:
+			check(is_equal_approx(now, born[id]), "The %s keeps its size" % Forms.NAMES[1 + id % 9])
 	check(lasers.multimesh.visible_instance_count <= Bolts.CAPACITY and lasers.multimesh.visible_instance_count >= 240, "A hundred and twenty things in the air are one draw (%d pieces)" % lasers.multimesh.visible_instance_count)
 	check(lasers.look_of(1).path.size() >= 3, "Their trail folds where they ricochet")
 	for step in 20:

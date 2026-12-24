@@ -33,6 +33,7 @@ class Bolt:
 	var spent := 0.0                          # depois de acertar: quanto da rajada já entrou no impacto
 	var form := 0                             # o que é (shot_forms.gd); 0 = uma rajada
 	var side := 1.0                           # de que lado partiu o golpe: 1 = da direita
+	var gone := 0.0                           # quanto já andou (m): um corte sai grande e vai apertando
 
 # Um traço de luz que fica no ar por uns instantes: um raio (com `jag`, muda de caminho a cada batida), um fio, um rasto.
 class Stroke:
@@ -126,7 +127,8 @@ func fly(id: int, head: Vector3, velocity: Vector3, bounces: int, style: int, co
 	bolt.form = form
 	if form > 0:
 		bolt.side = side
-		bolt.radius = Forms.SIZE[form][0] * Forms.KIND[bolt.style] * (1.22 if charged else 1.0) * lerpf(1.0, bulk, 0.4)
+		bolt.gone += bolt.speed * dt
+		bolt.radius = Forms.SIZE[form][0] * Forms.KIND[bolt.style] * (1.22 if charged else 1.0) * lerpf(1.0, bulk, 0.4) * tightened(bolt)
 		# O caminho que se guarda chega para a coisa e, atrás dela, para o rasto.
 		bolt.length = _card(bolt) * 0.85 + Forms.SIZE[form][2] * Forms.KIND[bolt.style]
 	bolt.age += dt
@@ -290,6 +292,15 @@ func _write(bolt: Bolt, n: int) -> int:
 		bolt.path.resize(k + 1)
 	return n
 
+## Um corte sai da lâmina grande e grosso, e perde corpo à medida que se afasta dela: cada vez mais estreito (aqui) e mais fino
+## (shaders/laser.gdshader, `frail`). Fica sempre com que se veja.
+static func tightened(bolt: Bolt) -> float:
+	return lerpf(Forms.FIRST, Forms.LAST, worn(bolt)) if Forms.blade(bolt.form) else 1.0
+
+## Quanto já gastou: 0 ao sair, 1 quando chega ao outro lado do campo.
+static func worn(bolt: Bolt) -> float:
+	return pow(clampf((bolt.gone - 0.9) / Forms.REACHED, 0.0, 1.0), 0.80) if Forms.blade(bolt.form) else 0.0
+
 ## O comprimento da carta de uma coisa inteira (o C, visto por trás, é mais fundo).
 func _card(bolt: Bolt) -> float:
 	if Forms.blade(bolt.form):
@@ -305,7 +316,7 @@ func _write_thing(bolt: Bolt, n: int) -> int:
 	paint.a = clampf(1.0 - bolt.spent / DEATH, 0.0, 1.0) ** 1.4
 	var code := float(bolt.form * 8 + bolt.style)
 	var shape := Vector3(bolt.radius, code, bolt.seed_ * 0.99 + (2.0 if bolt.side < 0.0 else 0.0))
-	var custom := Color(1.0 if bolt.charged else 0.0, bolt.age, bolt.length, 1.0 if bolt.ghost else 0.0)
+	var custom := Color(1.0 if bolt.charged else 0.0, bolt.age, worn(bolt) if Forms.blade(bolt.form) else bolt.length, 1.0 if bolt.ghost else 0.0)
 	var card := _card(bolt)
 	var head: Vector3 = bolt.path[0] + bolt.way * (minf(bolt.spent, 0.5) * 0.45)
 	n = _piece(n, head - bolt.way * card, head, shape, Vector3(0, 1, 0), paint, custom)
@@ -345,4 +356,4 @@ func _piece(n: int, tail: Vector3, head: Vector3, shape: Vector3, ends: Vector3,
 ## Como está a ser desenhada a bola `id` (para os testes): cor, equipa, estilo, comprimento, raio e se está carregada.
 func look_of(id: int) -> Dictionary:
 	var bolt: Bolt = bolts.get(id)
-	return {} if bolt == null else {"color": bolt.color, "team": bolt.team, "style": bolt.style, "length": bolt.length, "radius": bolt.radius, "charged": bolt.charged, "ghost": bolt.ghost, "path": bolt.path, "form": bolt.form, "side": bolt.side}
+	return {} if bolt == null else {"color": bolt.color, "team": bolt.team, "style": bolt.style, "length": bolt.length, "radius": bolt.radius, "charged": bolt.charged, "ghost": bolt.ghost, "path": bolt.path, "form": bolt.form, "side": bolt.side, "gone": bolt.gone, "worn": worn(bolt)}

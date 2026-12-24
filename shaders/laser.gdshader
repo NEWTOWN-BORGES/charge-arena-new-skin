@@ -86,11 +86,11 @@ float tube(float y, float w) {          // a luz de um cilindro visto de lado: 1
 float zone(float x, float from, float to, float aa) { return smoothstep(from - aa, from + aa, x) * smoothstep(to + aa, to - aa, x); }
 
 // O corte que voa: um C de luz com o gume para a frente. `q` em metros, com a origem a meio do gume; `side` = de que lado partiu.
-vec4 cut(vec2 q, float R, float form, float kind, vec3 vivid, float age, float side, float seed, float t, float aa) {
+vec4 cut(vec2 q, float R, float form, float kind, vec3 vivid, float age, float side, float seed, float t, float aa, float frail) {
 	q.y *= side;
 	q.x *= mix(0.80, 0.56, fina);                                   // fundo como um C, e não um arco: a câmara vê-o achatado, e por trás ainda mais
-	float thick = R * 0.45;
-	float trace = 1.0;
+	float thick = R * mix(0.56, 0.20, frail);                       // grosso ao sair, um fio ao fim
+	float trace = mix(1.15, 0.55, frail);
 	bool dark = form == 7.0 || form == 9.0;                         // o que sai das lâminas do eclipse é noite com um fio de luz
 	if (form == 8.0) { q.x += abs(q.y) * 0.46; thick *= 0.92; }                        // a lança: em ponta
 	else if (form == 7.0) { q.y += R * 0.15; q.x += q.y * 0.22; thick *= 1.28; }         // a foice: mais funda, uma ponta mais comprida
@@ -324,7 +324,7 @@ void fragment() {
 		} else if (span.w > 1.5) {
 			seen = wake(form, (1.0 - u) * more.z / r, more.y * 15.5 / r, p.y / r, u, vivid, t, seed);
 		} else if (form == 1.0 || form > 6.5) {
-			seen = cut(p - vec2(len, 0.0), r, form, kind, vivid, more.y, side, seed, t, aa);
+			seen = cut(p - vec2(len, 0.0), r, form, kind, vivid, more.y, side, seed, t, aa, more.z);
 		} else {
 			// Inteira, com um fio de luz da cor de quem a atirou à volta do recorte (nada de halos redondos: não é uma bola).
 			vec2 q = vec2(len - p.x, p.y) / r;
