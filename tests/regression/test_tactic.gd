@@ -189,6 +189,8 @@ func run() -> void:
 	Engine.physics_ticks_per_second = 360
 	Engine.time_scale = 6.0
 	Engine.max_physics_steps_per_frame = 24
+	var robots = load("res://scripts/presentation/robots.gd")
+	robots.force_new = robots.NEW_ROBOTS.values()          # os robôs que vão nos telemóveis
 	d = load("res://scenes/fps_tactic.tscn").instantiate()
 	root.add_child(d)
 	await ticks(6)

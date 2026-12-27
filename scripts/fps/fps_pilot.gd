@@ -281,7 +281,8 @@ func struck(from: Vector3, way: Vector3, reach: float) -> Dictionary:
 	var middle := Vector3(top.x, maxf(top.y - _skull_r - _wide * 0.6, hips.y + 0.05), top.z)
 	var feet := global_position + Vector3(0, 0.1, 0)
 	var best := {}
-	for zone in [["head", top, top, _skull_r], ["body", middle, hips, _wide], ["legs", hips, feet, 0.21]]:
+	# As pernas acabam na anca: a ponta redonda delas não sobe pela barriga.
+	for zone in [["head", top, top, _skull_r], ["body", middle, hips, _wide], ["legs", hips - Vector3(0, 0.21, 0), feet, 0.21]]:
 		var t := _meet(from, way, zone[1], zone[2], zone[3])
 		if t >= 0.0 and t <= reach and (best.is_empty() or t < best.t):
 			best = {"t": t, "part": zone[0]}
