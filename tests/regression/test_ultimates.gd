@@ -130,7 +130,7 @@ func run() -> void:
 	var beam_bites: Array = beam_events.filter(func(e): return e.kind == "sun_ray")
 	check(beam_bites.size() == bites, "The RAIO DE ELITE lasts as long as the sun ray (%d bites)" % beam_bites.size())
 	var beam_taken = beam_before - team_health(beam, 1)
-	check(beam_taken > 0 and beam_taken < before_enemy - team_health(r, 1), "It breaks bricks, but fewer than the sun ray (%d)" % beam_taken)
+	check(beam_taken > 0 and beam_taken <= Rules.ULTIMATE_BUDGET and before_enemy - team_health(r, 1) <= Rules.ULTIMATE_BUDGET, "Both suns stay under the same ceiling (%d)" % beam_taken)
 	# Two bricks a row, wherever it is aimed along the wall.
 	var worst = 0
 	var best = 99
@@ -185,6 +185,16 @@ func run() -> void:
 	var bloom_event: Array = garden_events.filter(func(e): return e.kind == "bloom")
 	check(bloom_event.size() == 1 and bloom_event[0].heal == Rules.BLOOM_HEAL, "The heal is announced for the +2 marks")
 
+	# ---------------------------------------------------------------- equilíbrio
+	for id in ["sun_ray", "sun_beam", "meteors", "thunder", "singularity", "volley", "b_forge"]:
+		var fair = playing(id)
+		aim_at_bricks(fair)
+		var full = team_health(fair, 1)
+		var up = standing(fair, 1)
+		launch(fair)
+		wait(fair, 8.0)
+		check(full - team_health(fair, 1) > 0 and full - team_health(fair, 1) <= Rules.ULTIMATE_BUDGET and standing(fair, 1) == up, "%s: %d vidas, sem partir um tijolo inteiro" % [id, full - team_health(fair, 1)])
+
 	# ---------------------------------------------------------------- plunder
 	var reef = playing("plunder")
 	for i in range(reef.bricks.size()):
@@ -196,13 +206,21 @@ func run() -> void:
 			reef.bricks[i].hp = 0
 			reef.bricks[i].alive = false
 	var mine_before = standing(reef, 0)
-	var theirs_before = standing(reef, 1)
-	var mirror_before: Array = reef.bricks.slice(reef.bricks.size() / 2).map(func(b): return b.hp)
+	var theirs_up: Array = reef.bricks.filter(func(b): return b.team == 1 and b.alive).map(func(b): return b.id)
+	var mine_health = team_health(reef, 0)
 	launch(reef)
 	# The walls cross over in the air first, and the lives change hands when they land.
 	var reef_events: Array = wait(reef, Rules.ULTIMATE_WINDUP + Rules.PLUNDER_SWAP + 0.1)
-	check(standing(reef, 0) == theirs_before and standing(reef, 1) == mine_before and theirs_before != mine_before, "The two walls swap: %d bricks for %d" % [theirs_before, mine_before])
-	check(reef.bricks.slice(0, reef.bricks.size() / 2).map(func(b): return b.hp) == mirror_before, "Brick for brick, in the mirrored place")
+	check(team_health(reef, 0) - mine_health == Rules.ULTIMATE_BUDGET and standing(reef, 0) > mine_before, "The plunder is worth as much as the other ultimates (%d lives)" % (team_health(reef, 0) - mine_health))
+	check(reef.bricks.filter(func(b): return b.team == 1 and b.alive).map(func(b): return b.id).filter(func(id): return id in theirs_up).size() == theirs_up.size(), "And it brings down nothing the rival had standing")
+	# A small difference changes hands whole, brick for brick.
+	var cove = playing("plunder")
+	for i in range(5):
+		cove.bricks[i].hp = 2
+	var mirror_before: Array = cove.bricks.slice(cove.bricks.size() / 2).map(func(b): return b.hp)
+	launch(cove)
+	wait(cove, Rules.ULTIMATE_WINDUP + Rules.PLUNDER_SWAP + 0.1)
+	check(cove.bricks.slice(0, cove.bricks.size() / 2).map(func(b): return b.hp) == mirror_before, "Brick for brick, in the mirrored place")
 	check(reef_events.any(func(e): return e.kind == "plunder"), "The flight is announced so the arena can flash")
 	check(reef_events.any(func(e): return e.kind == "plunder_land"), "And so is the landing, which is when they change hands")
 

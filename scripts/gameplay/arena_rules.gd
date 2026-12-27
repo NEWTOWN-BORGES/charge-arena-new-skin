@@ -103,17 +103,23 @@ const STUN_POWER_SECONDS = 4.5
 # Ultimates. Every one of them glows for two seconds before it goes off, so both sides
 # can see it coming.
 const ULTIMATE_WINDUP = 2.0
+# Todas as ultimates pesam o mesmo, e nenhuma acaba o jogo sozinha: cada uma tira no máximo ULTIMATE_BUDGET vidas à
+# muralha rival, nunca mais de brick_lives - 1 a um tijolo (um inteiro fica de pé) e uma vida ao piloto.
+const ULTIMATE_BUDGET = 60
+const ULTIMATE_BOOST = 15          # o que um combo que engrossa a ultimate lhe junta
+const ULTIMATE_PILOT_BITE = 1
 # Sun ray: a thick beam, wide enough for four bricks of a row, that carries on past the
 # arena. It bites three times.
 const SUN_RAY_SECONDS = 1.5
 const SUN_RAY_TICK = 0.5
-const SUN_RAY_DAMAGE = 2
+const SUN_RAY_DAMAGE = 1
+const SUN_BEAM_DAMAGE = 2
 const SUN_RAY_HALF_WIDTH = 1.35
 # BIT DE ELITE's ray, taught by HÉLIO: the sun ray's own length and bites, drawn two bricks
 # wide, and in every row it crosses it takes the two bricks closest to its line - never
 # the whole band of five the original swallows.
 const SUN_BEAM_SECONDS = SUN_RAY_SECONDS
-const SUN_BEAM_HALF_WIDTH = 0.72
+const SUN_BEAM_HALF_WIDTH = 0.9
 const SUN_BEAM_PER_ROW = 2
 # Meteors and lightning fall on the far half, never on the caster's own bricks.
 const METEOR_SECONDS = 1.0
@@ -141,12 +147,13 @@ const SINGULARITY_REACH = 18.0
 const TURRET_LIVES = 5
 const TURRET_RADIUS = 0.42
 const TURRET_DAMAGE = 2
+const TURRET_SHOTS = 16            # balas de cada sentinela: depois desliga-se
 # Deliberately slower than a pilot's gun: two of them at the normal rate took the rival's
 # whole wall down in thirteen seconds.
 const TURRET_INTERVAL = FIRE_INTERVAL * 2.2
 const TURRET_SPOTS = [Vector2(-3.1, 0.0), Vector2(3.1, 0.0)]
 # Bloom heals two lives, and a brick already whole grows past the usual three.
-const BLOOM_HEAL = 2
+const BLOOM_HEAL = 1
 # The second shelf of the shop: six to attack and four to defend, each an answer to
 # something (an ultimate, a buff, a pilot) or half of a combination.
 const SNIPER_SPEED = 2.1
@@ -220,7 +227,8 @@ const PROJECTILE_KINDS = 8
 const TURRET_FIELDS = 8
 # Sobrecarga, the starter pilot's ultimate: for a few seconds the gauntlet hands out
 # turbocharged rounds by itself, twice as fast as usual.
-const SURGE_SECONDS = 6.0
+const SURGE_SECONDS = 10.0
+const SURGE_DAMAGE = 3
 const SURGE_INTERVAL = FIRE_INTERVAL * 0.5
 # Rajada do Farol: the lantern fires the fan five times over instead of once, so the wave
 # keeps coming while the pilot walks the arc.
@@ -242,7 +250,7 @@ const MISSILE_RADIUS = 0.62
 const BAZOOKA_WINDUP = 0.45
 const BAZOOKA_SPEED = 16.0
 const BAZOOKA_DAMAGE = 2
-const BAZOOKA_RADIUS = 3.0
+const BAZOOKA_RADIUS = 2.4
 # Couraca de cristal: for seven seconds the miner's wall is plated, and every blow that
 # lands on it loses a life on the way in. An ordinary round stops doing anything at all, a
 # turbocharged one bites once instead of twice.
@@ -252,10 +260,10 @@ const PLATING_SOAK = 1
 # The front row takes the worst of it and the rows behind are sheltered by the ones ahead.
 # As heavy as the sun ray, which bites a lane of bricks three times for two: the front two
 # rows are broken, everything behind is struck.
-const SHOCK_FRONT = 6
-const SHOCK_SECOND = 4
+const SHOCK_FRONT = 3
+const SHOCK_SECOND = 2
 const SHOCK_REST = 1
-const SHOCK_PLAYER = 3
+const SHOCK_PLAYER = 1
 # A pilot caught by an ultimate is knocked out of the fight for a moment. Two seconds is
 # long enough to be felt - no walking, no firing, no kit - and short enough that it is a
 # blow and not a sentence.
@@ -863,6 +871,8 @@ static func new_power_state() -> Dictionary:
 		"surge_time": 0.0, "plating_time": 0.0, "plunder_time": 0.0,
 		"freeze_time": 0.0, "magnet_time": 0.0, "pierce_time": 0.0, "thorns_time": 0.0,
 		"ultimate_windup": 0.0, "ultimate_time": 0.0, "ultimate_tick": 0.0, "ultimate_shots": 0, "ultimate_id": "", "ultimate_strength": 1.0,
+		# O que a ultimate em curso ainda pode tirar (-1: sem limite) e o que já tirou a cada tijolo.
+		"blow_left": -1, "blow_taken": {},
 		# last: the power ECO would repeat. used: when each one was fired. combo: seconds left of each combo.
 		# pressed: when each key was pressed, which is what the beat is counted from. chain: the links made so far.
 		"last": "", "used": {}, "pressed": {}, "combo": {}, "shells": [], "chain_at": -100.0, "chain_ids": [],
@@ -1849,6 +1859,9 @@ func fire_ultimate(team: int) -> void:
 	events.append({"kind": "ultimate", "id": id, "team": team, "p": players[team].p, "pilot": acting if acting >= 0 else team, "echo": part < 1.0})
 	state.last = id
 	state.used[id] = elapsed
+	var fat: bool = ["sun_ray_laser", "sun_beam_rapid", "meteors_magnet", "singularity_rapid", "b_forge_pierce"].any(func(combo): return combo.begins_with(id) and combo_on(team, combo))
+	state.blow_left = times(ULTIMATE_BUDGET + (ULTIMATE_BOOST if fat else 0), part)
+	state.blow_taken = {}
 	match id:
 		"sun_ray":
 			# The first bite lands with the flash; the rest are counted out after it.
@@ -1891,7 +1904,7 @@ func fire_ultimate(team: int) -> void:
 		"surge":
 			state.surge_time = SURGE_SECONDS * part
 			players[team].cooldown = 0.0
-			events.append({"kind": "surge", "team": team, "p": players[team].p, "seconds": SURGE_SECONDS * part, "gain": BOOST_DAMAGE - 1})
+			events.append({"kind": "surge", "team": team, "p": players[team].p, "seconds": SURGE_SECONDS * part, "gain": SURGE_DAMAGE - 1})
 		"volley":
 			var salvo: int = times(MISSILE_COUNT, part)
 			state.ultimate_time = MISSILE_GAP * salvo + MISSILE_FLIGHT
@@ -2005,12 +2018,12 @@ func sun_beam_bite(team: int) -> void:
 		var line: Array = rows[row]
 		line.sort_custom(func(a, b): return a[0] < b[0])
 		for pick in line.slice(0, SUN_BEAM_PER_ROW):
-			damage_brick(int(pick[1]), SUN_RAY_DAMAGE, team, bricks[int(pick[1])].p, true)
+			damage_brick(int(pick[1]), SUN_BEAM_DAMAGE, team, bricks[int(pick[1])].p, true)
 	ultimate_blow = false
 	var enemy = 1 - team
 	var to_enemy: Vector2 = players[enemy].p - origin
 	if to_enemy.dot(heading) > 0 and absf(to_enemy.dot(side)) <= SUN_BEAM_HALF_WIDTH:
-		ultimate_hit_player(enemy, SUN_RAY_DAMAGE, players[enemy].p)
+		ultimate_hit_player(enemy, SUN_BEAM_DAMAGE, players[enemy].p)
 	events.append({"kind": "sun_ray", "team": team, "p": origin, "heading": heading, "width": SUN_BEAM_HALF_WIDTH})
 
 func sky_strike(team: int, kind: String, damage: int, radius: float) -> void:
@@ -2278,7 +2291,7 @@ func deploy_turrets(team: int, part: float = 1.0) -> void:
 	# in the open on purpose: they shoot for you, and they can be shot.
 	var spots: Array = TURRET_SPOTS if part >= 1.0 else TURRET_SPOTS.slice(0, 1)
 	for spot in spots:
-		turrets.append({"id": next_id, "team": team, "p": spot, "hp": TURRET_LIVES, "cooldown": TURRET_INTERVAL * 0.5, "alive": true, "aim": forward_direction(team, 0.0), "ghost": combo_on(team, "sentries_ghost")})
+		turrets.append({"id": next_id, "team": team, "p": spot, "hp": TURRET_LIVES, "cooldown": TURRET_INTERVAL * 0.5, "alive": true, "aim": forward_direction(team, 0.0), "ghost": combo_on(team, "sentries_ghost"), "shots": TURRET_SHOTS})
 		next_id += 1
 	events.append({"kind": "sentries", "team": team, "spots": spots.duplicate()})
 
@@ -2330,6 +2343,9 @@ func step_turrets(dt: float) -> void:
 		if turret.cooldown > 0:
 			continue
 		turret.cooldown = TURRET_INTERVAL
+		turret["shots"] = int(turret.get("shots", TURRET_SHOTS)) - 1
+		if int(turret.shots) <= 0:
+			turret.alive = false       # sem munições
 		while balls.size() >= MAX_BALLS:
 			balls.remove_at(0)
 		# The sentry's round: two of damage, standard rate, and no ricochet at all.
@@ -2402,17 +2418,36 @@ func plunder_bricks(team: int) -> void:
 	# Swap the two walls, brick for brick: the layout is already mirrored, so the same
 	# index on the other side is the same place on the other half.
 	var per_team: int = bricks.size() / 2
+	var taken: Array = []          # [o meu, o dele, quanto ganhei nele]
+	var gained := 0
 	for index in range(per_team):
 		var mine: Dictionary = bricks[index if team == 0 else index + per_team]
 		var theirs: Dictionary = bricks[index + per_team if team == 0 else index]
 		var keep: int = mine.hp
 		mine.hp = theirs.hp
-		theirs.hp = keep
-		mine.alive = mine.hp > 0
-		theirs.alive = theirs.hp > 0
-		if theirs.hp > 1 and combo_on(team, "plunder_thorns"):
-			# A gift with a needle in it: whole enough to be taken, one life short.
-			theirs.hp -= 1
+		# O que estava de pé do lado dele não cai na troca: a pilhagem não abre a baliza sozinha.
+		theirs.hp = keep if keep > 0 or mine.hp <= 0 else 1
+		gained += mine.hp - keep
+		if mine.hp > keep:
+			taken.append([mine, theirs, mine.hp - keep])
+	# E não rende mais do que as outras ultimates: o que passar disso volta para ele.
+	var excess: int = gained - ULTIMATE_BUDGET
+	while excess > 0:
+		for pair in taken:
+			if excess > 0 and pair[2] > 0 and pair[0].hp > 1:
+				pair[0].hp -= 1
+				pair[1].hp = mini(pair[1].hp + 1, BRICK_MAX_LIVES)
+				pair[2] -= 1
+				excess -= 1
+		if taken.all(func(pair): return pair[2] <= 0 or pair[0].hp <= 1):
+			break
+	for index in range(bricks.size()):
+		bricks[index].alive = bricks[index].hp > 0
+	if combo_on(team, "plunder_thorns"):
+		# A gift with a needle in it: whole enough to be taken, one life short.
+		for brick in bricks:
+			if brick.team != team and brick.hp > 1:
+				brick.hp -= 1
 	events.append({"kind": "plunder", "team": team, "p": players[team].p})
 
 func pick_pockets(team: int) -> void:
@@ -2721,7 +2756,7 @@ func credit_destroyed_brick(team: int) -> void:
 				players[index].charge[slot] = mini(int(players[index].charge[slot]) + 1, int(entry.charge))
 	for index in range(POWER_SLOTS):
 		var cost = power_charge_cost(team, index)
-		if cost <= 0:
+		if cost <= 0 or (ultimate_blow and index == POWER_SLOTS - 1):
 			continue
 		var previous: int = powers[team].charge[index]
 		powers[team].charge[index] = mini(previous + 1, cost)
@@ -2777,6 +2812,10 @@ func damage_brick(index: int, damage: int, owner: int, at: Vector2, mark: bool =
 		brick["acid"] = INF if combo_on(owner, "acid_rapid") else elapsed + ACID_HOLD
 	# Crystal plating soaks a life off every blow that lands, whatever threw it.
 	var bite: int = maxi(0, damage - (PLATING_SOAK if powers[brick.team].plating_time > 0 else 0))
+	if ultimate_blow and bite > 0:
+		bite = ration(owner, index, bite)
+		if bite <= 0:
+			return                     # (o orçamento desta ultimate já se gastou)
 	brick.hp = maxi(0, brick.hp - bite)
 	brick.alive = brick.hp > 0
 	# `mark`: an ultimate landed this one, so the arena floats the number it took. Ordinary
@@ -2786,9 +2825,21 @@ func damage_brick(index: int, damage: int, owner: int, at: Vector2, mark: bool =
 		cached_firing_angles.clear()
 		credit_destroyed_brick(owner)
 
+# Do que a ultimate queria tirar, o que ainda cabe no orçamento dela e neste tijolo.
+func ration(owner: int, index: int, bite: int) -> int:
+	var state: Dictionary = powers[owner]
+	if int(state.blow_left) < 0:
+		return bite
+	var taken: int = int(state.blow_taken.get(index, 0))
+	var kept: int = maxi(0, mini(mini(bite, int(bricks[index].hp)), mini(int(state.blow_left), brick_lives - 1 - taken)))
+	state.blow_left = int(state.blow_left) - kept
+	state.blow_taken[index] = taken + kept
+	return kept
+
 func ultimate_hit_player(team: int, damage: int, at: Vector2) -> void:
 	# What an ultimate does to a pilot it catches: the damage, and then a moment on the
 	# floor. Worth more than the life it takes, most of the time. A shield takes its share.
+	damage = mini(damage, ULTIMATE_PILOT_BITE)
 	if shielded(team):
 		damage = absorb(team, damage)
 	if damage > 0:
@@ -2937,7 +2988,7 @@ func assist_heading(team: int) -> Vector2:
 func shoot(team: int, power: int = 0) -> void:
 	# The machine gun keeps the cadence of its own stream; every other shot is single.
 	var surged: bool = powers[team].surge_time > 0
-	var bite: int = BOOST_DAMAGE if surged else 1
+	var bite: int = SURGE_DAMAGE if surged else 1
 	if power == 2:
 		var pilot: Dictionary = players[team]
 		pilot.cooldown = RAPID_INTERVAL
