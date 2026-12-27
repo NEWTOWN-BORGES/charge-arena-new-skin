@@ -62,6 +62,7 @@ const MODE_SPOTS := [
 	{"lugar": "Estádio de Voltara", "modo": "ranked"},
 	{"lugar": "Praça do Sol", "modo": "pvp"},
 	{"lugar": "Praia de Voltara", "modo": "marathon"},
+	{"lugar": "Docas", "modo": "tatico"},
 ]
 # As arenas estão na sua miniatura; estas duas não têm uma, e ficam num lugar.
 const ARENA_PLACES := {"treino": "Circuito Aurora", "posto_05": "Posto Eclipse"}
@@ -72,7 +73,7 @@ const PLATES := preload("res://art/ui/icones/arenas.png")
 const PLATE := 192.0
 const PLATES_A_ROW := 6
 const MODE_COLORS := {"quick": Color("ffcf4a"), "arena": Color("ffffff"),
-	"ranked": Color("c79bff"), "pvp": Color("ff5d7a"), "marathon": Color("7ff0c4")}
+	"ranked": Color("c79bff"), "pvp": Color("ff5d7a"), "marathon": Color("7ff0c4"), "tatico": Color("ff8a3a")}
 
 var data := {}
 var BRANCHES := {}

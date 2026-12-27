@@ -22,6 +22,7 @@ const MODES = [
 	{"id": "bosses", "name": "MODO HISTÓRIA", "about": "A aventura do BIT na Taça"},
 	{"id": "marathon", "name": "MARATONA", "about": "Rivais seguidos até perderes"},
 	{"id": "pvp", "name": "PvP", "about": "Dois jogadores na mesma rede, ou o Coliseu"},
+	{"id": "tatico", "name": "TÁTICO 5v5", "about": "Em 1.ª pessoa: planta o núcleo em A, B ou C, ou impede-o"},
 ]
 const RAIL_KEY = Vector2(88, 88)
 # The shortcut bar under the dock on a phone: four keys the full width of the screen.
@@ -33,6 +34,7 @@ const MODE_PICTURES = {
 	"bosses": ["res://art/ui/cards/modos/bosses.jpg", 0.5],
 	"marathon": ["res://art/ui/cards/modos/marathon.jpg", 0.35],
 	"pvp": ["res://art/ui/cards/modos/pvp.jpg", 0.4],
+	"tatico": ["res://art/ui/cards/modos/tatico.jpg", 0.5],
 }
 const CARD_RADIUS = 18.0
 # The cards of the mode sheet: at least this tall, and on a tall phone they grow up to the

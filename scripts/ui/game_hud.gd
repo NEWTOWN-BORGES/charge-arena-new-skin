@@ -2264,6 +2264,8 @@ func play_chosen_mode() -> void:
 			open_ranked()
 		"pvp":
 			open_pvp()
+		"tatico":
+			open_tactic()
 		_:
 			open_world()
 
@@ -5727,6 +5729,12 @@ func play_place(spot: Dictionary) -> void:
 		"marathon":
 			close_bosses()
 			marathon_requested.emit()
+		"tatico":
+			open_tactic()
+
+## O TÁTICO 5v5 (scripts/fps): outra cena; ao sair volta ao mapa (meta "voltara_volta").
+func open_tactic() -> void:
+	get_tree().change_scene_to_file.call_deferred("res://scenes/fps_tactic.tscn")
 
 ## Guarda a câmara e a temporada do mapa para o regresso (main.gd volta a abri-lo).
 func remember_world() -> void:

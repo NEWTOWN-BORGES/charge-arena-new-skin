@@ -393,7 +393,10 @@ func _end_round(side: int, words: String) -> void:
 
 # ---- tiros
 
-func fire(who, from: Vector3, way: Vector3) -> void:
+func struck_by(who, from: Vector3, way: Vector3, reach: float) -> Dictionary:
+	return foe_of(who).struck(from, way, reach)
+
+func fire(who, from: Vector3, way: Vector3, _quiet: bool = false) -> void:
 	var other = foe_of(who)
 	var wall: Dictionary = map.ray(from, from + way * Rules.REACH)
 	var reach: float = from.distance_to(wall.position) if not wall.is_empty() else Rules.REACH

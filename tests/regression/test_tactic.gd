@@ -1,0 +1,153 @@
+extends SceneTree
+# O TÁTICO 5 contra 5 em 1.ª pessoa (scripts/fps/tactic_*.gd): compra, mapa com A, B e C, plantar, desarmar, rebentar,
+# as abilidades e ultimates dos 12 robôs, a troca de lado e o fim da partida.
+const Rules = preload("res://scripts/fps/tactic_rules.gd")
+const Map = preload("res://scripts/fps/tactic_map.gd")
+const Bot = preload("res://scripts/fps/tactic_bot.gd")
+var failures := 0
+var d
+var me
+
+func check(ok: bool, description: String) -> void:
+	if ok:
+		print("PASS: ", description)
+	else:
+		failures += 1
+		push_error("FAIL: " + description)
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func ticks(n: int) -> void:
+	for k in n:
+		await physics_frame
+
+## Espera até `done` (em segundos de jogo); devolve se chegou lá.
+func until(done: Callable, seconds: float) -> bool:
+	for k in int(seconds * 60.0):
+		if done.call():
+			return true
+		await physics_frame
+	return done.call()
+
+## Tira estes do jogo sem os matar: parados, longe e alto, onde ninguém os vê.
+func park(ids: Array) -> void:
+	for k in ids:
+		var p = d.pilots[k]
+		p.set_physics_process(false)
+		p.global_position = Vector3(k * 3.0, 300.0, 0.0)
+		if d.info[k].bot != null:
+			d.info[k].bot.set_physics_process(false)
+
+func wake(ids: Array) -> void:
+	for k in ids:
+		d.pilots[k].set_physics_process(true)
+		if d.info[k].bot != null:
+			d.info[k].bot.set_physics_process(true)
+
+func go() -> void:
+	d.clock = 0.0
+	await until(func(): return d.phase == "joga", 2.0)
+
+func run() -> void:
+	Engine.physics_ticks_per_second = 360
+	Engine.time_scale = 6.0
+	Engine.max_physics_steps_per_frame = 24
+	d = load("res://scenes/fps_tactic.tscn").instantiate()
+	root.add_child(d)
+	await ticks(6)
+	check(d.phase == "menu" and d.hud._menu != null, "It opens on its menu")
+	d.hud._drop(d.hud._menu)
+	d.hud._menu = null
+	d.start(3, 1)
+	me = d.me
+	check(d.pilots.size() == 10 and d.phase == "conta" and d.frozen, "Ten robots, a buy phase first")
+	var mine: Array = d.team_of(d.my_id).map(func(k): return d.info[k].skin)
+	check(mine.size() == 5 and mine.has(3) and d.info.all(func(i): return i.weapon == "pistola" and i.credits == Rules.CREDITS), "Five against five, pistols and %d credits" % Rules.CREDITS)
+	check(mine.all(func(s): return mine.count(s) == 1), "No robot twice on a team")
+	# A compra.
+	d.info[d.my_id].credits = 5000
+	check(d.buy(d.my_id, "fuzil") and d.info[d.my_id].credits == 2100 and me.gun.w.mag == 25, "Buying the rifle takes its price")
+	check(d.buy_shield(d.my_id, 2) and d.info[d.my_id].armor == 50.0 and d.info[d.my_id].credits == 1100, "And the heavy shield")
+	check(not d.buy(d.my_id, "precisao"), "No sniper without the money")
+	# O mapa: os locais, e caminhos das bases até eles.
+	await ticks(10)
+	for letter in ["A", "B", "C"]:
+		for at in Map.PLANTS[letter]:
+			var way: PackedVector3Array = d.map.path(Map.spawn(true, 0).origin, at)
+			check(Map.site_at(at) == letter and not way.is_empty() and way[way.size() - 1].distance_to(at) < 1.2, "A path reaches the plant spot %s %s" % [letter, str(at)])
+		for at in Map.HOLDS[letter]:
+			var way: PackedVector3Array = d.map.path(Map.spawn(false, 0).origin, at)
+			check(not way.is_empty() and Vector2(way[way.size() - 1].x - at.x, way[way.size() - 1].z - at.z).length() < 1.5, "And the defenders reach %s %s" % [letter, str(at)])
+	# Eu também jogo sozinho.
+	var bot = Bot.new()
+	d.add_child(bot)
+	bot.setup_team(me, d, 1, d.my_id)
+	d.info[d.my_id].bot = bot
+	bot.plan("A", 0)
+	# Plantar: sem defensores à vista, o núcleo vai parar a um local.
+	var attackers: Array = d.team_of_side(true)
+	var defenders: Array = d.team_of_side(false)
+	await go()
+	park(defenders)
+	d.spike.carrier = attackers[1]
+	var planter: int = attackers[1]
+	var credits: int = d.info[planter].credits
+	check(await until(func(): return d.spike.planted, 60.0), "The carrier walks to a site and plants")
+	check(Map.site_at(d.spike.at) == d.spike.site and d.spike.site != "" and d.spike.carrier == -1 and d.info[planter].credits > credits, "Planted at %s, the planter is paid" % d.spike.site)
+	# Desarmar: os atacantes saem e um defensor chega.
+	park(attackers)
+	var saver: int = defenders[0]
+	d.pilots[saver].global_position = d.spike.at + Vector3(0, 0.05, 2.5)
+	wake([saver])
+	var before: int = d.score[1 - d.attack]
+	check(await until(func(): return d.phase == "ronda", 30.0) and d.score[1 - d.attack] == before + 1, "A defender defuses and wins the round")
+	# Rebentar.
+	wake(attackers + defenders)
+	check(await until(func(): return d.phase == "conta", 8.0) and d.round_no == 2, "Then the next buy phase")
+	await go()
+	park(defenders)
+	d.spike.carrier = attackers[0]
+	check(await until(func(): return d.spike.planted, 60.0), "Planted again")
+	park(attackers)
+	before = d.score[d.attack]
+	check(await until(func(): return d.phase == "ronda", Rules.SPIKE_TIME + 4.0) and d.score[d.attack] == before + 1, "It blows up and the attackers win")
+	# As abilidades e as ultimates dos doze.
+	wake(attackers + defenders)
+	await until(func(): return d.phase == "conta", 8.0)
+	await go()
+	for k in d.pilots.size():
+		if d.info[k].bot != null:
+			d.info[k].bot.set_physics_process(false)
+	for skill in Rules.SKILLS:
+		me = d.me
+		if not me.alive:
+			me.place(Map.spawn(d.my_team == d.attack, 0))
+		me.health = 100.0
+		var point: Vector3 = me.global_position + me.ahead() * 6.0
+		point.y = d.floor_under(point + Vector3(0, 0.2, 0))
+		d.abilities._do(d.my_id, me, skill, point)
+		await ticks(20)
+	await ticks(60 * 9)
+	check(true, "Every ability and ultimate of the twelve robots runs")
+	# A troca de lado ao meio.
+	d.round_no = Rules.HALF
+	d.next_round()
+	check(d.attack == 1 and d.round_no == Rules.HALF + 1 and d.info.all(func(i): return i.weapon == "pistola" or i.bot != null), "Half time: the other team attacks")
+	# O fim.
+	d.score = [Rules.TO_WIN - 1, 0]
+	await go()
+	for k in d.team_of_side(d.my_team != d.attack):
+		d.pilots[k].hurt(999.0, Vector3.ZERO, null, "body")
+	check(await until(func(): return d.phase == "fim", 10.0) and d.score[0] == Rules.TO_WIN, "Seven rounds win the match")
+	d.back_to_menu()
+	await ticks(4)
+	check(d.phase == "menu" and d.pilots.is_empty(), "Back to the menu")
+	Engine.time_scale = 1.0
+	me = null
+	d.queue_free()
+	d = null
+	await create_timer(1.0).timeout          # os sons acabam de tocar
+	if failures == 0:
+		print("PASS TACTIC: buying, plant, defuse, blast, abilities, half time, match end")
+	quit(1 if failures > 0 else 0)

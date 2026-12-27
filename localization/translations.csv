@@ -1861,3 +1861,104 @@ OURIÇO,OURIÇO,HEDGEHOG,HÉRISSON,ERIZO,RICCIO
 A couraça vem com espinhos.,A couraça vem com espinhos.,The plating comes with thorns.,La cuirasse vient avec des épines.,La coraza viene con espinas.,La corazza arriva con le spine.
 CHUVA IMPERIAL,CHUVA IMPERIAL,IMPERIAL RAIN,PLUIE IMPÉRIALE,LLUVIA IMPERIAL,PIOGGIA IMPERIALE
 O foguete larga seis estilhaços ao rebentar.,O foguete larga seis estilhaços ao rebentar.,The rocket spills six shards as it bursts.,La fusée lâche six éclats en explosant.,El cohete suelta seis esquirlas al estallar.,Il razzo sparge sei schegge esplodendo.
+TÁTICO 5v5,TÁTICO 5v5,TACTICAL 5v5,TACTIQUE 5v5,TÁCTICO 5v5,TATTICO 5v5
+"Em 1.ª pessoa: planta o núcleo em A, B ou C, ou impede-o","Em 1.ª pessoa: planta o núcleo em A, B ou C, ou impede-o","First person: plant the core at A, B or C, or stop it","À la 1re personne : pose le noyau en A, B ou C, ou empêche-le","En 1.ª persona: planta el núcleo en A, B o C, o impídelo","In 1ª persona: piazza il nucleo in A, B o C, o impediscilo"
+TÁTICO 5 CONTRA 5,TÁTICO 5 CONTRA 5,TACTICAL 5 VS 5,TACTIQUE 5 CONTRE 5,TÁCTICO 5 CONTRA 5,TATTICO 5 CONTRO 5
+"PLANTA O NÚCLEO EM A, B OU C — OU IMPEDE-O","PLANTA O NÚCLEO EM A, B OU C — OU IMPEDE-O","PLANT THE CORE AT A, B OR C — OR STOP IT","POSE LE NOYAU EN A, B OU C — OU EMPÊCHE-LE","PLANTA EL NÚCLEO EN A, B O C — O IMPÍDELO","PIAZZA IL NUCLEO IN A, B O C — O IMPEDISCILO"
+%s DE PÉ!,%s DE PÉ!,%s IS BACK UP!,%s EST DE RETOUR !,¡%s EN PIE!,%s È DI NUOVO IN PIEDI!
+A DESARMAR,A DESARMAR,DEFUSING,DÉSAMORÇAGE,DESACTIVANDO,DISINNESCO
+A PLANTAR,A PLANTAR,PLANTING,POSE EN COURS,PLANTANDO,PIAZZAMENTO
+A VER %s,A VER %s,WATCHING %s,TU REGARDES %s,VIENDO A %s,STAI GUARDANDO %s
+ABATES,ABATES,KILLS,ÉLIMINATIONS,BAJAS,ELIMINAZIONI
+BAIXAS,BAIXAS,DEATHS,MORTS,MUERTES,MORTI
+Abates %d · baixas %d · na cabeça %d,Abates %d · baixas %d · na cabeça %d,Kills %d · deaths %d · headshots %d,Éliminations %d · morts %d · tirs à la tête %d,Bajas %d · muertes %d · en la cabeza %d,Eliminazioni %d · morti %d · alla testa %d
+ATACANTES ELIMINADOS,ATACANTES ELIMINADOS,ATTACKERS ELIMINATED,ATTAQUANTS ÉLIMINÉS,ATACANTES ELIMINADOS,ATTACCANTI ELIMINATI
+DEFENSORES ELIMINADOS,DEFENSORES ELIMINADOS,DEFENDERS ELIMINATED,DÉFENSEURS ÉLIMINÉS,DEFENSORES ELIMINADOS,DIFENSORI ELIMINATI
+ATACAS,ATACAS,YOU ATTACK,TU ATTAQUES,ATACAS,ATTACCHI
+DEFENDES,DEFENDES,YOU DEFEND,TU DÉFENDS,DEFIENDES,DIFENDI
+B ou o botão de baixo para comprar,B ou o botão de baixo para comprar,B or the button below to buy,B ou le bouton du bas pour acheter,B o el botón de abajo para comprar,B o il tasto in basso per comprare
+Toca em COMPRAR para comprar,Toca em COMPRAR para comprar,Tap BUY to shop,Touche ACHETER pour acheter,Toca COMPRAR para comprar,Tocca COMPRA per comprare
+COMPRA %d,COMPRA %d,BUY %d,ACHAT %d,COMPRA %d,ACQUISTO %d
+COMPRA · $ %d,COMPRA · $ %d,SHOP · $ %d,BOUTIQUE · $ %d,TIENDA · $ %d,NEGOZIO · $ %d
+ESTÃO A DESARMAR!,ESTÃO A DESARMAR!,THEY'RE DEFUSING!,ILS DÉSAMORCENT !,¡ESTÁN DESACTIVANDO!,STANNO DISINNESCANDO!
+F para %s,F para %s,F to %s,F pour %s,F para %s,F per %s
+FIM DO TEMPO,FIM DO TEMPO,TIME'S UP,TEMPS ÉCOULÉ,SE ACABÓ EL TIEMPO,TEMPO SCADUTO
+LEVAS O NÚCLEO,LEVAS O NÚCLEO,YOU HAVE THE CORE,TU PORTES LE NOYAU,LLEVAS EL NÚCLEO,HAI IL NUCLEO
+LUTA!,LUTA!,FIGHT!,COMBAT !,¡LUCHA!,COMBATTI!
+NÚCLEO APANHADO,NÚCLEO APANHADO,CORE PICKED UP,NOYAU RAMASSÉ,NÚCLEO RECOGIDO,NUCLEO RACCOLTO
+NÚCLEO CAÍDO,NÚCLEO CAÍDO,CORE DROPPED,NOYAU TOMBÉ,NÚCLEO EN EL SUELO,NUCLEO CADUTO
+NÚCLEO DESARMADO,NÚCLEO DESARMADO,CORE DEFUSED,NOYAU DÉSAMORCÉ,NÚCLEO DESACTIVADO,NUCLEO DISINNESCATO
+NÚCLEO PLANTADO EM %s,NÚCLEO PLANTADO EM %s,CORE PLANTED AT %s,NOYAU POSÉ EN %s,NÚCLEO PLANTADO EN %s,NUCLEO PIAZZATO IN %s
+NÚCLEO REBENTOU,NÚCLEO REBENTOU,CORE EXPLODED,LE NOYAU A EXPLOSÉ,EL NÚCLEO EXPLOTÓ,IL NUCLEO È ESPLOSO
+OUTRA VEZ,OUTRA VEZ,AGAIN,ENCORE,OTRA VEZ,ANCORA
+QUADRO,QUADRO,SCOREBOARD,TABLEAU,MARCADOR,TABELLONE
+ROBÔ,ROBÔ,ROBOT,ROBOT,ROBOT,ROBOT
+RONDA %d · %s,RONDA %d · %s,ROUND %d · %s,MANCHE %d · %s,RONDA %d · %s,ROUND %d · %s
+ULT,ULT,ULT,ULT,ULT,ULT
+ULTIMATE RIVAL: %s,ULTIMATE RIVAL: %s,ENEMY ULTIMATE: %s,ULTIME ADVERSE : %s,DEFINITIVA RIVAL: %s,ULTIMATE NEMICA: %s
+VITÓRIA,VITÓRIA,VICTORY,VICTOIRE,VICTORIA,VITTORIA
+PLANTAR,PLANTAR,PLANT,POSER,PLANTAR,PIAZZA
+DESARMAR,DESARMAR,DEFUSE,DÉSAMORCER,DESACTIVAR,DISINNESCA
+PISTOLA,PISTOLA,PISTOL,PISTOLET,PISTOLA,PISTOLA
+CAÇADEIRA,CAÇADEIRA,SHOTGUN,FUSIL À POMPE,ESCOPETA,FUCILE A POMPA
+FUZIL,FUZIL,RIFLE,FUSIL,FUSIL,FUCILE
+PRECISÃO,PRECISÃO,SNIPER,PRÉCISION,PRECISIÓN,PRECISIONE
+SEM ESCUDO,SEM ESCUDO,NO SHIELD,SANS BOUCLIER,SIN ESCUDO,SENZA SCUDO
+ESCUDO LEVE,ESCUDO LEVE,LIGHT SHIELD,BOUCLIER LÉGER,ESCUDO LIGERO,SCUDO LEGGERO
+ESCUDO PESADO,ESCUDO PESADO,HEAVY SHIELD,BOUCLIER LOURD,ESCUDO PESADO,SCUDO PESANTE
+BATEDOR,BATEDOR,SCOUT,ÉCLAIREUR,EXPLORADOR,ESPLORATORE
+ASSALTO,ASSALTO,ASSAULT,ASSAUT,ASALTO,ASSALTO
+CONTROLO,CONTROLO,CONTROL,CONTRÔLE,CONTROL,CONTROLLO
+SUPORTE,SUPORTE,SUPPORT,SOUTIEN,APOYO,SUPPORTO
+VISOR,VISOR,VISOR,VISIÈRE,VISOR,VISORE
+Mostra os rivais à tua frente durante 3 segundos.,Mostra os rivais à tua frente durante 3 segundos.,Shows the enemies in front of you for 3 seconds.,Montre les ennemis devant toi pendant 3 secondes.,Muestra a los rivales delante de ti durante 3 segundos.,Mostra i nemici davanti a te per 3 secondi.
+Um impulso rápido para onde te mexes.,Um impulso rápido para onde te mexes.,A quick burst the way you're moving.,Une impulsion rapide dans ta direction.,Un impulso rápido hacia donde te mueves.,Uno scatto rapido dove ti muovi.
+MOLOTOV,MOLOTOV,MOLOTOV,COCKTAIL MOLOTOV,CÓCTEL MOLOTOV,MOLOTOV
+Põe uma poça de fogo onde apontas.,Põe uma poça de fogo onde apontas.,Sets a pool of fire where you aim.,Crée une flaque de feu là où tu vises.,Crea un charco de fuego donde apuntas.,Crea una pozza di fuoco dove miri.
+FUMO,FUMO,SMOKE,FUMIGÈNE,HUMO,FUMO
+Uma nuvem onde apontas (até 22 m): ninguém vê através dela.,Uma nuvem onde apontas (até 22 m): ninguém vê através dela.,A cloud where you aim (up to 22 m): nobody sees through it.,Un nuage là où tu vises (jusqu'à 22 m) : personne ne voit au travers.,Una nube donde apuntas (hasta 22 m): nadie ve a través.,Una nube dove miri (fino a 22 m): nessuno ci vede attraverso.
+FUMO ORBITAL,FUMO ORBITAL,ORBITAL SMOKE,FUMÉE ORBITALE,HUMO ORBITAL,FUMO ORBITALE
+"Fumo caído do céu, até 45 m.","Fumo caído do céu, até 45 m.","Smoke from the sky, up to 45 m.","De la fumée tombée du ciel, jusqu'à 45 m.","Humo caído del cielo, hasta 45 m.","Fumo dal cielo, fino a 45 m."
+GRAVIDADE,GRAVIDADE,GRAVITY,GRAVITÉ,GRAVEDAD,GRAVITÀ
+Um campo que abranda quem lá está.,Um campo que abranda quem lá está.,A field that slows whoever is inside.,Un champ qui ralentit ceux qui y sont.,Un campo que ralentiza a quien esté dentro.,Un campo che rallenta chi c'è dentro.
+MURO VIVO,MURO VIVO,LIVING WALL,MUR VIVANT,MURO VIVO,MURO VIVENTE
+"Um muro de trepadeiras onde apontas, por 18 segundos.","Um muro de trepadeiras onde apontas, por 18 segundos.","A wall of vines where you aim, for 18 seconds.","Un mur de lianes là où tu vises, pendant 18 secondes.","Un muro de enredaderas donde apuntas, durante 18 segundos.","Un muro di rampicanti dove miri, per 18 secondi."
+CURA,CURA,HEAL,SOIN,CURA,CURA
+Devolve 45 de vida a ti e aos teus por perto.,Devolve 45 de vida a ti e aos teus por perto.,Restores 45 health to you and nearby allies.,Rend 45 points de vie à toi et aux alliés proches.,Devuelve 45 de vida a ti y a los tuyos cercanos.,Ridà 45 di vita a te e agli alleati vicini.
+MURO DE FERRO,MURO DE FERRO,IRON WALL,MUR DE FER,MURO DE HIERRO,MURO DI FERRO
+"Um muro de aço onde apontas, por 18 segundos.","Um muro de aço onde apontas, por 18 segundos.","A steel wall where you aim, for 18 seconds.","Un mur d'acier là où tu vises, pendant 18 secondes.","Un muro de acero donde apuntas, durante 18 segundos.","Un muro d'acciaio dove miri, per 18 secondi."
+COURAÇA,COURAÇA,PLATING,CUIRASSE,CORAZA,CORAZZA
+Ganhas 35 de escudo.,Ganhas 35 de escudo.,You gain 35 shield.,Tu gagnes 35 de bouclier.,Ganas 35 de escudo.,Ottieni 35 di scudo.
+PISCAR,PISCAR,BLINK,CLIGNEMENT,PARPADEO,BALZO
+"Saltas de um sítio para outro, até 8 m.","Saltas de um sítio para outro, até 8 m.","Jump from one spot to another, up to 8 m.","Tu sautes d'un endroit à l'autre, jusqu'à 8 m.","Saltas de un sitio a otro, hasta 8 m.","Salti da un punto all'altro, fino a 8 m."
+ARMADILHA,ARMADILHA,TRAP,PIÈGE,TRAMPA,TRAPPOLA
+Um fio no chão: abranda e denuncia quem o pisar.,Um fio no chão: abranda e denuncia quem o pisar.,A tripwire: slows and reveals whoever steps on it.,Un fil au sol : ralentit et dénonce celui qui marche dessus.,Un hilo en el suelo: ralentiza y delata a quien lo pise.,Un filo a terra: rallenta e rivela chi lo calpesta.
+MINI-TORRE,MINI-TORRE,MINI TURRET,MINI-TOURELLE,MINITORRETA,MINI-TORRETTA
+Uma torre pequena que dispara nos rivais.,Uma torre pequena que dispara nos rivais.,A small turret that shoots the enemies.,Une petite tourelle qui tire sur les ennemis.,Una torreta pequeña que dispara a los rivales.,Una piccola torretta che spara ai nemici.
+CLARÃO,CLARÃO,FLASH,ÉCLAT,DESTELLO,BAGLIORE
+Cega quem estiver a olhar.,Cega quem estiver a olhar.,Blinds whoever is looking.,Aveugle ceux qui regardent.,Ciega a quien esté mirando.,Acceca chi sta guardando.
+ARPÉU,ARPÉU,GRAPPLE,GRAPPIN,GARFIO,RAMPINO
+Puxa-te para onde apontas.,Puxa-te para onde apontas.,Pulls you where you aim.,Te tire là où tu vises.,Te lleva hacia donde apuntas.,Ti tira dove miri.
+BARRIL,BARRIL,BARREL,TONNEAU,BARRIL,BARILE
+Atira um barril que rebenta.,Atira um barril que rebenta.,Throws an exploding barrel.,Lance un tonneau explosif.,Lanza un barril que explota.,Lancia un barile esplosivo.
+ABALO,ABALO,SHOCKWAVE,ONDE DE CHOC,SACUDIDA,ONDA D'URTO
+Uma onda à tua frente que empurra e abranda.,Uma onda à tua frente que empurra e abranda.,A wave ahead that pushes and slows.,Une onde devant toi qui repousse et ralentit.,Una onda delante de ti que empuja y ralentiza.,Un'onda davanti a te che spinge e rallenta.
+CONTAS FEITAS,CONTAS FEITAS,SETTLED SCORE,COMPTES RÉGLÉS,CUENTAS SALDADAS,CONTI FATTI
+Todos os rivais ficam à vista da tua equipa durante 7 segundos.,Todos os rivais ficam à vista da tua equipa durante 7 segundos.,All enemies are revealed to your team for 7 seconds.,Tous les ennemis sont visibles pour ton équipe pendant 7 secondes.,Todos los rivales quedan a la vista de tu equipo durante 7 segundos.,Tutti i nemici sono visibili alla tua squadra per 7 secondi.
+Mísseis sobre os rivais que se veem (desviem-se!).,Mísseis sobre os rivais que se veem (desviem-se!).,Missiles on the enemies in sight (dodge them!).,Des missiles sur les ennemis visibles (esquivez !).,Misiles sobre los rivales a la vista (¡esquivadlos!).,Missili sui nemici in vista (schivateli!).
+Chuva de meteoros onde apontas.,Chuva de meteoros onde apontas.,Meteor shower where you aim.,Pluie de météores là où tu vises.,Lluvia de meteoros donde apuntas.,Pioggia di meteore dove miri.
+Levanta um companheiro caído perto de ti.,Levanta um companheiro caído perto de ti.,Revives a fallen teammate near you.,Relève un allié tombé près de toi.,Levanta a un compañero caído cerca de ti.,Rialza un compagno caduto vicino a te.
+BIGORNAS,BIGORNAS,ANVILS,ENCLUMES,YUNQUES,INCUDINI
+A equipa toda fica com escudo pesado.,A equipa toda fica com escudo pesado.,The whole team gets heavy shields.,Toute l'équipe reçoit un bouclier lourd.,Todo el equipo recibe escudo pesado.,Tutta la squadra riceve lo scudo pesante.
+Um vórtice que puxa e rebenta.,Um vórtice que puxa e rebenta.,A vortex that pulls and then bursts.,Un vortex qui attire puis explose.,Un vórtice que atrae y estalla.,Un vortice che attira ed esplode.
+Duas torres de miniguns por 18 segundos.,Duas torres de miniguns por 18 segundos.,Two minigun turrets for 18 seconds.,Deux tourelles à miniguns pendant 18 secondes.,Dos torretas de miniguns durante 18 segundos.,Due torrette con minigun per 18 secondi.
+Raios na zona que apontas: ferem e atordoam.,Raios na zona que apontas: ferem e atordoam.,Lightning where you aim: hurts and stuns.,Des éclairs là où tu vises : blessent et étourdissent.,Rayos donde apuntas: hieren y aturden.,Fulmini dove miri: feriscono e stordiscono.
+Tu e os teus disparam e recarregam mais depressa e batem mais forte.,Tu e os teus disparam e recarregam mais depressa e batem mais forte.,You and your team fire and reload faster and hit harder.,Toi et les tiens tirez et rechargez plus vite et frappez plus fort.,Tú y los tuyos disparáis y recargáis más rápido y pegáis más fuerte.,Tu e i tuoi sparate e ricaricate più in fretta e colpite più forte.
+SAQUE,SAQUE,PLUNDER,PILLAGE,SAQUEO,SACCHEGGIO
+"Roubas pontos de ultimate, ganhas créditos e vês os rivais.","Roubas pontos de ultimate, ganhas créditos e vês os rivais.","Steal ultimate points, earn credits and see the enemies.","Vole des points d'ultime, gagne des crédits et vois les ennemis.","Robas puntos de definitiva, ganas créditos y ves a los rivales.","Rubi punti ultimate, guadagni crediti e vedi i nemici."
+RAIO DE SOL,RAIO DE SOL,SUN RAY,RAYON SOLAIRE,RAYO DE SOL,RAGGIO DI SOLE
+Um raio que atravessa paredes.,Um raio que atravessa paredes.,A beam that goes through walls.,Un rayon qui traverse les murs.,Un rayo que atraviesa paredes.,Un raggio che attraversa i muri.
+Um foguete que rebenta em grande.,Um foguete que rebenta em grande.,A rocket with a huge blast.,Une roquette à grosse explosion.,Un cohete con una gran explosión.,Un razzo con una grande esplosione.
+IMPULSO,IMPULSO,DASH,ÉLAN,IMPULSO,SCATTO
+CARREGAR,CARREGAR,RELOAD,RECHARGER,RECARGAR,RICARICA
+BAIXAR,BAIXAR,CROUCH,ACCROUPI,AGACHAR,ABBASSA

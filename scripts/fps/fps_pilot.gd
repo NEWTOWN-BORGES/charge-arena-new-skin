@@ -46,6 +46,14 @@ var third := false                             # visto por cima do ombro, em vez
 var _out := 0.0                                # quanto a câmara já saiu (0..1)
 var _back := 2.5
 var moves := {"saltos": 0, "deslizes": 0, "subidas": 0}
+# Para o TÁTICO 5 contra 5 (tactic_match.gd); o duelo deixa tudo como está.
+var id := 0
+var heals := true                              # recupera sozinho depois de um tempo sem levar
+var pace_k := 1.0                              # campos que abrandam
+var shove := Vector3.ZERO                      # um impulso (salto, arpéu): manda nas pernas enquanto dura
+var shove_t := 0.0
+var busy := false                              # a plantar ou a desarmar: não anda nem dispara
+var weapon_fov := Rules.FOV_AIM                # quanto a arma aproxima ao apontar
 
 var robot: Node3D
 var motion
@@ -209,7 +217,7 @@ func shoot_way() -> Vector3:
 	var clear_of_me := from + way * (_back * _out + 0.4)
 	var wall: Dictionary = duel.map.ray(clear_of_me, from + way * Rules.REACH)
 	var far: float = from.distance_to(wall.position) if not wall.is_empty() else Rules.REACH
-	var hit: Dictionary = duel.foe_of(self).struck(from, way, far)
+	var hit: Dictionary = duel.struck_by(self, from, way, far)
 	if not hit.is_empty():
 		far = hit.t
 	var to := from + way * far - eye()
@@ -242,7 +250,7 @@ func duel_struck() -> Dictionary:
 	var from := eye()
 	var way := shoot_way()
 	var wall: Dictionary = duel.map.ray(from, from + way * Rules.REACH)
-	return duel.foe_of(self).struck(from, way, from.distance_to(wall.position) if not wall.is_empty() else Rules.REACH)
+	return duel.struck_by(self, from, way, from.distance_to(wall.position) if not wall.is_empty() else Rules.REACH)
 
 static func _meet(from: Vector3, way: Vector3, a: Vector3, b: Vector3, radius: float) -> float:
 	var pair := Geometry3D.get_closest_points_between_segments(from, from + way * Rules.REACH, a, b)
@@ -257,12 +265,20 @@ func _physics_process(dt: float) -> void:
 	if duel == null or not alive:
 		return
 	hurt_age += dt
-	if hurt_age > Rules.HEAL_AFTER and health < Rules.HEALTH:
+	if heals and hurt_age > Rules.HEAL_AFTER and health < Rules.HEALTH:
 		health = minf(health + Rules.HEAL_RATE * dt, Rules.HEALTH)
 	raise = maxf(raise - dt, 0.0)
 	_stagger = maxf(_stagger - dt, 0.0)
 	_buffer = Rules.BUFFER if wish.take("jump") else _buffer - dt
 	_was = global_position
+	if shove_t > 0.0 and not duel.frozen:
+		shove_t -= dt
+		velocity = shove if shove_t > 0.0 else Vector3(shove.x, 0, shove.z) * 0.35
+		move_and_slide()
+		_is = global_position
+		_grounded = is_on_floor()
+		gun.tick(dt)
+		return
 	if climbing:
 		_climb_step(dt)
 		_is = global_position
@@ -271,7 +287,7 @@ func _physics_process(dt: float) -> void:
 		return
 	var on: bool = is_on_floor()
 	_coyote = Rules.COYOTE if on else _coyote - dt
-	var input: Vector2 = Vector2.ZERO if duel.frozen else wish.move.limit_length(1.0)
+	var input: Vector2 = Vector2.ZERO if duel.frozen or busy else wish.move.limit_length(1.0)
 	var go := Basis(Vector3.UP, yaw) * Vector3(input.x, 0, -input.y)
 	var flat := Vector3(velocity.x, 0, velocity.z)
 	var pace := flat.length()
@@ -294,7 +310,7 @@ func _physics_process(dt: float) -> void:
 	if was_running and not running:
 		raise = Rules.RAISE
 	var speed: float = Rules.CROUCH if crouched else (Rules.RUN if running else Rules.WALK)
-	speed *= lerpf(1.0, Rules.AIM_PACE, ads) * (0.45 if _stagger > 0.0 else 1.0)
+	speed *= lerpf(1.0, Rules.AIM_PACE, ads) * (0.45 if _stagger > 0.0 else 1.0) * pace_k
 	if input.y < -0.2:
 		speed *= 0.85
 	if sliding:
@@ -583,7 +599,7 @@ func _first_person(dt: float, step: float) -> void:
 	# Ao alto abre-se mais, para se ver para os lados.
 	var wide := lerpf(1.32, 1.0, clampf((_aspect() - 0.5) / 0.9, 0.0, 1.0))
 	var fov: float = lerpf(Rules.FOV, Rules.FOV_RUN, maxf(_run_k, _slide_k)) * wide
-	fov = lerpf(fov, Rules.FOV_AIM * lerpf(1.18, 1.0, clampf((_aspect() - 0.5) / 0.9, 0.0, 1.0)), ads * ads * (3.0 - 2.0 * ads))
+	fov = lerpf(fov, weapon_fov * lerpf(1.18, 1.0, clampf((_aspect() - 0.5) / 0.9, 0.0, 1.0)), ads * ads * (3.0 - 2.0 * ads))
 	_fov = lerpf(_fov, fov, minf(dt * 16.0, 1.0))
 	camera.fov = _fov + 4.0 * _out
 	_step_out(dt)

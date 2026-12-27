@@ -134,6 +134,13 @@ func glyph(c: Vector2, id: String, ink: Color, k: float = 1.0) -> void:
 
 ## Desenha um ícone com o centro em c, na cor `ink`: 34 de lado, vezes k. (Quem desenha pede os mipmaps: icon_filter.)
 static func draw_glyph(on: CanvasItem, c: Vector2, id: String, ink: Color, k: float = 1.0) -> void:
+	if id == "tatico":
+		# Uma mira (não está na folha de ícones).
+		on.draw_arc(c, 10.0 * k, 0.0, TAU, 32, ink, 3.2 * k, true)
+		for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			on.draw_line(c + d * 7.0 * k, c + d * 16.0 * k, ink, 3.2 * k, true)
+		on.draw_circle(c, 2.6 * k, ink)
+		return
 	var cell: int = ORDER.find("voltar" if id == "esquerda" else id)
 	if cell < 0:
 		return
