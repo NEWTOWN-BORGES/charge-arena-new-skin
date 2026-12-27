@@ -11752,7 +11752,8 @@
   ],
   "rest": 1.0,
   "screen_face": true,
-  "show_seconds": 2.8
+  "show_seconds": 2.8,
+  "twin": true
  },
  "brotos": {
   "barrel_dir": [
@@ -13578,7 +13579,8 @@
   ],
   "rest": 1.0,
   "screen_face": true,
-  "show_seconds": 2.8
+  "show_seconds": 2.8,
+  "twin": true
  },
  "eclipse7": {
   "barrel_dir": [

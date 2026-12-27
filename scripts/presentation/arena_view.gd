@@ -176,6 +176,7 @@ var projectile_form: Dictionary = {}
 # Os dois cortes dos lados do leque da katana: só se veem, o que acerta é a flecha do meio.
 var fan_cuts: Array = []
 var fan_serial := 0
+var twin_side: Dictionary = {}      # quem tem dois canhões (BROTO) dispara ora um ora outro: 1 = direito, -1 = esquerdo
 const FAN_ANGLE := 0.30
 const FAN_SPEED := 17.0
 const FAN_LIFE := 0.30
@@ -2621,6 +2622,9 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 					var ahead = Vector3(ball.v.x, 0, ball.v.y).normalized()
 					if ahead != Vector3.ZERO and chase_seat == Seat.BEHIND:
 						launch = ahead * launch.dot(ahead) + Vector3(0, launch.y, 0)
+					if twin_side.has(shooter) and ahead != Vector3.ZERO:
+						# Do canhão que disparou: um passo para o lado dele, que se junta ao meio pelo caminho.
+						launch += ahead.cross(Vector3.UP).normalized() * 0.28 * float(twin_side[shooter])
 				if ShotForms.blade(form_of(shooter)):
 					# It leaves the blade, not a barrel: from in front of the chest, wherever the sword went.
 					launch = Vector3(ball.v.x, 0, ball.v.y).normalized() * 0.15 + Vector3(0, 0.95 - flight, 0)
@@ -5529,6 +5533,11 @@ func shot_feedback(team: int, local: bool = false, pilot: int = -1) -> void:
 	gun.get_node("Flash").scale = Vector3.ONE * (0.42 if form == ShotForms.BURST else 0.001)
 	var origin = muzzle_of(pilot)
 	var direction = ahead_of(units[pilot])
+	if units[pilot].get_node("Body").has_meta("twin"):
+		twin_side[pilot] = -float(twin_side.get(pilot, -1.0))
+		if twin_side[pilot] < 0.0:
+			var right: Vector3 = direction.cross(Vector3.UP).normalized()
+			origin -= right * 2.0 * (origin - units[pilot].position).dot(right)
 	if fx != null and form != ShotForms.BURST:
 		fx.release(form, origin, direction, shot_colors[team], int(feel.get_value("muzzle_spark_amount") * (1.0 if local else 0.6)))
 	elif fx != null:

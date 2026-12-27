@@ -49,7 +49,7 @@ ARM.spins = {"rotor": 1, "cano": 1}
 
 
 def rig():
-    return ARM.rig(2 * br.PIVOT - br.SLEEVE[1] - br.TUBE_OUT - 0.030, 2.8, 0.45, limbs=JOINTS)
+    return ARM.rig(2 * br.PIVOT - br.SLEEVE[1] - br.TUBE_OUT - 0.030, 2.8, 0.45, limbs=JOINTS, twin=True)       # os dois braços viram canhão
 
 
 def head_part(p):

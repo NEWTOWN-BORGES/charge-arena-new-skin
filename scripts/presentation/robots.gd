@@ -888,6 +888,8 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 		if not ["spin", "float", "wing", "quill", "shards", "shard", "swing"].any(func(own): return e.has(own)):
 			order.append(node)
 	body.set_meta("rig", order)
+	if bool(rig.get("twin", false)):
+		_build_twin(body)
 	if bool(rig.get("sheath", false)):
 		body.set_meta("rig_sheath", true)       # a arma tira-se da bainha às costas (FAÍSCA)
 	body.set_meta(rest_track, float(rig.get("rest", 1.0)))
@@ -1020,6 +1022,60 @@ static func _holds_gun(arms: Node3D, gun: Node3D, barrel: Array) -> bool:
 	return reach.grow(0.06).has_point(back)
 
 static func carry_gun(body: Node3D) -> void:
+	_carry_gun(body)
+	if body.has_meta("twin"):
+		sync_twin(body)
+
+## O BROTO arma os dois braços: o esquerdo passa a ser o espelho do direito (braço, antebraço e cano), e o dele, com a
+## flor na mão, volta quando a arma recolhe. Copiam-se aqui os nós do direito; sync_twin põe-nos no sítio a cada pose.
+static func _build_twin(body: Node3D) -> void:
+	var arms: Node3D = body.get_node("Arm")
+	var pairs: Array = []
+	var roots: Array = []
+	for original in [arms.get_node_or_null("UpperR"), arms.get_node_or_null("RForearm"), body.get_node_or_null("Gun")]:
+		if original == null:
+			return
+		var copy: Node3D = original.duplicate()
+		copy.name = String(original.name) + "Twin"
+		original.get_parent().add_child(copy)
+		copy.visible = false
+		roots.append([original, copy])
+		_twin_pairs(original, copy, pairs)
+	body.set_meta("twin", {"roots": roots, "pairs": pairs})
+
+static func _twin_pairs(original: Node, copy: Node, pairs: Array) -> void:
+	for i in mini(original.get_child_count(), copy.get_child_count()):
+		var child: Node = original.get_child(i)
+		if child is Node3D:
+			pairs.append([child, copy.get_child(i)])
+		_twin_pairs(child, copy.get_child(i), pairs)
+
+static func sync_twin(body: Node3D) -> void:
+	var twin: Dictionary = body.get_meta("twin")
+	var on: bool = float(body.get_meta("deploy", 1.0)) > 0.012
+	var arms: Node3D = body.get_node("Arm")
+	var mirror := Transform3D(Basis.from_scale(Vector3(-1, 1, 1)), Vector3.ZERO)
+	for pair in twin.roots:
+		var original: Node3D = pair[0]
+		var copy: Node3D = pair[1]
+		copy.visible = on and original.visible
+		if on:
+			# Espelho no plano de simetria do corpo, visto do sítio onde o nó está pendurado.
+			var at: Transform3D = arms.transform if original.get_parent() == arms else Transform3D.IDENTITY
+			copy.transform = at.affine_inverse() * mirror * at * original.transform
+	if on:
+		for pair in twin.pairs:
+			(pair[1] as Node3D).transform = (pair[0] as Node3D).transform
+			(pair[1] as Node3D).visible = (pair[0] as Node3D).visible
+	var left: Node3D = arms.get_node_or_null("UpperL")
+	if left != null:
+		left.visible = not on
+	var pad: Node3D = body.get_node_or_null("PadL")
+	var other: Node3D = body.get_node_or_null("PadR")
+	if on and pad != null and other != null:
+		pad.basis = mirror.basis * other.basis * mirror.basis
+
+static func _carry_gun(body: Node3D) -> void:
 	# Puts the barrel where its housing is: on the arms (Arm joint) when they hold it, else at
 	# its rest on the shoulder; then slides it back along itself by the recoil ("kick" meta).
 	# Call after posing the arms. The barrel never turns on its own.
