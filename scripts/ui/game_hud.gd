@@ -334,6 +334,7 @@ var skin_state: Label
 var skin_progress: ProgressBar
 var skin_swatches: Control
 var skin_thumbs: Array = []
+var hangar_name: Label             # o nome de quem está no palco, pequeno, no topo
 # O hangar é o robô no mundo dele, em ecrã inteiro, e o mínimo por cima: as setas para o seguinte e, em baixo, voltar, EQUIPAR
 # e o menu, que guarda a coleção, os movimentos, a oficina e a ficha (é lá que está o nome). A coleção (hangar_grid) mostra
 # todos em cartões, com o robô inteiro em alta resolução (art/ui/cards/robots, tools/render_robot_cards.gd); um cartão
@@ -608,6 +609,13 @@ func build_skins_menu() -> void:
 		arrow.pressed.connect(func(): step_pilot(step))
 		skins_panel.add_child(arrow)
 		hangar_keys["antes" if step < 0 else "depois"] = arrow
+	hangar_name = label("", 34, Color.WHITE, true)
+	hangar_name.name = "NomeDoPiloto"
+	hangar_name.add_theme_constant_override("outline_size", 10)
+	hangar_name.add_theme_color_override("font_outline_color", Color(UiKit.NIGHT, 0.85))
+	hangar_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hangar_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	skins_panel.add_child(hangar_name)
 	# A barra de baixo: voltar, EQUIPAR e o menu.
 	hangar_dock = make_dock(func():
 		# O que estiver aberto fecha-se primeiro; depois, o hangar.
@@ -1532,6 +1540,7 @@ func refresh_skins() -> void:
 	skins_total.text = tr("COLEÇÃO: %d / %d") % [skins_progress.unlocked_count(), Skins.in_game]
 	var secret: bool = not open and entry.has("secret")      # o MAGNUS IMPERADOR, até a história o mostrar
 	skin_name.text = "???" if secret else String(entry.name)
+	hangar_name.text = skin_name.text
 	skin_weapon.text = tr(String(entry.weapon))
 	# The wall this pilot defends: its own themed brick (a hard skin's with neon).
 	var brick_name = tr(String(Skins.CATALOG[preview_index].get("bricks", ""))).to_upper()
@@ -1696,6 +1705,10 @@ func layout_hangar() -> void:
 	var need: Vector2 = Vector2(width, hangar_foot.get_combined_minimum_size().y)
 	hangar_foot.size = need
 	hangar_foot.position = Vector2(dock.position.x if vertical else size.x - UiKit.SIDE - width, dock.position.y - need.y - 14.0)
+	# A ficha e a oficina já dizem o nome por baixo ou tapam o topo.
+	hangar_name.visible = not hangar_card.visible or workshop_mode
+	hangar_name.position = Vector2(0, safe_top + 18.0)
+	hangar_name.size = Vector2(size.x, 46)
 	var middle: float = viewer_goal().get_center().y - 60.0
 	hangar_keys.antes.position = Vector2(0, middle)
 	hangar_keys.depois.position = Vector2((hangar_foot.position.x if hangar_card.visible and not vertical else size.x) - 60.0, middle)
