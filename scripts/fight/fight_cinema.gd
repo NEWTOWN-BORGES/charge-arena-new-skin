@@ -237,11 +237,11 @@ func _way() -> Vector3:
 ## A câmara segue `who`; se ele desaparecer a meio (uma peça que rebenta), fica a olhar para onde ele estava.
 func _of(who, up := 1.1) -> Callable:
 	var held: WeakRef = weakref(who)
-	var seen: Array = [who.position + Vector3(0, up, 0)]
+	var seen: Array = [who.position + Vector3(0, up * who.big, 0)]
 	return func() -> Vector3:
 		var it = held.get_ref()
 		if it != null:
-			seen[0] = it.position + Vector3(0, up, 0)
+			seen[0] = it.position + Vector3(0, up * it.big, 0)
 		return seen[0]
 
 ## Quem ataca aparece noutro lado do rival e bate.

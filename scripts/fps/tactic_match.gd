@@ -454,7 +454,7 @@ func _in_sight(p) -> bool:
 	if far > 60.0 or (far > 3.0 and not cam.is_position_in_frustum(chest)):
 		return false
 	var side: Vector3 = cam.global_basis.x * 0.3
-	for at in [chest, p.global_position + Vector3(0, 1.75, 0), chest + side, chest - side, p.global_position + Vector3(0, 0.45, 0)]:
+	for at in [chest, p.skull() + Vector3(0, 0.08, 0), chest + side, chest - side, p.global_position + Vector3(0, 0.45, 0)]:
 		if map.clear(cam.global_position, at):
 			return true
 	return false

@@ -10,7 +10,9 @@ const Robots = preload("res://scripts/presentation/robots.gd")
 const Motion = preload("res://scripts/presentation/robot_motion.gd")
 const Wreck = preload("res://scripts/presentation/robot_wreck.gd")
 const PcLook = preload("res://scripts/presentation/pc_look.gd")
-const TALL := 1.82                            # todos com a mesma altura: ninguém é um alvo mais fácil
+const Stature = preload("res://scripts/presentation/robot_stature.gd")
+const TALL := 1.82                            # o BIT; os outros à proporção, e o tiro acerta no que se vê
+const HEAD_LOW := 1.42                        # ninguém tem a cabeça abaixo disto: os tiros saem dos olhos, a 1,60 m
 
 # A arma na mão, à escala 0,3 e colada à câmara: não entra nas paredes.
 const HAND_SCALE := 0.36
@@ -138,7 +140,7 @@ func setup(p_duel, p_side: int, p_skin: int, color: Color, p_mine: bool) -> void
 	if motion != null:
 		motion.snap = false
 		motion.punch = 1.0
-		robot.scale = Vector3.ONE * (TALL / maxf(float(motion._tall), 0.5))
+		_size_up()
 	robot.set_meta("deploy", 1.0)
 	_wreck = Wreck.new()
 	_wreck.setup(robot)
@@ -154,6 +156,43 @@ func setup(p_duel, p_side: int, p_skin: int, color: Color, p_mine: bool) -> void
 		camera.make_current()
 		_make_hand()
 		_show_body(false)
+
+var _skull: Node3D                             # a cabeça e a bacia que se veem: é aí que o tiro acerta
+var _skull_at := Vector3.ZERO
+var _skull_r := 0.185
+var _belt: Node3D
+var _wide := 0.29
+var _crown := 2.1
+
+## O tamanho deste robô ao pé dos outros, e onde tem a cabeça, o tronco e a bacia.
+func _size_up() -> void:
+	robot.scale = Vector3.ONE
+	var box: AABB = Stature.head_box(robot)
+	var size: float = minf(Stature.scale_for(robot, TALL), TALL / maxf(float(motion._tall), 0.5))
+	if box.size != Vector3.ZERO:
+		# O que sobe e sai da cabeça (antenas, folhas, cornos) não conta: a bola assenta no fundo da caixa.
+		var sides: Array = [box.size.x, box.size.y, box.size.z]
+		sides.sort()
+		var ball: float = (sides[0] + minf(sides[1], sides[0] * 1.3)) * 0.25
+		var high: float = box.position.y + ball * 1.05
+		size = maxf(size, HEAD_LOW / high)
+		_skull = robot.get_node("Head")
+		_skull_at = _skull.transform.affine_inverse() * Vector3(0.0, high, clampf(box.get_center().z, -0.05, 0.05))
+		_skull_r = clampf(ball * size * 1.12, 0.17, 0.30)
+		_crown = box.end.y * size + 0.14
+	_belt = robot.get_node_or_null("Pelvis")
+	var pad: Node3D = robot.get_node_or_null("PadR")
+	if pad != null:
+		_wide = clampf(absf(pad.position.x) * size, 0.25, 0.38)
+	robot.scale = Vector3.ONE * size
+
+## O meio da cabeça que se vê.
+func skull() -> Vector3:
+	return _skull.global_transform * _skull_at if _skull != null else eye() + Vector3(0, 0.03, 0)
+
+## Por cima da cabeça: onde se põe o nome ou a seta.
+func crown() -> Vector3:
+	return global_position + Vector3(0, _crown - (Rules.EYE - _eye), 0)
 
 func place(at: Transform3D) -> void:
 	global_position = at.origin
@@ -237,13 +276,12 @@ func mouth() -> Vector3:
 func struck(from: Vector3, way: Vector3, reach: float) -> Dictionary:
 	if not alive:
 		return {}
-	var tip := Basis(Vector3.UP, yaw) * Vector3(lean * Rules.LEAN, 0, 0)
-	var top := global_position + tip + Vector3(0, _eye + 0.03, 0)
-	var middle := global_position + tip * 0.55 + Vector3(0, _eye * 0.80, 0)
-	var hips := global_position + Vector3(0, _eye * 0.52, 0)
+	var top := skull()
+	var hips: Vector3 = _belt.global_position if _belt != null else global_position + Vector3(0, _eye * 0.52, 0)
+	var middle := Vector3(top.x, maxf(top.y - _skull_r - _wide * 0.6, hips.y + 0.05), top.z)
 	var feet := global_position + Vector3(0, 0.1, 0)
 	var best := {}
-	for zone in [["head", top, top, 0.185], ["body", middle, hips, 0.29], ["legs", hips, feet, 0.21]]:
+	for zone in [["head", top, top, _skull_r], ["body", middle, hips, _wide], ["legs", hips, feet, 0.21]]:
 		var t := _meet(from, way, zone[1], zone[2], zone[3])
 		if t >= 0.0 and t <= reach and (best.is_empty() or t < best.t):
 			best = {"t": t, "part": zone[0]}

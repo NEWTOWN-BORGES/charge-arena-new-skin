@@ -196,6 +196,8 @@ func _combo(f, _enemy, side: Dictionary) -> void:
 		f.press("ataque")
 
 func _call(side: Dictionary) -> void:
+	if game.clock > Rules.ROUND_TIME - 3.0:
+		return      # primeiro medem-se os dois
 	for slot in [1, 2, 0]:
 		if slot != side.lead and side.wait[slot] <= 0.0 and game.call_support(team, slot):
 			return

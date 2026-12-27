@@ -167,6 +167,13 @@ func sights() -> void:
 	p.place(Transform3D(Basis.IDENTITY, Vector3(18, 0.1, 4)))
 	await ticks(30)
 	check(not d.map.clear(d.me.eye(), p.chest()) and not d.marked(foe), "Nor through a wall")
+	# O tiro acerta no que se vê: a cabeça onde ela está, o tronco e as pernas, e por cima passa.
+	for k in others:
+		var who = d.pilots[k]
+		var from: Vector3 = who.global_position + Vector3(0, 1.5, 0) + who.ahead() * 6.0
+		var part := func(at: Vector3) -> String: return String(who.struck(from, (at - from).normalized(), 40.0).get("part", ""))
+		var got: Array = [part.call(who.skull()), part.call(who.skull().lerp(who.global_position, 0.38)), part.call(who.global_position + Vector3(0, 0.3, 0)), part.call(who.crown() + Vector3(0, 0.25, 0))]
+		check(got == ["head", "body", "legs", ""] and who.skull().y - who.global_position.y > 1.3 and who.skull().y - who.global_position.y < 2.05, "Skin %d is hit where it shows: %s" % [who.skin, str(got)])
 	var third: bool = d.third
 	if third:
 		d.change_view()

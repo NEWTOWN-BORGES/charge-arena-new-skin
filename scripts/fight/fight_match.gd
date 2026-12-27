@@ -453,6 +453,10 @@ func _part_them() -> void:
 		var push := (0.95 - far) * 0.5
 		a.position -= Vector3(way.x, 0, way.y) * push
 		b.position += Vector3(way.x, 0, way.y) * push
+		# À beira do ringue o empurrão não tira ninguém para fora.
+		for f in [a, b]:
+			var flat := Vector2(f.position.x, f.position.z).limit_length(Rules.RADIUS)
+			f.position = Vector3(flat.x, f.position.y, flat.y)
 
 # ---- o que um golpe faz
 

@@ -294,7 +294,7 @@ func _draw_markers(me, u: float) -> void:
 		var p = duel.pilots[k]
 		if k == duel.my_id or not p.alive:
 			continue
-		var head: Vector3 = p.global_position + Vector3(0, 2.25, 0)
+		var head: Vector3 = p.crown()
 		var at := _screen(head)
 		if at.x < -900.0:
 			continue

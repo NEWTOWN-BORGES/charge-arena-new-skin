@@ -804,7 +804,6 @@ func show_pause(on: bool) -> void:
 		return
 	_menu = _sheet(0.76)
 	_menu.add_child(_line(tr("PAUSA"), 8.0 * unit, PALE, true))
-	var f = game.leader(game.my_team)
 	var how := GridContainer.new()
 	how.columns = 2
 	how.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -828,8 +827,6 @@ func show_pause(on: bool) -> void:
 		game.open_menu(), 3.8 * unit))
 	last.add_child(_plate(tr("CONTINUAR"), true, func(): game.pause(false), 5.2 * unit))
 	_menu.add_child(last)
-	if f == null:
-		pass
 
 func show_result(won: bool) -> void:
 	_drop(_menu)

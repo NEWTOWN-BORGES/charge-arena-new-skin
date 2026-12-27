@@ -9,7 +9,9 @@ const Gestures = preload("res://scripts/presentation/robot_clips.gd")
 const Robots = preload("res://scripts/presentation/robots.gd")
 const Motion = preload("res://scripts/presentation/robot_motion.gd")
 const Trail = preload("res://scripts/fight/fight_trail.gd")
-const TALL := 1.95
+const Stature = preload("res://scripts/presentation/robot_stature.gd")
+const TALL := 1.95                     # o BIT; os outros à proporção (robot_stature.gd)
+const CEILING := 10.0                  # mais alto do que isto não se sobe, por muito que se leve
 const BUFFER := 0.24                   # um botão carregado um pouco antes do tempo ainda conta
 
 var game
@@ -26,6 +28,7 @@ var alive := true
 var broken := false                    # desfeito em peças (K.O.): já não há corpo para mexer
 var third := true                      # para os efeitos do TÁTICO: vê-se sempre de fora
 var shot := Color("5fe6ff")
+var big := 1.0                         # a altura deste ao pé do BIT
 
 var vel := Vector3.ZERO
 var yaw := 0.0
@@ -98,7 +101,8 @@ func dress(p_skin: int) -> void:
 	motion.snap = false
 	motion.own = 1.0
 	motion.stage = _stage
-	robot.scale = Vector3.ONE * (TALL / maxf(float(motion._tall), 0.5))
+	robot.scale = Vector3.ONE * Stature.scale_for(robot, TALL)
+	big = clampf(Stature.head_box(robot).end.y * robot.scale.y / (Stature.BIT_HEAD * TALL / Stature.BIT_TALL), 0.8, 1.05)
 	_deploy = 1.0 if blade() else 0.0
 	robot.set_meta("deploy", _deploy)
 	var own := String(game.Skins.CATALOG[skin].shot)
@@ -121,10 +125,10 @@ func grounded() -> bool:
 	return position.y <= 0.02 and vel.y <= 0.0
 
 func chest() -> Vector3:
-	return global_position + Vector3(0, 1.15, 0)
+	return global_position + Vector3(0, 1.15 * big, 0)
 
 func eye() -> Vector3:
-	return global_position + Vector3(0, 1.6, 0)
+	return global_position + Vector3(0, 1.6 * big, 0)
 
 func ahead() -> Vector3:
 	return Basis(Vector3.UP, yaw) * Vector3.FORWARD
@@ -601,6 +605,9 @@ func _travel(dt: float) -> void:
 			vel.y -= pull * dt
 		floaty = maxf(floaty - dt, 0.0) if state == "voa" else floaty
 	position += vel * dt
+	if position.y > CEILING:
+		position.y = CEILING
+		vel.y = minf(vel.y, 0.0)
 	if position.y <= 0.0:
 		var fall := -vel.y
 		position.y = 0.0
@@ -672,8 +679,8 @@ func draw_body(dt: float) -> void:
 		_tilt = want
 	else:
 		_tilt = lerp_angle(_tilt, want, minf(dt * (16.0 if state == "chao" else 11.0), 1.0))
-	var mid := Vector3(0, 0.95, 0)
-	var low := lerpf(0.0, -0.72, sin(clampf(absf(wrapf(_tilt, -PI, PI)), 0.0, PI * 0.5))) if state in ["chao", "levanta"] else 0.0
+	var mid := Vector3(0, 0.95 * big, 0)
+	var low := lerpf(0.0, 0.23 - 0.95 * big, sin(clampf(absf(wrapf(_tilt, -PI, PI)), 0.0, PI * 0.5))) if state in ["chao", "levanta"] else 0.0
 	var turn := Basis(Vector3.RIGHT, _tilt)
 	pivot.transform = Transform3D(turn, mid - turn * mid + Vector3(0, low, 0))
 	var flat := vel if state in ["livre", "salto", "esquiva"] else vel * 0.0
