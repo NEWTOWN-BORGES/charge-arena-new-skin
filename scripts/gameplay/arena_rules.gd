@@ -1617,6 +1617,53 @@ func combo(team: int, entry: Dictionary, grade: int = 1) -> void:
 			for rocket in rockets:
 				if int(rocket.team) == team and String(rocket.kind) == "bazooka":
 					rocket.radius = BAZOOKA_RADIUS * 1.35
+		# Os segundos combos: com a ultimate ainda a brilhar, fire_ultimate (ou a queda) lê-os; já saída, caem logo.
+		"sun_ray_blast":
+			if state.ultimate_windup <= 0:
+				sun_bursts(team)
+		"thunder_rapid":
+			if falling:
+				state.ultimate_shots += 6
+				state.ultimate_time += THUNDER_SECONDS / THUNDER_COUNT * 6.0
+		"singularity_magnet":
+			if state.ultimate_windup <= 0 and state.ultimate_time <= 0:
+				hunters(team)
+		"sentries_rapid":
+			for turret in turrets:
+				if int(turret.team) == team and not turret.get("hot", false):
+					turret["hot"] = true
+					turret.shots += TURRET_SHOTS / 2
+		"bloom_rebuild":
+			if state.ultimate_windup <= 0:
+				rebuild_bricks(team, 0.5)
+		"plunder_drain":
+			if state.ultimate_windup <= 0:
+				drain_ultimate(team)
+		"surge_rapid":
+			if state.surge_time > 0:
+				state.surge_time += 4.0
+		"volley_magnet":
+			if falling:
+				state.ultimate_shots += 2
+				state.ultimate_time += MISSILE_GAP * 2.0
+		"plating_thorns":
+			if state.plating_time > 0:
+				thorn_coat(team, state.plating_time)
+
+## SOL EXPLOSIVO: três meteoros pequenos sobre a muralha do rival.
+func sun_bursts(team: int) -> void:
+	for k in range(3):
+		sky_strike(team, "meteor", 1, METEOR_RADIUS)
+
+## HORIZONTE: seis balas caçadoras em leque à saída do vórtice.
+func hunters(team: int) -> void:
+	for k in range(6):
+		spawn_ball(team, forward_direction(team, players[team].angle).rotated(lerpf(-1.1, 1.1, k / 5.0)), 0)
+		balls.back()["swarm"] = true
+
+func thorn_coat(team: int, seconds: float) -> void:
+	powers[team].thorns_time = maxf(powers[team].thorns_time, seconds)
+	events.append({"kind": "thorns", "team": team, "p": players[team].p, "seconds": seconds})
 
 func activate_power(team: int, index: int) -> bool:
 	if not can_activate_power(team, index):
@@ -1859,7 +1906,7 @@ func fire_ultimate(team: int) -> void:
 	events.append({"kind": "ultimate", "id": id, "team": team, "p": players[team].p, "pilot": acting if acting >= 0 else team, "echo": part < 1.0})
 	state.last = id
 	state.used[id] = elapsed
-	var fat: bool = ["sun_ray_laser", "sun_beam_rapid", "meteors_magnet", "singularity_rapid", "b_forge_pierce"].any(func(combo): return combo.begins_with(id) and combo_on(team, combo))
+	var fat: bool = ["sun_ray_laser", "sun_beam_rapid", "meteors_magnet", "singularity_rapid", "b_forge_pierce", "sun_ray_blast", "meteors_cluster", "thunder_rapid", "sentries_rapid", "volley_magnet", "b_forge_cluster"].any(func(combo): return combo.begins_with(id) and combo_on(team, combo))
 	state.blow_left = times(ULTIMATE_BUDGET + (ULTIMATE_BOOST if fat else 0), part)
 	state.blow_taken = {}
 	match id:
@@ -1869,6 +1916,8 @@ func fire_ultimate(team: int) -> void:
 			state.ultimate_tick = SUN_RAY_TICK
 			state.ultimate_shots = times(roundi(SUN_RAY_SECONDS / SUN_RAY_TICK), part) - 1
 			sun_ray_bite(team)
+			if combo_on(team, "sun_ray_blast"):
+				sun_bursts(team)
 		"sun_beam":
 			var bites: int = times(roundi(SUN_BEAM_SECONDS / SUN_RAY_TICK), part) + (2 if combo_on(team, "sun_beam_rapid") else 0)
 			state.ultimate_time = SUN_RAY_TICK * bites
@@ -1885,6 +1934,9 @@ func fire_ultimate(team: int) -> void:
 			state.ultimate_time = THUNDER_SECONDS * part
 			state.ultimate_tick = THUNDER_SECONDS / THUNDER_COUNT
 			state.ultimate_shots = times(THUNDER_COUNT, part) - 1
+			if combo_on(team, "thunder_rapid"):
+				state.ultimate_shots += 6
+				state.ultimate_time += THUNDER_SECONDS / THUNDER_COUNT * 6.0
 			sky_strike(team, "thunder", THUNDER_DAMAGE, THUNDER_RADIUS)
 		"singularity":
 			state.ultimate_time = SINGULARITY_PULL
@@ -1895,18 +1947,22 @@ func fire_ultimate(team: int) -> void:
 			deploy_turrets(team, part)
 		"bloom":
 			bloom_bricks(team, times(BLOOM_HEAL, part))
+			if combo_on(team, "bloom_rebuild"):
+				rebuild_bricks(team, 0.5)
 		"plunder":
 			if part < 1.0:
 				# Swapping the walls again would only give them back: the echo picks pockets instead.
 				pick_pockets(team)
 			else:
 				state.plunder_time = PLUNDER_SWAP
+			if combo_on(team, "plunder_drain"):
+				drain_ultimate(team)
 		"surge":
-			state.surge_time = SURGE_SECONDS * part
+			state.surge_time = SURGE_SECONDS * part + (4.0 if combo_on(team, "surge_rapid") else 0.0)
 			players[team].cooldown = 0.0
 			events.append({"kind": "surge", "team": team, "p": players[team].p, "seconds": SURGE_SECONDS * part, "gain": SURGE_DAMAGE - 1})
 		"volley":
-			var salvo: int = times(MISSILE_COUNT, part)
+			var salvo: int = times(MISSILE_COUNT, part) + (2 if combo_on(team, "volley_magnet") else 0)
 			state.ultimate_time = MISSILE_GAP * salvo + MISSILE_FLIGHT
 			state.ultimate_tick = MISSILE_GAP
 			state.ultimate_shots = salvo - 1
@@ -1964,6 +2020,8 @@ func fire_ultimate(team: int) -> void:
 			state.plating_time = PLATING_SECONDS * part
 			if combo_on(team, "plating_mirror"):
 				state.mirror_time = maxf(state.mirror_time, state.plating_time)
+			if combo_on(team, "plating_thorns"):
+				thorn_coat(team, state.plating_time)
 			events.append({"kind": "plating", "team": team, "p": players[team].p, "seconds": PLATING_SECONDS * part, "gain": PLATING_SOAK})
 
 func sun_ray_bite(team: int, half_width: float = SUN_RAY_HALF_WIDTH) -> void:
@@ -1995,6 +2053,7 @@ func sun_ray_bite(team: int, half_width: float = SUN_RAY_HALF_WIDTH) -> void:
 
 func sun_beam_bite(team: int) -> void:
 	# Two bricks a row: of the bricks under the beam, each row gives up the two nearest its line.
+	var half: float = SUN_BEAM_HALF_WIDTH * (1.35 if combo_on(team, "sun_beam_ghost") else 1.0)       # AURORA
 	ultimate_blow = true
 	var origin: Vector2 = players[team].p
 	var heading: Vector2 = forward_direction(team, players[team].angle)
@@ -2008,7 +2067,7 @@ func sun_beam_bite(team: int) -> void:
 		var offset: Vector2 = brick.p - origin
 		var along = offset.dot(heading)
 		var across = absf(offset.dot(side))
-		if along < 0 or along > reach or across > SUN_BEAM_HALF_WIDTH + brick_extent.x:
+		if along < 0 or along > reach or across > half + brick_extent.x:
 			continue
 		var row = snappedf(brick.p.y, 0.1)
 		if not rows.has(row):
@@ -2022,9 +2081,9 @@ func sun_beam_bite(team: int) -> void:
 	ultimate_blow = false
 	var enemy = 1 - team
 	var to_enemy: Vector2 = players[enemy].p - origin
-	if to_enemy.dot(heading) > 0 and absf(to_enemy.dot(side)) <= SUN_BEAM_HALF_WIDTH:
+	if to_enemy.dot(heading) > 0 and absf(to_enemy.dot(side)) <= half:
 		ultimate_hit_player(enemy, SUN_BEAM_DAMAGE, players[enemy].p)
-	events.append({"kind": "sun_ray", "team": team, "p": origin, "heading": heading, "width": SUN_BEAM_HALF_WIDTH})
+	events.append({"kind": "sun_ray", "team": team, "p": origin, "heading": heading, "width": half})
 
 func sky_strike(team: int, kind: String, damage: int, radius: float) -> void:
 	# One strike somewhere over the rival's half, inside the arena outline.
@@ -2064,6 +2123,10 @@ func sky_hit(team: int, kind: String, damage: int, radius: float, at: Vector2) -
 	if kind == "missile" and combo_on(team, "volley_cluster"):
 		# Each missile spills three shards back towards the rest of the wall.
 		shed_shards(team, at, Vector2(0, 1 if enemy == 1 else -1), 3)
+	if kind == "meteor" and combo_on(team, "meteors_cluster"):
+		shed_shards(team, at, Vector2(0, 1 if enemy == 1 else -1), 2)
+	if kind == "bazooka" and combo_on(team, "b_forge_cluster"):
+		shed_shards(team, at, Vector2(0, 1 if enemy == 1 else -1), 6)
 	events.append({"kind": kind, "team": team, "p": at, "radius": radius})
 
 # Rockets in the air: {team, at, t (seconds to impact), damage, radius, kind}. The damage
@@ -2287,13 +2350,16 @@ func shock_wave(team: int) -> void:
 			ball.v = (away.normalized() if away.length() > 0.001 else Vector2.UP) * BALL_SPEED
 			ball.ttl = BALL_LIFE
 	events.append({"kind": "shock_wave", "team": team, "p": core, "marks": marks})
+	if combo_on(team, "singularity_magnet"):
+		hunters(team)
 
 func deploy_turrets(team: int, part: float = 1.0) -> void:
 	# Two platforms in the middle of the ring, one on each side of the centre. They stand
 	# in the open on purpose: they shoot for you, and they can be shot.
 	var spots: Array = TURRET_SPOTS if part >= 1.0 else TURRET_SPOTS.slice(0, 1)
 	for spot in spots:
-		turrets.append({"id": next_id, "team": team, "p": spot, "hp": TURRET_LIVES, "cooldown": TURRET_INTERVAL * 0.5, "alive": true, "aim": forward_direction(team, 0.0), "ghost": combo_on(team, "sentries_ghost"), "shots": TURRET_SHOTS})
+		var hot_guns: bool = combo_on(team, "sentries_rapid")
+		turrets.append({"id": next_id, "team": team, "p": spot, "hp": TURRET_LIVES, "cooldown": TURRET_INTERVAL * 0.5, "alive": true, "aim": forward_direction(team, 0.0), "ghost": combo_on(team, "sentries_ghost"), "shots": TURRET_SHOTS + (TURRET_SHOTS / 2 if hot_guns else 0), "hot": hot_guns})
 		next_id += 1
 	events.append({"kind": "sentries", "team": team, "spots": spots.duplicate()})
 
@@ -2344,7 +2410,7 @@ func step_turrets(dt: float) -> void:
 		turret.aim = (target - turret.p).normalized()
 		if turret.cooldown > 0:
 			continue
-		turret.cooldown = TURRET_INTERVAL
+		turret.cooldown = TURRET_INTERVAL * (0.5 if turret.get("hot", false) else 1.0)
 		turret["shots"] = int(turret.get("shots", TURRET_SHOTS)) - 1
 		if int(turret.shots) <= 0:
 			turret.alive = false       # sem munições

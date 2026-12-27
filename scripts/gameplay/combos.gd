@@ -33,7 +33,7 @@ const LIST := [
 	{"id": "stun_magnet", "pace": 3, "of": ["stun", "magnet"], "name": "TEMPESTADE MAGNÉTICA", "about": "O choque larga oito balas que perseguem os tijolos."},
 	{"id": "freeze_drain", "pace": 2, "of": ["freeze", "drain"], "name": "HIBERNAÇÃO", "about": "O dreno rouba o dobro e o gelo dura mais dois segundos."},
 	{"id": "dome_weld", "pace": 1, "of": ["dome", "weld"], "name": "ESTUFA", "about": "Debaixo da cúpula, cada tijolo ferido ganha uma vida a cada dois segundos."},
-	# Um por cada ultimate: o combo de assinatura de cada robô.
+	# Dois por cada ultimate: o de assinatura de cada robô (os primeiros doze) e um segundo, com outra abilidade.
 	{"id": "sun_ray_laser", "pace": 2, "of": ["sun_ray", "laser"], "name": "DOIS SÓIS", "about": "O raio de sol fica muito mais largo."},
 	{"id": "sun_beam_rapid", "pace": 2, "of": ["sun_beam", "rapid"], "name": "RAIO CONTÍNUO", "about": "O raio dura mais e morde mais duas vezes."},
 	{"id": "meteors_magnet", "pace": 2, "of": ["meteors", "magnet"], "name": "CHUVA DE ESTRELAS", "about": "Caem mais seis meteoros."},
@@ -46,6 +46,18 @@ const LIST := [
 	{"id": "volley_cluster", "pace": 3, "of": ["volley", "cluster"], "name": "CHUVA DE ESTILHAÇOS", "about": "Cada míssil larga três estilhaços ao rebentar."},
 	{"id": "plating_mirror", "pace": 2, "of": ["plating", "mirror"], "name": "DIAMANTE", "about": "A couraça também devolve as balas."},
 	{"id": "b_forge_pierce", "pace": 3, "of": ["b_forge", "pierce"], "name": "BROCA IMPERIAL", "about": "O foguete fura mais fundo e rebenta num raio maior."},
+	{"id": "sun_ray_blast", "pace": 3, "of": ["sun_ray", "blast"], "name": "SOL EXPLOSIVO", "about": "O raio de sol solta três meteoros sobre a muralha."},
+	{"id": "sun_beam_ghost", "pace": 2, "of": ["sun_beam", "ghost"], "name": "AURORA", "about": "O raio sai um terço mais largo."},
+	{"id": "meteors_cluster", "pace": 3, "of": ["meteors", "cluster"], "name": "ESTRELAS PARTIDAS", "about": "Cada meteoro larga dois estilhaços ao cair."},
+	{"id": "thunder_rapid", "pace": 3, "of": ["thunder", "rapid"], "name": "TROVOADA", "about": "Caem mais seis raios."},
+	{"id": "singularity_magnet", "pace": 2, "of": ["singularity", "magnet"], "name": "HORIZONTE", "about": "Quando o vórtice rebenta, solta seis balas caçadoras."},
+	{"id": "sentries_rapid", "pace": 2, "of": ["sentries", "rapid"], "name": "CANOS A FERVER", "about": "As miniguns disparam ao dobro e levam mais balas."},
+	{"id": "bloom_rebuild", "pace": 1, "of": ["bloom", "rebuild"], "name": "PRIMAVERA", "about": "A muralha floresce e ainda se levantam tijolos caídos."},
+	{"id": "plunder_drain", "pace": 2, "of": ["plunder", "drain"], "name": "SAQUE TOTAL", "about": "O saque leva também carga à ultimate do rival."},
+	{"id": "surge_rapid", "pace": 2, "of": ["surge", "rapid"], "name": "DOSE DUPLA", "about": "A sobrecarga dura mais quatro segundos."},
+	{"id": "volley_magnet", "pace": 2, "of": ["volley", "magnet"], "name": "TELEGUIADOS", "about": "Saem mais dois mísseis."},
+	{"id": "plating_thorns", "pace": 1, "of": ["plating", "thorns"], "name": "OURIÇO", "about": "A couraça vem com espinhos."},
+	{"id": "b_forge_cluster", "pace": 3, "of": ["b_forge", "cluster"], "name": "CHUVA IMPERIAL", "about": "O foguete larga seis estilhaços ao rebentar."},
 ]
 
 ## O combo destas duas, por qualquer ordem, ou vazio.

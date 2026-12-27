@@ -380,9 +380,9 @@ func run() -> void:
 	# ------------------------------------------------ e os das ultimates
 	var landed := func(id: String, with: String, first: bool) -> Array:
 		# `first`: the power goes in before the ultimate; otherwise while it glows.
-		var m = playing([with, "blast", id], ["blast", "air", ""])
+		var m = playing([with, "air" if with == "blast" else "blast", id], ["blast", "air", ""])
 		m.barriers = []
-		if with == "rapid" or with == "ghost" or with == "thorns" or with == "magnet" or with == "mirror" or with == "pierce" or with == "laser" or with == "emp" or with == "cluster":
+		if true:
 			if first:
 				press(m, 0)
 				step(m, 0.05)
@@ -394,7 +394,9 @@ func run() -> void:
 		m.events.clear()
 		return [m, seen + step(m, 5.0)]
 	for pair in [["sun_beam", "rapid"], ["meteors", "magnet"], ["thunder", "emp"], ["singularity", "rapid"], ["sentries", "ghost"], ["bloom", "thorns"], ["plunder", "thorns"],
-			["surge", "magnet"], ["volley", "cluster"], ["plating", "mirror"], ["b_forge", "pierce"], ["sun_ray", "laser"]]:
+			["surge", "magnet"], ["volley", "cluster"], ["plating", "mirror"], ["b_forge", "pierce"], ["sun_ray", "laser"],
+			["sun_ray", "blast"], ["sun_beam", "ghost"], ["meteors", "cluster"], ["thunder", "rapid"], ["singularity", "magnet"], ["sentries", "rapid"], ["bloom", "rebuild"],
+			["plunder", "drain"], ["surge", "rapid"], ["volley", "magnet"], ["plating", "thorns"], ["b_forge", "cluster"]]:
 		var id: String = Combos.of(pair[0], pair[1]).id
 		for first in [true, false]:
 			var got: Array = landed.call(pair[0], pair[1], first)
@@ -412,6 +414,23 @@ func run() -> void:
 	check(rain[0].bricks.filter(func(b): return b.team == 1 and b.alive).any(func(b): return b.hp == Rules.BRICK_LIVES - 1), "PRESENTE ENVENENADO: the rival's new wall is a life short")
 	rain = landed.call("volley", "cluster", true)
 	check(rain[1].filter(func(e): return e.kind == "missile").size() == Rules.MISSILE_COUNT, "CHUVA DE ESTILHACOS keeps its four missiles")
+	rain = landed.call("sun_ray", "blast", true)
+	check(rain[1].filter(func(e): return e.kind == "meteor").size() == 3, "SOL EXPLOSIVO: three meteors")
+	rain = landed.call("sun_beam", "ghost", true)
+	check(rain[1].filter(func(e): return e.kind == "sun_ray").all(func(e): return e.width > Rules.SUN_BEAM_HALF_WIDTH * 1.3), "AURORA: a wider beam")
+	rain = landed.call("thunder", "rapid", true)
+	var bolts: Array = rain[1] + step(rain[0], 1.5)          # os raios contam-se, não o relógio: os últimos caem depois
+	check(bolts.filter(func(e): return e.kind == "thunder").size() == Rules.THUNDER_COUNT + 6, "TROVOADA: six more bolts")
+	rain = landed.call("volley", "magnet", false)
+	check(rain[1].filter(func(e): return e.kind == "missile").size() == Rules.MISSILE_COUNT + 2, "TELEGUIADOS: two more missiles")
+	rain = landed.call("sentries", "rapid", true)
+	check(rain[0].turrets.all(func(t): return t.hot), "CANOS A FERVER: the miniguns fire twice as fast")
+	rain = landed.call("bloom", "rebuild", false)
+	check(rain[1].filter(func(e): return e.kind == "rebuild").size() == 2, "PRIMAVERA: the bloom raises bricks too")
+	rain = landed.call("surge", "rapid", true)
+	check(rain[0].powers[0].surge_time > Rules.SURGE_SECONDS - 3.0, "DOSE DUPLA: four seconds more (%.1f s left)" % rain[0].powers[0].surge_time)
+	rain = landed.call("plating", "thorns", true)
+	check(rain[0].powers[0].thorns_time > 0, "OURICO: the plating bristles")
 	r = playing(["emp", "blast", "thunder"], ["blast", "rapid", ""])
 	press(r, 0)
 	press(r, 2)
