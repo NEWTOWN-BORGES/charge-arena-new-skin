@@ -453,7 +453,10 @@ func _plan_defence() -> void:
 		"adiantada":
 			spread = ["A", "C", "B", "A", "C"]
 	if people > 0:
-		spread.erase(spread[0]) if play == "reforco" else spread.pop_back()
+		if play == "reforco":
+			spread.pop_front()
+		else:
+			spread.pop_back()
 	var count := {"A": 0, "B": 0, "C": 0}
 	for n in ids.size():
 		var letter: String = spread[n % spread.size()]

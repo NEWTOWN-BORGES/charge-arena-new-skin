@@ -295,6 +295,17 @@ func run() -> void:
 	d.round_no = Rules.HALF
 	d.next_round()
 	check(d.attack == 1 and d.round_no == Rules.HALF + 1 and d.info.all(func(i): return i.weapon == "pistola" or i.bot != null), "Half time: the other team attacks")
+	# A defender contigo na equipa: em cada jogada, os quatro bots têm sítio e porta para guardar.
+	var home = d.brains[d.my_team]
+	var pilot_bot = d.info[d.my_id].bot
+	d.info[d.my_id].bot = null
+	for play in home.DEFENCES:
+		for k in home.bots():
+			home.jobs[k].site = ""
+		home.choose(play)
+		check(home.play == play and home.bots().size() == 4 and home.bots().all(func(k): return Map.SITES.has(home.jobs[k].site)), "Defending with you: %s" % play)
+	d.info[d.my_id].bot = pilot_bot
+	home.choose("auto")
 	await go()
 	await sights()
 	# Morrer e escolher a câmara de um dos vivos.
