@@ -543,7 +543,8 @@ func shake(much: float) -> void:
 func _show_body(shown: bool) -> void:
 	robot.visible = shown or PcLook.on()
 	for node in robot.find_children("*", "GeometryInstance3D", true, false):
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shown else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		if not node in _edge:
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shown else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 func _process(dt: float) -> void:
 	if duel == null:
@@ -650,6 +651,106 @@ func _step_out(dt: float) -> void:
 		want = maxf(from.distance_to(wall.position) - 0.25, 0.15)
 	_back = minf(want, lerpf(_back, want, minf(dt * 7.0, 1.0)))
 	camera.global_position = from + frame.z * _back * k
+	_fade_gear(k)
+
+# ---- 3.ª pessoa: os adereços não tapam a vista
+
+## O que se junta aos sombreadores do robô de quem joga: as asas, a capa, as folhas e as mochilas ficam meio transparentes, ponto
+## sim ponto não, e o que passar à frente da mira quase desaparece.
+const GHOST_HEAD := """
+uniform float fantasma = 0.0;           // quanto se desfaz (0 = nada)
+uniform float folga = 9.0;              // nesta peça, de que distância para trás e para os lados começam os adereços
+uniform float largo = 9.0;
+varying vec3 fantasma_p;
+float trama(vec2 a) {                   // a trama de 4 por 4: a metade é um xadrez certinho, que no telemóvel se vê liso
+	a = floor(mod(a, 4.0));
+	vec2 b = floor(a * 0.5);
+	return fract(b.x * 0.5 + b.y * b.y * 0.75) * 0.25 + fract(mod(a.x, 2.0) * 0.5 + mod(a.y, 2.0) * 0.75);
+}
+void vertex() {
+	fantasma_p = VERTEX;
+"""
+const GHOST_BODY := """void fragment() {
+	if (fantasma > 0.0) {
+		float adereco = max(smoothstep(folga, folga + 0.04, fantasma_p.z), smoothstep(largo, largo + 0.05, abs(fantasma_p.x)));
+		vec2 fm = (SCREEN_UV - 0.5) * vec2(VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, 1.0);
+		float mira = 1.0 - smoothstep(0.06, 0.22, length(fm));
+		if (trama(FRAGCOORD.xy) + 0.03 < fantasma * max(adereco * 0.53, mira * 0.88)) {
+			discard;
+		}
+	}
+"""
+## As peças que são adereço de uma ponta à outra, e onde acabam as costas de cada robô (o ECLIPSE traz a capa colada a elas).
+const GEAR := ["RWing", "RHalo", "RHub", "RQuill", "RWheel", "RCrest", "RStorm", "RSheathed", "RHelm"]
+const GEAR_FROM := {5: 0.10}
+static var _ghost_shaders := {}
+var _ghosts: Array = []                 # os materiais só deste robô, para se desfazerem sem mexer nos outros
+
+func _fade_gear(much: float) -> void:
+	if _ghosts.is_empty():
+		for node in robot.find_children("*", "GeometryInstance3D", true, false):
+			var mat: Material = node.material_override
+			if not (mat is ShaderMaterial) or mat.shader == null:
+				continue
+			var key: int = mat.shader.get_instance_id()
+			if not _ghost_shaders.has(key):
+				var code: String = mat.shader.code
+				if not code.contains("void vertex() {"):
+					code = code.replace("void fragment() {", "void vertex() {\n}\n\nvoid fragment() {")
+				var soft := Shader.new()
+				soft.code = code.replace("void vertex() {", GHOST_HEAD).replace("void fragment() {", GHOST_BODY)
+				_ghost_shaders[key] = soft
+			var own: ShaderMaterial = mat.duplicate()
+			own.shader = _ghost_shaders[key]
+			var path := String(robot.get_path_to(node))
+			if GEAR.any(func(name): return path.contains(name)):
+				own.set_shader_parameter("folga", -9.0)
+			elif node.get_parent() == robot or path.begins_with("Head/"):
+				own.set_shader_parameter("folga", (float(GEAR_FROM.get(skin % 100, 0.22)) if node.get_parent() == robot else 0.34) / robot.scale.z)
+				own.set_shader_parameter("largo", 0.44 / robot.scale.x)
+			node.material_override = own
+			_ghosts.append(own)
+	for own in _ghosts:
+		own.set_shader_parameter("fantasma", much)
+
+# ---- o contorno dos rivais
+
+const EDGE := preload("res://shaders/fps_contorno.gdshader")
+const EDGE_PARTS := 26                  # só as peças maiores: os dedos e os parafusos não fazem falta à silhueta
+var _edge: Array = []
+
+## Liga e desliga o contorno vermelho deste robô (quem decide é tactic_match.gd: só os rivais que estão mesmo à vista).
+func edge(on: bool) -> void:
+	if _edge.is_empty():
+		if on:
+			_make_edge()
+		return
+	if _edge[0].visible != on:
+		for line in _edge:
+			line.visible = on
+
+func _make_edge() -> void:
+	var parts: Array = []
+	for node in robot.find_children("*", "MeshInstance3D", true, false):
+		if node.mesh != null and String(node.name) in ["Robot_paint", "Robot_glass"]:
+			var wide: float = node.mesh.get_aabb().get_longest_axis_size()
+			if wide > 0.16:
+				parts.append([wide, node])
+	parts.sort_custom(func(a, b): return a[0] > b[0])
+	for item in parts.slice(0, EDGE_PARTS):
+		var box: AABB = item[1].mesh.get_aabb()
+		var mat := ShaderMaterial.new()
+		mat.shader = EDGE
+		mat.set_shader_parameter("centro", box.get_center())
+		mat.set_shader_parameter("meio", (box.size * 0.5).max(Vector3.ONE * 0.02))
+		var line := MeshInstance3D.new()
+		line.name = "Contorno"
+		line.mesh = item[1].mesh
+		line.material_override = mat
+		line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		line.lod_bias = 0.35
+		item[1].add_child(line)
+		_edge.append(line)
 
 func _aspect() -> float:
 	var view := get_viewport().get_visible_rect().size

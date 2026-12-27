@@ -92,9 +92,9 @@ func _ready() -> void:
 	load_choices()
 	_scale_was = get_viewport().scaling_3d_scale
 	if Video.is_a15_build():
-		# O A15 começa mais leve e só sobe até onde se aguenta liso.
+		# O A15 começa um pouco abaixo da definição do ecrã e sobe até onde se aguenta liso.
 		quality_level = 1
-		get_viewport().scaling_3d_scale = minf(_scale_was, 0.72)
+		get_viewport().scaling_3d_scale = minf(_scale_was, 0.85)
 	_make_air()
 	_make_ambience()
 	map = Map.new()
@@ -425,6 +425,40 @@ func seen_by_team(id: int, team: int) -> bool:
 func spotted(id: int, team: int) -> void:
 	brains[team].saw(id)
 
+var _in_red := {}                        # o rival -> os segundos de contorno que lhe restam
+var _red_wait := 0.0
+
+## Os rivais que estão mesmo à vista da câmara, sem parede nem fumo no meio, ganham o contorno e a seta vermelha.
+func _mark_foes(dt: float) -> void:
+	_red_wait -= dt
+	var look := _red_wait <= 0.0
+	if look:
+		_red_wait = 0.1
+	for k in pilots.size():
+		if info[k].team == my_team:
+			continue
+		var p = pilots[k]
+		var left: float = _in_red.get(k, 0.0) - dt
+		if look and p.alive and _in_sight(p):
+			left = 0.3
+		_in_red[k] = left if p.alive else 0.0
+		p.edge(_in_red[k] > 0.0)
+
+func marked(id: int) -> bool:
+	return _in_red.get(id, 0.0) > 0.0
+
+func _in_sight(p) -> bool:
+	var cam: Camera3D = me.camera
+	var chest: Vector3 = p.chest()
+	var far := cam.global_position.distance_to(chest)
+	if far > 60.0 or (far > 3.0 and not cam.is_position_in_frustum(chest)):
+		return false
+	var side: Vector3 = cam.global_basis.x * 0.3
+	for at in [chest, p.global_position + Vector3(0, 1.75, 0), chest + side, chest - side, p.global_position + Vector3(0, 0.45, 0)]:
+		if map.clear(cam.global_position, at):
+			return true
+	return false
+
 func reveal(id: int, seconds: float) -> void:
 	info[id].seen = maxf(info[id].seen, seconds)
 
@@ -554,6 +588,7 @@ func _process(dt: float) -> void:
 	if me == null or (paused and net.role == ""):
 		return
 	sound.listen(false, dt)
+	_mark_foes(dt)
 	if net.role == "client":
 		_client_tick(dt)
 	else:
@@ -608,18 +643,24 @@ var _scale_was := 1.0                    # a escala do 3D do jogo, para a repor 
 var _slow_for := 0.0
 var _fast_for := 0.0
 
+## A nitidez: o 3D desenha-se à definição do ecrã e só desce se o telemóvel não aguentar mesmo, e pouco. Os soluços de abrir a ronda
+## não contam, e volta a subir depressa.
 func _pace(dt: float) -> void:
 	if not OS.has_feature("mobile"):
 		return
 	var view := get_viewport()
+	var weak := Video.is_a15_build()
 	var fps := Engine.get_frames_per_second()
-	_slow_for = _slow_for + dt if fps < 50.0 else 0.0
-	_fast_for = _fast_for + dt if fps > 58.0 else 0.0
-	if _slow_for > 1.2 and view.scaling_3d_scale > 0.56:
-		view.scaling_3d_scale = maxf(view.scaling_3d_scale - 0.12, 0.55)
+	if phase in ["menu", "conta", "fim"]:
 		_slow_for = 0.0
-	elif _fast_for > 9.0 and view.scaling_3d_scale < (0.84 if Video.is_a15_build() else 0.99):
-		view.scaling_3d_scale = minf(view.scaling_3d_scale + 0.06, 1.0)
+	_slow_for = maxf(_slow_for + (dt if fps < (54.0 if weak else 48.0) else -dt), 0.0)
+	_fast_for = _fast_for + dt if fps > (58.0 if weak else 56.0) else 0.0
+	var least := 0.70 if weak else 0.85
+	if _slow_for > 3.0 and view.scaling_3d_scale > least + 0.01:
+		view.scaling_3d_scale = maxf(view.scaling_3d_scale - 0.06, least)
+		_slow_for = 0.0
+	elif _fast_for > (8.0 if weak else 4.0) and view.scaling_3d_scale < 0.99:
+		view.scaling_3d_scale = minf(view.scaling_3d_scale + 0.05, 1.0)
 		_fast_for = 0.0
 
 ## Os estados que passam com o tempo (segundos que faltam). Vão no retrato da rede pela ordem em que aqui estão.

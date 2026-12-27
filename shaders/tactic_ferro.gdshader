@@ -26,7 +26,7 @@ void fragment() {
 	float dia = 0.60 + 0.22 * n.y + 0.14 * dot(n, vec3(-0.4, 0.3, 0.6));
 	vec3 cor = mix(vec3(0.36, 0.50, 0.48), vec3(2.1, 2.15, 2.05), clamp(dia, 0.0, 1.0));
 	float d = length(at - CAMERA_POSITION_WORLD);
-	cor = mix(cor, vec3(0.74, 0.86, 0.79), smoothstep(22.0, 105.0, d) * 0.40);
+	cor = mix(cor, vec3(0.74, 0.86, 0.79), smoothstep(38.0, 120.0, d) * 0.25);
 	cor = filme(cor);
 	ALBEDO = mix(cor * 12.92, 1.055 * pow(max(cor, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), cor));
 }

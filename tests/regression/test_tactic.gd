@@ -152,6 +152,32 @@ func powers() -> void:
 	p.health = 100.0
 	d.me.health = 100.0
 
+## Os rivais à vista ficam a vermelho; nas costas ou atrás de uma parede, não. E a 3.ª pessoa, com os adereços meio transparentes.
+func sights() -> void:
+	var foe: int = d.enemies_of(d.my_id)[0]
+	var p = d.pilots[foe]
+	var others: Array = range(d.pilots.size()).filter(func(k): return k != d.my_id)
+	park(others)
+	d.me.place(Transform3D(Basis.IDENTITY, Vector3(0, 0.1, 30)))
+	p.place(Transform3D(Basis.IDENTITY, Vector3(0, 0.1, 24)))
+	check(await until(func(): return d.marked(foe) and p._edge.size() > 3 and p._edge[0].visible, 1.0), "A rival in sight is outlined in red")
+	check(d.pilots[d.allies_of(d.my_id)[0]]._edge.is_empty() and d.me._edge.is_empty(), "Never an ally")
+	p.place(Transform3D(Basis.IDENTITY, Vector3(0, 0.1, 37)))
+	check(await until(func(): return not d.marked(foe) and not p._edge[0].visible, 1.5), "Behind your back, no longer")
+	p.place(Transform3D(Basis.IDENTITY, Vector3(18, 0.1, 4)))
+	await ticks(30)
+	check(not d.map.clear(d.me.eye(), p.chest()) and not d.marked(foe), "Nor through a wall")
+	var third: bool = d.third
+	if third:
+		d.change_view()
+	d.change_view()
+	check(await until(func(): return d.me._out >= 1.0, 2.0) and d.third and d.me.robot.visible and not d.me.hand.visible and d.me._ghosts.size() > 5, "Third person: the body shows, its gear see-through")
+	d.change_view()
+	check(await until(func(): return d.me._out <= 0.0, 2.0) and not d.third and d.me.hand.visible, "And back to the eyes")
+	if third:
+		d.change_view()
+	wake(others)
+
 func run() -> void:
 	Engine.physics_ticks_per_second = 360
 	Engine.time_scale = 6.0
@@ -269,8 +295,9 @@ func run() -> void:
 	d.round_no = Rules.HALF
 	d.next_round()
 	check(d.attack == 1 and d.round_no == Rules.HALF + 1 and d.info.all(func(i): return i.weapon == "pistola" or i.bot != null), "Half time: the other team attacks")
-	# Morrer e escolher a câmara de um dos vivos.
 	await go()
+	await sights()
+	# Morrer e escolher a câmara de um dos vivos.
 	d.me.hurt(999.0, Vector3.ZERO, null, "body")
 	await ticks(3)
 	var mates: Array = d.allies_of(d.my_id)

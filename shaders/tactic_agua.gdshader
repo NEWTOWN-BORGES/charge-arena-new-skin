@@ -36,8 +36,8 @@ void fragment() {
 	float malha = pow(1.0 - abs(onda) * 2.6, 6.0);
 	fundo += vec3(0.10, 0.22, 0.18) * clamp(malha, 0.0, 1.0) * 0.55;
 	vec3 r = reflect(way, normalize(vec3(onda * 0.32, 1.0, (a - b) * 0.32)));
-	vec3 ceu = mix(vec3(0.62, 0.80, 0.80), vec3(0.30, 0.56, 0.78), clamp(r.y, 0.0, 1.0));
-	vec3 cor = mix(fundo, ceu, 0.16 + 0.62 * rente);
+	vec3 ceu = mix(vec3(0.44, 0.76, 0.72), vec3(0.22, 0.60, 0.68), clamp(r.y, 0.0, 1.0));
+	vec3 cor = mix(fundo, ceu, 0.12 + 0.50 * rente);
 	cor += vec3(1.0, 0.95, 0.82) * pow(max(dot(r, sol), 0.0), 90.0) * 1.4;
 	float espuma = smoothstep(0.80, 1.0, margem + onda * 0.55) + (COLOR.r > 0.5 ? smoothstep(0.60, 0.80, a * b * 2.1) * 0.55 : 0.0) + COLOR.g * smoothstep(0.62, 0.80, a) * 0.5;
 	cor = mix(cor, vec3(0.80, 0.94, 0.92), clamp(espuma, 0.0, 1.0) * 0.55);

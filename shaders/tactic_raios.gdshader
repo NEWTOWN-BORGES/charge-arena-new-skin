@@ -15,5 +15,5 @@ void fragment() {
 	float n = texture(ruido, vec2(UV.x * 0.6 + UV2.x, TIME * 0.006 + UV2.x * 3.0)).r;
 	float fios = 0.55 + 0.9 * smoothstep(0.35, 0.75, n);
 	float a = lado * fios * smoothstep(0.0, 0.18, UV.y) * (1.0 - smoothstep(0.55, 1.0, UV.y)) * longe;
-	ALBEDO = vec3(1.0, 0.93, 0.74) * a * 0.105;
+	ALBEDO = vec3(1.0, 0.93, 0.74) * a * 0.070;
 }

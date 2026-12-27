@@ -29,7 +29,7 @@ void vertex() {
 void fragment() {
 	vec3 way = normalize(at - CAMERA_POSITION_WORLD);
 	float alto = max(way.y, 0.0);
-	vec3 ceu = mix(vec3(0.62, 0.86, 0.98), vec3(0.13, 0.40, 0.88), smoothstep(0.02, 0.80, alto));
+	vec3 ceu = mix(vec3(0.52, 0.82, 1.02), vec3(0.09, 0.34, 0.90), smoothstep(0.02, 0.70, alto));
 	vec2 q = way.xz / (alto + 0.22);
 	float n = texture(ruido, q * 0.021 + vec2(TIME * 0.0006, 0.0)).r * 0.70 + texture(ruido, q * 0.058 + vec2(TIME * 0.0010, 0.31)).r * 0.30;
 	float nuvem = smoothstep(0.585, 0.70, n) * smoothstep(0.0, 0.18, alto);
@@ -40,7 +40,7 @@ void fragment() {
 	vec2 e = min(UV, 1.0 - UV);
 	float beira = 1.0 - smoothstep(0.0, 0.16, min(e.x, e.y));
 	float mancha = texture(ruido, UV * 0.31 + COLOR.r * 7.0).b;
-	float cal = 0.05 + 0.16 * COLOR.r + 0.26 * beira + 0.16 * smoothstep(0.45, 0.8, mancha);
+	float cal = 0.02 + 0.10 * COLOR.r + 0.24 * beira + 0.12 * smoothstep(0.45, 0.8, mancha);
 	vec3 cor = mix(ceu, vec3(0.92, 1.12, 1.04), clamp(cal, 0.0, 0.8));
 	// Um caixilho fino a meio de cada vão.
 	float w = fwidth(UV.x) * 0.8 + 0.010;

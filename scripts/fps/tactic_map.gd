@@ -130,6 +130,9 @@ func _cozido(picture: String, leaves: bool, varied := 0.0) -> ShaderMaterial:
 	mat.set_shader_parameter("grao", load("res://art/fps/ruido.png"))
 	mat.set_shader_parameter("variado", varied)
 	mat.set_shader_parameter("ar", AR)
+	mat.set_shader_parameter("vultos", load(DIR + "vultos.png"))
+	mat.set_shader_parameter("sol", sun_way.normalized())
+	mat.set_shader_parameter("fino", 1 if Video.is_a15_build() else 2)
 	paint.append(mat)
 	return mat
 
@@ -150,6 +153,8 @@ func _make_seen() -> void:
 		chao.set_shader_parameter(what, load(DIR + what + ".png"))
 	chao.set_shader_parameter("luz", load(DIR + "luz_chao.jpg"))
 	chao.set_shader_parameter("lado", HALF)
+	chao.set_shader_parameter("grao", load("res://art/fps/ruido.png"))
+	chao.set_shader_parameter("sol", sun_way.normalized())
 	chao.set_shader_parameter("ar", AR)
 	paint.append(chao)
 	_ve("Chao", casa["chao"], chao)

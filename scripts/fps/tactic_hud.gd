@@ -45,13 +45,14 @@ func place_keys() -> void:
 	var r := size.x - safe.z - 3.0 * unit
 	var b := size.y - safe.w - 3.0 * unit
 	var u := unit
-	for gone in ["frag", "smoke", "leanl", "leanr", "view"]:
+	for gone in ["frag", "smoke", "leanl", "leanr"]:
 		keys.erase(gone)
 	if tall():
 		keys.q = [Vector2(r - 30 * u, b - 52 * u), 7.4 * u]
 		keys.e = [Vector2(r - 26 * u, b - 70 * u), 7.4 * u]
 		keys.x = [Vector2(r - 9 * u, b - 76 * u), 8.0 * u]
 		keys.board = [Vector2(l + 5 * u, safe.y + 42 * u), 4.6 * u]
+		keys.view = [Vector2(l + 5 * u, safe.y + 56 * u), 4.6 * u]
 		if _c_on:
 			keys.c = [Vector2(r - 47 * u, b - 42 * u), 6.8 * u]
 	else:
@@ -60,6 +61,7 @@ func place_keys() -> void:
 		keys.x = [Vector2(r - 9 * u, b - 70 * u), 7.8 * u]
 		keys.board = [Vector2(r - 18 * u, safe.y + 8 * u), 5.0 * u]
 		keys.turn = [Vector2(r - 31 * u, safe.y + 8 * u), 5.0 * u]
+		keys.view = [Vector2(r - 44 * u, safe.y + 8 * u), 5.0 * u]
 		if _c_on:
 			keys.c = [Vector2(r - 49.5 * u, b - 37 * u), 6.6 * u]
 	if _use_on:
@@ -302,6 +304,11 @@ func _draw_markers(me, u: float) -> void:
 			draw_colored_polygon(PackedVector2Array([at + Vector2(-1.1, -1.2) * u, at + Vector2(1.1, -1.2) * u, at + Vector2(0, 0.4) * u]), Color(BLUE, 0.85))
 			if me.global_position.distance_to(p.global_position) < 24.0:
 				words(duel.info[k].name, at + Vector2(0, -3.2 * u), 2.4 * u, Color(PALE, 0.8), false, false)
+			continue
+		if duel.marked(k) and duel.info[duel.my_id].blind < 0.5:
+			var tip := at + Vector2(0, 0.6 * u)
+			draw_colored_polygon(PackedVector2Array([tip + Vector2(-1.9, -2.6) * u, tip + Vector2(1.9, -2.6) * u, tip + Vector2(0, 0.5) * u]), Color(0.06, 0.0, 0.01, 0.75))
+			draw_colored_polygon(PackedVector2Array([tip + Vector2(-1.45, -2.3) * u, tip + Vector2(1.45, -2.3) * u, tip]), Color("ff2436"))
 		elif duel.info[k].seen > 0.0:
 			var c := _screen(p.chest())
 			draw_polyline(PackedVector2Array([c + Vector2(0, -2.4) * u, c + Vector2(1.7, 0) * u, c + Vector2(0, 2.4) * u, c + Vector2(-1.7, 0) * u, c + Vector2(0, -2.4) * u]), Color(RED, 0.95), 0.5 * u, true)
@@ -600,7 +607,7 @@ func _draw_keys(me, u: float) -> void:
 	draw_arc(base, stick_r, 0, TAU, 40, Color(PALE, 0.35), 0.5 * u, true)
 	var move: Vector2 = me.wish.move
 	draw_circle(base + Vector2(move.x, -move.y) * stick_r * 0.8, 5.6 * u, Color(SUN if me.wish.run else PALE, 0.55 if held.has("stick") else 0.28))
-	var names := {"fire": "TIRO", "fire2": "TIRO", "aim": "MIRA", "jump": "SALTO", "duck": "BAIXAR", "reload": "CARREGAR", "pause": "II", "turn": "⟳", "board": "≡"}
+	var names := {"fire": "TIRO", "fire2": "TIRO", "aim": "MIRA", "jump": "SALTO", "duck": "BAIXAR", "reload": "CARREGAR", "pause": "II", "turn": "⟳", "board": "≡", "view": ""}
 	for name in keys:
 		if name == "shop":
 			continue
@@ -618,6 +625,12 @@ func _draw_keys(me, u: float) -> void:
 		draw_circle(at, r, fill)
 		draw_arc(at, r, 0, TAU, 36, Color(PALE, 0.55), 0.35 * u, true)
 		var ink := Color("17120a") if on or name == "use" else PALE
+		if name == "view":
+			# O que se passa a ver ao tocar.
+			var two := tr("1.ª PESSOA" if duel.third else "3.ª PESSOA").split(" ", false, 1)
+			words(two[0], at - Vector2(0, r * 0.18), r * (0.72 if two[0].length() < 4 else 0.40), ink, false, false)
+			words(two[1], at + Vector2(0, r * 0.42), r * 0.40, ink, false, false)
+			continue
 		var text: String = tr(use_word()) if name == "use" else (tr(names[name]) if names[name].length() > 2 else names[name])
 		words(text, at, r * (0.34 if text.length() > 6 else (0.44 if text.length() > 4 else (0.55 if text.length() > 2 else 0.8))), ink, false, false)
 	if duel.phase == "conta":
@@ -726,6 +739,19 @@ func open_menu() -> void:
 			duel.level = k
 			open_menu()))
 	_menu.add_child(row)
+	# Deitado, a vista fica na linha da dificuldade: noutra, o JOGAR saía do ecrã.
+	var views := _row() if tall() else row
+	if views == row:
+		var gap := Control.new()
+		gap.custom_minimum_size.x = 4.0 * unit
+		row.add_child(gap)
+	else:
+		_menu.add_child(views)
+	for k in 2:
+		views.add_child(_plate(tr("3.ª PESSOA") if k == 1 else tr("1.ª PESSOA"), duel.third == (k == 1), func():
+			if duel.third != (k == 1):
+				duel.change_view()
+			open_menu()))
 	if _notice != "":
 		_menu.add_child(_line(tr(_notice), 3.2 * unit, RED))
 		_notice = ""
