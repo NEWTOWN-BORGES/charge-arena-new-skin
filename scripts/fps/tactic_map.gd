@@ -6,6 +6,7 @@ extends "res://scripts/fps/fps_map.gd"
 ## Tudo vem do Blender: tools/blender/estufa_planta.py (a planta), estufa_pecas.py, estufa_casas.py, estufa_viva.py (a luz cozida e
 ## o que é sólido), estufa_bichos.py, e tools/fps/estufa_texturas.py (o chão). Os caminhos: tools/fps/caminhos_estufa.gd.
 
+const Video = preload("res://scripts/settings/video_settings.gd")
 const DIR := "res://art/fps/estufa/"
 const HALF := 52.0
 const NAV_FILE := DIR + "nav.res"
@@ -223,7 +224,7 @@ func _nuvem(tag: String, mesh: Mesh, places: Array, mat: Material, far: float, c
 	if room != Vector3.ZERO:
 		node.custom_aabb = many.get_aabb().grow(maxf(room.x, maxf(room.y, room.z)))
 	if far > 0.0:
-		node.visibility_range_end = far + CELL * 0.5
+		node.visibility_range_end = far * (0.7 if Video.is_a15_build() else 1.0) + CELL * 0.5
 		node.visibility_range_end_margin = 2.0
 	add_child(node)
 

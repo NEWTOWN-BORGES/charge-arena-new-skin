@@ -21,6 +21,7 @@ const Finish = preload("res://scripts/presentation/arena_finish.gd")
 const PcLook = preload("res://scripts/presentation/pc_look.gd")
 const Ambience = preload("res://scripts/audio/arena_ambience.gd")
 const Skins = preload("res://scripts/progression/skins.gd")
+const Video = preload("res://scripts/settings/video_settings.gd")
 const BLUE := Color("35bff2")
 const RED := Color("f4505f")
 const BOLTS := 48
@@ -87,6 +88,10 @@ func _ready() -> void:
 	_dice.randomize()
 	load_choices()
 	_scale_was = get_viewport().scaling_3d_scale
+	if Video.is_a15_build():
+		# O A15 começa mais leve e só sobe até onde se aguenta liso.
+		quality_level = 1
+		get_viewport().scaling_3d_scale = minf(_scale_was, 0.72)
 	_make_air()
 	_make_ambience()
 	map = Map.new()
@@ -609,7 +614,7 @@ func _pace(dt: float) -> void:
 	if _slow_for > 1.2 and view.scaling_3d_scale > 0.56:
 		view.scaling_3d_scale = maxf(view.scaling_3d_scale - 0.12, 0.55)
 		_slow_for = 0.0
-	elif _fast_for > 9.0 and view.scaling_3d_scale < 0.99:
+	elif _fast_for > 9.0 and view.scaling_3d_scale < (0.84 if Video.is_a15_build() else 0.99):
 		view.scaling_3d_scale = minf(view.scaling_3d_scale + 0.06, 1.0)
 		_fast_for = 0.0
 

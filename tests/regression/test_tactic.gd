@@ -35,7 +35,7 @@ func park(ids: Array) -> void:
 	for k in ids:
 		var p = d.pilots[k]
 		p.set_physics_process(false)
-		p.global_position = Vector3(k * 3.0, 300.0, 0.0)
+		p.global_position = Vector3(400.0 + k * 3.0, 300.0, 400.0)      # também longe no plano: o chefe escolhe quem está mais perto
 		if d.info[k].bot != null:
 			d.info[k].bot.set_physics_process(false)
 
