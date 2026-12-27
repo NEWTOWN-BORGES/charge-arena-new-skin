@@ -1,6 +1,7 @@
 extends SceneTree
 ## A LUTA 1 contra 1 (scripts/fight): os golpes e os combos, a guarda, a troca, a energia, os suportes, a mudança de líder, as 24
-## abilidades, as 12 ultimates, a dos três, o despertar, a barreira, o K.O. e a partida inteira robô contra robô.
+## abilidades, as 12 ultimates, a dos três, o despertar, a barreira, o K.O. e a partida inteira robô contra robô. O BROTO luta de
+## longe, com as plantas; e o corpo de quem vai depressa estica e desfaz-se, como na corrida.
 
 const Match = preload("res://scripts/fight/fight_match.gd")
 const Rules = preload("res://scripts/fight/fight_rules.gd")
@@ -62,8 +63,8 @@ func run() -> void:
 	# Os dados: tudo o que um kit pede existe.
 	var fine: bool = Rules.KITS.size() == 12
 	for kit in Rules.KITS:
-		for route in ["base", "cima", "baixo", "lado", "ar"]:
-			fine = fine and kit[route].all(func(k): return Rules.HITS.has(k))
+		for route in ["base", "cima", "baixo", "lado", "ar", "perto"]:
+			fine = fine and kit.get(route, []).all(func(k): return Rules.HITS.has(k))
 		fine = fine and Rules.HITS.has(kit.choque) and Rules.POWERS.has(kit.a) and Rules.POWERS.has(kit.b) and Rules.POWERS.has(kit.apoio) and Rules.ULTS.has(kit.ult) and Clips.STANCES.has(kit.escola)
 	check(fine, "The twelve kits only ask for blows, abilities and ultimates that exist")
 	check(Rules.HITS.values().all(func(h): return Clips.CLIPS.has(h.clip) and Clips.CLIPS[h.clip].has("hit")) and Rules.POWERS.values().all(func(p): return Clips.CLIPS.has(p.clip) or Gestures.CLIPS.has(p.clip)), "Every blow and ability has its pose")
@@ -87,6 +88,8 @@ func run() -> void:
 	check(await until(func(): return g.phase == "luta", 4.0) and g.pilots.filter(func(f): return f.visible).size() == 2, "Then only the two leaders stay in the ring")
 	await blows()
 	await tricks()
+	await garden()
+	await blur()
 	await helpers()
 	await powers()
 	await ultimates()
@@ -192,6 +195,87 @@ func tricks() -> void:
 	foe.position = Vector3(0, 0.6, -(Rules.RADIUS - 1.0))
 	foe.take_hit("longe", Vector3(0, 5, -17), 0.5)
 	check(await until(func(): return g.map._wall.visible and foe.vel.z > 0.0, 1.5) and Vector2(foe.position.x, foe.position.z).length() <= Rules.RADIUS + 0.01, "The barrier throws back whoever is hurled at it")
+
+## O BROTO: as raízes, os troncos e as folhas chegam onde os braços não chegam.
+func garden() -> void:
+	fresh([3, 7, 10], [0, 1, 5], 7.0)
+	var me = g.leader(0)
+	var foe = g.leader(1)
+	me.press("ataque")
+	check(await until(func(): return g.sides[1].life < Rules.LIFE, 1.0) and me.position.distance_to(foe.position) > 5.0, "BROTO's roots reach the rival from seven metres")
+	await until(func():
+		me.press("ataque")
+		return foe.state == "voa", 5.0)
+	check(g.sides[0].combo >= 7 and foe.state == "voa" and me.position.distance_to(foe.position) > 4.0, "Roots, leaves, trunk and tree, one after the other (%d hits)" % g.sides[0].combo)
+	# A alavanca escolhe o fim: a mola atira-o ao ar, o martelo enterra-o, o laço atira-o para o lado.
+	var ends := {}
+	for route in [["cima", Vector2(0, 1)], ["baixo", Vector2(0, -1)], ["lado", Vector2(1, 0)]]:
+		fresh([3, 7, 10], [0, 1, 5], 7.0)
+		me = g.leader(0)
+		foe = g.leader(1)
+		me.lean = route[1]
+		await until(func():
+			me.press("ataque")
+			return me.route == route[0] and me.connected, 5.0)
+		me.lean = Vector2.ZERO
+		var what := {"alto": 0.0, "chao": 9.0, "lado": 0.0}
+		for k in 50:
+			await step()
+			what.alto = maxf(what.alto, foe.position.y)
+			what.lado = maxf(what.lado, absf(foe.position.x))
+			if foe.state in ["chao", "levanta"]:
+				what.chao = minf(what.chao, k / 60.0)
+		ends[route[0]] = what
+	check(ends.cima.alto > 2.2 and ends.baixo.chao < 0.5 and ends.lado.lado > 3.0, "The stick picks the ending: coil, hammer or lasso (%s)" % str(ends))
+	# De perto, sopra o rival para longe; e a investida para trás foge a surfar numa raiz.
+	fresh([3, 7, 10], [0, 1, 5], 1.6)
+	me = g.leader(0)
+	foe = g.leader(1)
+	me.press("ataque")
+	await until(func(): return foe.state == "voa", 1.0)
+	await frames(30)
+	check(me.position.distance_to(foe.position) > 3.2, "Up close it blows the rival away (%.1f m)" % me.position.distance_to(foe.position))
+	fresh([3, 7, 10], [0, 1, 5], 2.4)
+	me = g.leader(0)
+	foe = g.leader(1)
+	me.lean = Vector2(0, -1)
+	me.press("investida")
+	await frames(40)
+	check(me.position.distance_to(foe.position) > 5.0 and me.position.distance_to(foe.position) < 10.5, "Stick back, the dash surfs away on a root (%.1f m)" % me.position.distance_to(foe.position))
+	# Nada fica a crescer para sempre.
+	await frames(240)
+	check(g.flora.get_child_count() < 40, "The plants wither and are gone (%d left)" % g.flora.get_child_count())
+	# O robô a mandar no BROTO guarda a distância.
+	fresh([3, 7, 10], [0, 1, 5], 9.0)
+	var b = Brain.new()
+	b.setup(g, 0, 2)
+	g.sides[0].brain = b
+	var far := 0.0
+	for k in 480:
+		await step()
+		far += g.leader(0).position.distance_to(g.leader(1).position) / 480.0
+	check(far > 3.6 and g.sides[1].life < Rules.LIFE, "Played by the game, it keeps its distance (%.1f m on average)" % far)
+
+## O estalo da corrida, nas lutas.
+func blur() -> void:
+	fresh([0, 7, 10], [5, 1, 3], 11.0)
+	var me = g.leader(0)
+	check(me._skins.size() > 0 and me._drag.length() < 0.05, "Standing still, the body is whole")
+	me.press("investida")
+	var most := [0.0]
+	await until(func():
+		most[0] = maxf(most[0], me._drag.dot(me.ahead() * -1.0))
+		return me.state != "investida" and most[0] > 0.1, 1.5)
+	check(most[0] > 0.45, "Dashing, the body stretches behind (%.2f m)" % most[0])
+	fresh([0, 7, 10], [5, 1, 3])
+	me = g.leader(0)
+	var seen := [0, 0]
+	await until(func():
+		me.press("ataque")
+		seen[0] += 1
+		seen[1] += int(me.motion.smear != null and me.motion.smear.node != null and me.motion.smear.node.visible)
+		return me.route != "" and seen[0] > 110, 3.0)
+	check(seen[1] > 8 and seen[1] < seen[0], "The blows leave their arcs in the air (%d of %d frames)" % [seen[1], seen[0]])
 
 func helpers() -> void:
 	fresh([0, 7, 10], [5, 1, 3], 5.0)

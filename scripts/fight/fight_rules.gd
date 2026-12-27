@@ -29,6 +29,9 @@ const AWAKE_TIME := 18.0
 const TEAM_COST := 100.0              # a barra da equipa cheia: a ultimate dos três
 const COMBO_GAP := 1.05               # sem acertar durante isto, o combo acaba
 
+const SEIVA := Color("c4f25a")
+const PETALA := Color("ffa6cc")
+
 # Os golpes. tipo: leve, medio (cambaleia), lanca (para cima), varre (tira os pés do chão), cai (contra o chão), longe (voa para
 # trás), ar (mantém no ar). alcance em metros, avanca = a corridinha até ao rival, para = quanto o mundo pára no impacto.
 const HITS := {
@@ -69,6 +72,22 @@ const HITS := {
 	"ar_marreta_d": {"clip": "marreta_d", "dano": 22.0, "tipo": "ar", "alcance": 2.2, "avanca": 4.0, "para": 0.07},
 	"ar_marreta_e": {"clip": "marreta_e", "dano": 22.0, "tipo": "ar", "alcance": 2.2, "avanca": 4.0, "para": 0.07},
 	"ar_esmaga": {"clip": "esmaga", "dano": 44.0, "tipo": "cai", "alcance": 2.4, "avanca": 3.0, "para": 0.15, "forte": true},
+	# As plantas do BROTO (fight_flora.gd): batem ao longe, onde o rival estiver. planta = o que nasce; cresce = quantos segundos antes
+	# de bater; raio = de quanto o rival tem de sair dali para ela falhar; vezes = pancadas seguidas; lado = atira para o lado.
+	"raiz": {"clip": "rege_sobe", "planta": "espeto", "dano": 17.0, "tipo": "leve", "alcance": 10.5, "cresce": 0.11, "raio": 1.15, "para": 0.05, "tom": SEIVA, "som": "madeira", "de_longe": true},
+	"raiz_cruz": {"clip": "rege_cruza", "planta": "cruz", "dano": 11.0, "vezes": 2, "tipo": "leve", "alcance": 10.5, "cresce": 0.11, "raio": 1.35, "para": 0.04, "tom": SEIVA, "som": "madeira", "de_longe": true},
+	"folhas": {"clip": "rege_gira", "planta": "folhas", "dano": 7.0, "vezes": 4, "tipo": "leve", "alcance": 10.5, "cresce": 0.20, "raio": 1.4, "para": 0.025, "tom": SEIVA, "som": "folha", "de_longe": true, "alto": 4.0},
+	"tronco": {"clip": "rege_empurra", "planta": "tronco", "dano": 32.0, "tipo": "medio", "alcance": 10.5, "cresce": 0.13, "raio": 1.3, "para": 0.10, "forte": true, "tom": SEIVA, "som": "madeira", "de_longe": true},
+	"arvore": {"clip": "rege_ergue", "planta": "arvore", "dano": 46.0, "tipo": "longe", "alcance": 10.5, "cresce": 0.15, "raio": 1.6, "para": 0.15, "forte": true, "tom": PETALA, "som": "madeira", "de_longe": true, "alto": 4.2},
+	"raiz_mola": {"clip": "rege_lanca", "planta": "mola", "dano": 30.0, "tipo": "lanca", "alcance": 10.5, "cresce": 0.11, "raio": 1.3, "para": 0.10, "forte": true, "tom": SEIVA, "som": "madeira", "de_longe": true},
+	"tronco_martelo": {"clip": "rege_esmaga", "planta": "martelo", "dano": 42.0, "tipo": "cai", "alcance": 10.5, "cresce": 0.17, "raio": 1.5, "para": 0.14, "forte": true, "tom": SEIVA, "som": "madeira", "de_longe": true, "alto": 3.4},
+	"laca": {"clip": "rege_laca", "planta": "laca", "dano": 38.0, "tipo": "longe", "alcance": 9.5, "cresce": 0.17, "raio": 1.4, "para": 0.11, "forte": true, "lado": true, "tom": SEIVA, "som": "madeira", "de_longe": true, "alto": 3.0},
+	"sopro": {"clip": "rege_sopra", "planta": "sopro", "dano": 16.0, "tipo": "medio", "alcance": 3.6, "cresce": 0.08, "raio": 2.4, "para": 0.06, "empurra": 4.4, "forte": true, "tom": Color("ffe9a8"), "som": "folha"},
+	"onda_raiz": {"clip": "rege_empurra", "planta": "onda", "dano": 30.0, "tipo": "varre", "alcance": 3.6, "cresce": 0.09, "raio": 2.4, "para": 0.10, "forte": true, "tom": SEIVA, "som": "madeira"},
+	"ar_vinha_d": {"clip": "rege_ar_d", "planta": "chicote_d", "dano": 15.0, "tipo": "ar", "alcance": 9.0, "cresce": 0.10, "raio": 1.5, "para": 0.045, "tom": SEIVA, "som": "folha", "de_longe": true, "alto": 9.0},
+	"ar_vinha_e": {"clip": "rege_ar_e", "planta": "chicote_e", "dano": 15.0, "tipo": "ar", "alcance": 9.0, "cresce": 0.10, "raio": 1.5, "para": 0.045, "tom": SEIVA, "som": "folha", "de_longe": true, "alto": 9.0},
+	"ar_folhas": {"clip": "rege_gira", "planta": "folhas", "dano": 6.0, "vezes": 4, "tipo": "ar", "alcance": 9.0, "cresce": 0.20, "raio": 1.7, "para": 0.02, "tom": SEIVA, "som": "folha", "de_longe": true, "alto": 9.0},
+	"vagem": {"clip": "rege_ar_cai", "planta": "vagem", "dano": 42.0, "tipo": "cai", "alcance": 9.0, "cresce": 0.17, "raio": 1.7, "para": 0.15, "forte": true, "tom": PETALA, "som": "madeira", "de_longe": true, "alto": 9.0},
 }
 
 # As abilidades: duas por robô, pagas com energia. at = os instantes em que acontece alguma coisa (fight_powers.gd, fire).
@@ -119,8 +138,9 @@ const KITS := [
 		"choque": "ombrada", "a": "morteiro", "b": "metralhadora", "ult": "salva", "apoio": "morteiro", "desperta": 12},                            # SALVO
 	{"escola": "punhos", "vel": 8.2, "ritmo": 1.0, "forca": 1.10, "base": ["direto", "gancho_e", "gancho_d", "giro"], "cima": ["upper"], "baixo": ["martelo"], "lado": ["palma"], "ar": ["ar_gancho", "ar_direto", "ar_pontape", "pisao"],
 		"choque": "palma", "a": "orbes", "b": "gravidade", "ult": "meteoros", "apoio": "gravidade", "desperta": 13},                                # ÓRBITA
-	{"escola": "punhos", "vel": 8.5, "ritmo": 1.08, "forca": 1.06, "base": ["jab", "gancho_d", "gancho_e", "rasteira", "palma"], "cima": ["upper"], "baixo": ["rasteira", "martelo"], "lado": ["giro"], "ar": ["ar_direto", "ar_pontape", "ar_gancho", "pisao"],
-		"choque": "voadora", "a": "raizes", "b": "cura", "ult": "florescer", "apoio": "cura", "desperta": 14},                                      # BROTO
+	# O BROTO é pequeno: luta de longe e são as plantas que batem. distancia = de onde gosta de lutar; perto = afasta quem lhe chega.
+	{"escola": "jardim", "vel": 7.8, "ritmo": 1.04, "forca": 0.99, "distancia": 7.0, "base": ["raiz", "raiz_cruz", "folhas", "tronco", "arvore"], "cima": ["raiz_mola"], "baixo": ["tronco_martelo"], "lado": ["laca"], "perto": ["sopro"], "ar": ["ar_vinha_d", "ar_vinha_e", "ar_folhas", "vagem"],
+		"choque": "onda_raiz", "a": "raizes", "b": "cura", "ult": "florescer", "apoio": "cura", "desperta": 14},                                    # BROTO
 	{"escola": "pesado", "vel": 7.2, "ritmo": 0.95, "forca": 1.04, "base": ["marreta_d", "marreta_e", "cabecada", "esmaga"], "cima": ["upper"], "baixo": ["pisada", "esmaga"], "lado": ["rodopio"], "ar": ["ar_marreta_d", "ar_marreta_e", "ar_esmaga"],
 		"choque": "ombrada", "a": "abalo", "b": "couraca", "ult": "bigorna", "apoio": "abalo", "desperta": 15},                                     # BIGORNA
 	{"escola": "lamina", "vel": 8.0, "ritmo": 0.96, "forca": 1.12, "base": ["corte_d", "corte_e", "estocada", "corte_d", "corte_desce"], "cima": ["corte_sobe"], "baixo": ["corte_e", "corte_desce"], "lado": ["corte_giro"], "ar": ["ar_corte_d", "ar_corte_e", "ar_corte_giro", "corte_desce"],

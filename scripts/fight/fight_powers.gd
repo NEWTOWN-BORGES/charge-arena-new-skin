@@ -45,6 +45,12 @@ func bolt(f) -> void:
 	var way: Vector3 = f.aim_way()
 	var from: Vector3 = f.mouth() if not f.blade() else f.chest() + way * 0.8
 	var node: Node3D
+	if f.gardener():
+		# O disparo dele é uma folha, que corta e larga pétalas.
+		node = game.flora.blade(0.62)
+		_launch(f, node, from, way * 24.0, 0.44, blow(11.0, "leve", Rules.SEIVA, {"para": 0.02, "brilho": 0.6, "atordoa": 0.30, "som": "folha"}), 0.95, 1.6, "folha")
+		game.fx.embers(from, Rules.SEIVA, 3, 2.0, 0.08, 0.3)
+		return
 	if f.blade():
 		node = _crescent(1.5, f.shot)
 		node.basis = Basis.looking_at(way, Vector3.UP) * Basis(Vector3.BACK, randf_range(-0.7, 0.7))
@@ -177,6 +183,9 @@ func fire(f, what: String, n: int) -> void:
 			side.life = minf(side.life + 32.0, Rules.LIFE)
 			side.shown = maxf(side.shown, side.life)
 			look.heal(f.position, boss.position, tone)
+			if n == 0:
+				game.flora.grow("canteiro", boss.position * Vector3(1, 0, 1), randf() * TAU, 0.35, 0.9, 0.5, 1.0, f.awake)
+			game.flora.petals(boss.chest(), 7, Vector3.UP * 1.5, 1.6, f.awake)
 			game.sound.at("ability_weld", boss.chest(), 0.7, 1.0 + 0.1 * n)
 		"abalo":
 			look.quake_line(f.position, flat, tone)
@@ -378,6 +387,8 @@ func _tick_shots(dt: float) -> void:
 			game.fx.emit("glow", s.at, Vector3.ZERO, s.tone, s.size * 0.8, 0.08, 0.22)
 			if s.size > 0.5:
 				game.fx.emit("spark", s.at, -(s.vel as Vector3) * 0.15, (s.tone as Color).lightened(0.3), 0.10, 0.03, 0.3)
+		if s.kind == "folha":
+			node.basis = Basis.looking_at(s.vel) * Basis(Vector3.BACK, s.life * 24.0)
 		if s.kind == "gancho":
 			game.look.bolts.stroke([s.by.mouth(), s.at], 0.03, s.tone, 0.05)
 			node.basis = Basis.looking_at(s.vel).scaled(Vector3.ONE * 0.9)
@@ -429,7 +440,11 @@ func _tick_fields(dt: float) -> void:
 						break
 					_thorn(spot, z.n)
 					if not z.hit and Vector2(enemy.position.x - spot.x, enemy.position.z - spot.z).length() < 1.15 and enemy.position.y < 1.4:
-						z.hit = game.strike(f, enemy, blow(84.0, "lanca", Rules.tone("raizes"), {"forte": true, "para": 0.11})) != "nada"
+						z.hit = game.strike(f, enemy, blow(84.0, "lanca", Rules.tone("raizes"), {"forte": true, "para": 0.11, "som": "madeira"})) != "nada"
+						if z.hit:
+							game.flora.grow("mola", enemy.position * Vector3(1, 0, 1), randf() * TAU, 0.12, 0.55, 0.35, 1.05, f.awake)
+							game.flora.dirt(enemy.position * Vector3(1, 0, 1), 1.6)
+							game.sound.at("raiz", enemy.position, 1.0, 0.8)
 			"abalo":
 				var front: float = z.t / 0.42 * 9.5
 				var d: Vector3 = enemy.position - z.at
@@ -483,32 +498,13 @@ func _tick_fields(dt: float) -> void:
 		if z.left <= 0.0:
 			fields.remove_at(k)
 
+## Uma raiz que rompe o ringue; cada quarta é das grandes.
 func _thorn(at: Vector3, n: int) -> void:
-	var look = game.look
-	var tone := Rules.tone("raizes")
-	for s in 2:
-		var cone := MeshInstance3D.new()
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = 0.0
-		mesh.bottom_radius = 0.20
-		mesh.height = 1.5 + 0.06 * n
-		mesh.radial_segments = 7
-		cone.mesh = mesh
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color("5f8a3a") if s == 0 else Color("7fb04c")
-		mat.roughness = 0.7
-		cone.material_override = mat
-		cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		look.add_child(cone)
-		var tip := Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4))
-		cone.rotation = Vector3(randf_range(-0.5, 0.5), 0, randf_range(-0.5, 0.5))
-		look.act(cone, 0.75, func(m: Node3D, k: float, _d: float) -> void:
-			var up := smoothstep(0.0, 0.14, k) * (1.0 - smoothstep(0.72, 1.0, k))
-			m.position = at + tip + Vector3(0, lerpf(-0.9, 0.55, up), 0))
-	game.fx.debris(at, [Color("8a7a5e"), Color("cfc6ba")], 3, 4.5, 0.12, 0.6)
-	game.fx.embers(at + Vector3(0, 0.3, 0), tone, 3, 2.5, 0.12, 0.6, Vector3.UP, 40.0, 0.5)
+	var big: bool = n % 4 == 3
+	game.flora.grow("espeto" if big else "raizinha", at + Vector3(randf_range(-0.25, 0.25), 0, randf_range(-0.25, 0.25)), randf() * TAU, 0.10, 0.34, 0.30, randf_range(0.8, 1.0) if big else randf_range(1.0, 1.5))
+	game.flora.dirt(at, 0.7 if big else 0.35)
 	if n % 3 == 0:
-		game.shake(0.12)
+		game.shake(0.10)
 
 func _tick_beams(dt: float) -> void:
 	for k in range(beams.size() - 1, -1, -1):

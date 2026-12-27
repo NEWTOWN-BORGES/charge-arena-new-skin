@@ -7,6 +7,9 @@ const P := "res://audio/sfx/premium/%s.wav"
 const KIT := {
 	"soco": [F % "soco_%d", 3], "soco_forte": [F % "soco_forte_%d", 2], "corta": [F % "corta_%d", 3], "corta_forte": [F % "corta_forte_%d", 2], "gira": [F % "gira_%d", 3], "gira_forte": [F % "gira_forte_%d", 2], "lamina": [F % "lamina_%d", 3],
 	"defende": [F % "defende", 1], "perfeita": [F % "perfeita", 1], "quebra": [F % "quebra", 1], "investida": [F % "investida", 1], "troca": [F % "troca", 1], "cai": [F % "cai", 1], "barreira": [F % "barreira", 1], "embate": [F % "embate", 1],
+	# as plantas do BROTO
+	"madeira": [F % "madeira_%d", 3], "madeira_forte": [F % "madeira_forte_%d", 2], "raiz": [F % "raiz_%d", 3], "tronco": [F % "tronco_%d", 2], "arvore": [F % "arvore", 1], "folha": [F % "folha_%d", 3], "folha_forte": [F % "folha_forte_%d", 2],
+	"folhas": [F % "folhas_%d", 2], "chicote": [F % "chicote_%d", 2], "flor_abre": [F % "flor_abre", 1], "botao": [F % "botao", 1], "surfa": [F % "surfa", 1], "tora": [F % "tora", 1],
 	"ko": [F % "ko", 1], "salto": [F % "salto", 1], "passo": [F % "passo", 1], "suporte": [F % "suporte", 1], "lider": [F % "lider", 1], "aclama": [F % "aclama", 1],
 	"carrega": [P % "charging", 1], "abilidade": [P % "ready", 1], "disparo": [P % "shot_0_%d", 3], "solta": [P % "unleash", 1], "cartao": [P % "ult_card", 1], "vs": [P % "vs", 1], "vitoria": [P % "goal", 1], "derrota": [P % "beat_miss", 1],
 	"desperta": [P % "surge", 1], "explode": [P % "blast", 1], "meteoro": [P % "meteor", 1], "meteoros": [P % "meteors", 1], "trovao": [P % "thunder", 1], "vortice": [P % "singularity", 1], "vortice_fim": [P % "void_burst", 1],

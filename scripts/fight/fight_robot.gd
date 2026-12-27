@@ -10,6 +10,7 @@ const Robots = preload("res://scripts/presentation/robots.gd")
 const Motion = preload("res://scripts/presentation/robot_motion.gd")
 const Trail = preload("res://scripts/fight/fight_trail.gd")
 const Stature = preload("res://scripts/presentation/robot_stature.gd")
+const Smear = preload("res://scripts/presentation/robot_smear.gd")
 const TALL := 1.95                     # o BIT; os outros à proporção (robot_stature.gd)
 const CEILING := 10.0                  # mais alto do que isto não se sobe, por muito que se leve
 const BUFFER := 0.24                   # um botão carregado um pouco antes do tempo ainda conta
@@ -69,6 +70,11 @@ var _deploy := 0.0
 var _steps := 0
 var _shots := 0
 var _shot_in := 0.0
+var aim := Vector3.ZERO                # onde nasce a planta de um golpe do BROTO
+var _sown := false
+var _away := false                     # a investida dele para trás
+var _lift := 0.0                       # quanto vai acima do chão, em cima da raiz
+var _garden = null
 
 func setup(p_game, p_id: int, p_team: int, p_slot: int, p_skin: int) -> void:
 	game = p_game
@@ -98,7 +104,6 @@ func dress(p_skin: int) -> void:
 	pivot.add_child(robot)
 	Robots.build(game, robot, skin, game.tone_of(team))
 	motion = Motion.of(robot)
-	motion.snap = false
 	motion.own = 1.0
 	motion.stage = _stage
 	robot.scale = Vector3.ONE * Stature.scale_for(robot, TALL)
@@ -111,10 +116,92 @@ func dress(p_skin: int) -> void:
 	_trail.width = 0.62 if blade() else 0.5
 	for node in robot.find_children("*", "GeometryInstance3D", true, false):
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if not game.shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_stretchy()
 	game.map.reflect(robot)
+
+# ---- o estalo: o corpo que estica e se desfaz em fiapos quando vai depressa, como na corrida
+
+## Junta-se aos sombreadores do robô: a parte de trás do corpo fica para trás, rasgada em fiapos ao comprido.
+const STRETCH := """
+uniform vec3 arrasto = vec3(0.0);       // para trás de quem corre, no mundo: até onde esticam os fiapos
+float fiapo(vec3 p) {
+	return fract(sin(dot(floor(p), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+}
+void vertex() {
+	{
+		float forte = length(arrasto);
+		if (forte > 0.02) {
+			vec3 n = normalize(mat3(MODEL_MATRIX) * NORMAL);
+			float atras = smoothstep(-0.05, 0.75, dot(n, arrasto / forte));
+			float fio = fiapo(VERTEX * 17.0 + floor(TIME * 24.0));
+			VERTEX += inverse(mat3(MODEL_MATRIX)) * (arrasto * atras * (0.12 + 0.88 * fio * fio));
+		}
+	}
+"""
+static var _stretch_shaders := {}
+var _skins: Array = []
+var _drag := Vector3.ZERO
+
+func _stretchy() -> void:
+	_skins = []
+	_drag = Vector3.ZERO
+	var own := {}
+	for node in robot.find_children("*", "GeometryInstance3D", true, false):
+		var mat: Material = node.material_override
+		if not (mat is ShaderMaterial) or mat.shader == null or String(node.name) == "Smear":
+			continue
+		if not own.has(mat):
+			var key: int = mat.shader.get_instance_id()
+			if not _stretch_shaders.has(key):
+				var code: String = mat.shader.code
+				if not code.contains("void vertex() {"):
+					code = code.replace("void fragment() {", "void vertex() {\n}\n\nvoid fragment() {")
+				var made := Shader.new()
+				made.code = code.replace("void vertex() {", STRETCH)
+				_stretch_shaders[key] = made
+			var copy: ShaderMaterial = mat.duplicate()
+			copy.shader = _stretch_shaders[key]
+			own[mat] = copy
+			_skins.append(copy)
+		node.material_override = own[mat]
+
+## Quanto o corpo estica agora, e os arcos dos membros.
+func _blur(dt: float) -> void:
+	var speed := vel.length()
+	var much := 0.0
+	match state:
+		"investida":
+			much = 0.042
+		"voa":
+			much = 0.036 * smoothstep(7.0, 15.0, speed)
+		"ataque":
+			much = 0.045 * smoothstep(6.0, 14.0, speed)
+		"salto":
+			much = 0.022 * smoothstep(7.0, 10.0, speed)
+		"livre":
+			much = 0.016 * smoothstep(6.5, 9.0, speed)
+	var want := (-vel * much).limit_length(1.0)
+	_drag = _drag.lerp(want, minf(dt * (30.0 if want.length() > _drag.length() else 12.0), 1.0))
+	for mat in _skins:
+		mat.set_shader_parameter("arrasto", _drag if _drag.length() > 0.03 else Vector3.ZERO)
+	# A correr no chão, os arcos são os da passada (robot_motion.gd); no resto, os do que os membros varrem.
+	if motion.smear == null:
+		motion.smear = Smear.new()
+	if state == "livre" and speed > 5.0 and position.y < 0.05:
+		motion.smear.forget()
+	else:
+		motion.smear.trail(motion, dt)
 
 func blade() -> bool:
 	return kit.escola == "lamina"
+
+## O BROTO: rege as plantas em vez de bater com as mãos.
+func gardener() -> bool:
+	return kit.escola == "jardim"
+
+## De quão longe este começa a bater.
+func reach() -> float:
+	return 9.4 if gardener() else 2.6
 
 # ---- perguntas
 
@@ -184,10 +271,24 @@ func forget() -> void:
 # ---- os estados
 
 func enter(what: String) -> void:
+	if gardener() and what != state:
+		_leave_plants(what)
 	state = what
 	t = 0.0
 	if what != "ataque":
 		hit = {}
+
+## O que estava a crescer à volta do BROTO recolhe quando ele muda de estado: a raiz em que ia, o botão, o canteiro.
+func _leave_plants(next: String) -> void:
+	if game.flora == null:
+		return
+	if state == "investida":
+		game.flora.ride(self, false)
+	if state == "guarda" or next == "guarda":
+		game.flora.bud(self, next == "guarda")
+	if _garden != null:
+		_garden.stay = false
+		_garden = null
 
 func play(name_: String, speed := 1.0, fade := 0.06) -> void:
 	_old.mix(_shown, 1.0)
@@ -212,6 +313,9 @@ func face(point: Vector3, dt := 1.0, quick := 60.0) -> void:
 		yaw = lerp_angle(yaw, atan2(-to.x, -to.z), minf(quick * dt, 1.0))
 
 func place(at: Vector3, look: Vector3) -> void:
+	if motion != null and motion.smear != null:
+		motion.smear.forget()
+	_drag = Vector3.ZERO
 	position = at
 	vel = Vector3.ZERO
 	yaw = 0.0
@@ -320,11 +424,11 @@ func _free_move(dt: float) -> void:
 		return
 	if ground and guarding:
 		enter("guarda")
-		play("bloqueia_lamina" if blade() else "bloqueia", 1.0, 0.04)
+		play("bloqueia_flor" if gardener() else ("bloqueia_lamina" if blade() else "bloqueia"), 1.0, 0.04)
 		return
 	if ground and charging:
 		enter("energia")
-		play("energia", 1.0, 0.10)
+		play("energia_flor" if gardener() else "energia", 1.0, 0.10)
 		game.charge_starts(self)
 		return
 	var most: float = float(kit.vel) * (1.12 if awake else 1.0)
@@ -352,13 +456,16 @@ func jump() -> bool:
 	position.y = maxf(position.y, 0.03)
 	stop_clip(0.06)
 	game.jumped(self, jumps == 2)
+	if gardener() and jumps == 2:
+		game.flora.spin(self)
 	return true
 
 func dash() -> bool:
 	if not game.spend(team, Rules.DASH_COST):
 		return false
+	_away = gardener() and lean.y < -0.35
 	enter("investida")
-	play("investida", 1.0, 0.05)
+	play("surfa" if gardener() else "investida", 1.0, 0.05)
 	game.dashed(self)
 	return true
 
@@ -368,6 +475,20 @@ func _dashing(dt: float) -> void:
 	var to: Vector3 = enemy.position - position
 	var gap := Vector2(to.x, to.z).length()
 	var way := to.normalized()
+	if _away:
+		# Com a alavanca para trás, o BROTO foge a surfar.
+		var out := -Vector3(way.x, 0, way.z).normalized()
+		var edge := Vector2(position.x, position.z)
+		if edge.length() > Rules.RADIUS - 3.0:
+			var round := Vector3(-edge.y, 0, edge.x).normalized()
+			out = (out + round * (3.0 if round.dot(out) >= 0.0 else -3.0)).normalized()
+		vel = out * 16.0
+		if take("salto"):
+			jump()
+		elif t > 0.18 and wants("ataque") or t > 0.34 or gap > 10.5:
+			vel *= 0.35
+			loose()
+		return
 	vel = way * Rules.DASH * (1.12 if awake else 1.0)
 	if absf(to.y) < 0.4:
 		vel.y = 0.0
@@ -393,11 +514,14 @@ func _dashing(dt: float) -> void:
 func start_attack(p_route: String, p_idx: int) -> void:
 	route = p_route
 	idx = p_idx
+	if route == "base" and idx == 0 and kit.has("perto") and far() < 2.7 and foe().position.y < 1.6:
+		route = "perto"                       # quem lhe chega ao pé é soprado para longe
 	var key: String = kit.choque if route == "choque" else kit[route][idx]
 	enter("ataque")
 	hit = Rules.HITS[key]
 	connected = false
 	_struck = false
+	_sown = false
 	face(foe().position)
 	play(hit.clip, pace() * (1.0 if not hit.get("forte", false) else 0.94), 0.045)
 	if route == "ar":
@@ -414,6 +538,9 @@ func _attacking(dt: float) -> void:
 	var gap := Vector2(to.x, to.z).length()
 	var way := Vector3(to.x, 0, to.z).normalized()
 	floaty = maxf(floaty - dt, 0.0)
+	if hit.has("planta"):
+		_sowing(dt, enemy, at)
+		return
 	if clip_t < at:
 		face(enemy.position, dt, 22.0)
 		# Uma corridinha até ficar à distância certa: um soco a dois passos ainda chega.
@@ -437,6 +564,33 @@ func _attacking(dt: float) -> void:
 			connected = got in ["acerta", "defende"]
 		elif clip_t > at + 0.07:
 			_struck = true
+	_follow_up(at)
+
+## Um golpe do BROTO: não sai do sítio. Rege, e a planta nasce onde o rival vai estar; se ele sair dali a tempo, falha.
+func _sowing(dt: float, enemy, at: float) -> void:
+	_slow(dt, 9.0)
+	if route == "ar":
+		floaty = 0.25                            # paira enquanto rege
+		vel.y = maxf(vel.y, -1.2)
+	var to: Vector3 = enemy.position - position
+	var way := Vector3(to.x, 0, to.z).normalized() if Vector2(to.x, to.z).length() > 0.05 else ahead()
+	if not _sown:
+		face(enemy.position, dt, 26.0)
+		if clip_t >= at - float(hit.cresce) * rate:
+			_sown = true
+			aim = enemy.position + Vector3(enemy.vel.x, 0, enemy.vel.z) * 0.06
+			if Vector2(aim.x - position.x, aim.z - position.z).length() > float(hit.alcance):
+				aim = position + way * float(hit.alcance) + Vector3(0, aim.y - position.y, 0)
+			game.flora.cast(self, hit.planta, aim, way)
+	if not _struck and clip_t >= at:
+		_struck = true
+		var gap := Vector2(enemy.position.x - aim.x, enemy.position.z - aim.z).length()
+		if gap < float(hit.raio) and enemy.position.y < float(hit.get("alto", 2.4)):
+			connected = game.sown(self, enemy, hit) in ["acerta", "defende"]
+	_follow_up(at)
+
+## Depois do golpe: se acertou, o que vem a seguir; se não, a recuperação.
+func _follow_up(at: float) -> void:
 	var ready := at + (0.075 if connected else 0.17)
 	if clip_t >= ready:
 		if connected:
@@ -461,6 +615,9 @@ func _next() -> bool:
 	take("ataque")
 	if route == "choque":
 		start_attack("base", 1 if kit.base.size() > 1 else 0)
+		return true
+	if route == "perto":
+		start_attack("base", 0)
 		return true
 	if hit.tipo == "lanca" and connected:
 		# Lançado para o ar: salta atrás dele.
@@ -601,6 +758,8 @@ func _travel(dt: float) -> void:
 		if floaty > 0.0:
 			pull *= 0.22
 			vel.y = maxf(vel.y, -2.2) if state != "voa" or spin > 0.0 else vel.y
+		if gardener() and state == "salto" and jumps >= 2 and vel.y < 0.0:
+			pull *= 0.36                          # as folhas da cabeça a rodar
 		if state != "investida":
 			vel.y -= pull * dt
 		floaty = maxf(floaty - dt, 0.0) if state == "voa" else floaty
@@ -681,10 +840,12 @@ func draw_body(dt: float) -> void:
 		_tilt = lerp_angle(_tilt, want, minf(dt * (16.0 if state == "chao" else 11.0), 1.0))
 	var mid := Vector3(0, 0.95 * big, 0)
 	var low := lerpf(0.0, 0.23 - 0.95 * big, sin(clampf(absf(wrapf(_tilt, -PI, PI)), 0.0, PI * 0.5))) if state in ["chao", "levanta"] else 0.0
+	_lift = move_toward(_lift, 0.40 if gardener() and state == "investida" else 0.0, dt * 4.5)
 	var turn := Basis(Vector3.RIGHT, _tilt)
-	pivot.transform = Transform3D(turn, mid - turn * mid + Vector3(0, low, 0))
+	pivot.transform = Transform3D(turn, mid - turn * mid + Vector3(0, low + _lift, 0))
 	var flat := vel if state in ["livre", "salto", "esquiva"] else vel * 0.0
 	motion.update(dt, Basis(Vector3.UP, yaw).inverse() * flat, position.y < 0.05 or state in ["ataque", "abilidade", "apoio", "disparo", "preso", "voa", "investida", "ult"], 0.0, false, 0.0)
+	_blur(dt)
 	if motion.steps != _steps:
 		_steps = motion.steps
 		if state == "livre" and flat.length() > 2.0:
@@ -735,6 +896,11 @@ func _stage(p, dt: float, _m) -> void:
 		# Na guarda não se está quieto: o peso vai e vem.
 		p.at.y -= 0.022 * (1.0 + sin(game.time * 5.2 + id)) * calm
 		p.at.x += 0.02 * sin(game.time * 2.6 + id * 1.3) * calm
+		if gardener():
+			# Os braços e a cabeça balançam como folhas ao vento.
+			p.arm_l.z += 0.13 * sin(game.time * 2.3) * calm
+			p.arm_r.z += 0.13 * sin(game.time * 2.3 + 2.2) * calm
+			p.head.z += 0.09 * sin(game.time * 1.7) * calm
 	elif state in ["livre", "salto"] and not (clip != ""):
 		# A correr e a saltar: os punhos fechados, ou a lâmina para trás.
 		if blade():

@@ -8,6 +8,7 @@ const Rules = preload("res://scripts/fight/fight_rules.gd")
 const Fighter = preload("res://scripts/fight/fight_robot.gd")
 const Arena = preload("res://scripts/fight/fight_arena.gd")
 const Powers = preload("res://scripts/fight/fight_powers.gd")
+const Flora = preload("res://scripts/fight/fight_flora.gd")
 const Cinema = preload("res://scripts/fight/fight_cinema.gd")
 const Brain = preload("res://scripts/fight/fight_brain.gd")
 const Sound = preload("res://scripts/fight/fight_sound.gd")
@@ -39,6 +40,7 @@ var look
 var sound
 var hud
 var powers
+var flora                              # as plantas do BROTO
 var cinema
 var pilots: Array = []                 # os seis, por esta ordem: três da equipa 0, três da 1
 var models: Array = []                 # a tua equipa em pose, por trás do menu
@@ -82,7 +84,7 @@ func _ready() -> void:
 	if Video.is_a15_build():
 		# O A15 começa mais leve e só sobe até onde se aguenta liso.
 		quality_level = 1
-		get_viewport().scaling_3d_scale = minf(_scale_was, 0.72)
+		get_viewport().scaling_3d_scale = minf(_scale_was, 0.85)
 	map = Arena.new()
 	add_child(map)
 	map.build(self)
@@ -99,6 +101,10 @@ func _ready() -> void:
 	powers = Powers.new()
 	powers.game = self
 	add_child(powers)
+	flora = Flora.new()
+	flora.name = "Plantas"
+	flora.game = self
+	add_child(flora)
 	cinema = Cinema.new()
 	cinema.game = self
 	add_child(cinema)
@@ -248,11 +254,14 @@ func start(mine: Array, p_level: int, theirs: Array = []) -> void:
 	brain.setup(self, 1 - my_team, level)
 	sides[1 - my_team].brain = brain
 	wreck = Wreck.new()
+	if pilots.any(func(f): return f.base == 3):
+		flora.warm()
 	round_no = 0
 	next_round()
 
 func _drop() -> void:
 	powers.clear()
+	flora.clear()
 	look.clear()
 	cinema.stop()
 	for f in pilots + models:
@@ -272,6 +281,7 @@ func _drop() -> void:
 func next_round() -> void:
 	round_no += 1
 	powers.clear()
+	flora.clear()
 	look.clear()
 	if wreck != null and wreck.get_parent() != null:
 		# O que caiu na ronda anterior volta a montar-se por inteiro.
@@ -389,6 +399,7 @@ func _process(real: float) -> void:
 		brain_of(my_team).think(dt)
 	for f in pilots:
 		f.tick(dt)
+	flora.tick(dt)
 	_part_them()
 	for f in pilots:
 		f.draw_body(dt)
@@ -402,19 +413,21 @@ func _process(real: float) -> void:
 var _slow_for := 0.0
 var _fast_for := 0.0
 
-## Se o telemóvel não aguenta 60, o 3D desce um pouco de definição; se sobra, volta a subir.
+## A nitidez, como no TÁTICO: o 3D desenha-se à definição do ecrã e só desce se o telemóvel não aguentar mesmo, e pouco.
 func _pace(dt: float) -> void:
 	if not OS.has_feature("mobile"):
 		return
 	var view := get_viewport()
 	var fps := Engine.get_frames_per_second()
-	_slow_for = _slow_for + dt if fps < 50.0 else 0.0
-	_fast_for = _fast_for + dt if fps > 58.0 else 0.0
-	if _slow_for > 1.2 and view.scaling_3d_scale > 0.56:
-		view.scaling_3d_scale = maxf(view.scaling_3d_scale - 0.12, 0.55)
+	var weak: bool = Video.is_a15_build()
+	_slow_for = maxf(_slow_for + (dt if fps < (54.0 if weak else 48.0) else -dt), 0.0)
+	_fast_for = _fast_for + dt if fps > (58.0 if weak else 56.0) else 0.0
+	var least := 0.70 if weak else 0.85
+	if _slow_for > 3.0 and view.scaling_3d_scale > least + 0.01:
+		view.scaling_3d_scale = maxf(view.scaling_3d_scale - 0.06, least)
 		_slow_for = 0.0
-	elif _fast_for > 9.0 and view.scaling_3d_scale < (0.84 if Video.is_a15_build() else 0.99):
-		view.scaling_3d_scale = minf(view.scaling_3d_scale + 0.06, 1.0)
+	elif _fast_for > (8.0 if weak else 4.0) and view.scaling_3d_scale < 0.99:
+		view.scaling_3d_scale = minf(view.scaling_3d_scale + 0.05, 1.0)
 		_fast_for = 0.0
 
 func _run_sides(dt: float) -> void:
@@ -482,6 +495,8 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 			att.play("leva_a", 1.0, 0.03)
 			his.energy = minf(his.energy + 10.0, Rules.ENERGY)
 			impact(at, -way, Color("fff2b8"), 1.1, 0.10)
+			if vic.gardener():
+				flora.petals(at, 14, -way * 4.0, 3.0, vic.awake)
 			look.ring(at, 0.3, 2.4, 0.06, Color("fff2b8"), 0.35)
 			sound.at("perfeita", at, 1.0)
 			hud.flash_word(vic.team, tr("DEFESA PERFEITA"))
@@ -500,6 +515,8 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 			hud.flash_word(att.team, tr("GUARDA QUEBRADA"))
 			return "quebra"
 		impact(at, way, Color("bfe4ff"), 0.6, 0.03)
+		if vic.gardener():
+			flora.bud_hit(vic, at, way)
 		sound.at("defende", at, 0.8)
 		return "defende"
 	if phase != "luta":
@@ -524,7 +541,11 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 	own.bar = minf(own.bar + hurt * 0.10, Rules.TEAM_COST)
 	his.bar = minf(his.bar + hurt * 0.06, Rules.TEAM_COST)
 	impact(at, way, tone, (1.5 if big else 0.85) * float(h.get("brilho", 1.0)), float(h.get("para", 0.05)))
-	sound.at(("corta_forte" if big else "corta") if h.get("lamina", false) else ("soco_forte" if big else "soco"), at, 1.0)
+	if h.has("som"):
+		sound.at(String(h.som) + ("_forte" if big else ""), at, 1.0, randf_range(0.94, 1.06))
+		flora.hit(at, way, big, att.awake)
+	else:
+		sound.at(("corta_forte" if big else "corta") if h.get("lamina", false) else ("soco_forte" if big else "soco"), at, 1.0)
 	if att == me or vic == me:
 		_buzz(40 if big else 18, 0.7 if big else 0.35)
 	hud.struck(att.team, own.combo, own.combo_hurt)
@@ -568,6 +589,20 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 			kind = "medio"
 	vic.take_hit(kind, push * float(h.get("empurra", 1.0)), float(h.get("atordoa", seconds)))
 	return "acerta"
+
+## Um golpe de planta que chega: pode bater várias vezes seguidas, e o laço atira para o lado.
+func sown(att, vic, h: Dictionary) -> String:
+	var from := Vector3.INF
+	if h.get("lado", false):
+		var way := Vector3(vic.position.x - att.position.x, 0, vic.position.z - att.position.z).normalized()
+		from = vic.position - way.cross(Vector3.UP) * (1.6 if att.lean.x <= 0.0 else -1.6) - way * 0.4
+	var got := strike(att, vic, h, from)
+	if got in ["acerta", "defende"]:
+		for n in range(1, int(h.get("vezes", 1))):
+			flora.later(0.055 * n, func() -> void:
+				if vic == leader(vic.team) and att == leader(att.team):
+					strike(att, vic, h, from))
+	return got
 
 ## O que se vê e se sente num impacto: faíscas, uma estrela, a onda, a câmara a abanar e o mundo parado um instante.
 func impact(at: Vector3, way: Vector3, tone: Color, size: float, stop: float) -> void:
@@ -636,6 +671,10 @@ func start_ult(f) -> bool:
 	return true
 
 func charge_starts(f) -> void:
+	if f.gardener():
+		f._garden = flora.grow("canteiro", f.position, randf() * TAU, 0.75, 0.05, 0.35, 1.0, f.awake)
+		f._garden.stay = true
+		sound.at("flor_abre", f.position, 0.6, 0.85)
 	sound.at("carrega", f.chest(), 0.7)
 	look.mark(f.position, 3.0, look.Light.Mark.SEAL, f.shot, 0.7)
 
@@ -679,14 +718,24 @@ func stepped(f) -> void:
 		fx.smoke(f.position + Vector3(0, 0.05, 0), Color("e6dfd2"), 1, 0.45, 0.35, 0.2, 0.2)
 
 func swung(f, h: Dictionary) -> void:
+	if h.has("planta"):
+		sound.at("gira", f.chest(), 0.28, 1.3)
+		return
 	sound.at("lamina" if h.get("lamina", false) else ("gira_forte" if h.get("forte", false) else "gira"), f.chest(), 0.5, f.pace())
 
 func dashed(f) -> void:
+	if f.gardener():
+		flora.ride(f, true, -f.ahead() if f._away else f.ahead())
+		return
 	sound.at("investida", f.chest(), 0.8)
 	look.burst_of_speed(f.position, f.aim_way(), f.shot)
 	fx.smoke(f.position + Vector3(0, 0.15, 0), Color("e6dfd2"), 7, 0.8, 0.5, 0.5, 0.2)
 
 func chased(f) -> void:
+	if f.gardener():
+		# Uma raiz em mola leva-o para cima atrás do rival.
+		flora.grow("mola", f.position * Vector3(1, 0, 1), f.yaw, 0.12, 0.30, 0.30, 0.95, f.awake)
+		flora.dirt(f.position * Vector3(1, 0, 1), 1.0)
 	sound.at("salto", f.position, 0.7, 1.3)
 	look.ring(f.position + Vector3(0, 0.1, 0), 0.3, 2.0, 0.08, f.shot, 0.35)
 
@@ -707,7 +756,10 @@ func clash(a, b) -> void:
 
 func shoot(f) -> void:
 	powers.bolt(f)
-	sound.at("disparo", f.mouth(), 0.7, randf_range(0.95, 1.1))
+	if f.gardener():
+		sound.at("folhas", f.mouth(), 0.55, randf_range(1.25, 1.45))
+	else:
+		sound.at("disparo", f.mouth(), 0.7, randf_range(0.95, 1.1))
 
 ## Contra a borda do ringue: uma barreira de luz devolve quem lá bate com força.
 func at_edge(f, out: Vector3, speed: float) -> void:
@@ -734,7 +786,10 @@ func swap(f) -> bool:
 	side.swaps -= 1.0
 	var enemy = f.foe()
 	var was: Vector3 = f.position
-	powers.decoy(f)
+	if f.gardener():
+		flora.log_at(f)
+	else:
+		powers.decoy(f)
 	var behind: Vector3 = enemy.position - enemy.ahead() * 2.0
 	behind.y = maxf(enemy.position.y, 0.0) if enemy.position.y > 0.8 else 0.0
 	f.position = map.near(behind) + Vector3(0, behind.y, 0)
@@ -746,6 +801,9 @@ func swap(f) -> bool:
 	f.loose()
 	f.face(enemy.position)
 	look.blink(was, f.position, f.shot)
+	if f.motion.smear != null:
+		f.motion.smear.forget()
+	f._drag = (was - f.position).limit_length(1.4)          # chega ainda a esticar do sítio de onde veio
 	sound.at("troca", f.chest(), 1.0)
 	sides[enemy.team].combo_t = 0.01
 	hud.flash_word(f.team, tr("TROCA!"))
@@ -897,6 +955,7 @@ func _time_over() -> void:
 
 func _after_ko() -> void:
 	powers.clear()
+	flora.clear()
 	var f = leader(_winner)
 	f.forget()
 	f.vel = Vector3.ZERO

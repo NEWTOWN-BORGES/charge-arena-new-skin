@@ -388,45 +388,77 @@ func _meteoros() -> Array:
 
 ## BROTO: as raízes prendem o rival, a flor abre-se debaixo dele e os dois canhões disparam.
 func _florescer() -> Array:
+	var flora = game.flora
+	var wild: bool = _f.awake
 	var beats := [[0.0, func():
-		_f.play("ground", 1.0, 0.06)
+		# Bate o pé: as raízes correm pelo ringue até ao rival.
+		_f.play("rege_empurra", 0.9, 0.05)
 		_v.play("leva_b", 0.6, 0.04)
-		_shot(_p(3.6, 0.6, 2.4), _p(3.9, 0.9, 1.4), _of(_v, 0.7), _of(_v, 1.0), 0.9, 48.0)
-		game.sound.at("flor", _v.position, 1.0)
-		for k in 9:
-			game.powers._thorn(_v.position * Vector3(1, 0, 1) + Vector3(sin(k * 0.7), 0, cos(k * 0.7)) * 1.05, k)
-		game.look.garden(_v.position * Vector3(1, 0, 1), 4.2, 3.4, _tone)]]
-	for k in 5:
-		beats.append([0.35 + k * 0.16, func():
-			_v.play(["leva_a", "leva_b", "leva_c"][randi() % 3], 1.0, 0.02)
-			for j in 3:
-				game.powers._thorn(_v.position * Vector3(1, 0, 1) + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8)), j)
-			_bite(17.0)])
-	beats.append_array([[1.25, func():
-		_v.play("voa", 1.0, 0.05)
-		_lift(3.0, 0.4)
-		_f.position = _p(0.0, 0.0, 4.4)
+		_shot(_f.position + _way().cross(Vector3.UP) * 1.7 * _side + _way() * 0.9 + Vector3(0, 0.45, 0), _f.position + _way().cross(Vector3.UP) * 2.4 * _side + _way() * 0.2 + Vector3(0, 0.7, 0), _of(_f, 0.7), _of(_v, 0.8), 0.7, 52.0)],
+	[0.20, func():
+		game.shake(0.5)
+		game.sound.at("tronco", _f.position, 1.0, 0.8)
+		for k in 16:
+			var turn := TAU * k / 16.0
+			var out := Vector3(cos(turn), 0, sin(turn))
+			flora.grow("raizinha", _f.position * Vector3(1, 0, 1) + out * (1.0 + 0.7 * (k % 3)), flora.yaw_of(out), 0.10 + 0.05 * (k % 3), 1.3, 0.4, 1.1 + 0.25 * (k % 3), wild)],
+	[0.42, func():
+		# Prendem-no: quatro raízes cruzadas e uma mola à volta.
+		var at: Vector3 = _v.position * Vector3(1, 0, 1)
+		flora.grow("mola", at, 0.0, 0.14, 0.75, 0.3, 1.0, wild)
+		for k in 4:
+			var out := Vector3(cos(TAU * k / 4.0 + 0.5), 0, sin(TAU * k / 4.0 + 0.5))
+			flora.grow("espeto", at + out * 1.25, flora.yaw_of(-out), 0.12, 0.70, 0.3, 1.0, wild)
+		flora.dirt(at, 2.0)
+		game.sound.at("raiz", at, 1.0, 0.8)
+		_v.play("leva_c", 1.0, 0.03)
+		_shot(_p(3.4, 0.6, -1.6), _p(3.0, 1.1, -0.8), _of(_v, 0.9), _of(_v, 1.1), 0.55, 46.0)
+		_bite(24.0)],
+	[0.58, func(): _v.play("leva_a", 1.0, 0.02); _bite(18.0)],
+	[0.74, func(): _v.play("leva_b", 1.0, 0.02); _bite(18.0)]]
+	beats.append_array([[0.98, func():
+		_f.position = _p(0.0, 0.0, 3.4)
 		_f.face(_v.position)
-		_f.play("aponta", 1.0, 0.06)
-		game.look.windup(_f, "", 0.7, _tone)
-		game.sound.at("carrega", _f.chest(), 0.9, 1.1)
-		_shot(_f.position + _way() * 1.9 + _way().cross(Vector3.UP) * 1.2 + Vector3(0, 1.0, 0), _f.position + _way() * 2.3 + _way().cross(Vector3.UP) * 1.7 + Vector3(0, 1.2, 0), _of(_f, 1.2), _of(_f, 1.2), 0.75, 44.0)],
-	[2.05, func():
-		_flash(Color("f0ffe0"), 0.85)
-		_shot(_p(6.6, 2.4, 0.4), _p(7.4, 2.8, 0.0), _of(_v, 0.3), _of(_v, 0.3), 0.9, 52.0)
-		var from: Vector3 = _f.mouth()
-		for s in [-0.28, 0.28]:
-			var off: Vector3 = _way().cross(Vector3.UP) * s
-			game.look.beam(from + off, _v.chest() + off + (_v.chest() - from).normalized() * 12.0, 0.42, _tone, 0.75, 0.5)
-		game.sound.at("solta", _f.chest(), 1.0)
-		game.shake(0.8)],
-	[2.15, func(): _bite(34.0)], [2.32, func(): _bite(34.0)],
-	[2.50, func():
-		_bite(92.0, true)
-		game.look.mark(_v.position * Vector3(1, 0, 1), 9.0, game.look.Light.Mark.BLOSSOM, _tone, 1.0)
-		_boom(_v.position * Vector3(1, 0, 1), 3.8)
-		game.fx.embers(_v.chest(), Color("ffd0e8"), 40, 7.0, 0.16, 1.6, Vector3.UP, 120.0, -1.5)]])
-	return [beats, 3.1]
+		_f.play("rege_ergue", 0.85, 0.05)
+		_shot(_f.position - _way() * 1.6 + _way().cross(Vector3.UP) * 1.2 * _side + Vector3(0, 0.9, 0), _f.position - _way() * 2.3 + _way().cross(Vector3.UP) * 1.5 * _side + Vector3(0, 1.0, 0), _of(_f, 1.3), _of(_v, 3.4), 0.75, 58.0)],
+	[1.30, func():
+		# A árvore nasce debaixo dele e leva-o para cima, preso na copa.
+		var at: Vector3 = _v.position * Vector3(1, 0, 1)
+		flora.grow("arvore", at, 0.6, 0.30, 1.75, 0.5, 1.35, wild)
+		flora.dirt(at, 3.2)
+		game.sound.at("arvore", at, 1.0, 0.9)
+		game.shake(0.8)
+		_v.play("voa", 1.0, 0.05)
+		_lift(4.7, 0.32)
+		_bite(30.0)],
+	[1.72, func():
+		_f.play("rege_gira", 0.9, 0.05)
+		_shot(_p(5.6, 2.2, 1.0), _p(4.4, 4.2, 2.6), _of(_v, 0.2), _of(_v, 0.4), 0.85, 50.0)
+		game.sound.at("folhas", _v.chest(), 1.0, 0.9)]])
+	for k in 5:
+		beats.append([1.80 + k * 0.13, func():
+			# Um furacão de folhas à volta da copa.
+			var turn := TAU * k * 0.38
+			var side := Vector3(cos(turn), 0.1, sin(turn))
+			flora.swarm([_v.chest() + side * 4.2, _v.chest() + side.rotated(Vector3.UP, 0.5) * 4.0], _v.chest(), 12, 0.22, 0.55)
+			_v.play(["leva_a", "leva_b", "leva_c"][k % 3], 1.0, 0.02)
+			_bite(13.0)])
+	beats.append_array([[2.52, func():
+		# O silêncio antes do acorde final: braços no ar.
+		_f.play("rege_esmaga", 0.62, 0.10)
+		game.sound.at("carrega", _f.chest(), 0.9, 1.2)
+		_shot(_f.position + _way() * 1.7 + _way().cross(Vector3.UP) * 0.7 * _side + Vector3(0, 0.8, 0), _f.position + _way() * 1.4 + _way().cross(Vector3.UP) * 0.5 * _side + Vector3(0, 1.0, 0), _of(_f, 1.35), _of(_f, 1.45), 0.45, 42.0)],
+	[2.96, func():
+		_flash(Color("ffe4f0"), 0.85)
+		_shot(_p(6.4, 1.6, 0.6), _p(7.6, 2.6, 0.2), _of(_v, 0.0), _of(_v, 0.4), 0.9, 54.0)
+		_bite(96.0, true)
+		game.look.mark(_v.position * Vector3(1, 0, 1), 9.0, game.look.Light.Mark.BLOSSOM, _tone, 1.2)
+		_boom(_v.position * Vector3(1, 0, 1), 3.4)
+		for k in 3:
+			flora.petals(_v.chest() + Vector3(0, 0.4 * k, 0), 26, Vector3(0, 1.5, 0), 7.5, wild, 0.24)
+		game.fx.embers(_v.chest(), Color("ffd0e8"), 40, 8.0, 0.16, 1.6, Vector3.UP, 140.0, -1.5)
+		game.sound.at("flor_abre", _v.chest(), 1.0, 0.7)]])
+	return [beats, 3.75]
 
 ## BIGORNA: atira o rival ao ar e faz-lhe cair uma bigorna do tamanho de uma casa.
 func _bigorna() -> Array:

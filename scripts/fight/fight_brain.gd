@@ -68,7 +68,7 @@ func think(dt: float) -> void:
 		_react = float(_n.reage) * _dice.randf_range(0.7, 1.3)
 	_react -= dt
 	var threat: bool = enemy.state in ["ataque", "investida", "ult"] or (enemy.state == "abilidade" and float(Rules.POWERS.get(enemy.power, {}).get("longe", 0.0)) < 99.0)
-	if threat and gap < (9.0 if enemy.state in ["investida", "ult"] else 4.2) and _react <= 0.0 and f.state in ["livre", "guarda", "energia"] and _guard_for <= 0.0:
+	if threat and gap < (9.0 if enemy.state in ["investida", "ult"] else enemy.reach() + 1.6) and _react <= 0.0 and f.state in ["livre", "guarda", "energia"] and _guard_for <= 0.0:
 		_react = 0.4
 		if _luck(float(_n.defende)):
 			_guard_for = _dice.randf_range(0.35, 0.8)
@@ -87,7 +87,7 @@ func think(dt: float) -> void:
 		if side.energy >= Rules.ULT_COST and gap < 9.0 and _luck(0.7):
 			f.press("ult")
 			return
-		if gap < 3.2:
+		if gap < f.reach() + 0.6:
 			f.press("ataque")
 		else:
 			f.press("investida")
@@ -95,10 +95,24 @@ func think(dt: float) -> void:
 		return
 	if _plan_t <= 0.0:
 		_choose(side, gap)
+	if f.gardener() and gap < 3.4 and _plan in ["aproxima", "investe", "rodeia", "foge"]:
+		# O BROTO não gosta de os ter em cima: sopra-os para longe ou foge a surfar.
+		if _next <= 0.0:
+			_next = float(_n.pausa) * _dice.randf_range(0.5, 1.2)
+			if side.energy > 12.0 and _luck(0.35 + 0.15 * level):
+				f.lean = Vector2(0, -1)
+				f.press("investida")
+			else:
+				_hits = 0
+				_route = [Vector2.ZERO, Vector2(0, 1), Vector2(0, -1), Vector2(1, 0)][_dice.randi() % 4]
+				f.press("ataque")
+		else:
+			f.go = (-way + way.cross(Vector3.UP) * _around * 0.6).normalized()
+		return
 	match _plan:
 		"aproxima":
-			f.go = (way + way.cross(Vector3.UP) * _around * 0.35).normalized()
-			if gap < 2.6:
+			f.go = (way * (1.0 if not f.gardener() or gap > float(f.kit.distancia) else -0.25) + way.cross(Vector3.UP) * _around * 0.35).normalized()
+			if gap < f.reach():
 				if _next <= 0.0:
 					_next = float(_n.pausa) * _dice.randf_range(0.5, 1.4)
 					_hits = 0
@@ -107,7 +121,9 @@ func think(dt: float) -> void:
 				else:
 					f.go = way.cross(Vector3.UP) * _around * 0.6
 		"investe":
-			if side.energy > 12.0:
+			if f.gardener():
+				_plan = "aproxima"
+			elif side.energy > 12.0:
 				f.press("investida")
 				f.press("ataque")
 			_plan_t = 0.0

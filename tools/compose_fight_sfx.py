@@ -1,9 +1,11 @@
 """Os sons da LUTA 1 contra 1, feitos de raiz: socos, cortes, guarda, investida, barreira, K.O. e a bancada do estádio.
 
     python3 tools/compose_fight_sfx.py            -> audio/sfx/fight/*.wav (mono, 44,1 kHz, 16 bits)
+    python3 tools/compose_fight_sfx.py plantas    -> só os sons do BROTO: madeira, raízes, folhas e flores
 
 Cada pancada tem três camadas: o estalo (ruído curto e agudo), o corpo (um seno que cai de tom) e o metal (parciais que não são
 harmónicas umas das outras: são robôs)."""
+import sys
 import wave
 from pathlib import Path
 
@@ -108,6 +110,92 @@ def slice_hit(k, heavy=False):
     return room(crush(rip * 0.9 + body * 0.95 + ring, 1.5), 0.22, 0.16)
 
 
+def wood(t, base, decay, seed=0):
+    """Uma pancada em madeira: os modos de uma viga (abafados, os agudos morrem primeiro) e o estalo da casca."""
+    out = np.zeros_like(t)
+    for k, r in enumerate((1.0, 2.36, 3.97, 5.60, 7.9)):
+        out += np.sin(2 * np.pi * base * r * (1 + 0.012 * seed) * t + 0.7 * k) * np.exp(-t * decay * (1 + 0.8 * k)) / (1 + 0.8 * k)
+    return out + band(noise(len(t)), 1400, 7000) * np.exp(-t * 150) * 0.7
+
+
+def later(x, seconds, total):
+    out = np.zeros(int(RATE * total))
+    at = int(RATE * seconds)
+    n = min(len(x), len(out) - at)
+    out[at: at + n] += x[:n]
+    return out
+
+
+def creak(seconds, a, b, base):
+    """Madeira a torcer: prende e solta, cada vez mais depressa, e cada soltar faz tocar a madeira."""
+    out = np.zeros(int(RATE * seconds))
+    at = 0.0
+    while at < seconds - 0.01:
+        k = at / seconds
+        tt = t_of(0.05)
+        out += later(wood(tt, base * (1 + 0.5 * k), 70) * rng.uniform(0.5, 1.0) * (0.4 + k), at, seconds)
+        at += 1.0 / (a + (b - a) * k) * rng.uniform(0.75, 1.3)
+    return out
+
+
+def rustle(seconds, low=2600, high=11000, grains=46, peak=0.35):
+    """Folhas: muitos raspões pequenos, a subir e a descer."""
+    n = int(RATE * seconds)
+    out = np.zeros(n)
+    for _ in range(grains):
+        at = rng.beta(2.0, 2.6) * seconds * 0.92
+        tt = t_of(rng.uniform(0.012, 0.05))
+        out += later(band(noise(len(tt)), low * rng.uniform(0.7, 1.3), high) * np.sin(np.pi * tt / tt[-1]) * rng.uniform(0.3, 1.0), at, seconds)[:n]
+    x = np.linspace(0, 1, n)
+    return out * np.interp(x, [0, peak, 1], [0.2, 1, 0])
+
+
+def plants():
+    for k in range(3):
+        t = t_of(0.34)
+        save("madeira_%d" % k, room(crush(wood(t, 236 + 34 * k, 24, k) + sweep(t, 210, 80, 40) * np.exp(-t * 26) * 0.9 + band(noise(len(t)), 500, 3400) * np.exp(-t * 60) * 0.5, 1.5), 0.14, 0.12), 0.88)
+        t = t_of(0.42)
+        dirt = band(noise(len(t)), 700, 3600) * np.exp(-t * 13) * np.minimum(t * 60, 1) * 0.55
+        low = band(noise(len(t)), 45, 230) * np.exp(-t * 8) * 1.5
+        snaps = sum(later(wood(t_of(0.10), rng.uniform(260, 520), 46) * rng.uniform(0.4, 0.9), rng.uniform(0.0, 0.12), 0.42) for _ in range(5))
+        save("raiz_%d" % k, room(crush(dirt + low + snaps * 0.8, 1.4), 0.16, 0.12), 0.84)
+        t = t_of(0.12)
+        save("folha_%d" % k, crush(band(noise(len(t)), 3600 + 500 * k, 13000) * np.exp(-t * 62) + sweep(t, 420, 170, 60) * np.exp(-t * 50) * 0.7, 1.3), 0.72)
+    for k in range(2):
+        t = t_of(0.62)
+        crack = band(noise(len(t)), 900, 8000) * np.exp(-t * 34)
+        save("madeira_forte_%d" % k, room(crush(wood(t, 128 + 22 * k, 11, k) * 1.2 + sweep(t, 190, 38, 18) * np.exp(-t * 9) * 1.4 + crack * 0.8 + later(wood(t_of(0.2), 330, 30), 0.045, 0.62) * 0.5, 1.7), 0.24, 0.16), 0.96)
+        total = 0.72
+        t = t_of(total)
+        thud = later(sweep(t_of(0.5), 150, 34, 14) * np.exp(-t_of(0.5) * 8) * 1.5 + wood(t_of(0.5), 104 + 16 * k, 10) * 1.2, 0.10, total)
+        save("tronco_%d" % k, room(crush(later(creak(0.16, 46, 130, 210), 0, total) * 0.6 + thud + band(noise(len(t)), 50, 260) * np.exp(-t * 6) * 0.9 + later(rustle(0.4), 0.12, total) * 0.35, 1.5), 0.24, 0.15), 0.94)
+        save("folhas_%d" % k, rustle(0.44, 2600 + 300 * k) + whoosh(0.44, 700, 5200, 0.7)[: int(RATE * 0.44)] * 0.35, 0.72)
+        total = 0.34
+        t = t_of(total)
+        lash = whoosh(0.13, 900, 6500, 1.6)
+        snap = band(noise(int(RATE * 0.10)), 1800, 12000) * np.exp(-t_of(0.10) * 95) * 1.6 + sweep(t_of(0.10), 900, 240, 60) * np.exp(-t_of(0.10) * 60)
+        save("chicote_%d" % k, room(crush(later(lash, 0, total) * 0.5 + later(snap, 0.085, total), 1.4), 0.12, 0.10), 0.80)
+        save("folha_forte_%d" % k, room(crush(band(noise(int(RATE * 0.3)), 900, 9000) * np.exp(-t_of(0.3) * 20) + sweep(t_of(0.3), 300, 80, 24) * np.exp(-t_of(0.3) * 16) * 0.9, 1.4), 0.2, 0.14), 0.86)
+    total = 1.35
+    t = t_of(total)
+    grow = band(noise(len(t)), 40, 240) * np.minimum(t * 9, 1) * np.exp(-np.maximum(t - 0.2, 0) * 3.4) * 1.5
+    bell = sum(later(np.sin(2 * np.pi * f * t_of(0.8)) * np.exp(-t_of(0.8) * 6), 0.24 + 0.045 * k, total) for k, f in enumerate((784, 988, 1175, 1568, 1976))) * 0.16
+    save("arvore", room(crush(later(creak(0.30, 34, 150, 170), 0, total) * 0.8 + grow + later(wood(t_of(0.6), 92, 8) * 1.4 + sweep(t_of(0.6), 140, 30, 10) * np.exp(-t_of(0.6) * 6) * 1.3, 0.16, total) + later(rustle(0.8, 2400), 0.18, total) * 0.7 + bell, 1.4), 0.4, 0.2), 0.96)
+    total = 0.62
+    t = t_of(total)
+    puff = band(noise(len(t)), 500, 5000) * np.minimum(t * 40, 1) * np.exp(-t * 11)
+    bell = sum(np.sin(2 * np.pi * 523 * r * t) * np.exp(-t * (6 + 2 * k)) / (1 + k) for k, r in enumerate((1.0, 1.5, 2.0, 3.0))) * 0.4
+    save("flor_abre", room(crush(puff * 0.9 + sweep(t, 260, 760, 14) * np.exp(-t * 12) * 0.8 + bell, 1.2), 0.3, 0.2), 0.82)
+    save("botao", rustle(0.26, 900, 5200, 22, 0.3) + later(sweep(t_of(0.16), 240, 110, 26) * np.exp(-t_of(0.16) * 20), 0.05, 0.26) * 0.8, 0.70)
+    total = 0.62
+    t = t_of(total)
+    save("surfa", room(crush(band(noise(len(t)), 60, 420) * np.sin(np.pi * np.minimum(t / total, 1)) * 1.3 + creak(total, 60, 60, 240)[: len(t)] * 0.28 + band(noise(len(t)), 900, 3800) * np.sin(np.pi * t / total) * 0.4, 1.2), 0.16, 0.1), 0.78)
+    total = 0.60
+    hollow = lambda at, much: later(wood(t_of(0.26), 172, 22) + sweep(t_of(0.26), 150, 70, 30) * np.exp(-t_of(0.26) * 22), at, total) * much
+    save("tora", room(crush(hollow(0.0, 0.7) + hollow(0.17, 1.0) + hollow(0.30, 0.45) + hollow(0.38, 0.22), 1.3), 0.18, 0.14), 0.86)
+    print("plantas feitas")
+
+
 def main():
     for k in range(3):
         save("soco_%d" % k, punch(k))
@@ -184,4 +272,7 @@ def save_loop(name, x):
 
 
 if __name__ == "__main__":
-    main()
+    if "plantas" not in sys.argv[1:]:
+        main()
+    rng = np.random.default_rng(303)
+    plants()

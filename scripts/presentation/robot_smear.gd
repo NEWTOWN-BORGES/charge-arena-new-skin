@@ -63,6 +63,45 @@ func _follow(at: float, fresh: bool, much: float) -> void:
 		_mat.set_shader_parameter("now_at", _now)
 		_mat.set_shader_parameter("limb", state)
 
+var _past: Array = []         # as poses dos últimos instantes: [há quanto tempo, as juntas]
+
+## Nas lutas (scripts/fight): qualquer membro que passe depressa deixa o arco do que varreu nos últimos `window` segundos, seja um
+## soco, um pontapé ou um gesto. Com o mundo parado num impacto (dt = 0) o arco fica no ar.
+func trail(p_mover, dt: float, window := 0.085) -> void:
+	mover = p_mover
+	_joints()
+	for p in _past:
+		p[0] += dt
+	while _past.size() > 1 and float(_past[1][0]) >= window:
+		_past.pop_front()
+	_past.append([0.0, _now.duplicate()])
+	if node == null:
+		_make()
+	node.transform = mover.body.transform.affine_inverse()
+	_from = _past[0][1]
+	var state := PackedVector4Array()
+	var any := false
+	for k in 4:
+		var a: Vector3 = (_from[k * 4 + 2] - _from[k * 4]).normalized()
+		var b: Vector3 = (_now[k * 4 + 2] - _now[k * 4]).normalized()
+		var swept: float = a.angle_to(b)
+		var seen: float = smoothstep(LEAST * 1.3, LEAST * 2.3, swept)
+		any = any or seen > 0.02
+		state.append(Vector4(0.0, seen, fposmod(_seed + k * 0.37, 1.0), float(_wide[k])))
+		_hide(k, swept > 1.75)                  # tão depressa que só se vê o arco
+	if any and not node.visible:
+		_seed = randf()
+	node.visible = any
+	if any:
+		_mat.set_shader_parameter("from_at", _from)
+		_mat.set_shader_parameter("now_at", _now)
+		_mat.set_shader_parameter("limb", state)
+	mover = null
+
+## Esquece as poses (o robô mudou de sítio ou de corpo).
+func forget() -> void:
+	_past.clear()
+
 func _show(on: bool) -> void:
 	if node != null:
 		node.visible = on
