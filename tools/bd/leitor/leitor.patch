@@ -1,5 +1,51 @@
+diff --git a/art/ui/icones/capitulos.png.import b/art/ui/icones/capitulos.png.import
+new file mode 100644
+index 00000000..82689ea1
+--- /dev/null
++++ b/art/ui/icones/capitulos.png.import
+@@ -0,0 +1,40 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://nw3vf2pamu3f"
++path="res://.godot/imported/capitulos.png-4465c8edf67847dae5a38b0abb967044.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://art/ui/icones/capitulos.png"
++dest_files=["res://.godot/imported/capitulos.png-4465c8edf67847dae5a38b0abb967044.ctex"]
++
++[params]
++
++compress/mode=1
++compress/high_quality=false
++compress/lossy_quality=0.85
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=true
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
 diff --git a/localization/translations.csv b/localization/translations.csv
-index 1e399587..3ac831df 100644
+index d0653bee..531e85e0 100644
 --- a/localization/translations.csv
 +++ b/localization/translations.csv
 @@ -743,7 +743,7 @@ MIRA ASSISTIDA,MIRA ASSISTIDA,AIM ASSIST,VISÉE ASSISTÉE,PUNTERÍA ASISTIDA,MIR
@@ -11,7 +57,7 @@ index 1e399587..3ac831df 100644
  DIFÍCIL · %d/%d · os chefes lutam com as skins difíceis; vence um para ganhar a sua.,DIFÍCIL · %d/%d · os chefes lutam com as skins difíceis; vence um para ganhar a sua.,HARD · %d/%d · the bosses fight in their hard skins; beat one to win its skin.,DIFFICILE · %d/%d · les boss se battent avec leurs skins difficiles ; bats-en un pour gagner le sien.,DIFÍCIL · %d/%d · los jefes luchan con sus skins difíciles; vence a uno para ganar la suya.,DIFFICILE · %d/%d · i boss combattono con le skin difficili; battine uno per vincere la sua.
  NORMAL · %d/%d · enfrenta os chefes por ordem. Vence um chefe para ganhar a sua skin.,NORMAL · %d/%d · enfrenta os chefes por ordem. Vence um chefe para ganhar a sua skin.,NORMAL · %d/%d · face the bosses in order. Beat a boss to win its skin.,NORMAL · %d/%d · affronte les boss dans l'ordre. Bats un boss pour gagner son skin.,NORMAL · %d/%d · enfréntate a los jefes por orden. Vence a un jefe para ganar su skin.,NORMALE · %d/%d · affronta i boss in ordine. Batti un boss per vincere la sua skin.
  DIFÍCIL · BLOQUEADO · acaba primeiro a história no NORMAL (os %d adversários) para abrir o DIFÍCIL.,DIFÍCIL · BLOQUEADO · acaba primeiro a história no NORMAL (os %d adversários) para abrir o DIFÍCIL.,HARD · LOCKED · finish the story on NORMAL first (all %d opponents) to open HARD.,DIFFICILE · VERROUILLÉ · termine d'abord l'histoire en NORMAL (les %d adversaires) pour ouvrir le DIFFICILE.,DIFÍCIL · BLOQUEADO · termina primero la historia en NORMAL (los %d rivales) para abrir el DIFÍCIL.,DIFFICILE · BLOCCATO · finisci prima la storia in NORMALE (tutti i %d avversari) per aprire il DIFFICILE.
-@@ -1579,6 +1579,48 @@ SALTAR BATALHA,SALTAR BATALHA,SKIP BATTLE,PASSER LE COMBAT,SALTAR BATALLA,SALTA
+@@ -1579,6 +1579,50 @@ SALTAR BATALHA,SALTAR BATALHA,SKIP BATTLE,PASSER LE COMBAT,SALTAR BATALLA,SALTA
  BATALHA %d/%d,BATALHA %d/%d,BATTLE %d/%d,COMBAT %d/%d,BATALLA %d/%d,BATTAGLIA %d/%d
  Foi por pouco. Tenta outra vez!,Foi por pouco. Tenta outra vez!,So close. Try again!,C'était presque ça. Réessaie !,Por poco. ¡Inténtalo otra vez!,C'eri quasi. Riprova!
  "Lê a BD, joga a batalha e vê como acaba.","Lê a BD, joga a batalha e vê como acaba.","Read the comic, play the battle and see how it ends.","Lis la BD, joue le combat et découvre la fin.","Lee el cómic, juega la batalla y mira cómo acaba.","Leggi il fumetto, gioca la battaglia e scopri come finisce."
@@ -48,7 +94,9 @@ index 1e399587..3ac831df 100644
 +BD_T1_C02_78B,Troca-os por habilidades na LOJA DE PODERES. Vais ficando mais forte.,Trade them for abilities at the POWER SHOP. You’ll get stronger.,Échange-les contre des capacités à la BOUTIQUE DE POUVOIRS. Tu progresseras.,Cámbialos por habilidades en la TIENDA DE PODERES. Te harás más fuerte.,Scambiali con abilità nel NEGOZIO DEI POTERI. Diventerai più forte.
 +BD_T1_C02_80A,Então fazes figura de parvo com as propinas pagas.,Then you’ll look silly with your tuition paid.,"Alors tu auras l’air bête, mais tes études seront payées.",Pues harás el ridículo con la matrícula pagada.,Allora farai la figura dello scemo con la retta pagata.
 +BD_T1_C02_80B,"Amanhã, às nove, no Circuito Aurora. Eu treino contigo.","Tomorrow at nine, Aurora Circuit. I’ll train with you.",Demain à neuf heures au Circuit Aurora. Je m’entraîne avec toi.,"Mañana a las nueve, en el Circuito Aurora. Entreno contigo.",Domani alle nove al Circuito Aurora. Mi alleno con te.
-+Prévia da BD,Prévia da BD,Comic preview,Aperçu de la BD,Vista previa del cómic,Anteprima del fumetto
++A BD · TEMPORADA 1,A BD · TEMPORADA 1,THE COMIC · SEASON 1,LA BD · SAISON 1,EL CÓMIC · TEMPORADA 1,IL FUMETTO · STAGIONE 1
++Vence a ronda para a leres.,Vence a ronda para a leres.,Win the round to read it.,Gagne la manche pour la lire.,Gana la ronda para leerla.,Vinci il round per leggerlo.
++RONDA %d,RONDA %d,ROUND %d,MANCHE %d,RONDA %d,ROUND %d
 +Só para ler: aqui os combates são BD e o teu progresso não muda.,Só para ler: aqui os combates são BD e o teu progresso não muda.,Reading only: here the fights are comic pages and your progress does not change.,Lecture seule : ici les combats sont en BD et ta progression ne change pas.,Solo para leer: aquí los combates son cómic y tu progreso no cambia.,Solo lettura: qui i combattimenti sono a fumetti e i tuoi progressi non cambiano.
 +%d páginas,%d páginas,%d pages,%d pages,%d páginas,%d pagine
 +AINDA INDISPONÍVEL,AINDA INDISPONÍVEL,NOT AVAILABLE YET,PAS ENCORE DISPONIBLE,AÚN NO DISPONIBLE,NON ANCORA DISPONIBILE
@@ -61,7 +109,7 @@ index 1e399587..3ac831df 100644
  Venceste… tarde demais. A semente já cresceu. Olhem para o sol.,Venceste… tarde demais. A semente já cresceu. Olhem para o sol.,You've won… too late. The seed has already grown. Look at the sun.,Tu as gagné… trop tard. La graine a déjà poussé. Regardez le soleil.,Has ganado… demasiado tarde. La semilla ya ha crecido. Mirad al sol.,Hai vinto… troppo tardi. Il seme è già cresciuto. Guardate il sole.
  "Na final, deixei o HÉLIO engolir a minha singularidade. Ela precisava de uma casa. Escolhi a mais brilhante.","Na final, deixei o HÉLIO engolir a minha singularidade. Ela precisava de uma casa. Escolhi a mais brilhante.","In the final, I let HÉLIO swallow my singularity. It needed a home. I chose the brightest one.","En finale, j'ai laissé HÉLIO avaler ma singularité. Il lui fallait une maison. J'ai choisi la plus brillante.","En la final, dejé que HÉLIO se tragara mi singularidad. Necesitaba un hogar. Elegí el más brillante.",In finale ho lasciato che HÉLIO inghiottisse la mia singolarità. Le serviva una casa. Ho scelto la più luminosa.
 diff --git a/scripts/main.gd b/scripts/main.gd
-index bf265ab5..1c7f2dcb 100644
+index 8d8e7c0f..bdd1c68a 100644
 --- a/scripts/main.gd
 +++ b/scripts/main.gd
 @@ -1,5 +1,6 @@
@@ -71,7 +119,7 @@ index bf265ab5..1c7f2dcb 100644
  const ArenaTheme = preload("res://scripts/presentation/arena_theme.gd")
  const Rules = preload("res://scripts/gameplay/arena_rules.gd")
  const ArenaView = preload("res://scripts/presentation/arena_view.gd")
-@@ -311,6 +312,8 @@ func _ready() -> void:
+@@ -333,6 +334,8 @@ func _ready() -> void:
  	var scroll_gestures = preload("res://scripts/ui/ui_scroll.gd").new()
  	scroll_gestures.name = "ScrollGestures"
  	scroll_gestures.surface = func():
@@ -80,7 +128,7 @@ index bf265ab5..1c7f2dcb 100644
  		# Topmost first: the shop can open over the story, both over the lobby. The
  		# quick-play map strip was missing, so its list would not drag.
  		for overlay in [hud.powers_overlay, hud.pause_overlay, hud.video_overlay, hud.bosses_overlay, hud.skins_overlay, hud.levels_overlay, hud.pvp_overlay]:
-@@ -1066,7 +1069,7 @@ func start_story(step: int, hard: bool, talk: bool = true) -> void:
+@@ -1088,7 +1091,7 @@ func start_story(step: int, hard: bool, talk: bool = true) -> void:
  	if not hard and step == 0 and not story_trained():
  		# A new story: chapters 1 to 3 (the fine, the call, the way to training), then the
  		# training match with BATIDA, which is the game's tutorial.
@@ -89,7 +137,25 @@ index bf265ab5..1c7f2dcb 100644
  		return
  	if talk:
  		# The fight card closes every talk; the match begins when the talk ends (or is skipped).
-@@ -1156,7 +1159,7 @@ func skip_story(step: int, hard: bool) -> void:
+@@ -1107,6 +1110,8 @@ func story_before(step: int, hard: bool) -> Array:
+ 	if hard:
+ 		lines += StoryScript.S2_INTRO if first else [StoryScript.round_card(step, boss, story_place(boss, true), "arena_s2_%d" % boss)]
+ 		return lines + StoryScript.hard_lines(boss, "before")
++	if ComicStory.tells(step):
++		return ComicStory.before(step, first)
+ 	lines += StoryScript.OPENING if first else [StoryScript.round_card(step, boss, story_arena_name(boss))]
+ 	return lines + StoryScript.lines(boss, "before")
+ 
+@@ -1118,6 +1123,8 @@ func story_after(step: int, hard: bool, won: bool) -> Array:
+ 	var lines: Array = [card]
+ 	if hard:
+ 		return lines + (StoryScript.S2_AFTER_MAGNUS if won and boss == StoryScript.MAGNUS else StoryScript.hard_lines(boss, "won" if won else "lost"))
++	if ComicStory.tells(step) and (won or boss == StoryScript.TEACHER):
++		return ComicStory.after(step, won)
+ 	lines += StoryScript.lines(boss, "won" if won else "lost")
+ 	if boss == StoryScript.TEACHER:
+ 		lines += StoryScript.lines(boss, "teach")
+@@ -1178,7 +1185,7 @@ func skip_story(step: int, hard: bool) -> void:
  		return
  	var lines: Array = []
  	if not hard and step == 0 and not story_trained():
@@ -98,7 +164,7 @@ index bf265ab5..1c7f2dcb 100644
  	lines += story_before(step, hard) + story_after(step, hard, true)
  	hud.play_story_talk(lines, func():
  		if not story_trained():
-@@ -1208,7 +1211,7 @@ func finish_training() -> void:
+@@ -1230,7 +1237,7 @@ func finish_training() -> void:
  	hud.level_opened = false
  	hud.level_info["has_next"] = true
  	# Treino feito: a BD do treino e de volta ao mapa, na primeira batalha da taça.
@@ -107,6 +173,1558 @@ index bf265ab5..1c7f2dcb 100644
  	get_tree().create_timer(1.6).timeout.connect(func():
  		if mode == "pve" and bool(story_run.get("training", false)):
  			hud.play_story_talk(lines, story_to_map.bind(0, false)))
+diff --git a/scripts/story/comic/T1-C01.json b/scripts/story/comic/T1-C01.json
+new file mode 100644
+index 00000000..8c81bc49
+--- /dev/null
++++ b/scripts/story/comic/T1-C01.json
+@@ -0,0 +1,463 @@
++{
++  "titulo": "A MULTA",
++  "lugar": "Avenida de Voltara · 19:42",
++  "formato": [
++    1024,
++    710
++  ],
++  "quadros": [
++    {
++      "id": "T1-C01-P01-Q01",
++      "capitulo": "A MULTA",
++      "cena": "INTRO",
++      "personagens": [],
++      "desfecho": "oficial",
++      "plano": "geral",
++      "acao": "Trânsito na Avenida",
++      "emocao": "pressa",
++      "desenho": "res://art/story/comic/T1-C01/T1-C01-P01-Q01.webp",
++      "imagem": [
++        0,
++        211,
++        1024,
++        499
++      ],
++      "baloes": [
++        {
++          "quem": "NARRADOR",
++          "texto": "Voltara. Cidade dos robôs. Fim de tarde, hora de ponta.",
++          "original": "Voltara, a cidade dos robôs. Fim de tarde, hora de ponta.",
++          "chave": "BD_57",
++          "posicao": [
++            27,
++            47,
++            970,
++            116
++          ],
++          "cauda": null,
++          "tipo": "legenda"
++        }
++      ]
++    },
++    {
++      "id": "T1-C01-P01-Q02",
++      "capitulo": "A MULTA",
++      "cena": "INTRO",
++      "personagens": [
++        "BIT"
++      ],
++      "desfecho": "oficial",
++      "plano": "travelling",
++      "acao": "Mota voadora em movimento",
++      "emocao": "concentração",
++      "desenho": "res://art/story/comic/T1-C01/T1-C01-P01-Q02.webp",
++      "imagem": [
++        0,
++        210,
++        1024,
++        500
++      ],
++      "baloes": [
++        {
++          "quem": "NARRADOR",
++          "texto": "19:40. O BIT estuda engenharia na Universidade de Voltara. O projeto é para as oito.",
++          "original": "O BIT estuda engenharia na Universidade de Voltara. Tem um projeto para entregar às oito. São sete e quarenta.",
++          "chave": "BD_58",
++          "posicao": [
++            27,
++            31,
++            970,
++            148
++          ],
++          "cauda": null,
++          "tipo": "legenda"
++        }
++      ]
++    },
++    {
++      "id": "T1-C01-P01-Q03",
++      "capitulo": "A MULTA",
++      "cena": "INTRO",
++      "personagens": [],
++      "desfecho": "oficial",
++      "plano": "pormenor",
++      "acao": "O sinal fecha",
++      "emocao": "tensão",
++      "desenho": "res://art/story/comic/T1-C01/T1-C01-P01-Q03.webp",
++      "imagem": [
++        0,
++        180,
++        1024,
++        530
++      ],
++      "baloes": [
++        {
++          "quem": "NARRADOR",
++          "texto": "Faltam vinte minutos.",
++          "original": "Faltam vinte minutos.",
++          "chave": "Faltam vinte minutos.",
++          "posicao": [
++            18,
++            36,
++            470,
++            108
++          ],
++          "cauda": null,
++          "tipo": "legenda"
++        },
++        {
++          "quem": "NARRADOR",
++          "texto": "E um sinal vermelho.",
++          "original": "E um sinal vermelho.",
++          "chave": "E um sinal vermelho.",
++          "posicao": [
++            536,
++            36,
++            470,
++            108
++          ],
++          "cauda": null,
++          "tipo": "legenda"
++        }
++      ]
++    },
++    {
++      "id": "T1-C01-P02-Q01",
++      "capitulo": "A MULTA",
++      "cena": "INTRO",
++      "personagens": [
++        "BIT"
++      ],
++      "desfecho": "oficial",
++      "plano": "lateral",
++      "acao": "Inclina-se e acelera",
++      "emocao": "urgência",
++      "desenho": "res://art/story/comic/T1-C01/T1-C01-P02-Q01.webp",
++      "imagem": [
++        0,
++        210,
++        1024,
++        500
++      ],
++      "baloes": [
++        {
++          "quem": "BIT",
++          "texto": "Doze minutos de avenida. Oito com os verdes. Só mais um bocadinho…",
++          "original": "Doze minutos de avenida. Oito, se apanhar os verdes. Só um bocadinho mais depressa…",
++          "chave": "BD_60",
++          "posicao": [
++            27,
++            51,
++            970,
++            108
++          ],
++          "cauda": [
++            425,
++            265
++          ],
++          "tipo": "fala"
++        }
++      ]
++    },
++    {
++      "id": "T1-C01-P02-Q02",
++      "capitulo": "A MULTA",
++      "cena": "INTRO",
++      "personagens": [
++        "AGENTE"
++      ],
++      "desfecho": "oficial",
++      "plano": "pormenor",
++      "acao": "Acende-se o pirilampo",
++      "emocao": "alarme",
++      "desenho": "res://art/story/comic/T1-C01/T1-C01-P02-Q02.webp",
++      "imagem": [
++        0,
++        210,
++        1024,
++        500
++      ],
++      "baloes": [
++        {
++          "quem": "NARRADOR",
++          "texto": "UIII-UUU! UIII-UUU!",
++          "original": "UIII-UUU! UIII-UUU!",
++          "chave": "UIII-UUU! UIII-UUU!",
++          "posicao": [
++            27,
++            62,
++            970,
++            86
++          ],
++          "cauda": null,
++          "tipo": "som"
++        }
++      ]
++    },
++    {
++      "id": "T1-C01-P02-Q03",
++      "capitulo": "A MULTA",
++      "cena": "INTRO",
++      "personagens": [
++        "BIT",
++        "AGENTE"
++      ],
++      "desfecho": "oficial",
++      "plano": "geral",
++      "acao": "O AGENTE manda parar",
++      "emocao": "autoridade",
++      "desenho": "res://art/story/comic/T1-C01/T1-C01-P02-Q03.webp",
++      "imagem": [
++        0,
++        210,
++        1024,
++        500
++      ],
++      "baloes": [
++        {
++          "quem": "AGENTE",
++          "texto": "Modelo BIT, encoste à direita. Desligue os propulsores.",
++          "original": "Robô modelo BIT, encoste à direita e desligue os propulsores.",
++          "chave": "BD_62",
++          "posicao": [
++            27,
++            47,
++            970,
++            116
++          ],
++          "cauda": [
++            840,
++            265
++          ],
++          "tipo": "fala"
++        }
++      ]
++    },
++    {
++      "id": "T1-C01-P03-Q01",
++      "capitulo": "A MULTA",
++      "cena": "INTRO",
++      "personagens": [
++        "BIT",
++        "AGENTE"
++      ],
++      "desfecho": "oficial",
++      "plano": "médio",
++      "acao": "O BIT tenta explicar-se",
++      "emocao": "aflição",
++      "desenho": "res://art/story/comic/T1-C01/T1-C01-P03-Q01.webp",
++      "imagem": [
++        0,
++        210,
++        1024,
++        500
++      ],
++      "baloes": [
++        {
++          "quem": "BIT",
++          "texto": "Eu sei que ia depressa, senhor agente. Mas às oito tenho de entregar…",
++          "original": "Senhor agente, eu sei que ia rápido. Tenho uma entrega às oito e…",
++          "chave": "BD_63",
++          "posicao": [
++            27,
++            47,
++            970,
++            116
++          ],
++          "cauda": [
++            265,
++            265
++          ],
++          "tipo": "fala"
++        }
++      ]
++    },
++    {
++      "id": "T1-C01-P03-Q02",
++      "capitulo": "A MULTA",
++      "cena": "INTRO",
++      "personagens": [
++        "BIT",
++        "AGENTE"
++      ],
++      "desfecho": "oficial",
++      "plano": "contrapicado",
++      "acao": "O AGENTE lê a multa",
++      "emocao": "rigor",
++      "desenho": "res://art/story/comic/T1-C01/T1-C01-P03-Q02.webp",
++      "imagem": [
++        0,
++        210,
++        1024,
++        500
++      ],
++      "baloes": [
++        {
++          "quem": "AGENTE",
++          "texto": "Ia a 92. O limite é 50. São 800 créditos. A pagar já.",
++          "original": "Noventa e dois quilómetros por hora numa zona de cinquenta. São oitocentos créditos, a pagar já.",
++          "chave": "BD_64",
++          "posicao": [
++            27,
++            47,
++            970,
++            116
++          ],
++          "cauda": [
++            675,
++            265
++          ],
++          "tipo": "fala"
++        }
++      ]
++    },
++    {
++      "id": "T1-C01-P03-Q03",
++      "capitulo": "A MULTA",
++      "cena": "INTRO",
++      "personagens": [
++        "BIT"
++      ],
++      "desfecho": "oficial",
++      "plano": "grande plano",
++      "acao": "Os olhos abrem-se",
++      "emocao": "choque",
++      "desenho": "res://art/story/comic/T1-C01/T1-C01-P03-Q03.webp",
++      "imagem": [
++        0,
++        210,
++        1024,
++        500
++      ],
++      "baloes": [
++        {
++          "quem": "BIT",
++          "texto": "Oitocentos? É… é tudo o que tenho para as propinas.",
++          "original": "Oitocentos? Isso… é exatamente o que tenho para as propinas.",
++          "chave": "BD_65",
++          "posicao": [
++            27,
++            47,
++            970,
++            116
++          ],
++          "cauda": [
++            490,
++            265
++          ],
++          "tipo": "fala"
++        }
++      ]
++    },
++    {
++      "id": "T1-C01-P04-Q01",
++      "capitulo": "A MULTA",
++      "cena": "INTRO",
++      "personagens": [
++        "BIT",
++        "AGENTE"
++      ],
++      "desfecho": "oficial",
++      "plano": "médio",
++      "acao": "O AGENTE estende o terminal",
++      "emocao": "compaixão",
++      "desenho": "res://art/story/comic/T1-C01/T1-C01-P04-Q01.webp",
++      "imagem": [
++        0,
++        210,
++        1024,
++        500
++      ],
++      "baloes": [
++        {
++          "quem": "AGENTE",
++          "texto": "Lamento, rapaz. A lei não sabe de propinas. Tenha cuidado na estrada.",
++          "original": "Lamento, rapaz. A lei não sabe de propinas. Conduza com cuidado.",
++          "chave": "BD_66",
++          "posicao": [
++            27,
++            51,
++            970,
++            108
++          ],
++          "cauda": [
++            660,
++            265
++          ],
++          "tipo": "fala"
++        }
++      ]
++    },
++    {
++      "id": "T1-C01-P04-Q02",
++      "capitulo": "A MULTA",
++      "cena": "INTRO",
++      "personagens": [
++        "BIT"
++      ],
++      "desfecho": "oficial",
++      "plano": "pormenor",
++      "acao": "O BIT paga",
++      "emocao": "resignação",
++      "desenho": "res://art/story/comic/T1-C01/T1-C01-P04-Q02.webp",
++      "imagem": [
++        0,
++        94,
++        1024,
++        616
++      ],
++      "baloes": [
++        {
++          "quem": "NARRADOR",
++          "texto": "O BIT pagou.",
++          "original": "O BIT pagou. Chegou à universidade às oito e cinco: sem projeto entregue e sem dinheiro para o semestre.",
++          "chave": "BD_67",
++          "posicao": [
++            27,
++            9,
++            970,
++            76
++          ],
++          "cauda": null,
++          "tipo": "legenda"
++        }
++      ]
++    },
++    {
++      "id": "T1-C01-P04-Q03",
++      "capitulo": "A MULTA",
++      "cena": "INTRO",
++      "personagens": [
++        "BIT"
++      ],
++      "desfecho": "oficial",
++      "plano": "geral",
++      "acao": "Chega à Universidade",
++      "emocao": "desalento",
++      "desenho": "res://art/story/comic/T1-C01/T1-C01-P04-Q03.webp",
++      "imagem": [
++        0,
++        226,
++        1024,
++        484
++      ],
++      "baloes": [
++        {
++          "quem": "NARRADOR",
++          "texto": "Universidade, 20:05. O projeto ficou por entregar. Para o semestre, não sobrou nada.",
++          "original": "O BIT pagou. Chegou à universidade às oito e cinco: sem projeto entregue e sem dinheiro para o semestre.",
++          "chave": "BD_167",
++          "posicao": [
++            27,
++            55,
++            970,
++            116
++          ],
++          "cauda": null,
++          "tipo": "legenda"
++        }
++      ]
++    }
++  ],
++  "saida": null
++}
+diff --git a/scripts/story/comic/T1-C02.json b/scripts/story/comic/T1-C02.json
+new file mode 100644
+index 00000000..f2abdb24
+--- /dev/null
++++ b/scripts/story/comic/T1-C02.json
+@@ -0,0 +1,267 @@
++{
++  "titulo": "UMA CHAMADA",
++  "lugar": "Casa do BIT · 21:15",
++  "formato": [
++    1024,
++    710
++  ],
++  "quadros": [
++    {
++      "id": "T1-C02-P01-Q01",
++      "capitulo": "UMA CHAMADA",
++      "cena": "INTRO",
++      "personagens": [],
++      "desfecho": "oficial",
++      "plano": "geral",
++      "acao": "A luz azul distingue o quarto do BIT na Praia Oeste.",
++      "emocao": "silêncio",
++      "desenho": "res://art/story/comic/T1-C02/T1-C02-P01-Q01.webp",
++      "altura": 516,
++      "imagem": [
++        -17,
++        0,
++        1057,
++        516
++      ],
++      "recorte": [
++        0,
++        0,
++        1024,
++        516
++      ],
++      "baloes": []
++    },
++    {
++      "id": "T1-C02-P01-Q02",
++      "capitulo": "UMA CHAMADA",
++      "cena": "INTRO",
++      "personagens": [
++        "BIT"
++      ],
++      "desfecho": "oficial",
++      "plano": "de costas, da porta",
++      "acao": "O BIT fica imóvel diante do portátil. O telemóvel está à direita.",
++      "emocao": "impasse",
++      "desenho": "res://art/story/comic/T1-C02/T1-C02-P01-Q02.webp",
++      "altura": 730,
++      "imagem": [
++        -72,
++        158,
++        1167,
++        572
++      ],
++      "recorte": [
++        0,
++        158,
++        1024,
++        572
++      ],
++      "baloes": [
++        {
++          "quem": "BIT",
++          "texto": "Propinas até dia 30. Saldo a zero. Plano… nenhum.",
++          "original": "Prazo das propinas: dia trinta. Saldo: zero. Plano: nenhum.",
++          "chave": "BD_T1_C02_69",
++          "posicao": [
++            38,
++            20,
++            948,
++            118
++          ],
++          "cauda": [
++            412,
++            216
++          ],
++          "tipo": "fala",
++          "telefone": false
++        }
++      ]
++    },
++    {
++      "id": "T1-C02-P01-Q03",
++      "capitulo": "UMA CHAMADA",
++      "cena": "INTRO",
++      "personagens": [
++        "BIT"
++      ],
++      "desfecho": "oficial",
++      "plano": "grande plano",
++      "acao": "Baixa os olhos para o ecrã.",
++      "emocao": "medo de perder o curso",
++      "desenho": "res://art/story/comic/T1-C02/T1-C02-P01-Q03.webp",
++      "altura": 884,
++      "imagem": [
++        -110,
++        272,
++        1243,
++        612
++      ],
++      "recorte": [
++        0,
++        272,
++        1024,
++        612
++      ],
++      "baloes": [
++        {
++          "quem": "BIT",
++          "texto": "Se não pagar, perco o curso. Três anos de engenharia… para nada.",
++          "original": "Se não pagar, perco o curso. Três anos de engenharia… para nada.",
++          "chave": "Se não pagar, perco o curso. Três anos de engenharia… para nada.",
++          "posicao": [
++            143,
++            52,
++            738,
++            168
++          ],
++          "cauda": [
++            441,
++            330
++          ],
++          "tipo": "fala",
++          "telefone": false
++        }
++      ]
++    },
++    {
++      "id": "T1-C02-P02-Q01",
++      "capitulo": "UMA CHAMADA",
++      "cena": "INTRO",
++      "personagens": [
++        "BIT"
++      ],
++      "desfecho": "oficial",
++      "plano": "médio lateral",
++      "acao": "Desvia o olhar para o telemóvel e hesita.",
++      "emocao": "procura uma saída",
++      "desenho": "res://art/story/comic/T1-C02/T1-C02-P02-Q01.webp",
++      "altura": 764,
++      "imagem": [
++        -99,
++        165,
++        1222,
++        599
++      ],
++      "recorte": [
++        0,
++        165,
++        1024,
++        599
++      ],
++      "baloes": [
++        {
++          "quem": "BIT",
++          "texto": "Há uma pessoa que arranja sempre uma solução.",
++          "original": "Há uma pessoa que resolve sempre tudo. Vou ligar à BATIDA.",
++          "chave": "BD_T1_C02_71A",
++          "posicao": [
++            38,
++            20,
++            948,
++            125
++          ],
++          "cauda": [
++            328,
++            223
++          ],
++          "tipo": "fala",
++          "telefone": false
++        }
++      ]
++    },
++    {
++      "id": "T1-C02-P02-Q02",
++      "capitulo": "UMA CHAMADA",
++      "cena": "INTRO",
++      "personagens": [
++        "BIT"
++      ],
++      "desfecho": "oficial",
++      "plano": "pormenor",
++      "acao": "O indicador aproxima-se do ecrã.",
++      "emocao": "decisão",
++      "desenho": "res://art/story/comic/T1-C02/T1-C02-P02-Q02.webp",
++      "altura": 622,
++      "imagem": [
++        0,
++        123,
++        1024,
++        500
++      ],
++      "recorte": [
++        0,
++        124,
++        1024,
++        498
++      ],
++      "baloes": [
++        {
++          "quem": "BIT",
++          "texto": "Vou ligar à BATIDA.",
++          "original": "Há uma pessoa que resolve sempre tudo. Vou ligar à BATIDA.",
++          "chave": "BD_T1_C02_71B",
++          "posicao": [
++            96,
++            20,
++            501,
++            84
++          ],
++          "cauda": [
++            52,
++            182
++          ],
++          "tipo": "fala",
++          "telefone": false
++        }
++      ]
++    },
++    {
++      "id": "T1-C02-P02-Q03",
++      "capitulo": "UMA CHAMADA",
++      "cena": "INTRO",
++      "personagens": [
++        "BIT",
++        "BATIDA"
++      ],
++      "desfecho": "oficial",
++      "plano": "rasante à bancada",
++      "acao": "A BATIDA atende em alta-voz. O BIT inclina-se para a ouvir.",
++      "emocao": "preocupação",
++      "desenho": "res://art/story/comic/T1-C02/T1-C02-P02-Q03.webp",
++      "altura": 744,
++      "imagem": [
++        -84,
++        0,
++        1191,
++        586
++      ],
++      "recorte": [
++        0,
++        0,
++        1024,
++        586
++      ],
++      "baloes": [
++        {
++          "quem": "BATIDA",
++          "texto": "BIT? São nove da noite. Partiste alguma coisa?",
++          "original": "BIT? São nove da noite. Partiste alguma coisa?",
++          "chave": "BIT? São nove da noite. Partiste alguma coisa?",
++          "posicao": [
++            38,
++            606,
++            948,
++            118
++          ],
++          "cauda": [
++            660,
++            528
++          ],
++          "tipo": "fala",
++          "telefone": true
++        }
++      ]
++    }
++  ],
++  "saida": null
++}
+diff --git a/scripts/story/comic/T1-C03-D.json b/scripts/story/comic/T1-C03-D.json
+new file mode 100644
+index 00000000..919ddf8e
+--- /dev/null
++++ b/scripts/story/comic/T1-C03-D.json
+@@ -0,0 +1,198 @@
++{
++  "titulo": "O TREINO",
++  "lugar": "Circuito Aurora · 09:00 do dia seguinte",
++  "formato": [
++    1024,
++    710
++  ],
++  "quadros": [
++    {
++      "id": "T1-C03-D-P01-Q01",
++      "capitulo": "O TREINO",
++      "cena": "TRAINING_LOST",
++      "personagens": [
++        "BIT",
++        "BATIDA"
++      ],
++      "desfecho": "derrota",
++      "plano": "geral",
++      "acao": "A BATIDA ataca a baliza do BIT",
++      "emocao": "determinação",
++      "desenho": "res://art/story/comic/T1-C03-D/T1-C03-D-P01-Q01.webp",
++      "altura": 690,
++      "marcador": null,
++      "imagem": [
++        0,
++        85,
++        1024,
++        605
++      ],
++      "baloes": []
++    },
++    {
++      "id": "T1-C03-D-P01-Q02",
++      "capitulo": "O TREINO",
++      "cena": "TRAINING_LOST",
++      "personagens": [
++        "BATIDA"
++      ],
++      "desfecho": "derrota",
++      "plano": "médio",
++      "acao": "A BATIDA dispara a seringa",
++      "emocao": "decisão",
++      "desenho": "res://art/story/comic/T1-C03-D/T1-C03-D-P01-Q02.webp",
++      "altura": 640,
++      "marcador": null,
++      "imagem": [
++        0,
++        202,
++        1024,
++        438
++      ],
++      "baloes": []
++    },
++    {
++      "id": "T1-C03-D-P01-Q03",
++      "capitulo": "O TREINO",
++      "cena": "TRAINING_LOST",
++      "personagens": [],
++      "desfecho": "derrota",
++      "plano": "pormenor",
++      "acao": "A esfera atravessa a defesa do BIT",
++      "emocao": "derrota",
++      "desenho": "res://art/story/comic/T1-C03-D/T1-C03-D-P01-Q03.webp",
++      "altura": 800,
++      "marcador": null,
++      "imagem": [
++        0,
++        0,
++        1024,
++        800
++      ],
++      "baloes": []
++    },
++    {
++      "id": "T1-C03-D-P02-Q01",
++      "capitulo": "O TREINO",
++      "cena": "TRAINING_LOST",
++      "personagens": [
++        "BIT",
++        "BATIDA"
++      ],
++      "desfecho": "derrota",
++      "plano": "médio",
++      "acao": "A BATIDA elogia os ressaltos",
++      "emocao": "respeito",
++      "desenho": "res://art/story/comic/T1-C03-D/T1-C03-D-P02-Q01.webp",
++      "altura": 710,
++      "marcador": null,
++      "imagem": [
++        0,
++        206,
++        1024,
++        504
++      ],
++      "baloes": [
++        {
++          "quem": "BATIDA",
++          "texto": "Para uma estreia… Leste os ressaltos melhor do que muitos profissionais.",
++          "original": "Nada mal para a primeira vez. Leste os ressaltos melhor do que muitos profissionais.",
++          "chave": "BD_97",
++          "posicao": [
++            27,
++            45,
++            970,
++            116
++          ],
++          "cauda": [
++            621,
++            261
++          ],
++          "tipo": "fala"
++        }
++      ]
++    },
++    {
++      "id": "T1-C03-D-P02-Q02",
++      "capitulo": "O TREINO",
++      "cena": "TRAINING_LOST",
++      "personagens": [
++        "BIT"
++      ],
++      "desfecho": "derrota",
++      "plano": "grande plano",
++      "acao": "Admite a derrota",
++      "emocao": "desânimo",
++      "desenho": "res://art/story/comic/T1-C03-D/T1-C03-D-P02-Q02.webp",
++      "altura": 710,
++      "marcador": null,
++      "imagem": [
++        0,
++        216,
++        1024,
++        494
++      ],
++      "baloes": [
++        {
++          "quem": "BIT",
++          "texto": "Perdi.",
++          "original": "Perdi.",
++          "chave": "Perdi.",
++          "posicao": [
++            27,
++            74,
++            970,
++            68
++          ],
++          "cauda": [
++            400,
++            271
++          ],
++          "tipo": "fala"
++        }
++      ]
++    },
++    {
++      "id": "T1-C03-D-P02-Q03",
++      "capitulo": "O TREINO",
++      "cena": "TRAINING_LOST",
++      "personagens": [
++        "BIT",
++        "BATIDA"
++      ],
++      "desfecho": "derrota",
++      "plano": "geral",
++      "acao": "A BATIDA consola o BIT",
++      "emocao": "cumplicidade",
++      "desenho": "res://art/story/comic/T1-C03-D/T1-C03-D-P02-Q03.webp",
++      "altura": 710,
++      "marcador": null,
++      "imagem": [
++        0,
++        208,
++        1024,
++        502
++      ],
++      "baloes": [
++        {
++          "quem": "BATIDA",
++          "texto": "Perdeste contra mim, e isso não conta. Tens jeito, BIT.",
++          "original": "Perdeste contra mim, e isso não conta. Tens jeito, BIT.",
++          "chave": "Perdeste contra mim, e isso não conta. Tens jeito, BIT.",
++          "posicao": [
++            27,
++            46,
++            970,
++            116
++          ],
++          "cauda": [
++            500,
++            263
++          ],
++          "tipo": "fala"
++        }
++      ]
++    }
++  ],
++  "saida": "VOLTAR AO MAPA"
++}
+diff --git a/scripts/story/comic/T1-C03.json b/scripts/story/comic/T1-C03.json
+new file mode 100644
+index 00000000..8f196633
+--- /dev/null
++++ b/scripts/story/comic/T1-C03.json
+@@ -0,0 +1,600 @@
++{
++  "titulo": "O TREINO",
++  "lugar": "Circuito Aurora · 09:00 do dia seguinte",
++  "formato": [
++    1024,
++    710
++  ],
++  "quadros": [
++    {
++      "id": "T1-C03-P01-Q01",
++      "capitulo": "O TREINO",
++      "cena": "INTRO",
++      "personagens": [
++        "BIT",
++        "BATIDA"
++      ],
++      "desfecho": "oficial",
++      "plano": "geral",
++      "acao": "Encontram-se na meta",
++      "emocao": "ironia",
++      "desenho": "res://art/story/comic/T1-C03/T1-C03-P01-Q01.webp",
++      "altura": 710,
++      "marcador": null,
++      "imagem": [
++        0,
++        210,
++        1024,
++        500
++      ],
++      "baloes": [
++        {
++          "quem": "BATIDA",
++          "texto": "A horas, BIT. Já ganhaste uma.",
++          "original": "Chegaste a horas. Isso já é uma vitória, BIT.",
++          "chave": "BD_83",
++          "posicao": [
++            414,
++            8,
++            592,
++            108
++          ],
++          "cauda": [
++            709,
++            265
++          ],
++          "tipo": "fala"
++        },
++        {
++          "quem": "BIT",
++          "texto": "Não comeces.",
++          "original": "Não comeces.",
++          "chave": "Não comeces.",
++          "posicao": [
++            18,
++            120,
++            372,
++            68
++          ],
++          "cauda": [
++            298,
++            265
++          ],
++          "tipo": "fala"
++        }
++      ]
++    },
++    {
++      "id": "T1-C03-P01-Q02",
++      "capitulo": "O TREINO",
++      "cena": "INTRO",
++      "personagens": [
++        "BATIDA"
++      ],
++      "desfecho": "oficial",
++      "plano": "médio",
++      "acao": "Aponta para a muralha",
++      "emocao": "confiança",
++      "desenho": "res://art/story/comic/T1-C03/T1-C03-P01-Q02.webp",
++      "altura": 710,
++      "marcador": null,
++      "imagem": [
++        0,
++        166,
++        1024,
++        544
++      ],
++      "baloes": [
++        {
++          "quem": "BATIDA",
++          "texto": "Circuito Aurora. É aqui que os pilotos treinam. Parte a minha muralha e marca na minha baliza.",
++          "original": "Este é o Circuito Aurora, onde os pilotos treinam. As regras são simples: parte a minha muralha e mete a bola na minha baliza.",
++          "chave": "BD_85",
++          "posicao": [
++            27,
++            9,
++            970,
++            148
++          ],
++          "cauda": [
++            763,
++            221
++          ],
++          "tipo": "fala"
++        }
++      ]
++    },
++    {
++      "id": "T1-C03-P01-Q03",
++      "capitulo": "O TREINO",
++      "cena": "INTRO",
++      "personagens": [
++        "BIT"
++      ],
++      "desfecho": "oficial",
++      "plano": "reação",
++      "acao": "O BIT escuta a BATIDA fora de campo",
++      "emocao": "determinação",
++      "desenho": "res://art/story/comic/T1-C03/T1-C03-P01-Q03.webp",
++      "altura": 710,
++      "marcador": null,
++      "imagem": [
++        0,
++        301,
++        1024,
++        409
++      ],
++      "baloes": [
++        {
++          "quem": "BATIDA",
++          "texto": "Dois golos e ganhas. Hoje vou devagar. É para aprenderes.",
++          "original": "Quem marcar dois golos ganha. Hoje vou com calma: é só para aprenderes.",
++          "chave": "BD_86",
++          "posicao": [
++            27,
++            92,
++            970,
++            116
++          ],
++          "cauda": [
++            1010,
++            356
++          ],
++          "tipo": "fala"
++        }
++      ]
++    },
++    {
++      "id": "T1-C03-P02-Q01",
++      "capitulo": "O TREINO",
++      "cena": "INTRO",
++      "personagens": [
++        "BIT",
++        "BATIDA"
++      ],
++      "desfecho": "oficial",
++      "plano": "picado",
++      "acao": "Tomam posição diante das balizas",
++      "emocao": "concentração",
++      "desenho": "res://art/story/comic/T1-C03/T1-C03-P02-Q01.webp",
++      "altura": 710,
++      "marcador": null,
++      "imagem": [
++        0,
++        224,
++        1024,
++        486
++      ],
++      "baloes": [
++        {
++          "quem": "BIT",
++          "texto": "Muralha. Bola. Baliza. Dois golos. Vamos a isso.",
++          "original": "Muralha, bola, baliza, dois golos. Certo. Vamos a isso.",
++          "chave": "BD_87",
++          "posicao": [
++            27,
++            58,
++            970,
++            108
++          ],
++          "cauda": [
++            150,
++            279
++          ],
++          "tipo": "fala"
++        }
++      ]
++    },
++    {
++      "id": "T1-C03-P02-Q02",
++      "capitulo": "O TREINO",
++      "cena": "INTRO",
++      "personagens": [
++        "BIT"
++      ],
++      "desfecho": "oficial",
++      "plano": "sobre o ombro",
++      "acao": "Dispara contra a muralha",
++      "emocao": "decisão",
++      "desenho": "res://art/story/comic/T1-C03/T1-C03-P02-Q02.webp",
++      "altura": 710,
++      "marcador": null,
++      "imagem": [
++        0,
++        0,
++        1024,
++        710
++      ],
++      "baloes": []
++    },
++    {
++      "id": "T1-C03-P02-Q03",
++      "capitulo": "O TREINO",
++      "cena": "INTRO",
++      "personagens": [],
++      "desfecho": "oficial",
++      "plano": "pormenor",
++      "acao": "O tiro abre uma brecha",
++      "emocao": "tensão",
++      "desenho": "res://art/story/comic/T1-C03/T1-C03-P02-Q03.webp",
++      "altura": 710,
++      "marcador": null,
++      "imagem": [
++        0,
++        0,
++        1024,
++        710
++      ],
++      "baloes": []
++    },
++    {
++      "id": "T1-C03-P03-Q01",
++      "capitulo": "O TREINO",
++      "cena": "INTRO",
++      "personagens": [],
++      "desfecho": "oficial",
++      "plano": "pormenor",
++      "acao": "A bola ressalta",
++      "emocao": "suspense",
++      "desenho": "res://art/story/comic/T1-C03/T1-C03-P03-Q01.webp",
++      "altura": 540,
++      "marcador": null,
++      "imagem": [
++        0,
++        40,
++        1024,
++        500
++      ],
++      "baloes": []
++    },
++    {
++      "id": "T1-C03-P03-Q02",
++      "capitulo": "O TREINO",
++      "cena": "INTRO",
++      "personagens": [],
++      "desfecho": "oficial",
++      "plano": "grande plano",
++      "acao": "Primeiro golo do BIT",
++      "emocao": "surpresa",
++      "desenho": "res://art/story/comic/T1-C03/T1-C03-P03-Q02.webp",
++      "altura": 1010,
++      "marcador": "1 / 2",
++      "imagem": [
++        0,
++        0,
++        1024,
++        1010
++      ],
++      "baloes": []
++    },
++    {
++      "id": "T1-C03-P03-Q03",
++      "capitulo": "O TREINO",
++      "cena": "INTRO",
++      "personagens": [
++        "BATIDA"
++      ],
++      "desfecho": "oficial",
++      "plano": "médio",
++      "acao": "Reage ao golo",
++      "emocao": "tensão",
++      "desenho": "res://art/story/comic/T1-C03/T1-C03-P03-Q03.webp",
++      "altura": 580,
++      "marcador": null,
++      "imagem": [
++        0,
++        78,
++        1024,
++        502
++      ],
++      "baloes": []
++    },
++    {
++      "id": "T1-C03-P04-Q01",
++      "capitulo": "O TREINO",
++      "cena": "INTRO",
++      "personagens": [
++        "BIT",
++        "BATIDA"
++      ],
++      "desfecho": "oficial",
++      "plano": "sobre o ombro",
++      "acao": "Dispara para o segundo golo",
++      "emocao": "precisão",
++      "desenho": "res://art/story/comic/T1-C03/T1-C03-P04-Q01.webp",
++      "altura": 620,
++      "marcador": null,
++      "imagem": [
++        0,
++        0,
++        1024,
++        620
++      ],
++      "baloes": []
++    },
++    {
++      "id": "T1-C03-P04-Q02",
++      "capitulo": "O TREINO",
++      "cena": "INTRO",
++      "personagens": [],
++      "desfecho": "oficial",
++      "plano": "pormenor",
++      "acao": "O impacto abre uma passagem",
++      "emocao": "vitória",
++      "desenho": "res://art/story/comic/T1-C03/T1-C03-P04-Q02.webp",
++      "altura": 910,
++      "marcador": null,
++      "imagem": [
++        0,
++        0,
++        1024,
++        910
++      ],
++      "baloes": []
++    },
++    {
++      "id": "T1-C03-P04-Q03",
++      "capitulo": "O TREINO",
++      "cena": "INTRO",
++      "personagens": [],
++      "desfecho": "oficial",
++      "plano": "grande plano",
++      "acao": "Segundo golo do BIT",
++      "emocao": "espanto",
++      "desenho": "res://art/story/comic/T1-C03/T1-C03-P04-Q03.webp",
++      "altura": 600,
++      "marcador": "2 / 2",
++      "imagem": [
++        0,
++        100,
++        1024,
++        500
++      ],
++      "baloes": []
++    },
++    {
++      "id": "T1-C03-P05-Q01",
++      "capitulo": "O TREINO",
++      "cena": "TRAINING_WON",
++      "personagens": [
++        "BIT",
++        "BATIDA"
++      ],
++      "desfecho": "oficial",
++      "plano": "geral",
++      "acao": "Voltam às boxes",
++      "emocao": "surpresa",
++      "desenho": "res://art/story/comic/T1-C03/T1-C03-P05-Q01.webp",
++      "altura": 710,
++      "marcador": null,
++      "imagem": [
++        0,
++        211,
++        1024,
++        499
++      ],
++      "baloes": [
++        {
++          "quem": "BATIDA",
++          "texto": "À primeira… Ganhaste-me à primeira. Sabes há quanto tempo jogo aqui?",
++          "original": "Ganhaste-me à primeira. Sabes há quanto tempo eu jogo nesta arena?",
++          "chave": "BD_92",
++          "posicao": [
++            27,
++            47,
++            970,
++            116
++          ],
++          "cauda": [
++            708,
++            266
++          ],
++          "tipo": "fala"
++        }
++      ]
++    },
++    {
++      "id": "T1-C03-P05-Q02",
++      "capitulo": "O TREINO",
++      "cena": "TRAINING_WON",
++      "personagens": [
++        "BIT"
++      ],
++      "desfecho": "oficial",
++      "plano": "grande plano",
++      "acao": "Inclina a cabeça",
++      "emocao": "naturalidade",
++      "desenho": "res://art/story/comic/T1-C03/T1-C03-P05-Q02.webp",
++      "altura": 710,
++      "marcador": null,
++      "imagem": [
++        0,
++        210,
++        1024,
++        500
++      ],
++      "baloes": [
++        {
++          "quem": "BIT",
++          "texto": "Calculei os ressaltos. É só geometria.",
++          "original": "Calculei os ressaltos. É só geometria.",
++          "chave": "Calculei os ressaltos. É só geometria.",
++          "posicao": [
++            27,
++            67,
++            970,
++            76
++          ],
++          "cauda": [
++            315,
++            265
++          ],
++          "tipo": "fala"
++        }
++      ]
++    },
++    {
++      "id": "T1-C03-P05-Q03",
++      "capitulo": "O TREINO",
++      "cena": "TRAINING_WON",
++      "personagens": [
++        "BATIDA"
++      ],
++      "desfecho": "oficial",
++      "plano": "médio",
++      "acao": "Sorri com os olhos",
++      "emocao": "admiração",
++      "desenho": "res://art/story/comic/T1-C03/T1-C03-P05-Q03.webp",
++      "altura": 710,
++      "marcador": null,
++      "imagem": [
++        0,
++        209,
++        1024,
++        501
++      ],
++      "baloes": [
++        {
++          "quem": "BATIDA",
++          "texto": "«Só geometria.» Tens jeito, BIT. Muito jeito.",
++          "original": "É só geometria, diz ele. Tens jeito, BIT. Muito jeito.",
++          "chave": "BD_94",
++          "posicao": [
++            27,
++            66,
++            970,
++            76
++          ],
++          "cauda": [
++            675,
++            264
++          ],
++          "tipo": "fala"
++        }
++      ]
++    },
++    {
++      "id": "T1-C03-P06-Q01",
++      "capitulo": "O TREINO",
++      "cena": "TRAINING_AFTER",
++      "personagens": [
++        "BIT",
++        "BATIDA"
++      ],
++      "desfecho": "oficial",
++      "plano": "médio",
++      "acao": "Decide inscrever o BIT",
++      "emocao": "convicção",
++      "desenho": "res://art/story/comic/T1-C03/T1-C03-P06-Q01.webp",
++      "altura": 710,
++      "marcador": null,
++      "imagem": [
++        0,
++        174,
++        1024,
++        536
++      ],
++      "baloes": [
++        {
++          "quem": "BATIDA",
++          "texto": "Está decidido. Inscrevo-te hoje. Amanhã à noite é a abertura.",
++          "original": "Está decidido: inscrevo-te hoje. A cerimónia de abertura é amanhã à noite.",
++          "chave": "BD_102",
++          "posicao": [
++            27,
++            33,
++            970,
++            108
++          ],
++          "cauda": [
++            720,
++            229
++          ],
++          "tipo": "fala"
++        }
++      ]
++    },
++    {
++      "id": "T1-C03-P06-Q02",
++      "capitulo": "O TREINO",
++      "cena": "TRAINING_AFTER",
++      "personagens": [
++        "BIT"
++      ],
++      "desfecho": "oficial",
++      "plano": "grande plano",
++      "acao": "Pensa nas propinas",
++      "emocao": "hesitação",
++      "desenho": "res://art/story/comic/T1-C03/T1-C03-P06-Q02.webp",
++      "altura": 710,
++      "marcador": null,
++      "imagem": [
++        0,
++        236,
++        1024,
++        474
++      ],
++      "baloes": [
++        {
++          "quem": "BIT",
++          "texto": "Amanhã? …Está bem. Pelas propinas.",
++          "original": "Amanhã? …Está bem. Pelas propinas.",
++          "chave": "Amanhã? …Está bem. Pelas propinas.",
++          "posicao": [
++            27,
++            80,
++            970,
++            76
++          ],
++          "cauda": [
++            330,
++            291
++          ],
++          "tipo": "fala"
++        }
++      ]
++    },
++    {
++      "id": "T1-C03-P06-Q03",
++      "capitulo": "O TREINO",
++      "cena": "TRAINING_AFTER",
++      "personagens": [
++        "BIT",
++        "BATIDA"
++      ],
++      "desfecho": "oficial",
++      "plano": "geral",
++      "acao": "A BATIDA apoia o BIT",
++      "emocao": "afeto",
++      "desenho": "res://art/story/comic/T1-C03/T1-C03-P06-Q03.webp",
++      "altura": 710,
++      "marcador": null,
++      "imagem": [
++        0,
++        220,
++        1024,
++        490
++      ],
++      "baloes": [
++        {
++          "quem": "BATIDA",
++          "texto": "Pelas propinas. E porque mereces uma oportunidade.",
++          "original": "Pelas propinas. E porque mereces uma oportunidade.",
++          "chave": "Pelas propinas. E porque mereces uma oportunidade.",
++          "posicao": [
++            27,
++            52,
++            970,
++            116
++          ],
++          "cauda": [
++            720,
++            275
++          ],
++          "tipo": "fala"
++        }
++      ]
++    }
++  ],
++  "saida": null
++}
 diff --git a/scripts/story/comic_page.gd b/scripts/story/comic_page.gd
 new file mode 100644
 index 00000000..e235ff54
@@ -302,59 +1920,116 @@ index 00000000..e4c5c802
 +uid://dwh2c4lpwcwtu
 diff --git a/scripts/story/comic_preview.gd b/scripts/story/comic_preview.gd
 new file mode 100644
-index 00000000..6f40386a
+index 00000000..219c56a1
 --- /dev/null
 +++ b/scripts/story/comic_preview.gd
-@@ -0,0 +1,94 @@
+@@ -0,0 +1,156 @@
 +extends RefCounted
-+## A prévia da BD nova, em CAPÍTULOS: as 12 páginas aprovadas (docs/bd/paginas/README.md), com os
-+## balões já montados na imagem. Só se lê: nada daqui começa partidas, dá prémios ou grava.
-+## Os desenhos limpos (art/story/comic) e as falas (scripts/story/comic/*.json) ficam para a
-+## integração definitiva.
++## A BD da História, em CAPÍTULOS: a Temporada 1 inteira, com os balões já montados na imagem. Só se lê: nada daqui começa
++## partidas, dá prémios ou grava. Quem a mostra na História jogada é comic_story.gd.
 +const Story = preload("res://scripts/story/story_script.gd")
 +const UiKit = preload("res://scripts/ui/ui_kit.gd")
 +const StoryRow = preload("res://scripts/ui/story_row.gd")
-+# Um quadro de cada capítulo (tools/art/comic_thumbs.py): a prévia, os três capítulos e a derrota.
++# Um quadro de cada capítulo (tools/art/comic_thumbs.py), pela ordem de CHAPTERS, COLUMNS por fila; o último é a derrota no treino.
 +const PICTURES := preload("res://art/ui/icones/capitulos.png")
 +const PICTURE := Vector2(384, 232)
++const COLUMNS := 5
 +const SOURCE := "res://docs/bd/paginas/%s/%s.webp"
-+# A pasta docs não entra nos APK: tools/export_apk.sh leva para aqui as páginas desta lista.
++# A pasta docs não entra nos APK: tools/export_apk.sh leva para aqui as folhas desta lista.
 +const PACKED := "res://art/story/comic/paginas/%s.page"
-+# Só o que está aprovado, com os números verdadeiros. Um capítulo sem páginas aparece como falta.
++# Quantas folhas tem cada parte. As rondas são três: antes da batalha (A), depois de a ganhar (D) e, no HÉLIO, a derrota (P), a
++# vitória (V) e a lição (L), que vem sempre.
++const PARTS := [
++	{"id": "T1-C00", "pages": 3}, {"id": "T1-C01", "pages": 4}, {"id": "T1-C02", "pages": 6}, {"id": "T1-C03", "pages": 6}, {"id": "T1-C04", "pages": 5},
++	{"id": "T1-R01-A", "pages": 1}, {"id": "T1-R01-D", "pages": 2}, {"id": "T1-R02-A", "pages": 1}, {"id": "T1-R02-D", "pages": 2},
++	{"id": "T1-R03-A", "pages": 1}, {"id": "T1-R03-D", "pages": 2}, {"id": "T1-I01", "pages": 2}, {"id": "T1-R04-A", "pages": 2}, {"id": "T1-R04-D", "pages": 3},
++	{"id": "T1-R05-A", "pages": 1}, {"id": "T1-R05-D", "pages": 2}, {"id": "T1-I02", "pages": 2}, {"id": "T1-R06-A", "pages": 1}, {"id": "T1-R06-D", "pages": 2},
++	{"id": "T1-R07-A", "pages": 1}, {"id": "T1-R07-D", "pages": 2}, {"id": "T1-I03", "pages": 3}, {"id": "T1-R08-A", "pages": 1}, {"id": "T1-R08-D", "pages": 2},
++	{"id": "T1-R09-A", "pages": 1}, {"id": "T1-R09-D", "pages": 2}, {"id": "T1-R10-A", "pages": 1}, {"id": "T1-R10-P", "pages": 1}, {"id": "T1-R10-V", "pages": 1}, {"id": "T1-R10-L", "pages": 3},
++	{"id": "T1-R11-A", "pages": 1}, {"id": "T1-R11-D", "pages": 3}, {"id": "T1-E01", "pages": 2}, {"id": "T1-E02", "pages": 1}, {"id": "T1-C03-D", "pages": 2}]
 +const CHAPTERS := [
-+	{"id": "T1-C01", "chapter": "CAPÍTULO 1", "title": "A MULTA", "pages": 4},
-+	{"id": "T1-C02", "chapter": "CAPÍTULO 2", "title": "UMA CHAMADA", "pages": 0,
-+		"note": "É a chamada em que o BIT e a BATIDA combinam o treino. A história continua no capítulo 3."},
-+	{"id": "T1-C03", "chapter": "CAPÍTULO 3", "title": "O TREINO", "pages": 6}]
-+const EXTRA := {"id": "T1-C03-D", "chapter": "FINAL ALTERNATIVO", "title": "DERROTA NO TREINO", "pages": 2}
++	{"chapter": "PRÓLOGO", "title": "NAS SOMBRAS", "parts": ["T1-C00"]},
++	{"chapter": "CAPÍTULO 1", "title": "A MULTA", "parts": ["T1-C01"]},
++	{"chapter": "CAPÍTULO 2", "title": "UMA CHAMADA", "parts": ["T1-C02"]},
++	{"chapter": "CAPÍTULO 3", "title": "O TREINO", "parts": ["T1-C03"]},
++	{"chapter": "CAPÍTULO 4", "title": "A TAÇA", "parts": ["T1-C04"]},
++	{"chapter": "RONDA 1", "title": "ROSCA", "round": 0, "parts": ["T1-R01-A", "T1-R01-D"]},
++	{"chapter": "RONDA 2", "title": "SALVO", "round": 1, "parts": ["T1-R02-A", "T1-R02-D"]},
++	{"chapter": "RONDA 3", "title": "BIGORNA", "round": 2, "parts": ["T1-R03-A", "T1-R03-D"]},
++	{"chapter": "INTERLÚDIO", "title": "A OFICINA", "round": 2, "parts": ["T1-I01"]},
++	{"chapter": "RONDA 4", "title": "BATIDA", "round": 3, "parts": ["T1-R04-A", "T1-R04-D"]},
++	{"chapter": "RONDA 5", "title": "BROTO", "round": 4, "parts": ["T1-R05-A", "T1-R05-D"]},
++	{"chapter": "INTERLÚDIO", "title": "ENTRETANTO", "round": 4, "parts": ["T1-I02"]},
++	{"chapter": "RONDA 6", "title": "GANCHO", "round": 5, "parts": ["T1-R06-A", "T1-R06-D"]},
++	{"chapter": "RONDA 7", "title": "ÓRBITA", "round": 6, "parts": ["T1-R07-A", "T1-R07-D"]},
++	{"chapter": "INTERLÚDIO", "title": "A PROVA", "round": 6, "parts": ["T1-I03"]},
++	{"chapter": "RONDA 8", "title": "FAÍSCA", "round": 7, "parts": ["T1-R08-A", "T1-R08-D"]},
++	{"chapter": "RONDA 9", "title": "MAGNUS", "round": 8, "parts": ["T1-R09-A", "T1-R09-D"]},
++	{"chapter": "RONDA 10", "title": "HÉLIO", "round": 9, "parts": ["T1-R10-A", "T1-R10-P", "T1-R10-L"]},
++	{"chapter": "A FINAL", "title": "ECLIPSE", "round": 10, "parts": ["T1-R11-A", "T1-R11-D"]},
++	{"chapter": "EPÍLOGO", "title": "O CAMPEÃO", "round": 10, "parts": ["T1-E01", "T1-E02"]}]
++const EXTRA := {"chapter": "FINAL ALTERNATIVO", "title": "DERROTA NO TREINO", "parts": ["T1-C03-D"]}
 +
 +static func words(text: String) -> String:
 +	return String(TranslationServer.translate(text))
 +
-+static func file_of(chapter: String, page: String) -> String:
-+	var source := SOURCE % [chapter, page]
++## «RONDA 3», na língua do jogo.
++static func label_of(chapter: Dictionary) -> String:
++	return words("RONDA %d") % (int(chapter.round) + 1) if String(chapter.chapter).begins_with("RONDA ") else words(chapter.chapter)
++
++static func pages_of(part: String) -> int:
++	for found in PARTS:
++		if found.id == part:
++			return int(found.pages)
++	return 0
++
++static func length(chapter: Dictionary) -> int:
++	return chapter.parts.reduce(func(sum, part): return sum + pages_of(part), 0)
++
++static func file_of(part: String, page: String) -> String:
++	var source := SOURCE % [part, page]
 +	return source if FileAccess.file_exists(source) else PACKED % page
 +
-+## As entradas do leitor para um capítulo: uma por página, ou o cartão do que ainda falta.
++## As folhas desta parte já estão desenhadas (e vieram com o jogo).
++static func drawn(part: String) -> bool:
++	return FileAccess.file_exists(file_of(part, part + "-P01"))
++
++static func told() -> Array:
++	return CHAPTERS.filter(func(c): return c.parts.all(func(part): return drawn(part)))
++
++## As folhas de um capítulo, uma por entrada do leitor.
 +static func entries(chapter: Dictionary) -> Array:
-+	var head := words(chapter.chapter) + " · " + words(chapter.title)
-+	if chapter.pages == 0:
-+		return [[Story.COMIC, "", {"id": chapter.id, "head": head, "title": words(chapter.title),
-+			"missing": words("AINDA INDISPONÍVEL"), "note": words(chapter.note)}]]
++	var head := label_of(chapter) + " · " + words(chapter.title)
 +	var out := []
-+	for n in range(1, chapter.pages + 1):
-+		var id := "%s-P%02d" % [chapter.id, n]
-+		out.append([Story.COMIC, "", {"id": id, "head": head, "count": "%d/%d" % [n, chapter.pages], "file": file_of(chapter.id, id)}])
++	var all := length(chapter)
++	for part in chapter.parts:
++		for n in range(1, pages_of(part) + 1):
++			var id := "%s-P%02d" % [part, n]
++			out.append([Story.COMIC, "", {"id": id, "head": head, "count": "%d/%d" % [out.size() + 1, all], "file": file_of(part, id)}])
 +	return out
 +
-+## A leitura seguida da história: entre a multa e o treino passa-se pelo capítulo que falta.
++## A temporada de ponta a ponta.
 +static func story() -> Array:
 +	var out := []
-+	for chapter in CHAPTERS:
++	for chapter in told():
 +		out += entries(chapter)
 +	return out
 +
-+## O que o botão CAPÍTULOS abre: a História de sempre, com a prévia por cima.
++## Uma ronda só se lê depois de jogada (e tudo, na versão de teste).
++static func open_to(hud, chapter: Dictionary) -> bool:
++	if not chapter.has("round") or hud.story_lab or hud.story_can_skip:
++		return true
++	var fights: Array = hud.bosses_entries.get("normal", [])
++	return fights.size() > int(chapter.round) and bool(fights[chapter.round].passed)
++
++## O capítulo onde está uma parte.
++static func chapter_of(part: String) -> Dictionary:
++	for chapter in CHAPTERS + [EXTRA]:
++		if chapter.parts.has(part):
++			return chapter
++	return EXTRA if part == "T1-C03-D" else CHAPTERS[17]          # (a vitória sobre o HÉLIO é a outra forma da ronda dele)
++
++## O que o botão CAPÍTULOS abre: a BD da temporada e, por baixo, a História de sempre.
 +static func open_chapters(hud) -> void:
 +	var stack: Container
 +	if hud.story_lab:
@@ -365,33 +2040,38 @@ index 00000000..6f40386a
 +		var whole = StoryRow.make({"title": words("VER HISTÓRIA"), "picture": load("res://art/ui/cards/modos/bosses.jpg")})
 +		whole.pressed.connect(func(): hud.story_recap_requested.emit(hud.bosses_hard))
 +		stack.add_child(whole)
-+	var preview = card(0, {"title": words("Prévia da BD")})
-+	preview.name = "PreviaDaBD"
-+	preview.pressed.connect(open_list.bind(hud))
-+	stack.add_child(preview)
-+	stack.move_child(preview, 0)
++	var comic = card(18 if drawn("T1-R11-D") else 0, {"title": words("A BD · TEMPORADA 1"), "note": words("%d páginas") % story().size()})
++	comic.name = "BDDaTemporada"
++	comic.pressed.connect(open_list.bind(hud))
++	stack.add_child(comic)
++	stack.move_child(comic, 0)
 +
 +static func open_list(hud) -> void:
-+	var stack: Container = hud.city_map.open_list(words("Prévia da BD"), words("Só para ler: aqui os combates são BD e o teu progresso não muda."))
++	var stack: Container = hud.city_map.open_list(words("A BD · TEMPORADA 1"), words("Só para ler: aqui os combates são BD e o teu progresso não muda."))
 +	hud.city_map.menu.set_meta("acima", open_chapters.bind(hud))
++	var read_now := told().filter(func(c): return open_to(hud, c))
++	var pages := []
++	for chapter in read_now:
++		pages += entries(chapter)
 +	var at := 0
-+	for chapter in CHAPTERS:
-+		var there: bool = chapter.pages > 0
-+		var button = card(1 + CHAPTERS.find(chapter), {"tag": words(chapter.chapter), "title": words(chapter.title),
-+			"note": words("%d páginas") % chapter.pages if there else words("AINDA INDISPONÍVEL"), "mark": "direita" if there else "cadeado"})
-+		button.pressed.connect(read.bind(hud, story(), at))
++	for chapter in told():
++		var there: bool = read_now.has(chapter)
++		var button = card(CHAPTERS.find(chapter), {"tag": label_of(chapter), "title": words(chapter.title),
++			"note": words("%d páginas") % length(chapter) if there else words("Vence a ronda para a leres."), "mark": "direita" if there else "cadeado"})
++		if there:
++			button.pressed.connect(read.bind(hud, pages, at))
++			at += length(chapter)
 +		stack.add_child(button)
-+		at += maxi(1, chapter.pages)
 +	# A derrota fica à parte: não é o que vem a seguir ao treino.
 +	var aside: Label = hud.label(words(EXTRA.chapter), 18, UiKit.CORAL, true)
 +	aside.custom_minimum_size.y = 46
 +	aside.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 +	stack.add_child(aside)
-+	var extra = card(4, {"title": words(EXTRA.title), "note": words("%d páginas") % EXTRA.pages, "tone": UiKit.CORAL})
++	var extra = card(CHAPTERS.size(), {"title": words(EXTRA.title), "note": words("%d páginas") % length(EXTRA), "tone": UiKit.CORAL})
 +	extra.pressed.connect(read.bind(hud, entries(EXTRA), 0))
 +	stack.add_child(extra)
 +
-+## Abre o leitor da História nestas páginas; ao sair volta-se à lista da prévia.
++## Abre o leitor da História nestas páginas; ao sair volta-se à lista.
 +static func read(hud, pages: Array, from: int) -> void:
 +	hud.city_map.close_list()
 +	hud.play_story_talk(pages, open_list.bind(hud))
@@ -399,7 +2079,7 @@ index 00000000..6f40386a
 +
 +## Um cartão com o quadro número `picture`.
 +static func card(picture: int, info: Dictionary) -> Button:
-+	return StoryRow.make(info.merged({"picture": PICTURES, "region": Rect2(Vector2(picture * PICTURE.x, 0.0), PICTURE)}))
++	return StoryRow.make(info.merged({"picture": PICTURES, "region": Rect2(Vector2(picture % COLUMNS, picture / COLUMNS) * PICTURE, PICTURE)}))
 diff --git a/scripts/story/comic_preview.gd.uid b/scripts/story/comic_preview.gd.uid
 new file mode 100644
 index 00000000..3fcb344f
@@ -409,58 +2089,64 @@ index 00000000..3fcb344f
 +uid://qsm5ddyp0c26
 diff --git a/scripts/story/comic_story.gd b/scripts/story/comic_story.gd
 new file mode 100644
-index 00000000..58b7ba82
+index 00000000..e7d0ca2c
 --- /dev/null
 +++ b/scripts/story/comic_story.gd
-@@ -0,0 +1,48 @@
+@@ -0,0 +1,54 @@
 +extends RefCounted
-+## As folhas novas da BD na História jogada, no lugar das vinhetas antigas: a multa, o treino e a
-+## derrota no treino. O prólogo e a chamada (capítulo 2) ficam como estavam até haver folhas.
-+## Os balões estão em português: noutra língua, ou sem os ficheiros, corre a História de sempre,
-+## que continua inteira em CAPÍTULOS → VER HISTÓRIA.
++## A BD na História jogada (NORMAL): as folhas de antes da batalha e as de depois, no lugar das vinhetas e das conversas antigas.
++## Os balões estão em português: noutra língua, ou sem os ficheiros, corre a História de sempre.
 +const Story = preload("res://scripts/story/story_script.gd")
 +const Preview = preload("res://scripts/story/comic_preview.gd")
++# O que se segue a cada ronda (a contar de 0), depois das folhas dela.
++const AFTER := {2: ["T1-I01"], 4: ["T1-I02"], 6: ["T1-I03"], 10: ["T1-E01", "T1-E02"]}
 +
-+static func ready() -> bool:
-+	return TranslationServer.get_locale().begins_with("pt") \
-+		and FileAccess.file_exists(Preview.file_of("T1-C01", "T1-C01-P01"))
++static func ready(parts := ["T1-C00"]) -> bool:
++	return TranslationServer.get_locale().begins_with("pt") and parts.all(func(part): return Preview.drawn(part))
 +
-+## As folhas de um capítulo, da primeira à última pedidas (a contar de 1).
-+static func sheets(chapter: Dictionary, from: int, to: int) -> Array:
-+	var out := Preview.entries(chapter).slice(from - 1, to)
-+	for entry in out:
-+		entry[2]["story"] = true
-+	return out
++## Esta ronda (a contar de 0) já se conta em folhas, do antes ao que se segue.
++static func tells(step: int) -> bool:
++	return ready(before_parts(step, step == 0) + after_parts(step, true) + after_parts(step, false))
 +
-+## Antes do treino: no lugar das falas da multa e da chegada à arena, as folhas delas. O capítulo 3
-+## para no «Vamos a isso»: os golos só se veem depois de jogar.
-+static func intro() -> Array:
-+	if not ready():
-+		return Story.INTRO
++## As folhas destas partes, de seguida; `from` e `to` cortam uma parte só (a contar de 1).
++static func sheets(parts: Array, from := 1, to := 99) -> Array:
 +	var out := []
-+	var drawn := false
-+	for line in Story.INTRO:
-+		if line[0] != Story.SCENE:
-+			if not drawn: out.append(line)
-+			continue
-+		drawn = line[1] in ["A MULTA", "O TREINO"]
-+		out.append(line)
-+		match line[1]:
-+			"A MULTA": out += sheets(Preview.CHAPTERS[0], 1, 4)
-+			"O TREINO": out += sheets(Preview.CHAPTERS[2], 1, 2)
++	for part in parts:
++		var chapter: Dictionary = Preview.chapter_of(part)
++		var head: String = Preview.label_of(chapter) + " · " + Preview.words(chapter.title)
++		for n in range(from, mini(to, Preview.pages_of(part)) + 1):
++			var id := "%s-P%02d" % [part, n]
++			out.append([Story.COMIC, "", {"id": id, "head": head, "file": Preview.file_of(part, id), "story": true}])
++	for k in out.size():
++		out[k][2]["count"] = "%d/%d" % [k + 1, out.size()]
 +	return out
++
++## Antes do treino: o prólogo, a multa, a chamada e a chegada ao circuito. O capítulo 3 para no «Vamos a isso»: os golos só se
++## veem depois de jogar.
++static func intro() -> Array:
++	return sheets(["T1-C00", "T1-C01", "T1-C02"]) + sheets(["T1-C03"], 1, 2) if ready() else Story.INTRO
 +
 +## Depois do treino: a luta que o BIT ganhou, ou a derrota; nos dois casos a BATIDA inscreve-o.
 +static func after_training(won: bool) -> Array:
 +	if not ready():
 +		return (Story.TRAINING_WON if won else Story.TRAINING_LOST) + Story.TRAINING_AFTER
-+	if won:
-+		return sheets(Preview.CHAPTERS[2], 3, 6)
-+	var out := sheets(Preview.EXTRA, 1, 2) + sheets(Preview.CHAPTERS[2], 6, 6)
-+	for entry in out:
-+		entry[2].head = out[-1][2].head
-+		entry[2].erase("count")
-+	return out
++	return sheets(["T1-C03"], 3, 6) if won else sheets(["T1-C03-D"]) + sheets(["T1-C03"], 6, 6)
++
++## Antes da batalha desta ronda; na primeira vez, a cerimónia vem à frente.
++static func before_parts(step: int, first: bool) -> Array:
++	return (["T1-C04"] if first else []) + ["T1-R%02d-A" % (step + 1)]
++
++## Depois dela, com o que se segue: só quem ganha tem folhas, menos no HÉLIO, que dá sempre a lição.
++static func after_parts(step: int, won: bool) -> Array:
++	if Story.ORDER[step] == Story.TEACHER:
++		return ["T1-R10-V" if won else "T1-R10-P", "T1-R10-L"]
++	return ["T1-R%02d-D" % (step + 1)] + AFTER.get(step, []) if won else []
++
++static func before(step: int, first: bool) -> Array:
++	return sheets(before_parts(step, first))
++
++static func after(step: int, won: bool) -> Array:
++	return sheets(after_parts(step, won))
 diff --git a/scripts/story/comic_story.gd.uid b/scripts/story/comic_story.gd.uid
 new file mode 100644
 index 00000000..77a77234
@@ -589,10 +2275,10 @@ index 90e0cb9c..ea99e61f 100644
  		draw_page(c)
  		return
 diff --git a/scripts/ui/game_hud.gd b/scripts/ui/game_hud.gd
-index 2c34c4e8..6f10b70c 100644
+index 3a018e70..d51d1e4d 100644
 --- a/scripts/ui/game_hud.gd
 +++ b/scripts/ui/game_hud.gd
-@@ -5377,11 +5377,9 @@ func build_bosses_menu() -> void:
+@@ -5645,11 +5645,9 @@ func build_bosses_menu() -> void:
  		hub_drawer.add_child(book)
  	# Toda a história em conversas, sem combates (no LAB, por capítulos).
  	var recap = MapKey.make("row", "capitulos", "CAPÍTULOS")
@@ -607,7 +2293,7 @@ index 2c34c4e8..6f10b70c 100644
  	hub_drawer.add_child(recap)
  	for part in hub_view_keys + hub_arrows:
  		part.visible = city_map.has_method("set_lens")
-@@ -5394,12 +5392,22 @@ func build_bosses_menu() -> void:
+@@ -5662,12 +5660,22 @@ func build_bosses_menu() -> void:
  	bosses_panel.add_child(bosses_note)
  	bosses_overlay.hide()
  
@@ -633,19 +2319,16 @@ index 2c34c4e8..6f10b70c 100644
  	else:
 diff --git a/tests/regression/test_comic_preview.gd b/tests/regression/test_comic_preview.gd
 new file mode 100644
-index 00000000..a0262eb9
+index 00000000..0c15e269
 --- /dev/null
 +++ b/tests/regression/test_comic_preview.gd
-@@ -0,0 +1,245 @@
+@@ -0,0 +1,240 @@
 +extends SceneTree
-+## A prévia da BD em CAPÍTULOS: as 12 páginas aprovadas pela ordem certa, com o capítulo 2
-+## assinalado como falta, a derrota à parte, o caminho de volta passo a passo e nada gravado.
-+## E a História jogada, com essas folhas no lugar das vinhetas antigas até ao treino.
++## A BD da História: a Temporada 1 inteira em CAPÍTULOS, pela ordem certa, com a derrota do treino à parte e nada gravado. E a
++## História jogada, com as folhas antes e depois de cada batalha.
 +const Preview = preload("res://scripts/story/comic_preview.gd")
 +const Story = preload("res://scripts/story/story_script.gd")
 +const ComicStory = preload("res://scripts/story/comic_story.gd")
-+const APPROVED := ["T1-C01-P01", "T1-C01-P02", "T1-C01-P03", "T1-C01-P04",
-+	"T1-C03-P01", "T1-C03-P02", "T1-C03-P03", "T1-C03-P04", "T1-C03-P05", "T1-C03-P06"]
 +const DEFEAT := ["T1-C03-D-P01", "T1-C03-D-P02"]
 +var failures := 0
 +var game
@@ -717,73 +2400,70 @@ index 00000000..a0262eb9
 +	game.save_skins()
 +	var before := state()
 +
-+	# O botão CAPÍTULOS: a prévia por cima e a História de sempre por baixo, inteira.
++	# Todas as folhas da lista existem e abrem inteiras.
++	for part in Preview.PARTS:
++		for n in range(1, int(part.pages) + 1):
++			var id := "%s-P%02d" % [part.id, n]
++			var sheet := Image.new()
++			var there := FileAccess.file_exists(Preview.file_of(part.id, id)) and sheet.load_webp_from_buffer(FileAccess.get_file_as_bytes(Preview.file_of(part.id, id))) == OK
++			check(there and sheet.get_size() == Vector2i(1080, 2340), id + " abre inteira")
++	var told: Array = Preview.CHAPTERS.map(func(c): return c.parts).reduce(func(all, parts): return all + parts, [])
++	check(told.all(func(p): return Preview.pages_of(p) > 0) and Preview.PARTS.all(func(p): return told.has(p.id) or p.id in ["T1-R10-V", "T1-C03-D"]), "Nenhuma folha fica por ler")
++
++	# O botão CAPÍTULOS: a BD por cima e a História de sempre por baixo, inteira.
 +	open_chapters_key()
 +	await settle()
 +	var map = hud.city_map
 +	var listed: int = hud.bosses_entries.chapters[0].size()
 +	var rows := buttons(map.menu)
-+	check(rows[0].text == "Prévia da BD" and rows.size() == listed + 1, "A prévia entra por cima dos %d capítulos, sem tirar nenhum" % listed)
++	check(rows[0].text.begins_with("A BD · TEMPORADA 1") and rows.size() == listed + 1, "A BD entra por cima dos %d capítulos, sem tirar nenhum" % listed)
 +	rows[0].pressed.emit()
 +	await settle()
-+	var one := button(map.menu, "CAPÍTULO 1 · A MULTA")
-+	var two := button(map.menu, "CAPÍTULO 2 · UMA CHAMADA")
-+	var three := button(map.menu, "CAPÍTULO 3 · O TREINO")
-+	var defeat := button(map.menu, "DERROTA NO TREINO")
-+	check(one != null and two != null and three != null and defeat != null, "Os capítulos com os números verdadeiros e a derrota à parte")
-+	check(two.disabled and two.text.contains("AINDA INDISPONÍVEL") and not one.disabled and not three.disabled, "«Uma Chamada» está entre os dois e não se abre")
-+	check(one.get_index() < two.get_index() and two.get_index() < three.get_index() and three.get_index() + 1 < defeat.get_index(), "A derrota fica separada, depois do seu título")
++	var chapters := buttons(map.menu)
++	check(chapters.size() == Preview.CHAPTERS.size() + 1 and chapters.all(func(b): return not b.disabled), "Os vinte capítulos e, à parte, a derrota")
++	check(chapters[0].text.begins_with("PRÓLOGO · NAS SOMBRAS") and chapters[2].text.begins_with("CAPÍTULO 2 · UMA CHAMADA") and chapters[7].text.begins_with("RONDA 3 · BIGORNA"), "pela ordem da história")
 +
-+	# Da multa ao treino: quatro páginas, o cartão do capítulo que falta e seis páginas.
-+	one.pressed.emit()
++	# Do princípio, folha a folha.
++	chapters[0].pressed.emit()
 +	await settle()
 +	var talk = hud.story_talk
 +	var comic = talk.comic
-+	check(comic.visible and comic.previous.disabled and not talk.skip_button.visible, "Abre na primeira página, sem os botões da História")
-+	var seen := []
-+	var order := []
-+	for step in 11:
-+		order.append(comic.page.id)
-+		if comic.scroll.visible:
-+			seen.append(comic.page.id)
-+			check(comic.paper.texture.get_size() == Vector2(1080, 2340), comic.page.id + " abre inteira")
-+			check(absf(comic.paper.size.x - talk.size.x) < 1.0 and absf(comic.paper.size.y / comic.paper.size.x - 2340.0 / 1080.0) < 0.01, comic.page.id + " à largura do ecrã")
-+			check(talk.get_children().filter(func(n): return n.get_script() == comic.get_script()).size() == 1 and comic.sheet.get_child_count() == 1, "Uma folha de cada vez")
-+			check(comic.scroll.scroll_vertical == 0, comic.page.id + " começa em cima")
-+			comic.scroll.scroll_vertical = 99999
-+			await process_frame
-+			check(comic.paper.get_global_rect().end.y <= comic.strip.get_global_rect().position.y, comic.page.id + " desliza até o fim ficar acima dos botões")
-+		else:
-+			check(comic.page.id == "T1-C02" and comic.card_state.text == "AINDA INDISPONÍVEL" and comic.place.text == "CAPÍTULO 2 · UMA CHAMADA", "O capítulo 2 é um aviso, sem quadros")
-+		check(comic.next.disabled == (step == 10), "SEGUINTE só acaba na última página")
++	var all: Array = Preview.story().map(func(e): return e[2].id)
++	check(comic.visible and comic.previous.disabled and not talk.skip_button.visible, "Abre na primeira folha, sem os botões da História")
++	for step in 9:
++		check(comic.page.id == all[step], "A folha %d é a %s" % [step + 1, all[step]])
++		check(absf(comic.paper.size.x - talk.size.x) < 1.0 and absf(comic.paper.size.y / comic.paper.size.x - 2340.0 / 1080.0) < 0.01, comic.page.id + " à largura do ecrã")
++		check(comic.scroll.scroll_vertical == 0, comic.page.id + " começa em cima")
++		comic.scroll.scroll_vertical = 99999
++		await process_frame
++		check(comic.paper.get_global_rect().end.y <= comic.strip.get_global_rect().position.y, comic.page.id + " desliza até o fim ficar acima dos botões")
 +		# Alterna-se o toque na folha com o botão: os dois trazem a seguinte.
-+		if step == 10: break
 +		if step % 2 == 0:
 +			await tap(comic)
 +		else:
 +			comic.next.pressed.emit()
 +			await settle()
-+	check(seen == APPROVED and order[4] == "T1-C02", "As dez páginas pela ordem, com a falta entre a multa e o treino")
-+	check(comic.page.id == "T1-C03-P06", "A última página do treino não passa à derrota")
 +	await tap(comic, 60.0)
-+	check(talk.visible and comic.page.id == "T1-C03-P06", "Arrastar a folha não a vira")
-+	for step in 10:
-+		comic.previous.pressed.emit()
-+		await settle()
-+	check(comic.page.id == "T1-C01-P01", "ANTERIOR volta até à primeira")
++	check(talk.visible and comic.page.id == all[9], "Arrastar a folha não a vira")
 +	comic.back.pressed.emit()
 +	await settle()
-+	check(not talk.visible and button(map.menu, "CAPÍTULO 3 · O TREINO") != null, "VOLTAR regressa à lista da prévia")
++	check(not talk.visible and button(map.menu, "CAPÍTULO 3 · O TREINO") != null, "VOLTAR regressa à lista")
 +
-+	# O treino abre na sua página, e recuando encontra-se o capítulo que falta.
-+	button(map.menu, "CAPÍTULO 3 · O TREINO").pressed.emit()
++	# Cada capítulo abre na sua primeira folha; a última é a do epílogo.
++	button(map.menu, "RONDA 4 · BATIDA").pressed.emit()
 +	await settle()
-+	check(comic.page.id == "T1-C03-P01", "O capítulo 3 abre na primeira página do treino")
++	check(comic.page.id == "T1-R04-A-P01" and comic.place.text.begins_with("RONDA 4 · BATIDA") and comic.place.text.ends_with("1/5"), "A ronda da BATIDA abre na primeira folha dela")
 +	comic.previous.pressed.emit()
 +	await settle()
-+	check(comic.page.id == "T1-C02", "Antes do treino está a falta, não a multa")
++	check(comic.page.id == "T1-I01-P02", "Antes dela está a noite na oficina")
 +	await back()
-+	check(not talk.visible and is_instance_valid(map.menu), "O voltar do telemóvel fecha a página e fica na lista")
++	check(not talk.visible and is_instance_valid(map.menu), "O voltar do telemóvel fecha a folha e fica na lista")
++	button(map.menu, "EPÍLOGO · O CAMPEÃO").pressed.emit()
++	await settle()
++	talk.turn(all.size() - 1)
++	await settle()
++	check(comic.page.id == "T1-E02-P01" and comic.next.disabled, "A temporada acaba no epílogo")
++	await back()
 +
 +	# O final alternativo, sozinho e com o nome sempre à vista.
 +	button(map.menu, "DERROTA NO TREINO").pressed.emit()
@@ -794,14 +2474,14 @@ index 00000000..a0262eb9
 +		check(comic.place.text.begins_with("FINAL ALTERNATIVO"), comic.page.id + " diz que é alternativo")
 +		check(comic.previous.disabled == (step == 0) and comic.next.disabled == (step == 1), "A derrota tem princípio e fim")
 +		if step == 0: await tap(comic)
-+	check(lost == DEFEAT and talk.lines.size() == 2, "As duas páginas da derrota, sem se misturarem com a história")
++	check(lost == DEFEAT and talk.lines.size() == 2, "As duas folhas da derrota, sem se misturarem com a história")
 +
 +	# De volta, passo a passo, até ao mapa: na última folha, um toque sai (é onde está «Voltar ao mapa»).
 +	await tap(comic)
 +	check(not talk.visible, "Na última folha, um toque sai do leitor")
-+	check(button(map.menu, "CAPÍTULO 1 · A MULTA") != null, "Da página à prévia")
++	check(button(map.menu, "CAPÍTULO 1 · A MULTA") != null, "Da folha à lista")
 +	await back()
-+	check(buttons(map.menu).size() == listed + 1, "Da prévia aos capítulos")
++	check(buttons(map.menu).size() == listed + 1, "Da lista aos capítulos")
 +	check(state() == before, "Ler e fechar não grava nem muda nada")
 +
 +	# A História original abre e lê-se como sempre.
@@ -822,39 +2502,22 @@ index 00000000..a0262eb9
 +func sheets(lines: Array) -> Array:
 +	return lines.filter(func(l): return l[0] == Story.COMIC).map(func(l): return l[2].id)
 +
-+# Da multa ao treino jogado, a ganhar e a perder: as folhas novas, uma por toque.
++# A História jogada: as folhas até ao treino, as de quem ganha e as de quem perde, e as de cada ronda.
 +func played_story() -> void:
 +	hud.story_lab = false
++	var opening := ["T1-C00-P01", "T1-C00-P02", "T1-C00-P03", "T1-C01-P01", "T1-C01-P02", "T1-C01-P03", "T1-C01-P04",
++		"T1-C02-P01", "T1-C02-P02", "T1-C02-P03", "T1-C02-P04", "T1-C02-P05", "T1-C02-P06", "T1-C03-P01", "T1-C03-P02"]
 +	for won in [true, false]:
 +		game.skins.story_won.clear()
 +		game.skins.defeated.clear()
 +		game.start_story(0, false)
 +		await settle()
 +		var talk = hud.story_talk
-+		var titles: Array = talk.lines.filter(func(l): return l[0] == Story.SCENE).map(func(l): return l[1])
-+		check(sheets(talk.lines) == APPROVED.slice(0, 6), "A História abre com as folhas da multa e as duas primeiras do treino")
-+		check(titles == ["NAS SOMBRAS", "A MULTA", "UMA CHAMADA", "O TREINO"], "Os capítulos pela ordem")
-+		check(talk.lines.any(func(l): return l[0] == Story.BATIDA and l[2].has("phone")) and not talk.lines.any(func(l): return l[0] == Story.AGENTE), "A chamada fica como estava; as falas da multa saem")
-+		# Dois toques seguidos no título: o primeiro traz a folha, o segundo não a vira.
-+		talk.turn(talk.lines.find_custom(func(l): return l[0] == Story.COMIC) - 1)
-+		talk.state = "title"
-+		talk.state_time = 1.0
-+		talk.advance()
 +		var comic = talk.comic
-+		for down in [true, false]:
-+			var e := InputEventMouseButton.new()
-+			e.button_index = MOUSE_BUTTON_LEFT
-+			e.pressed = down
-+			e.position = comic.size * 0.5
-+			comic._gui_input(e)
-+			await process_frame
-+		check(comic.visible and comic.page.id == "T1-C01-P01", "Dois toques no título não saltam a primeira folha")
-+		await settle()
-+		check(comic.visible and comic.page.id == "T1-C01-P01" and comic.previous.disabled and comic.back.text == talk.skip_button.text, "A primeira folha não recua para as falas e tem o SALTAR da História")
++		check(sheets(talk.lines) == opening and talk.lines.size() == opening.size() + 1, "A História abre com a sombra do ECLIPSE, a multa, a chamada à BATIDA e a chegada ao treino, só em folhas")
++		check(comic.visible and comic.page.id == "T1-C00-P01" and comic.previous.disabled and comic.back.text == talk.skip_button.text, "A primeira folha tem o SALTAR da História")
 +		for step in 3: await tap(comic)
-+		check(comic.page.id == "T1-C01-P04" and not comic.next.disabled, "Um toque, uma folha")
-+		await tap(comic)
-+		check(not comic.visible and talk.visible and talk.state == "title" and talk.title_name.text == "UMA CHAMADA", "Depois da multa, a chamada")
++		check(comic.page.id == "T1-C01-P01" and not comic.next.disabled, "Um toque, uma folha")
 +		talk.turn(talk.lines.size() - 2)
 +		await settle()
 +		check(comic.visible and comic.page.id == "T1-C03-P02" and game.story_run.is_empty(), "A última folha antes do combate é o «Vamos a isso»")
@@ -868,8 +2531,7 @@ index 00000000..a0262eb9
 +		game.finish_level()
 +		await create_timer(1.9).timeout
 +		await settle()
-+		check(talk.visible and sheets(talk.lines) == (APPROVED.slice(6) if won else DEFEAT + ["T1-C03-P06"]), "Depois do treino, as folhas de quem " + ("ganhou" if won else "perdeu"))
-+		check(comic.visible and comic.place.text.begins_with("CAPÍTULO 3 · O TREINO") and comic.place.text.contains("/") == won, "Com o nome do capítulo")
++		check(talk.visible and sheets(talk.lines) == (["T1-C03-P03", "T1-C03-P04", "T1-C03-P05", "T1-C03-P06"] if won else DEFEAT + ["T1-C03-P06"]), "Depois do treino, as folhas de quem " + ("ganhou" if won else "perdeu"))
 +		for step in sheets(talk.lines).size() - 1: await tap(comic)
 +		check(comic.page.id == "T1-C03-P06" and not comic.next.disabled, "Acaba na inscrição do BIT")
 +		await tap(comic)
@@ -878,12 +2540,31 @@ index 00000000..a0262eb9
 +		await create_timer(0.3).timeout
 +		game.return_to_menu()
 +		await settle()
++	# As onze rondas: antes, a cerimónia (só na primeira) e a chegada; depois, a luta e o que se segue.
++	game.skins.story_won.assign(["treino"])
++	check(sheets(game.story_before(0, false)) == ["T1-C04-P01", "T1-C04-P02", "T1-C04-P03", "T1-C04-P04", "T1-C04-P05", "T1-R01-A-P01"], "A primeira ronda abre com a cerimónia da Taça")
++	for step in range(1, 11):
++		var own := "T1-R%02d-A" % (step + 1)
++		check(sheets(game.story_before(step, false)).all(func(id): return id.begins_with(own)) and game.story_before(step, false).size() == Preview.pages_of(own), "Antes da ronda %d, as folhas dela" % (step + 1))
++	for step in 11:
++		var after: Array = sheets(game.story_after(step, false, true))
++		check(not after.is_empty() and after.size() == game.story_after(step, false, true).size(), "Depois da ronda %d, só folhas" % (step + 1))
++	check(sheets(game.story_after(2, false, true)).has("T1-I01-P01") and sheets(game.story_after(4, false, true)).has("T1-I02-P01") and sheets(game.story_after(6, false, true)).has("T1-I03-P01"), "Os interlúdios vêm no seu sítio")
++	check(sheets(game.story_after(9, false, true)) == ["T1-R10-V-P01", "T1-R10-L-P01", "T1-R10-L-P02", "T1-R10-L-P03"] and sheets(game.story_after(9, false, false)) == ["T1-R10-P-P01", "T1-R10-L-P01", "T1-R10-L-P02", "T1-R10-L-P03"], "Ganhe ou perca, o HÉLIO ensina o BIT")
++	check(sheets(game.story_after(10, false, true)).back() == "T1-E02-P01", "A final acaba no epílogo")
++	check(sheets(game.story_after(0, false, false)).is_empty() and game.story_after(0, false, false).size() > 1, "Quem perde uma ronda ouve o rival e tenta outra vez")
++	check(sheets(game.story_before(0, true)).is_empty(), "A segunda temporada fica como estava")
++	# Um capítulo que ainda não se jogou fica fechado.
++	hud.story_can_skip = false
++	game.skins.unlock_all = false
++	hud.bosses_entries = {"normal": game.story_entries(false), "hard": []}
++	check(Preview.open_to(hud, Preview.CHAPTERS[4]) and not Preview.open_to(hud, Preview.CHAPTERS[5]), "As rondas só se leem depois de jogadas")
 +	# As folhas só existem em português.
 +	TranslationServer.set_locale("en")
-+	check(ComicStory.intro() == Story.INTRO and ComicStory.after_training(true) == Story.TRAINING_WON + Story.TRAINING_AFTER, "Noutra língua corre a História de sempre")
++	check(ComicStory.intro() == Story.INTRO and ComicStory.after_training(true) == Story.TRAINING_WON + Story.TRAINING_AFTER and game.story_before(1, false).back()[0] != Story.COMIC, "Noutra língua corre a História de sempre")
 +	TranslationServer.set_locale("pt")
 diff --git a/tests/regression/test_story_bosses.gd b/tests/regression/test_story_bosses.gd
-index 1edb20d2..585f8970 100644
+index 1edb20d2..dc29b9ff 100644
 --- a/tests/regression/test_story_bosses.gd
 +++ b/tests/regression/test_story_bosses.gd
 @@ -22,6 +22,7 @@ func run() -> void:
@@ -903,7 +2584,7 @@ index 1edb20d2..585f8970 100644
  	check(game.story_run.is_empty(), "The match waits for the conversation")
  	game.hud.story_talk.close(true)
  	await create_timer(0.3).timeout
-@@ -71,7 +72,7 @@ func run() -> void:
+@@ -71,14 +72,14 @@ func run() -> void:
  	game.finish_level()
  	await create_timer(1.8).timeout
  	var after: Array = game.hud.story_talk.lines
@@ -912,6 +2593,32 @@ index 1edb20d2..585f8970 100644
  	check(game.skins.story_won.has("treino"), "The training is remembered")
  	game.hud.story_talk.close(true)
  	await create_timer(0.3).timeout
+ 	var map = game.hud.city_map
+ 	check(game.hud.bosses_overlay.visible and map.lens == "historia" and int(map.spot_open.step) == 0, "Then back to the map, on the first round's card")
+ 	map.play(0)
+-	check(game.hud.story_talk.lines.any(func(l): return int(l[0]) == Story.LOCUTOR), "VOLTZ opens the Taça")
++	check(String(game.hud.story_talk.lines[0][2].id) == "T1-C04-P01" and String(game.hud.story_talk.lines[-2][2].id) == "T1-R01-A-P01", "VOLTZ opens the Taça, then ROSCA has his say")
+ 	game.hud.story_talk.close(true)
+ 	await create_timer(0.3).timeout
+ 	check(not game.story_run.is_empty() and int(game.story_run.boss) == order[0] and not bool(game.story_run.get("training", false)), "Then comes the first round, against ROSCA")
+@@ -89,7 +90,7 @@ func run() -> void:
+ 	game.finish_level()
+ 	await create_timer(1.8).timeout
+ 	var talk_after: Array = game.hud.story_talk.lines
+-	check(game.hud.story_talk_running() and int(talk_after[0][0]) == Story.SCENE and String(talk_after[0][2].bg) == "arena_%d" % order[0] and String(talk_after[1][1]) == String(Story.lines(order[0], "won")[0][1]), "After the match the rival has its word, in its own arena")
++	check(game.hud.story_talk_running() and talk_after.all(func(l): return int(l[0]) == Story.COMIC and String(l[2].id).begins_with("T1-R01-D")), "After the match its comic pages show the fight and what follows")
+ 	game.hud.story_talk.close(true)
+ 	check(game.skins.is_unlocked(order[0]), "Beating the boss in NORMAL unlocks its skin")
+ 	await create_timer(0.3).timeout
+@@ -101,6 +102,8 @@ func run() -> void:
+ 	game.rules.winner = 1
+ 	game.finish_level()
+ 	await create_timer(1.8).timeout
++	var talk_lost: Array = game.hud.story_talk.lines
++	check(int(talk_lost[0][0]) == Story.SCENE and String(talk_lost[0][2].bg) == "arena_%d" % order[1] and String(talk_lost[1][1]) == String(Story.lines(order[1], "lost")[0][1]), "Beaten, you hear the rival out in its own arena")
+ 	game.hud.story_talk.close(true)
+ 	await create_timer(0.3).timeout
+ 	check(int(map.spot_open.step) == 1 and bool(map.spot_open.retry) and not game.story_beaten(order[1], false), "After a defeat the same rival waits on the map")
 diff --git a/tests/regression/test_story_lab.gd b/tests/regression/test_story_lab.gd
 index f86f417c..739cd6df 100644
 --- a/tests/regression/test_story_lab.gd
@@ -971,16 +2678,16 @@ index 445d9243..673a161b 100644
  	var page_issues := []
 diff --git a/tools/art/comic_thumbs.py b/tools/art/comic_thumbs.py
 new file mode 100644
-index 00000000..1cfcbc12
+index 00000000..8a12291b
 --- /dev/null
 +++ b/tools/art/comic_thumbs.py
-@@ -0,0 +1,32 @@
+@@ -0,0 +1,39 @@
 +#!/usr/bin/env python3
-+"""As imagens dos cartões da prévia da BD (scripts/story/comic_preview.gd): um quadro aprovado de cada capítulo, sem os balões.
++"""As imagens dos cartões da prévia da BD (scripts/story/comic_preview.gd): um quadro de cada capítulo.
 +
 +    python3 tools/art/comic_thumbs.py
 +
-+Escreve art/ui/icones/capitulos.png: quadrados de 384x232, em fila, pela ordem de PANELS.
++Escreve art/ui/icones/capitulos.png: quadrados de 384x232, COLUMNS por fila, pela ordem de PANELS.
 +"""
 +from pathlib import Path
 +
@@ -988,30 +2695,37 @@ index 00000000..1cfcbc12
 +
 +ROOT = Path(__file__).resolve().parents[2]
 +CELL = (384, 232)
-+# quadro: centro do recorte e largura dele. Pela ordem: a prévia, os capítulos 1, 2 e 3 e a derrota no treino. (O 2 ainda não
-+# está redesenhado: o cartão dele leva a BATIDA, que é quem telefona.)
-+PANELS = [("T1-C03/T1-C03-P04-Q01", 470, 330, 900), ("T1-C01/T1-C01-P02-Q01", 540, 470, 1000), ("T1-C03/T1-C03-P05-Q03", 600, 330, 860),
-+          ("T1-C03/T1-C03-P01-Q01", 560, 330, 900), ("T1-C03-D/T1-C03-D-P02-Q02", 560, 330, 900)]
++COLUMNS = 5
++# folha, centro do recorte (x, y) e largura dele, pela ordem de CHAPTERS em comic_preview.gd; no fim, a derrota no treino.
++PANELS = [("T1-C00-P03", 468, 1200, 620), ("T1-C01-P02", 470, 520, 700), ("T1-C02-P02", 560, 1780, 800), ("T1-C03-P01", 640, 1370, 760), ("T1-C04-P01", 540, 494, 760),
++          ("T1-R01-D-P01", 540, 600, 900), ("T1-R02-D-P01", 540, 600, 900), ("T1-R03-D-P01", 540, 600, 900), ("T1-I01-P01", 560, 1180, 620), ("T1-R04-D-P01", 540, 600, 900),
++          ("T1-R05-D-P01", 540, 600, 900), ("T1-I02-P01", 540, 600, 900), ("T1-R06-D-P01", 540, 600, 900), ("T1-R07-D-P01", 540, 600, 900), ("T1-I03-P01", 540, 600, 900),
++          ("T1-R08-D-P01", 540, 600, 900), ("T1-R09-D-P01", 540, 600, 900), ("T1-R10-A-P01", 620, 1100, 560), ("T1-R11-D-P01", 540, 600, 900), ("T1-E01-P01", 540, 600, 900),
++          ("T1-C03-D-P01", 540, 430, 900)]
 +
 +
 +def main() -> None:
-+    out = Image.new("RGB", (CELL[0] * len(PANELS), CELL[1]))
++    rows = (len(PANELS) + COLUMNS - 1) // COLUMNS
++    out = Image.new("RGB", (CELL[0] * COLUMNS, CELL[1] * rows))
 +    for k, (name, x, y, wide) in enumerate(PANELS):
-+        art = Image.open(ROOT / f"docs/bd/paginas/{name}.webp").convert("RGB")
++        sheet = ROOT / f"docs/bd/paginas/{name.rsplit('-', 1)[0]}/{name}.webp"
++        if not sheet.exists():
++            continue
++        art = Image.open(sheet).convert("RGB")
 +        high = wide * CELL[1] // CELL[0]
 +        left = min(max(0, x - wide // 2), art.width - wide)
 +        top = min(max(0, y - high // 2), art.height - high)
-+        out.paste(art.crop((left, top, left + wide, top + high)).resize(CELL, Image.LANCZOS), (k * CELL[0], 0))
++        out.paste(art.crop((left, top, left + wide, top + high)).resize(CELL, Image.LANCZOS), (k % COLUMNS * CELL[0], k // COLUMNS * CELL[1]))
 +    out.save(ROOT / "art/ui/icones/capitulos.png", optimize=True)
 +
 +
 +if __name__ == "__main__":
 +    main()
 diff --git a/tools/export_apk.sh b/tools/export_apk.sh
-index df7b55b9..418ab716 100755
+index ee0944a1..45aff548 100755
 --- a/tools/export_apk.sh
 +++ b/tools/export_apk.sh
-@@ -37,6 +37,26 @@ keystore="${HOME}/.local/share/godot/keystores/debug.keystore"
+@@ -37,6 +37,28 @@ keystore="${HOME}/.local/share/godot/keystores/debug.keystore"
  work="$(mktemp -d)"
  trap 'rm -r "$work"' EXIT
  git -C "$root" archive HEAD | tar -x -C "$work"
@@ -1027,7 +2741,9 @@ index df7b55b9..418ab716 100755
 +    for chapter, pages in re.findall(r'"id": "([\w-]+)"[^{}]*?"pages": (\d+)', preview.read_text(encoding="utf-8")):
 +        for n in range(1, int(pages) + 1):
 +            name = f"{chapter}-P{n:02d}"
-+            shutil.copy(work / f"docs/bd/paginas/{chapter}/{name}.webp", out / f"{name}.page")
++            sheet = work / f"docs/bd/paginas/{chapter}/{name}.webp"
++            if sheet.exists():          # (as partes por desenhar ficam de fora: o leitor salta-as)
++                shutil.copy(sheet, out / f"{name}.page")
 +    presets = work / "export_presets.cfg"
 +    text = presets.read_text(encoding="utf-8")
 +    text = text.replace('include_filter="', 'include_filter="art/story/comic/paginas/*.page,')
@@ -1038,3 +2754,16 @@ index df7b55b9..418ab716 100755
  python3 - "$work/export_presets.cfg" "$out" "$package" "$label" "$version" "$features" "$icon" "$arch" <<'EOF'
  import re, sys
  path, out, package, label, version, features, icon, arch = sys.argv[1:]
+diff --git a/tools/run_tests.py b/tools/run_tests.py
+index 754632eb..f490a2fa 100644
+--- a/tools/run_tests.py
++++ b/tools/run_tests.py
+@@ -27,7 +27,7 @@ LAN_LOCK = threading.Lock()
+ 
+ def mirror(destination: Path) -> None:
+     destination.mkdir(parents=True)
+-    for directory in ("scripts", "systems", "localization", "scenes", "shaders", "art", "assets", "audio", "tests", ".godot"):
++    for directory in ("scripts", "systems", "localization", "scenes", "shaders", "art", "assets", "audio", "tests", ".godot", "docs/bd/paginas"):
+         source = ROOT / directory
+         for path in source.rglob("*"):
+             if not path.is_file() or "editor" in path.relative_to(source).parts:
