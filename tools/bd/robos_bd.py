@@ -23,7 +23,7 @@ from casa import CASA  # noqa: E402
 # O número de cada papel de cor (o índice do material é robô * 32 + papel).
 PAPEIS = ["nada", "shell", "trim", "dark", "metal", "rubber", "screen", "glow", "team", "hazard", "label", "rust", "ecra", "glass", "chao", "siren", "azul", "papel", "spark", "eye"]
 ROBOS = {"bit": 1, "batida": 2, "agente": 3, "mota": 4, "adereco": 5, "broto": 6, "rosca": 7, "bigorna": 8, "salvo": 9, "gancho": 10, "orbita": 11,
-         "faisca": 12, "magnus": 13, "helio": 14, "eclipse": 15}
+         "faisca": 12, "magnus": 13, "helio": 14, "eclipse": 15, "voltz": 16, "elite": 17, "caixa": 18, "peca": 19, "mesa": 20}
 
 
 def material(nome, papel, cor, robo):
@@ -119,9 +119,12 @@ if __name__ == "__main__":
             corpo("batida", batida_novo)
         elif nome == "mota":
             mota()
-        elif nome == "agente":
-            import agente_novo
-            corpo("agente", agente_novo)
+        elif nome in ("agente", "voltz"):
+            import importlib
+            corpo(nome, importlib.import_module(nome + "_novo"))
+        elif nome == "elite":
+            import bit_elite
+            corpo("elite", bit_elite)
         else:                                               # os outros trazem a cara do modelo
             import importlib
             corpo(nome, importlib.import_module(nome + "_novo"), "ecra" if nome == "broto" else "face")

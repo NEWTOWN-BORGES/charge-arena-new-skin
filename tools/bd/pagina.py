@@ -87,7 +87,7 @@ class Pagina:
         self.im.paste(folha.convert("RGB"), (0, 0), a)
         return self
 
-    def _recorte(self, masc, cor, grosso, sombra=None):
+    def _recorte(self, masc, cor, grosso, sombra=None, fio=None):
         """Uma forma cheia com contorno a tinta, a partir da máscara (L)."""
         a = np.asarray(masc) > 127
         ys, xs = np.where(a)
@@ -103,6 +103,10 @@ class Pagina:
             peca = peca * (1 - s[..., None]) + np.array(TINTA, np.float32) * s[..., None]
         peca = peca * (1 - fora[..., None]) + np.array(TINTA, np.float32) * fora[..., None]
         peca = peca * (1 - dentro[..., None]) + np.array(cor, np.float32) * dentro[..., None]
+        if fio:                                             # um fio de cor por dentro do contorno
+            r = nd.distance_transform_edt(b)
+            f = np.clip(1.6 * E + 0.5 - np.abs(r - 5.5 * E), 0, 1)[..., None]
+            peca = peca * (1 - f) + np.array(fio, np.float32) * f
         self.im.paste(Image.fromarray(peca.astype(np.uint8)), (x0, y0))
 
     def _texto(self, ls, letra, cx, cy, salto, cor=TINTA):
@@ -127,6 +131,8 @@ class Pagina:
         fases = rs.rand(3) * math.tau
         pts = []
         passos = 44 if tipo == "grito" else 180
+        if tipo == "tele":
+            n = 2.0 / 7.0
         for k in range(passos):
             t = math.tau * k / passos
             c, s = math.cos(t), math.sin(t)
@@ -151,10 +157,31 @@ class Pagina:
                 return [((1 - u) ** 2 * p[0] + 2 * u * (1 - u) * cxm + u * u * q[0], (1 - u) ** 2 * p[1] + 2 * u * (1 - u) * cym + u * u * q[1]) for u in [k / 16 for k in range(17)]]
             c1 = curva((ex + nx * g, ey + ny * g), (tx, ty))
             c2 = curva((ex - nx * g, ey - ny * g), (tx, ty))
-            d.polygon(c1 + c2[::-1], fill=255)
-        self._recorte(m, (255, 255, 252), 4.2, sombra=5)
-        self._texto(ls, letra, cx, cy + 2 * E, salto)
+            if tipo == "tele":
+                k = lambda u, v: (ex + dx * u + nx * v, ey + dy * u + ny * v)
+                d.polygon([k(-0.1, g), k(0.55, g * 0.2), k(0.50, g * 1.0), (tx, ty), k(0.42, -g * 0.15), k(0.48, -g * 0.9), k(-0.1, -g)], fill=255)
+            else:
+                d.polygon(c1 + c2[::-1], fill=255)
+        cor, fio, tinta = {"sombra": ((22, 13, 36), (164, 92, 255), (240, 230, 255)), "tele": ((214, 255, 244), (46, 190, 160), TINTA),
+                           "rubro": ((38, 12, 18), (255, 74, 86), (255, 232, 230))}.get(tipo, ((255, 255, 252), None, TINTA))
+        self._recorte(m, cor, 4.2, sombra=5, fio=fio)
+        self._texto(ls, letra, cx, cy + 2 * E, salto, tinta)
         return self
+
+    @staticmethod
+    def mede(texto, largura, tam=38, tipo="fala"):
+        """Metade da largura e da altura que um balão com este texto ocupa."""
+        letra = ImageFont.truetype(str(FALA), tam * E)
+        ls = linhas(texto.upper(), letra, largura * E)
+        tw, th = max(letra.getlength(l) for l in ls), tam * 1.10 * E * len(ls)
+        k = 1.20 if tipo == "grito" else 1.0
+        return (tw / 2 + 34 * E + 0.05 * tw) / E * k, (th / 2 + (26 if len(ls) > 1 else 24) * E) / E * k
+
+    @staticmethod
+    def mede_legenda(texto, largura=460, tam=34):
+        letra = ImageFont.truetype(str(NARRA), tam * E)
+        ls = linhas(texto.upper(), letra, largura * E)
+        return max(letra.getlength(l) for l in ls) / E + 44, tam * 1.12 * len(ls) + 26
 
     def legenda(self, texto, x, y, largura=460, tam=34, cor=AMBAR, ancora="esq", inclina=-1.2):
         """A caixa de quem narra, amarela, um nada torta."""
@@ -213,6 +240,11 @@ class Pagina:
         self.im.paste(Image.fromarray(np.clip(peca, 0, 255).astype(np.uint8)), (cx0, cy0))
         return self
 
+    @staticmethod
+    def acento(nome):
+        """Um acento nas primeiras letras empurra o título para baixo, para não riscar a etiqueta."""
+        return 24 if any(letra in "ÁÉÍÓÚÂÊÔ" for letra in nome[:4]) else 0
+
     def titulo(self, capitulo, nome, x=44, y=60, tam=132):
         """O título do capítulo por cima do primeiro quadro."""
         letra = ImageFont.truetype(str(NARRA), 32 * E)
@@ -224,7 +256,7 @@ class Pagina:
         ImageDraw.Draw(self.im).text((x * E + w / 2 - 4 * E, (y + 21) * E), capitulo, font=letra, fill=TINTA, anchor="mm")
         lt = ImageFont.truetype(str(SOM), tam * E)
         larg = lt.getlength(nome) / E
-        self.som(nome, x + larg / 2 + 8, y + 58 + tam * 0.52, tam, -3, (255, 255, 255), (214, 240, 255), 8, 3, (214, 52, 58))
+        self.som(nome, x + larg / 2 + 8, y + 58 + tam * 0.52 + self.acento(nome), tam, -3, (255, 255, 255), (214, 240, 255), 8, 3, (214, 52, 58))
         return self
 
     def salva(self, nome):

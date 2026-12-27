@@ -578,7 +578,7 @@ if __name__ == "__main__":
     cap = sys.argv[1]                                       # c01: os quadros de c01.py com a tinta de c01_tinta.py
     m = importlib.import_module(cap + "_tinta")
     for nome in sys.argv[2:]:
-        chave = f"{cap}-{nome}"
+        chave = nome.replace(".", "-") if "." in nome else f"{cap}-{nome}"
         q = le(chave) if (CASA / "exr" / f"{chave}.exr").exists() else {}
         guarda(getattr(m, nome)(q), chave)
         if "figura" in q:

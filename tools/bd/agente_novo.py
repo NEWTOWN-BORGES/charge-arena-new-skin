@@ -6,6 +6,7 @@ Só para a BD (não se joga com ele). Coordenadas do Godot: Y para cima, frente 
 import math
 import os
 import sys
+from pathlib import Path
 
 sys.path.insert(0, os.environ.get("MODELOS", str(Path(__file__).resolve().parents[1] / "blender")))
 import bmesh  # noqa: E402

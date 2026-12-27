@@ -69,8 +69,19 @@ def mao_matrizes(H, pose):
     return out
 
 
+class _Elite:
+    """O BIT DE ELITE é o estudante com peças por cima: o que bit_elite não diz, diz bit_estudante."""
+
+    def __getattr__(self, nome):
+        for m in ("bit_elite", "bit_estudante"):
+            m = importlib.import_module(m)
+            if hasattr(m, nome):
+                return getattr(m, nome)
+        raise AttributeError(nome)
+
+
 def _modulo(nome):
-    return importlib.import_module({"bit": "bit_estudante"}.get(nome, nome + "_novo"))
+    return _Elite() if nome == "elite" else importlib.import_module({"bit": "bit_estudante"}.get(nome, nome + "_novo"))
 
 
 class Robo:
@@ -94,6 +105,7 @@ class Robo:
         self.pose_args = {}
         self.maos = {}
         self.arma = 0.0
+        self.tamanho, self.pose_baixa, self.arma_feita = 1.0, False, False
         assert antes is not None
 
     def pecas(self, *prefixos):
@@ -167,6 +179,7 @@ class Robo:
             bn.pose(arm, rots, aims, offset=off, rolls=rolos)
         self.dedos(dedos_d, ".R")
         self.dedos(dedos_e, ".L")
+        self.arma_feita = arma > 0.9
         if arma > 0:
             br.apply_motion(self.objs, m.arm_motion(arma), ".R")
             for ob in self.objs:
@@ -236,9 +249,11 @@ class Robo:
             desc = self.mod.hand_rest(lado, "solta")
         except TypeError:
             desc = self.mod.hand_rest(lado)
+        except AttributeError:
+            desc = br.hand_matrices(self.mod.hand_frame(lado), br.HAND["solta"])
         if self.nome == "batida" and lado < 0:
             desc = self.mod.hand_rest(lado, "prancha")
-        ob = self.pecas("palma" + sfx)[0]
+        ob = (self.pecas("palma" + sfx) or self.pecas("meia0" + sfx))[0]     # (a palma direita da BATIDA abre-se em duas)
         m = Ci @ ob.matrix_world @ C @ desc["palma"]
         eixos = [m.to_3x3() @ V(e) for e in ((1, 0, 0), (0, 1, 0), (0, 0, 1))]
         r = Matrix([e.normalized() for e in eixos]).transposed().to_4x4()
@@ -395,8 +410,9 @@ def main():
     for nome in args[1:]:
         f = getattr(q, nome)
         cena = Cena(*f.tamanho, rapido=rapido)
+        cena.nome = nome
         f(cena)
-        chave = f"{args[0]}-{nome}"
+        chave = nome.replace(".", "-") if "." in nome else f"{args[0]}-{nome}"
         if "--so-pontos" in sys.argv:                       # volta a medir os pontos no ecrã sem fotografar outra vez
             j = CASA / "exr" / f"{chave}.json"
             velho = json.loads(j.read_text())
