@@ -38,8 +38,8 @@ const CASES := [
 		"loose": ["RDoor0", "RDoor1", "RWrist", "RTube0", "RTube1", "RSight"],
 		"paths": ["RWrist/RPalm/RFingers0/RFingers1/RFingers2", "RWrist/RPalm/RThumb"]},
 	{"skin": 7, "mark": "faisca_novo", "prefix": "faiscan_", "old": "faisca9_head", "face": "ninja", "tall": [2.05, 2.3],
-		"loose": ["RFlip"],
-		"paths": ["RFlip/RNose", "RFlip/RLimb0/RTip0", "RFlip/RLimb1/RTip1", "RFlip/RPalm/RFingers0/RFingers1/RFingers2", "RFlip/RPalm/RThumb"]},
+		"loose": ["RPalm"],
+		"paths": ["RKatana", "RPalm/RFingers0/RFingers1/RFingers2", "RPalm/RThumb"]},
 	{"skin": 11, "mark": "magnus_novo", "prefix": "magnusn_", "old": "", "face": "broken", "tall": [1.85, 2.05],
 		"loose": ["RSleeve", "RTube", "RRocket", "RVent0", "RVent1", "RSight", "RPalm", "RPlate0", "RPlate3"],
 		"paths": ["RSleeve/RCollar", "RPalm/RFingers0/RFingers1/RFingers2", "RPalm/RThumb"]},
@@ -439,6 +439,13 @@ func storm() -> void:
 		if at.z > tail.z:
 			tail = at
 	check(tail.z > 0.4 and tail.y < 1.75, "vai do capuz quase até às costas (%s)" % str(tail))
+	# A catana: embainhada às costas com o braço em mão; armada, na mão direita e já não nas costas.
+	for want in [0.0, 1.0]:
+		body.set_meta("deploy", want)
+		Robots.pose_rig(body, want)
+		Robots.carry_gun(body)
+		var blade_out: bool = body.get_node("Gun").get_children().any(func(n): return n is Node3D and n.name != "Flash" and n.visible)
+		check(body.get_node("RSheathed").visible == (want == 0.0) and blade_out == (want == 1.0), "a catana está %s" % ("na bainha" if want == 0.0 else "na mão"))
 	var drums: Array = Floater.drums(body)
 	var bolts: MeshInstance3D = body.get_node_or_null("RStorm/Robot_spark")
 	check(drums.size() == 6 and bolts != null and bolts.visible, "seis tambores, com raios entre eles")

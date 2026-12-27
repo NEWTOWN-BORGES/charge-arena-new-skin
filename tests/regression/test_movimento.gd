@@ -151,7 +151,7 @@ func the_snap(mover, who: String) -> void:
 	check(steps >= 4 and gone >= steps - 1 and gone <= steps * 6 and held > 60, "%s: a correr, %d passos em 2 s, preso na pose em %d das 120 imagens e desfeito em %d" % [who, steps, held, gone])
 	for i in 60:
 		mover.update(DT, Vector3.ZERO, true, 0.0, false, 0.0)
-	check(not mover.smear.hidden.has(true) and not mover.smear.node.visible and mover._legs[0].visible and mover._legs[1].visible and mover._upper[0].visible, "%s: ao parar, tem as pernas e os braços todos" % who)
+	check(not mover.smear.hidden.has(true) and not mover.smear.node.visible and mover._legs[0].visible and mover._legs[1].visible and (mover._upper[0].visible or (mover.body.get_node_or_null("Arm/UpperRTwin") != null and mover.body.get_node("Arm/UpperRTwin").visible)), "%s: ao parar, tem as pernas e os braços todos" % who)
 
 func touching(mover, k: int) -> Array:
 	var foot: Node3D = mover._feet[k]
@@ -283,7 +283,7 @@ func pointing() -> void:
 			mover.update(DT, Vector3.ZERO, true, 0.0, false, 0.0)
 		check(shoulder.global_position.z - fore.global_position.z < 0.75 * arm, "%s: sem disparar, baixa-o" % who)
 		body.free()
-	check(braced == [0, 2, 7, 13, 18, 22], "disparam a duas mãos os que lhe chegam: %s" % str(braced))
+	check(braced == [0, 2, 13, 22], "disparam a duas mãos os que lhe chegam (a FAÍSCA leva a catana numa só): %s" % str(braced))
 
 ## Os gestos e as danças: acabam sozinhos, param quando se anda, e os que usam a mão direita dizem-no.
 func gestures() -> void:
