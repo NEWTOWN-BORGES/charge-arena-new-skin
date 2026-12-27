@@ -150,7 +150,7 @@ func run() -> void:
 		for line in hit_rows:
 			worst = maxi(worst, hit_rows[line])
 			best = mini(best, hit_rows[line])
-	check(worst == 2, "It never takes more than two bricks of a row (%d)" % worst)
+	check(worst > 0 and worst <= Rules.SUN_BEAM_PER_ROW, "It never takes more than %d bricks of a row (%d)" % [Rules.SUN_BEAM_PER_ROW, worst])
 	check(best >= 1, "And it always takes something in a row it crosses")
 
 	# ---------------------------------------------------------------- meteors and thunder
@@ -190,10 +190,10 @@ func run() -> void:
 		var fair = playing(id)
 		aim_at_bricks(fair)
 		var full = team_health(fair, 1)
-		var up = standing(fair, 1)
 		launch(fair)
 		wait(fair, 8.0)
-		check(full - team_health(fair, 1) > 0 and full - team_health(fair, 1) <= Rules.ULTIMATE_BUDGET and standing(fair, 1) == up, "%s: %d vidas, sem partir um tijolo inteiro" % [id, full - team_health(fair, 1)])
+		var hurt: int = full - team_health(fair, 1)
+		check(hurt >= Rules.ULTIMATE_BUDGET * 0.4 and hurt <= Rules.ULTIMATE_BUDGET and fair.players[1].hp >= Rules.PLAYER_LIVES - Rules.ULTIMATE_PILOT_BITE, "%s: %d vidas, dentro do tecto de %d" % [id, hurt, Rules.ULTIMATE_BUDGET])
 
 	# ---------------------------------------------------------------- plunder
 	var reef = playing("plunder")

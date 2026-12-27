@@ -263,7 +263,7 @@ func run() -> void:
 	r.powers[0].cool[0] = 0.0
 	press(r, 0)
 	var again := step(r, 3.5).filter(func(e): return e.kind == "missile_launch").size()
-	check(rockets == Rules.MISSILE_COUNT and again == Rules.MISSILE_COUNT / 2, "and an ultimate too: %d missiles, then %d" % [rockets, again])
+	check(rockets == Rules.MISSILE_COUNT and again == Rules.times(Rules.MISSILE_COUNT, Rules.ECHO_STRENGTH), "and an ultimate too: %d missiles, then %d" % [rockets, again])
 	r = playing(["drone", "air", ""])
 	press(r, 0)
 	press(r, 1)

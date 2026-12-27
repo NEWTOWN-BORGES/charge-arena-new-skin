@@ -103,31 +103,31 @@ const STUN_POWER_SECONDS = 4.5
 # Ultimates. Every one of them glows for two seconds before it goes off, so both sides
 # can see it coming.
 const ULTIMATE_WINDUP = 2.0
-# Todas as ultimates pesam o mesmo, e nenhuma acaba o jogo sozinha: cada uma tira no máximo ULTIMATE_BUDGET vidas à
-# muralha rival, nunca mais de brick_lives - 1 a um tijolo (um inteiro fica de pé) e uma vida ao piloto.
-const ULTIMATE_BUDGET = 60
-const ULTIMATE_BOOST = 15          # o que um combo que engrossa a ultimate lhe junta
+# Todas as ultimates pesam o mesmo: cada uma tira no máximo ULTIMATE_BUDGET vidas à muralha rival (perto de um terço),
+# nunca mais de um tijolo inteiro em cada um, e uma vida ao piloto. Fortes e eletrizantes, sem acabarem o jogo sozinhas.
+const ULTIMATE_BUDGET = 110
+const ULTIMATE_BOOST = 20          # o que um combo que engrossa a ultimate lhe junta
 const ULTIMATE_PILOT_BITE = 1
 # Sun ray: a thick beam, wide enough for four bricks of a row, that carries on past the
 # arena. It bites three times.
 const SUN_RAY_SECONDS = 1.5
 const SUN_RAY_TICK = 0.5
-const SUN_RAY_DAMAGE = 1
+const SUN_RAY_DAMAGE = 2
 const SUN_BEAM_DAMAGE = 2
 const SUN_RAY_HALF_WIDTH = 1.35
 # BIT DE ELITE's ray, taught by HÉLIO: the sun ray's own length and bites, drawn two bricks
 # wide, and in every row it crosses it takes the two bricks closest to its line - never
 # the whole band of five the original swallows.
 const SUN_BEAM_SECONDS = SUN_RAY_SECONDS
-const SUN_BEAM_HALF_WIDTH = 0.9
-const SUN_BEAM_PER_ROW = 2
+const SUN_BEAM_HALF_WIDTH = 1.25
+const SUN_BEAM_PER_ROW = 4
 # Meteors and lightning fall on the far half, never on the caster's own bricks.
 const METEOR_SECONDS = 1.0
 const METEOR_COUNT = 14
-const METEOR_DAMAGE = 1
+const METEOR_DAMAGE = 2
 const METEOR_RADIUS = 0.38
 const THUNDER_SECONDS = 2.0
-const THUNDER_COUNT = 8
+const THUNDER_COUNT = 12
 const THUNDER_DAMAGE = 2
 const THUNDER_RADIUS = 0.42
 # Singularity: the pilot becomes the epicentre. Every shot in flight loses its course and
@@ -146,14 +146,14 @@ const SINGULARITY_REACH = 18.0
 # Rosca's sentries are miniguns bolted to the floor: tough enough to keep firing a while.
 const TURRET_LIVES = 5
 const TURRET_RADIUS = 0.42
-const TURRET_DAMAGE = 2
-const TURRET_SHOTS = 16            # balas de cada sentinela: depois desliga-se
+const TURRET_DAMAGE = 3
+const TURRET_SHOTS = 22            # balas de cada sentinela: depois desliga-se
 # Deliberately slower than a pilot's gun: two of them at the normal rate took the rival's
 # whole wall down in thirteen seconds.
 const TURRET_INTERVAL = FIRE_INTERVAL * 2.2
 const TURRET_SPOTS = [Vector2(-3.1, 0.0), Vector2(3.1, 0.0)]
 # Bloom heals two lives, and a brick already whole grows past the usual three.
-const BLOOM_HEAL = 1
+const BLOOM_HEAL = 2
 # The second shelf of the shop: six to attack and four to defend, each an answer to
 # something (an ultimate, a buff, a pilot) or half of a combination.
 const SNIPER_SPEED = 2.1
@@ -227,8 +227,8 @@ const PROJECTILE_KINDS = 8
 const TURRET_FIELDS = 8
 # Sobrecarga, the starter pilot's ultimate: for a few seconds the gauntlet hands out
 # turbocharged rounds by itself, twice as fast as usual.
-const SURGE_SECONDS = 10.0
-const SURGE_DAMAGE = 3
+const SURGE_SECONDS = 12.0
+const SURGE_DAMAGE = 5
 const SURGE_INTERVAL = FIRE_INTERVAL * 0.5
 # Rajada do Farol: the lantern fires the fan five times over instead of once, so the wave
 # keeps coming while the pilot walks the arc.
@@ -240,17 +240,17 @@ const VOLLEY_SECONDS = 1.1
 const VOLLEY_DAMAGE = 1
 # Salvo's missile barrage: four rockets out of the shoulder pod, one after another, each
 # coming down somewhere on the rival's wall and blasting a small area.
-const MISSILE_COUNT = 4
+const MISSILE_COUNT = 5
 const MISSILE_GAP = 0.28
 const MISSILE_FLIGHT = 0.75
-const MISSILE_DAMAGE = 2
+const MISSILE_DAMAGE = 3
 const MISSILE_RADIUS = 0.62
 # Magnus's bazooka: the arm turns into a rocket tube, one rocket down the aim that bursts
 # over a wide area on the first thing it meets.
 const BAZOOKA_WINDUP = 0.45
 const BAZOOKA_SPEED = 16.0
-const BAZOOKA_DAMAGE = 2
-const BAZOOKA_RADIUS = 2.4
+const BAZOOKA_DAMAGE = 3
+const BAZOOKA_RADIUS = 2.6
 # Couraca de cristal: for seven seconds the miner's wall is plated, and every blow that
 # lands on it loses a life on the way in. An ordinary round stops doing anything at all, a
 # turbocharged one bites once instead of twice.
@@ -260,9 +260,9 @@ const PLATING_SOAK = 1
 # The front row takes the worst of it and the rows behind are sheltered by the ones ahead.
 # As heavy as the sun ray, which bites a lane of bricks three times for two: the front two
 # rows are broken, everything behind is struck.
-const SHOCK_FRONT = 3
-const SHOCK_SECOND = 2
-const SHOCK_REST = 1
+const SHOCK_FRONT = 4
+const SHOCK_SECOND = 3
+const SHOCK_REST = 2
 const SHOCK_PLAYER = 1
 # A pilot caught by an ultimate is knocked out of the fight for a moment. Two seconds is
 # long enough to be felt - no walking, no firing, no kit - and short enough that it is a
@@ -2269,7 +2269,9 @@ func shock_wave(team: int) -> void:
 	var marks: Array = []
 	# SUPERNOVA: what the vortex ate comes back in the blow, up to two more lives on every row.
 	var more: int = mini(2, ceili(int(powers[team].get("swallowed", 0)) / 4.0)) if combo_on(team, "singularity_rapid") else 0
-	for rank in rows.keys():
+	var front_first: Array = rows.keys()
+	front_first.sort()          # (o orçamento gasta-se primeiro na fila da frente)
+	for rank in front_first:
 		var bite: int = SHOCK_FRONT if int(rank) == 0 else (SHOCK_SECOND if int(rank) == 1 else SHOCK_REST)
 		bite = times(bite, float(powers[team].ultimate_strength)) + more
 		for index in rows[rank]:
@@ -2406,11 +2408,14 @@ func steer_magnets(dt: float) -> void:
 func bloom_bricks(team: int, heal: int = BLOOM_HEAL) -> void:
 	# Two lives back on every brick; the ones already whole grow instead.
 	var healed: Array = []
+	var left: int = ULTIMATE_BUDGET
 	for index in range(bricks.size()):
 		var brick: Dictionary = bricks[index]
 		if brick.team != team or not brick.alive:
 			continue
-		brick.hp = mini(brick.hp + heal, BRICK_MAX_LIVES)
+		var given: int = mini(mini(heal, left), BRICK_MAX_LIVES - int(brick.hp))
+		brick.hp += given
+		left -= given
 		healed.append(index)
 	events.append({"kind": "bloom", "team": team, "bricks": healed, "heal": heal, "p": players[team].p})
 
@@ -2831,7 +2836,7 @@ func ration(owner: int, index: int, bite: int) -> int:
 	if int(state.blow_left) < 0:
 		return bite
 	var taken: int = int(state.blow_taken.get(index, 0))
-	var kept: int = maxi(0, mini(mini(bite, int(bricks[index].hp)), mini(int(state.blow_left), brick_lives - 1 - taken)))
+	var kept: int = maxi(0, mini(mini(bite, int(bricks[index].hp)), mini(int(state.blow_left), brick_lives - taken)))
 	state.blow_left = int(state.blow_left) - kept
 	state.blow_taken[index] = taken + kept
 	return kept
