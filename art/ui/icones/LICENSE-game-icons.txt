@@ -1,3 +1,8 @@
 poderes.png: os símbolos dos poderes vêm de game-icons.net (https://github.com/game-icons/icons), de Lorc, Delapouite e
 outros autores, com a licença Creative Commons Atribuição 3.0 (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/).
 Foram pintados de branco e juntos numa folha de 6 por 7. A esponja é nossa.
+
+taticos.png: os símbolos das abilidades dos robôs no TÁTICO e dos golpes da LUTA vêm da mesma coleção, com a mesma licença
+(CC BY 3.0): radar-sweep, sprint, molotov, smoke-bomb, orbital-rays, gravitation, vines, healing, steel-door, breastplate,
+teleport, wolf-trap, sentry-gun, flash-grenade, grapple, barrel, quake-stomp, eye-target, punch, high-kick, energy-shield, log,
+fire-dash, rear-aura, team-upgrade, body-swapping, jump-across, fulguro-punch, linked-rings e crown. Pintados de branco, em 6 por 5.

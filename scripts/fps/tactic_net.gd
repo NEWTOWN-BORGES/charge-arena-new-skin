@@ -5,7 +5,7 @@ extends Node
 
 const LanFinder = preload("res://scripts/network/lan_finder.gd")
 const Skins = preload("res://scripts/progression/skins.gd")
-const PROTOCOL := 61
+const PROTOCOL := 62
 const PORT := 27950
 const MAX_PEOPLE := 10
 const SNAP_EVERY := 0.05
@@ -212,7 +212,7 @@ func shot(from: Vector3, end: Vector3, victim: int, amount: float, part: String)
 @rpc("any_peer", "reliable")
 func cast(slot: String, point: Vector3, seed_value: int) -> void:
 	var id := _pilot_of_sender()
-	if role == "host" and id >= 0 and slot in ["q", "e", "x"]:
+	if role == "host" and id >= 0 and slot in ["q", "e", "c", "x"]:
 		game.abilities.cast(id, slot, null if point == Vector3.INF else point, absi(seed_value))
 
 @rpc("any_peer", "reliable")
@@ -227,7 +227,46 @@ func shield(which: int) -> void:
 	if role == "host" and id >= 0 and which >= 0 and which < 3:
 		game.buy_shield(id, which)
 
+## Uma abilidade comprada (ou devolvida).
+@rpc("any_peer", "reliable")
+func extra(skill: String) -> void:
+	var id := _pilot_of_sender()
+	if role == "host" and id >= 0:
+		game.buy_extra(id, skill)
+
+## A bala da EXPLOSÃO de um convidado rebentou aqui.
+@rpc("any_peer", "reliable")
+func blast(at: Vector3) -> void:
+	var id := _pilot_of_sender()
+	if role == "host" and id >= 0:
+		game.show_burst(at)
+		others("burst", [at], id)
+		game.shot_blast_hurts(id, at)
+
+@rpc("any_peer", "reliable")
+func order(what: String) -> void:
+	var id := _pilot_of_sender()
+	if role == "host" and id >= 0:
+		game.take_order(id, what)
+
 # ---- do anfitrião para os convidados
+
+## Uma ultimate acabou de se preparar e sai, para este sítio.
+@rpc("authority", "reliable")
+func released(id: int, skill: String, point: Vector3, seed_value: int) -> void:
+	if role == "client":
+		game.released(id, skill, point, seed_value)
+
+@rpc("authority", "reliable")
+func burst(at: Vector3) -> void:
+	if role == "client":
+		game.show_burst(at)
+
+## O que um colega diz (só a sua equipa o ouve).
+@rpc("authority", "reliable")
+func talk(id: int, team: int, key: String, args: Array) -> void:
+	if role == "client" and team == game.my_team:
+		game.show_radio(id, key, args)
 
 @rpc("authority", "unreliable_ordered")
 func snap(data: PackedFloat32Array) -> void:

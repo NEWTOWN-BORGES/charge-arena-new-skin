@@ -24,6 +24,7 @@ const KILL := 200
 const PLANT := 300
 
 const ULT_COST := 6                  # um ponto por abate, por morte, por plantar e por desarmar
+const WINDUP := 0.75                 # a ultimate prepara-se: vê-se e ouve-se, e um choque ou um dreno param-na
 
 const WEAPONS := [
 	{"id": "pistola", "name": "PISTOLA", "price": 0, "mag": 12, "gap": 0.16, "reload": 1.4, "damage": 24.0, "head": 2.6, "legs": 0.8, "near": 14.0, "far": 32.0, "far_share": 0.7, "spread": 0.010, "move": 0.018, "aim": 0.002, "kick": 0.7, "pellets": 1, "fov": 44.0},
@@ -39,6 +40,7 @@ const SHIELDS := [
 ]
 
 # Os 12 robôs como agentes (pela ordem das skins): duas abilidades (uma carga por ronda) e a ultimate (por pontos).
+# A terceira abilidade é de quem a comprar (EXTRAS).
 const AGENTS := [
 	{"role": "BATEDOR", "q": "visor", "e": "salto", "x": "contas"},                  # BIT
 	{"role": "ASSALTO", "q": "molotov", "e": "fumo", "x": "salva"},                  # SALVO
@@ -53,6 +55,28 @@ const AGENTS := [
 	{"role": "ASSALTO", "q": "clarao", "e": "molotov", "x": "raio_sol"},             # HÉLIO
 	{"role": "DEFESA", "q": "abalo", "e": "fumo", "x": "bazuca"},                    # MAGNUS
 ]
+
+# As abilidades da loja do jogo original, compradas na ronda: uma de cada vez, e dura até se usar. [abilidade, ícone e som, preço].
+const EXTRAS := [
+	["explosao", "blast", 300], ["metralhadora", "rapid", 300], ["certeiro", "sniper", 500], ["fantasma", "ghost", 400], ["iman", "magnet", 300], ["perfurante", "pierce", 300], ["ricochete", "ricochet", 300],
+	["morteiro", "mortar", 400], ["fragmentacao", "cluster", 300], ["laser", "laser", 500], ["acido", "acid", 300], ["gelo", "freeze", 400], ["choque", "stun", 500], ["emp", "emp", 400],
+	["rajada_ar", "air", 200], ["dreno", "drain", 400], ["drone", "drone", 500], ["eco", "echo", 400], ["adrenalina", "immune", 300],
+	["solda", "weld", 200], ["reconstrucao", "rebuild", 300], ["muralhas", "walls", 300], ["cupula", "dome", 500], ["espelho", "mirror", 400], ["espinhos", "thorns", 300], ["esponja", "sponge", 400],
+]
+
+const ULT_ICONS := {"contas": "contas", "salva": "volley", "meteoros": "meteors", "florescer": "bloom", "bigornas": "plating", "singularidade": "singularity", "sentinelas": "sentries", "trovoada": "thunder", "sobrecarga": "surge",
+	"saque": "plunder", "raio_sol": "sun_ray", "bazuca": "b_forge"}
+
+# A cor de cada abilidade e de cada ultimate (as da loja, com as cores da loja).
+const TONES := {
+	"visor": "6fe0ff", "salto": "bfe8ff", "molotov": "ff7a2a", "fumo": "d8d4ce", "orbital": "c9b6ff", "gravidade": "9a7bff", "muro_vivo": "7fd35a", "cura": "8dff9a", "muro_ferro": "9fb4cc", "couraca": "ffd27a",
+	"piscar": "b45cff", "armadilha": "ffd23f", "torre": "ff9b54", "clarao": "fff3c0", "arpeu": "ffcf5a", "barril": "ff9a3c", "abalo": "ff6a4a",
+	"contas": "5fe6ff", "salva": "ff8a3d", "meteoros": "cbb2ff", "florescer": "9fe37a", "bigornas": "ffc61a", "singularidade": "ff4d5e", "sentinelas": "ff9b54", "trovoada": "7fe6ff", "sobrecarga": "ff5cc0", "saque": "ffcf5a",
+	"raio_sol": "ffd84a", "bazuca": "ff8a3c",
+	"explosao": "ffb36b", "metralhadora": "ffe978", "certeiro": "f5f07a", "fantasma": "c8a8ff", "iman": "ffd06b", "perfurante": "ff8f6b", "ricochete": "5cf0c8", "morteiro": "ff7a5c", "fragmentacao": "ffa35c", "laser": "ff6b7a",
+	"acido": "b8f23a", "gelo": "a8dcff", "choque": "b9e6ff", "emp": "7fb2ff", "rajada_ar": "90e6ff", "dreno": "c46bff", "drone": "6fb4ff", "eco": "f3a6ff", "adrenalina": "ff9ec4", "solda": "8fe0a8", "reconstrucao": "9fe37a",
+	"muralhas": "dbdf9a", "cupula": "8fe8ff", "espelho": "7fe6ff", "espinhos": "e8a0ff", "esponja": "ffd35c",
+}
 
 # O nome e a linha de cada abilidade e de cada ultimate.
 const SKILLS := {
@@ -73,19 +97,61 @@ const SKILLS := {
 	"arpeu": ["ARPÉU", "Puxa-te para onde apontas."],
 	"barril": ["BARRIL", "Atira um barril que rebenta."],
 	"abalo": ["ABALO", "Uma onda à tua frente que empurra e abranda."],
-	"contas": ["CONTAS FEITAS", "Todos os rivais ficam à vista da tua equipa durante 7 segundos."],
-	"salva": ["SALVA", "Mísseis sobre os rivais que se veem (desviem-se!)."],
-	"meteoros": ["METEOROS", "Chuva de meteoros onde apontas."],
-	"florescer": ["FLORESCER", "Levanta um companheiro caído perto de ti."],
-	"bigornas": ["BIGORNAS", "A equipa toda fica com escudo pesado."],
-	"singularidade": ["SINGULARIDADE", "Um vórtice que puxa e rebenta."],
+	"contas": ["CONTAS FEITAS", "Um varrimento mostra todos os rivais durante 7 segundos, e as tuas balas curvam para eles."],
+	"salva": ["SALVA", "Mísseis do ombro sobre cada rival à vista; se não houver nenhum, caem onde apontas."],
+	"meteoros": ["METEOROS", "O mapa do céu abre-se onde apontas e chovem meteoros."],
+	"florescer": ["FLORESCER", "Levanta um companheiro caído perto de ti e deixa um jardim que cura os teus."],
+	"bigornas": ["COURAÇA DE CRISTAL", "A equipa toda ganha escudo pesado e leva menos dano durante 8 segundos."],
+	"singularidade": ["SINGULARIDADE", "Um buraco negro que puxa os rivais e rebenta."],
 	"sentinelas": ["SENTINELAS", "Duas torres de miniguns por 18 segundos."],
-	"trovoada": ["TROVOADA", "Raios na zona que apontas: ferem e atordoam."],
+	"trovoada": ["TROVOADA", "Uma nuvem de raios na zona que apontas: ferem e atordoam."],
 	"sobrecarga": ["SOBRECARGA", "Tu e os teus disparam e recarregam mais depressa e batem mais forte."],
-	"saque": ["SAQUE", "Roubas pontos de ultimate, ganhas créditos e vês os rivais."],
-	"raio_sol": ["RAIO DE SOL", "Um raio que atravessa paredes."],
+	"saque": ["SAQUE", "A âncora voa até onde apontas, puxa os rivais para ti e rouba-lhes a ultimate."],
+	"raio_sol": ["RAIO DE SOL", "Um raio que arde mais de um segundo e atravessa paredes."],
 	"bazuca": ["BAZUCA", "Um foguete que rebenta em grande."],
+	# ---- compradas na ronda
+	"explosao": ["EXPLOSÃO", "A tua próxima bala rebenta onde acertar."],
+	"metralhadora": ["METRALHADORA", "4 segundos a disparar muito mais depressa, sem gastar balas."],
+	"certeiro": ["TIRO CERTEIRO", "A próxima bala vai direita à mira e fere 150."],
+	"fantasma": ["BALAS FANTASMA", "5 segundos em que as tuas balas atravessam paredes."],
+	"iman": ["ÍMAN", "6 segundos em que as tuas balas curvam para o rival mais perto da mira."],
+	"perfurante": ["PERFURANTE", "6 segundos em que as balas ignoram o escudo e furam muros e robôs."],
+	"ricochete": ["RICOCHETE", "8 segundos em que as balas saltam duas vezes nas paredes."],
+	"morteiro": ["MORTEIRO", "Um obus em arco que cai onde apontas, por cima de tudo."],
+	"fragmentacao": ["FRAGMENTAÇÃO", "Um obus que rebenta e lança seis estilhaços à volta."],
+	"laser": ["RAIO LASER", "Um feixe que arde 2,5 segundos e segue a tua mira."],
+	"acido": ["ÁCIDO", "Uma poça que corrói o escudo; quem a pisa leva mais dano."],
+	"gelo": ["GELO", "Gela uma zona: quem lá está mal anda e não usa abilidades."],
+	"choque": ["PULSO DE CHOQUE", "Uma onda à tua volta que atordoa os rivais."],
+	"emp": ["PULSO EMP", "Desliga torres, armadilhas, muros e cúpulas, e cala as abilidades dos rivais."],
+	"rajada_ar": ["RAJADA DE AR", "Empurra quem está à tua frente e limpa o fumo e o fogo."],
+	"dreno": ["DRENO", "Rouba 2 pontos de ultimate ao rival da mira e interrompe-o."],
+	"drone": ["DRONE", "Um drone voa contigo 12 segundos: denuncia e dispara nos rivais."],
+	"eco": ["ECO", "Repete a última abilidade que usaste."],
+	"adrenalina": ["ADRENALINA", "6 segundos mais rápido, e nada te cega, abranda ou atordoa."],
+	"solda": ["SOLDA RÁPIDA", "Recuperas 50 de vida em 4 segundos."],
+	"reconstrucao": ["RECONSTRUÇÃO", "25 de escudo para ti e para os teus por perto."],
+	"muralhas": ["MURALHAS", "Três blocos com frestas: dá para disparar por entre eles."],
+	"cupula": ["CÚPULA", "7 segundos de cúpula: nem balas nem ultimates entram ou saem."],
+	"espelho": ["CAPA ESPELHO", "4 segundos em que metade do dano volta para quem disparou."],
+	"espinhos": ["ESPINHOS", "7 segundos em que quem te fere também se fere."],
+	"esponja": ["ESPONJA", "5 segundos a absorver tiros, que te carregam a ultimate."],
 }
+
+static func tone(skill: String) -> Color:
+	return Color(TONES.get(skill, "ffffff"))
+
+## A linha da compra de uma abilidade ([abilidade, ícone, preço]), ou [] se não se compra.
+static func extra(skill: String) -> Array:
+	for e in EXTRAS:
+		if e[0] == skill:
+			return e
+	return []
+
+## O ícone de uma abilidade: os da loja têm o seu; os dos robôs estão em art/ui/powers com o nome da abilidade.
+static func icon(skill: String) -> String:
+	var e := extra(skill)
+	return e[1] if not e.is_empty() else ULT_ICONS.get(skill, skill)
 
 static func weapon(id: String) -> Dictionary:
 	for w in WEAPONS:

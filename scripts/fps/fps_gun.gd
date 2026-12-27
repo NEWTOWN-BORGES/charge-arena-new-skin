@@ -9,6 +9,8 @@ var duel
 var w := {"mag": Rules.MAG, "gap": Rules.GAP, "reload": Rules.RELOAD, "spread": Rules.SPREAD, "move": Rules.SPREAD_MOVE, "aim": Rules.SPREAD_AIM, "kick": 1.0, "pellets": 1}
 var rate := 1.0                      # quanto encurta o intervalo entre tiros (sobrecarga)
 var haste := 1.0                     # e quanto encurta a recarga
+var jam := false                     # atordoado ou a preparar uma ultimate: não dispara nem recarrega
+var free := false                    # a disparar sem gastar balas
 var ammo := Rules.MAG
 var bloom := 0.0
 var reload_t := 0.0                  # segundos que faltam
@@ -61,7 +63,7 @@ func tick(dt: float) -> void:
 			ammo = w.mag
 			duel.on_loaded(pilot)
 		return
-	var busy: bool = pilot.busy or pilot.climbing or pilot.held != "" or pilot.throw_t >= 0.0 or pilot.running or duel.frozen
+	var busy: bool = jam or pilot.busy or pilot.climbing or pilot.held != "" or pilot.throw_t >= 0.0 or pilot.running or duel.frozen
 	if (pilot.wish.take("reload") or ammo <= 0) and ammo < w.mag and not busy:
 		reload_t = w.reload * haste
 		duel.on_reload(pilot)
@@ -72,7 +74,7 @@ func tick(dt: float) -> void:
 	if busy or pilot.raise > 0.0 or _wait > 0.0 or ammo <= 0:
 		return
 	_wait = w.gap * rate
-	ammo -= 1
+	ammo -= 0 if free else 1
 	shots += 1
 	since = 0.0
 	_run += 1

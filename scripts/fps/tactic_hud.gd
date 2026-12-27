@@ -1,17 +1,42 @@
 extends "res://scripts/fps/fps_hud.gd"
-## O ecrã do TÁTICO: parte do ecrã do duelo (mira, andar, olhar) e junta o minimapa, o placar com quem está de pé, o
-## núcleo (plantar e desarmar), as três abilidades, a compra, as baixas e o quadro de pontos.
+## O ecrã do TÁTICO: parte do ecrã do duelo (mira, andar, olhar) e junta o minimapa (tocar num local manda a equipa para lá), o
+## placar com quem está de pé, o núcleo, as quatro abilidades com os seus ícones, o cartão das ultimates, o que a equipa diz, a
+## compra (armas, escudos, abilidades e a jogada da ronda), as baixas e o quadro de pontos.
 
 const Rules2 = preload("res://scripts/fps/tactic_rules.gd")
 const Map = preload("res://scripts/fps/tactic_map.gd")
+const Brain = preload("res://scripts/fps/tactic_brain.gd")
 const Robots = preload("res://scripts/presentation/robots.gd")
+const MapKey = preload("res://scripts/ui/map_key.gd")
 const SKILL_TONE := Color("ffd66b")
+const SHEET := preload("res://art/ui/icones/taticos.png")
+const CELL := 160.0
+const CELLS := ["visor", "salto", "molotov", "fumo", "orbital", "gravidade", "muro_vivo", "cura", "muro_ferro", "couraca", "piscar", "armadilha", "torre", "clarao", "arpeu", "barril", "abalo", "contas"]
+# O que se está a passar contigo: o estado -> a abilidade que o dá (o ícone e a cor).
+const GOOD := {"surge": "sobrecarga", "rapid": "metralhadora", "ghost": "fantasma", "magnet": "iman", "pierce": "perfurante", "bounce": "ricochete", "rush": "adrenalina", "mend": "solda", "crystal": "bigornas", "mirror": "espelho", "thorns": "espinhos", "sponge": "esponja", "laser": "laser"}
+const BAD := {"stun": "choque", "chill": "gelo", "hush": "emp", "acid": "acido", "slow": "gravidade"}
 
 var board := false
 var net_page := ""                   # "", "salas" (à procura) ou "sala"
 var _notice := ""
 var _shop: Control
 var _use_on := false
+var _c_on := false
+var _look_at := ""                   # a abilidade tocada na compra, para se ler o que faz
+var _card := {}                      # a ultimate que acabou de sair: {id, skill, left}
+
+func _ready() -> void:
+	super._ready()
+	MapKey.icon_filter(self)
+
+## O ícone de uma abilidade: os dos robôs têm folha própria, os da loja são os da loja.
+func icon(on: CanvasItem, skill: String, at: Vector2, ink: Color, side: float) -> void:
+	var id: String = Rules2.icon(skill)
+	var cell := CELLS.find(id)
+	if cell >= 0:
+		on.draw_texture_rect_region(SHEET, Rect2(at - Vector2(side, side) * 0.5, Vector2(side, side)), Rect2(cell % 6 * CELL, cell / 6 * CELL, CELL, CELL), ink)
+	else:
+		MapKey.draw_power(on, at, id, ink, side)
 
 func place_keys() -> void:
 	super.place_keys()
@@ -26,13 +51,17 @@ func place_keys() -> void:
 		keys.q = [Vector2(r - 30 * u, b - 52 * u), 7.4 * u]
 		keys.e = [Vector2(r - 26 * u, b - 70 * u), 7.4 * u]
 		keys.x = [Vector2(r - 9 * u, b - 76 * u), 8.0 * u]
-		keys.board = [Vector2(l + 5 * u, safe.y + 40 * u), 4.6 * u]
+		keys.board = [Vector2(l + 5 * u, safe.y + 42 * u), 4.6 * u]
+		if _c_on:
+			keys.c = [Vector2(r - 47 * u, b - 42 * u), 6.8 * u]
 	else:
 		keys.q = [Vector2(r - 34 * u, b - 44 * u), 7.2 * u]
 		keys.e = [Vector2(r - 27 * u, b - 62 * u), 7.2 * u]
 		keys.x = [Vector2(r - 9 * u, b - 70 * u), 7.8 * u]
 		keys.board = [Vector2(r - 18 * u, safe.y + 8 * u), 5.0 * u]
 		keys.turn = [Vector2(r - 31 * u, safe.y + 8 * u), 5.0 * u]
+		if _c_on:
+			keys.c = [Vector2(r - 49.5 * u, b - 37 * u), 6.6 * u]
 	if _use_on:
 		keys.use = [Vector2(size.x * 0.5 + (0.0 if tall() else 22.0) * u, b - (44 if tall() else 30) * u), 8.6 * u]
 	queue_redraw()
@@ -55,9 +84,15 @@ func _process(dt: float) -> void:
 	super._process(dt)
 	if duel == null or duel.me == null:
 		return
+	if not _card.is_empty():
+		_card.left -= dt
+		if _card.left <= 0.0:
+			_card = {}
 	var can := use_word() != ""
-	if can != _use_on:
+	var bought: bool = duel.info[duel.my_id].extra != "" or duel.phase == "conta"
+	if can != _use_on or bought != _c_on:
 		_use_on = can
+		_c_on = bought
 		if not can and duel.my_id < duel.info.size():
 			duel.info[duel.my_id].using = false
 		place_keys()
@@ -67,11 +102,36 @@ func _input(event: InputEvent) -> void:
 		return                          # a compra trata dos seus botões
 	super._input(event)
 
+## Um local debaixo do dedo, no minimapa.
+func key_at(at: Vector2) -> String:
+	if duel != null and duel.phase == "joga":
+		var plan := _map_box()
+		for letter in Map.SITES:
+			var r: Rect2 = Map.SITES[letter]
+			var k := plan.size.x / (Map.HALF * 2.0)
+			if Rect2(plan.position + (r.position + Vector2.ONE * Map.HALF) * k, r.size * k).grow(1.2 * unit).has_point(at):
+				return "local" + letter
+	return super.key_at(at)
+
+func _use(slot: String) -> void:
+	if duel.phase == "conta" and slot == "c":
+		open_buy()
+	elif duel.abilities.cast(duel.my_id, slot):
+		_buzz_key()
+
+func _buzz_key() -> void:
+	if touch and OS.has_feature("android"):
+		Input.vibrate_handheld(18, 0.35)
+
 func _press(key: String, on: bool, wish) -> void:
+	if key.begins_with("local"):
+		if on:
+			duel.order(key.right(1))
+		return
 	match key:
-		"q", "e", "x":
+		"q", "e", "c", "x":
 			if on:
-				duel.abilities.cast(duel.my_id, key)
+				_use(key)
 		"use":
 			duel.info[duel.my_id].using = on
 		"board":
@@ -86,9 +146,12 @@ func _press(key: String, on: bool, wish) -> void:
 func _key(event: InputEventKey, wish) -> void:
 	var on := event.pressed
 	match event.physical_keycode:
-		KEY_Q, KEY_E, KEY_X:
+		KEY_Q, KEY_E, KEY_X, KEY_C:
 			if on and not event.echo:
-				duel.abilities.cast(duel.my_id, {KEY_Q: "q", KEY_E: "e", KEY_X: "x"}[event.physical_keycode])
+				_use({KEY_Q: "q", KEY_E: "e", KEY_X: "x", KEY_C: "c"}[event.physical_keycode])
+		KEY_1, KEY_2, KEY_3:
+			if on:
+				duel.order({KEY_1: "A", KEY_2: "B", KEY_3: "C"}[event.physical_keycode])
 		KEY_F, KEY_4:
 			duel.info[duel.my_id].using = on
 		KEY_B:
@@ -113,6 +176,10 @@ func _draw() -> void:
 	var u := unit
 	var mid := size * 0.5
 	var data: Dictionary = duel.info[duel.my_id]
+	if _shop != null:
+		# Na compra só fica a ronda e o tempo que falta.
+		words("%s · %d" % [tr("RONDA %d · %s") % [duel.round_no, tr("ATACAS") if duel.my_team == duel.attack else tr("DEFENDES")], maxi(ceili(duel.clock), 0)], Vector2(mid.x, UiKit.safe_margins(size).y + 4.6 * u), 3.8 * u, SUN, true)
+		return
 	var fog := 0.0
 	for cloud in duel.map.smokes:
 		fog = maxf(fog, cloud.around(me.camera.global_position))
@@ -122,6 +189,8 @@ func _draw() -> void:
 	var red := maxf(_red, weak * 0.75)
 	if red > 0.01:
 		draw_texture_rect(_edge, Rect2(Vector2.ZERO, size), false, Color(0.85, 0.05, 0.08, red))
+	if me.alive:
+		_draw_edges(data)
 	_draw_markers(me, u)
 	if data.blind > 0.0 and me.alive:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 0.99, 0.95, clampf(data.blind, 0.0, 1.0)))
@@ -139,20 +208,21 @@ func _draw() -> void:
 	_draw_top(u)
 	_draw_minimap(u)
 	_draw_feed(u)
+	_draw_chat(u)
+	_draw_card(u)
 	_draw_bottom(me, data, u)
+	_draw_states(data, u)
 	_draw_spike(me, u)
-	if _said_t > 0.0 and _shop == null:
+	if _said_t > 0.0:
 		var k := clampf(_said_t / 0.25, 0.0, 1.0)
-		words(_said, Vector2(mid.x, size.y * (0.24 if tall() else 0.25)), (7.0 if tall() else 8.0) * u, Color(_said_tone, k), true)
-	if duel.phase == "conta" and _shop != null:
-		words("%s · %d" % [tr("RONDA %d · %s") % [duel.round_no, tr("ATACAS") if duel.my_team == duel.attack else tr("DEFENDES")], maxi(ceili(duel.clock), 0)], Vector2(mid.x, size.y * 0.12), 4.2 * u, SUN, true)
-	elif duel.phase == "conta":
+		words(_said, Vector2(mid.x, size.y * (0.24 if tall() else 0.25) + (0.0 if _card.is_empty() else 9.0 * u)), (7.0 if tall() else 8.0) * u, Color(_said_tone, k), true)
+	if duel.phase == "conta":
 		words(tr("COMPRA %d") % maxi(ceili(duel.clock), 0), Vector2(mid.x, size.y * 0.16), 5 * u, SUN, true)
-		if _shop == null:
-			words(tr("B ou o botão de baixo para comprar") if not touch else tr("Toca em COMPRAR para comprar"), Vector2(mid.x, size.y * 0.72), 3.2 * u, Color(PALE, 0.9))
+		if not touch:
+			words(tr("B ou o botão de baixo para comprar"), Vector2(mid.x, size.y * 0.72), 3.2 * u, Color(PALE, 0.9))
 	if not me.alive and duel.watching >= 0:
 		words(tr("A VER %s") % duel.info[duel.watching].name, Vector2(mid.x, size.y * 0.80), 4.4 * u, PALE, true)
-	if touch and duel.phase != "fim" and _shop == null:
+	if touch and duel.phase != "fim":
 		_draw_keys(me, u)
 	if board:
 		_draw_board(u)
@@ -231,18 +301,35 @@ func _planta() -> Texture2D:
 		_plan = load("res://art/fps/estufa/planta.png")
 	return _plan
 
-func _draw_minimap(u: float) -> void:
+func _map_box() -> Rect2:
 	var safe: Vector4 = UiKit.safe_margins(size)
-	var side := (24.0 if tall() else 30.0) * u
-	var origin := Vector2(safe.x + 2 * u, safe.y + (14 if tall() else 3) * u)
-	var scale := side / (Map.HALF * 2.0)
+	var side := (24.0 if tall() else 30.0) * unit
+	return Rect2(safe.x + 2 * unit, safe.y + (14 if tall() else 3) * unit, side, side)
+
+func _draw_minimap(u: float) -> void:
+	var box := _map_box()
+	var origin := box.position
+	var scale := box.size.x / (Map.HALF * 2.0)
 	var to_map := func(x: float, z: float) -> Vector2: return origin + Vector2(x + Map.HALF, z + Map.HALF) * scale
-	draw_texture_rect(_planta(), Rect2(origin, Vector2(side, side)), false, Color(1, 1, 1, 0.92))
+	draw_texture_rect(_planta(), box, false, Color(1, 1, 1, 0.92))
+	var plan := ""
+	if duel.net.role != "client" and not duel.brains.is_empty() and duel.phase in ["conta", "joga"]:
+		var brain = duel.brains[duel.my_team]
+		if brain.play != "controlo" and brain.attacking():
+			plan = brain.site
 	for letter in Map.SITES:
 		var r: Rect2 = Map.SITES[letter]
 		draw_rect(Rect2(to_map.call(r.position.x, r.position.y), r.size * scale), Color(Map.SITE_TONE[letter], 0.30))
-		words(letter, to_map.call(r.get_center().x, r.get_center().y), 3.4 * u, PALE, true, false)
-	var seen_foes := []
+		var mid: Vector2 = to_map.call(r.get_center().x, r.get_center().y)
+		if letter == plan:
+			draw_arc(mid, (3.0 + 0.4 * sin(_clock * 4.0)) * u, 0, TAU, 28, SUN, 0.45 * u, true)
+		words(letter, mid, 3.4 * u, PALE, true, false)
+	for z in duel.abilities.zones:
+		if z.kind in ["fire", "acid", "ice", "slow", "garden"]:
+			draw_circle(to_map.call(z.at.x, z.at.z), z.radius * scale, Color(Rules2.tone({"fire": "molotov", "acid": "acido", "ice": "gelo", "slow": "gravidade", "garden": "florescer"}[z.kind]), 0.55))
+	for cloud in duel.map.smokes:
+		if is_instance_valid(cloud):
+			draw_circle(to_map.call(cloud.global_position.x, cloud.global_position.z), 3.4 * scale, Color(0.92, 0.92, 0.92, 0.55))
 	for k in duel.pilots.size():
 		var p = duel.pilots[k]
 		if not p.alive:
@@ -258,6 +345,98 @@ func _draw_minimap(u: float) -> void:
 	if spike.planted or (spike.carrier < 0 and duel.my_team == duel.attack):
 		draw_circle(to_map.call(spike.at.x, spike.at.z), 1.1 * u, Color("ff9a3a"))
 
+## O que te está a acontecer vê-se nas bordas do ecrã: o gelo azul, o ácido verde, a sobrecarga cor-de-rosa.
+func _draw_edges(data: Dictionary) -> void:
+	for field in BAD:
+		if data[field] > 0.0 and field != "slow":
+			var tone: Color = Rules2.tone(BAD[field])
+			draw_texture_rect(_edge, Rect2(Vector2.ZERO, size), false, Color(tone, minf(data[field] * 1.2, 0.5) * (0.75 + 0.25 * sin(_clock * 14.0))))
+			return
+	for field in GOOD:
+		if data[field] > 0.0:
+			draw_texture_rect(_edge, Rect2(Vector2.ZERO, size), false, Color(Rules2.tone(GOOD[field]), minf(data[field], 0.17)))
+			return
+
+## Os estados que tens agora, em pequeno, por cima da vida.
+func _draw_states(data: Dictionary, u: float) -> void:
+	if not duel.me.alive:
+		return
+	var safe: Vector4 = UiKit.safe_margins(size)
+	var x := (size.x * 0.5 - 21 * u if touch and not tall() else safe.x + 6 * u) + 2.0 * u
+	var y := size.y - safe.w - 14.5 * u
+	var list := []
+	if data.arm != "":
+		list.append(data.arm)
+	for group in [BAD, GOOD]:
+		for field in group:
+			if data[field] > 0.0:
+				list.append(group[field])
+	for skill in list.slice(0, 6):
+		draw_circle(Vector2(x, y), 2.5 * u, INK)
+		icon(self, skill, Vector2(x, y), Rules2.tone(skill), 3.9 * u)
+		x += 5.4 * u
+	if duel.abilities.casting.has(duel.my_id):
+		var c: Dictionary = duel.abilities.casting[duel.my_id]
+		var share := 1.0 - clampf(c.left / Rules2.WINDUP, 0.0, 1.0)
+		draw_arc(size * 0.5, 7.0 * u, -PI * 0.5, -PI * 0.5 + TAU * share, 44, Rules2.tone(c.skill), 1.0 * u, true)
+
+## A ultimate que alguém soltou: a cara, o nome e o ícone, do lado e na cor da equipa.
+func ult_card(id: int, skill: String) -> void:
+	_card = {"id": id, "skill": skill, "left": 1.7}
+
+func _draw_card(u: float) -> void:
+	if _card.is_empty():
+		return
+	var data: Dictionary = duel.info[_card.id]
+	var mine: bool = data.team == duel.my_team
+	var way := -1.0 if mine else 1.0
+	var age: float = 1.7 - _card.left
+	var k := 1.0 - pow(1.0 - clampf(age / 0.22, 0.0, 1.0), 3.0)
+	var gone := clampf(_card.left / 0.25, 0.0, 1.0)
+	var tone: Color = BLUE if mine else RED
+	var glow: Color = Rules2.tone(_card.skill)
+	var w := 46.0 * u
+	var h := 9.6 * u
+	var at := Vector2(size.x * 0.5 - w * 0.5 + way * (1.0 - k) * size.x * 0.4, size.y * (0.17 if tall() else 0.155))
+	var skew := 2.2 * u
+	var box := func(x0: float, x1: float, grow: float) -> PackedVector2Array:
+		return PackedVector2Array([at + Vector2(x0 + skew, -grow), at + Vector2(x1 + skew, -grow), at + Vector2(x1 - skew, h + grow), at + Vector2(x0 - skew, h + grow)])
+	draw_colored_polygon(box.call(-0.8 * u, w + 0.8 * u, 0.7 * u), Color(glow, 0.95 * gone))
+	draw_colored_polygon(box.call(0.0, w, 0.0), Color(tone.darkened(0.62), 0.94 * gone))
+	draw_colored_polygon(box.call(0.0, 11.5 * u, 0.0), Color(tone, gone))
+	var face := _face(data.skin)
+	if face != null:
+		var part := face.get_size()
+		draw_texture_rect_region(face, Rect2(at + Vector2(1.0 * u, -1.6 * u), Vector2(9.6 * u, 11.2 * u)), Rect2(part.x * 0.14, 0.0, part.x * 0.72, part.x * 0.84), Color(1, 1, 1, gone))
+	icon(self, _card.skill, at + Vector2(w - 6.0 * u, h * 0.5), Color(glow, gone), 7.4 * u)
+	var font := UiKit.title_font()
+	var text := tr(Rules2.SKILLS[_card.skill][0])
+	var px := 4.6 * u
+	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(px)).x
+	if wide > 23.0 * u:
+		px *= 23.0 * u / wide
+	draw_string(font, at + Vector2(13.4 * u, h * 0.68), text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(px), Color(PALE, gone))
+	draw_string(UiKit.key_font(), at + Vector2(13.9 * u, h * 0.28), data.name, HORIZONTAL_ALIGNMENT_LEFT, -1, int(2.1 * u), Color(glow.lightened(0.3), gone))
+
+## O que a equipa vai dizendo, debaixo do minimapa.
+func _draw_chat(u: float) -> void:
+	var box := _map_box()
+	var x := box.position.x
+	var y := box.end.y + (9.5 if tall() else 3.4) * u
+	var font := UiKit.key_font()
+	for line in duel.chat:
+		var gone: float = minf(line[2], 1.0)
+		var px := int(2.5 * u)
+		var wide := font.get_string_size(line[1], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		draw_rect(Rect2(x, y - 2.1 * u, wide + 7.0 * u, 4.2 * u), Color(0.04, 0.05, 0.08, 0.55 * gone))
+		var face := _face(duel.info[line[0]].skin) if line[0] >= 0 else null
+		if face != null:
+			draw_texture_rect(face, Rect2(x + 0.3 * u, y - 2.0 * u, 3.4 * u, 4.0 * u), false, Color(1, 1, 1, gone))
+		else:
+			draw_circle(Vector2(x + 2.0 * u, y), 0.9 * u, Color(SUN, gone))
+		draw_string(font, Vector2(x + 4.8 * u, y + 0.9 * u), line[1], HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(SUN if line[0] < 0 else PALE, gone))
+		y += 4.7 * u
+
 func _draw_feed(u: float) -> void:
 	var safe: Vector4 = UiKit.safe_margins(size)
 	var y := safe.y + (30 if tall() else 16) * u
@@ -267,7 +446,7 @@ func _draw_feed(u: float) -> void:
 		if f[2]:
 			text += " ◎"
 		var tone := BLUE if killer >= 0 and duel.info[killer].team == duel.my_team else RED
-		var x := size.x - safe.z - 18 * u
+		var x := size.x - safe.z - (46 if touch and not tall() else 18) * u     # deitado, os botões ficam do lado direito
 		draw_rect(Rect2(x - 14 * u, y - 2.2 * u, 30 * u, 4.4 * u), Color(0.05, 0.05, 0.08, 0.6 * minf(f[3], 1.0)))
 		words(text, Vector2(x, y), 2.6 * u, Color(tone.lightened(0.3), minf(f[3], 1.0)), false, false)
 		y += 4.8 * u
@@ -290,32 +469,37 @@ func _draw_bottom(me, data: Dictionary, u: float) -> void:
 	words("$ %d" % data.credits, Vector2(hx + wide - 3 * u, hy - 6.2 * u), 3.2 * u, Color("8dff9a"))
 	if not touch:
 		var keys_at := Vector2(mid, size.y - safe.w - 13 * u)
-		var names := {"q": "Q", "e": "E", "x": "X"}
-		var n := -1
-		for slot in ["q", "e", "x"]:
-			_draw_skill(slot, names[slot], keys_at + Vector2(n * 13 * u, 0), 5.2 * u, me, data, u)
-			n += 1
+		var row := ["q", "e", "c", "x"] if data.extra != "" else ["q", "e", "x"]
+		for n in row.size():
+			_draw_skill(row[n], String(row[n]).to_upper(), keys_at + Vector2((n - (row.size() - 1) * 0.5) * 13 * u, 0), 5.0 * u, me, data, u)
 
 func _draw_skill(slot: String, label: String, at: Vector2, r: float, me, data: Dictionary, u: float) -> void:
-	var skill: String = Rules2.AGENTS[me.skin][slot]
-	var ready: bool = data[slot] > 0 if slot != "x" else data.ult >= Rules2.ULT_COST
-	draw_circle(at, r, Color(SKILL_TONE, 0.85) if ready else INK)
-	draw_arc(at, r, 0, TAU, 36, Color(PALE, 0.6), 0.35 * u, true)
-	var ink := Color("17120a") if ready else Color(PALE, 0.7)
-	var name: String = tr(Rules2.SKILLS[skill][0])
-	var lines: PackedStringArray = [name]
-	if UiKit.key_font().get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(int(r * 0.30), 8)).x > r * 1.7 and name.contains(" "):
-		lines = [name.get_slice(" ", 0), name.get_slice(" ", 1)]
-	for k in lines.size():
-		var word := lines[k] if lines[k].length() < 11 else lines[k].substr(0, 9) + "."
-		words(word, at + Vector2(0, 0.3 * u + (k - (lines.size() - 1) * 0.5) * r * 0.34), r * 0.30, ink, false, false)
-	words(label, at + Vector2(0, -r * 0.55), r * 0.34, ink, true, false)
+	var skill: String = data.extra if slot == "c" else Rules2.AGENTS[me.skin][slot]
+	if skill == "":
+		# Na compra: o lugar da abilidade que ainda não se comprou.
+		draw_circle(at, r, INK)
+		draw_arc(at, r, 0, TAU, 36, Color("8dff9a"), 0.4 * u, true)
+		words("+", at, r * 0.9, Color("8dff9a"), false, false)
+		return
+	var tone: Color = Rules2.tone(skill)
+	var full: bool = data.ult >= Rules2.ULT_COST if slot == "x" else data[slot] > 0
+	var shut: bool = data.hush > 0.0 or data.stun > 0.0
+	var ready: bool = full and not shut
+	if slot == "x" and ready:
+		draw_circle(at, r * (1.16 + 0.06 * sin(_clock * 5.0)), Color(tone, 0.28))
+	draw_circle(at, r, Color(tone, 0.92) if ready else INK)
+	draw_arc(at, r, 0, TAU, 36, Color(PALE, 0.75) if ready else Color(PALE, 0.35), 0.35 * u, true)
+	icon(self, skill, at, Color("120d08") if ready else Color(PALE, 0.42), r * 1.32)
+	if shut and full:
+		draw_line(at + Vector2(-r, r) * 0.6, at + Vector2(r, -r) * 0.6, RED, 0.6 * u, true)
 	if slot == "x":
 		for k in Rules2.ULT_COST:
-			var a := -PI * 0.5 + TAU * (k + 0.5) / Rules2.ULT_COST
-			draw_circle(at + Vector2(cos(a), sin(a)) * (r + 1.1 * u), 0.55 * u, SKILL_TONE if k < data.ult else Color(PALE, 0.25))
-	else:
-		draw_circle(at + Vector2(0, r * 0.62), 0.55 * u, ink if data[slot] > 0 else Color(RED, 0.8))
+			var a := -PI * 0.5 + TAU * (k + 0.08) / Rules2.ULT_COST
+			draw_arc(at, r + 1.1 * u, a, a + TAU * 0.84 / Rules2.ULT_COST, 10, tone if k < data.ult else Color(PALE, 0.22), 0.75 * u, true)
+	if label != "":
+		words(label, at + Vector2(0, -r - 2.4 * u), 2.8 * u, PALE, true)
+	if duel.phase == "conta":
+		words(tr(Rules2.SKILLS[skill][0]), at + Vector2(0, r + (2.6 if slot == "x" else 1.8) * u), 1.9 * u, PALE)
 
 func _draw_keys(me, u: float) -> void:
 	var data: Dictionary = duel.info[duel.my_id]
@@ -326,9 +510,11 @@ func _draw_keys(me, u: float) -> void:
 	draw_circle(base + Vector2(move.x, -move.y) * stick_r * 0.8, 5.6 * u, Color(SUN if me.wish.run else PALE, 0.55 if held.has("stick") else 0.28))
 	var names := {"fire": "TIRO", "fire2": "TIRO", "aim": "MIRA", "jump": "SALTO", "duck": "BAIXAR", "reload": "CARREGAR", "pause": "II", "turn": "⟳", "board": "≡"}
 	for name in keys:
+		if name == "shop":
+			continue
 		var at: Vector2 = keys[name][0]
 		var r: float = keys[name][1]
-		if name in ["q", "e", "x"]:
+		if name in ["q", "e", "c", "x"]:
 			_draw_skill(name, "", at, r, me, data, u)
 			continue
 		var on: bool = held.has(name) or (name == "aim" and _aim_on) or (name == "duck" and me.crouched) or (name == "board" and board)
@@ -343,7 +529,7 @@ func _draw_keys(me, u: float) -> void:
 		var text: String = tr(use_word()) if name == "use" else (tr(names[name]) if names[name].length() > 2 else names[name])
 		words(text, at, r * (0.34 if text.length() > 6 else (0.44 if text.length() > 4 else (0.55 if text.length() > 2 else 0.8))), ink, false, false)
 	if duel.phase == "conta":
-		var buy_at := Vector2(size.x * 0.5, size.y - 22 * u)
+		var buy_at := Vector2(size.x * 0.5, size.y - (64 if tall() else 22) * u)
 		keys.shop = [buy_at, 7.0 * u]
 		draw_circle(buy_at, 7.0 * u, Color("8dff9a"))
 		words(tr("COMPRAR"), buy_at, 2.6 * u, Color("17120a"), false, false)
@@ -440,8 +626,7 @@ func open_menu() -> void:
 	var about := VBoxContainer.new()
 	about.add_child(_line("%s · %s" % [String(preload("res://scripts/progression/skins.gd").CATALOG[duel.skin].name), tr(agent.role)], 3.8 * unit, PALE, true))
 	for slot in ["q", "e", "x"]:
-		var skill: Array = Rules2.SKILLS[agent[slot]]
-		about.add_child(_line("%s %s — %s" % ["★" if slot == "x" else "•", tr(skill[0]), tr(skill[1])], 2.5 * unit, SKILL_TONE if slot == "x" else PALE))
+		about.add_child(_told(agent[slot], 2.5 * unit, slot == "x"))
 	_menu.add_child(about)
 	var row := _row()
 	for k in 3:
@@ -461,6 +646,58 @@ func open_menu() -> void:
 		duel.start(duel.skin, duel.level), 5.5 * unit))
 	_menu.add_child(last)
 
+## Uma linha com o ícone de uma abilidade, o nome e o que faz.
+func _told(skill: String, px: float, ult := false) -> Control:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", int(px * 0.6))
+	var mark := Control.new()
+	mark.custom_minimum_size = Vector2.ONE * px * 1.7
+	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mark.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	mark.draw.connect(func(): icon(mark, skill, mark.size * 0.5, Rules2.tone(skill), px * 1.7))
+	row.add_child(mark)
+	var text := _line("%s — %s" % [tr(Rules2.SKILLS[skill][0]), tr(Rules2.SKILLS[skill][1])], px, SKILL_TONE if ult else PALE)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var wide: float = UiKit.key_font().get_string_size(text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(px)).x + 2.0
+	text.custom_minimum_size.x = minf(wide, size.x * 0.84)
+	row.add_child(text)
+	return row
+
+## Uma abilidade na compra: o ícone e o preço. Tocar compra; tocar outra vez devolve.
+func _tile(skill: String, data: Dictionary, side: float) -> Button:
+	var price: int = Rules2.extra(skill)[2]
+	var mine: bool = data.extra == skill and data.c > 0
+	var can: bool = mine or data.credits + data.spent_extra >= price
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(side, side)
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var tone: Color = Rules2.tone(skill)
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = tone if mine else Color("22222a")
+		box.border_color = PALE if _look_at == skill else Color(tone, 0.0)
+		box.set_border_width_all(int(0.3 * unit))
+		box.set_corner_radius_all(int(0.9 * unit))
+		b.add_theme_stylebox_override(state, box)
+	b.draw.connect(func():
+		var ink := Color("120d08") if mine else (tone if can else Color(PALE, 0.25))
+		icon(b, skill, Vector2(side * 0.5, side * 0.40), ink, side * 0.66)
+		var font := UiKit.key_font()
+		var px := int(side * 0.22)
+		var text := str(price)
+		var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		b.draw_string(font, Vector2((side - wide) * 0.5, side * 0.93), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ink))
+	b.pressed.connect(func():
+		_look_at = skill
+		if can:
+			duel.buy_extra(duel.my_id, skill)
+		open_buy())
+	return b
+
 func open_buy() -> void:
 	close_buy()
 	if duel.phase != "conta":
@@ -469,35 +706,65 @@ func open_buy() -> void:
 	_roles.clear()
 	duel.me.wish.clear()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_shop = _sheet(0.55)
-	_shop.add_child(_line(tr("COMPRA · $ %d") % data.credits, 5.2 * unit, Color("8dff9a"), true))
+	_shop = _sheet(0.62)
+	_shop.add_theme_constant_override("separation", int(1.5 * unit))
+	_shop.add_child(_line(tr("COMPRA · $ %d") % data.credits, 4.6 * unit, Color("8dff9a"), true))
 	var row := _row()
 	for w in Rules2.WEAPONS:
 		var mine: bool = data.weapon == w.id
 		var can: bool = data.credits + data.spent_weapon >= w.price
 		var b := _plate("%s\n$ %d" % [tr(w.name), w.price], mine, func():
 			duel.buy(duel.my_id, w.id)
-			open_buy(), 3.0 * unit)
+			open_buy(), (2.3 if tall() else 2.8) * unit)
 		b.disabled = not can and not mine
-		b.custom_minimum_size = Vector2(0, 12 * unit)
+		b.custom_minimum_size = Vector2(0, 9.5 * unit)
 		row.add_child(b)
 	_shop.add_child(row)
 	var shields := _row()
 	for k in Rules2.SHIELDS.size():
 		var s: Dictionary = Rules2.SHIELDS[k]
 		var mine: bool = data.shield == k
-		var b := _plate("%s\n$ %d" % [tr(s.name), s.price], mine, func():
+		var b := _plate("%s · $ %d" % [tr(s.name), s.price], mine, func():
 			duel.buy_shield(duel.my_id, k)
-			open_buy(), 3.0 * unit)
+			open_buy(), (2.2 if tall() else 2.7) * unit)
 		b.disabled = not mine and data.credits + data.spent_shield < s.price
-		b.custom_minimum_size = Vector2(0, 11 * unit)
 		shields.add_child(b)
 	_shop.add_child(shields)
-	var agent: Dictionary = Rules2.AGENTS[duel.me.skin]
-	for slot in ["q", "e", "x"]:
-		var skill: Array = Rules2.SKILLS[agent[slot]]
-		_shop.add_child(_line("%s %s — %s" % ["★" if slot == "x" else "•", tr(skill[0]), tr(skill[1])], 2.3 * unit, SKILL_TONE if slot == "x" else Color(PALE, 0.85)))
-	_shop.add_child(_plate(tr("PRONTO"), true, func(): close_buy(), 4.6 * unit))
+	# As abilidades do jogo original: uma por ronda.
+	var grid := GridContainer.new()
+	grid.columns = 7 if tall() else 13
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	grid.add_theme_constant_override("h_separation", int(0.9 * unit))
+	grid.add_theme_constant_override("v_separation", int(0.9 * unit))
+	for e in Rules2.EXTRAS:
+		grid.add_child(_tile(e[0], data, (12.0 if tall() else 10.4) * unit))
+	_shop.add_child(grid)
+	_shop.add_child(_told(_look_at if _look_at != "" else (data.extra if data.extra != "" else Rules2.EXTRAS[0][0]), 2.5 * unit))
+	# A jogada da ronda.
+	var brain = duel.brains[duel.my_team]
+	var names: Dictionary = Brain.ATTACKS if duel.my_team == duel.attack else Brain.DEFENCES
+	var plays := _row()
+	plays.add_theme_constant_override("separation", int(0.9 * unit))
+	plays.add_child(_line(tr("PLANO"), 2.4 * unit, SUN))
+	for what in ["auto"] + names.keys():
+		plays.add_child(_plate(tr("AUTO") if what == "auto" else tr(names[what]), _plan_picked() == what, func():
+			_picked = what
+			duel.order(what)
+			open_buy(), (1.7 if tall() else 2.3) * unit))
+	_shop.add_child(plays)
+	if duel.net.role != "client":
+		_shop.add_child(_line(brain.plan_name(), 2.6 * unit, SUN))
+	var ready := _plate(tr("PRONTO"), true, func(): close_buy(), 4.2 * unit)
+	ready.custom_minimum_size.x = 46 * unit
+	ready.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_shop.add_child(ready)
+
+var _picked := "auto"
+
+## A jogada escolhida vale só para o lado em que se está (as do ataque não servem a defender).
+func _plan_picked() -> String:
+	var names: Dictionary = Brain.ATTACKS if duel.my_team == duel.attack else Brain.DEFENCES
+	return _picked if names.has(_picked) else "auto"
 
 func close_buy() -> void:
 	_drop(_shop)

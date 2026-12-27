@@ -12,7 +12,8 @@ const Grenade = preload("res://scripts/fps/fps_grenade.gd")
 const Smoke = preload("res://scripts/fps/fps_smoke.gd")
 const Bot = preload("res://scripts/fps/tactic_bot.gd")
 const Abilities = preload("res://scripts/fps/tactic_abilities.gd")
-const Sound = preload("res://scripts/fps/fps_sound.gd")
+const Brain = preload("res://scripts/fps/tactic_brain.gd")
+const Sound = preload("res://scripts/fps/tactic_sound.gd")
 const Net = preload("res://scripts/fps/tactic_net.gd")
 const Hud = preload("res://scripts/fps/tactic_hud.gd")
 const Fx = preload("res://scripts/presentation/fx.gd")
@@ -38,6 +39,8 @@ var fx
 var sound
 var hud
 var abilities
+var brains: Array = []                 # o chefe de cada equipa (tactic_brain.gd)
+var history: Array = []                # as rondas já jogadas: {attack, site, winner, play}
 var pilots: Array = []
 var info: Array = []
 var me
@@ -72,8 +75,6 @@ var _core: Node3D
 var _time := 0.0
 var net                                 # a rede local (tactic_net.gd); net.role "" a jogar sozinho
 var replaying := false                  # o convidado está só a mostrar uma abilidade alheia
-var _spots := {}                        # atacante visto pelos defensores -> [quando, local]
-var _called := ""                       # o local para onde os defensores já rodaram
 var _beep := 0.0
 var _heart := 0.0
 var _last_winner := -1
@@ -265,11 +266,18 @@ func setup_players(roster: Array, mine_id: int) -> void:
 			label += " ★"                      # um amigo, não um bot
 		info.append({"team": entry.team, "skin": entry.skin, "bot": bot, "name": label, "credits": Rules.CREDITS, "kills": 0, "deaths": 0,
 			"weapon": "pistola", "shield": 0, "armor": 0.0, "q": 1, "e": 1, "ult": 0, "lost": 0, "blind": 0.0, "slow": 0.0, "seen": 0.0, "surge": 0.0, "using": false,
-			"died": false, "spent_weapon": 0, "spent_shield": 0})
+			"died": false, "spent_weapon": 0, "spent_shield": 0, "c": 0, "extra": "", "spent_extra": 0, "last": "", "arm": "", "soak": 0.0, "drunk": 0.0})
+		for field in TIMERS:
+			info[-1][field] = 0.0
 	me = pilots[my_id]
 	me.third = third
+	brains = [Brain.new(), Brain.new()]
+	for team in 2:
+		brains[team].setup(self, team)
+	history = []
 
 func _drop_players() -> void:
+	brains = []
 	for p in pilots:
 		if p._wreck != null and is_instance_valid(p._wreck):
 			p._wreck.queue_free()
@@ -289,8 +297,10 @@ func rematch() -> void:
 func new_match() -> void:
 	score = [0, 0]
 	round_no = 0
+	history = []
 	paused = false
 	feed = []
+	chat = []
 	next_round()
 
 func next_round() -> void:
@@ -302,6 +312,9 @@ func next_round() -> void:
 		if thing.get_script() == Grenade or thing.get_script() == Smoke:
 			thing.queue_free()
 	map.smokes.clear()
+	var ways: RID = get_world_3d().navigation_map
+	if NavigationServer3D.map_get_iteration_id(ways) == 0:
+		NavigationServer3D.map_force_update(ways)            # os caminhos ainda não tinham acordado
 	var slots := [0, 0]
 	for id in pilots.size():
 		var p = pilots[id]
@@ -311,6 +324,8 @@ func next_round() -> void:
 			data.weapon = "pistola"
 			data.shield = 0
 			data.lost = 0
+			data.c = 0
+			data.extra = ""
 			if round_no == 1:
 				data.kills = 0
 				data.deaths = 0
@@ -323,6 +338,11 @@ func next_round() -> void:
 		data.died = false
 		data.spent_weapon = 0
 		data.spent_shield = 0
+		data.spent_extra = 0
+		data.arm = ""
+		data.last = ""
+		for field in TIMERS:
+			data[field] = 0.0
 		var side: int = 0 if data.team == attack else 1
 		p.place(Map.spawn(side == 0, slots[side]))
 		slots[side] += 1
@@ -342,33 +362,19 @@ func next_round() -> void:
 			p.camera.make_current()
 		data.q = 1
 		data.e = 1
-		data.blind = 0.0
-		data.slow = 0.0
-		data.seen = 0.0
-		data.surge = 0.0
 		data.using = false
 		equip(id)
 	watching = -1
-	_spots = {}
-	_called = ""
 	_reset_spike()
-	var attackers: Array = team_of_side(true)
-	var carrier: int = attackers[_dice.randi() % attackers.size()]
-	if my_id in attackers and _dice.randf() < 0.35:
-		carrier = my_id
-	spike.carrier = carrier
-	var site: String = ["A", "B", "C"][_dice.randi() % 3]
-	var guard := 0
 	for id in pilots.size():
-		var bot = info[id].bot
-		if bot != null:
-			bot.fresh()
-			bot.plan(site, guard)
-			if info[id].team != attack:
-				guard += 1
-			bot_buy(id)
-	phase = "conta"
+		if info[id].bot != null:
+			info[id].bot.fresh()
+	phase = "conta"                      # antes dos chefes: só se compra na compra
 	frozen = true
+	# O chefe de cada equipa escolhe a jogada, quem leva o núcleo, o que se compra e quem faz o quê.
+	for brain in brains:
+		brain.new_round()
+	spike.carrier = brains[attack].pick_carrier()
 	clock = Rules.BUY_FIRST if fresh_side else Rules.BUY_TIME
 	left = Rules.ROUND_TIME
 	hud.say(tr("RONDA %d · %s") % [round_no, tr("ATACAS") if my_team == attack else tr("DEFENDES")], 2.2, BLUE)
@@ -406,29 +412,9 @@ func seen_by_team(id: int, team: int) -> bool:
 				return true
 	return false
 
-## Um defensor viu um atacante: com dois vistos à volta do mesmo local, os colegas rodam para lá (fica um a guardar o mais longe).
-func spotted(id: int) -> void:
-	if spike.planted or info[id].team != attack:
-		return
-	var at: Vector3 = pilots[id].global_position
-	var near := ""
-	for key in Map.SITES:
-		if Vector2(at.x, at.z).distance_to((Map.SITES[key] as Rect2).get_center()) < 17.0:
-			near = key
-	if near == "":
-		return
-	_spots[id] = [_time, near]
-	var seen := _spots.values().filter(func(v): return v[1] == near and _time - v[0] < 6.0).size()
-	if seen < 2 or near == _called:
-		return
-	_called = near
-	var center: Vector2 = (Map.SITES[near] as Rect2).get_center()
-	var movers := team_of_side(false).filter(func(k): return info[k].bot != null and pilots[k].alive and info[k].bot.site != near)
-	movers.sort_custom(func(a, b): return Vector2(pilots[a].global_position.x, pilots[a].global_position.z).distance_to(center) < Vector2(pilots[b].global_position.x, pilots[b].global_position.z).distance_to(center))
-	if movers.size() > 1:
-		movers.pop_back()
-	for k in movers:
-		info[k].bot.rotate(near)
+## Alguém da equipa `team` viu o rival `id`: conta ao chefe da equipa, que decide se é para rodar.
+func spotted(id: int, team: int) -> void:
+	brains[team].saw(id)
 
 func reveal(id: int, seconds: float) -> void:
 	info[id].seen = maxf(info[id].seen, seconds)
@@ -471,6 +457,30 @@ func buy_shield(id: int, which: int) -> bool:
 		net.shield.rpc_id(1, which)
 	return true
 
+## A abilidade da ronda, das que há na loja do jogo original. Tocar na que já se tem devolve-a.
+func buy_extra(id: int, skill: String) -> bool:
+	var data: Dictionary = info[id]
+	var line: Array = Rules.extra(skill)
+	if phase != "conta" or line.is_empty():
+		return false
+	if data.extra == skill and data.c > 0:
+		if data.spent_extra <= 0:
+			return false                      # já vinha de outra ronda
+		data.credits += data.spent_extra
+		data.spent_extra = 0
+		data.extra = ""
+		data.c = 0
+	else:
+		if data.credits + data.spent_extra < int(line[2]):
+			return false
+		data.credits += data.spent_extra - int(line[2])
+		data.spent_extra = int(line[2])
+		data.extra = skill
+		data.c = 1
+	if net.role == "client" and id == my_id:
+		net.extra.rpc_id(1, skill)
+	return true
+
 func equip(id: int) -> void:
 	var p = pilots[id]
 	var data: Dictionary = info[id]
@@ -480,9 +490,18 @@ func equip(id: int) -> void:
 	p.weapon_fov = w.fov
 	data.armor = Rules.SHIELDS[data.shield].armor
 
-func bot_buy(id: int) -> void:
+## O que um bot compra. `mood`: "poupa" (a equipa junta para a ronda seguinte), "meia" ou "tudo" — quem diz é o chefe da equipa.
+func bot_buy(id: int, mood := "tudo", wants: Array = []) -> void:
 	var money: int = info[id].credits
-	if money >= 4700 + 1000 and _dice.randf() < 0.18:
+	if mood == "poupa":
+		if money >= 3600:
+			buy(id, "rajada")
+	elif mood == "meia":
+		if money >= 2300:
+			buy(id, "rajada" if _dice.randf() < 0.6 else "cacadeira")
+		elif money >= 1600 and _dice.randf() < 0.5:
+			buy(id, "rajada")
+	elif money >= 4700 + 1000 and _dice.randf() < 0.18:
 		buy(id, "precisao")
 	elif money >= 2900 + 400:
 		buy(id, "fuzil")
@@ -491,26 +510,35 @@ func bot_buy(id: int) -> void:
 	money = info[id].credits
 	if money >= 1000 and info[id].weapon != "pistola":
 		buy_shield(id, 2)
-	elif money >= 400:
+	elif money >= 400 and mood != "poupa":
 		buy_shield(id, 1)
+	if info[id].c <= 0 and mood != "poupa":
+		for skill in wants:
+			if info[id].credits >= int(Rules.extra(skill)[2]) and buy_extra(id, skill):
+				break
 
 func on_skill(id: int, _slot: String, skill: String) -> void:
-	if id == my_id:
-		hud.say(tr(Rules.SKILLS[skill][0]), 0.9, Color("ffd66b"))
-	if Rules.AGENTS[pilots[id].skin]["x"] == skill:
-		var near: bool = pilots[id].global_position.distance_to(me.global_position) < 30.0
-		if info[id].team != my_team:
-			hud.say(tr("ULTIMATE RIVAL: %s") % tr(Rules.SKILLS[skill][0]), 1.6, RED)
-		sound.here("zumbido", 0.35 if near else 0.2, 1.6)
+	if Rules.ULT_ICONS.has(skill):
+		hud.ult_card(id, skill)
+		sound.here("cartao", 0.5 if id == my_id else 0.32)
+	elif id == my_id:
+		hud.say(tr(Rules.SKILLS[skill][0]), 0.9, Rules.tone(skill).lightened(0.2))
+	if not brains.is_empty():
+		for brain in brains:
+			brain.heard_skill(id, skill)
 
 # ---- o tempo
 
 func _process(dt: float) -> void:
 	_time += dt
 	fx.tick(_time)
+	abilities.look.tick(dt)
 	_mark_mat.set_shader_parameter("agora", _time)
 	_fly_bolts(dt)
 	_pace(dt)
+	for item in chat:
+		item[2] -= dt
+	chat = chat.filter(func(c): return c[2] > 0.0)
 	for item in feed:
 		item[3] -= dt
 	feed = feed.filter(func(f): return f[3] > 0.0)
@@ -533,11 +561,15 @@ func _process(dt: float) -> void:
 					sound.here("recarrega_b", 0.8)
 					hud.say(tr("LUTA!"), 0.7)
 					_mouse()
+					for brain in brains:
+						brain.go()
 			"joga":
 				if not spike.planted:
 					left -= dt
 				_states(dt)
 				abilities.tick(dt)
+				for brain in brains:
+					brain.think(dt)
 				_spike(dt)
 				if phase == "joga":
 					_check_end()
@@ -581,17 +613,54 @@ func _pace(dt: float) -> void:
 		view.scaling_3d_scale = minf(view.scaling_3d_scale + 0.06, 1.0)
 		_fast_for = 0.0
 
+## Os estados que passam com o tempo (segundos que faltam). Vão no retrato da rede pela ordem em que aqui estão.
+const TIMERS := ["blind", "slow", "seen", "surge", "stun", "chill", "hush", "mirror", "thorns", "sponge", "rapid", "ghost", "magnet", "pierce", "bounce", "rush", "mend", "laser", "crystal", "acid"]
+
 func _states(dt: float) -> void:
 	for id in pilots.size():
 		var data: Dictionary = info[id]
 		var p = pilots[id]
-		data.blind = maxf(data.blind - dt, 0.0)
-		data.slow = maxf(data.slow - dt, 0.0)
-		data.seen = maxf(data.seen - dt, 0.0)
-		data.surge = maxf(data.surge - dt, 0.0)
-		p.pace_k = 0.5 if data.slow > 0.0 else 1.0
-		p.gun.rate = 0.72 if data.surge > 0.0 else 1.0
+		for field in TIMERS:
+			if data[field] > 0.0:
+				data[field] = maxf(data[field] - dt, 0.0)
+		if data.mend > 0.0 and p.alive and net.role != "client":
+			p.health = minf(p.health + 12.5 * dt, Duel.HEALTH)
+		var pace := 1.0
+		if data.stun > 0.0:
+			pace = 0.12
+		elif data.chill > 0.0:
+			pace = 0.35
+		elif data.slow > 0.0:
+			pace = 0.5
+		if data.rush > 0.0:
+			pace *= 1.25
+		if abilities.casting.has(id):
+			pace *= 0.4
+		elif data.laser > 0.0:
+			pace *= 0.6
+		p.pace_k = pace
+		p.gun.jam = data.stun > 0.0 or data.laser > 0.0 or abilities.casting.has(id)
+		p.gun.free = data.rapid > 0.0
+		p.gun.rate = (0.72 if data.surge > 0.0 else 1.0) * (0.55 if data.rapid > 0.0 else 1.0) * (0.85 if data.rush > 0.0 else 1.0) * (1.8 if data.chill > 0.0 else 1.0)
 		p.gun.haste = 0.6 if data.surge > 0.0 else 1.0
+
+## Atordoado: mal anda, não dispara e perde a ultimate que estava a preparar.
+func stun(id: int, seconds: float) -> void:
+	if info[id].rush > 0.0 or not pilots[id].alive:
+		return
+	info[id].stun = maxf(info[id].stun, seconds)
+	abilities.interrupt(id)
+	if id == my_id:
+		me.shake(0.8)
+	if info[id].bot != null:
+		info[id].bot.seeing = 0.0
+
+## Um abanão que acontece num sítio: ao perto sente-se todo.
+func quake(at: Vector3, force: float) -> void:
+	if me != null:
+		var far: float = me.global_position.distance_to(at)
+		if far < 24.0:
+			me.shake(force * pow(1.0 - far / 24.0, 1.4))
 
 func _spectate(dt: float) -> void:
 	if watching < 0 or not pilots[watching].alive:
@@ -639,9 +708,8 @@ func _spike(dt: float) -> void:
 					_beep = 0.0
 					announce("NÚCLEO PLANTADO EM %s", [spike.site], 2.4)
 					sound.here("abate", 0.8, 0.6)
-					for id in pilots.size():
-						if info[id].bot != null:
-							info[id].bot.on_planted()
+					for brain in brains:
+						brain.on_planted()
 			else:
 				spike.plant = 0.0
 		else:
@@ -723,6 +791,8 @@ func _end_round(side: int, words: String) -> void:
 	clock = Rules.AFTER
 	score[side] += 1
 	_last_winner = side
+	for brain in brains:
+		brain.round_over(side)
 	for id in pilots.size():
 		var data: Dictionary = info[id]
 		data.using = false
@@ -743,18 +813,18 @@ func floor_under(at: Vector3) -> float:
 	var hit: Dictionary = map.ray(at + Vector3(0, 0.5, 0), at + Vector3(0, -9, 0))
 	return hit.position.y if not hit.is_empty() else 0.0
 
-## O primeiro inimigo (ou torre) que um raio de `who` apanha: {} ou {t, part, who | turret}.
-func struck_by(who, from: Vector3, way: Vector3, reach: float) -> Dictionary:
+## O primeiro inimigo (ou torre) que um raio de `who` apanha: {} ou {t, part, who | turret}. `skip`: os que a bala já furou.
+func struck_by(who, from: Vector3, way: Vector3, reach: float, skip: Array = []) -> Dictionary:
 	var team: int = info[who.id].team
 	var best := {}
 	for p in pilots:
-		if info[p.id].team == team or not p.alive:
+		if info[p.id].team == team or not p.alive or skip.has(p.id):
 			continue
 		var hit: Dictionary = p.struck(from, way, reach)
 		if not hit.is_empty() and (best.is_empty() or hit.t < best.t):
 			best = {"t": hit.t, "part": hit.part, "who": p}
 	for turret in abilities.turrets:
-		if turret.team == team:
+		if turret.team == team or skip.has(turret):
 			continue
 		var mid: Vector3 = turret.at + Vector3(0, 0.6, 0)
 		var along: float = (mid - from).dot(way)
@@ -770,67 +840,227 @@ func foe_of(who):
 			best = pilots[k]
 	return best if best != null else who
 
+func shot_tone(who) -> Color:
+	var own := String(Skins.CATALOG[who.skin].shot)
+	return Color(own) if own != "" else Color("5fe6ff")
+
+## Um tiro: sai dos olhos pela mira e segue até bater. As abilidades compradas mudam-lhe o caminho (curvar, furar, saltar,
+## atravessar paredes) e o que faz quando chega. Uma cúpula para-o sempre.
 func fire(who, from: Vector3, way: Vector3, quiet: bool = false) -> void:
-	var wall: Dictionary = map.ray(from, from + way * Duel.REACH)
-	var reach: float = from.distance_to(wall.position) if not wall.is_empty() else Duel.REACH
-	var hit: Dictionary = struck_by(who, from, way, reach)
-	var end: Vector3 = from + way * (float(hit.t) if not hit.is_empty() else reach)
-	var tone: Color = Color(Skins.CATALOG[who.skin].shot) if String(Skins.CATALOG[who.skin].shot) != "" else Color("5fe6ff")
+	var data: Dictionary = info[who.id]
+	var tone := shot_tone(who)
 	var mouth: Vector3 = who.mouth()
-	bolt(mouth, end, tone, 0.075 if who == me else 0.12)
-	if net.role == "host" and not quiet:
-		net.others("tracer", [who.id, mouth, end])
+	var arm := ""
+	if not quiet and data.arm != "":
+		arm = data.arm
+		data.arm = ""
+		tone = Rules.tone(arm)
+		if arm == "certeiro":
+			way = who.aim_way()
+	elif data.ghost > 0.0:
+		tone = Rules.tone("fantasma")
+	elif data.pierce > 0.0:
+		tone = Rules.tone("perfurante")
+	elif data.bounce > 0.0:
+		tone = Rules.tone("ricochete")
+	if data.magnet > 0.0:
+		way = _bend(who, from, way)
 	if not quiet:
 		fx.muzzle(mouth, way, tone, 0.05, 2, 0.16 if who == me else 0.42)
+		if arm != "":
+			fx.star(mouth + way * 0.2, tone, 0.9, 0.12)
+			sound.at("tiro", mouth, 1.0, 26.0, 0.55)
 		if who == me:
-			sound.here("tiro", 0.75, 0.8 if info[my_id].weapon in ["cacadeira", "precisao"] else 1.0)
+			sound.here("tiro", 0.75, 0.8 if data.weapon in ["cacadeira", "precisao"] else 1.0)
 			_buzz(12, 0.25)
 		else:
 			sound.at("tiro", mouth, 0.9, 16.0)
 		for k in pilots.size():
-			if info[k].bot != null and info[k].team != info[who.id].team:
+			if info[k].bot != null and info[k].team != data.team:
 				info[k].bot.hear(from, 45.0)
-	if not hit.is_empty():
-		var w: Dictionary = who.gun.w
-		var hurt: float = Rules.damage_at(w, float(hit.t), "body" if hit.part == "turret" else hit.part)
-		fx.sparks(end, Color("ffe6b0"), 5, 4.0, 0.05, 0.3, -way, 70.0)
-		if hit.part == "turret":
-			hit.turret.hp -= hurt
-			if net.role == "client" and who == me:
-				net.shot.rpc_id(1, mouth, end, -2 - abilities.turrets.find(hit.turret), hurt, "body")
-			return
-		who.gun.hits += 1
-		if hit.part == "head":
-			who.gun.heads += 1
-		if who == me:
-			var data: Dictionary = info[hit.who.id]
-			hud.hit(hit.part == "head", hit.who.health + data.armor - hurt <= 0.0)
-			sound.here("cabeca" if hit.part == "head" else "acerta", 0.8)
-		if net.role == "client" and who == me:
-			net.shot.rpc_id(1, mouth, end, hit.who.id, hurt, hit.part)
-			return
-		damage(hit.who.id, hurt, from, who.id, hit.part)
-	elif not wall.is_empty():
-		var what: String = wall.collider.get_meta("som", "b")
-		if not quiet or randf() < 0.3:
-			fx.impact(end, way, {"b": Color("cfc6ba"), "m": Color("ffd08a"), "w": Color("c99a62")}[what], {"b": "wall", "m": "metal", "w": "brick"}[what], 3, 0.3)
-			_mark(end, wall.normal)
-			sound.at("bate_" + what, end, 0.45, 5.0)
-	if net.role == "client" and who == me and hit.is_empty() and not quiet:
-		net.shot.rpc_id(1, mouth, end, -1, 0.0, "body")
+	var walls := 2 if data.pierce > 0.0 else 0          # quantas paredes finas ainda fura
+	var bounces := 2 if data.bounce > 0.0 else 0
+	var ghost: bool = data.ghost > 0.0
+	var gone := 0.0                                      # quanto já andou
+	var skip: Array = []
+	var start := from                                   # de onde se conta o troço de agora
+	var show := mouth
+	for leg in 7:
+		var far: float = Duel.REACH - gone
+		if far < 0.5:
+			break
+		var wall: Dictionary = {} if ghost else map.ray(start, start + way * far)
+		var reach: float = start.distance_to(wall.position) if not wall.is_empty() else far
+		var hit: Dictionary = struck_by(who, start, way, reach, skip)
+		var stop: Vector3 = start + way * (float(hit.t) if not hit.is_empty() else reach)
+		var dome: Array = abilities.stopped(start, stop)
+		if not dome.is_empty():
+			_tracer(who, show, dome[0], tone, quiet, leg)
+			abilities.dome_hit(dome)
+			if arm == "explosao":
+				_shot_blast(who, dome[0] - way * 0.4)
+			break
+		_tracer(who, show, stop, tone, quiet, leg, not hit.is_empty())
+		if not hit.is_empty():
+			_land(who, hit, gone + float(hit.t), stop, way, show, arm)
+			if arm == "explosao":
+				_shot_blast(who, stop)
+				break
+			if data.pierce > 0.0 or arm == "certeiro":
+				skip.append(hit.turret if hit.part == "turret" else hit.who.id)
+				gone += float(hit.t)
+				start = stop
+				show = stop
+				continue
+			break
+		if wall.is_empty():
+			break
+		gone += reach
+		_splat(wall, stop, way, quiet)
+		if arm == "explosao":
+			_shot_blast(who, stop + wall.normal * 0.15)
+			break
+		if bounces > 0:
+			bounces -= 1
+			way = way.bounce(wall.normal)
+			start = stop + way * 0.03
+			show = stop
+			fx.star(stop, tone, 0.5, 0.1)
+			sound.at("ricochete", stop, 0.35, 8.0, 1.2)
+			continue
+		if walls > 0:
+			# Fura o que tiver até 1,2 m de grossura: a saída é a parede vista do outro lado.
+			walls -= 1
+			var back: Dictionary = map.ray(stop + way * 1.3, stop + way * 0.02)
+			if back.is_empty() or map.inside(stop + way * 1.3):
+				break
+			start = back.position + way * 0.03
+			show = start
+			gone += 1.3
+			continue
+		break
 
-## Todo o dano passa por aqui: o escudo leva primeiro.
+## A bala curva para o rival mais perto da mira.
+func _bend(who, from: Vector3, way: Vector3) -> Vector3:
+	var best := 0.17
+	var out := way
+	for k in enemies_of(who.id):
+		var p = pilots[k]
+		var to: Vector3 = p.chest() - from
+		var off := way.angle_to(to)
+		if off < best and to.length() < 60.0 and map.clear(from, p.chest()):
+			best = off
+			out = to.normalized()
+	return out
+
+## O traço de um troço do tiro; em rede, os outros telemóveis também o veem (quando acerta, vai com o dano, em _land).
+func _tracer(who, a: Vector3, b: Vector3, tone: Color, quiet: bool, leg: int, landed := false) -> void:
+	bolt(a, b, tone, 0.075 if who == me and leg == 0 else 0.12)
+	if net.role == "host" and not quiet:
+		net.others("tracer", [who.id, a, b])
+	elif net.role == "client" and who == me and not quiet and not landed:
+		net.shot.rpc_id(1, a, b, -1, 0.0, "body")
+
+func _splat(wall: Dictionary, end: Vector3, way: Vector3, quiet: bool) -> void:
+	var what: String = wall.collider.get_meta("som", "b")
+	if not quiet or randf() < 0.3:
+		fx.impact(end, way, {"b": Color("cfc6ba"), "m": Color("ffd08a"), "w": Color("c99a62")}[what], {"b": "wall", "m": "metal", "w": "brick"}[what], 3, 0.3)
+		_mark(end, wall.normal)
+		sound.at("bate_" + what, end, 0.45, 5.0)
+
+## A bala chegou a alguém (ou a uma torre).
+func _land(who, hit: Dictionary, far: float, end: Vector3, way: Vector3, mouth: Vector3, arm: String) -> void:
+	var w: Dictionary = who.gun.w
+	var part: String = "body" if hit.part == "turret" else hit.part
+	var hurt: float = Rules.damage_at(w, far, part)
+	if arm == "certeiro":
+		hurt = 150.0
+		fx.star(end, Rules.tone(arm), 1.4, 0.16)
+	fx.sparks(end, Color("ffe6b0"), 5, 4.0, 0.05, 0.3, -way, 70.0)
+	if hit.part == "turret":
+		hit.turret.hp -= hurt
+		if net.role == "client" and who == me:
+			net.shot.rpc_id(1, mouth, end, -2 - abilities.turrets.find(hit.turret), hurt, "body")
+		return
+	who.gun.hits += 1
+	if hit.part == "head":
+		who.gun.heads += 1
+	if who == me:
+		var data: Dictionary = info[hit.who.id]
+		hud.hit(hit.part == "head", hit.who.health + data.armor - hurt <= 0.0)
+		sound.here("cabeca" if hit.part == "head" else "acerta", 0.8)
+	if net.role == "client" and who == me:
+		net.shot.rpc_id(1, mouth, end, hit.who.id, hurt, hit.part)
+		return
+	damage(hit.who.id, hurt, mouth, who.id, hit.part)
+
+## A bala da EXPLOSÃO: rebenta onde acertar.
+func show_burst(at: Vector3) -> void:
+	abilities.look.explosion(at - Vector3(0, 0.4, 0), 2.6, Rules.tone("explosao"))
+	sound.at("explosao", at, 0.9, 26.0, 1.15)
+
+func _shot_blast(who, at: Vector3) -> void:
+	show_burst(at)
+	if net.role == "client":
+		net.blast.rpc_id(1, at)
+		return
+	if net.role == "host":
+		net.others("burst", [at])
+	shot_blast_hurts(who.id, at)
+
+func shot_blast_hurts(id: int, at: Vector3) -> void:
+	for k in enemies_of(id):
+		var p = pilots[k]
+		var far: float = p.chest().distance_to(at)
+		if far < 2.9 and map.ray(at, p.chest()).is_empty():
+			damage(k, lerpf(62.0, 26.0, clampf(far / 2.9, 0.0, 1.0)), at, id, "blast")
+
+var _echo := false                     # o dano devolvido não volta a ser devolvido
+
+## Todo o dano passa por aqui. O escudo leva primeiro; as abilidades de defesa mudam-no pelo caminho.
 func damage(id: int, amount: float, from: Vector3, by: int, part: String) -> void:
 	if net.role == "client" or phase != "joga" or not pilots[id].alive:
 		return
 	var data: Dictionary = info[id]
-	if by >= 0 and info[by].surge > 0.0:
+	var bullet: bool = part in ["head", "body", "legs"]
+	var foe: bool = by >= 0 and by != id
+	if foe and info[by].surge > 0.0:
 		amount *= 1.3
-	var soaked: float = minf(data.armor, amount)
-	data.armor -= soaked
-	var rest := amount - soaked
+	if data.acid > 0.0:
+		amount *= 1.3
+	if data.crystal > 0.0:
+		amount *= 0.6
+	if foe and not _echo:
+		var back := 0.0
+		if data.mirror > 0.0 and bullet:
+			back = amount * 0.5
+			amount *= 0.5
+			abilities.look.aura_hit(id, "espelho", from)
+		if data.thorns > 0.0:
+			back += amount * 0.4
+			abilities.look.aura_hit(id, "espinhos", from)
+		if back > 0.5 and pilots[by].alive:
+			_echo = true
+			damage(by, back, pilots[id].chest(), id, "body")
+			_echo = false
+	if data.sponge > 0.0 and data.soak > 0.0:
+		var drunk := minf(data.soak, amount)
+		data.soak -= drunk
+		amount -= drunk
+		data.drunk += drunk
+		abilities.look.aura_hit(id, "esponja", from)
+		while data.drunk >= 35.0:
+			data.drunk -= 35.0
+			data.ult = mini(data.ult + 1, Rules.ULT_COST)
+		if data.soak <= 0.0:
+			data.sponge = 0.0
+		if amount < 0.5:
+			return
 	var who = pilots[id]
 	var attacker = pilots[by] if by >= 0 else null
+	var soaked: float = 0.0 if foe and info[by].pierce > 0.0 and bullet else minf(data.armor, amount)
+	data.armor -= soaked
+	var rest := amount - soaked
 	if rest > 0.0:
 		who.hurt(rest, from, attacker, part)
 	elif amount > 1.0:
@@ -892,6 +1122,8 @@ func on_down(who, by, part: String) -> void:
 	_tell_down(killer, id, part == "head")
 	if net.role == "host":
 		net.others("down", [id, killer, part == "head"])
+	for brain in brains:
+		brain.fell(id, killer, who.global_position)
 	if spike.get("carrier", -1) == id:
 		spike.carrier = -1
 		spike.at = Vector3(who.global_position.x, floor_under(who.global_position), who.global_position.z)
@@ -1196,12 +1428,48 @@ func quit_match() -> void:
 		DisplayServer.screen_set_orientation(int(ProjectSettings.get_setting("display/window/handheld/orientation", DisplayServer.SCREEN_PORTRAIT)))
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 
+# ---- a equipa fala
+
+var chat: Array = []                    # [quem (-1 o plano), texto, segundos]: o que a tua equipa vai dizendo
+
+func radio(id: int, team: int, key: String, args: Array = []) -> void:
+	if team == my_team and phase != "menu":
+		show_radio(id, key, args)
+	if net.role == "host":
+		net.others("talk", [id, team, key, args])
+
+func show_radio(id: int, key: String, args: Array) -> void:
+	if id >= pilots.size():
+		return
+	var text := tr(key) % args if not args.is_empty() else tr(key)
+	if id < 0:
+		chat = chat.filter(func(c): return c[0] >= 0)
+	chat.append([id, text, 6.0 if id < 0 else 4.0])
+	if chat.size() > 3:
+		chat.pop_front()
+	sound.here("radio", 0.28, 1.5)
+
+## Tu mandas: um local tocado no minimapa ("A", "B", "C") ou a jogada escolhida na compra.
+func order(what: String) -> void:
+	if net.role == "client":
+		net.order.rpc_id(1, what)
+	else:
+		take_order(my_id, what)
+
+func take_order(id: int, what: String) -> void:
+	var brain = brains[info[id].team]
+	if Map.SITES.has(what):
+		if phase == "joga":
+			brain.ask(what)
+	else:
+		brain.choose(what)
+
 # ---- em rede (tactic_net.gd)
 
 const PHASES := ["menu", "conta", "joga", "ronda", "fim"]
 const LETTERS := ["", "A", "B", "C"]
 const SNAP_HEAD := 18
-const SNAP_EACH := 23
+const SNAP_EACH := 25
 
 func begin_net(roster: Array, mine_id: int, p_level: int) -> void:
 	level = p_level
@@ -1227,8 +1495,8 @@ func take_over(id: int) -> void:
 	add_child(bot)
 	bot.setup_team(pilots[id], self, level, id)
 	bot.fresh()
-	bot.plan(["A", "B", "C"][_dice.randi() % 3], 0)
 	info[id].bot = bot
+	brains[info[id].team].joined(id)
 	info[id].name = String(Skins.CATALOG[info[id].skin].name)
 
 func announce(key: String, args: Array = [], seconds: float = 2.0, team: int = -1) -> void:
@@ -1295,8 +1563,7 @@ func show_shot(id: int, from: Vector3, end: Vector3) -> void:
 	if id >= pilots.size():
 		return
 	var who = pilots[id]
-	var shot_tone := String(Skins.CATALOG[who.skin].shot)
-	var tone: Color = Color(shot_tone) if shot_tone != "" else Color("5fe6ff")
+	var tone := shot_tone(who)
 	bolt(from, end, tone, 0.12)
 	fx.muzzle(from, (end - from).normalized(), tone, 0.05, 2, 0.42)
 	sound.at("tiro", from, 0.9, 16.0)
@@ -1310,9 +1577,18 @@ func replay(id: int, skill: String, point: Vector3, seed_value: int) -> void:
 	if id >= pilots.size() or not Rules.SKILLS.has(skill):
 		return
 	replaying = true
-	abilities._dice.seed = seed_value
-	abilities._do(id, pilots[id], skill, null if point == Vector3.INF else point)
+	abilities.play(id, skill, null if point == Vector3.INF else point, seed_value)
+	if not Rules.ULT_ICONS.has(skill) and skill != "eco":
+		info[id].last = skill
 	on_skill(id, "", skill)
+	replaying = false
+
+## O convidado: a ultimate de alguém saiu mesmo, e para este sítio.
+func released(id: int, skill: String, point: Vector3, seed_value: int) -> void:
+	if id >= pilots.size() or not Rules.SKILLS.has(skill):
+		return
+	replaying = true
+	abilities.release(id, skill, null if point == Vector3.INF else point, seed_value)
 	replaying = false
 
 func remote_hurt(amount: float, from: Vector3) -> void:
@@ -1355,8 +1631,22 @@ func snapshot() -> PackedFloat32Array:
 			if Rules.WEAPONS[k].id == i.weapon:
 				weapon = k
 		d.append_array(PackedFloat32Array([at.x, at.y, at.z, v.x, v.y, v.z, p.yaw, p.pitch, p.lean, _flags(id), p.health, i.armor, weapon, i.shield, i.credits,
-			i.kills, i.deaths, i.ult, i.q, i.e, i.seen, i.blind, i.slow]))
+			i.kills, i.deaths, i.ult, i.q, i.e, i.c, _extra_index(i.extra), 1.0 if abilities.casting.has(id) else 0.0, i.soak, _state_bits(i)]))
 	return d
+
+func _extra_index(skill: String) -> int:
+	for k in Rules.EXTRAS.size():
+		if Rules.EXTRAS[k][0] == skill:
+			return k
+	return -1
+
+## Que estados tem alguém agora, num número só (quanto lhes falta, contam os outros por si).
+func _state_bits(data: Dictionary) -> int:
+	var bits := 0
+	for k in TIMERS.size():
+		if data[TIMERS[k]] > 0.0:
+			bits |= 1 << k
+	return bits
 
 func apply_snap(d: PackedFloat32Array) -> void:
 	if pilots.is_empty() or d.size() != SNAP_HEAD + pilots.size() * SNAP_EACH or int(d[5]) != round_no:
@@ -1398,9 +1688,16 @@ func apply_snap(d: PackedFloat32Array) -> void:
 		i.ult = int(d[k + 17])
 		i.q = int(d[k + 18])
 		i.e = int(d[k + 19])
-		i.seen = d[k + 20]
-		i.blind = d[k + 21]
-		i.slow = d[k + 22]
+		i.c = int(d[k + 20])
+		var own := int(d[k + 21])
+		i.extra = Rules.EXTRAS[own][0] if own >= 0 and own < Rules.EXTRAS.size() else ""
+		if d[k + 22] < 0.5 and abilities.casting.has(id) and abilities.casting[id].left < Rules.WINDUP - 0.4:
+			abilities.interrupt(id)
+		i.soak = d[k + 23]
+		var bits := int(d[k + 24])
+		for t in TIMERS.size():
+			# O anfitrião diz quem tem o quê; o relógio de cada um já anda aqui, só se acerta.
+			i[TIMERS[t]] = maxf(i[TIMERS[t]], 0.25) if bits >> t & 1 else 0.0
 		if i.weapon != weapon or p.gun.w.get("id", "") != weapon:
 			i.weapon = weapon
 			p.gun.w = Rules.weapon(weapon)

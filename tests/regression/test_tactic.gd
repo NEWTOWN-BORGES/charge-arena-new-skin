@@ -1,6 +1,6 @@
 extends SceneTree
-# O TÁTICO 5 contra 5 em 1.ª pessoa (scripts/fps/tactic_*.gd): compra, mapa com A, B e C, plantar, desarmar, rebentar,
-# as abilidades e ultimates dos 12 robôs, a troca de lado e o fim da partida.
+# O TÁTICO 5 contra 5 em 1.ª pessoa (scripts/fps/tactic_*.gd): compra, mapa com A, B e C, as jogadas dos bots, plantar, desarmar,
+# rebentar, as abilidades dos 12 robôs, as compradas e as ultimates (que se preparam e se podem interromper), a troca de lado e o fim.
 const Rules = preload("res://scripts/fps/tactic_rules.gd")
 const Map = preload("res://scripts/fps/tactic_map.gd")
 const Bot = preload("res://scripts/fps/tactic_bot.gd")
@@ -49,6 +49,109 @@ func go() -> void:
 	d.clock = 0.0
 	await until(func(): return d.phase == "joga", 2.0)
 
+## As jogadas: o chefe reparte a equipa conforme o que se escolhe, e obedece a quem joga.
+func plays() -> void:
+	var brain = d.brains[d.my_team]
+	check(d.my_team == d.attack and brain.jobs.size() == 5, "The brain gives everyone a job")
+	var bots: Array = brain.bots()
+	for play in brain.ATTACKS:
+		d.take_order(d.my_id, play)
+		var mine := bots.filter(func(k): return brain.jobs[k].site == brain.site)
+		check(brain.play == play and Map.SITES.has(brain.site) and not mine.is_empty(), "Attack play: %s" % play)
+		match play:
+			"finta":
+				check(brain.bait != "" and brain.bait != brain.site and bots.any(func(k): return brain.jobs[k].noise and brain.jobs[k].site == brain.bait), "The fake makes noise at another site")
+			"dividir":
+				check(bots.any(func(k): return brain.jobs[k].gate == "frente") and bots.any(func(k): return brain.jobs[k].gate != "frente"), "The split comes through two doors")
+			"controlo":
+				var where := {}
+				for k in bots:
+					where[brain.jobs[k].site] = true
+				check(where.size() == 3, "Control spreads over the three sites")
+	var other = d.brains[1 - d.my_team]
+	for play in other.DEFENCES:
+		other.choose(play)
+		var count := {}
+		for k in other.bots():
+			count[other.jobs[k].site] = count.get(other.jobs[k].site, 0) + 1
+		check(other.play == play and count.size() == 3 and count.values().max() <= 3, "Defence play: %s %s" % [play, str(count)])
+	other.choose("auto")
+	d.take_order(d.my_id, "auto")
+	check(d.pilots.size() == 10 and d.spike.carrier in d.team_of(d.my_id), "Someone carries the core")
+	# A poupar não se compram fuzis.
+	var poor: int = other.bots()[0]
+	d.info[poor].credits = 1500
+	d.info[poor].weapon = "pistola"
+	d.bot_buy(poor, "poupa")
+	check(d.info[poor].weapon == "pistola", "Saving money means pistols")
+	d.info[poor].credits = Rules.CREDITS
+
+## As ultimates preparam-se e param-se; a cúpula para as balas; os estados mudam o dano.
+func powers() -> void:
+	var id: int = d.my_id
+	var foe: int = d.team_of_side(d.my_team != d.attack)[0]
+	var data: Dictionary = d.info[id]
+	d.me.place(Map.spawn(true, 2))
+	d.me.health = 100.0
+	data.ult = Rules.ULT_COST
+	check(d.abilities.cast(id, "x") and d.abilities.casting.has(id) and data.ult == 0, "An ultimate starts by winding up")
+	d.stun(id, 0.5)
+	check(not d.abilities.casting.has(id) and data.stun > 0.0, "A stun breaks it")
+	data.stun = 0.0
+	data.ult = Rules.ULT_COST
+	d.abilities.cast(id, "x")
+	check(await until(func(): return not d.abilities.casting.has(id), 2.0), "Otherwise it goes off")
+	data.extra = "adrenalina"
+	data.c = 1
+	check(d.abilities.cast(id, "c") and data.rush > 0.0 and data.extra == "" and data.last == "adrenalina", "The bought ability is used once")
+	d.stun(id, 1.0)
+	check(data.stun == 0.0, "And adrenaline shrugs a stun off")
+	d.abilities.clear()
+	for field in d.TIMERS:
+		data[field] = 0.0
+		d.info[foe][field] = 0.0
+	# A cúpula.
+	var p = d.pilots[foe]
+	p.place(Map.spawn(true, 0))
+	p.global_position = d.me.global_position + Vector3(0, 0, -8.0)
+	p.global_position.y = d.floor_under(p.global_position + Vector3(0, 0.4, 0)) + 0.05
+	p.health = 100.0
+	d.info[foe].armor = 0.0
+	data.armor = 0.0
+	await ticks(3)
+	var way: Vector3 = (p.chest() - d.me.eye()).normalized()
+	d.abilities._do(foe, p, "cupula", null)
+	d.fire(d.me, d.me.eye(), way)
+	check(p.health == 100.0, "The dome stops the bullet")
+	d.abilities.clear()
+	d.fire(d.me, d.me.eye(), way)
+	check(p.health < 100.0, "Without it, it hits")
+	# O dano: escudo, perfurante, espelho, cristal, esponja, ácido.
+	var hits := func(field: String) -> float:
+		p.health = 100.0
+		d.me.health = 100.0
+		if field != "":
+			d.info[foe][field] = 5.0
+		d.damage(foe, 20.0, d.me.eye(), id, "body")
+		if field != "":
+			d.info[foe][field] = 0.0
+		return 100.0 - p.health
+	check(hits.call("") == 20.0 and is_equal_approx(hits.call("crystal"), 12.0) and is_equal_approx(hits.call("acid"), 26.0), "Crystal softens, acid worsens")
+	check(is_equal_approx(hits.call("mirror"), 10.0) and is_equal_approx(d.me.health, 90.0), "The mirror sends half back")
+	check(is_equal_approx(hits.call("thorns"), 20.0) and is_equal_approx(d.me.health, 92.0), "Thorns sting")
+	d.info[foe].soak = 70.0
+	d.info[foe].ult = 0
+	hits.call("sponge")
+	hits.call("sponge")
+	check(d.info[foe].ult == 1 and d.info[foe].soak == 30.0, "The sponge drinks shots and charges the ultimate")
+	d.info[foe].armor = 50.0
+	data.pierce = 3.0
+	check(hits.call("") == 20.0 and d.info[foe].armor == 50.0, "Piercing ignores the shield")
+	data.pierce = 0.0
+	check(hits.call("") == 0.0 and d.info[foe].armor == 30.0, "A plain bullet does not")
+	p.health = 100.0
+	d.me.health = 100.0
+
 func run() -> void:
 	Engine.physics_ticks_per_second = 360
 	Engine.time_scale = 6.0
@@ -63,13 +166,23 @@ func run() -> void:
 	me = d.me
 	check(d.pilots.size() == 10 and d.phase == "conta" and d.frozen, "Ten robots, a buy phase first")
 	var mine: Array = d.team_of(d.my_id).map(func(k): return d.info[k].skin)
-	check(mine.size() == 5 and mine.has(3) and d.info.all(func(i): return i.weapon == "pistola" and i.credits == Rules.CREDITS), "Five against five, pistols and %d credits" % Rules.CREDITS)
+	check(mine.size() == 5 and mine.has(3) and d.info.all(func(i): return i.weapon == "pistola" and i.credits + i.spent_shield + i.spent_extra == Rules.CREDITS), "Five against five, pistols and %d credits" % Rules.CREDITS)
 	check(mine.all(func(s): return mine.count(s) == 1), "No robot twice on a team")
 	# A compra.
 	d.info[d.my_id].credits = 5000
 	check(d.buy(d.my_id, "fuzil") and d.info[d.my_id].credits == 2100 and me.gun.w.mag == 25, "Buying the rifle takes its price")
 	check(d.buy_shield(d.my_id, 2) and d.info[d.my_id].armor == 50.0 and d.info[d.my_id].credits == 1100, "And the heavy shield")
 	check(not d.buy(d.my_id, "precisao"), "No sniper without the money")
+	check(d.buy_extra(d.my_id, "gelo") and d.info[d.my_id].credits == 700 and d.abilities.skill_of(d.my_id, "c") == "gelo", "A shop ability in the third slot")
+	check(d.buy_extra(d.my_id, "emp") and d.info[d.my_id].credits == 700 and d.info[d.my_id].extra == "emp", "Another one gives the first one back")
+	check(d.buy_extra(d.my_id, "emp") and d.info[d.my_id].credits == 1100 and d.info[d.my_id].extra == "", "Touching it again returns it")
+	d.hud.open_buy()
+	check(d.hud._shop.find_children("*", "Button", true, false).size() >= Rules.EXTRAS.size() + Rules.WEAPONS.size() + 3, "The shop shows them all")
+	d.hud.close_buy()
+	for skill in Rules.SKILLS:
+		var cell: String = Rules.icon(skill)
+		check(d.hud.CELLS.has(cell) or d.hud.MapKey.power_cell(cell) >= 0, "An icon for %s" % skill)
+	plays()
 	# O mapa: os locais, e caminhos das bases até eles.
 	await ticks(10)
 	var reaches := func(from: Vector3, goal: Vector3) -> bool:
@@ -103,7 +216,7 @@ func run() -> void:
 	d.add_child(bot)
 	bot.setup_team(me, d, 1, d.my_id)
 	d.info[d.my_id].bot = bot
-	bot.plan("A", 0)
+	d.brains[d.my_team].joined(d.my_id)
 	# Plantar: sem defensores à vista, o núcleo vai parar a um local.
 	var attackers: Array = d.team_of_side(true)
 	var defenders: Array = d.team_of_side(false)
@@ -112,7 +225,8 @@ func run() -> void:
 	d.spike.carrier = attackers[1]
 	var planter: int = attackers[1]
 	var credits: int = d.info[planter].credits
-	check(await until(func(): return d.spike.planted, 60.0), "The carrier walks to a site and plants")
+	check(await until(func(): return d.spike.planted, 95.0), "The team gathers, goes in, and the carrier plants")
+	check(d.brains[d.attack].stage == "guardar" and d.brains[1 - d.attack].stage == "reunir", "Attackers take their posts, defenders gather to retake")
 	check(Map.site_at(d.spike.at) == d.spike.site and d.spike.site != "" and d.spike.carrier == -1 and d.info[planter].credits > credits, "Planted at %s, the planter is paid" % d.spike.site)
 	# Desarmar: os atacantes saem e um defensor chega.
 	park(attackers)
@@ -121,14 +235,14 @@ func run() -> void:
 	d.pilots[saver].global_position = d.map.near(d.spike.at + Vector3(0, 0, 2.5)) + Vector3(0, 0.1, 0)
 	wake([saver])
 	var before: int = d.score[1 - d.attack]
-	check(await until(func(): return d.phase == "ronda", 30.0) and d.score[1 - d.attack] == before + 1, "A defender defuses and wins the round")
+	check(await until(func(): return d.phase == "ronda", 44.0) and d.score[1 - d.attack] == before + 1, "A defender defuses and wins the round")
 	# Rebentar.
 	wake(attackers + defenders)
 	check(await until(func(): return d.phase == "conta", 8.0) and d.round_no == 2, "Then the next buy phase")
 	await go()
 	park(defenders)
 	d.spike.carrier = attackers[0]
-	check(await until(func(): return d.spike.planted, 60.0), "Planted again")
+	check(await until(func(): return d.spike.planted, 95.0), "Planted again")
 	park(attackers)
 	before = d.score[d.attack]
 	check(await until(func(): return d.phase == "ronda", Rules.SPIKE_TIME + 4.0) and d.score[d.attack] == before + 1, "It blows up and the attackers win")
@@ -139,6 +253,7 @@ func run() -> void:
 	for k in d.pilots.size():
 		if d.info[k].bot != null:
 			d.info[k].bot.set_physics_process(false)
+	await powers()
 	for skill in Rules.SKILLS:
 		me = d.me
 		if not me.alive:
@@ -149,7 +264,7 @@ func run() -> void:
 		d.abilities._do(d.my_id, me, skill, point)
 		await ticks(20)
 	await ticks(60 * 9)
-	check(true, "Every ability and ultimate of the twelve robots runs")
+	check(true, "Every ability and ultimate runs")
 	# A troca de lado ao meio.
 	d.round_no = Rules.HALF
 	d.next_round()

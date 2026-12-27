@@ -69,6 +69,9 @@ func run() -> void:
 	await ticks(20)
 	check(guest.buy(mine, "fuzil"), "The guest buys a rifle")
 	check(await until(func(): return host.info[mine].weapon == "fuzil" and host.info[mine].credits == 1100, 3.0), "The host takes the money")
+	check(guest.buy_extra(mine, "adrenalina") and await until(func(): return host.info[mine].extra == "adrenalina" and host.info[mine].credits == 800, 3.0), "And for the ability of the round")
+	guest.order("dividir")
+	check(await until(func(): return host.brains[host.my_team].play == "dividir", 3.0), "The guest can choose the team's play")
 	# Andar.
 	for k in host.pilots.size():
 		if host.info[k].bot != null:
@@ -95,6 +98,11 @@ func run() -> void:
 	# Abilidades: a do convidado gasta no anfitrião; a do anfitrião vê-se no convidado.
 	guest.abilities.cast(mine, "q")
 	check(guest.info[mine].q == 0 and await until(func(): return host.info[mine].q == 0, 3.0), "The guest's ability is spent on the host")
+	check(guest.abilities.cast(mine, "c") and await until(func(): return host.info[mine].rush > 0.0 and host.info[mine].extra == "", 3.0), "So is the bought one")
+	host.info[mine].ult = Rules.ULT_COST
+	check(await until(func(): return guest.info[mine].ult == Rules.ULT_COST, 3.0) and guest.abilities.cast(mine, "x"), "The guest winds up the ultimate")
+	check(await until(func(): return host.abilities.casting.has(mine), 2.0) and await until(func(): return not host.abilities.casting.has(mine) and not guest.abilities.casting.has(mine), 4.0), "It goes off on both phones")
+	check(guest.info[mine].ult == 0 and host.info[mine].ult == 0, "And it is spent")
 	var clouds: int = guest.map.smokes.size()
 	var caster: int = host.team_of(mine).filter(func(k): return host.info[k].bot != null)[0]
 	var smoke_at: Vector3 = host.pilots[caster].global_position + Vector3(3, 0, 0)
@@ -137,5 +145,5 @@ func run() -> void:
 	guest = null
 	await create_timer(1.0).timeout
 	if failures == 0:
-		print("PASS TACTIC NET: room found, lobby, round, buy, movement, shot, abilities, plant, next round, half time, death, leaving")
+		print("PASS TACTIC NET: room found, lobby, round, buy, movement, shot, abilities, ultimate, plant, next round, half time, death, leaving")
 	quit(1 if failures > 0 else 0)
