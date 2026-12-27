@@ -7,7 +7,7 @@
 The shots are blasters: a wire struck at one end, whose high notes run ahead of the low ones, with
 a snap in front, a thump under it and its own echo; every robot has its own wire. The robots with no
 gun throw something else (scripts/presentation/shot_forms.gd) and sound like it: a blade through the
-air, a drill let go, a dose blown out, a chain running, a crossbow's string, a leaf. The powers are
+air, a drill let go, a dose blown out, a chain running, a katana's edge, a leaf. The powers are
 built from the same few materials - fire, arcs of electricity, air, ice, metal, low booms - with
 the room around them, band-limited so nothing whines on a phone speaker. The ultimate's two-second
 charge is a low hum that swells, with a heartbeat that speeds up and a breath of air at the top.
@@ -337,7 +337,7 @@ def shot(robot, variant):
     bend = (1.0, 1.045, 0.958)[variant]
     bolt = wire(seconds, f0 * bend, f1 * bend, tau * (1.0, 0.92, 1.1)[variant], grit) * env(seconds, 0.0008, 10.5)
     low = boom(min(seconds, 0.3), 190 if f1 > 200 else 140, 62 if f1 > 200 else 44, 13)
-    x = mix(bolt * 0.85, low * thump * 0.8, snap(0.004) * 0.55)
+    x = mix(bolt * 0.85, low * thump * 1.05, snap(0.004) * 0.75)
     if kind == "metal":
         x = mix(x, clank(430 * bend, 0.22) * 0.42)
     elif kind == "glass":
@@ -358,6 +358,9 @@ def shot(robot, variant):
         x = mix(x * 0.8, lowpass(noise(seconds), 900) * env(seconds, 0.002, 12) * 0.9)
     elif kind == "sun":
         x = mix(x, shimmer(seconds, [64, 68, 71], 0.55, 7), band(noise(seconds), 900, 5000) * env(seconds, 0.004, 14) * 0.25)
+    # After the bolt: the air it tears going away, and the gun's action slamming back.
+    x = mix(x, at(seconds + 0.04, whoosh(0.22, 2600 * bend, 500, rise=False) * 0.18, 0.012),
+            at(seconds + 0.09, mix(clank(240 * bend, 0.11) * 0.20, snap(0.004) * 0.22), 0.088 + 0.006 * variant))
     return echo(x, (62 + 6 * variant, 0.26), (131, 0.12))
 
 
@@ -419,13 +422,12 @@ def anchor(variant):
     return echo(mix(x, push * 0.85, boom(0.30, 170, 52, 12) * 1.05, swish(0.40, 0.06, 240, 3200, 0.035) * 0.55, clank(330 * bend, 0.26) * 0.42, snap(0.004) * 0.4), (72, 0.2))
 
 
-def string(variant):
-    """FAISCA's crossbow: the string, the stock, and the current that goes with the arrow."""
+def katana(variant):
+    """FAISCA's thunder katana: the blade whips through the air, rings high and throws lightning off its edge."""
     bend = (1.0, 1.07, 0.94)[variant]
-    t = t_of(0.36)
-    pluck = sum(np.sin(2 * np.pi * 174 * bend * n * t * (1 + 0.010 * np.exp(-t * 30))) * np.exp(-t * (11 + 5 * n)) / n for n in range(1, 9))
-    stock = band(noise(0.06), 600, 2600) * env(0.06, 0.0008, 60)
-    return echo(mix(pluck * 0.52, stock * 0.8, swish(0.36, 0.045, 800, 8200, 0.020) * 0.62, arc(0.28, 12, 130, 7000) * 0.42, snap(0.003) * 0.7), (60 + 5 * variant, 0.24), (127, 0.1))
+    x = mix(swish(0.40, 0.045, 420 * bend, 8400 * bend, 0.024), steel(0.40, [f * bend for f in (1760, 2794, 4186, 5919)], 12.0) * 0.34,
+            arc(0.30, 10, 140, 7600) * 0.55, boom(0.18, 180, 70, 18) * 0.45, snap(0.004) * 0.6)
+    return echo(x, (58 + 5 * variant, 0.24), (120, 0.1))
 
 
 def leaf(variant):
@@ -438,7 +440,7 @@ def leaf(variant):
     return echo(mix(pop * 0.85, at(0.34, flutter, 0.02) * 0.62, swish(0.34, 0.05, 600, 6000, 0.026) * 0.50, boom(0.14, 210, 95, 22) * 0.5), (57, 0.16))
 
 
-THROWN = {3: leaf, 4: bore, 5: lambda v: blade(v, True), 7: string, 8: dose, 9: anchor, 10: lambda v: blade(v, False)}
+THROWN = {3: leaf, 4: bore, 5: lambda v: blade(v, True), 7: katana, 8: dose, 9: anchor, 10: lambda v: blade(v, False)}
 
 
 def hit(variant):

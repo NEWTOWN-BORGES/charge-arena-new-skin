@@ -17,6 +17,8 @@ extends RefCounted
 
 const Robots = preload("res://scripts/presentation/robots.gd")
 const Clips = preload("res://scripts/presentation/robot_clips.gd")
+const Forms = preload("res://scripts/presentation/shot_forms.gd")
+const SHOT_TIME := 0.45           # quanto dura o gesto de um disparo
 const Smear = preload("res://scripts/presentation/robot_smear.gd")
 const GRAVITY := 9.8
 const CADENCE := 2.7          # voltas por segundo, no máximo: um robô baixo estica o passo em vez de zumbir
@@ -183,6 +185,9 @@ var _cut_from := 1.0                # de que lado: 1 = da direita
 var _swing := 0.0                   # onde vai a lâmina: 1 = toda à direita, 0 = em frente, -1 = toda à esquerda
 var _lift := 0.0                    # e a que altura aponta (rad)
 var _edge := 0.0                    # 1 = a cortar; 0 = a lâmina aponta em frente, como uma arma
+var _shot_t := 9.0                  # há quanto tempo disparou (quem não corta)
+var _shot_form := 0
+var _shot_side := 1.0               # cada disparo roda para um lado
 var _hold := 0.0                    # quanto a mão esquerda ampara a arma
 var _calm := 9.0
 var _look := Vector2.ZERO
@@ -287,6 +292,49 @@ func cut() -> float:
 	_edge = 1.0
 	_swing = _cut_from
 	return _cut_from
+
+## Quem não corta também se mexe a sério a disparar: um gesto por forma do disparo (shot_forms.gd), com o lado a alternar.
+func fire(form: int) -> void:
+	_shot_side = -_shot_side
+	_shot_form = form
+	_shot_t = 0.0
+
+func _shot_pose(p: Pose, w: float) -> void:
+	var t: float = _shot_t
+	var s: float = _shot_side
+	var kickback: float = exp(-t * 10.0) * w                            # o coice: chega de uma vez e vai-se
+	var thrust: float = sin(clampf(t / 0.30, 0.0, 1.0) * PI) * w        # o gesto de atirar: vai e volta
+	match _shot_form:
+		Forms.BURST:
+			var heavy: float = kickback * float(style.get("recoil", 1.0))
+			p.chest += Vector3(0.20, 0.32 * s, 0.09 * s) * heavy          # o ombro vai atrás, ora um ora outro
+			p.hips.y += 0.14 * s * heavy
+			p.at += Vector3(0.030 * s, -0.045, 0.085) * heavy             # e o peso salta para trás
+			p.arm_r.x += 0.30 * heavy                                     # o cano sobe
+			p.bend_r += 0.22 * heavy
+			p.head.x -= 0.12 * heavy
+		Forms.DRILL:       # BIGORNA: puxa o peso atrás e atira-o com o corpo todo
+			var back: float = sin(clampf(t / 0.12, 0.0, 1.0) * PI) * w
+			var push: float = sin(clampf((t - 0.08) / 0.34, 0.0, 1.0) * PI) * w
+			p.chest += Vector3(0.16 * back - 0.32 * push, -0.28 * s * push, 0.0)
+			p.hips.y -= 0.18 * s * push
+			p.at += Vector3(0.0, -0.07 * push, 0.06 * back - 0.14 * push)
+		Forms.NEEDLE:      # BATIDA: uma estocada de esgrima
+			p.arm_r = p.arm_r.lerp(Vector3(1.60, 0.0, 0.05), thrust)
+			p.bend_r = lerpf(p.bend_r, 0.05, thrust)
+			p.chest += Vector3(-0.18, 0.36 * s, 0.0) * thrust
+			p.at.z -= 0.13 * thrust
+		Forms.HOOK:        # GANCHO: arremessa com o ombro, como quem lança a âncora
+			var wind: float = sin(clampf(t / 0.14, 0.0, 1.0) * PI) * w
+			var heave: float = sin(clampf((t - 0.10) / 0.32, 0.0, 1.0) * PI) * w
+			p.arm_r.x += 0.45 * heave - 0.50 * wind
+			p.chest += Vector3(-0.18 * heave, 0.45 * wind - 0.42 * heave, -0.08 * heave)
+			p.hips.y += 0.20 * wind - 0.22 * heave
+			p.at += Vector3(0.0, -0.05 * heave, 0.07 * wind - 0.09 * heave)
+		Forms.LEAF:        # BROTO: um lançar de pulso, de um lado ao outro, com um saltinho
+			p.arm_r += Vector3(0.20, 0.0, 0.85 * s) * thrust
+			p.chest += Vector3(-0.08, -0.44 * s, 0.07 * s) * thrust
+			p.at.y += 0.06 * thrust
 
 func _cutting(dt: float) -> void:
 	if _cut_t > 5.0:
@@ -823,6 +871,9 @@ func _weapon(p: Pose, dt: float, aim_pitch: float, sprint: float) -> void:
 		p.chest += Vector3(-0.10 * through, -0.54 * _swing, -0.09 * _swing) * w
 		p.hips.y -= 0.20 * _swing * w
 		p.at += Vector3(-0.030 * _swing, -0.030 * through, -0.080 * through) * w
+	if _shot_t < SHOT_TIME:
+		_shot_t += dt
+		_shot_pose(p, smoothstep(0.25, 0.85, deploy) * (1.0 - _mantle) * (1.0 - _roll))
 
 ## De arma apontada: joelhos dobrados, um pé à frente e o tronco por cima da arma; a cada tiro o braço sobe, o ombro vai atrás e o
 ## peso passa para a perna de trás. A andar de lado, as pernas cruzam por baixo e o tronco fica na mira.

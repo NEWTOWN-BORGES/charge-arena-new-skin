@@ -5522,6 +5522,9 @@ func shot_feedback(team: int, local: bool = false, pilot: int = -1) -> void:
 	if ShotForms.blade(form):
 		slash(pilot, team, form, local)
 		return
+	var shooter = Motion.of(units[pilot].get_node("Body"))
+	if shooter != null:
+		shooter.fire(form)
 	var gun: Node3D = units[pilot].get_node("Body/Gun")
 	gun.get_node("Flash").scale = Vector3.ONE * (0.42 if form == ShotForms.BURST else 0.001)
 	var origin = muzzle_of(pilot)
