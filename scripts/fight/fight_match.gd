@@ -1,0 +1,1035 @@
+extends Node3D
+## A LUTA 1 contra 1: duas equipas de três robôs num ringue redondo, e só um de cada lado a lutar de cada vez. Os outros dois são
+## suportes: chama-se por eles a meio do combate, e troca-se de líder. A vida, a energia e as trocas são da equipa. Aqui estão as
+## regras, as rondas, a câmara e o que um golpe faz; os lutadores são fight_robot.gd, as abilidades fight_powers.gd, as ultimates
+## fight_cinema.gd, o rival fight_brain.gd e o ecrã fight_hud.gd.
+
+const Rules = preload("res://scripts/fight/fight_rules.gd")
+const Fighter = preload("res://scripts/fight/fight_robot.gd")
+const Arena = preload("res://scripts/fight/fight_arena.gd")
+const Powers = preload("res://scripts/fight/fight_powers.gd")
+const Cinema = preload("res://scripts/fight/fight_cinema.gd")
+const Brain = preload("res://scripts/fight/fight_brain.gd")
+const Sound = preload("res://scripts/fight/fight_sound.gd")
+const Hud = preload("res://scripts/fight/fight_hud.gd")
+const Look = preload("res://scripts/fps/tactic_fx.gd")
+const Fx = preload("res://scripts/presentation/fx.gd")
+const Finish = preload("res://scripts/presentation/arena_finish.gd")
+const PcLook = preload("res://scripts/presentation/pc_look.gd")
+const Video = preload("res://scripts/settings/video_settings.gd")
+const Wreck = preload("res://scripts/presentation/robot_wreck.gd")
+const Skins = preload("res://scripts/progression/skins.gd")
+const Wings = preload("res://scripts/presentation/wings.gd")
+const Robots = preload("res://scripts/presentation/robots.gd")
+const BLUE := Color("35bff2")
+const RED := Color("f4505f")
+const SAVE := "user://fight.cfg"
+
+# O que os robôs e as peças do jogo pedem a quem os mostra.
+var materials := {}
+var shapes := {}
+var theme := {"sky_low": Color("dfeaf2"), "sky_mid": Color("86c2ee"), "sky_top": Color("3f8edb")}
+var quality_level := 2
+var key_light: DirectionalLight3D
+var shadows := false
+
+var map
+var fx
+var look
+var sound
+var hud
+var powers
+var cinema
+var pilots: Array = []                 # os seis, por esta ordem: três da equipa 0, três da 1
+var models: Array = []                 # a tua equipa em pose, por trás do menu
+var info: Array = []
+var sides: Array = []                  # o que é de cada equipa
+var me                                 # o teu líder
+var my_team := 0
+var phase := "menu"                    # menu, entra, luta, cena, ko, ronda, fim
+var time := 0.0                        # o tempo do combate: pára nos impactos e abranda nas cenas
+var clock := Rules.ROUND_TIME
+var round_no := 0
+var level := 1
+var picks := [0, 7, 10]                # a tua equipa (skins), o líder primeiro
+var paused := false
+var upright := false
+var camera: Camera3D
+var wreck
+var _stop := 0.0                       # quanto falta do impacto
+var _drag := 1.0                       # a câmara lenta
+var _drag_left := 0.0
+var _phase_t := 0.0
+var _axis := 0.0                       # a direção da câmara, a perseguir a linha entre os dois
+var _shake := 0.0
+var _punch := 0.0
+var _fov := 56.0
+var _eye := Vector3(0, 3, 12)
+var _aim := Vector3(0, 1, 0)
+var _winner := -1
+var _scale_was := 1.0
+var _models_were: Array = []
+
+func _ready() -> void:
+	name = "Luta"
+	# Os golpes pedem o corpo articulado: fora dos APKs (que já os trazem) pede-se aqui os modelos novos.
+	_models_were = Robots.force_new
+	if not Robots.use_new("bit_novo"):
+		Robots.force_new = Robots.NEW_ROBOTS.values()
+	get_tree().quit_on_go_back = false
+	_scale_was = get_viewport().scaling_3d_scale
+	load_choices()
+	if Video.is_a15_build():
+		# O A15 começa mais leve e só sobe até onde se aguenta liso.
+		quality_level = 1
+		get_viewport().scaling_3d_scale = minf(_scale_was, 0.72)
+	map = Arena.new()
+	add_child(map)
+	map.build(self)
+	_make_air()
+	fx = Fx.new()
+	fx.quality = 2 if PcLook.on() else 1
+	add_child(fx)
+	sound = Sound.new()
+	add_child(sound)
+	look = Look.new()
+	look.name = "Efeitos"
+	add_child(look)
+	look.setup(self)
+	powers = Powers.new()
+	powers.game = self
+	add_child(powers)
+	cinema = Cinema.new()
+	cinema.game = self
+	add_child(cinema)
+	camera = Camera3D.new()
+	camera.name = "Camara"
+	camera.fov = 56.0
+	camera.near = 0.08
+	camera.far = 400.0
+	add_child(camera)
+	camera.make_current()
+	hud = Hud.new()
+	hud.game = self
+	var layer := CanvasLayer.new()
+	layer.layer = 5
+	add_child(layer)
+	layer.add_child(hud)
+	turn_screen(upright)
+	open_menu()
+
+func _exit_tree() -> void:
+	get_viewport().scaling_3d_scale = _scale_was
+	Robots.force_new = _models_were
+	if wreck != null and is_instance_valid(wreck) and wreck.get_parent() == null:
+		wreck.free()
+
+func load_choices() -> void:
+	var saved := ConfigFile.new()
+	if saved.load(SAVE) == OK:
+		var list = saved.get_value("luta", "equipa", picks)
+		if list is Array and list.size() == 3 and list.all(func(k): return k is int and k >= 0 and k < 12):
+			picks = list
+		level = clampi(int(saved.get_value("luta", "nivel", 1)), 0, 2)
+		upright = bool(saved.get_value("luta", "alto", false))
+
+func save_choices() -> void:
+	var saved := ConfigFile.new()
+	saved.load(SAVE)
+	saved.set_value("luta", "equipa", picks)
+	saved.set_value("luta", "nivel", level)
+	saved.set_value("luta", "alto", upright)
+	saved.save(SAVE)
+
+func turn_screen(up: bool) -> void:
+	upright = up
+	if OS.has_feature("mobile"):
+		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_PORTRAIT if up else DisplayServer.SCREEN_SENSOR_LANDSCAPE)
+	save_choices()
+
+func _make_air() -> void:
+	var way := Vector3(-0.45, -0.78, -0.42).normalized()
+	key_light = DirectionalLight3D.new()
+	key_light.basis = Basis.looking_at(way)
+	key_light.light_color = Color("fff1dc")
+	key_light.light_energy = 1.25
+	key_light.shadow_enabled = false
+	if PcLook.on():
+		PcLook.sun(key_light, 46.0)
+		shadows = true
+	add_child(key_light)
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-24, 150, 0)
+	fill.light_color = Color("cfe2ff")
+	fill.light_energy = 0.55
+	PcLook.fill(fill)
+	add_child(fill)
+	var air := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = theme.sky_mid
+	Finish.environment(env, quality_level)
+	air.environment = env
+	add_child(air)
+
+func sphere(parent: Node3D, pos: Vector3, scale_value: Vector3, color: Color, luminous: bool = false) -> MeshInstance3D:
+	var out := MeshInstance3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = 0.5
+	ball.height = 1.0
+	ball.radial_segments = 14
+	ball.rings = 7
+	out.mesh = ball
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	if luminous:
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	out.material_override = mat
+	out.position = pos
+	out.scale = scale_value
+	parent.add_child(out)
+	return out
+
+# ---- a partida
+
+func open_menu() -> void:
+	phase = "menu"
+	_drop()
+	map.clean()
+	map.board("")
+	show_team()
+	hud.open_menu()
+
+## A equipa escolhida posa no ringue enquanto se escolhe: o líder à frente, os suportes ao lado.
+func show_team() -> void:
+	for k in 3:
+		var fresh := false
+		if models.size() <= k:
+			var f = Fighter.new()
+			add_child(f)
+			f.setup(self, 90 + k, my_team, k, picks[k])
+			models.append(f)
+			fresh = true
+		var f = models[k]
+		if f.skin != picks[k]:
+			f.dress(picks[k])
+			fresh = true
+			look.tower(f.position, 0.3, 1.3, 2.4, f.shot, 0.4)
+		if fresh:
+			var spot: Vector3 = [Vector3(0, 0, 0.9), Vector3(-1.45, 0, -0.5), Vector3(1.45, 0, -0.5)][k]
+			f.place(spot, spot + Vector3(-spot.x * 0.12, 0, 5))
+			f.enter("vence")
+			f.play(["heroi", "cruza", "cruza"][k] if not f.blade() else "heroi", 1.0, 0.15)
+
+## Começa: a tua equipa contra três dos outros robôs.
+func start(mine: Array, p_level: int, theirs: Array = []) -> void:
+	picks = mine.duplicate()
+	level = p_level
+	save_choices()
+	if theirs.is_empty():
+		var rest: Array = range(12).filter(func(k): return not mine.has(k))
+		rest.shuffle()
+		theirs = rest.slice(0, 3)
+	_drop()
+	for team in 2:
+		sides.append({"team": team, "crew": [], "lead": 0, "life": Rules.LIFE, "shown": Rules.LIFE, "energy": Rules.ENERGY_START, "guard": Rules.GUARD, "guard_wait": 0.0, "swaps": float(Rules.SWAPS), "bar": 0.0,
+			"wait": [0.0, 0.0, 0.0], "lead_wait": 0.0, "wins": 0, "combo": 0, "combo_hurt": 0.0, "combo_t": 0.0, "best": 0, "awake_t": 0.0, "awoke": false, "brain": null})
+	for team in 2:
+		for slot in 3:
+			var id := team * 3 + slot
+			info.append({"team": team, "name": ""})
+			var f = Fighter.new()
+			add_child(f)
+			f.setup(self, id, team, slot, (mine if team == my_team else theirs)[slot])
+			info[id].name = String(Skins.CATALOG[f.skin].name)
+			pilots.append(f)
+			sides[team].crew.append(id)
+	var brain = Brain.new()
+	brain.setup(self, 1 - my_team, level)
+	sides[1 - my_team].brain = brain
+	wreck = Wreck.new()
+	round_no = 0
+	next_round()
+
+func _drop() -> void:
+	powers.clear()
+	look.clear()
+	cinema.stop()
+	for f in pilots + models:
+		f.queue_free()
+	models = []
+	if wreck != null and is_instance_valid(wreck):
+		if wreck.get_parent() == null:
+			wreck.free()
+		else:
+			wreck.queue_free()
+	wreck = null
+	pilots = []
+	info = []
+	sides = []
+	me = null
+
+func next_round() -> void:
+	round_no += 1
+	powers.clear()
+	look.clear()
+	if wreck != null and wreck.get_parent() != null:
+		# O que caiu na ronda anterior volta a montar-se por inteiro.
+		wreck.queue_free()
+		wreck = Wreck.new()
+		for f in pilots:
+			if not f.alive:
+				f.dress(f.skin)
+				f.alive = true
+	for side in sides:
+		side.life = Rules.LIFE
+		side.shown = Rules.LIFE
+		side.energy = Rules.ENERGY_START if round_no == 1 else maxf(side.energy, Rules.ENERGY_START)
+		side.guard = Rules.GUARD
+		side.swaps = float(Rules.SWAPS)
+		side.wait = [0.0, 0.0, 0.0]
+		side.lead_wait = 0.0
+		side.combo = 0
+		side.combo_t = 0.0
+		if side.awake_t > 0.0:
+			_sleep(side)
+		side.awoke = false
+	clock = Rules.ROUND_TIME
+	_stop = 0.0
+	_drag = 1.0
+	_drag_left = 0.0
+	for team in 2:
+		var way := 1.0 if team == my_team else -1.0
+		for slot in 3:
+			var f = pilots[sides[team].crew[slot]]
+			f.place(Vector3([0.0, -2.2, 2.2][slot], 0, way * (5.2 + (1.5 if slot > 0 else 0.0))), Vector3([0.0, -2.2, 2.2][slot], 0, 0))
+			f.enter("entra")
+			f.play("cruza" if slot > 0 else "energia", 1.0, 0.2)
+	me = leader(my_team)
+	_axis = 0.0
+	phase = "entra"
+	_phase_t = 0.0
+	map.clean()
+	map.board(tr("RONDA %d") % round_no, Color("ffcf48"), 2.6)
+	hud.round_card(round_no)
+	sound.here("vs", 0.6)
+	if hud.touch:
+		hud.place_keys()
+
+func leader(team: int):
+	return pilots[sides[team].crew[sides[team].lead]]
+
+func brain_of(team: int):
+	return sides[team].brain
+
+func tone_of(team: int) -> Color:
+	return BLUE if team == my_team else RED
+
+func floor_under(_at: Vector3) -> float:
+	return 0.0
+
+func _process(real: float) -> void:
+	real = minf(real, 0.05)
+	if paused:
+		return
+	var dt := real
+	# O mundo pára um instante em cada impacto, e abranda nas cenas.
+	if _stop > 0.0:
+		_stop -= real
+		dt = real * 0.04
+	if _drag_left > 0.0:
+		_drag_left -= real
+		dt *= _drag
+	time += dt
+	fx.tick(time)
+	look.tick(dt)
+	_shake = maxf(_shake - real * 2.6, 0.0)
+	_punch = lerpf(_punch, 0.0, minf(real * 9.0, 1.0))
+	if phase == "menu" or pilots.is_empty():
+		for f in models:
+			f.tick(dt)
+			f.draw_body(dt)
+		_menu_camera(real)
+		map.follow(camera)
+		return
+	_phase_t += dt
+	match phase:
+		"entra":
+			if _phase_t > 2.6:
+				phase = "luta"
+				_phase_t = 0.0
+				for team in 2:
+					for id in sides[team].crew:
+						if pilots[id] == leader(team):
+							pilots[id].loose()
+						else:
+							_leave(pilots[id])
+				hud.shout(tr("LUTA!"))
+				map.board("")
+				map.cheer(0.8)
+				sound.here("solta", 0.8)
+		"luta":
+			clock = maxf(clock - dt, 0.0)
+			_run_sides(dt)
+			powers.tick(dt)
+			if clock <= 0.0:
+				_time_over()
+		"cena":
+			cinema.tick(dt)
+			powers.tick(dt)
+		"ko":
+			if _phase_t > 1.7:
+				_after_ko()
+		"ronda":
+			if _phase_t > 2.4:
+				next_round()
+	if phase == "luta" and brain_of(1 - my_team) != null:
+		brain_of(1 - my_team).think(dt)
+	if phase == "luta" and brain_of(my_team) != null:
+		brain_of(my_team).think(dt)
+	for f in pilots:
+		f.tick(dt)
+	_part_them()
+	for f in pilots:
+		f.draw_body(dt)
+	for side in sides:
+		side.shown = move_toward(side.shown, side.life, real * (90.0 if side.combo_t <= 0.0 else 0.0))
+	me = leader(my_team)
+	_camera(real)
+	map.follow(camera)
+	_pace(real)
+
+var _slow_for := 0.0
+var _fast_for := 0.0
+
+## Se o telemóvel não aguenta 60, o 3D desce um pouco de definição; se sobra, volta a subir.
+func _pace(dt: float) -> void:
+	if not OS.has_feature("mobile"):
+		return
+	var view := get_viewport()
+	var fps := Engine.get_frames_per_second()
+	_slow_for = _slow_for + dt if fps < 50.0 else 0.0
+	_fast_for = _fast_for + dt if fps > 58.0 else 0.0
+	if _slow_for > 1.2 and view.scaling_3d_scale > 0.56:
+		view.scaling_3d_scale = maxf(view.scaling_3d_scale - 0.12, 0.55)
+		_slow_for = 0.0
+	elif _fast_for > 9.0 and view.scaling_3d_scale < (0.84 if Video.is_a15_build() else 0.99):
+		view.scaling_3d_scale = minf(view.scaling_3d_scale + 0.06, 1.0)
+		_fast_for = 0.0
+
+func _run_sides(dt: float) -> void:
+	for side in sides:
+		side.swaps = minf(side.swaps + dt / Rules.SWAP_BACK, float(Rules.SWAPS))
+		side.guard_wait = maxf(side.guard_wait - dt, 0.0)
+		if side.guard_wait <= 0.0:
+			side.guard = minf(side.guard + Rules.GUARD_BACK * dt, Rules.GUARD)
+		side.lead_wait = maxf(side.lead_wait - dt, 0.0)
+		for k in 3:
+			side.wait[k] = maxf(side.wait[k] - dt, 0.0)
+		if side.combo_t > 0.0:
+			side.combo_t -= dt
+			if side.combo_t <= 0.0:
+				side.best = maxi(side.best, side.combo)
+				side.combo = 0
+				side.combo_hurt = 0.0
+		if side.awake_t > 0.0:
+			side.awake_t -= dt
+			side.energy = minf(side.energy + 7.0 * dt, Rules.ENERGY)
+			if side.awake_t <= 0.0:
+				_sleep(side)
+
+## Os dois líderes não se atravessam.
+func _part_them() -> void:
+	if phase != "luta":
+		return
+	var a = leader(0)
+	var b = leader(1)
+	if a.state in ["investida", "preso"] or b.state in ["investida", "preso"] or absf(a.position.y - b.position.y) > 1.5:
+		return
+	var d := Vector2(b.position.x - a.position.x, b.position.z - a.position.z)
+	var far := d.length()
+	if far < 0.95:
+		var way := d / far if far > 0.01 else Vector2(0, 1)
+		var push := (0.95 - far) * 0.5
+		a.position -= Vector3(way.x, 0, way.y) * push
+		b.position += Vector3(way.x, 0, way.y) * push
+
+# ---- o que um golpe faz
+
+## Um golpe de `att` (ou de uma coisa dele) chega a `vic`. Devolve: nada, acerta, defende, perfeita, quebra.
+func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
+	if phase != "luta" or vic.safe > 0.0 or vic != leader(vic.team) or vic.state in ["fora", "entra", "sai", "preso", "ult", "esquiva", "levanta", "chao"]:
+		return "nada"
+	var own: Dictionary = sides[att.team]
+	var his: Dictionary = sides[vic.team]
+	var origin: Vector3 = att.position if from == Vector3.INF else from
+	var way := Vector3(vic.position.x - origin.x, 0, vic.position.z - origin.z)
+	way = way.normalized() if way.length() > 0.05 else att.ahead()
+	var big: bool = h.get("forte", false)
+	var tone: Color = h.get("tom", att.shot)
+	var at: Vector3 = vic.chest() - way * 0.35 + Vector3(randf_range(-0.15, 0.15), randf_range(-0.2, 0.3), 0)
+	var kind: String = h.tipo
+	if vic.state == "guarda" and vic.ahead().dot(way) < 0.2 and kind != "agarra":
+		if vic.t < Rules.PERFECT and from == Vector3.INF:
+			# Mesmo em cima do golpe: quem bateu é que cambaleia.
+			att.vel = -way * 8.0
+			att.enter("atingido")
+			att.stun = 0.75
+			att.play("leva_a", 1.0, 0.03)
+			his.energy = minf(his.energy + 10.0, Rules.ENERGY)
+			impact(at, -way, Color("fff2b8"), 1.1, 0.10)
+			look.ring(at, 0.3, 2.4, 0.06, Color("fff2b8"), 0.35)
+			sound.at("perfeita", at, 1.0)
+			hud.flash_word(vic.team, tr("DEFESA PERFEITA"))
+			return "perfeita"
+		his.guard -= float(h.dano) * (1.05 if big else 0.62)
+		his.guard_wait = 1.1
+		his.life = maxf(his.life - float(h.dano) * 0.08, 1.0)
+		vic.vel = way * (6.5 if big else 3.2)
+		if his.guard <= 0.0:
+			his.guard = Rules.GUARD * 0.65
+			vic.break_guard(1.55)
+			impact(at, way, Color("ff9a5a"), 1.8, 0.16)
+			look.ring(vic.position + Vector3(0, 0.1, 0), 0.4, 3.4, 0.08, Color("ff9a5a"), 0.5)
+			fx.debris(at, [Color("fff2d8"), tone_of(vic.team)], 14, 6.0, 0.16, 0.9)
+			sound.at("quebra", at, 1.0)
+			hud.flash_word(att.team, tr("GUARDA QUEBRADA"))
+			return "quebra"
+		impact(at, way, Color("bfe4ff"), 0.6, 0.03)
+		sound.at("defende", at, 0.8)
+		return "defende"
+	if phase != "luta":
+		return "nada"
+	if vic.state == "investida" and h.get("de_longe", false) and not big:
+		impact(at, way, tone, 0.4, 0.0)            # quem investe passa por cima dos disparos
+		return "nada"
+	own.combo += 1
+	own.combo_t = Rules.COMBO_GAP + (0.6 if kind in ["lanca", "longe"] else 0.0)
+	var hurt := float(h.dano) * float(att.kit.forca) * maxf(1.0 - 0.055 * maxi(own.combo - 3, 0), 0.34)
+	if att.awake:
+		hurt *= 1.2
+	if own.brain != null:
+		hurt *= float(Rules.BRAINS[own.brain.level].dano)
+	if vic.state == "energia":
+		hurt *= 1.15
+	if vic.armor > 0.0:
+		hurt *= 0.6
+	own.combo_hurt += hurt
+	own.energy = minf(own.energy + Rules.GAIN_HIT * float(h.get("ganha", 1.0)), Rules.ENERGY)
+	his.energy = minf(his.energy + Rules.GAIN_HURT, Rules.ENERGY)
+	own.bar = minf(own.bar + hurt * 0.10, Rules.TEAM_COST)
+	his.bar = minf(his.bar + hurt * 0.06, Rules.TEAM_COST)
+	impact(at, way, tone, (1.5 if big else 0.85) * float(h.get("brilho", 1.0)), float(h.get("para", 0.05)))
+	sound.at(("corta_forte" if big else "corta") if h.get("lamina", false) else ("soco_forte" if big else "soco"), at, 1.0)
+	if att == me or vic == me:
+		_buzz(40 if big else 18, 0.7 if big else 0.35)
+	hud.struck(att.team, own.combo, own.combo_hurt)
+	map.cheer(0.5 if big else 0.2)
+	if big:
+		map.big_hit(tone_of(att.team), 0.55)
+	his.life -= hurt
+	if his.life <= 0.0:
+		his.life = 0.0
+		_knock_out(vic, way)
+		return "acerta"
+	if vic.armor > 0.0 and not big:
+		look.aura_hit(vic.id, "couraca", at)
+		return "acerta"
+	var up: bool = not vic.grounded()
+	if up and kind in ["leve", "medio"]:
+		kind = "ar"
+	if vic.juggled >= 9 and kind in ["ar", "lanca", "varre"]:
+		kind = "cai"                                # no ar não se fica para sempre
+	var push := way
+	var seconds := 0.44
+	match kind:
+		"leve":
+			push = way * 2.4
+		"medio":
+			push = way * 4.2
+			seconds = 0.58
+		"lanca":
+			push = way * 1.6 + Vector3(0, 12.2, 0)
+		"varre":
+			push = way * 3.0 + Vector3(0, 6.4, 0)
+		"cai":
+			push = way * 2.5 + Vector3(0, -24.0 if vic.position.y > 0.6 else 5.0, 0)
+		"longe":
+			push = way * 17.5 + Vector3(0, 5.6, 0)
+		"ar":
+			push = way * 1.8 + Vector3(0, 3.4, 0)
+		"agarra":
+			push = way * 0.5
+			seconds = 0.9
+			kind = "medio"
+	vic.take_hit(kind, push * float(h.get("empurra", 1.0)), float(h.get("atordoa", seconds)))
+	return "acerta"
+
+## O que se vê e se sente num impacto: faíscas, uma estrela, a onda, a câmara a abanar e o mundo parado um instante.
+func impact(at: Vector3, way: Vector3, tone: Color, size: float, stop: float) -> void:
+	_stop = maxf(_stop, stop)
+	fx.star(at, tone.lightened(0.45), 1.5 * size, 0.13)
+	fx.glow(at, tone, 1.3 * size, 0.16, 1.5)
+	fx.sparks(at, tone.lightened(0.35), int(9 * size), 9.0, 0.09, 0.35, way + Vector3(0, 0.25, 0), 50.0, -9.0)
+	var flat := look.Light.ring(look, at, 1.0, 0.07, tone.lightened(0.3)) as Node3D
+	flat.basis = Basis.looking_at(way if absf(way.y) < 0.9 else Vector3.FORWARD, Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5)
+	look.act(flat, 0.22, func(n: Node3D, k: float, _d: float) -> void:
+		var b := n.basis.orthonormalized()
+		n.basis = b.scaled(Vector3.ONE * lerpf(0.2, 1.5 * size, 1.0 - pow(1.0 - k, 2.0)))
+		look.dim(n, (1.0 - k) * 0.9))
+	if size > 1.0:
+		for k in 5:
+			var side: Vector3 = fx.cone_direction(way, 70.0)
+			look.bolts.stroke([at, at + side * randf_range(1.2, 2.4) * size], 0.03, tone.lightened(0.4), 0.16)
+	shake(0.16 * size)
+	_punch = maxf(_punch, 0.5 * size) if size > 1.0 else _punch
+
+func shake(much: float) -> void:
+	_shake = minf(_shake + much, 1.1)
+
+func quake(at: Vector3, force: float) -> void:
+	shake(force * 0.55 * clampf(1.4 - at.distance_to(_aim) / 18.0, 0.2, 1.0))
+
+func slow_motion(share: float, seconds: float) -> void:
+	_drag = share
+	_drag_left = seconds
+
+func _buzz(ms: int, force: float) -> void:
+	if OS.has_feature("android"):
+		Input.vibrate_handheld(ms, force)
+
+# ---- o que os lutadores pedem
+
+func spend(team: int, much: float) -> bool:
+	if sides[team].energy < much:
+		if team == my_team:
+			hud.poor()
+		return false
+	sides[team].energy -= much
+	return true
+
+func start_power(f, what: String) -> bool:
+	if phase != "luta" or not spend(f.team, float(Rules.POWERS[what].custo)):
+		return false
+	f.begin_power(what)
+	hud.named(f.team, what)
+	sound.at("abilidade", f.chest(), 0.5, 1.2)
+	look.ring(f.position + Vector3(0, 0.1, 0), 0.3, 1.6, 0.07, Rules.tone(what), 0.35)
+	return true
+
+func start_ult(f) -> bool:
+	if phase != "luta" or f != leader(f.team):
+		return false
+	var side: Dictionary = sides[f.team]
+	if side.bar >= Rules.TEAM_COST and side.energy >= Rules.ULT_COST * 0.5:
+		side.bar = 0.0
+		side.energy -= Rules.ULT_COST * 0.5
+		cinema.team_ult(f)
+		return true
+	if not spend(f.team, Rules.ULT_COST):
+		return false
+	cinema.ult(f)
+	return true
+
+func charge_starts(f) -> void:
+	sound.at("carrega", f.chest(), 0.7)
+	look.mark(f.position, 3.0, look.Light.Mark.SEAL, f.shot, 0.7)
+
+func charge(f, dt: float) -> void:
+	var side: Dictionary = sides[f.team]
+	side.energy = minf(side.energy + Rules.CHARGE * smoothstep(0.0, 0.5, f.t) * dt, Rules.ENERGY)
+	if fmod(time, 0.06) < dt:
+		var a := randf() * TAU
+		var r := randf_range(0.5, 1.3)
+		var at: Vector3 = f.position + Vector3(cos(a) * r, randf_range(0.0, 0.4), sin(a) * r)
+		fx.emit("glow", at, Vector3(-cos(a) * 0.6, randf_range(3.0, 6.0), -sin(a) * 0.6), f.shot.lightened(0.2), 0.30, 0.05, 0.45)
+		look.bolts.stroke([at, at + Vector3(0, randf_range(1.0, 1.9), 0)], 0.028, f.shot, 0.16)
+	if fmod(time, 0.28) < dt:
+		look.ring(f.position + Vector3(0, 0.08, 0), 0.4, 1.9, 0.06, f.shot, 0.4)
+		fx.debris(f.position + Vector3(0, 0.05, 0), [Color("d8d2c4")], 2, 2.6, 0.08, 0.6)
+		shake(0.03)
+
+func charge_ends(_f) -> void:
+	pass
+
+func jumped(f, twice: bool) -> void:
+	sound.at("salto", f.position, 0.5, 1.2 if twice else 1.0)
+	if twice:
+		look.ring(f.position, 0.2, 1.3, 0.08, f.shot, 0.3)
+	else:
+		fx.smoke(f.position + Vector3(0, 0.1, 0), Color("e6dfd2"), 4, 0.6, 0.45, 0.4, 0.2)
+
+func landed(f, fall: float) -> void:
+	if fall > 7.0:
+		fx.smoke(f.position + Vector3(0, 0.1, 0), Color("e6dfd2"), int(minf(fall * 0.5, 12.0)), 0.8, 0.6, 0.7, 0.3)
+		sound.at("cai", f.position, clampf(fall / 18.0, 0.3, 1.0))
+	if fall > 15.0:
+		look.mark(f.position, 4.6, look.Light.Mark.SHOCK, Color("fff0d8"), 0.5)
+		look.mark(f.position, 3.2, look.Light.Mark.BURN, Color("d8b890"), 1.6)
+		fx.debris(f.position + Vector3(0, 0.1, 0), [Color("d8d2c4"), Color("a39a8a")], 12, 7.0, 0.17, 1.0)
+		shake(0.5)
+
+func stepped(f) -> void:
+	sound.at("passo", f.position, 0.25)
+	if f.vel.length() > 7.0:
+		fx.smoke(f.position + Vector3(0, 0.05, 0), Color("e6dfd2"), 1, 0.45, 0.35, 0.2, 0.2)
+
+func swung(f, h: Dictionary) -> void:
+	sound.at("lamina" if h.get("lamina", false) else ("gira_forte" if h.get("forte", false) else "gira"), f.chest(), 0.5, f.pace())
+
+func dashed(f) -> void:
+	sound.at("investida", f.chest(), 0.8)
+	look.burst_of_speed(f.position, f.aim_way(), f.shot)
+	fx.smoke(f.position + Vector3(0, 0.15, 0), Color("e6dfd2"), 7, 0.8, 0.5, 0.5, 0.2)
+
+func chased(f) -> void:
+	sound.at("salto", f.position, 0.7, 1.3)
+	look.ring(f.position + Vector3(0, 0.1, 0), 0.3, 2.0, 0.08, f.shot, 0.35)
+
+## As duas investidas uma contra a outra: ninguém ganha, saltam os dois para trás.
+func clash(a, b) -> void:
+	var at: Vector3 = (a.chest() + b.chest()) * 0.5
+	var way: Vector3 = (b.position - a.position)
+	way.y = 0.0
+	way = way.normalized() if way.length() > 0.05 else Vector3.FORWARD
+	impact(at, way, Color("fff2b8"), 2.0, 0.18)
+	look.mark(Vector3(at.x, 0, at.z), 7.0, look.Light.Mark.SHOCK, Color("fff2b8"), 0.6)
+	look.tower(Vector3(at.x, 0, at.z), 0.5, 3.6, 1.8, Color("fff2b8"), 0.4)
+	sound.at("embate", at, 1.0)
+	for pair in [[a, -1.0], [b, 1.0]]:
+		pair[0].enter("esquiva")
+		pair[0].play("esquiva", 1.0, 0.04)
+		pair[0].vel = way * pair[1] * 12.0
+
+func shoot(f) -> void:
+	powers.bolt(f)
+	sound.at("disparo", f.mouth(), 0.7, randf_range(0.95, 1.1))
+
+## Contra a borda do ringue: uma barreira de luz devolve quem lá bate com força.
+func at_edge(f, out: Vector3, speed: float) -> void:
+	if f.state == "voa" and speed > 9.0 and phase == "luta":
+		var at: Vector3 = f.chest() + out * 0.4
+		f.vel = -out * 6.5 + Vector3(0, 6.2, 0)
+		f.spin = 3.0
+		impact(at, -out, Color("9fe8ff"), 1.4, 0.09)
+		map.ring_hit(at, 1.0)
+		sound.at("barreira", at, 1.0)
+		var side: Dictionary = sides[f.team]
+		side.life = maxf(side.life - 14.0, 1.0)
+		sides[1 - f.team].combo_t = maxf(sides[1 - f.team].combo_t, 0.9)
+	elif speed > 5.0:
+		map.ring_hit(f.chest() + out * 0.4, 0.35)
+
+# ---- a troca: fugir a meio de um golpe
+
+## Fica um boneco de sucata no sítio, e o robô aparece atrás de quem o estava a bater.
+func swap(f) -> bool:
+	var side: Dictionary = sides[f.team]
+	if phase != "luta" or side.swaps < 1.0 or f != leader(f.team):
+		return false
+	side.swaps -= 1.0
+	var enemy = f.foe()
+	var was: Vector3 = f.position
+	powers.decoy(f)
+	var behind: Vector3 = enemy.position - enemy.ahead() * 2.0
+	behind.y = maxf(enemy.position.y, 0.0) if enemy.position.y > 0.8 else 0.0
+	f.position = map.near(behind) + Vector3(0, behind.y, 0)
+	f.vel = Vector3.ZERO
+	f.safe = 0.40
+	f.juggled = 0
+	f.spin = 0.0
+	f._tilt = 0.0
+	f.loose()
+	f.face(enemy.position)
+	look.blink(was, f.position, f.shot)
+	sound.at("troca", f.chest(), 1.0)
+	sides[enemy.team].combo_t = 0.01
+	hud.flash_word(f.team, tr("TROCA!"))
+	return true
+
+# ---- os suportes e a mudança de líder
+
+## Um suporte entra, faz o que sabe e sai. Devolve se veio.
+func call_support(team: int, slot: int) -> bool:
+	var side: Dictionary = sides[team]
+	if phase != "luta" or slot == side.lead or side.wait[slot] > 0.0:
+		return false
+	var f = pilots[side.crew[slot]]
+	var boss = leader(team)
+	if f.state != "fora" or boss.state in ["preso", "ult"]:
+		return false
+	side.wait[slot] = Rules.SUPPORT_WAIT
+	side.bar = minf(side.bar + 6.0, Rules.TEAM_COST)
+	var enemy = boss.foe()
+	var what: String = f.kit.apoio
+	var way: Vector3 = (enemy.position - boss.position)
+	way.y = 0.0
+	way = way.normalized() if way.length() > 0.1 else boss.ahead()
+	var across := way.cross(Vector3.UP) * (1.6 if slot == 1 else -1.6)
+	# Quem bate ao perto aparece ao pé do rival; quem ajuda de longe, ao lado do líder.
+	var at: Vector3 = boss.position + across + way * 0.4
+	if float(Rules.POWERS[what].longe) < 12.5:
+		at = enemy.position - way * 3.0 + across * 0.6
+	at.y = 0.0
+	f.place(map.near(at), enemy.position)
+	f.begin_power(what, true)
+	look.blink(boss.position + across * 2.0, f.position, f.shot)
+	sound.at("suporte", f.chest(), 0.9)
+	hud.helped(team, slot)
+	return true
+
+func support_done(f) -> void:
+	_leave(f)
+
+func _leave(f) -> void:
+	look.tower(f.position, 0.9, 0.2, 2.3, f.shot, 0.3)
+	fx.sparks(f.chest(), f.shot, 8, 5.0, 0.07, 0.35)
+	f.enter("fora")
+	f.visible = false
+	f.power = ""
+	f.forget()
+
+## O suporte passa a líder. A meio de um combo que está a entrar, chega já a bater.
+func change_leader(team: int, slot: int) -> bool:
+	var side: Dictionary = sides[team]
+	if phase != "luta" or slot == side.lead or side.lead_wait > 0.0:
+		return false
+	var old = leader(team)
+	var f = pilots[side.crew[slot]]
+	if f.state != "fora" or old.state in ["preso", "ult", "quebrada", "voa", "chao", "levanta", "atingido"]:
+		return false
+	var hitting: bool = old.state == "ataque" and old.connected
+	side.lead_wait = Rules.LEAD_WAIT
+	var enemy = old.foe()
+	var at: Vector3 = old.position
+	var look_at: Vector3 = enemy.position
+	side.lead = slot
+	if hitting:
+		var way: Vector3 = enemy.position - old.position
+		at = map.near(enemy.position + Vector3(way.x, 0, way.z).normalized().rotated(Vector3.UP, 0.9) * 2.2)
+		at.y = enemy.position.y
+	f.place(at, look_at)
+	f.position.y = at.y
+	if side.awake_t > 0.0:
+		_sleep(side)
+	_leave(old)
+	me = leader(my_team)
+	look.blink(old.position, f.position, f.shot)
+	look.tower(f.position, 0.3, 1.6, 2.6, f.shot, 0.4)
+	sound.at("lider", f.chest(), 1.0)
+	hud.new_leader(team)
+	map.board("")
+	f.safe = 0.25
+	if hitting:
+		side.combo_t = maxf(side.combo_t, 0.8)
+		f.start_attack("ar" if at.y > 0.5 else "base", 0)
+	return true
+
+# ---- o despertar
+
+func can_awake(team: int) -> bool:
+	var side: Dictionary = sides[team]
+	return phase == "luta" and not side.awoke and side.life > 0.0 and side.life <= Rules.LIFE * Rules.AWAKE_AT and leader(team).state in ["livre", "salto", "guarda", "energia"]
+
+func awaken(team: int) -> bool:
+	if not can_awake(team):
+		return false
+	sides[team].awoke = true
+	cinema.awaken(leader(team))
+	return true
+
+## Chamado a meio da cena: já transformado.
+func awoken(f) -> void:
+	var side: Dictionary = sides[f.team]
+	side.awake_t = Rules.AWAKE_TIME
+	side.energy = Rules.ENERGY
+	f.dress(int(f.kit.desperta))
+	f.awake = true
+
+func _sleep(side: Dictionary) -> void:
+	side.awake_t = 0.0
+	for id in side.crew:
+		var f = pilots[id]
+		if f.awake:
+			f.awake = false
+			f.dress(f.base)
+			look.tower(f.position, 0.3, 1.4, 2.2, f.shot, 0.35)
+
+# ---- o fim das rondas
+
+func _knock_out(vic, way: Vector3) -> void:
+	phase = "ko"
+	_phase_t = 0.0
+	_winner = 1 - vic.team
+	sides[_winner].wins += 1
+	sides[_winner].best = maxi(sides[_winner].best, sides[_winner].combo)
+	vic.alive = false
+	vic.take_hit("longe", way * 9.0 + Vector3(0, 6.0, 0), 1.0)
+	slow_motion(0.22, 1.5)
+	_stop = 0.25
+	shake(0.9)
+	impact(vic.chest(), way, Color("fff0d0"), 2.6, 0.25)
+	look.explosion(vic.position, 3.0, tone_of(vic.team), true)
+	sound.here("ko", 1.0)
+	hud.shout(tr("K.O."), 1.6)
+	map.cheer(1.0)
+	map.big_hit(tone_of(_winner), 1.0)
+	map.board("K.O.", tone_of(_winner), 2.6)
+	wreck.setup(vic.robot)
+	add_child(wreck)
+	look.later(0.12, func():                      # em tempo do combate, que aqui corre devagar
+		if is_instance_valid(vic) and phase == "ko" and is_instance_valid(wreck) and wreck.get_parent() != null:
+			vic.broken = true
+			wreck.break_apart(vic.position - way * 2.0, 0.0))
+
+func _time_over() -> void:
+	var gap: float = sides[0].life - sides[1].life
+	_winner = 0 if gap >= 0.0 else 1
+	sides[_winner].wins += 1
+	phase = "ko"
+	_phase_t = 0.6
+	hud.shout(tr("TEMPO!"), 1.4)
+	sound.here("ko", 0.8)
+
+func _after_ko() -> void:
+	powers.clear()
+	var f = leader(_winner)
+	f.forget()
+	f.vel = Vector3.ZERO
+	f.enter("vence")
+	f.play(["festejar", "heroi", "provocar"][randi() % 3], 1.0, 0.2)
+	if sides[_winner].wins >= Rules.TO_WIN:
+		phase = "fim"
+		_phase_t = 0.0
+		for slot in 3:
+			var g = pilots[sides[_winner].crew[slot]]
+			if g != f:
+				g.place(map.near(f.position + Vector3(-1.9 if slot % 2 == 0 else 1.9, 0, 0.8).rotated(Vector3.UP, f.yaw)), f.position + f.ahead() * 9.0)
+				g.enter("vence")
+				g.play(["heroi", "festejar", "cruza"][randi() % 3], 1.0, 0.2)
+		sound.here("vitoria" if _winner == my_team else "derrota", 0.9)
+		map.confetti(tone_of(_winner))
+		map.board(String(Skins.CATALOG[f.skin].name), tone_of(_winner), 60.0)
+		hud.show_result(_winner == my_team)
+	else:
+		phase = "ronda"
+		_phase_t = 0.0
+
+# ---- a câmara
+
+func _menu_camera(real: float) -> void:
+	_axis += real * 0.35
+	var tall: bool = hud.tall()
+	var at := Vector3(0.35 * sin(_axis), (1.35 if not tall else 2.5) + 0.08 * sin(_axis * 0.7), 7.4 if not tall else 9.2)
+	camera.fov = 40.0 if not tall else 46.0
+	# A equipa fica do lado que o menu deixa livre: à direita, ou em cima.
+	camera.look_at_from_position(at, Vector3(0, 1.12 if not tall else -1.05, 0), Vector3.UP)
+	camera.h_offset = -1.75 if not tall else 0.0
+	for k in models.size():
+		models[k].position.x = move_toward(models[k].position.x, [0.0, -1.0, 1.0][k] * (1.45 if not tall else 1.15), real * 3.0)
+
+func _camera(real: float) -> void:
+	camera.h_offset = 0.0
+	if phase == "cena" and cinema.films():
+		cinema.camera(camera, real)
+		_eye = camera.position
+		_shaken(real)
+		return
+	var a = leader(my_team)
+	var b = leader(1 - my_team)
+	var tall: bool = hud.tall()
+	if phase == "entra":
+		# A entrada: a câmara passa por uma equipa, pela outra, e assenta atrás da tua.
+		var k := clampf(_phase_t / 2.6, 0.0, 1.0)
+		var show_me := k > 0.42
+		var side := 1.0 if show_me else -1.0
+		var x := (k - 0.42) / 0.58 if show_me else k / 0.42
+		var from := Vector3(lerpf(-3.4, 3.0, x), lerpf(0.9, 1.7, x), side * 0.6)
+		if show_me:
+			from = Vector3(lerpf(-3.0, 0.0, minf(x * 2.0, 1.0)), lerpf(0.9, 1.3, x), 0.6)
+		if show_me and x > 0.5:
+			var y := smoothstep(0.5, 1.0, x)
+			var turn := lerpf(PI, TAU - 0.26, y)
+			var reach := lerpf(4.6, 5.4, y)
+			from = Vector3(-sin(turn) * reach, lerpf(1.3, 2.6, y), 5.2 + cos(turn) * reach)
+			camera.look_at_from_position(from, Vector3(0, 1.2, 5.2).lerp(Vector3(0, 1.1, 0), y * y), Vector3.UP)
+		else:
+			camera.look_at_from_position(from, Vector3(0, 1.15, side * 6.0), Vector3.UP)
+		camera.fov = 52.0
+		_eye = camera.position
+		_aim = Vector3(0, 1.1, 0)
+		return
+	if phase == "fim" or phase == "ronda":
+		var w = leader(_winner)
+		_axis += real * 0.35
+		var spot: Vector3 = w.position + Vector3(sin(_axis) * 4.6, 1.5, cos(_axis) * 4.6)
+		if phase == "fim":
+			spot = w.position + w.ahead().rotated(Vector3.UP, 0.45 * sin(_phase_t * 0.35)) * 5.6 + Vector3(0, 1.2, 0)
+		_eye = _eye.lerp(spot, minf(real * 3.0, 1.0))
+		_aim = _aim.lerp(w.position + Vector3(0, 1.15, 0), minf(real * 5.0, 1.0))
+		camera.look_at_from_position(_eye, _aim, Vector3.UP)
+		camera.fov = lerpf(camera.fov, 50.0, minf(real * 3.0, 1.0))
+		return
+	var d: Vector3 = b.position - a.position
+	var gap := Vector2(d.x, d.z).length()
+	# Ao longe vê-se por trás do teu; ao perto a câmara abre para o lado, para se verem os dois, e fica do lado em que já estava.
+	var close := 1.0 - smoothstep(2.4, 9.0, gap)
+	if gap > 0.6:
+		var line := atan2(-d.x, -d.z)
+		var swing := lerpf(0.20, 1.02 if not tall else 0.72, close)
+		var one := line + swing
+		var two := line - swing
+		var pick := one if absf(angle_difference(_axis, one)) <= absf(angle_difference(_axis, two)) else two
+		_axis = lerp_angle(_axis, pick, minf(real * lerpf(4.6, 2.0, close), 1.0))
+	var ahead := Basis(Vector3.UP, _axis) * Vector3.FORWARD
+	var high := maxf(a.position.y, b.position.y)
+	var root: Vector3 = a.position.lerp(b.position, 0.5 * close)
+	var back := lerpf(4.3 if not tall else 6.0, 4.15 if not tall else 6.3, close) + gap * (0.16 if not tall else 0.24) + high * 0.42
+	var want: Vector3 = root * Vector3(1, 0.40, 1) - ahead * back + Vector3(0, (1.75 if not tall else 2.4) + gap * 0.085 + high * 0.22, 0)
+	var flat := Vector2(want.x, want.z)
+	if flat.length() > 22.5:
+		flat = flat.normalized() * 22.5
+		want = Vector3(flat.x, want.y + 0.6, flat.y)
+	var point: Vector3 = a.position.lerp(b.position, 0.5)
+	point.y = 1.06 + high * 0.55
+	_eye = _eye.lerp(want, minf(real * 7.5, 1.0))
+	_aim = _aim.lerp(point, minf(real * 11.0, 1.0))
+	camera.look_at_from_position(_eye, _aim, Vector3.UP)
+	_fov = lerpf(_fov, (54.0 if not tall else 62.0) + (6.0 if a.state == "investida" else 0.0), minf(real * 6.0, 1.0))
+	camera.fov = _fov - _punch * 3.2
+	_shaken(real)
+
+func _shaken(_real: float) -> void:
+	if _shake > 0.001:
+		var much := _shake * _shake * 0.22
+		camera.position += camera.basis * Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * much
+		camera.rotate_object_local(Vector3.FORWARD, randf_range(-1, 1) * much * 0.10)
+
+## A cara de quem leva, nas cenas.
+func mood(f, which: int) -> void:
+	Robots.set_mood(f.robot, which)
+
+## A alavanca (x = direita, y = para cima no ecrã) em direção no mundo, conforme a câmara está.
+func stick_world(stick: Vector2) -> Vector3:
+	var ahead := -camera.global_basis.z
+	ahead.y = 0.0
+	ahead = ahead.normalized()
+	var side := ahead.cross(Vector3.UP)
+	return ahead * stick.y + side * stick.x
+
+# ---- pausa e saída
+
+func pause(on: bool) -> void:
+	if phase in ["menu", "fim"]:
+		return
+	paused = on
+	hud.show_pause(on)
+
+func quit_match() -> void:
+	paused = false
+	if get_parent() != get_tree().root or not ResourceLoader.exists("res://scenes/main.tscn"):
+		open_menu()
+		return
+	if OS.has_feature("mobile"):
+		DisplayServer.screen_set_orientation(int(ProjectSettings.get_setting("display/window/handheld/orientation", DisplayServer.SCREEN_PORTRAIT)))
+	get_tree().change_scene_to_file("res://scenes/main.tscn")

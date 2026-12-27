@@ -1,0 +1,157 @@
+extends RefCounted
+## A LUTA 1 contra 1 (scripts/fight/fight_match.gd): só um de cada equipa está a lutar, os outros dois são suportes. Todos os
+## números e o que cada robô sabe fazer. Metros, segundos, pontos de vida.
+
+const LIFE := 1250.0
+const TO_WIN := 2                     # rondas
+const ROUND_TIME := 99.0
+const RADIUS := 17.2                  # o ringue é redondo: até onde se pode ir
+const GRAVITY := 27.0
+const JUMP := 10.4
+const DASH := 25.0                    # a investida corre para o rival
+const DASH_COST := 7.0
+const ENERGY := 100.0
+const ENERGY_START := 40.0
+const CHARGE := 36.0                  # por segundo, a carregar
+const GAIN_HIT := 3.2                 # energia por golpe dado
+const GAIN_HURT := 1.8
+const ULT_COST := 85.0
+const SWAPS := 4                      # trocas (a substituição): fugir a meio de um golpe
+const SWAP_BACK := 7.5                # segundos para voltar cada uma
+const SWAP_WINDOW := 0.30             # quanto tempo depois do golpe ainda dá
+const GUARD := 100.0
+const GUARD_BACK := 22.0              # por segundo, sem levar
+const PERFECT := 0.15                 # defender mesmo em cima do golpe atira o rival para trás
+const SUPPORT_WAIT := 10.0
+const LEAD_WAIT := 6.0                # entre mudanças de líder
+const AWAKE_AT := 0.38                # com menos vida do que isto pode-se despertar
+const AWAKE_TIME := 18.0
+const TEAM_COST := 100.0              # a barra da equipa cheia: a ultimate dos três
+const COMBO_GAP := 1.05               # sem acertar durante isto, o combo acaba
+
+# Os golpes. tipo: leve, medio (cambaleia), lanca (para cima), varre (tira os pés do chão), cai (contra o chão), longe (voa para
+# trás), ar (mantém no ar). alcance em metros, avanca = a corridinha até ao rival, para = quanto o mundo pára no impacto.
+const HITS := {
+	"jab": {"clip": "jab", "dano": 15.0, "tipo": "leve", "alcance": 1.75, "avanca": 5.0, "para": 0.045},
+	"direto": {"clip": "direto", "dano": 17.0, "tipo": "leve", "alcance": 1.85, "avanca": 5.0, "para": 0.05},
+	"gancho_e": {"clip": "gancho_e", "dano": 19.0, "tipo": "leve", "alcance": 1.75, "avanca": 5.0, "para": 0.055},
+	"gancho_d": {"clip": "gancho_d", "dano": 20.0, "tipo": "leve", "alcance": 1.75, "avanca": 5.0, "para": 0.055},
+	"joelho": {"clip": "joelho", "dano": 21.0, "tipo": "medio", "alcance": 1.6, "avanca": 5.5, "para": 0.06},
+	"pontape": {"clip": "pontape", "dano": 24.0, "tipo": "medio", "alcance": 2.0, "avanca": 4.5, "para": 0.07},
+	"upper": {"clip": "upper", "dano": 30.0, "tipo": "lanca", "alcance": 1.8, "avanca": 5.0, "para": 0.10, "forte": true},
+	"palma": {"clip": "palma", "dano": 40.0, "tipo": "longe", "alcance": 2.1, "avanca": 6.0, "para": 0.12, "forte": true},
+	"giro": {"clip": "giro", "dano": 36.0, "tipo": "longe", "alcance": 2.1, "avanca": 5.0, "para": 0.11, "forte": true},
+	"martelo": {"clip": "martelo", "dano": 38.0, "tipo": "cai", "alcance": 1.9, "avanca": 4.0, "para": 0.12, "forte": true},
+	"rasteira": {"clip": "rasteira", "dano": 22.0, "tipo": "varre", "alcance": 2.0, "avanca": 5.0, "para": 0.07},
+	"voadora": {"clip": "voadora", "dano": 28.0, "tipo": "medio", "alcance": 2.1, "avanca": 7.0, "para": 0.08, "forte": true},
+	"ar_direto": {"clip": "direto", "dano": 15.0, "tipo": "ar", "alcance": 2.0, "avanca": 4.0, "para": 0.045},
+	"ar_gancho": {"clip": "gancho_e", "dano": 16.0, "tipo": "ar", "alcance": 2.0, "avanca": 4.0, "para": 0.05},
+	"ar_pontape": {"clip": "pontape", "dano": 20.0, "tipo": "ar", "alcance": 2.1, "avanca": 4.0, "para": 0.06},
+	"pisao": {"clip": "pisao", "dano": 38.0, "tipo": "cai", "alcance": 2.2, "avanca": 3.0, "para": 0.13, "forte": true},
+	# lâminas
+	"corte_d": {"clip": "corte_d", "dano": 18.0, "tipo": "leve", "alcance": 2.4, "avanca": 5.0, "para": 0.05, "lamina": true},
+	"corte_e": {"clip": "corte_e", "dano": 18.0, "tipo": "leve", "alcance": 2.4, "avanca": 5.0, "para": 0.05, "lamina": true},
+	"estocada": {"clip": "estocada", "dano": 26.0, "tipo": "medio", "alcance": 2.8, "avanca": 7.0, "para": 0.08, "lamina": true},
+	"corte_sobe": {"clip": "corte_sobe", "dano": 30.0, "tipo": "lanca", "alcance": 2.3, "avanca": 5.0, "para": 0.10, "forte": true, "lamina": true},
+	"corte_desce": {"clip": "corte_desce", "dano": 38.0, "tipo": "cai", "alcance": 2.4, "avanca": 4.0, "para": 0.12, "forte": true, "lamina": true},
+	"corte_giro": {"clip": "corte_giro", "dano": 38.0, "tipo": "longe", "alcance": 2.5, "avanca": 4.0, "para": 0.11, "forte": true, "lamina": true},
+	"ar_corte_d": {"clip": "corte_d", "dano": 15.0, "tipo": "ar", "alcance": 2.5, "avanca": 4.0, "para": 0.045, "lamina": true},
+	"ar_corte_e": {"clip": "corte_e", "dano": 15.0, "tipo": "ar", "alcance": 2.5, "avanca": 4.0, "para": 0.045, "lamina": true},
+	"ar_corte_giro": {"clip": "corte_giro", "dano": 20.0, "tipo": "ar", "alcance": 2.6, "avanca": 4.0, "para": 0.06, "lamina": true},
+	# pesados
+	"marreta_d": {"clip": "marreta_d", "dano": 28.0, "tipo": "medio", "alcance": 2.0, "avanca": 5.0, "para": 0.085},
+	"marreta_e": {"clip": "marreta_e", "dano": 28.0, "tipo": "medio", "alcance": 2.0, "avanca": 5.0, "para": 0.085},
+	"cabecada": {"clip": "cabecada", "dano": 31.0, "tipo": "medio", "alcance": 1.8, "avanca": 6.0, "para": 0.10},
+	"ombrada": {"clip": "ombrada", "dano": 44.0, "tipo": "longe", "alcance": 2.0, "avanca": 8.0, "para": 0.14, "forte": true},
+	"esmaga": {"clip": "esmaga", "dano": 50.0, "tipo": "cai", "alcance": 2.3, "avanca": 4.0, "para": 0.16, "forte": true},
+	"pisada": {"clip": "pisada", "dano": 32.0, "tipo": "varre", "alcance": 2.7, "avanca": 2.0, "para": 0.10, "forte": true},
+	"rodopio": {"clip": "rodopio", "dano": 46.0, "tipo": "longe", "alcance": 2.4, "avanca": 5.0, "para": 0.13, "forte": true},
+	"ar_marreta_d": {"clip": "marreta_d", "dano": 22.0, "tipo": "ar", "alcance": 2.2, "avanca": 4.0, "para": 0.07},
+	"ar_marreta_e": {"clip": "marreta_e", "dano": 22.0, "tipo": "ar", "alcance": 2.2, "avanca": 4.0, "para": 0.07},
+	"ar_esmaga": {"clip": "esmaga", "dano": 44.0, "tipo": "cai", "alcance": 2.4, "avanca": 3.0, "para": 0.15, "forte": true},
+}
+
+# As abilidades: duas por robô, pagas com energia. at = os instantes em que acontece alguma coisa (fight_powers.gd, fire).
+# longe = até onde vale a pena usá-la; perto = a partir de onde.
+const POWERS := {
+	"explosao": {"nome": "EXPLOSÃO", "icone": "blast", "tom": "ffb36b", "custo": 28.0, "clip": "aponta", "len": 0.75, "at": [0.38], "longe": 16.0, "arma": true},
+	"laser": {"nome": "RAIO LASER", "icone": "laser", "tom": "ff6b7a", "custo": 36.0, "clip": "aponta", "len": 1.35, "at": [0.30], "longe": 13.0, "arma": true},
+	"morteiro": {"nome": "MORTEIRO", "icone": "mortar", "tom": "ff7a5c", "custo": 32.0, "clip": "aponta", "len": 0.90, "at": [0.28, 0.42, 0.56], "longe": 18.0, "perto": 4.0, "arma": true},
+	"metralhadora": {"nome": "METRALHADORA", "icone": "rapid", "tom": "ffe978", "custo": 28.0, "clip": "aponta", "len": 1.15, "at": [0.22, 0.29, 0.36, 0.43, 0.50, 0.57, 0.64, 0.71, 0.78, 0.85, 0.92, 0.99], "longe": 11.0, "arma": true},
+	"gravidade": {"nome": "GRAVIDADE", "icone": "gravidade", "tom": "9a7bff", "custo": 36.0, "clip": "ergue", "len": 0.75, "at": [0.30], "longe": 14.0},
+	"orbes": {"nome": "TRÊS LUAS", "icone": "slow", "tom": "cbb2ff", "custo": 28.0, "clip": "abre", "len": 0.80, "at": [0.24, 0.36, 0.48], "longe": 18.0},
+	"raizes": {"nome": "RAÍZES", "icone": "thorns", "tom": "9fe37a", "custo": 30.0, "clip": "ground", "len": 0.95, "at": [0.22], "longe": 11.0},
+	"cura": {"nome": "CURA", "icone": "cura", "tom": "8dff9a", "custo": 40.0, "clip": "abre", "len": 1.10, "at": [0.35, 0.60, 0.85], "longe": 99.0, "perto": 7.0},
+	"abalo": {"nome": "ABALO", "icone": "abalo", "tom": "ffc61a", "custo": 30.0, "clip": "esmaga", "len": 0.95, "at": [0.31], "longe": 9.0},
+	"couraca": {"nome": "COURAÇA", "icone": "couraca", "tom": "ffd27a", "custo": 34.0, "clip": "energia", "len": 0.55, "at": [0.22], "longe": 99.0},
+	"lunar": {"nome": "CORTE LUNAR", "icone": "mirror", "tom": "ff4d5e", "custo": 28.0, "clip": "corte_d", "len": 0.62, "at": [0.13], "longe": 15.0},
+	"piscar": {"nome": "PISCAR", "icone": "piscar", "tom": "b45cff", "custo": 28.0, "clip": "corte_e", "len": 0.60, "at": [0.02, 0.16], "longe": 14.0},
+	"broca": {"nome": "BROCA", "icone": "pierce", "tom": "ff9b54", "custo": 30.0, "clip": "estocada", "len": 1.0, "at": [0.18], "longe": 9.0, "arma": true},
+	"torre": {"nome": "MINI-TORRE", "icone": "torre", "tom": "ffb36b", "custo": 34.0, "clip": "ground", "len": 0.75, "at": [0.28], "longe": 99.0},
+	"relampago": {"nome": "RELÂMPAGO", "icone": "thunder", "tom": "7fe6ff", "custo": 30.0, "clip": "corte_d", "len": 0.70, "at": [0.16], "longe": 12.0},
+	"choque": {"nome": "PULSO DE CHOQUE", "icone": "stun", "tom": "b9e6ff", "custo": 32.0, "clip": "abre", "len": 0.80, "at": [0.24], "longe": 4.6},
+	"dreno": {"nome": "DRENO", "icone": "drain", "tom": "ff5cc0", "custo": 28.0, "clip": "aponta", "len": 0.95, "at": [0.22, 0.36, 0.50, 0.64], "longe": 9.0, "arma": true},
+	"onda": {"nome": "ONDA CARDÍACA", "icone": "surge", "tom": "ff8ad4", "custo": 26.0, "clip": "abre", "len": 0.70, "at": [0.20], "longe": 4.8},
+	"arpeu": {"nome": "ARPÉU", "icone": "arpeu", "tom": "ffcf5a", "custo": 26.0, "clip": "aponta", "len": 0.90, "at": [0.22], "longe": 13.0, "arma": true},
+	"barril": {"nome": "BARRIL", "icone": "barril", "tom": "ff9a3c", "custo": 28.0, "clip": "dispara", "len": 0.60, "at": [0.12], "longe": 14.0, "perto": 3.0},
+	"solar": {"nome": "ASCENSÃO SOLAR", "icone": "sun_beam", "tom": "ffd84a", "custo": 32.0, "clip": "corte_sobe", "len": 0.85, "at": [0.16], "longe": 5.5},
+	"clarao": {"nome": "CLARÃO", "icone": "clarao", "tom": "fff3c0", "custo": 28.0, "clip": "ergue", "len": 0.70, "at": [0.22], "longe": 7.0},
+	"iman": {"nome": "ÍMAN", "icone": "magnet", "tom": "ff8a3c", "custo": 30.0, "clip": "aponta", "len": 0.95, "at": [0.24], "longe": 14.0, "perto": 3.0},
+	"sucata": {"nome": "SUCATA", "icone": "cluster", "tom": "ffa35c", "custo": 30.0, "clip": "abre", "len": 0.75, "at": [0.24], "longe": 16.0},
+}
+
+# As ultimates (fight_cinema.gd): se o primeiro golpe entra, é uma cena; se não, fica-se à mercê do rival.
+const ULTS := {
+	"contas": {"nome": "CONTAS FEITAS", "icone": "sun_beam", "tom": "5fe6ff"}, "salva": {"nome": "SALVA", "icone": "volley", "tom": "ff8a3d"}, "meteoros": {"nome": "METEOROS", "icone": "meteors", "tom": "cbb2ff"},
+	"florescer": {"nome": "FLORESCER", "icone": "bloom", "tom": "9fe37a"}, "bigorna": {"nome": "BIGORNA GIGANTE", "icone": "plating", "tom": "ffc61a"}, "singularidade": {"nome": "SINGULARIDADE", "icone": "singularity", "tom": "ff4d5e"},
+	"sentinelas": {"nome": "SENTINELAS", "icone": "sentries", "tom": "ff9b54"}, "trovoada": {"nome": "TROVOADA", "icone": "thunder", "tom": "7fe6ff"}, "sobrecarga": {"nome": "SOBRECARGA", "icone": "surge", "tom": "ff5cc0"},
+	"saque": {"nome": "SAQUE", "icone": "plunder", "tom": "ffcf5a"}, "raio_sol": {"nome": "RAIO DE SOL", "icone": "sun_ray", "tom": "ffd84a"}, "bazuca": {"nome": "BAZUCA", "icone": "b_forge", "tom": "ff8a3c"},
+}
+
+# Cada robô (pela ordem das skins). escola: a guarda e os golpes. ritmo: quanto acelera os golpes. forca: quanto dói.
+# base: carregar em ATAQUE; ao terceiro golpe, a alavanca muda o fim: cima (lança para o ar), baixo (contra o chão), lado (longe).
+# ar: os golpes no ar. choque: o golpe no fim de uma investida. tiro: de longe. apoio: o que faz como suporte. desperta: a forma
+# em que se transforma quando desperta (as versões de elite).
+const KITS := [
+	{"escola": "punhos", "vel": 8.9, "ritmo": 1.12, "forca": 1.06, "base": ["jab", "direto", "gancho_e", "joelho", "pontape", "palma"], "cima": ["joelho", "upper"], "baixo": ["rasteira", "martelo"], "lado": ["pontape", "giro"], "ar": ["ar_direto", "ar_gancho", "ar_pontape", "pisao"],
+		"choque": "voadora", "a": "explosao", "b": "laser", "ult": "contas", "apoio": "explosao", "desperta": 22},                                  # BIT
+	{"escola": "pesado", "vel": 7.6, "ritmo": 1.0, "forca": 0.97, "base": ["marreta_e", "marreta_d", "cabecada", "ombrada"], "cima": ["upper"], "baixo": ["pisada", "esmaga"], "lado": ["rodopio"], "ar": ["ar_marreta_e", "ar_marreta_d", "ar_esmaga"],
+		"choque": "ombrada", "a": "morteiro", "b": "metralhadora", "ult": "salva", "apoio": "morteiro", "desperta": 12},                            # SALVO
+	{"escola": "punhos", "vel": 8.2, "ritmo": 1.0, "forca": 1.10, "base": ["direto", "gancho_e", "gancho_d", "giro"], "cima": ["upper"], "baixo": ["martelo"], "lado": ["palma"], "ar": ["ar_gancho", "ar_direto", "ar_pontape", "pisao"],
+		"choque": "palma", "a": "orbes", "b": "gravidade", "ult": "meteoros", "apoio": "gravidade", "desperta": 13},                                # ÓRBITA
+	{"escola": "punhos", "vel": 8.5, "ritmo": 1.08, "forca": 1.06, "base": ["jab", "gancho_d", "gancho_e", "rasteira", "palma"], "cima": ["upper"], "baixo": ["rasteira", "martelo"], "lado": ["giro"], "ar": ["ar_direto", "ar_pontape", "ar_gancho", "pisao"],
+		"choque": "voadora", "a": "raizes", "b": "cura", "ult": "florescer", "apoio": "cura", "desperta": 14},                                      # BROTO
+	{"escola": "pesado", "vel": 7.2, "ritmo": 0.95, "forca": 1.04, "base": ["marreta_d", "marreta_e", "cabecada", "esmaga"], "cima": ["upper"], "baixo": ["pisada", "esmaga"], "lado": ["rodopio"], "ar": ["ar_marreta_d", "ar_marreta_e", "ar_esmaga"],
+		"choque": "ombrada", "a": "abalo", "b": "couraca", "ult": "bigorna", "apoio": "abalo", "desperta": 15},                                     # BIGORNA
+	{"escola": "lamina", "vel": 8.0, "ritmo": 0.96, "forca": 1.12, "base": ["corte_d", "corte_e", "estocada", "corte_d", "corte_desce"], "cima": ["corte_sobe"], "baixo": ["corte_e", "corte_desce"], "lado": ["corte_giro"], "ar": ["ar_corte_d", "ar_corte_e", "ar_corte_giro", "corte_desce"],
+		"choque": "estocada", "a": "lunar", "b": "piscar", "ult": "singularidade", "apoio": "lunar", "desperta": 16},                                # ECLIPSE
+	{"escola": "pesado", "vel": 7.7, "ritmo": 1.04, "forca": 0.96, "base": ["marreta_e", "marreta_d", "marreta_e", "rodopio"], "cima": ["upper"], "baixo": ["pisada", "martelo"], "lado": ["ombrada"], "ar": ["ar_marreta_d", "ar_marreta_e", "ar_esmaga"],
+		"choque": "cabecada", "a": "broca", "b": "torre", "ult": "sentinelas", "apoio": "torre", "desperta": 17},                                   # ROSCA
+	{"escola": "lamina", "vel": 9.6, "ritmo": 1.26, "forca": 0.96, "base": ["corte_d", "corte_e", "corte_d", "corte_e", "estocada", "corte_giro"], "cima": ["corte_sobe"], "baixo": ["corte_e", "corte_desce"], "lado": ["corte_giro"], "ar": ["ar_corte_e", "ar_corte_d", "ar_corte_e", "ar_corte_giro", "corte_desce"],
+		"choque": "estocada", "a": "relampago", "b": "choque", "ult": "trovoada", "apoio": "relampago", "desperta": 18},                             # FAÍSCA
+	{"escola": "punhos", "vel": 8.8, "ritmo": 1.14, "forca": 1.06, "base": ["jab", "direto", "joelho", "gancho_e", "pontape", "giro"], "cima": ["joelho", "upper"], "baixo": ["rasteira", "martelo"], "lado": ["palma"], "ar": ["ar_direto", "ar_gancho", "ar_pontape", "pisao"],
+		"choque": "voadora", "a": "dreno", "b": "onda", "ult": "sobrecarga", "apoio": "dreno", "desperta": 19},                                     # BATIDA
+	{"escola": "punhos", "vel": 8.2, "ritmo": 1.0, "forca": 1.04, "base": ["direto", "gancho_e", "marreta_d", "pontape", "ombrada"], "cima": ["upper"], "baixo": ["rasteira", "esmaga"], "lado": ["rodopio"], "ar": ["ar_gancho", "ar_marreta_d", "pisao"],
+		"choque": "voadora", "a": "arpeu", "b": "barril", "ult": "saque", "apoio": "arpeu", "desperta": 20},                                        # GANCHO
+	{"escola": "lamina", "vel": 8.4, "ritmo": 1.04, "forca": 1.06, "base": ["corte_d", "corte_e", "corte_d", "estocada", "corte_giro"], "cima": ["corte_sobe"], "baixo": ["corte_desce"], "lado": ["corte_giro"], "ar": ["ar_corte_d", "ar_corte_e", "ar_corte_giro", "corte_desce"],
+		"choque": "estocada", "a": "solar", "b": "clarao", "ult": "raio_sol", "apoio": "solar", "desperta": 21},                                    # HÉLIO
+	{"escola": "pesado", "vel": 7.4, "ritmo": 0.97, "forca": 0.97, "base": ["marreta_d", "marreta_e", "ombrada"], "cima": ["cabecada", "upper"], "baixo": ["esmaga"], "lado": ["rodopio"], "ar": ["ar_marreta_e", "ar_marreta_d", "ar_esmaga"],
+		"choque": "ombrada", "a": "iman", "b": "sucata", "ult": "bazuca", "apoio": "iman", "desperta": 23},                                         # MAGNUS
+]
+
+const LEVELS := ["RECRUTA", "VETERANO", "ELITE"]
+# O rival por nível: reação (s), defende, troca, castiga o erro, quanto pensa entre decisões, dano que faz.
+const BRAINS := [
+	{"reage": 0.42, "defende": 0.22, "troca": 0.12, "castiga": 0.35, "pausa": 0.75, "dano": 0.75},
+	{"reage": 0.26, "defende": 0.45, "troca": 0.34, "castiga": 0.65, "pausa": 0.38, "dano": 1.0},
+	{"reage": 0.13, "defende": 0.70, "troca": 0.66, "castiga": 0.95, "pausa": 0.12, "dano": 1.12},
+]
+
+static func tone(id: String) -> Color:
+	if POWERS.has(id):
+		return Color(POWERS[id].tom)
+	return Color(ULTS[id].tom) if ULTS.has(id) else Color.WHITE
+
+## O robô de origem de uma skin (as de elite lutam como ele).
+static func base_of(skin: int) -> int:
+	return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0, 11][skin]

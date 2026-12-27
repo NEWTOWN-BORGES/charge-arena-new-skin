@@ -110,6 +110,7 @@ var kneel := 0.0            # e de joelho em terra: 0..1
 ## (`grab_l`, `grab_r`) com a força `..._w`, e a cabeça olha para `gaze`. As forças gastam-se em cada update: quem as quer
 ## volta a dizê-las.
 var stage := Callable()
+var own := 0.0              # 1 = a pose manda também no antebraço da arma (a luta, scripts/fight): não aponta sozinho em frente
 var grab_l := Vector3.ZERO
 var grab_l_w := 0.0
 var grab_r := Vector3.ZERO
@@ -1070,7 +1071,7 @@ func _right_fore(p: Pose, right: Basis, chest_basis: Basis, aim_pitch: float, sp
 	var now: Vector3 = _fore_r.basis * _barrel
 	var bent: float = atan2(-now.z, -now.y)          # 0 = pendurado, 90 graus = em frente
 	var at: Transform3D = _about(shoulder, right) * _about(_elbow, Basis(Vector3.RIGHT, p.bend_r - bent)) * _fore_r.transform
-	var weight: float = smoothstep(0.30, 0.90, _deployed()) * (1.0 - sprint * (1.0 - _fight)) * (1.0 - _mantle) * (1.0 - _roll) * (1.0 - _clip_w * float(clip != ""))
+	var weight: float = smoothstep(0.30, 0.90, _deployed()) * (1.0 - sprint * (1.0 - _fight)) * (1.0 - _mantle) * (1.0 - _roll) * (1.0 - _clip_w * float(clip != "")) * (1.0 - own)
 	if weight > 0.001:
 		var up: float = aim_pitch * lerpf(0.55, 1.0, maxf(_fight, _ease(ads))) + float(style.get("carry", -0.16)) * (1.0 - _fight) * (1.0 - _ease(ads)) - sag * 0.9 + cheer * 1.2 + kick * 0.9
 		var yaw: float = aim_yaw + 0.05 * (1.0 - _fight)

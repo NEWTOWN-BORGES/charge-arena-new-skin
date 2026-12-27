@@ -1,0 +1,206 @@
+extends RefCounted
+## O rival da LUTA, por níveis (Rules.BRAINS): carrega nos mesmos botões que tu. Aproxima-se, encadeia golpes, defende quando te vê a
+## atacar, troca quando está a levar, castiga quem falha, carrega energia ao longe, chama os suportes para continuar um combo,
+## muda de líder, desperta e guarda a ultimate para quando ela entra.
+
+const Rules = preload("res://scripts/fight/fight_rules.gd")
+
+var game
+var team := 1
+var level := 1
+var _n: Dictionary
+var _next := 0.0
+var _plan := "aproxima"
+var _plan_t := 0.0
+var _guard_for := 0.0
+var _react := 0.0
+var _seen := ""
+var _around := 1.0
+var _hits := 0
+var _route := Vector2.ZERO
+var _swap_try := false
+var _dice := RandomNumberGenerator.new()
+
+func setup(p_game, p_team: int, p_level: int) -> void:
+	game = p_game
+	team = p_team
+	level = clampi(p_level, 0, 2)
+	_n = Rules.BRAINS[level]
+	_dice.randomize()
+
+func _luck(p: float) -> bool:
+	return _dice.randf() < p
+
+func think(dt: float) -> void:
+	var f = game.leader(team)
+	var enemy = f.foe()
+	var side: Dictionary = game.sides[team]
+	_next -= dt
+	_plan_t -= dt
+	_guard_for -= dt
+	f.go = Vector3.ZERO
+	f.lean = _route
+	f.charging = false
+	f.guarding = _guard_for > 0.0
+	# A levar: troca, se tiver com quê e se for capaz.
+	if f.state in ["atingido", "voa"]:
+		if f.hurt_age < 0.05 and not _swap_try:
+			_swap_try = true
+			var worth: float = float(_n.troca) * (1.4 if game.sides[1 - team].combo > 3 else 0.7)
+			if side.swaps >= 1.0 and _luck(worth * 0.5):
+				f.press("guarda")
+				_swap_try = false
+				return
+		elif f.hurt_age > 0.08:
+			_swap_try = false
+		if f.state == "voa" and f.position.y < 0.7 and f.vel.y < 0.0 and _luck(float(_n.defende) * 0.2):
+			f.press("salto")
+		return
+	if game.can_awake(team) and _luck(dt * (0.8 + level)):
+		game.awaken(team)
+		return
+	var gap: float = f.far()
+	var d: Vector3 = enemy.position - f.position
+	var way: Vector3 = Vector3(d.x, 0, d.z).normalized() if gap > 0.05 else f.ahead()
+	# O que o rival está a fazer, visto com o atraso de quem reage.
+	if enemy.state != _seen:
+		_seen = enemy.state
+		_react = float(_n.reage) * _dice.randf_range(0.7, 1.3)
+	_react -= dt
+	var threat: bool = enemy.state in ["ataque", "investida", "ult"] or (enemy.state == "abilidade" and float(Rules.POWERS.get(enemy.power, {}).get("longe", 0.0)) < 99.0)
+	if threat and gap < (9.0 if enemy.state in ["investida", "ult"] else 4.2) and _react <= 0.0 and f.state in ["livre", "guarda", "energia"] and _guard_for <= 0.0:
+		_react = 0.4
+		if _luck(float(_n.defende)):
+			_guard_for = _dice.randf_range(0.35, 0.8)
+			f.guarding = true
+			return
+		if _luck(float(_n.defende) * 0.6):
+			f.press("salto")
+	if f.state == "ataque":
+		_combo(f, enemy, side)
+		return
+	if f.state in ["abilidade", "ult", "investida", "disparo"] or f.busy() or _guard_for > 0.0:
+		return
+	# Castigar: o rival falhou, está a carregar ou de guarda partida.
+	var open: bool = enemy.state in ["quebrada"] or (enemy.state == "energia" and gap > 2.0) or (enemy.state == "ataque" and enemy.clip_t > enemy.hit_at() + 0.12 and not enemy.connected) or enemy.state == "atingido"
+	if open and _luck(dt * 9.0 * float(_n.castiga)):
+		if side.energy >= Rules.ULT_COST and gap < 9.0 and _luck(0.7):
+			f.press("ult")
+			return
+		if gap < 3.2:
+			f.press("ataque")
+		else:
+			f.press("investida")
+			f.press("ataque")
+		return
+	if _plan_t <= 0.0:
+		_choose(side, gap)
+	match _plan:
+		"aproxima":
+			f.go = (way + way.cross(Vector3.UP) * _around * 0.35).normalized()
+			if gap < 2.6:
+				if _next <= 0.0:
+					_next = float(_n.pausa) * _dice.randf_range(0.5, 1.4)
+					_hits = 0
+					_route = [Vector2.ZERO, Vector2(0, 1), Vector2(0, -1), Vector2(1, 0)][_dice.randi() % 4]
+					f.press("ataque")
+				else:
+					f.go = way.cross(Vector3.UP) * _around * 0.6
+		"investe":
+			if side.energy > 12.0:
+				f.press("investida")
+				f.press("ataque")
+			_plan_t = 0.0
+		"rodeia":
+			f.go = (way.cross(Vector3.UP) * _around + way * (0.35 if gap > 6.0 else -0.35)).normalized() * 0.8
+			if _next <= 0.0 and gap > 4.5:
+				_next = _dice.randf_range(0.5, 1.1)
+				f.press("disparo")
+				if _luck(0.5):
+					f.press("disparo")
+		"carrega":
+			if gap > 5.5 and side.energy < Rules.ENERGY - 4.0:
+				f.charging = true
+			else:
+				_plan_t = 0.0
+		"abilidade":
+			_use_power(f, side, gap)
+			_plan_t = minf(_plan_t, 0.1)
+		"foge":
+			f.go = (-way + way.cross(Vector3.UP) * _around * 0.5).normalized()
+			if gap > 8.0:
+				_plan_t = 0.0
+	# Os suportes: para ajudar a aproximar-se, ou para tirar pressão.
+	if _luck(dt * (0.10 + 0.14 * level)):
+		_call(side)
+	if side.lead_wait <= 0.0 and _luck(dt * 0.05 * (1 + level)) and gap > 3.0:
+		_change(side)
+
+func _choose(side: Dictionary, gap: float) -> void:
+	_around = 1.0 if _luck(0.5) else -1.0
+	var worth := {"aproxima": 2.2, "investe": 1.2 if gap > 4.0 else 0.0, "rodeia": 1.0, "carrega": 0.0, "abilidade": 0.0, "foge": 0.25}
+	if side.energy < 45.0 and gap > 5.0:
+		worth.carrega = 2.4
+	elif side.energy < Rules.ULT_COST and gap > 8.0:
+		worth.carrega = 1.6
+	if side.energy >= 30.0:
+		worth.abilidade = 1.1 + 0.4 * level
+	if side.energy >= Rules.ULT_COST:
+		worth.abilidade *= 0.5
+		worth.aproxima += 1.0
+	var sum := 0.0
+	for key in worth:
+		sum += worth[key]
+	var at := _dice.randf() * sum
+	for key in worth:
+		at -= worth[key]
+		if at <= 0.0:
+			_plan = key
+			break
+	_plan_t = {"aproxima": 1.6, "rodeia": 1.3, "carrega": 1.7, "foge": 0.9}.get(_plan, 0.4) * _dice.randf_range(0.7, 1.4)
+
+func _use_power(f, side: Dictionary, gap: float) -> void:
+	var keys := ["a", "b"]
+	keys.shuffle()
+	for key in keys:
+		var p: Dictionary = Rules.POWERS[f.kit[key]]
+		if side.energy < float(p.custo) or gap > float(p.longe) or gap < float(p.get("perto", 0.0)):
+			continue
+		if f.kit[key] == "cura" and side.life > Rules.LIFE * 0.75:
+			continue
+		if f.kit[key] == "couraca" and f.armor > 0.0:
+			continue
+		f.press(key)
+		return
+
+## A meio de um combo: continua, muda-lhe o fim, e gasta o que tiver enquanto está a entrar.
+func _combo(f, _enemy, side: Dictionary) -> void:
+	if not f.connected:
+		if f.clip_t > f.hit_at() + 0.02:
+			return
+		if _luck(0.35):
+			f.press("ataque")
+		return
+	if f.clip_t < f.hit_at() + 0.03:
+		return
+	_hits += 1
+	if side.energy >= Rules.ULT_COST and _hits > 4 and _luck(0.10 + 0.10 * level):
+		f.press("ult")
+		return
+	if side.energy >= 34.0 and _hits > 6 and _luck(0.05 + 0.05 * level):
+		_use_power(f, side, f.far())
+		return
+	if _hits > 8 and _luck(0.02 * level):
+		_call(side)
+	if _luck([0.35, 0.72, 0.92][level]):
+		f.press("ataque")
+
+func _call(side: Dictionary) -> void:
+	for slot in [1, 2, 0]:
+		if slot != side.lead and side.wait[slot] <= 0.0 and game.call_support(team, slot):
+			return
+
+func _change(side: Dictionary) -> void:
+	for slot in [0, 1, 2]:
+		if slot != side.lead and _luck(0.6) and game.change_leader(team, slot):
+			return

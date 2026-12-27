@@ -1,0 +1,751 @@
+extends Node3D
+## Um lutador da LUTA 1 contra 1: anda, salta, investe, encadeia golpes, defende, carrega energia, usa as abilidades e leva. Não sabe
+## quem o comanda: tu (fight_match.gd) e o rival (fight_brain.gd) carregam nos mesmos botões, press() e hold(). Quem decide o que um
+## golpe faz é a partida (strike). O corpo é o do jogo (robots.gd e robot_motion.gd) com as poses de fight_clips.gd por cima.
+
+const Rules = preload("res://scripts/fight/fight_rules.gd")
+const Fight = preload("res://scripts/fight/fight_clips.gd")
+const Gestures = preload("res://scripts/presentation/robot_clips.gd")
+const Robots = preload("res://scripts/presentation/robots.gd")
+const Motion = preload("res://scripts/presentation/robot_motion.gd")
+const Trail = preload("res://scripts/fight/fight_trail.gd")
+const TALL := 1.95
+const BUFFER := 0.24                   # um botão carregado um pouco antes do tempo ainda conta
+
+var game
+var id := 0
+var team := 0
+var slot := 0
+var skin := 0
+var base := 0
+var kit: Dictionary
+var robot: Node3D
+var motion
+var pivot: Node3D
+var alive := true
+var broken := false                    # desfeito em peças (K.O.): já não há corpo para mexer
+var third := true                      # para os efeitos do TÁTICO: vê-se sempre de fora
+var shot := Color("5fe6ff")
+
+var vel := Vector3.ZERO
+var yaw := 0.0
+var state := "fora"
+var t := 0.0
+var stun := 0.0
+var go := Vector3.ZERO                 # para onde quer andar, no mundo (0 a 1)
+var lean := Vector2.ZERO               # a alavanca vista do rival: y = para ele, x = para o lado
+var guarding := false
+var charging := false
+var hurt_age := 99.0
+var safe := 0.0                        # segundos em que não leva
+var armor := 0.0                       # COURAÇA: não cambaleia e leva menos
+var awake := false
+var floaty := 0.0                      # a meio de um combo no ar cai devagar
+var hit := {}
+var route := ""
+var idx := 0
+var connected := false
+var power := ""
+var fired := 0
+var jumps := 0
+var spin := 0.0                        # a cambalhota no ar de quem leva
+var held_by = null
+var clip := ""
+var clip_t := 0.0
+var rate := 1.0
+var juggled := 0
+var _buf := {}
+var _struck := false
+var _tilt := 0.0
+var _trail
+var _old := Motion.Pose.new()
+var _shown := Motion.Pose.new()
+var _fade := 1.0
+var _fade_len := 0.08
+var _deploy := 0.0
+var _steps := 0
+var _shots := 0
+var _shot_in := 0.0
+
+func setup(p_game, p_id: int, p_team: int, p_slot: int, p_skin: int) -> void:
+	game = p_game
+	id = p_id
+	team = p_team
+	slot = p_slot
+	name = "Lutador%d" % id
+	pivot = Node3D.new()
+	pivot.name = "Eixo"
+	add_child(pivot)
+	_trail = Trail.new()
+	add_child(_trail)
+	dress(p_skin)
+	visible = false
+
+## Veste-se de uma skin (e muda de forma quando desperta).
+func dress(p_skin: int) -> void:
+	skin = p_skin
+	broken = false
+	base = Rules.base_of(skin)
+	kit = Rules.KITS[base]
+	if robot != null:
+		pivot.remove_child(robot)
+		robot.queue_free()
+	robot = Node3D.new()
+	robot.name = "Body"
+	pivot.add_child(robot)
+	Robots.build(game, robot, skin, game.tone_of(team))
+	motion = Motion.of(robot)
+	motion.snap = false
+	motion.own = 1.0
+	motion.stage = _stage
+	robot.scale = Vector3.ONE * (TALL / maxf(float(motion._tall), 0.5))
+	_deploy = 1.0 if blade() else 0.0
+	robot.set_meta("deploy", _deploy)
+	var own := String(game.Skins.CATALOG[skin].shot)
+	shot = Color(own) if own != "" else Color("5fe6ff")
+	_trail.paint(shot.lightened(0.15))
+	_trail.width = 0.62 if blade() else 0.5
+	for node in robot.find_children("*", "GeometryInstance3D", true, false):
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if not game.shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	game.map.reflect(robot)
+
+func blade() -> bool:
+	return kit.escola == "lamina"
+
+# ---- perguntas
+
+func foe():
+	return game.leader(1 - team)
+
+func grounded() -> bool:
+	return position.y <= 0.02 and vel.y <= 0.0
+
+func chest() -> Vector3:
+	return global_position + Vector3(0, 1.15, 0)
+
+func eye() -> Vector3:
+	return global_position + Vector3(0, 1.6, 0)
+
+func ahead() -> Vector3:
+	return Basis(Vector3.UP, yaw) * Vector3.FORWARD
+
+func aim_way() -> Vector3:
+	var to: Vector3 = foe().chest() - chest()
+	return to.normalized() if to.length() > 0.1 else ahead()
+
+func look_basis() -> Basis:
+	var way := aim_way()
+	return Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.95 else Vector3.RIGHT)
+
+func mouth() -> Vector3:
+	var flash: Node3D = robot.get_node_or_null("Gun/Flash")
+	return flash.global_position if flash != null else chest() + ahead() * 0.7
+
+func far() -> float:
+	var d: Vector3 = foe().position - position
+	return Vector2(d.x, d.z).length()
+
+func busy() -> bool:
+	return not state in ["livre", "salto", "guarda", "energia"]
+
+func down() -> bool:
+	return state in ["voa", "chao", "levanta", "atingido", "quebrada", "preso"]
+
+func pace() -> float:
+	return float(kit.ritmo) * (1.12 if awake else 1.0)
+
+# ---- os botões
+
+func press(what: String) -> void:
+	_buf[what] = BUFFER
+	if what == "guarda" and state in ["atingido", "voa"] and hurt_age < Rules.SWAP_WINDOW:
+		game.swap(self)
+
+func take(what: String) -> bool:
+	if float(_buf.get(what, 0.0)) > 0.0:
+		_buf[what] = 0.0
+		return true
+	return false
+
+func wants(what: String) -> bool:
+	return float(_buf.get(what, 0.0)) > 0.0
+
+func forget() -> void:
+	_buf = {}
+	go = Vector3.ZERO
+	lean = Vector2.ZERO
+	guarding = false
+	charging = false
+
+# ---- os estados
+
+func enter(what: String) -> void:
+	state = what
+	t = 0.0
+	if what != "ataque":
+		hit = {}
+
+func play(name_: String, speed := 1.0, fade := 0.06) -> void:
+	_old.mix(_shown, 1.0)
+	_fade = 0.0
+	_fade_len = fade
+	clip = name_
+	clip_t = 0.0
+	rate = speed
+
+func stop_clip(fade := 0.12) -> void:
+	if clip != "":
+		play("", 1.0, fade)
+
+func loose() -> void:
+	enter("livre" if grounded() else "salto")
+	floaty = 0.0
+	stop_clip()
+
+func face(point: Vector3, dt := 1.0, quick := 60.0) -> void:
+	var to := point - position
+	if Vector2(to.x, to.z).length() > 0.05:
+		yaw = lerp_angle(yaw, atan2(-to.x, -to.z), minf(quick * dt, 1.0))
+
+func place(at: Vector3, look: Vector3) -> void:
+	position = at
+	vel = Vector3.ZERO
+	yaw = 0.0
+	face(look)
+	spin = 0.0
+	_tilt = 0.0
+	juggled = 0
+	safe = 0.0
+	armor = 0.0
+	floaty = 0.0
+	hurt_age = 99.0
+	visible = true
+	forget()
+	loose()
+
+func tick(dt: float) -> void:
+	if state == "fora":
+		return
+	t += dt
+	hurt_age += dt
+	safe = maxf(safe - dt, 0.0)
+	armor = maxf(armor - dt, 0.0)
+	_shot_in = maxf(_shot_in - dt, 0.0)
+	for key in _buf:
+		_buf[key] = maxf(float(_buf[key]) - dt, 0.0)
+	if clip != "":
+		clip_t += dt * rate
+	match state:
+		"livre", "salto":
+			_free_move(dt)
+		"ataque":
+			_attacking(dt)
+		"investida":
+			_dashing(dt)
+		"disparo":
+			_shooting(dt)
+		"guarda":
+			_guarding(dt)
+		"energia":
+			_charging(dt)
+		"abilidade", "apoio":
+			_powering(dt)
+		"atingido":
+			_slow(dt, 5.5)
+			if t >= stun:
+				loose()
+		"quebrada":
+			_slow(dt, 6.0)
+			motion.stun = move_toward(motion.stun, 1.0, dt * 6.0)
+			if t >= stun:
+				loose()
+		"voa":
+			pass
+		"chao":
+			_slow(dt, 7.0)
+			if t > 0.38 and (t > 0.75 or go.length() > 0.2 or wants("salto") or game.leader(team) != self):
+				enter("levanta")
+				play("levanta", 1.15, 0.10)
+				safe = 0.75
+		"levanta":
+			_slow(dt, 9.0)
+			if t > 0.46:
+				juggled = 0
+				loose()
+		"esquiva":
+			if t > 0.30:
+				loose()
+		"entra", "sai", "vence", "perde", "preso", "ult":
+			pass
+	if state != "quebrada":
+		motion.stun = move_toward(motion.stun, 0.0, dt * 5.0)
+	_travel(dt)
+
+func _slow(dt: float, much: float) -> void:
+	var k := exp(-much * dt)
+	vel.x *= k
+	vel.z *= k
+
+func _free_move(dt: float) -> void:
+	var enemy = foe()
+	var ground := grounded()
+	if ground and state == "salto" and t > 0.08:
+		enter("livre")
+		jumps = 0
+	elif not ground and state == "livre":
+		enter("salto")
+	# Pela ordem de quem tem mais pressa.
+	if take("ult") and game.start_ult(self):
+		return
+	if take("a") and game.start_power(self, kit.a):
+		return
+	if take("b") and game.start_power(self, kit.b):
+		return
+	if take("investida") and dash():
+		return
+	if take("salto"):
+		jump()
+		return
+	if take("ataque"):
+		start_attack("base" if ground else "ar", 0)
+		return
+	if take("disparo") and _shot_in <= 0.0:
+		_shots = 0
+		enter("disparo")
+		play("dispara", 1.25 * pace(), 0.05)
+		return
+	if ground and guarding:
+		enter("guarda")
+		play("bloqueia_lamina" if blade() else "bloqueia", 1.0, 0.04)
+		return
+	if ground and charging:
+		enter("energia")
+		play("energia", 1.0, 0.10)
+		game.charge_starts(self)
+		return
+	var most: float = float(kit.vel) * (1.12 if awake else 1.0)
+	var want := go.limit_length(1.0) * most
+	var grip := 60.0 if ground else 18.0
+	vel.x = move_toward(vel.x, want.x, grip * dt)
+	vel.z = move_toward(vel.z, want.z, grip * dt)
+	# Ao longe corre para onde vai; ao perto não tira os olhos do rival.
+	var gap := far()
+	if go.length() > 0.15 and gap > 3.6 and ground:
+		var turn := atan2(-go.x, -go.z)
+		yaw = lerp_angle(yaw, turn, minf(12.0 * dt, 1.0))
+	else:
+		face(enemy.position, dt, 14.0)
+
+func jump() -> bool:
+	if jumps >= 2:
+		return false
+	jumps += 1
+	vel.y = Rules.JUMP * (1.0 if jumps == 1 else 0.92)
+	var run := go.limit_length(1.0) * float(kit.vel)
+	vel.x = lerpf(vel.x, run.x, 0.6)
+	vel.z = lerpf(vel.z, run.z, 0.6)
+	enter("salto")
+	position.y = maxf(position.y, 0.03)
+	stop_clip(0.06)
+	game.jumped(self, jumps == 2)
+	return true
+
+func dash() -> bool:
+	if not game.spend(team, Rules.DASH_COST):
+		return false
+	enter("investida")
+	play("investida", 1.0, 0.05)
+	game.dashed(self)
+	return true
+
+func _dashing(dt: float) -> void:
+	var enemy = foe()
+	face(enemy.position)
+	var to: Vector3 = enemy.position - position
+	var gap := Vector2(to.x, to.z).length()
+	var way := to.normalized()
+	vel = way * Rules.DASH * (1.12 if awake else 1.0)
+	if absf(to.y) < 0.4:
+		vel.y = 0.0
+	if take("salto"):
+		vel *= 0.4
+		jump()
+		return
+	if gap < 1.9 and absf(to.y) < 1.6:
+		vel = way * 5.0
+		if enemy.state == "investida":
+			game.clash(self, enemy)
+		elif wants("ataque") or game.brain_of(team) == null:
+			# O golpe da investida sai sozinho: quem investe quer bater.
+			take("ataque")
+			start_attack("choque", 0)
+		else:
+			loose()
+	elif t > 1.0:
+		loose()
+
+# ---- os golpes
+
+func start_attack(p_route: String, p_idx: int) -> void:
+	route = p_route
+	idx = p_idx
+	var key: String = kit.choque if route == "choque" else kit[route][idx]
+	enter("ataque")
+	hit = Rules.HITS[key]
+	connected = false
+	_struck = false
+	face(foe().position)
+	play(hit.clip, pace() * (1.0 if not hit.get("forte", false) else 0.94), 0.045)
+	if route == "ar":
+		floaty = 0.5
+	game.swung(self, hit)
+
+func hit_at() -> float:
+	return float(Fight.CLIPS[clip].get("hit", 0.1)) if Fight.CLIPS.has(clip) else 0.1
+
+func _attacking(dt: float) -> void:
+	var enemy = foe()
+	var at := hit_at()
+	var to: Vector3 = enemy.position - position
+	var gap := Vector2(to.x, to.z).length()
+	var way := Vector3(to.x, 0, to.z).normalized()
+	floaty = maxf(floaty - dt, 0.0)
+	if clip_t < at:
+		face(enemy.position, dt, 22.0)
+		# Uma corridinha até ficar à distância certa: um soco a dois passos ainda chega.
+		var left := maxf((at - clip_t) / rate, 0.02)
+		var want := 0.0
+		if gap < 5.2:
+			want = clampf((gap - float(hit.alcance) * 0.62) / left, -2.0, 17.0)
+		else:
+			want = float(hit.avanca)
+		vel.x = way.x * want
+		vel.z = way.z * want
+		if not grounded() and absf(to.y) < 3.0:
+			vel.y = clampf(to.y / left, -9.0, 9.0) if route == "ar" else vel.y
+	else:
+		_slow(dt, 11.0)
+	if not _struck and clip_t >= at:
+		# A janela em que o golpe fere.
+		if gap < float(hit.alcance) + 0.35 and absf(to.y) < 1.8:
+			_struck = true
+			var got: String = game.strike(self, enemy, hit)
+			connected = got in ["acerta", "defende"]
+		elif clip_t > at + 0.07:
+			_struck = true
+	var ready := at + (0.075 if connected else 0.17)
+	if clip_t >= ready:
+		if connected:
+			# Depois de acertar, um golpe pode passar a uma abilidade, à ultimate, a uma investida ou a um salto.
+			if take("ult") and game.start_ult(self):
+				return
+			if take("a") and game.start_power(self, kit.a):
+				return
+			if take("b") and game.start_power(self, kit.b):
+				return
+			if take("investida") and dash():
+				return
+			if take("salto"):
+				jump()
+				return
+		if wants("ataque") and _next():
+			return
+	if clip_t >= float(Fight.CLIPS[clip].len):
+		loose()
+
+func _next() -> bool:
+	take("ataque")
+	if route == "choque":
+		start_attack("base", 1 if kit.base.size() > 1 else 0)
+		return true
+	if hit.tipo == "lanca" and connected:
+		# Lançado para o ar: salta atrás dele.
+		var enemy = foe()
+		vel.y = 9.5
+		position.y = maxf(position.y, 0.05)
+		jumps = 2
+		face(enemy.position)
+		start_attack("ar", 0)
+		game.chased(self)
+		return true
+	var list: Array = kit[route]
+	if route == "base" and idx >= 1:
+		var turn := ""
+		if lean.y > 0.55:
+			turn = "cima"
+		elif lean.y < -0.55:
+			turn = "baixo"
+		elif absf(lean.x) > 0.55:
+			turn = "lado"
+		if turn != "":
+			start_attack(turn, 0)
+			return true
+	if idx + 1 < list.size():
+		start_attack(route, idx + 1)
+		return true
+	return false
+
+func _shooting(dt: float) -> void:
+	face(foe().position, dt, 25.0)
+	_slow(dt, 6.0 if grounded() else 1.0)
+	floaty = 0.1
+	if not _struck and clip_t >= hit_at():
+		_struck = true
+		_shots += 1
+		game.shoot(self)
+	if clip_t >= 0.17 and _struck:
+		if _shots < 4 and take("disparo"):
+			play("dispara", 1.25 * pace(), 0.03)
+			_struck = false
+			return
+		if wants("ataque") or wants("investida") or wants("salto"):
+			_struck = false
+			loose()
+			return
+	if clip_t >= float(Fight.CLIPS.dispara.len):
+		_struck = false
+		_shot_in = 0.35 if _shots < 4 else 1.1
+		loose()
+
+func _guarding(dt: float) -> void:
+	face(foe().position, dt, 25.0)
+	_slow(dt, 9.0)
+	if take("investida") and dash():
+		return
+	if not guarding and t > 0.12:
+		loose()
+
+func _charging(dt: float) -> void:
+	face(foe().position, dt, 12.0)
+	_slow(dt, 12.0)
+	game.charge(self, dt)
+	if not charging or wants("investida") or wants("salto") or guarding:
+		game.charge_ends(self)
+		loose()
+
+# ---- as abilidades: a pose corre e, nos instantes marcados, a partida faz o que ela faz
+
+func begin_power(what: String, helping := false) -> void:
+	power = what
+	fired = 0
+	enter("apoio" if helping else "abilidade")
+	face(foe().position)
+	play(Rules.POWERS[what].clip, 1.0, 0.06)
+
+func _powering(dt: float) -> void:
+	var data: Dictionary = Rules.POWERS[power]
+	if fired < 1:
+		face(foe().position, dt, 14.0)
+	_slow(dt, 8.0 if grounded() else 2.0)
+	floaty = 0.2
+	while fired < data.at.size() and t >= float(data.at[fired]):
+		fired += 1
+		game.powers.fire(self, power, fired - 1)
+		if state != "abilidade" and state != "apoio":
+			return
+	if t >= float(data.len):
+		if state == "apoio":
+			game.support_done(self)
+		else:
+			loose()
+
+# ---- levar
+
+## Levou um golpe. `push`: para onde vai. A partida já fez as contas do dano.
+func take_hit(kind: String, push: Vector3, seconds: float) -> void:
+	hurt_age = 0.0
+	power = ""
+	floaty = 0.0
+	var ground := grounded()
+	face(position - Vector3(push.x, 0, push.z) if Vector2(push.x, push.z).length() > 0.3 else foe().position)
+	vel = push
+	Robots.set_mood(robot, 3)
+	motion.hit(Vector2(randf_range(-0.5, 0.5), 1.0), 0.9)
+	if kind in ["leve", "medio"] and ground:
+		enter("atingido")
+		stun = seconds
+		play(["leva_a", "leva_b", "leva_c"][randi() % 3] if kind == "leve" else ["leva_b", "leva_c"][randi() % 2], 1.0, 0.03)
+	else:
+		enter("voa")
+		juggled += 1
+		position.y = maxf(position.y, 0.05)
+		if clip != "voa":
+			play("voa", 1.0, 0.05)
+		if kind == "ar":
+			floaty = 0.55
+		spin = {"longe": 9.0, "lanca": 1.5, "varre": 6.0, "cai": 0.0, "ar": 0.6}.get(kind, 1.0)
+
+func break_guard(seconds: float) -> void:
+	enter("quebrada")
+	stun = seconds
+	play("leva_c", 0.8, 0.05)
+
+## Preso por uma ultimate ou por um gancho: quem manda na posição é o outro.
+func seize(pose := "voa") -> void:
+	enter("preso")
+	vel = Vector3.ZERO
+	power = ""
+	play(pose, 1.0, 0.08)
+
+# ---- mexer-se
+
+func _travel(dt: float) -> void:
+	if state in ["preso", "fora"]:
+		return
+	if position.y > 0.0 or vel.y > 0.0:
+		var pull := Rules.GRAVITY
+		if floaty > 0.0:
+			pull *= 0.22
+			vel.y = maxf(vel.y, -2.2) if state != "voa" or spin > 0.0 else vel.y
+		if state != "investida":
+			vel.y -= pull * dt
+		floaty = maxf(floaty - dt, 0.0) if state == "voa" else floaty
+	position += vel * dt
+	if position.y <= 0.0:
+		var fall := -vel.y
+		position.y = 0.0
+		if vel.y < 0.0:
+			vel.y = 0.0
+			_land(fall)
+	var flat := Vector2(position.x, position.z)
+	if flat.length() > Rules.RADIUS:
+		var out := flat.normalized()
+		var speed := Vector2(vel.x, vel.z).dot(out)
+		position.x = out.x * Rules.RADIUS
+		position.z = out.y * Rules.RADIUS
+		if speed > 0.0:
+			vel.x -= out.x * speed
+			vel.z -= out.y * speed
+			game.at_edge(self, Vector3(out.x, 0, out.y), speed)
+
+func _land(fall: float) -> void:
+	match state:
+		"voa":
+			if take("salto") and juggled < 9:
+				# Aterra a rebolar e volta logo.
+				enter("esquiva")
+				play("esquiva", 1.0, 0.05)
+				vel = go * 7.0
+				safe = 0.45
+				juggled = 0
+				game.landed(self, 3.0)
+				return
+			game.landed(self, fall)
+			if fall > 15.0:
+				# Contra o chão com força: ainda salta uma vez.
+				vel.y = 5.2
+				position.y = 0.05
+				vel.x *= 0.4
+				vel.z *= 0.4
+				spin = 2.0
+				return
+			enter("chao")
+			play("chao", 1.0, 0.08)
+			spin = 0.0
+		"salto", "livre":
+			jumps = 0
+			motion.land(clampf(fall / 14.0, 0.2, 1.0))
+			if fall > 4.0:
+				game.landed(self, fall)
+		_:
+			jumps = 0
+
+# ---- o que se vê
+
+func draw_body(dt: float) -> void:
+	if state == "fora" or broken:
+		return
+	var armed: bool = blade() or (state in ["abilidade", "apoio", "disparo", "ult"] and (state == "disparo" or power == "" or bool(Rules.POWERS.get(power, {}).get("arma", false))))
+	_deploy = move_toward(_deploy, 1.0 if armed else 0.0, dt * (9.0 if armed else 4.0))
+	robot.set_meta("deploy", _deploy)
+	rotation.y = yaw
+	# De costas para o chão quando voa ou está caído.
+	var want := 0.0
+	if state == "voa":
+		want = _tilt + spin * dt if spin > 0.0 else 1.25
+		want = clampf(want, 0.35, 7.6)
+	elif state == "chao":
+		want = PI * 0.5
+	elif state == "preso" and clip == "voa":
+		want = 0.7
+	if state == "voa":
+		_tilt = want
+	else:
+		_tilt = lerp_angle(_tilt, want, minf(dt * (16.0 if state == "chao" else 11.0), 1.0))
+	var mid := Vector3(0, 0.95, 0)
+	var low := lerpf(0.0, -0.72, sin(clampf(absf(wrapf(_tilt, -PI, PI)), 0.0, PI * 0.5))) if state in ["chao", "levanta"] else 0.0
+	var turn := Basis(Vector3.RIGHT, _tilt)
+	pivot.transform = Transform3D(turn, mid - turn * mid + Vector3(0, low, 0))
+	var flat := vel if state in ["livre", "salto", "esquiva"] else vel * 0.0
+	motion.update(dt, Basis(Vector3.UP, yaw).inverse() * flat, position.y < 0.05 or state in ["ataque", "abilidade", "apoio", "disparo", "preso", "voa", "investida", "ult"], 0.0, false, 0.0)
+	if motion.steps != _steps:
+		_steps = motion.steps
+		if state == "livre" and flat.length() > 2.0:
+			game.stepped(self)
+	if hurt_age > 0.7 and hurt_age < 0.7 + dt:
+		Robots.set_mood(robot, 0)
+	_leave_trail(dt)
+
+func _leave_trail(dt: float) -> void:
+	if state == "ataque" and Fight.CLIPS.has(clip):
+		var at := hit_at()
+		if clip_t > at * 0.35 and clip_t < at + 0.12:
+			for limb in {"both": ["r", "l"], "body": []}.get(String(Fight.CLIPS[clip].get("arm", "r")), [String(Fight.CLIPS[clip].get("arm", "r"))]):
+				var ends := limb_ends(limb)
+				_trail.add(ends[0], ends[1])
+				break
+	_trail.tick(dt)
+
+## Onde começa e acaba o que bate: a lâmina, o antebraço ou a canela.
+func limb_ends(limb: String) -> Array:
+	match limb:
+		"r":
+			var fore: Node3D = motion._fore_r
+			var from: Vector3 = fore.global_position if fore != null else chest()
+			if blade():
+				var tip := mouth()
+				return [from.lerp(tip, 0.35), tip + (tip - from).normalized() * 0.25]
+			var way: Vector3 = (fore.global_transform.basis * motion._barrel).normalized() if fore != null else ahead()
+			return [from, from + way * 0.62]
+		"l":
+			return [motion._fore_l.global_position, motion._hand_l.global_transform * Vector3(0, -0.12, 0)]
+		"leg_r":
+			return [motion._knees[1].global_position, motion._feet[1].global_transform * Vector3(0, -0.05, -0.18)]
+		"leg_l":
+			return [motion._knees[0].global_position, motion._feet[0].global_transform * Vector3(0, -0.05, -0.18)]
+	return [chest(), chest()]
+
+## A pose: a guarda da escola quando está parado, e por cima o golpe. De uma pose à outra passa-se num instante, sem saltos.
+func _stage(p, dt: float, _m) -> void:
+	var speed := Vector2(vel.x, vel.z).length()
+	var calm := 0.0
+	if state in ["livre", "guarda", "ataque", "disparo", "abilidade", "apoio", "energia", "ult", "atingido", "quebrada"]:
+		calm = 1.0 - smoothstep(0.6, 3.0, speed) if state == "livre" else 1.0
+	var stance: Dictionary = Fight.STANCES[kit.escola]
+	for field in stance:
+		p.set(field, lerp(p.get(field), stance[field], calm))
+	if calm > 0.5 and state == "livre":
+		# Na guarda não se está quieto: o peso vai e vem.
+		p.at.y -= 0.022 * (1.0 + sin(game.time * 5.2 + id)) * calm
+		p.at.x += 0.02 * sin(game.time * 2.6 + id * 1.3) * calm
+	elif state in ["livre", "salto"] and not (clip != ""):
+		# A correr e a saltar: os punhos fechados, ou a lâmina para trás.
+		if blade():
+			p.arm_r = p.arm_r.lerp(Vector3(-0.35, 0.0, 0.55), 0.75)
+			p.bend_r = lerpf(p.bend_r, 0.35, 0.75)
+	if Fight.CLIPS.has(clip):
+		var data: Dictionary = Fight.CLIPS[clip]
+		var long := float(data.len)
+		var at := clip_t
+		if data.get("loop", false):
+			at = fmod(clip_t, long)
+		Gestures.lay(p, data.tracks, minf(at, long), 1.0)
+	elif Gestures.CLIPS.has(clip):
+		Gestures.lay(p, Gestures.CLIPS[clip].tracks, minf(clip_t, float(Gestures.CLIPS[clip].len) * 0.98), 1.0)
+	if _fade < 1.0:
+		_fade = minf(_fade + dt / _fade_len, 1.0)
+		var whirl: float = p.whirl
+		_old.mix(p, _fade * _fade * (3.0 - 2.0 * _fade))
+		p.mix(_old, 1.0)
+		p.whirl = whirl
+	_shown.mix(p, 1.0)

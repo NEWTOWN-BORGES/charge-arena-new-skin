@@ -201,7 +201,7 @@ func run() -> void:
 	var modes := {}
 	for spot in map.spots:
 		modes[spot.modo] = int(modes.get(spot.modo, 0)) + 1
-	check(modes == {"quick": 1, "ranked": 1, "pvp": 1, "marathon": 1, "tatico": 1, "arena": 12}, "Cada modo tem um sítio no mapa, e cada arena também: %s" % str(modes))
+	check(modes == {"quick": 1, "ranked": 1, "pvp": 1, "marathon": 1, "tatico": 1, "luta": 1, "arena": 12}, "Cada modo tem um sítio no mapa, e cada arena também: %s" % str(modes))
 	# Em MODOS só se veem as miniaturas das arenas que se jogam; na HISTÓRIA o mapa é o de sempre.
 	var minis := func(): return map.arena_nodes.keys().filter(func(n): return map.arena_nodes[n].visible and not String(n).ends_with("_noite"))
 	check(["arena_aurora", "arena_cidade", "arena_terra", "arena_jardim"].all(func(n): return not minis.call().has(n)) and minis.call().has("arena_recife"), "Em MODOS, as arenas antigas não se veem no mapa")
@@ -216,7 +216,7 @@ func run() -> void:
 	# O MATA-MATA, as ARENAS, a ARENA DE TESTE e os modos de 3 e de 5 contra 5 (Castle Siege) saíram do jogo; os
 	# sítios deles ficam na cidade.
 	var listed: Array = Lobby.MODES.map(func(m): return m.id)
-	check(listed == ["ranked", "quick", "bosses", "marathon", "pvp", "tatico"], "Os modos do jogo: %s" % str(listed))
+	check(listed == ["ranked", "quick", "bosses", "marathon", "pvp", "tatico", "luta"], "Os modos do jogo: %s" % str(listed))
 	check(["Ferro-Velho", "Universidade de Voltara"].all(func(name): return map.data.lugares.any(func(p): return p.nome == name) and not map.spot_names.has(name)), "O Ferro-Velho e a Universidade são lugares da cidade, sem modo")
 	check(map.spot_card == null or map.spot_card.find_children("*", "Button", true, false).all(func(b): return b.text != "ARENA LIVRE"), "O cartão já não tem jogo livre")
 	check(map.ROAD.size() == 11, "A HISTÓRIA tem os seus passos no mapa")

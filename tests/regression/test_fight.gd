@@ -1,0 +1,317 @@
+extends SceneTree
+## A LUTA 1 contra 1 (scripts/fight): os golpes e os combos, a guarda, a troca, a energia, os suportes, a mudança de líder, as 24
+## abilidades, as 12 ultimates, a dos três, o despertar, a barreira, o K.O. e a partida inteira robô contra robô.
+
+const Match = preload("res://scripts/fight/fight_match.gd")
+const Rules = preload("res://scripts/fight/fight_rules.gd")
+const Clips = preload("res://scripts/fight/fight_clips.gd")
+const Gestures = preload("res://scripts/presentation/robot_clips.gd")
+const Cinema = preload("res://scripts/fight/fight_cinema.gd")
+const Brain = preload("res://scripts/fight/fight_brain.gd")
+var failures := 0
+var g
+
+func check(ok: bool, what: String) -> void:
+	if ok:
+		print("PASS: ", what)
+	else:
+		failures += 1
+		push_error("FAIL: " + what)
+
+func _initialize() -> void:
+	call_deferred("run")
+
+## O relógio da luta é nosso: cada passo é um sessenta avos de segundo, tão depressa quanto a máquina der.
+func frames(n: int) -> void:
+	for k in n:
+		await step()
+
+var _steps := 0
+func step() -> void:
+	g._process(1.0 / 60.0)
+	_steps += 1
+	if _steps % 20 == 0:
+		await process_frame
+
+func until(done: Callable, seconds: float) -> bool:
+	for k in int(seconds * 60.0):
+		if done.call():
+			return true
+		await step()
+	return done.call()
+
+## Uma luta já a correr, com os dois quietos um à frente do outro.
+func fresh(mine: Array, theirs: Array, gap := 1.6) -> void:
+	g.start(mine, 1, theirs)
+	g.hud.close_menu()
+	g.phase = "luta"
+	g._phase_t = 0.0
+	for side in g.sides:
+		side.brain = null
+		side.energy = 100.0
+		for id in side.crew:
+			if g.pilots[id] == g.leader(side.team):
+				g.pilots[id].loose()
+			else:
+				g._leave(g.pilots[id])
+	g.leader(0).place(Vector3(0, 0, gap * 0.5), Vector3(0, 0, -1))
+	g.leader(1).place(Vector3(0, 0, -gap * 0.5), Vector3(0, 0, 1))
+
+func run() -> void:
+	await process_frame
+	# Os dados: tudo o que um kit pede existe.
+	var fine: bool = Rules.KITS.size() == 12
+	for kit in Rules.KITS:
+		for route in ["base", "cima", "baixo", "lado", "ar"]:
+			fine = fine and kit[route].all(func(k): return Rules.HITS.has(k))
+		fine = fine and Rules.HITS.has(kit.choque) and Rules.POWERS.has(kit.a) and Rules.POWERS.has(kit.b) and Rules.POWERS.has(kit.apoio) and Rules.ULTS.has(kit.ult) and Clips.STANCES.has(kit.escola)
+	check(fine, "The twelve kits only ask for blows, abilities and ultimates that exist")
+	check(Rules.HITS.values().all(func(h): return Clips.CLIPS.has(h.clip) and Clips.CLIPS[h.clip].has("hit")) and Rules.POWERS.values().all(func(p): return Clips.CLIPS.has(p.clip) or Gestures.CLIPS.has(p.clip)), "Every blow and ability has its pose")
+	var seen := {}
+	for kit in Rules.KITS:
+		seen[kit.a] = true
+		seen[kit.b] = true
+	var scenes = Cinema.new()
+	check(seen.size() == 24 and Rules.KITS.all(func(k): return scenes.has_method("_" + String(k.ult))), "Twenty-four different abilities, and a scene for each ultimate")
+	scenes.free()
+	g = load("res://scenes/fight.tscn").instantiate()
+	root.add_child(g)
+	await process_frame
+	g.set_process(false)
+	g.hud.set_process(false)                 # é ela que lê os dedos: aqui quem manda é o teste
+	await frames(4)
+	check(g.phase == "menu" and g.models.size() == 3 and g.models[0].skin == g.picks[0], "The menu opens with the team posing")
+	# A entrada e o primeiro golpe.
+	g.start([0, 7, 10], 0, [5, 1, 3])
+	check(g.phase == "entra" and g.pilots.size() == 6 and g.models.is_empty() and g.pilots.all(func(f): return f.visible), "Both teams walk in")
+	check(await until(func(): return g.phase == "luta", 4.0) and g.pilots.filter(func(f): return f.visible).size() == 2, "Then only the two leaders stay in the ring")
+	await blows()
+	await tricks()
+	await helpers()
+	await powers()
+	await ultimates()
+	await finish()
+	await matches()
+	g.open_menu()
+	await frames(3)
+	check(g.phase == "menu" and g.pilots.is_empty(), "Back to the menu")
+	g.queue_free()
+	g = null
+	await create_timer(1.0).timeout          # os sons acabam de tocar
+	if failures == 0:
+		print("PASS FIGHT: combos, guard, swap, energy, supports, leaders, abilities, ultimates, awakening, K.O., whole matches")
+	quit(1 if failures > 0 else 0)
+
+func blows() -> void:
+	fresh([0, 7, 10], [5, 1, 3])
+	var me = g.leader(0)
+	var foe = g.leader(1)
+	me.press("ataque")
+	check(await until(func(): return g.sides[1].life < Rules.LIFE, 1.0) and foe.state == "atingido" and g.sides[0].combo == 1, "A punch lands and staggers")
+	# Carregar seguido encadeia a série toda e acaba a atirar o rival para longe.
+	await until(func():
+		me.press("ataque")
+		return foe.state == "voa", 4.0)
+	check(g.sides[0].combo >= 5 and foe.state == "voa", "Tapping chains the whole string (%d hits)" % g.sides[0].combo)
+	# Para o rival lança-o ao ar, e o golpe seguinte vai atrás dele.
+	fresh([0, 7, 10], [5, 1, 3])
+	me = g.leader(0)
+	foe = g.leader(1)
+	me.lean = Vector2(0, 1)
+	var high := [0.0]
+	await until(func():
+		me.press("ataque")
+		high[0] = maxf(high[0], minf(me.position.y, foe.position.y))
+		return me.route == "ar" and g.sides[0].combo >= 6, 4.0)
+	check(me.route == "ar" and high[0] > 0.8, "Stick towards the rival: launched, and followed into the air")
+	# Para trás espeta-o no chão.
+	fresh([0, 7, 10], [5, 1, 3])
+	me = g.leader(0)
+	foe = g.leader(1)
+	me.lean = Vector2(0, -1)
+	await until(func():
+		me.press("ataque")
+		return foe.state in ["chao", "levanta"], 5.0)
+	check(foe.state in ["chao", "levanta"], "Stick back: slammed to the ground")
+	# Um soco ao lado não acerta, e no ar não se fica para sempre.
+	fresh([0, 7, 10], [5, 1, 3], 9.0)
+	g.leader(0).press("ataque")
+	await frames(40)
+	check(g.sides[1].life == Rules.LIFE, "From nine metres a punch reaches nobody")
+
+func tricks() -> void:
+	# A guarda.
+	fresh([0, 7, 10], [5, 1, 3])
+	var me = g.leader(0)
+	var foe = g.leader(1)
+	me.guarding = true
+	await until(func(): return me.state == "guarda" and me.t > 0.3, 1.0)
+	foe.press("ataque")
+	await frames(30)
+	check(g.sides[0].guard < Rules.GUARD and g.sides[0].life > Rules.LIFE - 5.0 and me.state == "guarda", "The guard takes the blow")
+	await until(func():
+		foe.press("ataque")
+		return me.state == "quebrada", 8.0)
+	check(me.state == "quebrada", "Too much of it breaks the guard")
+	# A defesa perfeita.
+	fresh([0, 7, 10], [5, 1, 3])
+	me = g.leader(0)
+	foe = g.leader(1)
+	foe.press("ataque")
+	await until(func():
+		me.guarding = foe.state == "ataque" and foe.clip_t > foe.hit_at() - 0.09
+		return foe.state == "atingido", 1.0)
+	check(foe.state == "atingido", "Guarding right on time throws the attacker back")
+	# A troca.
+	fresh([0, 7, 10], [5, 1, 3])
+	me = g.leader(0)
+	foe = g.leader(1)
+	foe.press("ataque")
+	await until(func(): return me.state == "atingido", 1.0)
+	me.press("guarda")
+	check(g.sides[0].swaps < Rules.SWAPS and me.state != "atingido" and (me.position - foe.position).dot(foe.ahead()) < 0.0, "A swap: out of the combo and behind the rival")
+	# A energia e a investida.
+	fresh([0, 7, 10], [5, 1, 3], 12.0)
+	me = g.leader(0)
+	foe = g.leader(1)
+	g.sides[0].energy = 20.0
+	me.charging = true
+	await until(func(): return g.sides[0].energy > 60.0, 3.0)
+	check(g.sides[0].energy > 60.0, "Charging fills the energy")
+	me.charging = false
+	await frames(3)
+	me.press("investida")
+	check(await until(func(): return g.sides[1].life < Rules.LIFE, 2.0), "The dash crosses the ring and hits")
+	# Os disparos.
+	fresh([0, 7, 10], [5, 1, 3], 9.0)
+	g.leader(0).press("disparo")
+	check(await until(func(): return g.sides[1].life < Rules.LIFE, 2.0), "A shot reaches from afar")
+	# A barreira.
+	fresh([0, 7, 10], [5, 1, 3])
+	foe = g.leader(1)
+	foe.position = Vector3(0, 0.6, -(Rules.RADIUS - 1.0))
+	foe.take_hit("longe", Vector3(0, 5, -17), 0.5)
+	check(await until(func(): return g.map._wall.visible and foe.vel.z > 0.0, 1.5) and Vector2(foe.position.x, foe.position.z).length() <= Rules.RADIUS + 0.01, "The barrier throws back whoever is hurled at it")
+
+func helpers() -> void:
+	fresh([0, 7, 10], [5, 1, 3], 5.0)
+	check(g.call_support(0, 1) and not g.call_support(0, 0), "A support comes when called; the leader is already there")
+	check(g.pilots[1].state == "apoio" and g.sides[0].wait[1] > 5.0, "It does its thing and then must rest")
+	check(await until(func(): return g.sides[1].life < Rules.LIFE, 2.0) and await until(func(): return g.pilots[1].state == "fora", 3.0), "It hits and leaves")
+	check(not g.call_support(0, 1), "No calling it again so soon")
+	var was = g.leader(0)
+	check(g.change_leader(0, 2) and g.leader(0) == g.pilots[2] and was.state == "fora" and g.me == g.pilots[2], "Another one leads")
+	check(not g.change_leader(0, 0), "And not again right away")
+	# A meio de um combo que entra, o novo líder chega já a bater.
+	fresh([0, 7, 10], [5, 1, 3])
+	var me = g.leader(0)
+	me.press("ataque")
+	await until(func(): return me.connected, 1.0)
+	var combo: int = g.sides[0].combo
+	check(g.change_leader(0, 1) and g.leader(0).state == "ataque", "Changing mid-combo keeps the pressure")
+	check(await until(func(): return g.sides[0].combo > combo, 1.0), "And the combo goes on")
+	# O despertar.
+	fresh([0, 7, 10], [5, 1, 3], 5.0)
+	check(not g.can_awake(0), "No awakening at full health")
+	g.sides[0].life = 200.0
+	check(g.awaken(0) and g.phase == "cena", "At low health, it awakens")
+	check(await until(func(): return g.phase == "luta", 4.0) and g.leader(0).awake and g.leader(0).skin == Rules.KITS[0].desperta, "Into its elite form")
+	check(not g.can_awake(0), "Only once a round")
+
+func powers() -> void:
+	var worked := []
+	for skin in 12:
+		for key in ["a", "b"]:
+			var foe := 8 if skin != 8 else 3
+			fresh([skin, (skin + 1) % 12, (skin + 2) % 12], [foe, 0, 1], 3.4)
+			var me = g.leader(0)
+			var what: String = me.kit[key]
+			var life: float = g.sides[1].life
+			g.sides[0].life = 500.0
+			me.press(key)
+			if await until(func(): return g.sides[1].life < life or g.sides[0].life > 501.0 or me.armor > 0.0 or g.powers.fields.size() + g.powers.turrets.size() > 0, 2.4) and me.power == what:
+				worked.append(what)
+			await frames(70)
+	check(worked.size() == 24, "The twenty-four abilities do something: missing %s" % str(Rules.POWERS.keys().filter(func(k): return not worked.has(k))))
+
+func ultimates() -> void:
+	var worked := []
+	var hurts := {}
+	for skin in 12:
+		var foe := 8 if skin != 8 else 3
+		fresh([skin, (skin + 1) % 12, (skin + 2) % 12], [foe, 0, 1], 3.0)
+		var me = g.leader(0)
+		me.press("ult")
+		var filmed: bool = await until(func(): return g.phase == "cena", 2.0)
+		if filmed and await until(func(): return g.phase == "luta", 7.0):
+			worked.append(me.kit.ult)
+		hurts[me.kit.ult] = roundi((Rules.LIFE - g.sides[1].life) / float(me.kit.forca))
+	check(worked.size() == 12, "The twelve ultimates play their scene and give the ring back")
+	print("as doze: ", hurts)
+	check(hurts.values().min() > 180 and hurts.values().max() < 420 and hurts.values().max() < hurts.values().min() * 1.45, "And hurt about the same: %s" % str(hurts))
+	# Falhada, fica-se à mercê.
+	fresh([0, 7, 10], [5, 1, 3], 3.0)
+	g.leader(1).safe = 5.0
+	g.leader(0).press("ult")
+	check(await until(func(): return g.leader(0).state == "atingido", 3.0) and g.phase == "luta" and g.sides[1].life == Rules.LIFE, "Missed, it leaves you open")
+	# A dos três.
+	fresh([0, 7, 10], [5, 1, 3], 3.0)
+	g.sides[0].bar = Rules.TEAM_COST
+	g.leader(0).press("ult")
+	await until(func(): return g.phase == "cena", 1.0)
+	await frames(4)
+	check(g.phase == "cena" and g.pilots.slice(0, 3).all(func(f): return f.visible), "With the bar full, the three of them strike")
+	check(await until(func(): return g.phase == "luta", 8.0) and g.sides[1].life < Rules.LIFE - 250.0 and g.sides[0].bar < 50.0 and g.pilots.slice(0, 3).filter(func(f): return f.visible).size() == 1, "And hits harder than any other")
+
+func finish() -> void:
+	fresh([0, 7, 10], [5, 1, 3])
+	g.sides[1].life = 5.0
+	g.leader(0).press("ataque")
+	check(await until(func(): return g.phase == "ko", 1.0) and g.sides[0].wins == 1, "The last blow is a K.O.")
+	check(await until(func(): return g.leader(1).broken or g.phase != "ko", 2.0), "The loser comes apart")
+	check(await until(func(): return g.phase == "luta" and g.round_no == 2, 12.0) and g.sides[1].life == Rules.LIFE and g.leader(1).alive and not g.leader(1).broken, "Whole again for round two")
+	# O tempo.
+	for side in g.sides:
+		side.brain = null
+	g.sides[1].life = 900.0
+	g.clock = 0.05
+	check(await until(func(): return g.phase == "fim", 8.0) and g.sides[0].wins == Rules.TO_WIN, "Time up: whoever has more life wins, and the match is over")
+	# A pausa.
+	fresh([0, 7, 10], [5, 1, 3])
+	g.pause(true)
+	var clock: float = g.clock
+	await frames(20)
+	check(g.clock == clock and g.paused, "Paused, nothing moves")
+	g.pause(false)
+	# Os comandos no ecrã, deitado e ao alto.
+	g.hud.touch = true
+	for screen in [Vector2(2340, 1080), Vector2(1080, 2340)]:
+		g.hud.size = screen
+		g.hud.place_keys()
+		var clear := true
+		for a in g.hud.keys:
+			var at: Vector2 = g.hud.keys[a][0]
+			var r: float = g.hud.keys[a][1]
+			clear = clear and at.x - r > 0 and at.y - r > 0 and at.x + r < screen.x and at.y + r < screen.y
+			for b in g.hud.keys:
+				if a != b:
+					clear = clear and at.distance_to(g.hud.keys[b][0]) > r + float(g.hud.keys[b][1])
+		check(clear and g.hud.key_at(g.hud.keys.ataque[0]) == "ataque", "The buttons fit and never overlap (%s)" % str(screen))
+
+func matches() -> void:
+	# Robô contra robô, até ao fim.
+	Engine.time_scale = 1.0
+	for m in 2:
+		var all: Array = range(12)
+		all.shuffle()
+		g.start(all.slice(0, 3), 1, all.slice(3, 6))
+		for team in 2:
+			var b = Brain.new()
+			b.setup(g, team, 1 + m % 2)
+			g.sides[team].brain = b
+		var inside := [true]
+		var over: bool = await until(func():
+			for f in g.pilots:
+				inside[0] = inside[0] and Vector2(f.position.x, f.position.z).length() < Rules.RADIUS + 0.1 and f.position.y > -0.01 and f.position.y < 14.0
+			return g.phase == "fim", 330.0)
+		check(over and inside[0], "%s against %s, played to the end" % [str(all.slice(0, 3)), str(all.slice(3, 6))])

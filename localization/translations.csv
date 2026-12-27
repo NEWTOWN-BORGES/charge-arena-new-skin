@@ -2033,3 +2033,40 @@ Poupem as armas!,Poupem as armas!,Save your weapons!,Gardez vos armes !,¡Guarda
 %d em %s!,%d em %s!,%d at %s!,%d en %s !,¡%d en %s!,%d in %s!
 Entendido: %s,Entendido: %s,Copy: %s,Reçu : %s,Entendido: %s,Ricevuto: %s
 PLANO,PLANO,PLAN,PLAN,PLAN,PIANO
+LUTA 1v1,LUTA 1v1,FIGHT 1v1,COMBAT 1v1,LUCHA 1v1,LOTTA 1v1
+"1 contra 1 no ringue do estádio, com dois assistentes que entram para ajudar. Combos, abilidades, ultimates e despertar","1 contra 1 no ringue do estádio, com dois assistentes que entram para ajudar. Combos, abilidades, ultimates e despertar","1 on 1 in the stadium ring, with two assistants who jump in to help. Combos, abilities, ultimates and awakening","1 contre 1 sur le ring du stade, avec deux assistants qui viennent aider. Combos, capacités, ultimes et éveil","1 contra 1 en el ring del estadio, con dos asistentes que entran a ayudar. Combos, habilidades, definitivas y despertar","1 contro 1 sul ring dello stadio, con due assistenti che entrano ad aiutare. Combo, abilità, ultimate e risveglio"
+ULTIMATE DE EQUIPA,ULTIMATE DE EQUIPA,TEAM ULTIMATE,ULTIME D'ÉQUIPE,DEFINITIVA DE EQUIPO,ULTIMATE DI SQUADRA
+DESPERTAR,DESPERTAR,AWAKEN,ÉVEIL,DESPERTAR,RISVEGLIO
+GOLPES,GOLPES,HITS,COUPS,GOLPES,COLPI
+RONDA %d,RONDA %d,ROUND %d,MANCHE %d,RONDA %d,ROUND %d
+1 CONTRA 1 · COM 2 ASSISTENTES,1 CONTRA 1 · COM 2 ASSISTENTES,1 VS 1 · WITH 2 ASSISTANTS,1 CONTRE 1 · AVEC 2 ASSISTANTS,1 CONTRA 1 · CON 2 ASISTENTES,1 CONTRO 1 · CON 2 ASSISTENTI
+LÍDER,LÍDER,LEADER,LEADER,LÍDER,LEADER
+DEITADO,DEITADO,LANDSCAPE,PAYSAGE,HORIZONTAL,ORIZZONTALE
+AO ALTO,AO ALTO,PORTRAIT,PORTRAIT,VERTICAL,VERTICALE
+LUTAR,LUTAR,FIGHT,COMBATTRE,LUCHAR,LOTTA
+"Carrega seguido; ao terceiro golpe, a alavanca muda o fim: para o rival lança-o ao ar, para trás espeta-o no chão, para o lado atira-o longe.","Carrega seguido; ao terceiro golpe, a alavanca muda o fim: para o rival lança-o ao ar, para trás espeta-o no chão, para o lado atira-o longe.","Keep tapping; from the third hit the stick changes the ending: towards the rival launches them, back slams them down, sideways sends them flying.","Appuie à la suite ; au troisième coup, le stick change la fin : vers le rival le lance en l'air, en arrière le plaque au sol, sur le côté l'envoie au loin.","Pulsa seguido; al tercer golpe la palanca cambia el final: hacia el rival lo lanza al aire, atrás lo clava en el suelo, a un lado lo manda lejos.","Premi di seguito; dal terzo colpo la leva cambia il finale: verso il rivale lo lancia in aria, indietro lo schianta a terra, di lato lo manda lontano."
+GUARDA,GUARDA,GUARD,GARDE,GUARDIA,GUARDIA
+"Defende. Carregada mesmo quando levas um golpe, trocas de sítio e apareces atrás dele (gasta um losango).","Defende. Carregada mesmo quando levas um golpe, trocas de sítio e apareces atrás dele (gasta um losango).","Blocks. Pressed right as you get hit, you swap places and appear behind them (spends a diamond).","Bloque. Appuyée juste quand tu es touché, tu changes de place et apparais derrière lui (dépense un losange).","Bloquea. Pulsada justo al recibir un golpe, cambias de sitio y apareces detrás (gasta un rombo).","Para. Premuta proprio mentre vieni colpito, cambi posto e appari dietro di lui (consuma un rombo)."
+INVESTIDA,INVESTIDA,DASH,RUÉE,EMBESTIDA,SCATTO
+"Corre para o rival, por cima dos disparos.","Corre para o rival, por cima dos disparos.","Rushes at the rival, straight through their shots.","Fonce sur le rival, à travers ses tirs.","Corre hacia el rival, atravesando sus disparos.","Corre verso il rivale, attraverso i suoi spari."
+ENERGIA,ENERGIA,ENERGY,ÉNERGIE,ENERGÍA,ENERGIA
+"Mantém para carregar: paga as abilidades, a investida e a ultimate.","Mantém para carregar: paga as abilidades, a investida e a ultimate.","Hold to charge: it pays for abilities, dashes and the ultimate.","Maintiens pour charger : elle paie les capacités, la ruée et l'ultime.","Mantén para cargar: paga las habilidades, la embestida y la definitiva.","Tieni premuto per caricare: paga le abilità, lo scatto e l'ultimate."
+ASSISTENTES,ASSISTENTES,ASSISTANTS,ASSISTANTS,ASISTENTES,ASSISTENTI
+ASSISTENTE,ASSISTENTE,ASSISTANT,ASSISTANT,ASISTENTE,ASSISTENTE
+"Toca para os chamar. Mantém para trocar de líder, mesmo a meio de um combo.","Toca para os chamar. Mantém para trocar de líder, mesmo a meio de um combo.","Tap to call them. Hold to switch leader, even in the middle of a combo.","Touche pour les appeler. Maintiens pour changer de leader, même en plein combo.","Toca para llamarlos. Mantén para cambiar de líder, incluso en medio de un combo.","Tocca per chiamarli. Tieni premuto per cambiare leader, anche nel mezzo di una combo."
+"Com pouca vida, uma vez por ronda: a forma de elite.","Com pouca vida, uma vez por ronda: a forma de elite.","At low health, once per round: the elite form.","Avec peu de vie, une fois par manche : la forme d'élite.","Con poca vida, una vez por ronda: la forma de élite.","Con poca vita, una volta per round: la forma d'élite."
+Maior combo: %d golpes,Maior combo: %d golpes,Best combo: %d hits,Meilleur combo : %d coups,Mejor combo: %d golpes,Combo migliore: %d colpi
+EQUIPA,EQUIPA,TEAM,ÉQUIPE,EQUIPO,SQUADRA
+DEFESA PERFEITA,DEFESA PERFEITA,PERFECT GUARD,GARDE PARFAITE,DEFENSA PERFECTA,PARATA PERFETTA
+GUARDA QUEBRADA,GUARDA QUEBRADA,GUARD BROKEN,GARDE BRISÉE,GUARDIA ROTA,GUARDIA SPEZZATA
+TROCA!,TROCA!,SWAP!,PERMUTATION !,¡CAMBIAZO!,SCAMBIO!
+K.O.,K.O.,K.O.,K.O.,K.O.,K.O.
+TEMPO!,TEMPO!,TIME!,TEMPS !,¡TIEMPO!,TEMPO!
+TRÊS LUAS,TRÊS LUAS,THREE MOONS,TROIS LUNES,TRES LUNAS,TRE LUNE
+RAÍZES,RAÍZES,ROOTS,RACINES,RAÍCES,RADICI
+CORTE LUNAR,CORTE LUNAR,MOON SLASH,TAILLE LUNAIRE,CORTE LUNAR,TAGLIO LUNARE
+BROCA,BROCA,DRILL,FOREUSE,TALADRO,TRIVELLA
+ONDA CARDÍACA,ONDA CARDÍACA,HEART WAVE,ONDE CARDIAQUE,ONDA CARDÍACA,ONDA CARDIACA
+ASCENSÃO SOLAR,ASCENSÃO SOLAR,SOLAR RISE,ASCENSION SOLAIRE,ASCENSIÓN SOLAR,ASCESA SOLARE
+SUCATA,SUCATA,SCRAP,FERRAILLE,CHATARRA,ROTTAMI
+BIGORNA GIGANTE,BIGORNA GIGANTE,GIANT ANVIL,ENCLUME GÉANTE,YUNQUE GIGANTE,INCUDINE GIGANTE

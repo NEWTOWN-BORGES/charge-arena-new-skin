@@ -126,6 +126,7 @@ func _draw_edge(down: bool) -> void:
 ## Os ícones do jogo, todos da mesma família: uma folha branca de quadrados de 128 (art/ui/icones, do conjunto Phosphor,
 ## licença MIT; as espadas do PvP são nossas).
 const SHEET := preload("res://art/ui/icones/icones.png")
+const FIGHT_SHEET := preload("res://art/ui/icones/taticos.png")
 const ORDER := ["voltar", "direita", "menu", "pausa", "loja", "caderneta", "capitulos", "grelha", "movimentos", "oficina", "info", "cadeado",
 	"sol", "lua", "fechar", "quick", "ranked", "pvp", "marathon", "bosses", "wifi", "ai", "online", "visto"]
 
@@ -140,6 +141,11 @@ static func draw_glyph(on: CanvasItem, c: Vector2, id: String, ink: Color, k: fl
 		for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
 			on.draw_line(c + d * 7.0 * k, c + d * 16.0 * k, ink, 3.2 * k, true)
 		on.draw_circle(c, 2.6 * k, ink)
+		return
+	if id == "luta":
+		# Um punho (da folha dos ícones das abilidades).
+		var fist := 38.0 * k
+		on.draw_texture_rect_region(FIGHT_SHEET, Rect2(c - Vector2(fist, fist) * 0.5, Vector2(fist, fist)), Rect2(0, 480, 160, 160), ink)
 		return
 	var cell: int = ORDER.find("voltar" if id == "esquerda" else id)
 	if cell < 0:
