@@ -72,13 +72,24 @@ func run() -> void:
 	check(not d.buy(d.my_id, "precisao"), "No sniper without the money")
 	# O mapa: os locais, e caminhos das bases até eles.
 	await ticks(10)
+	var reaches := func(from: Vector3, goal: Vector3) -> bool:
+		var way: PackedVector3Array = d.map.path(from, goal)
+		if way.is_empty():
+			return false
+		var last: Vector3 = way[way.size() - 1]
+		return Vector2(last.x - goal.x, last.z - goal.z).length() < 1.2 and absf(last.y - goal.y) < 0.6
 	for letter in ["A", "B", "C"]:
 		for at in Map.PLANTS[letter]:
-			var way: PackedVector3Array = d.map.path(Map.spawn(true, 0).origin, at)
-			check(Map.site_at(at) == letter and not way.is_empty() and way[way.size() - 1].distance_to(at) < 1.2, "A path reaches the plant spot %s %s" % [letter, str(at)])
+			check(Map.site_at(at) == letter and reaches.call(Map.spawn(true, 0).origin, Map.level(at)), "A path reaches the plant spot %s %s" % [letter, str(at)])
 		for at in Map.HOLDS[letter]:
-			var way: PackedVector3Array = d.map.path(Map.spawn(false, 0).origin, at)
-			check(not way.is_empty() and Vector2(way[way.size() - 1].x - at.x, way[way.size() - 1].z - at.z).length() < 1.5, "And the defenders reach %s %s" % [letter, str(at)])
+			check(reaches.call(Map.spawn(false, 0).origin, Map.level(at)), "And the defenders reach %s %s" % [letter, str(at)])
+	# Os desníveis sobem-se pelas rampas e nas casas entra-se pelas portas.
+	for at in [Vector3(-20, 1.2, -27), Vector3(-33.5, 1.4, -9), Vector3(33.5, 1.4, -11), Vector3(0, 1.0, 0)]:
+		check(is_equal_approx(Map.ground(at.x, at.z), at.y) and reaches.call(Map.spawn(true, 0).origin, at), "Up there: %s" % str(at))
+	for house in Map.HOUSES:
+		var r: Array = house[2]
+		var inside := Vector3(r[0] + 2.0, 0.0, (r[2] + r[3]) * 0.5)
+		check(reaches.call(Map.spawn(true, 0).origin, inside), "Into the %s house" % house[0])
 	# Eu também jogo sozinho.
 	var bot = Bot.new()
 	d.add_child(bot)

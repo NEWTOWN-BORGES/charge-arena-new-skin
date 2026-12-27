@@ -1862,7 +1862,6 @@ A couraça vem com espinhos.,A couraça vem com espinhos.,The plating comes with
 CHUVA IMPERIAL,CHUVA IMPERIAL,IMPERIAL RAIN,PLUIE IMPÉRIALE,LLUVIA IMPERIAL,PIOGGIA IMPERIALE
 O foguete larga seis estilhaços ao rebentar.,O foguete larga seis estilhaços ao rebentar.,The rocket spills six shards as it bursts.,La fusée lâche six éclats en explosant.,El cohete suelta seis esquirlas al estallar.,Il razzo sparge sei schegge esplodendo.
 TÁTICO 5v5,TÁTICO 5v5,TACTICAL 5v5,TACTIQUE 5v5,TÁCTICO 5v5,TATTICO 5v5
-"Em 1.ª pessoa: planta o núcleo em A, B ou C, ou impede-o","Em 1.ª pessoa: planta o núcleo em A, B ou C, ou impede-o","First person: plant the core at A, B or C, or stop it","À la 1re personne : pose le noyau en A, B ou C, ou empêche-le","En 1.ª persona: planta el núcleo en A, B o C, o impídelo","In 1ª persona: piazza il nucleo in A, B o C, o impediscilo"
 TÁTICO 5 CONTRA 5,TÁTICO 5 CONTRA 5,TACTICAL 5 VS 5,TACTIQUE 5 CONTRE 5,TÁCTICO 5 CONTRA 5,TATTICO 5 CONTRO 5
 "PLANTA O NÚCLEO EM A, B OU C — OU IMPEDE-O","PLANTA O NÚCLEO EM A, B OU C — OU IMPEDE-O","PLANT THE CORE AT A, B OR C — OR STOP IT","POSE LE NOYAU EN A, B OU C — OU EMPÊCHE-LE","PLANTA EL NÚCLEO EN A, B O C — O IMPÍDELO","PIAZZA IL NUCLEO IN A, B O C — O IMPEDISCILO"
 %s DE PÉ!,%s DE PÉ!,%s IS BACK UP!,%s EST DE RETOUR !,¡%s EN PIE!,%s È DI NUOVO IN PIEDI!
@@ -1962,3 +1961,8 @@ Um foguete que rebenta em grande.,Um foguete que rebenta em grande.,A rocket wit
 IMPULSO,IMPULSO,DASH,ÉLAN,IMPULSO,SCATTO
 CARREGAR,CARREGAR,RELOAD,RECHARGER,RECARGAR,RICARICA
 BAIXAR,BAIXAR,CROUCH,ACCROUPI,AGACHAR,ABBASSA
+"Em 1.ª pessoa, na estufa do BROTO: planta o núcleo em A, B ou C, ou impede-o","Em 1.ª pessoa, na estufa do BROTO: planta o núcleo em A, B ou C, ou impede-o","First person, in BROTO's greenhouse: plant the core at A, B or C, or stop it","À la 1re personne, dans la serre de BROTO : pose le noyau en A, B ou C, ou empêche-le","En 1.ª persona, en el invernadero de BROTO: planta el núcleo en A, B o C, o impídelo","In 1ª persona, nella serra di BROTO: piazza il nucleo in A, B o C, o impediscilo"
+SEMENTES,SEMENTES,SEEDS,GRAINES,SEMILLAS,SEMI
+MÁQUINAS,MÁQUINAS,MACHINES,MACHINES,MÁQUINAS,MACCHINE
+FERRAMENTAS,FERRAMENTAS,TOOLS,OUTILS,HERRAMIENTAS,ATTREZZI
+VIVEIRO,VIVEIRO,NURSERY,PÉPINIÈRE,VIVERO,VIVAIO

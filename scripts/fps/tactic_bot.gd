@@ -115,7 +115,7 @@ func _look_ahead(dt: float) -> void:
 	if not arrived():
 		to = route[mini(_leg, route.size() - 1)] - me.global_position
 	else:
-		to = Map.WATCH[site] - me.global_position
+		to = Map.level(Map.WATCH[site]) - me.global_position
 	if Vector2(to.x, to.z).length() < 0.3:
 		return
 	var turn := wrapf(atan2(-to.x, -to.z) - me.yaw, -PI, PI)
@@ -157,9 +157,9 @@ func _goal_point() -> Vector3:
 	var spike: Dictionary = duel.spike
 	if attacking():
 		if spike.planted:
-			return Map.POSTS[spike.site][slot]
+			return Map.level(Map.POSTS[spike.site][slot])
 		if spike.carrier == id:
-			return Map.PLANTS[site][slot % 3]
+			return Map.level(Map.PLANTS[site][slot % 3])
 		if spike.carrier < 0:
 			var nearest := true
 			for k in duel.allies_of(id):
@@ -168,10 +168,10 @@ func _goal_point() -> Vector3:
 			if nearest:
 				return spike.at
 		var lead: Vector3 = Map.PLANTS[site][(slot + 1) % 3]
-		return lead + Vector3(_dice.randf_range(-4, 4), 0, _dice.randf_range(-3, 5))
+		return Map.level(lead + Vector3(_dice.randf_range(-4, 4), 0, _dice.randf_range(-3, 5)))
 	if spike.planted:
 		return spike.at
-	return Map.HOLDS[site][slot % 3]
+	return Map.level(Map.HOLDS[site][slot % 3])
 
 func _seek() -> void:
 	var goal_at := _goal_point()
@@ -182,7 +182,7 @@ func _seek() -> void:
 	_go(map.near(goal_at))
 	if me.global_position.distance_to(goal_at) < 1.5 and not urgent:
 		# A guardar: olha para de onde hão de vir.
-		known = Map.WATCH[site]
+		known = Map.level(Map.WATCH[site])
 		known_age = 5.5
 
 func _objective(dt: float) -> void:
@@ -194,7 +194,7 @@ func _objective(dt: float) -> void:
 			data.using = true
 	elif not attacking() and spike.planted:
 		var far: float = Vector2(me.global_position.x - spike.at.x, me.global_position.z - spike.at.z).length()
-		if far < 1.6 and (seeing <= 0.0 or spike.timer < 10.0):
+		if far < 1.6 and absf(me.global_position.y - spike.at.y) < 1.2 and (seeing <= 0.0 or spike.timer < 10.0):
 			data.using = true
 		elif far < 3.0 and arrived():
 			_go(spike.at)
@@ -210,7 +210,7 @@ func _skills() -> void:
 	var center: Vector2 = (Map.SITES[site] as Rect2).get_center()
 	var at_site: bool = Vector2(here.x, here.z).distance_to(center) < 22.0
 	var fighting: bool = seeing > 0.2 or known_age < 2.0
-	var target: Vector3 = known if known_age < 6.0 else (Map.WATCH[site] if not attacking() else Vector3(center.x, 0, center.y))
+	var target: Vector3 = known if known_age < 6.0 else (Map.level(Map.WATCH[site]) if not attacking() else Map.level(Vector3(center.x, 0, center.y)))
 	if data.ult >= Rules2.ULT_COST and (fighting or (attacking() and at_site and _dice.randf() < 0.3)):
 		if duel.abilities.cast(id, "x", target):
 			return

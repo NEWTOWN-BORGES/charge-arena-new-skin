@@ -17,6 +17,7 @@ const Hud = preload("res://scripts/fps/tactic_hud.gd")
 const Fx = preload("res://scripts/presentation/fx.gd")
 const Finish = preload("res://scripts/presentation/arena_finish.gd")
 const PcLook = preload("res://scripts/presentation/pc_look.gd")
+const Ambience = preload("res://scripts/audio/arena_ambience.gd")
 const Skins = preload("res://scripts/progression/skins.gd")
 const BLUE := Color("35bff2")
 const RED := Color("f4505f")
@@ -27,7 +28,7 @@ const SAVE := "user://tactic.cfg"
 # O que os robôs pedem a quem os mostra (robots.gd, view).
 var materials := {}
 var shapes := {}
-var theme := {"sky_low": Color("e9b795"), "sky_mid": Color("b79ab8"), "sky_top": Color("6d8fd2")}
+var theme := {"sky_low": Color("deefe8"), "sky_mid": Color("8fc9ec"), "sky_top": Color("4f9fdc")}
 var quality_level := 2
 var key_light: DirectionalLight3D
 
@@ -84,6 +85,7 @@ func _ready() -> void:
 	load_choices()
 	_scale_was = get_viewport().scaling_3d_scale
 	_make_air()
+	_make_ambience()
 	map = Map.new()
 	add_child(map)
 	map.build()
@@ -149,25 +151,26 @@ func _make_air() -> void:
 	var way := Vector3(-0.42, 0.52, 0.74).normalized()
 	key_light = DirectionalLight3D.new()
 	key_light.basis = Basis.looking_at(-way)
-	key_light.light_color = Color("ffd9ae")
+	key_light.light_color = Color("fff0d8")
 	key_light.light_energy = 1.2
 	key_light.shadow_enabled = false
 	PcLook.sun(key_light, 46.0) if PcLook.on() else null
 	add_child(key_light)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-30, 145, 0)
-	fill.light_color = Color("c9d6f6")
+	fill.light_color = Color("d6eedd")
 	fill.light_energy = 0.45
 	PcLook.fill(fill)
 	add_child(fill)
 	var air := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("e3b096")
+	env.background_color = Color("deefe8")
 	Finish.environment(env, quality_level)
-	env.ambient_light_color = Color("c9bcc6")
+	env.ambient_light_color = Color("c4d4c2")
 	air.environment = env
 	add_child(air)
+	# O céu lá fora e a cúpula de vidro da estufa, numa só esfera à volta de quem vê.
 	var dome := SphereMesh.new()
 	dome.radius = 290.0
 	dome.height = 580.0
@@ -176,15 +179,23 @@ func _make_air() -> void:
 	_sky = MeshInstance3D.new()
 	_sky.mesh = dome
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/pc/ceu.gdshader")
-	for pair in [["alto", Color("5674bd")], ["meio", Color("c39bb4")], ["baixo", Color("f3b98f")], ["abaixo", Color("e3b096")], ["nuvem", Color("ffe3cc")], ["nuvem_sombra", Color("a98199")],
-			["sol", way], ["sol_cor", Color("ffc890")], ["nuvens", 0.75], ["ruido", load("res://art/fps/ruido.png")], ["serra", Color("8a7fa8")], ["serra_alta", 0.07]]:
-		mat.set_shader_parameter(pair[0], pair[1])
+	mat.shader = load("res://shaders/tactic_dome.gdshader")
+	mat.set_shader_parameter("sol", way)
+	mat.set_shader_parameter("ruido", load("res://art/fps/ruido.png"))
 	mat.render_priority = -100
 	_sky.material_override = mat
 	_sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_sky.custom_aabb = AABB(Vector3.ONE * -290.0, Vector3.ONE * 580.0)
 	add_child(_sky)
+
+## O som da estufa (água, pássaros), com o volume do som das arenas das Opções.
+func _make_ambience() -> void:
+	var saved := ConfigFile.new()
+	var place := Ambience.new()
+	add_child(place)
+	place.volume = clampf(float(saved.get_value("game", "place_volume", 0.5)), 0.0, 1.0) if saved.load("user://game_settings.cfg") == OK else 0.5
+	place.alone = true
+	place.visit("estufa")
 
 func _wide_camera() -> void:
 	var view: Camera3D = get_node_or_null("Vista")
@@ -194,7 +205,7 @@ func _wide_camera() -> void:
 		view.fov = 50.0
 		view.far = 320.0
 		add_child(view)
-	view.look_at_from_position(Vector3(-46.0, 40.0, 46.0), Vector3(0, -2.0, -4.0))
+	view.look_at_from_position(Vector3(-23.0, 31.0, 27.0), Vector3(1.0, -3.0, -5.0))
 	view.make_current()
 
 func sphere(parent: Node3D, pos: Vector3, scale_value: Vector3, color: Color, luminous: bool = false) -> MeshInstance3D:
@@ -634,7 +645,7 @@ func _spike(dt: float) -> void:
 	var defuser := -1
 	for id in team_of_side(false):
 		var p = pilots[id]
-		if p.alive and info[id].using and Vector2(p.global_position.x - spike.at.x, p.global_position.z - spike.at.z).length() < 1.7:
+		if p.alive and info[id].using and Vector2(p.global_position.x - spike.at.x, p.global_position.z - spike.at.z).length() < 1.7 and absf(p.global_position.y - spike.at.y) < 1.2:
 			defuser = id
 			break
 	if defuser != spike.defuser:

@@ -45,7 +45,7 @@ func use_word() -> String:
 		if spike.carrier == duel.my_id and Map.site_at(me.global_position) != "":
 			return "PLANTAR"
 	elif duel.my_team != duel.attack:
-		if Vector2(me.global_position.x - spike.at.x, me.global_position.z - spike.at.z).length() < 1.7:
+		if Vector2(me.global_position.x - spike.at.x, me.global_position.z - spike.at.z).length() < 1.7 and absf(me.global_position.y - spike.at.y) < 1.2:
 			return "DESARMAR"
 	return ""
 
@@ -234,6 +234,15 @@ func _draw_minimap(u: float) -> void:
 		var p0: Vector2 = to_map.call(a[0], a[2])
 		var p1: Vector2 = to_map.call(a[1], a[3])
 		draw_rect(Rect2(p0, p1 - p0), Color(0.62, 0.62, 0.68, 0.55))
+	for t in Map.TERRACES:
+		var p0: Vector2 = to_map.call(t[0], t[2])
+		draw_rect(Rect2(p0, to_map.call(t[1], t[3]) - p0), Color(0.93, 0.9, 0.8, 0.28))
+	for house in Map.HOUSES:
+		var r: Array = house[2]
+		var p0: Vector2 = to_map.call(r[0], r[2])
+		var box := Rect2(p0, to_map.call(r[1], r[3]) - p0)
+		draw_rect(box, Color(Map.HOUSE_TONE[house[0]], 0.55))
+		draw_rect(box, Color(PALE, 0.7), false, 0.2 * u)
 	for letter in Map.SITES:
 		var r: Rect2 = Map.SITES[letter]
 		draw_rect(Rect2(to_map.call(r.position.x, r.position.y), r.size * scale), Color(Map.SITE_TONE[letter], 0.45))

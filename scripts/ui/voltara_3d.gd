@@ -62,7 +62,7 @@ const MODE_SPOTS := [
 	{"lugar": "Estádio de Voltara", "modo": "ranked"},
 	{"lugar": "Praça do Sol", "modo": "pvp"},
 	{"lugar": "Praia de Voltara", "modo": "marathon"},
-	{"lugar": "Docas", "modo": "tatico"},
+	{"lugar": "Estufa", "modo": "tatico"},
 ]
 # As arenas estão na sua miniatura; estas duas não têm uma, e ficam num lugar.
 const ARENA_PLACES := {"treino": "Circuito Aurora", "posto_05": "Posto Eclipse"}
