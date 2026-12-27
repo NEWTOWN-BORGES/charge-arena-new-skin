@@ -888,6 +888,8 @@ static func _build_rig(view, body: Node3D, rig: Dictionary, plan: Dictionary, pa
 		if not ["spin", "float", "wing", "quill", "shards", "shard", "swing"].any(func(own): return e.has(own)):
 			order.append(node)
 	body.set_meta("rig", order)
+	if bool(rig.get("sheath", false)):
+		body.set_meta("rig_sheath", true)       # a arma tira-se da bainha às costas (FAÍSCA)
 	body.set_meta(rest_track, float(rig.get("rest", 1.0)))
 	if tracks.has("volley"):
 		body.set_meta("volley", 0.0)

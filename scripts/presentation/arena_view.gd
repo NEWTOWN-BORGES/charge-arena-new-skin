@@ -173,6 +173,12 @@ var shake_scale = 0.55
 var shot_age = [1.0, 1.0]
 # What each round in the air is (shot_forms.gd) and from which side the blade that threw it came: id -> [form, side].
 var projectile_form: Dictionary = {}
+# Os dois cortes dos lados do leque da katana: só se veem, o que acerta é a flecha do meio.
+var fan_cuts: Array = []
+var fan_serial := 0
+const FAN_ANGLE := 0.30
+const FAN_SPEED := 17.0
+const FAN_LIFE := 0.30
 var cut_side: Dictionary = {}
 var feedback_pool: Array[Node3D] = []
 var feedback_allocated = 0
@@ -1468,6 +1474,8 @@ func build_player(color: Color, team: int, skin: int = 0, parent: Node3D = null,
 	# Robots come from the Blender kit; each provides LegL, LegR, Gun and Gun/Flash for
 	# the shared animation code.
 	Robots.build(self, body, skin, color, tint, paint)
+	if parent == null and body.has_meta("rig_sheath"):
+		body.set_meta("deploy", 0.0)      # começa de catana embainhada: puxa-a das costas quando a partida abre
 	# Frost: a block of ice around the pilot with crystals standing off it, and a ring of
 	# spikes grown out of the floor. It is the heaviest of the worn effects on purpose -
 	# being frozen is the worst thing that happens to you in a match.
@@ -2233,7 +2241,9 @@ func live_on_pedestal(pilot: Node3D, offset: float, dt: float = 0.016) -> void:
 		var alone: bool = absf(wrapf(showroom_turn, -PI, PI)) < 0.35 and showroom_idle > 1.2
 		home.animate(dt, camera, mover, alone)
 		if mover != null and home.weight > 0.0:
-			body.set_meta("deploy", move_toward(float(body.get_meta("deploy", 1.0)), 0.0, dt * 1.6))
+			# Em casa as armas recolhem; o FAÍSCA, de vez em quando, puxa a catana das costas e volta a embainhá-la.
+			var out: float = 1.0 if body.has_meta("rig_sheath") and fmod(clock, 7.0) > 4.0 else 0.0
+			body.set_meta("deploy", move_toward(float(body.get_meta("deploy", 1.0)), out, dt * 1.6))
 			mover.update(dt, Vector3.ZERO, true, 0.0, false, 0.0)
 			body.get_node("Gun/Flash").scale = Vector3.ONE * 0.001
 			spin_parts(body, clock)
@@ -2670,6 +2680,7 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 			projectile_launch.erase(id)
 			projectile_form.erase(id)
 			ball_previous.erase(id)
+	_fly_fan(dt)
 	lasers.settle(dt)
 	update_sentries(rules, dt)
 	update_goal_shows(rules, dt)
@@ -5517,10 +5528,6 @@ func shot_feedback(team: int, local: bool = false, pilot: int = -1) -> void:
 	var direction = ahead_of(units[pilot])
 	if fx != null and form != ShotForms.BURST:
 		fx.release(form, origin, direction, shot_colors[team], int(feel.get_value("muzzle_spark_amount") * (1.0 if local else 0.6)))
-		if form == ShotForms.ARROW:
-			# The string lets go: the current snaps from one arm of the crossbow to the other.
-			var across: Vector3 = direction.cross(Vector3.UP).normalized() * 0.34
-			lasers.stroke([origin - across - direction * 0.10, origin + direction * 0.22, origin + across - direction * 0.10], 0.030, shot_colors[team], 0.13, 0.09)
 	elif fx != null:
 		var spark_count = int(feel.get_value("muzzle_spark_amount") * (1.0 if local else 0.6))
 		fx.muzzle(origin, direction, shot_colors[team], feel.get_value("muzzle_flash_duration"), spark_count, feel.get_value("muzzle_flash_size") * (1.0 if local else 0.8) * (0.52 if chase_seat != Seat.BEHIND else 1.0))
@@ -5545,6 +5552,12 @@ func slash(pilot: int, team: int, form: int, local: bool) -> void:
 	var color: Color = shot_colors[team]
 	# (Through the pilot's own eyes the arc passes right in front of them: half the light.)
 	lasers.sweep(unit, 1.0, way, side, form, Color(color, 0.45 if chase_seat == Seat.EYES and local else 1.0))
+	if form == ShotForms.KATANA:
+		for turn in [-FAN_ANGLE, FAN_ANGLE]:
+			fan_serial = (fan_serial + 1) % 500
+			var heading: Vector3 = way.rotated(Vector3.UP, turn)
+			fan_cuts.append({"id": -1000 - fan_serial, "at": unit.position + heading * 0.9 + Vector3.UP * 0.95, "v": heading * FAN_SPEED,
+				"left": FAN_LIFE, "color": color, "team": CYAN if team == 0 else CORAL, "side": 1.0 if turn > 0.0 else -1.0})
 	if fx != null:
 		for i in fx.scale_count(5 if local else 3):
 			var a := randf_range(-1.0, 0.9)
@@ -5556,6 +5569,17 @@ func slash(pilot: int, team: int, form: int, local: bool) -> void:
 		flash(unit.position + way * 0.8 + Vector3.UP * 0.9, color, 1.0, 0.07, 3.0)
 	if local:
 		shake_level(GameFeel.Level.SHOT, -across)
+
+## Os cortes dos lados do leque voam por conta própria e apagam-se ao fim de FAN_LIFE (laser_bolts.gd deixa-os morrer).
+func _fly_fan(dt: float) -> void:
+	for k in range(fan_cuts.size() - 1, -1, -1):
+		var cut: Dictionary = fan_cuts[k]
+		cut.left -= dt
+		if cut.left <= 0.0:
+			fan_cuts.remove_at(k)
+			continue
+		cut.at += cut.v * dt
+		lasers.fly(cut.id, cut.at, cut.v, 0, 0, cut.color, cut.team, false, false, dt, ShotForms.KATANA, cut.side)
 
 ## O que atira um piloto (shot_forms.gd): rajadas, cortes, brocas, seringas…
 func form_of(pilot: int) -> int:
@@ -5569,7 +5593,7 @@ func form_in_air(rules, ball: Dictionary, shooter: int) -> int:
 	for turret in rules.turrets:
 		if turret.alive and int(turret.team) == int(ball.owner) and not ball.has("pilot") and ball.p.distance_to(turret.p) < from:
 			return ShotForms.BURST
-	return form_of(shooter)
+	return ShotForms.flies(form_of(shooter))
 
 func impact_feedback(event: Dictionary) -> void:
 	# IMPACT: exactly where the shot met something, in that thing's own language.

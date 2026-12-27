@@ -93,6 +93,7 @@ vec4 cut(vec2 q, float R, float form, float kind, vec3 vivid, float age, float s
 	float trace = mix(1.15, 0.55, frail);
 	bool dark = form == 7.0 || form == 9.0;                         // o que sai das lâminas do eclipse é noite com um fio de luz
 	if (form == 8.0) { q.x += abs(q.y) * 0.46; thick *= 0.92; }                        // a lança: em ponta
+	else if (form == 10.0) { thick *= 0.62; q.x += (noise(q.y * 13.0 / R - t * 30.0) - 0.5) * R * 0.16; }   // a catana: fino e a estalar
 	else if (form == 7.0) { q.y += R * 0.15; q.x += q.y * 0.22; thick *= 1.28; }         // a foice: mais funda, uma ponta mais comprida
 	if (kind == 1.0) { thick *= 1.45; q.x += (noise(q.y * 9.0 / R + t * 14.0) - 0.5) * R * 0.10; }
 	else if (kind == 2.0 || kind == 7.0) { trace = 0.45; }

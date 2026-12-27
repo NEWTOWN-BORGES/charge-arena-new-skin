@@ -796,6 +796,11 @@ func _weapon(p: Pose, dt: float, aim_pitch: float, sprint: float) -> void:
 	var ready_arm := Vector3(0.10, 0.16, 0.14).lerp(Vector3(1.38, 0.02, 0.03 - 0.60 * two), _fight).lerp(Vector3(1.46, 0.0, -0.60 * two), sight)
 	p.arm_r = p.arm_r.lerp(ready_arm + Vector3(p.arm_r.x * 0.16 * (1.0 - shoot) - minf(kick, 0.10) * 2.2, 0, 0), armed)
 	p.bend_r = lerpf(p.bend_r, lerpf(1.30, 0.20, shoot), armed)
+	if body.has_meta("rig_sheath"):
+		# A catana anda às costas: a meio da transformação a mão vai ao punho, por cima do ombro, e puxa-a.
+		var reach: float = smoothstep(0.12, 0.40, deploy) * (1.0 - smoothstep(0.62, 0.92, deploy))
+		p.arm_r = p.arm_r.lerp(Vector3(2.55, 0.10, 0.30), reach)
+		p.bend_r = lerpf(p.bend_r, 2.30, reach)
 	# A outra mão vai amparar a arma por baixo (_brace); quem a traz ocupada, ou é largo demais, leva-a à frente do peito.
 	_hold = armed * shoot * two * (1.0 - _slide) * (1.0 - _air * 0.5) * (1.0 - _roll)
 	if not _held:

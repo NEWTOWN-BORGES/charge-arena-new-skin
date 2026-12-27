@@ -87,13 +87,13 @@ func run() -> void:
 	hud.close_video()
 	game.return_to_menu()
 	await process_frame
-	# O hangar: o robô, as setas, voltar, EQUIPAR e o menu. O nome só na ficha.
+	# O hangar: o robô, as setas, voltar, EQUIPAR e o menu. Um só texto: o nome do robô.
 	hud.open_skins()
 	await process_frame
 	var keys: Array = hud.skins_panel.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree())
 	check(keys.size() == 5, "o hangar tem só cinco teclas: %d" % keys.size())
 	var words: Array = hud.skins_panel.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree() and l.text != "")
-	check(words.is_empty(), "e nenhum texto, nem o nome do robô")
+	check(words.size() == 1 and words[0] == hud.hangar_name, "e um só texto, o nome do robô (há %d)" % words.size())
 	hud.open_hangar_sheet("info")
 	check(hud.skin_name.is_visible_in_tree(), "o nome está na ficha")
 	hud.close_skins()

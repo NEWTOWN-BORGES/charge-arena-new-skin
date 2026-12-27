@@ -6,6 +6,7 @@
 Escreve art/robots/faiscanovo.glb e atualiza a cabeça no roster, as juntas das pernas e o rig "faiscan".
 O roster usa estas peças na entrada "alt"."faisca_novo", que só se veste com a marca "faisca_novo".
 
+A catana anda embainhada às costas (nó "RSheathed"); ao transformar-se, sai da bainha e passa para a mão direita.
 A crista e os raios vão no papel "spark", que o jogo desenha a tremer (shaders/robot_spark.gdshader). Os seis tambores
 do trovão são nós que flutuam sozinhos ("float" no rig: quanto sobem e descem, a que passo, em que ponto começam e
 quanto se podem atrasar), presos ao dos raios; cada um traz as peles acesas, que só se veem quando troveja.
@@ -23,32 +24,32 @@ FINE = 1.0                            # tudo são planos: não há curvas a poup
 HIP = Vector(fn.HIP)
 THIGH, SHIN = 0.4250, 0.5550          # as pernas direitas: a anca fica à mesma altura do chão
 
-ARM = jogo.Arm(PREFIX, fn, (fn.forearm, fn.crossbow, fn.hand), (0.275, 1.345, 0.030))
+ARM = jogo.Arm(PREFIX, fn, (fn.forearm, fn.katana, fn.hand), (0.275, 1.345, 0.030))
 REST_HAND = fn.hand_rest(1)
-AXIS = ARM.spot(v=fn.PIVOT_V)                                   # o eixo da lâmina do meio
-BOW = fn.bow_frame(ARM.rest)
-on_bow = lambda x, y: (BOW @ Vector((x, y, 0.0, 1.0))).to_3d()
+GRIP = ARM.spot(*fn.GRIP)                                       # o meio do punho da catana
 
-LIT = jogo.at_t(fn.SPARK_AT)
 ARM.moving += [
-    ("RFlip", "RForearm", ["lamina"], "lamina", AXIS, fn.FLIP_AT),
-    ("RNose", "RFlip", ["cano"], "cano", AXIS, fn.NOSE_AT),
-    ("RBolt", "RFlip", ["seta", "corda"], "lamina", AXIS, (1.0,), {"show": [LIT, jogo.STILL[1]]}),
-    ("RPalm", "RFlip", ["palma"], "palma", ARM.spot(v=-fn.LN), fn.FIST_AT),
+    ("RPalm", "RForearm", ["palma"], "palma", ARM.spot(v=-fn.LN), fn.FIST_AT),
     ("RThumb", "RPalm", ["polegar0", "polegar1", "polegar2"], "polegar0", REST_HAND["polegar0"].translation, fn.FIST_AT),
+    ("RKatana", "RForearm", ["catana"], "catana", GRIP, (1.0,), {"show": [jogo.at_t(fn.HOLD_AT), jogo.STILL[1]]}),
 ]
-for i, s in enumerate((1, -1)):
-    ARM.moving.append((f"RLimb{i}", "RFlip", [f"arco{i}"], f"arco{i}", on_bow(s * fn.LIMB_AT.x, fn.LIMB_AT.y), fn.LIMBS_AT))
-    # Mais de meia volta: com o instante do meio, o jogo não a dá pelo caminho mais curto.
-    ARM.moving.append((f"RTip{i}", f"RLimb{i}", [f"ponta{i}"], f"ponta{i}", on_bow(s * fn.LIMB_AT.x, fn.LIMB_AT.y - fn.LIMB),
-                       (fn.TIPS_AT[0], sum(fn.TIPS_AT) / 2, fn.TIPS_AT[1])))
 for k in range(3):
     ARM.moving.append((f"RFingers{k}", f"RFingers{k - 1}" if k else "RPalm", [f"dedo{i}{k}" for i in range(4)], f"dedo1{k}",
                        REST_HAND[f"dedo1{k}"].translation, fn.FIST_AT))
-# O cano pronto recua a cada tiro; enquanto se transforma, vê-se o que vai na lâmina.
-ARM.gun = ("Gun", "RForearm", ["cano"], "cano", AXIS, (1.0,), {"show": [jogo.STILL[1], 1.01]})
-ARM.spins = {"lamina": 1}
-BOW_PIECES = ["lamina", "arco0", "arco1", "ponta0", "ponta1"]
+# Na mão, a catana é o "cano": recua um pouco a cada corte.
+ARM.gun = ("Gun", "RForearm", ["catana"], "catana", GRIP, (1.0,), {"show": [jogo.STILL[1], 1.01]})
+
+
+def sheathed_node():
+    """A catana embainhada às costas: desliza para fora da bainha e, já fora, passa para a mão."""
+    u, _n = fn.sheath_line()
+    along = fn.TRUNK.to_3x3() @ u
+    a, b = fn.SAQUE_AT
+    keys = [[0.0, bj.ZERO, bj.IDENT]]
+    for t in (a, (a + b) / 2, b):
+        keys.append([round(jogo.at_t(t), 4), bj.vec(along * (-fn.DRAW * fn.ease(t, a, b))), bj.IDENT])
+    return {"name": "RSheathed", "part": PREFIX + "sheathed", "parent": "Body", "pivot": bj.vec((fn.TRUNK @ fn.sheath_frame()).translation),
+            "keys": keys, "show": [-1.0, jogo.at_t(fn.HOLD_AT)]}
 
 # Os tambores, de cima para baixo e alternados de um lado e do outro: a ordem em que se acendem.
 DRUMS = [(k, side) for k in range(len(fn.DRUMS)) for side in (1, -1)]
@@ -56,8 +57,9 @@ SWAY, PACE, TRAIL = 0.0130, 1.5, 0.09
 
 
 def rig():
-    entry, muzzle = ARM.rig(fn.PIVOT_V - (0.1160 + fn.NOSE + 0.0290) * fn.BOW, 3.4, 0.6, viewmodel=[1.00, 0.04], limbs=JOINTS)
+    entry, muzzle = ARM.rig(-(fn.LN + 0.40), 3.4, 0.6, viewmodel=[1.00, 0.04], limbs=JOINTS, sheath=True)
     still = [[0.0, bj.ZERO, bj.IDENT]]
+    entry["nodes"].append(sheathed_node())
     entry["nodes"].append({"name": "RStorm", "part": PREFIX + "storm", "parent": "Body", "pivot": bj.vec(fn.STORM), "keys": still,
                            "float": [0.0, 1.0, 0.0, TRAIL]})
     for n, (k, side) in enumerate(DRUMS):
@@ -102,7 +104,8 @@ if __name__ == "__main__":
     parts = {"head": head_part, "torso": torso_part, **LIMBS, "storm": lambda p: fn.thunder(jogo.Placed(p))}
     for n, (k, side) in enumerate(DRUMS):
         parts[f"drum{n}"] = drum_part(k, side)
-    parts.update(ARM.parts(BOW_PIECES + ["seta", "corda"] + hand, BOW_PIECES + ["cano"] + hand))
+    parts.update(ARM.parts(hand, hand))
+    parts["sheathed"] = lambda p: fn.back_hilt(jogo.Placed(p))
     for side, sfx in ((-1, "l"), (1, "r")):
         parts["leg_" + sfx] = jogo.leg_part(fn, side, THIGH, SHIN, fn.TOE_HINGE)
     jogo.export("faiscanovo.glb", PREFIX, "faiscan", HIP, parts, rig, lambda _name: FINE)

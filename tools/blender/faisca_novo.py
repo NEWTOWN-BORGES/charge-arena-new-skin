@@ -16,9 +16,9 @@ nada que os segure a não ser os raios que saltam de um para o outro. Do capuz s
 As ancas são só dele: dois leques de guerra (tessen), de cinco varetas de aço, que abrem no eixo e cobrem a coxa por
 fora, como a aba de uma armadura.
 
-A Besta de Relâmpagos: o antebraço é um canivete de borboleta. A mão fecha-se, a lâmina do meio dá meia volta
-entre as duas guardas, e a besta que vinha dobrada junto ao cotovelo fica à frente: os braços abrem-se, as pontas
-desdobram-se, o cano avança e entre as pontas salta a corda, que é um arco elétrico.
+A catana do trovão: traz a bainha atravessada nas costas, com o punho por cima do ombro direito. Para lutar, a mão
+fecha-se e a lâmina sai dela a deslizar, curva, com o fio aceso e um arco elétrico a correr-lhe as costas; o punho das
+costas some-se.
 
 Coordenadas do Godot, como no kit: Y para cima, frente em -Z, direita do robô em +X.
 """
@@ -398,7 +398,7 @@ def pelvis(p):
 # ======================================================================================
 # As costas: a caixa da bateria e o sabre de través
 # ======================================================================================
-SABRE_A, SABRE_B = Vector((-0.1560, 1.0300, 0.2060)), Vector((0.1420, 1.4700, 0.1940))       # a ponta da bainha e a guarda
+SABRE_A, SABRE_B = Vector((-0.0850, 1.1290, 0.2060)), Vector((0.2130, 1.5690, 0.1940))       # a ponta da bainha e a guarda
 
 
 def back(p):
@@ -411,24 +411,26 @@ def back(p):
         for s in (-1, 1):
             box(p, "dark", T(s * 0.0340, 1.2040 + 0.0240 * k, 0.1290) @ Matrix.Rotation(math.radians(s * 14), 4, "Z"), (0.0400, 0.0080, 0.0100), 0.0014)
     p = Flat(p.p.p)
-    d = SABRE_B - SABRE_A
-    ln = d.length
-    m = frame(SABRE_A, d, (0, 0, 1))
-    box(p, "dark", sub(m, 0, ln * 0.5, 0), (0.0400, ln - 0.012, 0.0210), 0.0060)
-    gem(p, "metal", m, [(x * 0.021, y, z * 0.0115) for x in (-1, 1) for z in (-1, 1) for y in (0.0, 0.026)] + [(-0.012, -0.022, 0), (0.021, -0.006, 0)])
-    box(p, "metal", sub(m, 0, ln - 0.016, 0), (0.0440, 0.0200, 0.0260), 0.0040)
-    for v in (0.34, 0.66):
-        box(p, "hazard", sub(m, 0, ln * v, 0), (0.0436, 0.0150, 0.0246), 0.0030)
-        q = at(m, 0, ln * v, 0)
+    S = sheath_frame()
+    ys = [0.052 + (KATANA - 0.02) * k / 6 for k in range(7)]          # da boca à ponteira
+    pts = [at(S, 0, y, blade_z(y)) for y in ys]
+    for a, b in zip(pts, pts[1:]):
+        m = frame(a, b - a, (0, 0, 1))
+        box(p, "dark", sub(m, 0, (b - a).length * 0.5, 0), (0.0540, (b - a).length + 0.0060, 0.0240), 0.0060)
+    mouth = frame(pts[0], pts[1] - pts[0], (0, 0, 1))
+    box(p, "metal", sub(mouth, 0, 0.0100, 0), (0.0600, 0.0200, 0.0300), 0.0040)
+    end = frame(pts[-1], pts[-1] - pts[-2], (0, 0, 1))
+    gem(p, "metal", end, [(x * 0.029, y, z * 0.014) for x in (-1, 1) for z in (-1, 1) for y in (-0.012, 0.012)] + [(0, 0.030, 0)])
+    for k in (2, 4):                             # as duas abraçadeiras que a prendem à mochila
+        m = frame(pts[k], pts[k + 1] - pts[k], (0, 0, 1))
+        box(p, "hazard", sub(m, 0, 0.0100, 0), (0.0580, 0.0160, 0.0280), 0.0030)
+        q = pts[k]
         box(p, "metal", frame((q + Vector((q.x * -0.30, 0, -0.050))).lerp(q, 0.5), Vector((q.x * 0.30, 0, 0.050))), (0.0160, 0.0500, 0.0160), 0.0030)
-    g = sub(m, 0, ln + 0.002, 0)                # a guarda
-    bn.prism(p, "metal", g @ Matrix.Rotation(math.radians(90), 4, "X"), [(-0.032, -0.020), (0.032, -0.020), (0.038, 0.0), (0.032, 0.020), (-0.032, 0.020), (-0.038, 0.0)], 0.0090, 0.0020)
-    h = sub(m, 0, ln + 0.092, 0)
-    box(p, "dark", h, (0.0270, 0.1720, 0.0210), 0.0060)
-    for k in range(5):                          # o entrançado do punho
-        for s in (-1, 1):
-            bn.prism(p, "trim", sub(h, 0, -0.064 + 0.032 * k, s * 0.0104), [(0, -0.0130), (0.0110, 0), (0, 0.0130), (-0.0110, 0)], 0.0034, 0.0006)
-    gem(p, "metal", sub(h, 0, 0.092, 0), [(x * 0.0150, y, z * 0.0120) for x in (-1, 1) for z in (-1, 1) for y in (-0.008, 0.008)] + [(0, 0.020, 0)])
+
+
+def back_hilt(p):
+    """A catana embainhada: dentro da bainha só se veem a guarda e o punho, por cima do ombro direito."""
+    sword(Flat(Through(p, TRUNK)), sheath_frame(), arcs=False)
 
 
 def leap(a, b, amp, n, seed):
@@ -729,7 +731,7 @@ def upper_arm(p, side):
         hexa(p, "metal", sub(F, -0.0040, -ln / 2 - 0.004, w), 0.0084, ln - 0.080)
     ram(p, at(F, 0.0120, -0.0460, 0), at(F, 0.0120, -ln + 0.0440, 0), 0.0116)
     box(p, "dark", sub(F, 0, -ln + 0.0360, 0), (0.0480, 0.0300, 0.0640), 0.0060)
-    panels(p, F, SLEEVE, [["shell" if i in (0, 1, 2, 3) else "rust" if i in (4, 7) else None for i in range(8)]] * 2, thick=0.0090, cut=0.0022)
+    panels(p, F, SLEEVE, [["shell" if i in (0, 1, 2, 3) else "rust" if i in (4, 7) else "dark" for i in range(8)]] * 2, thick=0.0090, cut=0.0022)
     screws(p, F, [((0.0610, -0.0600, -0.0110), (1, 0, -0.45)), ((0.0590, -0.0600, 0.0260), (1, 0, 0.6)), ((0.1120, -0.1780, -0.0160), (1, 0, -0.45))])
     for v, u in ((-0.0700, 0.0640), (-0.1500, 0.0940)):          # os espaçadores: a manga anda solta
         hexa(p, "metal", sub(F, u / 2 + 0.0060, v, 0, rot=(0, 0, 90)), 0.0056, u - 0.0060)
@@ -756,7 +758,7 @@ def left_forearm(p, F):
         hexa(p, "metal", sub(F, -0.0100, -0.1220, w), 0.0080, 0.1700)
     ram(p, at(F, 0.0100, -0.0440, 0), at(F, 0.0100, -0.2020, 0), 0.0120)
     cable(p, on(F, (-0.0260, -0.0340, 0.0060), (-0.0340, -0.0800, 0.0120), (-0.0320, -0.1500, 0.0080), (-0.0240, -0.2080, 0.0040)))
-    panels(p, F, KOTE, [["shell" if i in (1, 2) else "rust" if i in (0, 3, 7) else None for i in range(8)]] * 2, thick=0.0090, cut=0.0022)
+    panels(p, F, KOTE, [["shell" if i in (1, 2) else "rust" if i in (0, 3, 7) else "dark" for i in range(8)]] * 2, thick=0.0090, cut=0.0022)
     for v in (-0.0780, -0.1680):
         hexa(p, "metal", sub(F, 0.0400, v, 0, rot=(0, 0, 90)), 0.0056, 0.0500)
         hexa(p, "metal", sub(F, 0.0040, v, -0.0380, rot=(90, 0, 0)), 0.0050, 0.0440)
@@ -770,138 +772,81 @@ def on(F, *points):
     return [(F @ Vector(q).to_4d()).to_3d() for q in points]
 
 
-# ---- o antebraço direito: a Besta de Relâmpagos ----
+# ---- a catana do trovão ----
 # No referencial do antebraço (u para fora, v para o cotovelo, w para trás; com a arma em frente, w fica para
-# baixo). `arm_motion(t)` leva da mão (0) à besta (1).
+# baixo). `arm_motion(t)` leva da mão (0) à catana (1).
 LN = (ELBOW - WRIST).length
-BOW = 1.26                          # a escala da besta e das guardas
-PIVOT_V = -LN + 0.0440 * BOW        # o eixo da lâmina do meio
-GAP = 0.0420                        # meia folga entre as guardas (à escala da besta)
-LIMB_AT = Vector((0.0150, 0.1240, 0.0230))      # a charneira de um braço da besta (u, ao longo, para cima)
-LIMB, TIP = 0.1120, 0.1020
-LIMB_OPEN, TIP_OPEN = 66.0, 206.0
-NOSE = 0.0560                       # quanto o cano avança
-
-
-def flip(deg):
-    """A lâmina do meio a rodar no eixo das guardas (referencial do antebraço)."""
-    return about((0, PIVOT_V, 0), Matrix.Rotation(math.radians(deg), 4, "X"))
-
-
-STOW = flip(180.0).inverted()
-
-
-def bow_frame(F):
-    """O referencial onde se desenha a besta: a frente em +Y a partir do eixo, com o Z para cima, recolhida."""
-    return F @ STOW @ T(0, PIVOT_V, 0) @ Matrix.Rotation(math.radians(180), 4, "X") @ Matrix.Scale(BOW, 4)
+KATANA = 0.66                       # da guarda à ponta
+SORI = 0.060                        # quanto a ponta sobe (a curva da lâmina)
+KATANA_UP = 34.0                    # quanto a lâmina sobe em relação ao antebraço
+GRIP = Vector((0.0, -LN - 0.072, -0.008))          # o meio do punho fechado
 
 
 def forearm(model, side, sfx):
-    """À direita, as duas guardas do canivete: chapas de aresta, presas em cima, com o eixo da lâmina à vista."""
+    """Os dois antebraços levam o mesmo punho de armadura (kote): a catana anda às costas e daqui já não sai nada."""
     F = limb(ELBOW, WRIST, side)
     raw = model.part("antebraco" + sfx, "antebraco" + sfx)
     elbow(raw, F)
+    left_forearm(raw, F)
+
+
+def katana_line():
+    """Para onde aponta a lâmina e para onde curva, no referencial do antebraço."""
+    a = math.radians(KATANA_UP)
+    return Vector((0.0, -math.cos(a), -math.sin(a))), Vector((0.0, math.sin(a), -math.cos(a)))
+
+
+def katana_frame(F):
+    """+Y para a ponta, +Z para as costas da lâmina, X a espessura."""
+    d, up = katana_line()
+    return F @ Matrix.Translation(GRIP) @ Matrix((Vector((1, 0, 0)), d, up)).transposed().to_4x4()
+
+
+def blade_z(y):
+    return SORI * max(0.0, (y - 0.06) / (KATANA - 0.06)) ** 2
+
+
+def sheath_line():
+    """Da boca da bainha para a ponteira (no referencial das costas) e o lado para onde curva."""
+    u = (SABRE_A - SABRE_B).normalized()
+    return u, Vector((u.y, -u.x, 0)).normalized()
+
+
+def sheath_frame():
+    """A catana embainhada: a guarda na boca da bainha."""
+    u, n = sheath_line()
+    return frame(SABRE_B - u * 0.042, u, n)
+
+
+def sword(p, G, arcs=True):
+    """A catana no referencial `G` (o meio do punho; +Y para a ponta, +Z para as costas da lâmina): punho entrançado, guarda
+    oitavada, lâmina curva com o fio aceso e, fora da bainha, um arco que a corre."""
+    hexa(p, "dark", sub(G, 0, -0.045, 0), 0.0170, 0.175)
+    for k in range(5):
+        for s in (-1, 1):
+            bn.prism(p, "trim", sub(G, 0, -0.108 + 0.030 * k, s * 0.0150), [(0, -0.0120), (0.0100, 0), (0, 0.0120), (-0.0100, 0)], 0.0034, 0.0006)
+    gem(p, "metal", sub(G, 0, -0.142, 0), [(x * 0.019, y, z * 0.019) for x in (-1, 1) for z in (-1, 1) for y in (-0.008, 0.008)] + [(0, -0.022, 0)])
+    ring = [(0.050 * math.cos(math.radians(a)), 0.050 * math.sin(math.radians(a))) for a in range(22, 382, 45)]
+    bn.prism(p, "hazard", sub(G, 0, 0.042, 0) @ Matrix.Rotation(math.radians(90), 4, "X"), ring, 0.0110, 0.0022)
+    box(p, "metal", sub(G, 0, 0.064, 0), (0.0140, 0.0280, 0.0380), 0.0040)
+    ys = [0.070 + (KATANA - 0.115) * k / 8 for k in range(9)]
+    half = lambda y: 0.0215 - 0.0050 * (y / KATANA)
+    spine = [(y, blade_z(y) + half(y)) for y in ys]
+    edge = [(y, blade_z(y) - half(y)) for y in ys]
+    tip = (KATANA, blade_z(KATANA) + 0.014)
+    S = G @ Matrix.Rotation(math.radians(90), 4, "Y")          # o perfil: x do prisma = -z, y = ao longo
+    bn.prism(p, "metal", S, [(-z, y) for y, z in edge + [tip] + spine[::-1]], 0.0085, 0.0018)
+    lit = edge + [tip]
+    bn.prism(p, "glow", S, [(-z, y) for y, z in lit] + [(-(z + 0.0095), y) for y, z in lit[:-1]][::-1], 0.0112, 0.0)
+    for s in ((-1, 1) if arcs else ()):
+        zigzag(p, "spark", leap(at(G, s * 0.010, 0.10, blade_z(0.10) + 0.026), at(G, s * 0.004, KATANA - 0.03, blade_z(KATANA) + 0.016), 0.024, 9, 41 + s), 0.0036, 0.0008)
+
+
+def katana(model, side, sfx):
+    """A catana na mão direita."""
     if side < 0:
-        left_forearm(raw, F)
         return
-    p, F = Flat(raw), F @ Matrix.Scale(BOW, 4)
-    R, pivot = F.to_3x3().normalized(), PIVOT_V / BOW
-    box(p, "dark", sub(F, 0, -0.0260, 0), (0.0640, 0.0240, 0.0500), 0.0060)
-    for s in (-1, 1):
-        m = frame(at(F, s * (GAP + 0.0060), 0, 0), R @ Y, R @ (X * s)) @ Matrix.Scale(BOW, 4)
-        rail = [(-0.0220, -0.0140), (-0.0300, -0.0600), (-0.0270, -0.1500), (-0.0150, -0.2100), (0.0060, -0.2320), (0.0200, -0.2060), (0.0290, -0.1500), (0.0320, -0.0700), (0.0360, -0.0040), (0.0500, 0.0360), (0.0180, 0.0080)]
-        face = [(-0.0150, -0.0260), (-0.0215, -0.0640), (-0.0190, -0.1460), (0.0010, -0.1580), (0.0200, -0.1460), (0.0235, -0.0740), (0.0250, -0.0200)]
-        rail, face = [(-s * x, y) for x, y in rail], [(-s * x, y) for x, y in face]
-        bn.prism(p, "rust", m, rail, 0.0090, 0.0024)
-        bn.prism(p, "shell", sub(m, 0, 0, 0.0034), face, 0.0100, 0.0022)
-        screws(p, m, [((-s * -0.0100, -0.0440, 0.0084), Z), ((-s * 0.0130, -0.1340, 0.0084), Z)])
-        ax = frame(at(m, 0, pivot, 0.0040), R @ (X * s)) @ Matrix.Scale(BOW, 4)
-        hexa(p, "metal", sub(ax, 0, 0.0030, 0), 0.0180, 0.0100)
-        hexa(p, "hazard", sub(ax, 0, 0.0090, 0), 0.0090, 0.0050)
-    for w in (-0.0200, 0.0200):
-        hexa(p, "metal", sub(F, 0, -0.0360, w, rot=(0, 0, 90)), 0.0054, GAP * 2)
-
-
-def crossbow(model, side, sfx):
-    """As peças que se mexem: a lâmina do meio com a coronha, os braços, as pontas, o cano, a seta e a corda."""
-    if side < 0:
-        return
-    F = limb(ELBOW, WRIST, side)
-    part = lambda name: Flat(model.part(name + sfx, "antebraco" + sfx))
-    B = bow_frame(F)
-    p = part("lamina")
-    hexa(p, "dark", sub(B, rot=(0, 0, 90)), 0.0180, 2 * GAP - 0.0030)
-    hexa(p, "metal", sub(B, rot=(0, 0, 90)), 0.0200, 0.0200)
-    box(p, "dark", sub(B, 0, -0.0240, 0), (0.0360, 0.0260, 0.0360), 0.0060)            # o punho, onde a mão assenta
-    box(p, "dark", sub(B, 0, 0.0660, 0), (0.0420, 0.1180, 0.0260), 0.0060)
-    box(p, "rust", sub(B, 0, 0.0640, -0.0110), (0.0480, 0.1080, 0.0150), 0.0050)
-    for k in range(3):
-        box(p, "metal", sub(B, 0, 0.0360 + 0.0260 * k, -0.0186), (0.0220, 0.0070, 0.0030), 0.0008)
-    box(p, "metal", sub(B, 0, 0.0660, 0.0140), (0.0100, 0.1160, 0.0060), 0.0016)        # a calha da seta
-    for s in (-1, 1):
-        hexa(p, "metal", sub(B, s * LIMB_AT.x, LIMB_AT.y, 0.0190, rot=(90, 0, 0)), 0.0110, 0.0160)
-        hexa(p, "dark", sub(B, s * LIMB_AT.x, LIMB_AT.y, 0.0300, rot=(90, 0, 0)), 0.0060, 0.0020)
-    for i, s in enumerate((1, -1)):
-        arm_blade(part(f"arco{i}"), B, s)
-        tip_blade(part(f"ponta{i}"), B, s)
-    nose(part("cano"), B)
-    arrow(part("seta"), B)
-    string(part("corda"), B)
-
-
-def arm_blade(p, B, s):
-    """Um braço da besta, recolhido para trás ao longo da coronha."""
-    q = sub(B, s * LIMB_AT.x, LIMB_AT.y, LIMB_AT.z)
-    poly = [(0.0120, 0.0080), (0.0145, -0.0300), (0.0130, -0.0760), (0.0090, -LIMB - 0.0080), (-0.0080, -LIMB - 0.0080), (-0.0110, -0.0700), (-0.0110, 0.0080)]
-    poly = [(s * x, y) for x, y in poly]
-    bn.prism(p, "metal", q, poly if s > 0 else poly[::-1], 0.0070, 0.0022)
-    face = [(0.0080, -0.0100), (0.0100, -0.0320), (0.0085, -0.0740), (0.0050, -0.0980), (-0.0040, -0.0960), (-0.0060, -0.0140)]
-    face = [(s * x, y) for x, y in face]
-    bn.prism(p, "shell", sub(q, 0, 0, 0.0020), face if s > 0 else face[::-1], 0.0060, 0.0012)
-    hexa(p, "dark", sub(q, 0, -LIMB, 0.0, rot=(90, 0, 0)), 0.0084, 0.0130)
-
-
-def tip_blade(p, B, s):
-    """A ponta que se desdobra, com o isolador de onde salta a corda."""
-    q = sub(B, s * LIMB_AT.x, LIMB_AT.y - LIMB, LIMB_AT.z - 0.0064)
-    poly = [(0.0120, -0.0070), (0.0140, 0.0260), (0.0100, 0.0640), (0.0030, TIP), (-0.0050, TIP - 0.0060), (-0.0100, 0.0560), (-0.0100, -0.0070)]
-    poly = [(s * x, y) for x, y in poly]
-    bn.prism(p, "metal", q, poly[::-1] if s > 0 else poly, 0.0056, 0.0018)
-    gem(p, "hazard", sub(q, -s * 0.0010, TIP - 0.0010, 0), [(x * 0.0070, y, z * 0.0070) for x in (-1, 1) for z in (-1, 1) for y in (-0.006, 0.005)], 0.0014)
-
-
-def nose(p, B):
-    """O cano: sextavado, com três chapas de aço e a boca acesa."""
-    m = sub(B, 0, 0.1160, 0.0010)
-    hexa(p, "metal", sub(m, 0, -0.0220, 0), 0.0112, 0.0960)
-    for k, (y, r_) in enumerate(((0.0040, 0.0200), (0.0140, 0.0184), (0.0230, 0.0168))):
-        hexa(p, "dark" if k != 1 else "hazard", sub(m, 0, y, 0), r_, 0.0070)
-    hexa(p, "glow", sub(m, 0, 0.0272, 0), 0.0080, 0.0030)
-
-
-def arrow(p, B):
-    """A seta de luz, na calha."""
-    m = sub(B, 0, 0, 0.0250)
-    zigzag(p, "glow", [at(m, x, y, 0) for x, y in ((0.0, 0.0050), (0.0050, 0.0300), (-0.0050, 0.0480), (0.0040, 0.0760), (-0.0040, 0.0960), (0.0, 0.1360))], 0.0032)
-    bn.prism(p, "glow", m, [(-0.0100, 0.1320), (0.0100, 0.1320), (0.0, 0.1700)], 0.0050, 0.0008)
-
-
-def limb_turn(s, opened, unfolded):
-    """Onde ficam o braço e a ponta do lado `s`, no referencial da besta."""
-    a = about((s * LIMB_AT.x, LIMB_AT.y, 0), Matrix.Rotation(math.radians(s * LIMB_OPEN * opened), 4, "Z"))
-    b = a @ about((s * LIMB_AT.x, LIMB_AT.y - LIMB, 0), Matrix.Rotation(math.radians(-s * TIP_OPEN * unfolded), 4, "Z"))
-    return a, b
-
-
-def string(p, B):
-    """A corda: um arco elétrico da ponta de cada braço até à noz, atrás da seta."""
-    nock = Vector((0, 0.0040, 0.0250))
-    for s in (-1, 1):
-        _a, b = limb_turn(s, 1.0, 1.0)
-        tip = b @ Vector((s * LIMB_AT.x - s * 0.0010, LIMB_AT.y - LIMB + TIP + 0.0040, LIMB_AT.z - 0.0064))
-        side = (tip - nock).normalized().cross(Z)
-        pts = [nock.lerp(tip, k / 6) + side * (0.0050 * (1 if k % 2 else -1) if 0 < k < 6 else 0.0) for k in range(7)]
-        zigzag(p, "glow", [at(B, *q) for q in pts], 0.0030)
+    sword(Flat(model.part("catana" + sfx, "antebraco" + sfx)), katana_frame(limb(ELBOW, WRIST, side)))
 
 
 # ---- as mãos ----
@@ -945,29 +890,24 @@ def hand(model, side, sfx, pose="solta"):
         phalanx(Flat(model.part(f"polegar{k + 1}{sfx}", bone)), rest[f"polegar{k + 1}"], length, 0.0192, 0.0182, k == 1)
 
 
-# Os instantes da transformação (0 = mão, 1 = besta).
-FIST_AT, FLIP_AT = (0.0, 0.14), (0.16, 0.46)
-LIMBS_AT, TIPS_AT, NOSE_AT = (0.46, 0.68), (0.58, 0.80), (0.66, 0.86)
-SPARK_AT = 0.86                     # quando saltam a seta e a corda
-SHOW = {"seta": SPARK_AT, "corda": SPARK_AT}
+# Os instantes da transformação (0 = mão, 1 = catana): fecha o punho, tira-a da bainha e traz-na à frente.
+FIST_AT = (0.0, 0.18)
+SAQUE_AT = (0.22, 0.55)              # a lâmina a sair da bainha
+HOLD_AT = 0.55                       # daqui em diante está na mão
+DRAW = 0.600                         # quanto sai até a ponta deixar a boca
+SHOW = {"catana": HOLD_AT}
+HIDE = {"cabo": HOLD_AT}             # a embainhada
 
 
 def arm_motion(t, side=1, pose="solta", fire=0.0):
     """A transformação do braço direito: {peça: deslocação}, em coordenadas do corpo em repouso."""
     F = limb(ELBOW, WRIST, side)
-    Fi = F.inverted()
     fist = ease(t, *FIST_AT)
-    turn = flip(180.0 * ease(t, *FLIP_AT, 0.10))
-    B = bow_frame(F)
-    Bi = B.inverted()
-    M = F @ turn @ Fi               # tudo o que vai na lâmina
-    out = {"lamina": M}
-    for i, s in enumerate((1, -1)):
-        a, b = limb_turn(s, ease(t, *LIMBS_AT, 0.08) - 0.10 * fire, ease(t, *TIPS_AT, 0.08))
-        out[f"arco{i}"], out[f"ponta{i}"] = M @ B @ a @ Bi, M @ B @ b @ Bi
-    out["cano"] = M @ B @ T(0, NOSE * ease(t, *NOSE_AT) - 0.016 * fire, 0) @ Bi
-    out["seta"], out["corda"] = M, M
-    H = F @ turn @ T(0, -LN, 0) @ Matrix.Rotation(math.radians(lerp(PRONATION, 0.0, fist)), 4, "Y") @ Matrix.Scale(HAND, 4)
+    u, _n = sheath_line()
+    d, _up = katana_line()
+    out = {"catana": F @ Matrix.Translation(d * (-0.030 * fire)) @ F.inverted(),
+           "cabo": Matrix.Translation(TRUNK.to_3x3() @ u * (-DRAW * ease(t, *SAQUE_AT)))}
+    H = F @ T(0, -LN, 0) @ Matrix.Rotation(math.radians(lerp(PRONATION, 0.0, fist)), 4, "Y") @ Matrix.Scale(HAND, 4)
     now, rest = bt.hand_shape(H, bt.mix_pose(pose, "punho", fist)), hand_rest(side)
     for name in rest:
         out[name] = now[name] @ rest[name].inverted()
@@ -1120,6 +1060,7 @@ def build_body(model, face_role="face"):
     scarf(model.part("lenco", "peito"))
     torso(model.part("peito", "peito"))
     back(model.part("costas", "peito"))
+    back_hilt(model.part("cabo.R", "peito"))
     for side, sfx in ((1, ".R"), (-1, ".L")):
         for k in range(len(DRUMS)):
             drum(Flat(model.part(f"tambor{k}{sfx}", "peito")), drum_frame(k, side))
@@ -1130,7 +1071,7 @@ def build_body(model, face_role="face"):
         shoulder(model.part("ombro" + sfx, "peito"), side)
         upper_arm(model.part("braco" + sfx, "braco" + sfx), side)
         forearm(model, side, sfx)
-        crossbow(model, side, sfx)
+        katana(model, side, sfx)
         hand(model, side, sfx)
         thigh(model.part("coxa" + sfx, "coxa" + sfx), side)
         shin(model.part("canela" + sfx, "canela" + sfx), side)
@@ -1158,7 +1099,7 @@ def bones():
 
 
 def acao(outdir):
-    """Um render em corrida, com a besta apontada."""
+    """Um render em corrida, com a catana na mão."""
     out = cena.folder(outdir)
     objs, arm, _mats = cena.scene(sys.modules[__name__])
     br.apply_motion(objs, arm_motion(1.0), ".R")
@@ -1184,7 +1125,7 @@ def acao(outdir):
 
 COMMANDS = {"acao": acao}
 ARM_LOOK = 1.00                 # o meio da imagem de `braco`
-ARM_PIECES = ("antebraco", "lamina", "arco", "ponta", "cano", "seta", "corda", "palma", "dedo", "polegar")
+ARM_PIECES = ("antebraco", "catana", "palma", "dedo", "polegar")
 CLOSE_UPS = (
     ("cara", (0.0, 1.860, -0.04), (-0.36, 0.05, -0.93), 2.10), ("frente", (0.0, 1.860, -0.04), (0.0, 0.02, -1.0), 2.10),
     ("nuca", (0.0, 1.760, 0.14), (0.72, 0.16, 0.68), 3.10), ("perfil", (0.0, 1.760, 0.10), (-1.0, 0.03, -0.06), 3.10), ("peito", (0.0, 1.500, 0.0), (-0.30, 0.10, -0.94), 2.60),
