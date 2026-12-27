@@ -187,6 +187,8 @@ func _blur(dt: float) -> void:
 	# A correr no chão, os arcos são os da passada (robot_motion.gd); no resto, os do que os membros varrem.
 	if motion.smear == null:
 		motion.smear = Smear.new()
+		if gardener():
+			motion.smear.tone = Color("a6d64f", 0.72)
 	if state == "livre" and speed > 5.0 and position.y < 0.05:
 		motion.smear.forget()
 	else:

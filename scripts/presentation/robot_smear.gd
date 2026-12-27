@@ -15,6 +15,7 @@ const LEAST := 0.45           # rad: abaixo disto o membro mal mexeu e não se d
 var mover                     # só durante follow(): guardado, os dois segurar-se-iam um ao outro e nunca saíam da memória
 var node: MeshInstance3D
 var hidden := [false, false, false, false]
+var tone := Color(0, 0, 0, 0)  # puxa as cores dos arcos para esta, tanto quanto o alfa dela
 
 var _mat: ShaderMaterial
 var _now := PackedVector3Array()
@@ -161,7 +162,7 @@ func _make() -> void:
 	var tint := PackedColorArray()
 	var index := PackedInt32Array()
 	for k in 4:
-		var coats: Array = _coats(k)
+		var coats: Array = _coats(k).map(func(c): return c.lerp(Color(tone, 1.0), tone.a))
 		# Duas folhas, uma de cada lado do membro, e as tiras viradas para fora.
 		for side in [-1.0, 1.0]:
 			var base: int = at.size()
