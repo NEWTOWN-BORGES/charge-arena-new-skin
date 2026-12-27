@@ -8,6 +8,8 @@ const Robots = preload("res://scripts/presentation/robots.gd")
 const SKILL_TONE := Color("ffd66b")
 
 var board := false
+var net_page := ""                   # "", "salas" (à procura) ou "sala"
+var _notice := ""
 var _shop: Control
 var _use_on := false
 
@@ -454,8 +456,12 @@ func open_menu() -> void:
 			duel.level = k
 			open_menu()))
 	_menu.add_child(row)
+	if _notice != "":
+		_menu.add_child(_line(tr(_notice), 3.2 * unit, RED))
+		_notice = ""
 	var last := _row()
 	last.add_child(_plate(tr("SAIR"), false, func(): duel.quit_match()))
+	last.add_child(_plate(tr("REDE LOCAL"), false, func(): open_net(), 4.6 * unit))
 	last.add_child(_plate(tr("JOGAR CONTRA BOTS"), true, func():
 		_drop(_menu)
 		_menu = null
@@ -523,8 +529,136 @@ func show_result() -> void:
 		_drop(_pause)
 		_pause = null
 		duel.back_to_menu()))
-	last.add_child(_plate(tr("OUTRA VEZ"), true, func():
-		_drop(_pause)
-		_pause = null
-		duel.start(duel.skin, duel.level), 6.0 * unit))
+	if duel.net.role == "client":
+		_pause.add_child(_line(tr("O anfitrião pode começar outra"), 3.2 * unit, SUN))
+	else:
+		last.add_child(_plate(tr("OUTRA VEZ"), true, func():
+			if duel.net.role == "host":
+				duel.rematch()
+			else:
+				_drop(_pause)
+				_pause = null
+				duel.start(duel.skin, duel.level), 6.0 * unit))
 	_pause.add_child(last)
+
+# ---- rede local
+
+func notice(text: String) -> void:
+	_notice = text
+	net_page = ""
+	if duel.phase == "menu":
+		open_menu()
+
+func close_all() -> void:
+	_drop(_menu)
+	_menu = null
+	_drop(_pause)
+	_pause = null
+	close_buy()
+	net_page = ""
+
+func close_result() -> void:
+	_drop(_pause)
+	_pause = null
+	board = false
+
+func open_net() -> void:
+	net_page = ""
+	duel.net.seek()
+	net_page = "salas"
+	_show_rooms()
+
+func leave_net() -> void:
+	net_page = ""
+	duel.net.leave()
+	open_menu()
+
+func net_changed() -> void:
+	if duel.phase != "menu":
+		return
+	if net_page == "salas":
+		_show_rooms()
+	elif net_page == "sala":
+		_show_room()
+
+func _show_rooms() -> void:
+	_drop(_menu)
+	_menu = _sheet(0.66)
+	_menu.add_child(_line(tr("REDE LOCAL"), 8 * unit, PALE, true))
+	_menu.add_child(_line(tr("Todos na mesma Wi-Fi, ou no ponto de acesso de um dos telemóveis"), 3.0 * unit, SUN))
+	if duel.net.finder.matches.is_empty():
+		_menu.add_child(_line(tr("À procura de salas…"), 3.4 * unit, Color(PALE, 0.75)))
+	for room in duel.net.finder.matches:
+		_menu.add_child(_plate("%s · %s (%d)" % [tr("ENTRAR"), room.phone, room.room], false, func():
+			if duel.net.join(room.ip, room.port, duel.skin):
+				net_page = "sala"
+				_show_room(), 4.4 * unit))
+	var last := _row()
+	last.add_child(_plate(tr("VOLTAR"), false, func(): leave_net()))
+	last.add_child(_plate(tr("CRIAR SALA"), true, func():
+		if duel.net.host(duel.skin):
+			net_page = "sala"
+			_show_room(), 5.0 * unit))
+	_menu.add_child(last)
+
+func _show_room() -> void:
+	_drop(_menu)
+	_menu = _sheet(0.72)
+	var net = duel.net
+	_menu.add_child(_line(tr("SALA"), 8 * unit, PALE, true))
+	var mine: Dictionary = net.my_seat()
+	if not net.inside:
+		_menu.add_child(_line(tr("A ligar…"), 3.6 * unit, SUN))
+	else:
+		for own in [true, false]:
+			var team: int = mine.team if own else 1 - int(mine.team)
+			var row := _row()
+			row.add_child(_line(tr("A TUA EQUIPA") if own else tr("OS RIVAIS"), 3.2 * unit, BLUE if own else RED, true))
+			var people: Array = net.seats.filter(func(p): return p.team == team)
+			for seat in people:
+				var face := TextureRect.new()
+				face.texture = _face(seat.skin)
+				face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+				face.custom_minimum_size = Vector2.ONE * 8 * unit
+				row.add_child(face)
+				row.add_child(_line(String(seat.name), 2.6 * unit, PALE))
+			if people.size() < 5:
+				row.add_child(_line(tr("+ %d bots") % (5 - people.size()), 2.8 * unit, Color(PALE, 0.6)))
+			_menu.add_child(row)
+		var grid := GridContainer.new()
+		grid.columns = 6
+		grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		grid.add_theme_constant_override("h_separation", int(1.0 * unit))
+		grid.add_theme_constant_override("v_separation", int(1.0 * unit))
+		for k in 12:
+			var face := TextureButton.new()
+			face.texture_normal = _face(k)
+			face.ignore_texture_size = true
+			face.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_COVERED
+			face.custom_minimum_size = Vector2.ONE * 9 * unit
+			face.focus_mode = Control.FOCUS_NONE
+			face.modulate = Color.WHITE if k == int(mine.skin) else Color(0.55, 0.55, 0.6)
+			face.pressed.connect(func():
+				duel.skin = k
+				duel.save_choices()
+				net.choose(k, mine.team))
+			grid.add_child(face)
+		_menu.add_child(grid)
+		_menu.add_child(_plate(tr("MUDAR DE EQUIPA"), false, func(): net.choose(mine.skin, 1 - int(mine.team)), 3.6 * unit))
+		if net.role == "host":
+			var row := _row()
+			for k in 3:
+				row.add_child(_plate(tr(LEVELS[k]), k == duel.level, func():
+					duel.level = k
+					duel.save_choices()
+					_show_room(), 3.4 * unit))
+			_menu.add_child(row)
+		else:
+			_menu.add_child(_line(tr("O anfitrião começa a partida"), 3.2 * unit, SUN))
+	var last := _row()
+	last.add_child(_plate(tr("VOLTAR"), false, func(): open_net()))
+	if net.role == "host":
+		last.add_child(_plate(tr("COMEÇAR"), true, func(): net.begin(duel.level), 5.5 * unit))
+	_menu.add_child(last)
+

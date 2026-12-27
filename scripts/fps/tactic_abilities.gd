@@ -14,6 +14,7 @@ var vortexes: Array = []       # {at, left, radius, team, by, node}
 var flares: Array = []         # {at, delay, by}
 var _dice := RandomNumberGenerator.new()
 var _puff := 0.0
+var last_point := Vector3.INF          # onde caiu a última (para os outros telemóveis a mostrarem no mesmo sítio)
 
 func clear() -> void:
 	for list in [zones, walls, turrets, strikes, vortexes]:
@@ -38,7 +39,7 @@ func aim_point(who, reach: float) -> Vector3:
 	return at
 
 ## Usa a abilidade `slot` ("q", "e" ou "x"). `point`: para onde apontam os bots. Devolve se saiu.
-func cast(id: int, slot: String, point: Variant = null) -> bool:
+func cast(id: int, slot: String, point: Variant = null, seed_value: int = -1) -> bool:
 	var who = game.pilots[id]
 	if not who.alive or game.frozen or game.phase != "joga" or who.busy:
 		return false
@@ -49,6 +50,10 @@ func cast(id: int, slot: String, point: Variant = null) -> bool:
 			return false
 	elif data[slot] <= 0:
 		return false
+	if seed_value < 0:
+		seed_value = randi() & 0x7fffffff
+	_dice.seed = seed_value
+	last_point = Vector3.INF
 	if not _do(id, who, skill, point):
 		return false
 	if slot == "x":
@@ -56,12 +61,17 @@ func cast(id: int, slot: String, point: Variant = null) -> bool:
 	else:
 		data[slot] -= 1
 	game.on_skill(id, slot, skill)
+	if game.net.role == "client":
+		game.net.cast.rpc_id(1, slot, last_point, seed_value)
+	elif game.net.role == "host":
+		game.net.others("replay", [id, skill, last_point, seed_value], id)
 	return true
 
 func _do(id: int, who, skill: String, point: Variant) -> bool:
 	var team: int = game.info[id].team
 	var at := func(reach: float) -> Vector3:
-		return point if point != null else aim_point(who, reach)
+		last_point = point if point != null else aim_point(who, reach)
+		return last_point
 	match skill:
 		"visor":
 			for e in game.enemies_of(id):

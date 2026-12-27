@@ -54,6 +54,10 @@ var shove := Vector3.ZERO                      # um impulso (salto, arpéu): man
 var shove_t := 0.0
 var busy := false                              # a plantar ou a desarmar: não anda nem dispara
 var weapon_fov := Rules.FOV_AIM                # quanto a arma aproxima ao apontar
+# O TÁTICO em rede: o robô de outro telemóvel. Não se mexe sozinho: segue a posição e o que o outro diz que faz.
+var puppet := false
+var net_at := Vector3.ZERO
+var net_vel := Vector3.ZERO
 
 var robot: Node3D
 var motion
@@ -264,6 +268,9 @@ static func _meet(from: Vector3, way: Vector3, a: Vector3, b: Vector3, radius: f
 func _physics_process(dt: float) -> void:
 	if duel == null or not alive:
 		return
+	if puppet:
+		_follow_net(dt)
+		return
 	hurt_age += dt
 	if heals and hurt_age > Rules.HEAL_AFTER and health < Rules.HEALTH:
 		health = minf(health + Rules.HEAL_RATE * dt, Rules.HEALTH)
@@ -357,6 +364,20 @@ func _physics_process(dt: float) -> void:
 	lean = move_toward(lean, want, dt * 6.0)
 	gun.tick(dt)
 	_throwing(dt)
+
+func _follow_net(dt: float) -> void:
+	hurt_age += dt
+	gun.since += dt
+	_was = global_position
+	velocity = net_vel
+	var goal_at := net_at + net_vel * 0.05
+	global_position = goal_at if global_position.distance_to(goal_at) > 4.0 else global_position.lerp(goal_at, minf(dt * 14.0, 1.0))
+	_is = global_position
+	_tall(Rules.LOW if crouched else Rules.STAND)
+
+## No chão: o meu pergunta à física, o de outro telemóvel diz o que ele disse.
+func grounded() -> bool:
+	return _grounded if puppet else is_on_floor()
 
 func _jump() -> void:
 	_buffer = 0.0

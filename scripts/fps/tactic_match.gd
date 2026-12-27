@@ -13,6 +13,7 @@ const Smoke = preload("res://scripts/fps/fps_smoke.gd")
 const Bot = preload("res://scripts/fps/tactic_bot.gd")
 const Abilities = preload("res://scripts/fps/tactic_abilities.gd")
 const Sound = preload("res://scripts/fps/fps_sound.gd")
+const Net = preload("res://scripts/fps/tactic_net.gd")
 const Hud = preload("res://scripts/fps/tactic_hud.gd")
 const Fx = preload("res://scripts/presentation/fx.gd")
 const Finish = preload("res://scripts/presentation/arena_finish.gd")
@@ -70,6 +71,8 @@ var _arc: MultiMeshInstance3D
 var _ring: MeshInstance3D
 var _core: Node3D
 var _time := 0.0
+var net                                 # a rede local (tactic_net.gd); net.role "" a jogar sozinho
+var replaying := false                  # o convidado está só a mostrar uma abilidade alheia
 var _spots := {}                        # atacante visto pelos defensores -> [quando, local]
 var _called := ""                       # o local para onde os defensores já rodaram
 var _beep := 0.0
@@ -107,6 +110,14 @@ func _ready() -> void:
 	layer.layer = 5
 	add_child(layer)
 	layer.add_child(hud)
+	net = Net.new()
+	net.name = "Rede"
+	net.game = self
+	add_child(net)
+	net.closed.connect(func(why: String):
+		back_to_menu()
+		hud.notice(why))
+	net.changed.connect(hud.net_changed)
 	turn_screen(upright)
 	_wide_camera()
 
@@ -261,12 +272,16 @@ func setup_players(roster: Array, mine_id: int) -> void:
 		p.heals = false
 		p.gun = Gun.new(p, self)
 		pilots.append(p)
+		p.puppet = net.role != "" and id != my_id and (net.role == "client" or entry.human)
 		var bot = null
-		if not entry.human:
+		if not entry.human and net.role != "client":
 			bot = Bot.new()
 			add_child(bot)
 			bot.setup_team(p, self, level, id)
-		info.append({"team": entry.team, "skin": entry.skin, "bot": bot, "name": String(Skins.CATALOG[entry.skin].name), "credits": Rules.CREDITS, "kills": 0, "deaths": 0,
+		var label := String(Skins.CATALOG[entry.skin].name)
+		if net.role != "" and entry.human and id != my_id:
+			label += " ★"                      # um amigo, não um bot
+		info.append({"team": entry.team, "skin": entry.skin, "bot": bot, "name": label, "credits": Rules.CREDITS, "kills": 0, "deaths": 0,
 			"weapon": "pistola", "shield": 0, "armor": 0.0, "q": 1, "e": 1, "ult": 0, "lost": 0, "blind": 0.0, "slow": 0.0, "seen": 0.0, "surge": 0.0, "using": false,
 			"died": false, "spent_weapon": 0, "spent_shield": 0})
 	me = pilots[my_id]
@@ -283,6 +298,11 @@ func _drop_players() -> void:
 	pilots = []
 	info = []
 	me = null
+
+## Outra vez, na mesma sala (o anfitrião).
+func rematch() -> void:
+	hud.close_result()
+	new_match()
 
 func new_match() -> void:
 	score = [0, 0]
@@ -309,6 +329,12 @@ func next_round() -> void:
 			data.weapon = "pistola"
 			data.shield = 0
 			data.lost = 0
+			if round_no == 1:
+				data.kills = 0
+				data.deaths = 0
+				data.ult = 0
+				p.gun.heads = 0
+				p.gun.hits = 0
 		elif data.died:
 			data.weapon = "pistola"
 			data.shield = 0
@@ -318,6 +344,8 @@ func next_round() -> void:
 		var side: int = 0 if data.team == attack else 1
 		p.place(Map.spawn(side == 0, slots[side]))
 		slots[side] += 1
+		p.net_at = p.global_position
+		p.net_vel = Vector3.ZERO
 		p.frags = 0
 		p.smokes = 0
 		p.busy = false
@@ -362,6 +390,8 @@ func next_round() -> void:
 	clock = Rules.BUY_FIRST if fresh_side else Rules.BUY_TIME
 	left = Rules.ROUND_TIME
 	hud.say(tr("RONDA %d · %s") % [round_no, tr("ATACAS") if my_team == attack else tr("DEFENDES")], 2.2, BLUE)
+	if net.role == "host":
+		net.others("round_start", [round_no, spike.carrier])
 	hud.open_buy()
 	_mouse()
 
@@ -440,6 +470,8 @@ func buy(id: int, weapon: String) -> bool:
 	data.spent_weapon = price
 	data.weapon = weapon
 	equip(id)
+	if net.role == "client" and id == my_id:
+		net.buy.rpc_id(1, weapon)
 	return true
 
 func buy_shield(id: int, which: int) -> bool:
@@ -453,6 +485,8 @@ func buy_shield(id: int, which: int) -> bool:
 	data.spent_shield = price
 	data.shield = which
 	data.armor = Rules.SHIELDS[which].armor
+	if net.role == "client" and id == my_id:
+		net.shield.rpc_id(1, which)
 	return true
 
 func equip(id: int) -> void:
@@ -501,41 +535,44 @@ func _process(dt: float) -> void:
 	for item in feed:
 		item[3] -= dt
 	feed = feed.filter(func(f): return f[3] > 0.0)
-	if me == null or paused:
+	if me == null or (paused and net.role == ""):
 		return
 	sound.listen(false, dt)
-	match phase:
-		"conta":
-			var before := ceili(clock)
-			clock -= dt
-			if ceili(clock) != before and clock > 0.0 and clock < 4.0:
-				sound.here("vazio", 0.8, 0.8)
-			if clock <= 0.0:
-				phase = "joga"
-				frozen = false
-				hud.close_buy()
-				sound.here("recarrega_b", 0.8)
-				hud.say(tr("LUTA!"), 0.7)
-				_mouse()
-		"joga":
-			if not spike.planted:
-				left -= dt
-			_states(dt)
-			abilities.tick(dt)
-			_spike(dt)
-			if phase == "joga":
-				_check_end()
-		"ronda":
-			clock -= dt
-			_states(dt)
-			if clock <= 0.0:
-				if maxi(score[0], score[1]) >= Rules.TO_WIN:
-					phase = "fim"
-					frozen = true
+	if net.role == "client":
+		_client_tick(dt)
+	else:
+		match phase:
+			"conta":
+				var before := ceili(clock)
+				clock -= dt
+				if ceili(clock) != before and clock > 0.0 and clock < 4.0:
+					sound.here("vazio", 0.8, 0.8)
+				if clock <= 0.0:
+					phase = "joga"
+					frozen = false
+					hud.close_buy()
+					sound.here("recarrega_b", 0.8)
+					hud.say(tr("LUTA!"), 0.7)
 					_mouse()
-					hud.show_result()
-				else:
-					next_round()
+			"joga":
+				if not spike.planted:
+					left -= dt
+				_states(dt)
+				abilities.tick(dt)
+				_spike(dt)
+				if phase == "joga":
+					_check_end()
+			"ronda":
+				clock -= dt
+				_states(dt)
+				if clock <= 0.0:
+					if maxi(score[0], score[1]) >= Rules.TO_WIN:
+						phase = "fim"
+						frozen = true
+						_mouse()
+						hud.show_result()
+					else:
+						next_round()
 	if me.alive and me.health < 35.0:
 		_heart -= dt
 		if _heart <= 0.0:
@@ -605,7 +642,7 @@ func _spike(dt: float) -> void:
 			var c = pilots[spike.carrier]
 			spike.at = c.global_position
 			var data: Dictionary = info[spike.carrier]
-			var can: bool = c.alive and data.using and Map.site_at(c.global_position) != "" and c.is_on_floor()
+			var can: bool = c.alive and data.using and Map.site_at(c.global_position) != "" and c.grounded()
 			c.busy = can
 			if can:
 				if spike.plant == 0.0:
@@ -621,7 +658,7 @@ func _spike(dt: float) -> void:
 					data.ult = mini(data.ult + 1, Rules.ULT_COST)
 					spike.carrier = -1
 					_beep = 0.0
-					hud.say(tr("NÚCLEO PLANTADO EM %s") % spike.site, 2.4, Color("ff9a4a"))
+					announce("NÚCLEO PLANTADO EM %s", [spike.site], 2.4)
 					sound.here("abate", 0.8, 0.6)
 					for id in pilots.size():
 						if info[id].bot != null:
@@ -663,11 +700,11 @@ func _spike(dt: float) -> void:
 		if spike.defuse >= Rules.DEFUSE_TIME:
 			pilots[defuser].busy = false
 			info[defuser].ult = mini(info[defuser].ult + 1, Rules.ULT_COST)
-			_end_round(1 - attack, tr("NÚCLEO DESARMADO"))
+			_end_round(1 - attack, "NÚCLEO DESARMADO")
 			return
 	if spike.timer <= 0.0:
 		_blow()
-		_end_round(attack, tr("NÚCLEO REBENTOU"))
+		_end_round(attack, "NÚCLEO REBENTOU")
 
 func _tick_sound(dt: float, at: Vector3, every: float) -> void:
 	_beep -= dt
@@ -692,13 +729,13 @@ func _check_end() -> void:
 	var def := alive_of(1 - attack)
 	if not spike.planted:
 		if atk == 0:
-			_end_round(1 - attack, tr("ATACANTES ELIMINADOS"))
+			_end_round(1 - attack, "ATACANTES ELIMINADOS")
 		elif def == 0:
-			_end_round(attack, tr("DEFENSORES ELIMINADOS"))
+			_end_round(attack, "DEFENSORES ELIMINADOS")
 		elif left <= 0.0:
-			_end_round(1 - attack, tr("FIM DO TEMPO"))
+			_end_round(1 - attack, "FIM DO TEMPO")
 	elif def == 0:
-		_end_round(attack, tr("DEFENSORES ELIMINADOS"))
+		_end_round(attack, "DEFENSORES ELIMINADOS")
 
 func _end_round(side: int, words: String) -> void:
 	if phase != "joga":
@@ -718,7 +755,7 @@ func _end_round(side: int, words: String) -> void:
 		else:
 			data.lost += 1
 			data.credits = mini(data.credits + mini(Rules.LOSS + Rules.LOSS_STEP * (data.lost - 1), Rules.LOSS_MAX), Rules.CREDITS_MAX)
-	hud.say(words, 3.0, BLUE if side == my_team else RED)
+	announce(words, [], 3.0, side)
 	sound.here("abate" if side == my_team else "cai", 0.9)
 
 # ---- tiros e dano
@@ -762,6 +799,8 @@ func fire(who, from: Vector3, way: Vector3, quiet: bool = false) -> void:
 	var tone: Color = Color(Skins.CATALOG[who.skin].shot) if String(Skins.CATALOG[who.skin].shot) != "" else Color("5fe6ff")
 	var mouth: Vector3 = who.mouth()
 	bolt(mouth, end, tone, 0.075 if who == me else 0.12)
+	if net.role == "host" and not quiet:
+		net.others("tracer", [who.id, mouth, end])
 	if not quiet:
 		fx.muzzle(mouth, way, tone, 0.05, 2, 0.16 if who == me else 0.42)
 		if who == me:
@@ -778,6 +817,8 @@ func fire(who, from: Vector3, way: Vector3, quiet: bool = false) -> void:
 		fx.sparks(end, Color("ffe6b0"), 5, 4.0, 0.05, 0.3, -way, 70.0)
 		if hit.part == "turret":
 			hit.turret.hp -= hurt
+			if net.role == "client" and who == me:
+				net.shot.rpc_id(1, mouth, end, -2 - abilities.turrets.find(hit.turret), hurt, "body")
 			return
 		who.gun.hits += 1
 		if hit.part == "head":
@@ -786,6 +827,9 @@ func fire(who, from: Vector3, way: Vector3, quiet: bool = false) -> void:
 			var data: Dictionary = info[hit.who.id]
 			hud.hit(hit.part == "head", hit.who.health + data.armor - hurt <= 0.0)
 			sound.here("cabeca" if hit.part == "head" else "acerta", 0.8)
+		if net.role == "client" and who == me:
+			net.shot.rpc_id(1, mouth, end, hit.who.id, hurt, hit.part)
+			return
 		damage(hit.who.id, hurt, from, who.id, hit.part)
 	elif not wall.is_empty():
 		var what: String = wall.collider.get_meta("som", "b")
@@ -793,10 +837,12 @@ func fire(who, from: Vector3, way: Vector3, quiet: bool = false) -> void:
 			fx.impact(end, way, {"b": Color("cfc6ba"), "m": Color("ffd08a"), "w": Color("c99a62")}[what], {"b": "wall", "m": "metal", "w": "brick"}[what], 3, 0.3)
 			_mark(end, wall.normal)
 			sound.at("bate_" + what, end, 0.45, 5.0)
+	if net.role == "client" and who == me and hit.is_empty() and not quiet:
+		net.shot.rpc_id(1, mouth, end, -1, 0.0, "body")
 
 ## Todo o dano passa por aqui: o escudo leva primeiro.
 func damage(id: int, amount: float, from: Vector3, by: int, part: String) -> void:
-	if phase != "joga" or not pilots[id].alive:
+	if net.role == "client" or phase != "joga" or not pilots[id].alive:
 		return
 	var data: Dictionary = info[id]
 	if by >= 0 and info[by].surge > 0.0:
@@ -812,6 +858,10 @@ func damage(id: int, amount: float, from: Vector3, by: int, part: String) -> voi
 		on_hurt(who, amount, from, attacker, part)
 
 func revive(id: int, health: float) -> void:
+	if replaying or (pilots[id].alive and net.role == "client"):
+		return
+	if net.role == "host":
+		net.others("revived", [id, health])
 	var p = pilots[id]
 	var at: Vector3 = p.global_position
 	var yaw: float = p.yaw
@@ -833,16 +883,22 @@ func revive(id: int, health: float) -> void:
 # ---- o que os pilotos avisam
 
 func on_hurt(who, amount: float, from: Vector3, _by, _part: String) -> void:
+	if net.role == "client":
+		return                              # chega do anfitrião (remote_hurt)
 	if who == me:
-		hud.wound(from, amount)
-		_buzz(45, 0.6)
-		sound.here("levas", clampf(amount / 26.0, 0.4, 1.0))
+		remote_hurt(amount, from)
 	elif info[who.id].bot != null:
 		info[who.id].bot.hit_from(from)
+	elif net.role == "host" and net.peer_of(who.id) > 1:
+		net.hurt.rpc_id(net.peer_of(who.id), amount, from)
 
 func on_down(who, by, part: String) -> void:
 	var id: int = who.id
 	var data: Dictionary = info[id]
+	fx.blast(who.global_position + Vector3(0, 1.0, 0), tone_of(data.team), 1.4)
+	sound.at("cai", who.global_position, 1.0, 14.0)
+	if net.role == "client":
+		return                              # o resto vem do anfitrião (remote_down e o retrato)
 	data.deaths += 1
 	data.died = true
 	data.using = false
@@ -854,17 +910,20 @@ func on_down(who, by, part: String) -> void:
 		info[killer].kills += 1
 		info[killer].credits = mini(info[killer].credits + Rules.KILL, Rules.CREDITS_MAX)
 		info[killer].ult = mini(info[killer].ult + 1, Rules.ULT_COST)
-	feed.append([killer, id, part == "head", 4.0])
-	if feed.size() > 5:
-		feed.pop_front()
-	fx.blast(who.global_position + Vector3(0, 1.0, 0), tone_of(data.team), 1.4)
-	sound.at("cai", who.global_position, 1.0, 14.0)
+	_tell_down(killer, id, part == "head")
+	if net.role == "host":
+		net.others("down", [id, killer, part == "head"])
 	if spike.get("carrier", -1) == id:
 		spike.carrier = -1
 		spike.at = Vector3(who.global_position.x, floor_under(who.global_position), who.global_position.z)
 		spike.plant = 0.0
 		if data.team == my_team:
 			hud.say(tr("NÚCLEO CAÍDO"), 1.2, Color("ff9a4a"))
+
+func _tell_down(killer: int, id: int, head: bool) -> void:
+	feed.append([killer, id, head, 4.0])
+	if feed.size() > 5:
+		feed.pop_front()
 	if killer == my_id:
 		sound.here("abate", 0.9)
 
@@ -1121,7 +1180,7 @@ func pause(on: bool) -> void:
 	if phase in ["menu", "fim"]:
 		return
 	paused = on
-	Engine.time_scale = 0.0 if on else 1.0
+	Engine.time_scale = 0.0 if on and net.role == "" else 1.0          # em rede o tempo não para
 	_mouse()
 	hud.show_pause(on)
 
@@ -1130,6 +1189,7 @@ func _mouse() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if play else Input.MOUSE_MODE_VISIBLE
 
 func back_to_menu() -> void:
+	net.leave()
 	paused = false
 	Engine.time_scale = 1.0
 	phase = "menu"
@@ -1143,6 +1203,10 @@ func back_to_menu() -> void:
 	hud.open_menu()
 
 func quit_match() -> void:
+	if phase == "menu" and hud.net_page != "":
+		hud.leave_net()                  # o botão de trás, na rede, volta ao menu do modo
+		return
+	net.leave()
 	paused = false
 	Engine.time_scale = 1.0
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -1152,3 +1216,266 @@ func quit_match() -> void:
 	if OS.has_feature("mobile"):
 		DisplayServer.screen_set_orientation(int(ProjectSettings.get_setting("display/window/handheld/orientation", DisplayServer.SCREEN_PORTRAIT)))
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
+
+# ---- em rede (tactic_net.gd)
+
+const PHASES := ["menu", "conta", "joga", "ronda", "fim"]
+const LETTERS := ["", "A", "B", "C"]
+const SNAP_HEAD := 18
+const SNAP_EACH := 23
+
+func begin_net(roster: Array, mine_id: int, p_level: int) -> void:
+	level = p_level
+	hud.close_all()
+	setup_players(roster, mine_id)
+	score = [0, 0]
+	round_no = 0
+	feed = []
+	paused = false
+	if net.role == "host":
+		new_match()
+	else:
+		phase = "conta"
+		frozen = true
+		clock = Rules.BUY_FIRST
+
+## Quem saiu deixa o lugar a um bot.
+func take_over(id: int) -> void:
+	if id >= pilots.size() or info[id].bot != null:
+		return
+	pilots[id].puppet = false
+	var bot = Bot.new()
+	add_child(bot)
+	bot.setup_team(pilots[id], self, level, id)
+	bot.fresh()
+	bot.plan(["A", "B", "C"][_dice.randi() % 3], 0)
+	info[id].bot = bot
+	info[id].name = String(Skins.CATALOG[info[id].skin].name)
+
+func announce(key: String, args: Array = [], seconds: float = 2.0, team: int = -1) -> void:
+	show_words(key, args, seconds, team)
+	if net.role == "host":
+		net.others("say", [key, args, seconds, team])
+
+func show_words(key: String, args: Array, seconds: float, team: int) -> void:
+	var tone: Color = Color("ff9a4a") if team < 0 else (BLUE if team == my_team else RED)
+	hud.say(tr(key) % args if not args.is_empty() else tr(key), seconds, tone)
+
+func _flags(id: int) -> int:
+	var p = pilots[id]
+	var f := 0
+	for pair in [[p.alive, 1], [p.crouched, 2], [p.sliding, 4], [p.running, 8], [p.ads > 0.5 or p.wish.aim, 16], [info[id].using, 32], [p.grounded(), 64], [p.wish.fire, 128], [p.climbing, 256]]:
+		if pair[0]:
+			f |= pair[1]
+	return f
+
+func _pose_puppet(p, f: int) -> void:
+	p.crouched = f & 2 != 0
+	p.sliding = f & 4 != 0
+	p.running = f & 8 != 0
+	p.wish.aim = f & 16 != 0
+	p._grounded = f & 64 != 0
+	p.wish.fire = f & 128 != 0
+
+func my_state() -> PackedFloat32Array:
+	var at: Vector3 = me.global_position
+	var v: Vector3 = me.velocity
+	return PackedFloat32Array([at.x, at.y, at.z, v.x, v.y, v.z, me.yaw, me.pitch, me.lean, _flags(my_id)])
+
+## O anfitrião: onde está e o que faz o robô de um convidado.
+func apply_state(id: int, d: PackedFloat32Array) -> void:
+	if id >= pilots.size() or not pilots[id].puppet or not pilots[id].alive:
+		return
+	var p = pilots[id]
+	if not frozen:
+		p.net_at = Vector3(clampf(d[0], -38.0, 38.0), clampf(d[1], -2.0, 12.0), clampf(d[2], -38.0, 38.0))
+		p.net_vel = Vector3(d[3], d[4], d[5]).limit_length(30.0)
+	p.yaw = d[6]
+	p.pitch = d[7]
+	p.lean = d[8]
+	_pose_puppet(p, int(d[9]))
+	info[id].using = int(d[9]) & 32 != 0
+
+## O anfitrião: um tiro de um convidado (quem acertou é o telemóvel dele).
+func apply_shot(id: int, from: Vector3, end: Vector3, victim: int, amount: float, part: String) -> void:
+	if phase != "joga" or not pilots[id].alive:
+		return
+	show_shot(id, from, end)
+	net.others("tracer", [id, from, end], id)
+	amount = clampf(amount, 0.0, 200.0)
+	if victim >= 0 and victim < pilots.size() and info[victim].team != info[id].team and pilots[victim].alive:
+		pilots[id].gun.hits += 1
+		if part == "head":
+			pilots[id].gun.heads += 1
+		damage(victim, amount, from, id, part)
+	elif victim <= -2 and -2 - victim < abilities.turrets.size():
+		abilities.turrets[-2 - victim].hp -= amount
+
+## Um tiro de outro, visto e ouvido aqui.
+func show_shot(id: int, from: Vector3, end: Vector3) -> void:
+	if id >= pilots.size():
+		return
+	var who = pilots[id]
+	var shot_tone := String(Skins.CATALOG[who.skin].shot)
+	var tone: Color = Color(shot_tone) if shot_tone != "" else Color("5fe6ff")
+	bolt(from, end, tone, 0.12)
+	fx.muzzle(from, (end - from).normalized(), tone, 0.05, 2, 0.42)
+	sound.at("tiro", from, 0.9, 16.0)
+	who.recoil(Vector2.ZERO)
+	who.gun.since = 0.0
+	for k in pilots.size():
+		if info[k].bot != null and info[k].team != info[id].team:
+			info[k].bot.hear(from, 45.0)
+
+func replay(id: int, skill: String, point: Vector3, seed_value: int) -> void:
+	if id >= pilots.size() or not Rules.SKILLS.has(skill):
+		return
+	replaying = true
+	abilities._dice.seed = seed_value
+	abilities._do(id, pilots[id], skill, null if point == Vector3.INF else point)
+	on_skill(id, "", skill)
+	replaying = false
+
+func remote_hurt(amount: float, from: Vector3) -> void:
+	hud.wound(from, amount)
+	_buzz(45, 0.6)
+	sound.here("levas", clampf(amount / 26.0, 0.4, 1.0))
+
+func _fall(id: int) -> void:
+	var p = pilots[id]
+	if not p.alive:
+		return
+	var was := frozen
+	frozen = false
+	p.hurt(999.0, p.global_position + p.ahead(), null, "body")
+	frozen = was
+
+func remote_down(victim: int, killer: int, head: bool) -> void:
+	if victim >= pilots.size():
+		return
+	_fall(victim)
+	_tell_down(killer, victim, head)
+
+## Ronda nova, vinda do anfitrião.
+func client_round(number: int, carrier: int) -> void:
+	hud.close_result()
+	round_no = number - 1
+	next_round()
+	spike.carrier = carrier
+
+func snapshot() -> PackedFloat32Array:
+	var d := PackedFloat32Array([PHASES.find(phase), clock, left, score[0], score[1], round_no, attack, spike.carrier, 1.0 if spike.planted else 0.0,
+		maxi(LETTERS.find(spike.site), 0), spike.plant, spike.defuse, 1.0 if spike.half else 0.0, spike.timer, spike.defuser, spike.at.x, spike.at.y, spike.at.z])
+	for id in pilots.size():
+		var p = pilots[id]
+		var i: Dictionary = info[id]
+		var at: Vector3 = p.global_position
+		var v: Vector3 = p.velocity
+		var weapon := 0
+		for k in Rules.WEAPONS.size():
+			if Rules.WEAPONS[k].id == i.weapon:
+				weapon = k
+		d.append_array(PackedFloat32Array([at.x, at.y, at.z, v.x, v.y, v.z, p.yaw, p.pitch, p.lean, _flags(id), p.health, i.armor, weapon, i.shield, i.credits,
+			i.kills, i.deaths, i.ult, i.q, i.e, i.seen, i.blind, i.slow]))
+	return d
+
+func apply_snap(d: PackedFloat32Array) -> void:
+	if pilots.is_empty() or d.size() != SNAP_HEAD + pilots.size() * SNAP_EACH or int(d[5]) != round_no:
+		return
+	clock = d[1]
+	left = d[2]
+	score = [int(d[3]), int(d[4])]
+	attack = int(d[6])
+	var was_planted: bool = spike.planted
+	var was_carrier: int = spike.carrier
+	spike.carrier = int(d[7])
+	spike.planted = d[8] > 0.5
+	spike.site = LETTERS[clampi(int(d[9]), 0, 3)]
+	spike.plant = d[10]
+	spike.defuse = d[11]
+	spike.half = d[12] > 0.5
+	spike.timer = d[13]
+	spike.defuser = int(d[14])
+	spike.at = Vector3(d[15], d[16], d[17])
+	if was_carrier < 0 and spike.carrier >= 0 and info[spike.carrier].team == my_team:
+		hud.say(tr("NÚCLEO APANHADO"), 1.0, Color("ff9a4a"))
+	elif was_carrier >= 0 and spike.carrier < 0 and not spike.planted and info[was_carrier].team == my_team:
+		hud.say(tr("NÚCLEO CAÍDO"), 1.2, Color("ff9a4a"))
+	if spike.planted and not was_planted:
+		_beep = 0.0
+	var now: String = PHASES[clampi(int(d[0]), 0, 4)]
+	for id in pilots.size():
+		var k := SNAP_HEAD + id * SNAP_EACH
+		var p = pilots[id]
+		var i: Dictionary = info[id]
+		var f := int(d[k + 9])
+		var up := f & 1 != 0
+		i.armor = d[k + 11]
+		var weapon: String = Rules.WEAPONS[clampi(int(d[k + 12]), 0, Rules.WEAPONS.size() - 1)].id
+		i.shield = int(d[k + 13])
+		i.credits = int(d[k + 14])
+		i.kills = int(d[k + 15])
+		i.deaths = int(d[k + 16])
+		i.ult = int(d[k + 17])
+		i.q = int(d[k + 18])
+		i.e = int(d[k + 19])
+		i.seen = d[k + 20]
+		i.blind = d[k + 21]
+		i.slow = d[k + 22]
+		if i.weapon != weapon or p.gun.w.get("id", "") != weapon:
+			i.weapon = weapon
+			p.gun.w = Rules.weapon(weapon)
+			p.weapon_fov = p.gun.w.fov
+			p.gun.refill()
+		if id != my_id:
+			p.net_at = Vector3(d[k], d[k + 1], d[k + 2])
+			p.net_vel = Vector3(d[k + 3], d[k + 4], d[k + 5])
+			p.yaw = d[k + 6]
+			p.pitch = d[k + 7]
+			p.lean = d[k + 8]
+			_pose_puppet(p, f)
+			i.using = f & 32 != 0
+		if p.alive and not up and now != "conta":
+			_fall(id)
+		elif not p.alive and up and now == "joga":
+			revive(id, d[k + 10])
+			p.net_at = p.global_position
+		if p.alive:
+			p.health = d[k + 10]
+	me.busy = now == "joga" and ((spike.carrier == my_id and spike.plant > 0.0) or spike.defuser == my_id)
+	if now != phase:
+		_enter_phase(now)
+
+func _enter_phase(now: String) -> void:
+	phase = now
+	match now:
+		"joga":
+			frozen = false
+			hud.close_buy()
+			sound.here("recarrega_b", 0.8)
+			hud.say(tr("LUTA!"), 0.7)
+			_mouse()
+		"fim":
+			frozen = true
+			_mouse()
+			hud.show_result()
+
+## O convidado só faz andar os relógios e o que se vê; o resto chega do anfitrião.
+func _client_tick(dt: float) -> void:
+	match phase:
+		"conta":
+			clock = maxf(clock - dt, 0.0)
+		"joga":
+			if spike.planted:
+				spike.timer = maxf(spike.timer - dt, 0.0)
+				_beep -= dt
+				if _beep <= 0.0:
+					_beep = clampf(spike.timer / Rules.SPIKE_TIME, 0.12, 1.0)
+					sound.at("vazio", spike.at + Vector3(0, 0.4, 0), 1.0, 30.0, 1.7)
+			else:
+				left = maxf(left - dt, 0.0)
+			_states(dt)
+			abilities.tick(dt)
+		"ronda":
+			clock = maxf(clock - dt, 0.0)
+			_states(dt)

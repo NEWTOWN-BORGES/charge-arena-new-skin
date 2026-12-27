@@ -77,7 +77,7 @@ func _exit_tree() -> void:
 		p.stop()
 		p.stream = null
 	_tapes.clear()
-	if _bus > 0 and AudioServer.get_bus_name(_bus) == "Duelo":
+	if _bus > 0 and _bus < AudioServer.bus_count and AudioServer.get_bus_name(_bus) == "Duelo":
 		AudioServer.remove_bus(_bus)
 
 func tape(what: String) -> AudioStream:
