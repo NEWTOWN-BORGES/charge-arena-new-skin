@@ -3,7 +3,7 @@
   "channels": 2,
   "bits": 16,
   "asset_count": 107,
-  "total_bytes": 11220080,
+  "total_bytes": 11231068,
   "maximum_peak_dbfs": -2.05,
   "assets": [
     {
@@ -463,24 +463,24 @@
     },
     {
       "name": "shot_7_0.wav",
-      "seconds": 0.44,
-      "peak_dbfs": -8.05,
-      "rms_dbfs": -24.08,
-      "sha256": "f359bcf47c5faed02b4ac96440e9ce32dff25ad74508b9b15ac4a733fc5bea85"
+      "seconds": 0.48,
+      "peak_dbfs": -6.51,
+      "rms_dbfs": -23.59,
+      "sha256": "dd806f5ab870d8bad04e47ea68953efa6288e33181e01cf573f8ebc9c766fef8"
     },
     {
       "name": "shot_7_1.wav",
-      "seconds": 0.42,
-      "peak_dbfs": -7.91,
-      "rms_dbfs": -24.13,
-      "sha256": "79292d93b0facdd7a0e963187e6e3e0f6e483aa0ce4cd2eaa8443112c3863231"
+      "seconds": 0.45,
+      "peak_dbfs": -6.78,
+      "rms_dbfs": -23.77,
+      "sha256": "0380b87efc62207557e949324994f075cd0de7319bfd7972af8d5df2fab94eb0"
     },
     {
       "name": "shot_7_2.wav",
-      "seconds": 0.47,
-      "peak_dbfs": -7.87,
-      "rms_dbfs": -23.93,
-      "sha256": "effcafa18a07a0c4b19664d34ccf694073e2d9bcda89fa83f5133202302ac381"
+      "seconds": 0.49,
+      "peak_dbfs": -7.2,
+      "rms_dbfs": -23.4,
+      "sha256": "cdc4eda8add182543a21a55c60ee61e6bf0e7210bf67fbccbcc3735e2a3d85f2"
     },
     {
       "name": "shot_8_0.wav",

@@ -31,7 +31,7 @@ func run() -> void:
 			blades.append(skin)
 	check(guns == [0, 1, 2, 6, 11, 12, 13, 17, 22, 23], "Only BIT, SALVO, ORBITA, ROSCA, MAGNUS and their versions shoot bolts %s" % [guns])
 	check(blades == [5, 7, 10, 16, 18, 21], "ECLIPSE, FAÍSCA, HELIO, ECLIPSE RUBRO, FAÍSCA TEMPESTADE and POENTE cut %s" % [blades])
-	check(Forms.flies(Forms.of(7)) == Forms.ARROW and Forms.flies(Forms.of(10)) == Forms.CUT, "O golpe da katana solta a flecha no meio")
+	check(Forms.of(7) == Forms.CUT and Forms.of(18) == Forms.CUT, "A FAÍSCA corta como o HÉLIO: um só arco em frente")
 	for pair in [[3, 14], [4, 15], [7, 18], [8, 19], [9, 20]]:
 		check(Forms.of(pair[0]) == Forms.of(pair[1]) and Forms.of(pair[0]) != Forms.BURST, "%s throws the same as its corrupted twin: %s" % [pair, Forms.NAMES[Forms.of(pair[0])]])
 
@@ -111,18 +111,18 @@ func run() -> void:
 		for id in 120:
 			var out := Vector3(1, 0, -1).normalized() if step < 12 else Vector3(-1, 0, -1).normalized()
 			var spot := Vector3(id * 0.1, 0.4, 0) + Vector3(1, 0, -1).normalized() * 15.5 * dt * mini(step, 12) + (Vector3(-1, 0, -1).normalized() * 15.5 * dt * maxi(step - 12, 0))
-			lasers.fly(id, spot, out * 15.5, 0 if step < 12 else 1, id % 8, Color.WHITE, Color.WHITE, id % 3 == 0, false, dt, 1 + id % 10, 1.0 if id % 2 == 0 else -1.0)
+			lasers.fly(id, spot, out * 15.5, 0 if step < 12 else 1, id % 8, Color.WHITE, Color.WHITE, id % 3 == 0, false, dt, 1 + id % 9, 1.0 if id % 2 == 0 else -1.0)
 		lasers.settle(dt)
 		if step == 2:
-			for id in 10:
+			for id in 9:
 				born[id] = lasers.look_of(id).radius
 	# A cut leaves the blade big and thick and tightens as it goes; what is thrown whole keeps its size.
-	for id in 10:
+	for id in 9:
 		var now: float = lasers.look_of(id).radius
-		if Forms.blade(1 + id % 10):
-			check(now < born[id] * 0.85 and lasers.look_of(id).worn > 0.3, "The %s tightens as it goes (%.2f to %.2f m)" % [Forms.NAMES[1 + id % 10], born[id], now])
+		if Forms.blade(1 + id % 9):
+			check(now < born[id] * 0.85 and lasers.look_of(id).worn > 0.3, "The %s tightens as it goes (%.2f to %.2f m)" % [Forms.NAMES[1 + id % 9], born[id], now])
 		else:
-			check(is_equal_approx(now, born[id]), "The %s keeps its size" % Forms.NAMES[1 + id % 10])
+			check(is_equal_approx(now, born[id]), "The %s keeps its size" % Forms.NAMES[1 + id % 9])
 	check(lasers.multimesh.visible_instance_count <= Bolts.CAPACITY and lasers.multimesh.visible_instance_count >= 240, "A hundred and twenty things in the air are one draw (%d pieces)" % lasers.multimesh.visible_instance_count)
 	check(lasers.look_of(1).path.size() >= 3, "Their trail folds where they ricochet")
 	for step in 20:

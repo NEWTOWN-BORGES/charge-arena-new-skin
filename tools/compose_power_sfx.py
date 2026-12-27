@@ -423,10 +423,10 @@ def anchor(variant):
 
 
 def katana(variant):
-    """FAISCA's thunder katana: the blade whips through the air, rings high and throws lightning off its edge."""
+    """FAISCA's katana: the blade whips through the air and rings high, with no lightning in it."""
     bend = (1.0, 1.07, 0.94)[variant]
     x = mix(swish(0.40, 0.045, 420 * bend, 8400 * bend, 0.024), steel(0.40, [f * bend for f in (1760, 2794, 4186, 5919)], 12.0) * 0.34,
-            arc(0.30, 10, 140, 7600) * 0.55, boom(0.18, 180, 70, 18) * 0.45, snap(0.004) * 0.6)
+            boom(0.18, 180, 70, 18) * 0.45, shimmer(0.40, [79, 83, 88], 0.30, 10))
     return echo(x, (58 + 5 * variant, 0.24), (120, 0.1))
 
 

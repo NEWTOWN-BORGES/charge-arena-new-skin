@@ -173,13 +173,7 @@ var shake_scale = 0.55
 var shot_age = [1.0, 1.0]
 # What each round in the air is (shot_forms.gd) and from which side the blade that threw it came: id -> [form, side].
 var projectile_form: Dictionary = {}
-# Os dois cortes dos lados do leque da katana: só se veem, o que acerta é a flecha do meio.
-var fan_cuts: Array = []
-var fan_serial := 0
 var twin_side: Dictionary = {}      # quem tem dois canhões (BROTO) dispara ora um ora outro: 1 = direito, -1 = esquerdo
-const FAN_ANGLE := 0.30
-const FAN_SPEED := 17.0
-const FAN_LIFE := 0.30
 var cut_side: Dictionary = {}
 var feedback_pool: Array[Node3D] = []
 var feedback_allocated = 0
@@ -2684,7 +2678,6 @@ func update_state(rules, local_team: int, dt: float, motion_alpha: float = 1.0) 
 			projectile_launch.erase(id)
 			projectile_form.erase(id)
 			ball_previous.erase(id)
-	_fly_fan(dt)
 	lasers.settle(dt)
 	update_sentries(rules, dt)
 	update_goal_shows(rules, dt)
@@ -5564,12 +5557,6 @@ func slash(pilot: int, team: int, form: int, local: bool) -> void:
 	var color: Color = shot_colors[team]
 	# (Through the pilot's own eyes the arc passes right in front of them: half the light.)
 	lasers.sweep(unit, 1.0, way, side, form, Color(color, 0.45 if chase_seat == Seat.EYES and local else 1.0))
-	if form == ShotForms.KATANA:
-		for turn in [-FAN_ANGLE, FAN_ANGLE]:
-			fan_serial = (fan_serial + 1) % 500
-			var heading: Vector3 = way.rotated(Vector3.UP, turn)
-			fan_cuts.append({"id": -1000 - fan_serial, "at": unit.position + heading * 0.9 + Vector3.UP * 0.95, "v": heading * FAN_SPEED,
-				"left": FAN_LIFE, "color": color, "team": CYAN if team == 0 else CORAL, "side": 1.0 if turn > 0.0 else -1.0})
 	if fx != null:
 		for i in fx.scale_count(5 if local else 3):
 			var a := randf_range(-1.0, 0.9)
@@ -5581,17 +5568,6 @@ func slash(pilot: int, team: int, form: int, local: bool) -> void:
 		flash(unit.position + way * 0.8 + Vector3.UP * 0.9, color, 1.0, 0.07, 3.0)
 	if local:
 		shake_level(GameFeel.Level.SHOT, -across)
-
-## Os cortes dos lados do leque voam por conta própria e apagam-se ao fim de FAN_LIFE (laser_bolts.gd deixa-os morrer).
-func _fly_fan(dt: float) -> void:
-	for k in range(fan_cuts.size() - 1, -1, -1):
-		var cut: Dictionary = fan_cuts[k]
-		cut.left -= dt
-		if cut.left <= 0.0:
-			fan_cuts.remove_at(k)
-			continue
-		cut.at += cut.v * dt
-		lasers.fly(cut.id, cut.at, cut.v, 0, 0, cut.color, cut.team, false, false, dt, ShotForms.KATANA, cut.side)
 
 ## O que atira um piloto (shot_forms.gd): rajadas, cortes, brocas, seringas…
 func form_of(pilot: int) -> int:
@@ -5605,7 +5581,7 @@ func form_in_air(rules, ball: Dictionary, shooter: int) -> int:
 	for turret in rules.turrets:
 		if turret.alive and int(turret.team) == int(ball.owner) and not ball.has("pilot") and ball.p.distance_to(turret.p) < from:
 			return ShotForms.BURST
-	return ShotForms.flies(form_of(shooter))
+	return form_of(shooter)
 
 func impact_feedback(event: Dictionary) -> void:
 	# IMPACT: exactly where the shot met something, in that thing's own language.
