@@ -269,6 +269,20 @@ func run() -> void:
 	d.round_no = Rules.HALF
 	d.next_round()
 	check(d.attack == 1 and d.round_no == Rules.HALF + 1 and d.info.all(func(i): return i.weapon == "pistola" or i.bot != null), "Half time: the other team attacks")
+	# Morrer e escolher a câmara de um dos vivos.
+	await go()
+	d.me.hurt(999.0, Vector3.ZERO, null, "body")
+	await ticks(3)
+	var mates: Array = d.allies_of(d.my_id)
+	check(not d.me.alive and mates.size() == 4 and d.hud.watching() and d.hud.watch_cards().size() == 4, "Dead: a card for each living ally")
+	check(d.watch(mates[2]) and d.watching == mates[2], "Their camera is chosen at once")
+	check(await until(func(): return d.me.camera.global_position.distance_to(d.pilots[mates[2]].eye()) < 4.0, 3.0), "And the view is with them")
+	check(d.watch_next(1) and d.watching == mates[3] and d.watch_next(1) and d.watching == mates[0] and d.watch_next(-1) and d.watching == mates[3], "The arrows go round the living")
+	var card: Array = d.hud.watch_cards()[1]
+	check(d.hud.key_at((card[1] as Rect2).get_center()) == "vivo%d" % card[0] and d.hud.key_at(d.hud.watch_arrows()[1][0]) == "seguinte", "Cards and arrows answer to the finger")
+	d.pilots[mates[3]].hurt(999.0, Vector3.ZERO, null, "body")
+	check(await until(func(): return d.watching != mates[3] and d.pilots[d.watching].alive, 3.0), "If they fall, on to another")
+	check(not d.watch(mates[3]) and not d.watch(d.enemies_of(d.my_id)[0]), "Never the dead or the rivals")
 	# O fim.
 	d.score = [Rules.TO_WIN - 1, 0]
 	await go()

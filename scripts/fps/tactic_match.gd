@@ -65,6 +65,9 @@ var over_target := false
 var spike := {}
 var feed: Array = []                   # [quem, a quem, na cabeça, segundos]
 var watching := -1                     # morto: a ver por quem
+var watch_turn := Vector2.ZERO         # morto: quanto se rodou a câmara à volta dele
+var _watch_now := false                # já se escolheu: não se espera pelo fim da queda
+var _watch_cut := false
 var _bolts: MultiMesh
 var _flying: Array = []
 var _marks: MultiMesh
@@ -370,6 +373,7 @@ func next_round() -> void:
 		data.using = false
 		equip(id)
 	watching = -1
+	_watch_now = false
 	_reset_spike()
 	for id in pilots.size():
 		if info[id].bot != null:
@@ -594,7 +598,7 @@ func _process(dt: float) -> void:
 		if _heart <= 0.0:
 			_heart = lerpf(0.55, 1.0, me.health / 35.0)
 			sound.here("coracao", 0.9)
-	if not me.alive and me.dead_age > 2.2:
+	if not me.alive and (me.dead_age > 2.2 or _watch_now):
 		_spectate(dt)
 	_draw_core(dt)
 	_aim_help(dt)
@@ -668,20 +672,45 @@ func quake(at: Vector3, force: float) -> void:
 			me.shake(force * pow(1.0 - far / 24.0, 1.4))
 
 func _spectate(dt: float) -> void:
+	var cut := _watch_cut
+	_watch_cut = false
 	if watching < 0 or not pilots[watching].alive:
+		# Quem se via caiu (ou ainda não se escolheu): passa ao primeiro dos vivos.
 		var mates := allies_of(my_id)
 		watching = mates[0] if not mates.is_empty() else -1
+		watch_turn = Vector2.ZERO
+		cut = true
 	if watching < 0:
 		return
 	var p = pilots[watching]
 	var eye: Vector3 = p.eye()
-	var back: Vector3 = -p.aim_way() * 2.6 + Vector3(0, 0.6, 0)
+	var way: Vector3 = p.aim_way().rotated(Vector3.UP, -watch_turn.x)
+	way = way.rotated(way.cross(Vector3.UP).normalized(), clampf(-watch_turn.y, -1.1, 1.1))
+	var back: Vector3 = -way * 2.6 + Vector3(0, 0.6, 0)
 	var hit: Dictionary = map.ray(eye, eye + back)
 	var spot: Vector3 = hit.position + hit.normal * 0.15 if not hit.is_empty() else eye + back
 	var cam: Camera3D = me.camera
-	cam.global_position = cam.global_position.lerp(spot, minf(dt * 12.0, 1.0))
-	cam.look_at(eye + p.aim_way() * 8.0, Vector3.UP)
+	cam.global_position = spot if cut else cam.global_position.lerp(spot, minf(dt * 12.0, 1.0))
+	cam.look_at(eye + way * 8.0, Vector3.UP)
 	cam.fov = lerpf(cam.fov, 66.0, minf(dt * 4.0, 1.0))
+
+## Depois de morrer escolhe-se por quem se vê: um dos vivos da equipa.
+func watch(id: int) -> bool:
+	if me == null or me.alive or not allies_of(my_id).has(id):
+		return false
+	_watch_cut = watching != id
+	watching = id
+	watch_turn = Vector2.ZERO
+	_watch_now = true
+	return true
+
+## O seguinte (1) ou o anterior (-1) dos vivos.
+func watch_next(step: int) -> bool:
+	var mates := allies_of(my_id)
+	if mates.is_empty():
+		return false
+	var at := mates.find(watching)
+	return watch(mates[posmod(at + step, mates.size())] if at >= 0 else mates[0])
 
 # ---- o núcleo
 
@@ -1091,6 +1120,7 @@ func revive(id: int, health: float) -> void:
 		p.hand.visible = not third
 		p.camera.make_current()
 		watching = -1
+		_watch_now = false
 	fx.blast(at + Vector3(0, 0.8, 0), Color("9dff9a"), 1.4)
 	hud.say(tr("%s DE PÉ!") % info[id].name, 1.6, BLUE if info[id].team == my_team else RED)
 

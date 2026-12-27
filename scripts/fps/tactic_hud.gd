@@ -100,10 +100,52 @@ func _process(dt: float) -> void:
 func _input(event: InputEvent) -> void:
 	if _shop != null and (event is InputEventScreenTouch or event is InputEventScreenDrag):
 		return                          # a compra trata dos seus botões
+	if watching() and not duel.paused:
+		# Morto, o dedo (ou o rato) roda a câmara à volta de quem se vê.
+		if event is InputEventScreenDrag and touch and _roles.get(event.index, "") in ["look", "stick", ""]:
+			duel.watch_turn += event.relative * 0.0052 * (720.0 / maxf(minf(size.x, size.y), 1.0))
+			return
+		if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			duel.watch_turn += event.screen_relative * 0.0021
+			return
+		if event is InputEventMouseButton and not touch and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			duel.watch_next(1 if event.button_index == MOUSE_BUTTON_LEFT else -1)
+			return
 	super._input(event)
+
+## Morto, com a ronda ainda a correr: escolhe-se por quem se vê.
+func watching() -> bool:
+	return duel != null and duel.me != null and not duel.me.alive and duel.phase in ["joga", "ronda"]
+
+## Os cartões dos vivos da equipa: [quem, onde].
+func watch_cards() -> Array:
+	var mates: Array = duel.allies_of(duel.my_id)
+	var w := (15.0 if not tall() else 17.0) * unit
+	var y := size.y - UiKit.safe_margins(size).w - (21.0 if not tall() else 30.0) * unit
+	var out := []
+	for n in mates.size():
+		out.append([mates[n], Rect2(size.x * 0.5 + (n - mates.size() * 0.5) * (w + 1.2 * unit) + 0.6 * unit, y, w, 17.0 * unit)])
+	return out
+
+## As setas ao lado dos cartões: [centro, raio, passo].
+func watch_arrows() -> Array:
+	var cards := watch_cards()
+	if cards.size() < 2:
+		return []
+	var first: Rect2 = cards[0][1]
+	var last: Rect2 = cards[-1][1]
+	var r := 5.6 * unit
+	return [[Vector2(first.position.x - r - 1.6 * unit, first.get_center().y), r, -1], [Vector2(last.end.x + r + 1.6 * unit, last.get_center().y), r, 1]]
 
 ## Um local debaixo do dedo, no minimapa.
 func key_at(at: Vector2) -> String:
+	if watching():
+		for card in watch_cards():
+			if (card[1] as Rect2).grow(0.6 * unit).has_point(at):
+				return "vivo%d" % card[0]
+		for arrow in watch_arrows():
+			if at.distance_to(arrow[0]) < float(arrow[1]) * 1.25:
+				return "seguinte" if arrow[2] > 0 else "anterior"
 	if duel != null and duel.phase == "joga":
 		var plan := _map_box()
 		for letter in Map.SITES:
@@ -111,7 +153,8 @@ func key_at(at: Vector2) -> String:
 			var k := plan.size.x / (Map.HALF * 2.0)
 			if Rect2(plan.position + (r.position + Vector2.ONE * Map.HALF) * k, r.size * k).grow(1.2 * unit).has_point(at):
 				return "local" + letter
-	return super.key_at(at)
+	var key: String = super.key_at(at)
+	return key if not watching() or key in ["pause", "board", "turn"] else ""
 
 func _use(slot: String) -> void:
 	if duel.phase == "conta" and slot == "c":
@@ -128,7 +171,14 @@ func _press(key: String, on: bool, wish) -> void:
 		if on:
 			duel.order(key.right(1))
 		return
+	if key.begins_with("vivo"):
+		if on and duel.watch(int(key.trim_prefix("vivo"))):
+			_buzz_key()
+		return
 	match key:
+		"seguinte", "anterior":
+			if on and duel.watch_next(1 if key == "seguinte" else -1):
+				_buzz_key()
 		"q", "e", "c", "x":
 			if on:
 				_use(key)
@@ -145,6 +195,9 @@ func _press(key: String, on: bool, wish) -> void:
 
 func _key(event: InputEventKey, wish) -> void:
 	var on := event.pressed
+	if on and watching() and event.physical_keycode in [KEY_A, KEY_D, KEY_LEFT, KEY_RIGHT]:
+		duel.watch_next(1 if event.physical_keycode in [KEY_D, KEY_RIGHT] else -1)
+		return
 	match event.physical_keycode:
 		KEY_Q, KEY_E, KEY_X, KEY_C:
 			if on and not event.echo:
@@ -210,7 +263,8 @@ func _draw() -> void:
 	_draw_feed(u)
 	_draw_chat(u)
 	_draw_card(u)
-	_draw_bottom(me, data, u)
+	if not watching():
+		_draw_bottom(me, data, u)
 	_draw_states(data, u)
 	_draw_spike(me, u)
 	if _said_t > 0.0:
@@ -220,8 +274,8 @@ func _draw() -> void:
 		words(tr("COMPRA %d") % maxi(ceili(duel.clock), 0), Vector2(mid.x, size.y * 0.16), 5 * u, SUN, true)
 		if not touch:
 			words(tr("B ou o botão de baixo para comprar"), Vector2(mid.x, size.y * 0.72), 3.2 * u, Color(PALE, 0.9))
-	if not me.alive and duel.watching >= 0:
-		words(tr("A VER %s") % duel.info[duel.watching].name, Vector2(mid.x, size.y * 0.80), 4.4 * u, PALE, true)
+	if watching():
+		_draw_watch(u)
 	if touch and duel.phase != "fim":
 		_draw_keys(me, u)
 	if board:
@@ -501,7 +555,45 @@ func _draw_skill(slot: String, label: String, at: Vector2, r: float, me, data: D
 	if duel.phase == "conta":
 		words(tr(Rules2.SKILLS[skill][0]), at + Vector2(0, r + (2.6 if slot == "x" else 1.8) * u), 1.9 * u, PALE)
 
+## Quem está vivo, para se escolher a câmara: a cara, o nome e a vida; o que se está a ver, em amarelo.
+func _draw_watch(u: float) -> void:
+	var cards := watch_cards()
+	if cards.is_empty():
+		return
+	var first: Rect2 = cards[0][1]
+	words(tr("ESCOLHE QUEM QUERES VER"), Vector2(size.x * 0.5, first.position.y - 3.2 * u), 3.0 * u, PALE, true)
+	for card in cards:
+		var id: int = card[0]
+		var r: Rect2 = card[1]
+		var on: bool = duel.watching == id
+		draw_rect(r, Color(SUN, 0.92) if on else INK)
+		var pic := Rect2(r.position + Vector2(0.7, 0.7) * u, Vector2(r.size.x - 1.4 * u, 11.0 * u))
+		draw_rect(pic, Color(BLUE, 0.55))
+		var face := _face(duel.info[id].skin)
+		if face != null:
+			var part := face.get_size()
+			draw_texture_rect_region(face, pic, Rect2(part.x * 0.08, 0, part.x * 0.84, part.x * 0.84 * pic.size.y / pic.size.x))
+		words(String(duel.info[id].name), Vector2(r.get_center().x, r.position.y + 13.6 * u), 2.5 * u, Color("17120a") if on else PALE, true, false)
+		var bar := Rect2(r.position + Vector2(0.7 * u, 15.5 * u), Vector2(r.size.x - 1.4 * u, 0.9 * u))
+		draw_rect(bar, Color(0, 0, 0, 0.45))
+		var health: float = clampf(duel.pilots[id].health / 100.0, 0.0, 1.0)
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * health, bar.size.y)), RED if health < 0.35 else Color("4fd06a"))
+	for arrow in watch_arrows():
+		var at: Vector2 = arrow[0]
+		var far: float = arrow[1]
+		var way := float(arrow[2])
+		draw_circle(at, far, INK)
+		draw_arc(at, far, 0, TAU, 32, Color(PALE, 0.55), 0.35 * u, true)
+		draw_polyline(PackedVector2Array([at + Vector2(-way * 0.18, -0.42) * far, at + Vector2(way * 0.26, 0) * far, at + Vector2(-way * 0.18, 0.42) * far]), PALE, 1.1 * u, true)
+
 func _draw_keys(me, u: float) -> void:
+	if watching():
+		for name in ["pause", "board", "turn"]:
+			if keys.has(name):
+				draw_circle(keys[name][0], keys[name][1], INK)
+				draw_arc(keys[name][0], keys[name][1], 0, TAU, 36, Color(PALE, 0.55), 0.35 * u, true)
+				words({"pause": "II", "board": "≡", "turn": "⟳"}[name], keys[name][0], float(keys[name][1]) * 0.8, PALE, false, false)
+		return
 	var data: Dictionary = duel.info[duel.my_id]
 	var held := _roles.values()
 	var base := _stick_at if held.has("stick") else stick
