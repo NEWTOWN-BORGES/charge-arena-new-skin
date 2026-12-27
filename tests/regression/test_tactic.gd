@@ -83,13 +83,21 @@ func run() -> void:
 			check(Map.site_at(at) == letter and reaches.call(Map.spawn(true, 0).origin, Map.level(at)), "A path reaches the plant spot %s %s" % [letter, str(at)])
 		for at in Map.HOLDS[letter]:
 			check(reaches.call(Map.spawn(false, 0).origin, Map.level(at)), "And the defenders reach %s %s" % [letter, str(at)])
-	# Os desníveis sobem-se pelas rampas e nas casas entra-se pelas portas.
-	for at in [Vector3(-20, 1.2, -27), Vector3(-33.5, 1.4, -9), Vector3(33.5, 1.4, -11), Vector3(0, 1.0, 0)]:
-		check(is_equal_approx(Map.ground(at.x, at.z), at.y) and reaches.call(Map.spawn(true, 0).origin, at), "Up there: %s" % str(at))
+	# Sobe-se a colina, a fonte, a varanda e o estrado, desce-se ao ribeiro, e entra-se em todas as casas e salas.
+	for at in [Vector3(-44, 1.6, 15), Vector3(0, 1.0, -20), Vector3(-20, 2.0, -45), Vector3(48, 1.3, -18), Vector3(41, -1.3, 15)]:
+		check(absf(Map.ground(at.x, at.z) - at.y) < 0.06 and reaches.call(Map.spawn(true, 0).origin, at), "Up and down there: %s" % str(at))
+	# O sítio mais perto por onde se anda nunca fica no meio de um canteiro, onde ninguém chega.
+	for poly in Map.planta().talhoes:
+		var mid := Vector2.ZERO
+		for q in poly:
+			mid += Vector2(q[0], q[1]) / poly.size()
+		check(reaches.call(Map.spawn(true, 0).origin, d.map.near(Map.level(Vector3(mid.x, 0, mid.y)))), "Next to the bed at %s there is a way" % str(mid))
 	for house in Map.HOUSES:
-		var r: Array = house[2]
-		var inside := Vector3(r[0] + 2.0, 0.0, (r[2] + r[3]) * 0.5)
-		check(reaches.call(Map.spawn(true, 0).origin, inside), "Into the %s house" % house[0])
+		check(reaches.call(Map.spawn(true, 0).origin, Map.level(Map.HOUSES[house][1])), "Into the %s room" % house)
+	# Por entre as grades do aviário vê-se e dispara-se; o murete de pedra tapa.
+	for side in [-1.0, 1.0]:
+		var shot := func(high: float) -> bool: return d.map.clear(Vector3(28.6 * side, high, 29.0), Vector3(32.4 * side, high, 29.0))
+		check(shot.call(1.7) and not shot.call(0.5), "Shots pass the bars and the glass, not the stone below (%s)" % str(side))
 	# Eu também jogo sozinho.
 	var bot = Bot.new()
 	d.add_child(bot)
@@ -108,8 +116,9 @@ func run() -> void:
 	check(Map.site_at(d.spike.at) == d.spike.site and d.spike.site != "" and d.spike.carrier == -1 and d.info[planter].credits > credits, "Planted at %s, the planter is paid" % d.spike.site)
 	# Desarmar: os atacantes saem e um defensor chega.
 	park(attackers)
+	d.abilities.clear()                     # e o que deixaram armado (torres, armadilhas) também sai
 	var saver: int = defenders[0]
-	d.pilots[saver].global_position = d.spike.at + Vector3(0, 0.05, 2.5)
+	d.pilots[saver].global_position = d.map.near(d.spike.at + Vector3(0, 0, 2.5)) + Vector3(0, 0.1, 0)
 	wake([saver])
 	var before: int = d.score[1 - d.attack]
 	check(await until(func(): return d.phase == "ronda", 30.0) and d.score[1 - d.attack] == before + 1, "A defender defuses and wins the round")

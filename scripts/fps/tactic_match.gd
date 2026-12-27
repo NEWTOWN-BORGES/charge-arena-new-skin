@@ -61,7 +61,6 @@ var over_target := false
 var spike := {}
 var feed: Array = []                   # [quem, a quem, na cabeça, segundos]
 var watching := -1                     # morto: a ver por quem
-var _sky: MeshInstance3D
 var _bolts: MultiMesh
 var _flying: Array = []
 var _marks: MultiMesh
@@ -159,7 +158,7 @@ func turn_screen(up: bool) -> void:
 # ---- o ar e a câmara do menu
 
 func _make_air() -> void:
-	var way := Vector3(-0.42, 0.52, 0.74).normalized()
+	var way: Vector3 = Map._v(Map.planta().sol).normalized()
 	key_light = DirectionalLight3D.new()
 	key_light.basis = Basis.looking_at(-way)
 	key_light.light_color = Color("fff0d8")
@@ -181,23 +180,6 @@ func _make_air() -> void:
 	env.ambient_light_color = Color("c4d4c2")
 	air.environment = env
 	add_child(air)
-	# O céu lá fora e a cúpula de vidro da estufa, numa só esfera à volta de quem vê.
-	var dome := SphereMesh.new()
-	dome.radius = 290.0
-	dome.height = 580.0
-	dome.radial_segments = 32
-	dome.rings = 16
-	_sky = MeshInstance3D.new()
-	_sky.mesh = dome
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/tactic_dome.gdshader")
-	mat.set_shader_parameter("sol", way)
-	mat.set_shader_parameter("ruido", load("res://art/fps/ruido.png"))
-	mat.render_priority = -100
-	_sky.material_override = mat
-	_sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_sky.custom_aabb = AABB(Vector3.ONE * -290.0, Vector3.ONE * 580.0)
-	add_child(_sky)
 
 ## O som da estufa (água, pássaros), com o volume do som das arenas das Opções.
 func _make_ambience() -> void:
@@ -216,7 +198,7 @@ func _wide_camera() -> void:
 		view.fov = 50.0
 		view.far = 320.0
 		add_child(view)
-	view.look_at_from_position(Vector3(-23.0, 31.0, 27.0), Vector3(1.0, -3.0, -5.0))
+	view.look_at_from_position(Vector3(-9.5, 3.4, 22.5), Vector3(3.0, 5.6, -8.0))
 	view.make_current()
 
 func sphere(parent: Node3D, pos: Vector3, scale_value: Vector3, color: Color, luminous: bool = false) -> MeshInstance3D:
@@ -527,9 +509,6 @@ func _process(dt: float) -> void:
 	_time += dt
 	fx.tick(_time)
 	_mark_mat.set_shader_parameter("agora", _time)
-	var eyes := get_viewport().get_camera_3d()
-	if eyes != null:
-		_sky.global_position = eyes.global_position
 	_fly_bolts(dt)
 	_pace(dt)
 	for item in feed:
@@ -1288,7 +1267,7 @@ func apply_state(id: int, d: PackedFloat32Array) -> void:
 		return
 	var p = pilots[id]
 	if not frozen:
-		p.net_at = Vector3(clampf(d[0], -38.0, 38.0), clampf(d[1], -2.0, 12.0), clampf(d[2], -38.0, 38.0))
+		p.net_at = Vector3(clampf(d[0], -Map.HALF, Map.HALF), clampf(d[1], -3.0, 26.0), clampf(d[2], -Map.HALF, Map.HALF))
 		p.net_vel = Vector3(d[3], d[4], d[5]).limit_length(30.0)
 	p.yaw = d[6]
 	p.pitch = d[7]

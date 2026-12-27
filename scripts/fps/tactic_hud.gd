@@ -225,29 +225,22 @@ func _face(skin: int) -> Texture2D:
 		_faces[skin] = load(path) if ResourceLoader.exists(path) else null
 	return _faces[skin]
 
+var _plan: Texture2D
+func _planta() -> Texture2D:
+	if _plan == null:
+		_plan = load("res://art/fps/estufa/planta.png")
+	return _plan
+
 func _draw_minimap(u: float) -> void:
 	var safe: Vector4 = UiKit.safe_margins(size)
 	var side := (24.0 if tall() else 30.0) * u
 	var origin := Vector2(safe.x + 2 * u, safe.y + (14 if tall() else 3) * u)
-	var scale := side / 76.0
-	var to_map := func(x: float, z: float) -> Vector2: return origin + Vector2(x + 38.0, z + 38.0) * scale
-	draw_rect(Rect2(origin, Vector2(side, side)), Color(0.05, 0.05, 0.08, 0.55))
-	for a in Map.AREAS:
-		var p0: Vector2 = to_map.call(a[0], a[2])
-		var p1: Vector2 = to_map.call(a[1], a[3])
-		draw_rect(Rect2(p0, p1 - p0), Color(0.62, 0.62, 0.68, 0.55))
-	for t in Map.TERRACES:
-		var p0: Vector2 = to_map.call(t[0], t[2])
-		draw_rect(Rect2(p0, to_map.call(t[1], t[3]) - p0), Color(0.93, 0.9, 0.8, 0.28))
-	for house in Map.HOUSES:
-		var r: Array = house[2]
-		var p0: Vector2 = to_map.call(r[0], r[2])
-		var box := Rect2(p0, to_map.call(r[1], r[3]) - p0)
-		draw_rect(box, Color(Map.HOUSE_TONE[house[0]], 0.55))
-		draw_rect(box, Color(PALE, 0.7), false, 0.2 * u)
+	var scale := side / (Map.HALF * 2.0)
+	var to_map := func(x: float, z: float) -> Vector2: return origin + Vector2(x + Map.HALF, z + Map.HALF) * scale
+	draw_texture_rect(_planta(), Rect2(origin, Vector2(side, side)), false, Color(1, 1, 1, 0.92))
 	for letter in Map.SITES:
 		var r: Rect2 = Map.SITES[letter]
-		draw_rect(Rect2(to_map.call(r.position.x, r.position.y), r.size * scale), Color(Map.SITE_TONE[letter], 0.45))
+		draw_rect(Rect2(to_map.call(r.position.x, r.position.y), r.size * scale), Color(Map.SITE_TONE[letter], 0.30))
 		words(letter, to_map.call(r.get_center().x, r.get_center().y), 3.4 * u, PALE, true, false)
 	var seen_foes := []
 	for k in duel.pilots.size():
