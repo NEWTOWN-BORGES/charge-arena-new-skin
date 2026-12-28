@@ -90,6 +90,8 @@ func run() -> void:
 	await tricks()
 	await garden()
 	await shadow()
+	await steel()
+	await lens()
 	await blur()
 	await helpers()
 	await powers()
@@ -340,6 +342,69 @@ func shadow() -> void:
 	check(far < 4.6 and g.sides[1].life < Rules.LIFE * 0.9, "Played by the game, it is all over the rival (%.1f m on average)" % far)
 
 ## O estalo da corrida, nas lutas.
+## As lâminas: o rival fica branco, saltam lascas, o mundo pára, e o crescente fica no ar; quem bate com os punhos não faz nada disto.
+func steel() -> void:
+	for skin in [7, 10, 5]:
+		fresh([skin, 3, 0], [8, 1, 9], 1.6)
+		var me = g.leader(0)
+		var foe = g.leader(1)
+		await until(func():
+			me.press("ataque")
+			return g.sides[1].life < Rules.LIFE, 1.5)
+		await step()
+		var lit: bool = foe.white > 0.0 and not foe._skins.is_empty() and foe._skins.all(func(m): return float(m.get_shader_parameter("clarao")) == 1.0)
+		var shards: bool = g.steel._bursts.any(func(b): return b.node.visible)
+		var arc: bool = not me._edge._arcs.is_empty() and me._edge._arcs.back().dots.size() > 2 and me._edge._nodes.any(func(n): return n.visible)
+		check(lit and shards and arc and g.frozen(), "Skin %d's blade: white flash (%s), shards (%s), crescent (%s), the world stops (%s)" % [skin, lit, shards, arc, g.frozen()])
+		await until(func(): return me.state == "livre" and foe.state == "livre", 3.0)
+		await frames(30)
+		check(foe.white == 0.0 and foe._skins.all(func(m): return float(m.get_shader_parameter("clarao")) == 0.0) and me._edge._arcs.is_empty() and not me._edge._nodes.any(func(n): return n.visible) and not g.steel._bursts.any(func(b): return b.node.visible) and foe.pivot.scale.is_equal_approx(Vector3.ONE) and foe._kick.length() < 0.01, "Then everything goes back to normal")
+	fresh([0, 3, 7], [8, 1, 9], 1.6)
+	await until(func():
+		g.leader(0).press("ataque")
+		return g.sides[1].life < Rules.LIFE, 1.5)
+	check(g.sides[1].life < Rules.LIFE and g.leader(1).white == 0.0 and not g.steel._bursts.any(func(b): return b.node.visible), "A fist leaves none of it")
+	# Sem vida às mãos de uma lâmina: branco, incha e rebenta.
+	fresh([7, 3, 0], [8, 1, 9], 1.6)
+	g.sides[1].life = 1.0
+	var foe = g.leader(1)
+	var most := {"incha": 0.0, "branco": false}
+	await until(func():
+		if g.phase == "luta":
+			g.leader(0).press("ataque")
+		else:
+			most.incha = maxf(most.incha, foe.swell)
+			most.branco = most.branco or foe.white > 0.0
+		return foe.broken, 2.5)
+	check(foe.broken and most.incha > 0.15 and most.branco and foe.swell == 0.0 and g.phase == "ko", "Out of life, the loser swells up and pops (%s)" % str(most))
+
+## A câmara: dança de um lado para o outro com os golpes, sem saltar, e não perde ninguém.
+func lens() -> void:
+	fresh([7, 3, 0], [8, 1, 9], 1.8)
+	await frames(30)
+	var me = g.leader(0)
+	var seen := {"passos": 0, "lado": 0.0, "largo": 0.0, "salto": 0.0, "fora": 0, "imagens": 0}
+	var was: Basis = g.camera.global_basis
+	for k in 260:
+		me.press("ataque")
+		await step()
+		var turn: float = g.eye._want_turn
+		if absf(turn) > 0.08 and signf(turn) != float(seen.lado):
+			seen.lado = signf(turn)
+			seen.passos += 1
+		seen.largo = maxf(seen.largo, absf(g.eye._turn))
+		var now: Basis = g.camera.global_basis
+		seen.salto = maxf(seen.salto, rad_to_deg(was.z.angle_to(now.z)))
+		was = now
+		for f in [me, g.leader(1)]:
+			seen.imagens += 1
+			var p: Vector3 = g.camera.global_transform.affine_inverse() * f.chest()
+			var half := tan(deg_to_rad(g.camera.fov * 0.5))
+			if p.z > -0.3 or absf(p.y / p.z) > half or absf(p.x / p.z) > half * 1.78:
+				seen.fora += 1
+	check(seen.passos >= 5 and seen.largo > 0.06 and seen.largo < 0.8, "The camera dances to the blows (%s)" % str(seen))
+	check(seen.salto < 9.0 and seen.fora < seen.imagens * 0.04, "It never jumps and keeps both of them in sight")
+
 func blur() -> void:
 	fresh([0, 7, 10], [5, 1, 3], 11.0)
 	var me = g.leader(0)

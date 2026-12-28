@@ -68,7 +68,8 @@ var _past: Array = []         # as poses dos últimos instantes: [há quanto tem
 
 ## Nas lutas (scripts/fight): qualquer membro que passe depressa deixa o arco do que varreu nos últimos `window` segundos, seja um
 ## soco, um pontapé ou um gesto. Com o mundo parado num impacto (dt = 0) o arco fica no ar.
-func trail(p_mover, dt: float, window := 0.085) -> void:
+## `quiet`: um membro que não deixa arco (o braço de uma espada, que tem o rasto da lâmina).
+func trail(p_mover, dt: float, window := 0.085, quiet := -1) -> void:
 	mover = p_mover
 	_joints()
 	for p in _past:
@@ -86,10 +87,10 @@ func trail(p_mover, dt: float, window := 0.085) -> void:
 		var a: Vector3 = (_from[k * 4 + 2] - _from[k * 4]).normalized()
 		var b: Vector3 = (_now[k * 4 + 2] - _now[k * 4]).normalized()
 		var swept: float = a.angle_to(b)
-		var seen: float = smoothstep(LEAST * 1.3, LEAST * 2.3, swept)
+		var seen: float = smoothstep(LEAST * 1.3, LEAST * 2.3, swept) if k != quiet else 0.0
 		any = any or seen > 0.02
 		state.append(Vector4(0.0, seen, fposmod(_seed + k * 0.37, 1.0), float(_wide[k])))
-		_hide(k, swept > 1.75)                  # tão depressa que só se vê o arco
+		_hide(k, swept > 1.75 and k != quiet)   # tão depressa que só se vê o arco
 	if any and not node.visible:
 		_seed = randf()
 	node.visible = any

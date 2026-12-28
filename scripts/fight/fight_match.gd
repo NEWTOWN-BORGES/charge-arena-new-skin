@@ -10,6 +10,8 @@ const Arena = preload("res://scripts/fight/fight_arena.gd")
 const Powers = preload("res://scripts/fight/fight_powers.gd")
 const Flora = preload("res://scripts/fight/fight_flora.gd")
 const Ninja = preload("res://scripts/fight/fight_ninja.gd")
+const Eye = preload("res://scripts/fight/fight_eye.gd")
+const Steel = preload("res://scripts/fight/fight_steel.gd")
 const Cinema = preload("res://scripts/fight/fight_cinema.gd")
 const Brain = preload("res://scripts/fight/fight_brain.gd")
 const Sound = preload("res://scripts/fight/fight_sound.gd")
@@ -43,6 +45,7 @@ var hud
 var powers
 var flora                              # as plantas do BROTO
 var ninja                              # as kunais e as sombras do FAÍSCA
+var steel                              # o peso dos golpes de lâmina
 var cinema
 var pilots: Array = []                 # os seis, por esta ordem: três da equipa 0, três da 1
 var models: Array = []                 # a tua equipa em pose, por trás do menu
@@ -60,16 +63,13 @@ var paused := false
 var upright := false
 var camera: Camera3D
 var wreck
+var beat := 0.0                        # o tempo a sério desta imagem, mesmo com o mundo parado
 var _stop := 0.0                       # quanto falta do impacto
 var _drag := 1.0                       # a câmara lenta
 var _drag_left := 0.0
 var _phase_t := 0.0
-var _axis := 0.0                       # a direção da câmara, a perseguir a linha entre os dois
-var _shake := 0.0
-var _punch := 0.0
-var _fov := 56.0
-var _eye := Vector3(0, 3, 12)
-var _aim := Vector3(0, 1, 0)
+var eye                                # a câmara (fight_eye.gd)
+var _slow_wait := 0.0                  # segundos até um golpe grande poder voltar a abrandar o tempo
 var _winner := -1
 var _scale_was := 1.0
 var _models_were: Array = []
@@ -111,6 +111,9 @@ func _ready() -> void:
 	ninja.name = "Ninja"
 	ninja.game = self
 	add_child(ninja)
+	steel = Steel.new()
+	steel.game = self
+	add_child(steel)
 	cinema = Cinema.new()
 	cinema.game = self
 	add_child(cinema)
@@ -121,6 +124,8 @@ func _ready() -> void:
 	camera.far = 400.0
 	add_child(camera)
 	camera.make_current()
+	eye = Eye.new()
+	eye.game = self
 	hud = Hud.new()
 	hud.game = self
 	var layer := CanvasLayer.new()
@@ -269,6 +274,7 @@ func _drop() -> void:
 	powers.clear()
 	flora.clear()
 	ninja.clear()
+	steel.clear()
 	look.clear()
 	cinema.stop()
 	for f in pilots + models:
@@ -290,6 +296,7 @@ func next_round() -> void:
 	powers.clear()
 	flora.clear()
 	ninja.clear()
+	steel.clear()
 	look.clear()
 	if wreck != null and wreck.get_parent() != null:
 		# O que caiu na ronda anterior volta a montar-se por inteiro.
@@ -324,7 +331,7 @@ func next_round() -> void:
 			f.enter("entra")
 			f.play("cruza" if slot > 0 else ("energia" if not f.ninja() else "nin_selos"), 1.0, 0.2)
 	me = leader(my_team)
-	_axis = 0.0
+	eye.reset()
 	phase = "entra"
 	_phase_t = 0.0
 	map.clean()
@@ -350,6 +357,7 @@ func _process(real: float) -> void:
 	real = minf(real, 0.05)
 	if paused:
 		return
+	beat = real
 	var dt := real
 	# O mundo pára um instante em cada impacto, e abranda nas cenas.
 	if _stop > 0.0:
@@ -361,13 +369,12 @@ func _process(real: float) -> void:
 	time += dt
 	fx.tick(time)
 	look.tick(dt)
-	_shake = maxf(_shake - real * 2.6, 0.0)
-	_punch = lerpf(_punch, 0.0, minf(real * 9.0, 1.0))
+	_slow_wait = maxf(_slow_wait - real, 0.0)
 	if phase == "menu" or pilots.is_empty():
 		for f in models:
 			f.tick(dt)
 			f.draw_body(dt)
-		_menu_camera(real)
+		eye.tick(real)
 		map.follow(camera)
 		return
 	_phase_t += dt
@@ -409,13 +416,14 @@ func _process(real: float) -> void:
 		f.tick(dt)
 	flora.tick(dt)
 	ninja.tick(dt)
+	steel.tick(dt, real)
 	_part_them()
 	for f in pilots:
 		f.draw_body(dt)
 	for side in sides:
 		side.shown = move_toward(side.shown, side.life, real * (90.0 if side.combo_t <= 0.0 else 0.0))
 	me = leader(my_team)
-	_camera(real)
+	eye.tick(real)
 	map.follow(camera)
 	_pace(real)
 
@@ -504,6 +512,9 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 			att.play("leva_a", 1.0, 0.03)
 			his.energy = minf(his.energy + 10.0, Rules.ENERGY)
 			impact(at, -way, Color("fff2b8"), 1.1, 0.10)
+			slow_motion(0.35, 0.22)
+			eye.pop(-9.0)
+			eye.tilt(-5.0)
 			if vic.gardener():
 				flora.petals(at, 14, -way * 4.0, 3.0, vic.awake)
 			elif vic.ninja():
@@ -520,6 +531,7 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 			his.guard = Rules.GUARD * 0.65
 			vic.break_guard(1.55)
 			impact(at, way, Color("ff9a5a"), 1.8, 0.16)
+			eye.tilt(6.0)
 			look.ring(vic.position + Vector3(0, 0.1, 0), 0.4, 3.4, 0.08, Color("ff9a5a"), 0.5)
 			fx.debris(at, [Color("fff2d8"), tone_of(vic.team)], 14, 6.0, 0.16, 0.9)
 			sound.at("quebra", at, 1.0)
@@ -556,15 +568,19 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 	his.energy = minf(his.energy + Rules.GAIN_HURT, Rules.ENERGY)
 	own.bar = minf(own.bar + hurt * 0.10, Rules.TEAM_COST)
 	his.bar = minf(his.bar + hurt * 0.06, Rules.TEAM_COST)
-	impact(at, way, tone, (1.5 if big else 0.85) * float(h.get("brilho", 1.0)), float(h.get("para", 0.05)))
+	var edge: bool = h.get("lamina", false) and att.blade()
+	var halt := float(h.get("para", 0.05))
+	if edge:
+		halt = maxf(halt * 1.4, 0.13) if big else maxf(halt * 1.4, 0.06)
+	impact(at, way, tone, (1.5 if big else 0.85) * float(h.get("brilho", 1.0)), halt, edge)
+	if edge:
+		steel.punch(att, vic, way, big, clampf(float(h.get("brilho", 1.0)), 0.6, 1.2))
 	if h.has("som"):
 		sound.at(String(h.som) + ("_forte" if big else ""), at, 1.0, randf_range(0.94, 1.06))
 		if att.gardener():
 			flora.hit(at, way, big, att.awake)
 	elif att.ninja() and h.get("lamina", false):
 		sound.at("talho_forte" if big else "talho", at, 1.0, randf_range(0.96, 1.08))
-		if not big:
-			ninja.slash(at, way.cross(Vector3.UP), tone, 0.95, 0.10)
 	else:
 		sound.at(("corta_forte" if big else "corta") if h.get("lamina", false) else ("soco_forte" if big else "soco"), at, 1.0)
 	if att == me or vic == me:
@@ -573,10 +589,15 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 	map.cheer(0.5 if big else 0.2)
 	if big:
 		map.big_hit(tone_of(att.team), 0.55)
+		if own.combo >= 7 and kind in ["lanca", "longe", "cai"] and _slow_wait <= 0.0:
+			# O golpe que fecha uma sequência comprida: o tempo abranda um instante e a câmara chega-se.
+			_slow_wait = 2.4
+			slow_motion(0.28, 0.24)
+			eye.pop(-5.0)
 	his.life -= hurt
 	if his.life <= 0.0:
 		his.life = 0.0
-		_knock_out(vic, way)
+		_knock_out(vic, way, att if edge else null)
 		return "acerta"
 	if vic.armor > 0.0 and not big:
 		look.aura_hit(vic.id, "couraca", at)
@@ -626,8 +647,13 @@ func sown(att, vic, h: Dictionary) -> String:
 	return got
 
 ## O que se vê e se sente num impacto: faíscas, uma estrela, a onda, a câmara a abanar e o mundo parado um instante.
-func impact(at: Vector3, way: Vector3, tone: Color, size: float, stop: float) -> void:
+func impact(at: Vector3, way: Vector3, tone: Color, size: float, stop: float, edge := false) -> void:
 	_stop = maxf(_stop, stop)
+	if edge:
+		# Uma lâmina: o branco é o do rival e as faíscas são as lascas (fight_steel.gd); aqui só a câmara.
+		fx.glow(at, tone, 1.1 * size, 0.14, 1.4)
+		eye.blow(way, size, size > 1.2)
+		return
 	fx.star(at, tone.lightened(0.45), 1.5 * size, 0.13)
 	fx.glow(at, tone, 1.3 * size, 0.16, 1.5)
 	fx.sparks(at, tone.lightened(0.35), int(9 * size), 9.0, 0.09, 0.35, way + Vector3(0, 0.25, 0), 50.0, -9.0)
@@ -641,14 +667,17 @@ func impact(at: Vector3, way: Vector3, tone: Color, size: float, stop: float) ->
 		for k in 5:
 			var side: Vector3 = fx.cone_direction(way, 70.0)
 			look.bolts.stroke([at, at + side * randf_range(1.2, 2.4) * size], 0.03, tone.lightened(0.4), 0.16)
-	shake(0.16 * size)
-	_punch = maxf(_punch, 0.5 * size) if size > 1.0 else _punch
+	eye.blow(way, size, size > 1.2)
 
 func shake(much: float) -> void:
-	_shake = minf(_shake + much, 1.1)
+	eye.shake(much)
 
 func quake(at: Vector3, force: float) -> void:
-	shake(force * 0.55 * clampf(1.4 - at.distance_to(_aim) / 18.0, 0.2, 1.0))
+	eye.quake(at, force)
+
+## O mundo está parado num impacto?
+func frozen() -> bool:
+	return _stop > 0.0
 
 func slow_motion(share: float, seconds: float) -> void:
 	_drag = share
@@ -845,6 +874,8 @@ func swap(f) -> bool:
 	if f.motion.smear != null:
 		f.motion.smear.forget()
 	f._drag = (was - f.position).limit_length(1.4)          # chega ainda a esticar do sítio de onde veio
+	eye.pop(8.0)
+	eye.tilt(5.0 if randf() < 0.5 else -5.0)
 	sound.at("troca", f.chest(), 1.0)
 	sides[enemy.team].combo_t = 0.01
 	hud.flash_word(f.team, tr("TROCA!"))
@@ -963,7 +994,7 @@ func _sleep(side: Dictionary) -> void:
 
 # ---- o fim das rondas
 
-func _knock_out(vic, way: Vector3) -> void:
+func _knock_out(vic, way: Vector3, blade = null) -> void:
 	phase = "ko"
 	_phase_t = 0.0
 	_winner = 1 - vic.team
@@ -971,22 +1002,29 @@ func _knock_out(vic, way: Vector3) -> void:
 	sides[_winner].best = maxi(sides[_winner].best, sides[_winner].combo)
 	vic.alive = false
 	vic.take_hit("longe", way * 9.0 + Vector3(0, 6.0, 0), 1.0)
-	slow_motion(0.22, 1.5)
-	_stop = 0.25
 	shake(0.9)
-	impact(vic.chest(), way, Color("fff0d0"), 2.6, 0.25)
-	look.explosion(vic.position, 3.0, tone_of(vic.team), true)
-	sound.here("ko", 1.0)
+	impact(vic.chest(), way, Color("fff0d0"), 2.6, 0.25, blade != null)
+	if blade != null:
+		steel.pop(vic, way, blade)
+	else:
+		slow_motion(0.22, 1.5)
+		_stop = 0.25
+		look.explosion(vic.position, 3.0, tone_of(vic.team), true)
+		sound.here("ko", 1.0)
 	hud.shout(tr("K.O."), 1.6)
 	map.cheer(1.0)
 	map.big_hit(tone_of(_winner), 1.0)
 	map.board("K.O.", tone_of(_winner), 2.6)
 	wreck.setup(vic.robot)
 	add_child(wreck)
-	look.later(0.12, func():                      # em tempo do combate, que aqui corre devagar
-		if is_instance_valid(vic) and phase == "ko" and is_instance_valid(wreck) and wreck.get_parent() != null:
-			vic.broken = true
-			wreck.break_apart(vic.position - way * 2.0, 0.0))
+	if blade == null:
+		look.later(0.12, burst_robot.bind(vic, way))  # em tempo do combate, que aqui corre devagar
+
+## O corpo de quem perdeu desfaz-se em peças.
+func burst_robot(vic, way: Vector3) -> void:
+	if is_instance_valid(vic) and phase == "ko" and is_instance_valid(wreck) and wreck.get_parent() != null:
+		vic.broken = true
+		wreck.break_apart(vic.position - way * 2.0, 0.0)
 
 func _time_over() -> void:
 	var gap: float = sides[0].life - sides[1].life
@@ -1001,6 +1039,7 @@ func _after_ko() -> void:
 	powers.clear()
 	flora.clear()
 	ninja.clear()
+	steel.clear()
 	var f = leader(_winner)
 	f.forget()
 	f.vel = Vector3.ZERO
@@ -1024,101 +1063,6 @@ func _after_ko() -> void:
 	else:
 		phase = "ronda"
 		_phase_t = 0.0
-
-# ---- a câmara
-
-func _menu_camera(real: float) -> void:
-	_axis += real * 0.35
-	var tall: bool = hud.tall()
-	var at := Vector3(0.35 * sin(_axis), (1.35 if not tall else 2.5) + 0.08 * sin(_axis * 0.7), 7.4 if not tall else 9.2)
-	camera.fov = 40.0 if not tall else 46.0
-	# A equipa fica do lado que o menu deixa livre: à direita, ou em cima.
-	camera.look_at_from_position(at, Vector3(0, 1.12 if not tall else -1.05, 0), Vector3.UP)
-	camera.h_offset = -1.75 if not tall else 0.0
-	for k in models.size():
-		models[k].position.x = move_toward(models[k].position.x, [0.0, -1.0, 1.0][k] * (1.45 if not tall else 1.15), real * 3.0)
-
-func _camera(real: float) -> void:
-	camera.h_offset = 0.0
-	if phase == "cena" and cinema.films():
-		cinema.camera(camera, real)
-		_eye = camera.position
-		_shaken(real)
-		return
-	var a = leader(my_team)
-	var b = leader(1 - my_team)
-	var tall: bool = hud.tall()
-	if phase == "entra":
-		# A entrada: a câmara passa por uma equipa, pela outra, e assenta atrás da tua.
-		var k := clampf(_phase_t / 2.6, 0.0, 1.0)
-		var show_me := k > 0.42
-		var side := 1.0 if show_me else -1.0
-		var x := (k - 0.42) / 0.58 if show_me else k / 0.42
-		var from := Vector3(lerpf(-3.4, 3.0, x), lerpf(0.9, 1.7, x), side * 0.6)
-		if show_me:
-			from = Vector3(lerpf(-3.0, 0.0, minf(x * 2.0, 1.0)), lerpf(0.9, 1.3, x), 0.6)
-		if show_me and x > 0.5:
-			var y := smoothstep(0.5, 1.0, x)
-			var turn := lerpf(PI, TAU - 0.26, y)
-			var reach := lerpf(4.6, 5.4, y)
-			from = Vector3(-sin(turn) * reach, lerpf(1.3, 2.6, y), 5.2 + cos(turn) * reach)
-			camera.look_at_from_position(from, Vector3(0, 1.2, 5.2).lerp(Vector3(0, 1.1, 0), y * y), Vector3.UP)
-		else:
-			camera.look_at_from_position(from, Vector3(0, 1.15, side * 6.0), Vector3.UP)
-		camera.fov = 52.0
-		_eye = camera.position
-		_aim = Vector3(0, 1.1, 0)
-		return
-	if phase == "fim" or phase == "ronda":
-		var w = leader(_winner)
-		_axis += real * 0.35
-		var spot: Vector3 = w.position + Vector3(sin(_axis) * 4.6, 1.5, cos(_axis) * 4.6)
-		if phase == "fim":
-			spot = w.position + w.ahead().rotated(Vector3.UP, 0.45 * sin(_phase_t * 0.35)) * 5.6 + Vector3(0, 1.2, 0)
-		_eye = _eye.lerp(spot, minf(real * 3.0, 1.0))
-		_aim = _aim.lerp(w.position + Vector3(0, 1.15, 0), minf(real * 5.0, 1.0))
-		camera.look_at_from_position(_eye, _aim, Vector3.UP)
-		camera.fov = lerpf(camera.fov, 50.0, minf(real * 3.0, 1.0))
-		return
-	var d: Vector3 = b.position - a.position
-	var gap := Vector2(d.x, d.z).length()
-	# Ao longe vê-se por trás do teu; ao perto a câmara abre para o lado, para se verem os dois, e fica do lado em que já estava.
-	var close := 1.0 - smoothstep(2.4, 9.0, gap)
-	if gap > 0.6:
-		var line := atan2(-d.x, -d.z)
-		var swing := lerpf(0.20, 1.02 if not tall else 0.72, close)
-		var one := line + swing
-		var two := line - swing
-		var pick := one if absf(angle_difference(_axis, one)) <= absf(angle_difference(_axis, two)) else two
-		# Quando o FAÍSCA salta de um lado para o outro do rival, a câmara não anda à roda atrás dele: espera que ele pare.
-		var calm := 1.0
-		for f in [a, b]:
-			if f.ninja() and (f.state in ["ataque", "abilidade"] or f._side != 0.0 and f.state == "investida"):
-				calm = 0.3
-		_axis = lerp_angle(_axis, pick, minf(real * lerpf(4.6, 2.0, close) * calm, 1.0))
-	var ahead := Basis(Vector3.UP, _axis) * Vector3.FORWARD
-	var high := maxf(a.position.y, b.position.y)
-	var root: Vector3 = a.position.lerp(b.position, 0.5 * close)
-	var back := lerpf(4.3 if not tall else 6.0, 4.15 if not tall else 6.3, close) + gap * (0.16 if not tall else 0.24) + high * 0.42
-	var want: Vector3 = root * Vector3(1, 0.40, 1) - ahead * back + Vector3(0, (1.75 if not tall else 2.4) + gap * 0.085 + high * 0.22, 0)
-	var flat := Vector2(want.x, want.z)
-	if flat.length() > 22.5:
-		flat = flat.normalized() * 22.5
-		want = Vector3(flat.x, want.y + 0.6, flat.y)
-	var point: Vector3 = a.position.lerp(b.position, 0.5)
-	point.y = 1.06 + high * 0.55
-	_eye = _eye.lerp(want, minf(real * 7.5, 1.0))
-	_aim = _aim.lerp(point, minf(real * 11.0, 1.0))
-	camera.look_at_from_position(_eye, _aim, Vector3.UP)
-	_fov = lerpf(_fov, (54.0 if not tall else 62.0) + (6.0 if a.state == "investida" else 0.0), minf(real * 6.0, 1.0))
-	camera.fov = _fov - _punch * 3.2
-	_shaken(real)
-
-func _shaken(_real: float) -> void:
-	if _shake > 0.001:
-		var much := _shake * _shake * 0.22
-		camera.position += camera.basis * Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * much
-		camera.rotate_object_local(Vector3.FORWARD, randf_range(-1, 1) * much * 0.10)
 
 ## A cara de quem leva, nas cenas.
 func mood(f, which: int) -> void:

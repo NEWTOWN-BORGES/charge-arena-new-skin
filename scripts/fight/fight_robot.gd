@@ -9,6 +9,8 @@ const Gestures = preload("res://scripts/presentation/robot_clips.gd")
 const Robots = preload("res://scripts/presentation/robots.gd")
 const Motion = preload("res://scripts/presentation/robot_motion.gd")
 const Trail = preload("res://scripts/fight/fight_trail.gd")
+const Edge = preload("res://scripts/fight/fight_edge.gd")
+const Steel = preload("res://scripts/fight/fight_steel.gd")
 const Stature = preload("res://scripts/presentation/robot_stature.gd")
 const Smear = preload("res://scripts/presentation/robot_smear.gd")
 const TALL := 1.95                     # o BIT; os outros à proporção (robot_stature.gd)
@@ -85,6 +87,14 @@ var _hops := 0
 var _next_shade := 0.0
 var _hush := 0.0                       # segundos sem arcos dos membros: mudou de pose sem ter feito o caminho
 var _flip := [0.0, 99.0, 0.36]         # o salto mortal: voltas, há quanto tempo, quanto dura
+var white := 0.0                       # segundos todo branco, depois de levar com uma lâmina
+var swell := 0.0                       # quanto incha antes de rebentar
+var _edge                              # o rasto da lâmina
+var _form := 0.0                       # esticado (mais) ou agachado (menos), a balançar como uma mola
+var _form_v := 0.0
+var _kick := Vector3.ZERO              # o corpo fora do sítio: empurrado por um golpe, ou a ressaltar do que deu
+var _kick_v := Vector3.ZERO
+var _was_white := -1.0
 
 func setup(p_game, p_id: int, p_team: int, p_slot: int, p_skin: int) -> void:
 	game = p_game
@@ -97,6 +107,8 @@ func setup(p_game, p_id: int, p_team: int, p_slot: int, p_skin: int) -> void:
 	add_child(pivot)
 	_trail = Trail.new()
 	add_child(_trail)
+	_edge = Edge.new()
+	add_child(_edge)
 	dress(p_skin)
 	visible = false
 
@@ -124,6 +136,9 @@ func dress(p_skin: int) -> void:
 	shot = Color(own) if own != "" else Color("5fe6ff")
 	_trail.paint(shot.lightened(0.15))
 	_trail.width = 0.62 if blade() else 0.5
+	if blade():
+		_edge.paint(Steel.ramp(skin, shot))
+		_edge.width = 0.58 if ninja() else 0.78
 	for node in robot.find_children("*", "GeometryInstance3D", true, false):
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if not game.shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if ninja():
@@ -140,6 +155,8 @@ func dress(p_skin: int) -> void:
 ## Junta-se aos sombreadores do robô: a parte de trás do corpo fica para trás, rasgada em fiapos ao comprido.
 const STRETCH := """
 uniform vec3 arrasto = vec3(0.0);       // para trás de quem corre, no mundo: até onde esticam os fiapos
+uniform float clarao = 0.0;             // 1 = todo branco, no instante em que uma lâmina acerta
+uniform vec3 orla : source_color = vec3(0.6, 0.95, 1.0);      // a borda do branco, na cor de quem bateu
 float fiapo(vec3 p) {
 	return fract(sin(dot(floor(p), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 }
@@ -153,6 +170,19 @@ void vertex() {
 			VERTEX += inverse(mat3(MODEL_MATRIX)) * (arrasto * atras * (0.12 + 0.88 * fio * fio));
 		}
 	}
+"""
+# No fim do sombreador: todo branco, com uma ponta de sombra para se ler o corpo.
+const WHITE := """
+	if (clarao > 0.001) {
+		float de_frente = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+		ALBEDO = mix(ALBEDO, vec3(0.0), clarao);
+		EMISSION = mix(EMISSION, mix(orla, vec3(1.25), smoothstep(0.18, 0.52, de_frente)), clarao);
+		METALLIC *= 1.0 - clarao;
+		SPECULAR *= 1.0 - clarao;
+	}
+"""
+const WHITE_FLAT := """
+	ALBEDO = mix(ALBEDO, vec3(1.0), clarao);
 """
 static var _stretch_shaders := {}
 var _skins: Array = []
@@ -173,13 +203,69 @@ func _stretchy() -> void:
 				if not code.contains("void vertex() {"):
 					code = code.replace("void fragment() {", "void vertex() {\n}\n\nvoid fragment() {")
 				var made := Shader.new()
-				made.code = code.replace("void vertex() {", STRETCH)
+				var flat := RegEx.create_from_string("render_mode[^;]*unshaded").search(code) != null
+				made.code = _append(code, "void fragment()", WHITE_FLAT if flat else WHITE).replace("void vertex() {", STRETCH)
 				_stretch_shaders[key] = made
 			var copy: ShaderMaterial = mat.duplicate()
 			copy.shader = _stretch_shaders[key]
 			own[mat] = copy
 			_skins.append(copy)
 		node.material_override = own[mat]
+
+## Junta `more` mesmo antes de fechar a função que começa em `head`.
+static func _append(code: String, head: String, more: String) -> String:
+	var from := code.find(head)
+	var k := code.find("{", from)
+	if from < 0 or k < 0:
+		return code
+	var deep := 0
+	while k >= 0:
+		var opens := code.find("{", k)
+		var shuts := code.find("}", k)
+		if shuts < 0:
+			return code
+		if opens >= 0 and opens < shuts:
+			deep += 1
+			k = opens + 1
+		else:
+			deep -= 1
+			if deep == 0:
+				return code.substr(0, shuts) + more + code.substr(shuts)
+			k = shuts + 1
+	return code
+
+## Fica todo branco durante `seconds` do combate (com o mundo parado o tempo não conta), com a borda na cor de quem bateu.
+func blaze(seconds: float, rim: Color) -> void:
+	white = seconds
+	for mat in _skins:
+		mat.set_shader_parameter("orla", rim)
+
+## Um golpe mexe com o corpo: `push` atira-o para fora do sítio, `tall` estica-o (e volta, com balanço).
+func jolt(push: Vector3, tall: float) -> void:
+	_kick_v += push
+	_form_v += tall
+
+func _bounce(dt: float) -> void:
+	white = maxf(white - dt, 0.0)
+	# Quem vai dar um golpe de lâmina agacha-se antes e estica-se no golpe.
+	var want := 0.0
+	if state == "ataque" and blade() and Fight.CLIPS.has(clip):
+		var at := hit_at()
+		var much: float = 1.0 if hit.get("forte", false) else 0.7
+		if clip_t < at * 0.55:
+			want = -0.15 * much
+		elif clip_t < at + 0.05:
+			want = 0.13 * much
+	var left := dt
+	while left > 0.0:
+		var d := minf(left, 0.010)
+		left -= d
+		_form_v += (-560.0 * (_form - want) - 21.0 * _form_v) * d
+		_form += _form_v * d
+		_kick_v += (-250.0 * _kick - 23.0 * _kick_v) * d
+		_kick += _kick_v * d
+	_form = clampf(_form, -0.24, 0.24)
+	_kick = _kick.limit_length(0.6)
 
 ## Quanto o corpo estica agora, e os arcos dos membros.
 func _blur(dt: float) -> void:
@@ -198,8 +284,14 @@ func _blur(dt: float) -> void:
 			much = 0.016 * smoothstep(6.5, 9.0, speed)
 	var want := (-vel * much).limit_length(1.0)
 	_drag = _drag.lerp(want, minf(dt * (30.0 if want.length() > _drag.length() else 12.0), 1.0))
+	if game.frozen():
+		_drag *= exp(-game.beat * 26.0)            # parados no choque, os corpos ficam nítidos: os riscos são os do ar
+	var lit := 1.0 if white > 0.012 else 0.0
 	for mat in _skins:
 		mat.set_shader_parameter("arrasto", _drag if _drag.length() > 0.03 else Vector3.ZERO)
+		if lit != _was_white:
+			mat.set_shader_parameter("clarao", lit)
+	_was_white = lit
 	# A correr no chão, os arcos são os da passada (robot_motion.gd); no resto, os do que os membros varrem.
 	if motion.smear == null:
 		motion.smear = Smear.new()
@@ -211,7 +303,7 @@ func _blur(dt: float) -> void:
 	if _hush > 0.0 or (state == "livre" and speed > 5.0 and position.y < 0.05):
 		motion.smear.forget()
 	else:
-		motion.smear.trail(motion, dt)
+		motion.smear.trail(motion, dt, 0.085, 3 if _cutting() else -1)      # o braço da espada já deixa o crescente
 
 func blade() -> bool:
 	return kit.escola in ["lamina", "ninja"]
@@ -347,6 +439,13 @@ func place(at: Vector3, look: Vector3) -> void:
 	if motion != null and motion.smear != null:
 		motion.smear.forget()
 	_drag = Vector3.ZERO
+	_edge.clear()
+	white = 0.0
+	swell = 0.0
+	_form = 0.0
+	_form_v = 0.0
+	_kick = Vector3.ZERO
+	_kick_v = Vector3.ZERO
 	position = at
 	vel = Vector3.ZERO
 	yaw = 0.0
@@ -1026,8 +1125,14 @@ func draw_body(dt: float) -> void:
 	_flip[1] += dt
 	if _kunai != null and is_instance_valid(_kunai):
 		_kunai.visible = not sheathed and not (state == "disparo" and _struck and clip_t < 0.17)
+	_bounce(dt)
 	var turn := Basis(Vector3.RIGHT, _tilt + _somersault())
-	pivot.transform = Transform3D(turn, mid - turn * mid + Vector3(0, low + _lift, 0))
+	var form := Vector3(1.0 - _form * 0.55, 1.0 + _form, 1.0 - _form * 0.55) * (1.0 + swell)
+	var root := mid if swell > 0.0 or state in ["voa", "chao"] else Vector3.ZERO      # agacha-se sobre os pés; no ar, à volta do meio
+	var off := _kick
+	if white > 0.0 and game.frozen():
+		off += ahead().cross(Vector3.UP) * sin(game.eye.clock() * 150.0) * 0.045      # parado no impacto, ainda vibra
+	pivot.transform = Transform3D(turn * Basis.from_scale(form), mid - turn * mid + turn * (root - form * root) + Vector3(0, low + _lift, 0) + Basis(Vector3.UP, yaw).inverse() * off)
 	var flat := vel if state in ["livre", "salto", "esquiva"] else vel * 0.0
 	motion.update(dt, Basis(Vector3.UP, yaw).inverse() * flat, position.y < 0.05 or state in ["ataque", "abilidade", "apoio", "disparo", "preso", "voa", "investida", "ult"], 0.0, false, 0.0)
 	_blur(dt)
@@ -1046,6 +1151,14 @@ func _somersault() -> float:
 	return _flip[0] * TAU * smoothstep(0.0, 1.0, _flip[1] / _flip[2]) if _flip[1] < _flip[2] else 0.0
 
 func _leave_trail(dt: float) -> void:
+	_edge.tick(dt, game.beat)
+	if _cutting():
+		var ends := limb_ends("r")
+		_edge.add(chest(), ends[0], ends[1])
+		_edge.show_arcs()
+		_trail.tick(dt)
+		return
+	_edge.show_arcs()
 	if state == "ataque" and Fight.CLIPS.has(clip):
 		var at := hit_at()
 		if clip_t > at * 0.35 and clip_t < at + 0.12:
@@ -1054,6 +1167,23 @@ func _leave_trail(dt: float) -> void:
 				_trail.add(ends[0], ends[1])
 				break
 	_trail.tick(dt)
+
+## Para onde vai a lâmina.
+func edge_way() -> Vector3:
+	return _edge.way() if _cutting() else Vector3.ZERO
+
+## A lâmina vai a meio de um corte: é quando deixa o crescente.
+func _cutting() -> bool:
+	if not blade() or sheathed or not state in ["ataque", "abilidade", "ult", "apoio"] or not Fight.CLIPS.has(clip):
+		return false
+	var data: Dictionary = Fight.CLIPS[clip]
+	if not data.has("hit") or not String(data.get("arm", "")) in ["r", "both"] or not (clip.begins_with("nin_") or clip.begins_with("corte_") or clip == "estocada"):
+		return false
+	var at := float(data.hit)
+	var last := at
+	if state == "ataque":
+		last += float(hit.get("cada", 0.0)) * (int(hit.get("vezes", 1)) - 1)
+	return clip_t > at * 0.40 and clip_t < last + 0.11
 
 ## Onde começa e acaba o que bate: a lâmina, o antebraço ou a canela.
 func limb_ends(limb: String) -> Array:

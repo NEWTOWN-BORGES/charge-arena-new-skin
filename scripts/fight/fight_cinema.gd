@@ -13,7 +13,10 @@ var _beats: Array = []
 var _next := 0
 var _end := 0.0
 var _kind := ""                        # "", ult, equipa, desperta
-var _cam := {}                         # {from, to, look_a, look_b, fov, t, len}
+var _cam := {}                         # {from, to, look_a, look_b, fov, t, len, roll}
+var _lens := 46.0                      # a abertura sem os zooms das pancadas
+var _seen := Vector3(0, 1, 0)
+var _dutch := 1.0                      # cada corte inclina-se para o lado contrário do anterior
 var _tone := Color.WHITE
 var _loose: Array = []                 # nós que só vivem durante a cena
 var _hurt := 0.0
@@ -44,6 +47,7 @@ func ult(f) -> void:
 	f.face(f.foe().position)
 	f.play("abre" if not f.blade() else ("ergue" if not f.ninja() else "nin_prepara"), 1.0, 0.06)
 	game.look.windup(f, "", 0.45, tone)
+	game.eye.portrait(f)
 	game.sound.at("carrega", f.chest(), 0.9, 1.3)
 	game.hud.ult_card(f.team, id, f.skin)
 	game.sound.here("cartao", 0.5)
@@ -171,7 +175,7 @@ func _finish() -> void:
 			if g != _f:
 				game._leave(g)
 	if game.sides[_v.team].life <= 0.0:
-		game._knock_out(_v, way)
+		game._knock_out(_v, way, _f if _f.blade() else null)
 		return
 	_v.enter("voa")
 	_v.position.y = maxf(_v.position.y, 0.1)
@@ -193,7 +197,10 @@ func _bite(much: float, big := false, at := Vector3.INF) -> void:
 	own.combo_t = 1.2
 	game.hud.struck(_f.team, own.combo, own.combo_hurt)
 	var spot: Vector3 = _v.chest() if at == Vector3.INF else at
-	game.impact(spot, (_v.position - _f.position).normalized() if _v.position.distance_to(_f.position) > 0.1 else Vector3.FORWARD, _tone, 2.4 if big else 0.9, 0.14 if big else 0.03)
+	var out: Vector3 = (_v.position - _f.position).normalized() if _v.position.distance_to(_f.position) > 0.1 else Vector3.FORWARD
+	game.impact(spot, out, _tone, 2.4 if big else 0.9, 0.14 if big else (0.05 if _f.blade() else 0.03), _f.blade() and not big)
+	if _f.blade():
+		game.steel.punch(_f, _v, out, big)
 	game.sound.at("soco_forte" if big else "soco", spot, 1.0 if big else 0.7, 0.9 if big else 1.15)
 	game.mood(_v, 3)
 	if big:
@@ -204,7 +211,9 @@ func _bite(much: float, big := false, at := Vector3.INF) -> void:
 
 ## De um sítio a outro em `seconds`, a olhar de um ponto a outro. Os pontos podem ser funções (para seguir quem se mexe).
 func _shot(from: Variant, to: Variant, look_a: Variant, look_b: Variant, seconds: float, fov := 46.0) -> void:
-	_cam = {"from": from, "to": to, "look_a": look_a, "look_b": look_b, "len": seconds, "fov": fov, "t": 0.0}
+	_dutch = -_dutch
+	_cam = {"from": from, "to": to, "look_a": look_a, "look_b": look_b, "len": seconds, "fov": fov, "t": 0.0, "roll": _dutch * randf_range(0.045, 0.095)}
+	_lens = fov + 7.0 + (10.0 if game.hud.tall() else 0.0)
 
 static func _where(point: Variant) -> Vector3:
 	return (point as Callable).call() if point is Callable else point
@@ -220,8 +229,16 @@ func camera(cam: Camera3D, real: float) -> void:
 	var look := _where(_cam.look_a).lerp(_where(_cam.look_b), k)
 	if at.distance_to(look) < 0.2:
 		look += Vector3.FORWARD
+	_seen = look
 	cam.look_at_from_position(at, look, Vector3.UP if absf((look - at).normalized().y) < 0.98 else Vector3.RIGHT)
-	cam.fov = lerpf(cam.fov, float(_cam.fov) + (10.0 if game.hud.tall() else 0.0), minf(real * 12.0, 1.0))
+	# Entra em cada plano já a chegar-se, inclinada, e vai-se endireitando.
+	_lens = lerpf(_lens, float(_cam.fov) + lerpf(2.0, -3.5, k) + (10.0 if game.hud.tall() else 0.0), minf(real * 12.0, 1.0))
+	cam.fov = _lens
+	cam.rotate_object_local(Vector3.FORWARD, float(_cam.roll) * lerpf(1.0, 0.35, k))
+
+## O que a câmara está a ver agora: é à volta disto que ela dança (fight_eye.gd).
+func focus() -> Vector3:
+	return _seen
 
 ## Um ponto em relação à cena: x = para o lado, y = para cima, z = para trás de quem ataca.
 func _p(x: float, y: float, z: float) -> Vector3:

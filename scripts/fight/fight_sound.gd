@@ -9,6 +9,8 @@ const KIT := {
 	"defende": [F % "defende", 1], "perfeita": [F % "perfeita", 1], "quebra": [F % "quebra", 1], "investida": [F % "investida", 1], "troca": [F % "troca", 1], "cai": [F % "cai", 1], "barreira": [F % "barreira", 1], "embate": [F % "embate", 1],
 	# o ninja (FAÍSCA): cortes finos, kunais, o ar a fechar-se onde ele estava
 	"talho": [F % "talho_%d", 3], "talho_forte": [F % "talho_forte_%d", 2], "kunai": [F % "kunai_%d", 2], "crava": [F % "crava_%d", 2], "crava_forte": [F % "crava_0", 1], "some": [F % "some_%d", 2],
+	# o choque de uma lâmina e o rival que rebenta (fight_steel.gd)
+	"zas": [F % "zas_%d", 3], "zas_forte": [F % "zas_forte_%d", 2], "estoira": [F % "estoira", 1],
 	"fumo": [F % "fumo", 1], "aco": [F % "aco_%d", 2], "embainha": [F % "embainha", 1],
 	# as plantas do BROTO
 	"madeira": [F % "madeira_%d", 3], "madeira_forte": [F % "madeira_forte_%d", 2], "raiz": [F % "raiz_%d", 3], "tronco": [F % "tronco_%d", 2], "arvore": [F % "arvore", 1], "folha": [F % "folha_%d", 3], "folha_forte": [F % "folha_forte_%d", 2],

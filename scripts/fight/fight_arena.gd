@@ -14,6 +14,7 @@ const MIRROR := 1 << 19                # a camada do que o chão reflete (os lut
 
 var game
 var radius := Rules.RADIUS
+var eye_limit := 22.5                  # até onde a câmara pode ir, do meio
 var smokes: Array = []                 # os efeitos do TÁTICO perguntam pelas nuvens; aqui não há
 var hype := 0.15                       # a torcida: 0 calma, 1 ao rubro
 var _moody: Array = []                 # os materiais que escurecem nas cenas e se acendem nos golpes

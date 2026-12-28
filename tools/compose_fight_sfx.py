@@ -3,6 +3,7 @@
     python3 tools/compose_fight_sfx.py            -> audio/sfx/fight/*.wav (mono, 44,1 kHz, 16 bits)
     python3 tools/compose_fight_sfx.py plantas    -> só os sons do BROTO: madeira, raízes, folhas e flores
     python3 tools/compose_fight_sfx.py ninja      -> só os do FAÍSCA: aço, kunais, desaparecer e fumo
+    python3 tools/compose_fight_sfx.py laminas    -> só o choque das lâminas e o rival que rebenta
 
 Cada pancada tem três camadas: o estalo (ruído curto e agudo), o corpo (um seno que cai de tom) e o metal (parciais que não são
 harmónicas umas das outras: são robôs)."""
@@ -238,6 +239,37 @@ def ninja():
     print("ninja feito")
 
 
+def blades():
+    """O choque de uma lâmina: um estalo seco mesmo no instante em que toca (nada antes), com corpo por baixo; e o rebentar do K.O."""
+    def whack(seconds, low, end, body, bright, ring):
+        t = t_of(seconds)
+        click = np.zeros(len(t))
+        click[:26] = np.linspace(1, 0, 26) * np.array([1, -1] * 13)
+        crack = band(noise(len(t)), 1500, 9000 * bright) * np.exp(-t * 95)
+        slap = band(noise(len(t)), 380, 2600) * np.exp(-t * 48)
+        thump = sweep(t, low, end, 46) * np.exp(-t * body)
+        sing = metal(t, ring, 17, (1.0, 1.51, 2.27, 3.08)) * 0.20
+        return crush(click * 0.9 + crack * 1.0 + slap * 1.0 + thump * 1.5 + sing, 2.1)
+    for k in range(3):
+        save("zas_%d" % k, room(whack(0.20, 430 + 45 * k, 92, 30, 1.0 + 0.08 * k, 2500 + 330 * k), 0.10, 0.08), 0.92)
+    for k in range(2):
+        save("zas_forte_%d" % k, room(whack(0.46, 330 + 40 * k, 44, 11, 0.9, 1500 + 260 * k), 0.24, 0.17), 0.97)
+    total = 0.95
+    t = t_of(total)
+    puff = np.zeros(len(t))
+    puff[:40] = np.linspace(1, 0, 40)
+    burst = band(noise(len(t)), 700, 13000) * np.exp(-t * 60) * 1.7
+    boom = sweep(t, 520, 38, 30) * np.exp(-t * 8.5) * 1.7
+    air = band(noise(len(t)), 900, 5200) * np.minimum(t * 120, 1) * np.exp(-t * 11) * 0.5
+    bits = np.zeros(len(t))
+    for _ in range(22):                 # as peças a saltar
+        at = rng.uniform(0.07, 0.75)
+        s = later(metal(t_of(0.12), rng.uniform(900, 3800), 44, (1.0, 1.6, 2.7)) * rng.uniform(0.10, 0.30) * (1.0 - at), at, total)
+        bits += s[: len(bits)]
+    save("estoira", room(crush(puff * 1.4 + burst + boom + air + bits, 1.7), 0.35, 0.22), 0.98)
+    print("laminas feitas")
+
+
 def main():
     for k in range(3):
         save("soco_%d" % k, punch(k))
@@ -323,3 +355,6 @@ if __name__ == "__main__":
     if not only or "ninja" in only:
         rng = np.random.default_rng(707)
         ninja()
+    if not only or "laminas" in only:
+        rng = np.random.default_rng(911)
+        blades()

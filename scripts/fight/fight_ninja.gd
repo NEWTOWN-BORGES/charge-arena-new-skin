@@ -474,9 +474,8 @@ func clones(f, enemy, seconds := 0.22) -> void:
 
 ## A linha de um corte: fina, branca por dentro, que se abre e fecha.
 func slash(at: Vector3, way: Vector3, tone: Color, long: float, life: float) -> void:
-	var tilt := way.normalized() * long + Vector3(0, randf_range(-0.5, 0.5) * long * 0.6, 0)
-	game.look.bolts.stroke([at - tilt, at + tilt], 0.075, tone, life)
-	game.look.bolts.stroke([at - tilt * 0.9, at + tilt * 0.9], 0.028, Color("ffffff"), life * 0.8)
+	var tilt := way.normalized() + Vector3(0, randf_range(-0.3, 0.3), 0)
+	game.steel.gash(at, tilt, [Color.WHITE, tone, tone], long * 1.15, life * 1.2, 0.055 + long * 0.02)
 
 # ---- os selos: a carregar energia
 
