@@ -69,6 +69,14 @@ func run() -> void:
 		fine = fine and Rules.HITS.has(kit.choque) and Rules.POWERS.has(kit.a) and Rules.POWERS.has(kit.b) and Rules.POWERS.has(kit.apoio) and Rules.ULTS.has(kit.ult) and Clips.STANCES.has(kit.escola)
 	check(fine, "The twelve kits only ask for blows, abilities and ultimates that exist")
 	check(Rules.HITS.values().all(func(h): return Clips.CLIPS.has(h.clip) and Clips.CLIPS[h.clip].has("hit")) and Rules.POWERS.values().all(func(p): return Clips.CLIPS.has(p.clip) or Gestures.CLIPS.has(p.clip)), "Every blow and ability has its pose")
+	# Quem tem golpes só dele (o ECLIPSE RUBRO e a foice) também só pede o que existe, e no resto é igual ao de sempre.
+	fine = Rules.OWN.size() > 0
+	for skin in Rules.OWN:
+		var his: Dictionary = Rules.kit_of(skin)
+		for route in ["base", "cima", "baixo", "lado", "ar", "perto"]:
+			fine = fine and his.get(route, []).all(func(k): return Rules.HITS.has(k))
+		fine = fine and Rules.HITS.has(his.choque) and Clips.STANCES.has(his.escola) and his.ult == Rules.KITS[Rules.base_of(skin)].ult
+	check(fine and Clips.AS_SCYTHE.values().all(func(c): return Clips.CLIPS.has(c)), "The robots with blows of their own only ask for what exists")
 	var seen := {}
 	for kit in Rules.KITS:
 		seen[kit.a] = true
@@ -93,6 +101,7 @@ func run() -> void:
 	await tricks()
 	await garden()
 	await shadow()
+	await reaper()
 	await steel()
 	await spectacle()
 	await lens()
@@ -477,6 +486,100 @@ func shadow() -> void:
 			far += g.leader(0).position.distance_to(g.leader(1).position) / 2400.0
 		hurt = hurt and g.sides[1].life < Rules.LIFE * 0.9
 	check(far < 4.6 and hurt, "Played by the game, it is all over the rival (%.1f m on average)" % far)
+
+## O ECLIPSE RUBRO: a foice puxa, roda, é atirada e volta-lhe sempre à mão.
+func reaper() -> void:
+	fresh([5, 3, 10], [0, 1, 7], 2.4)
+	var me = g.leader(0)
+	var foe = g.leader(1)
+	check(me.kit.escola == "lamina", "ECLIPSE fights with his sword")
+	me.dress(16)
+	me.loose()
+	await step()
+	check(me.scythe() and me.blade() and me.kit.ult == "singularidade" and me.reach() > 3.0, "Awakened, he fights with the scythe")
+	# O combo inteiro, e o puxão a meio dele: o rival fica-lhe ao pé.
+	var near := {"antes": 0.0, "depois": 99.0, "golpes": []}
+	await until(func():
+		me.press("ataque")
+		if me.state == "ataque" and not me.hit.clip in near.golpes:
+			near.golpes.append(me.hit.clip)
+		if me.state == "ataque" and me.hit.has("puxa") and not me._struck:
+			near.antes = me.position.distance_to(foe.position)
+		if near.antes > 0.0 and foe.position.y < 0.5 and near.golpes.size() < 5:
+			near.depois = minf(near.depois, me.position.distance_to(foe.position))
+		return foe.state == "voa", 6.0)
+	check(near.golpes.size() == 6 and foe.state == "voa" and g.sides[0].combo >= 9, "His six blows end with the rival in the air (%s, %d hits)" % [near.golpes, g.sides[0].combo])
+	check(near.depois < 2.3, "The blade drags the rival to him (%.1f m, from %.1f)" % [near.depois, near.antes])
+	fresh([5, 3, 10], [0, 1, 7], 3.0)
+	me = g.leader(0)
+	foe = g.leader(1)
+	me.dress(16)
+	me.loose()
+	foe.position = me.position + Vector3(0, 0, -3.2)
+	g.strike(me, foe, Rules.HITS.foi_puxa, me.position)
+	await frames(30)
+	check(me.position.distance_to(foe.position) < 2.4, "Even from the tip of the scythe (%.1f m)" % me.position.distance_to(foe.position))
+	# Atirada: sai-lhe da mão, morde três vezes e volta com o rival.
+	fresh([5, 3, 10], [0, 1, 7], 5.0)
+	me = g.leader(0)
+	foe = g.leader(1)
+	me.dress(16)
+	me.loose()
+	await step()
+	var gun: Node3D = me.robot.get_node("Gun")
+	me.start_attack("lado", 0)
+	var threw: bool = await until(func(): return g.reaper.away(me), 1.0)
+	check(threw and not gun.visible and g.reaper.get_child_count() == 1, "The thrown scythe leaves his hand")
+	await until(func(): return not g.reaper.away(me), 2.0)
+	await frames(24)
+	check(gun.visible and g.reaper.get_child_count() == 0 and g.sides[0].combo >= 3, "It bites and comes back to his hand (%d hits)" % g.sides[0].combo)
+	check(me.position.distance_to(foe.position) < 3.6, "It brings the rival along (%.1f m)" % me.position.distance_to(foe.position))
+	# Se levar um golpe, se voltar a ser ECLIPSE ou se a ronda acabar com ela no ar, volta na mesma.
+	for how in ["golpe", "volta", "ronda", "ataque"]:
+		fresh([5, 3, 10], [0, 1, 7], 5.0)
+		me = g.leader(0)
+		foe = g.leader(1)
+		me.dress(16)
+		me.loose()
+		await step()
+		me.start_attack("lado", 0)
+		await until(func(): return g.reaper.away(me), 1.0)
+		await frames(3)
+		match how:
+			"golpe": g.strike(foe, me, Rules.HITS.foi_volta, foe.position)
+			"volta": me.dress(5)
+			"ronda": g.reaper.clear()
+			"ataque":
+				me.loose()
+				me.start_attack("base", 0)
+		var back: bool = await until(func(): return not g.reaper.away(me), 1.2)
+		# (Quem está para sair só sai num fotograma a sério.)
+		await process_frame
+		await process_frame
+		var hand: Node3D = me.robot.get_node_or_null("Gun")
+		check(back and (hand == null or hand.visible) and g.reaper.get_child_count() == 0, "The scythe comes back whatever happens (%s: %s, %d)" % [how, back, g.reaper.get_child_count()])
+	# A mão esquerda do ECLIPSE com a espada continua a segurar o vazio.
+	fresh([5, 3, 10], [0, 1, 7], 5.0)
+	me = g.leader(0)
+	await frames(4)
+	var held: float = me.motion.loose
+	me.dress(16)
+	me.loose()
+	await frames(4)
+	check(held == 0.0 and me.motion.loose == 1.0, "Only the scythe frees his left arm")
+	# O robô a mandar nele acerta-lhe a sério.
+	var hurt := 0
+	for fight in 3:
+		fresh([5, 3, 10], [0, 1, 7], 8.0)
+		seed(fight + 1)
+		g.leader(0).dress(16)
+		g.leader(0).loose()
+		var b = Brain.new()
+		b.setup(g, 0, 2)
+		g.sides[0].brain = b
+		await frames(420)
+		hurt += int(g.sides[1].life < Rules.LIFE * 0.9)
+	check(hurt == 3, "Played by the game, the scythe hurts (%d of 3 fights)" % hurt)
 
 ## O estalo da corrida, nas lutas.
 ## As lâminas: o rival fica branco, saltam lascas, o mundo pára, e o crescente fica no ar; quem bate com os punhos não faz nada disto.

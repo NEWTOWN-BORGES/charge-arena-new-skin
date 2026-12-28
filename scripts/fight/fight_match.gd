@@ -11,6 +11,7 @@ const Ship = preload("res://scripts/fight/fight_ship.gd")
 const Powers = preload("res://scripts/fight/fight_powers.gd")
 const Flora = preload("res://scripts/fight/fight_flora.gd")
 const Ninja = preload("res://scripts/fight/fight_ninja.gd")
+const Reaper = preload("res://scripts/fight/fight_reaper.gd")
 const Eye = preload("res://scripts/fight/fight_eye.gd")
 const Steel = preload("res://scripts/fight/fight_steel.gd")
 const Show = preload("res://scripts/fight/fight_show.gd")
@@ -51,6 +52,7 @@ var powers
 var flora                              # as plantas do BROTO
 var props                              # os objetos: barris, âncoras, mísseis, sucata, o chão partido
 var ninja                              # as kunais e as sombras do FAÍSCA
+var reaper
 var steel                              # o peso dos golpes de lâmina
 var grand                              # os efeitos grandes (fight_show.gd)
 var cinema
@@ -120,6 +122,8 @@ func _ready() -> void:
 	flora.name = "Plantas"
 	flora.game = self
 	add_child(flora)
+	reaper = Reaper.new(self)
+	add_child(reaper)
 	ninja = Ninja.new()
 	ninja.name = "Ninja"
 	ninja.game = self
@@ -314,6 +318,7 @@ func _drop() -> void:
 	powers.clear()
 	flora.clear()
 	ninja.clear()
+	reaper.clear()
 	steel.clear()
 	grand.clear()
 	props.clear()
@@ -338,6 +343,7 @@ func next_round() -> void:
 	powers.clear()
 	flora.clear()
 	ninja.clear()
+	reaper.clear()
 	steel.clear()
 	grand.clear()
 	props.clear()
@@ -471,6 +477,7 @@ func _process(real: float) -> void:
 	flora.tick(dt)
 	props.tick(dt)
 	ninja.tick(dt)
+	reaper.tick(dt)
 	steel.tick(dt, real)
 	grand.tick(dt, real)
 	_part_them()
@@ -711,6 +718,11 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 			push = way * 0.5
 			seconds = 0.9
 			kind = "medio"
+	if h.has("puxa"):
+		# A lâmina apanhou-o por trás: vem de rastos até ficar a esta distância de quem bateu.
+		var room := Vector2(vic.position.x - att.position.x, vic.position.z - att.position.z).length() - float(h.puxa)
+		push = (att.position - vic.position) * Vector3(1, 0, 1)
+		push = push.normalized() * clampf(room, 0.0, 6.0) * 6.2 + Vector3(0, 2.0 if up else 0.0, 0)
 	vic.take_hit(kind, push * float(h.get("empurra", 1.0)), float(h.get("atordoa", seconds)))
 	return "acerta"
 
@@ -1164,6 +1176,7 @@ func _after_ko() -> void:
 	powers.clear()
 	flora.clear()
 	ninja.clear()
+	reaper.clear()
 	steel.clear()
 	grand.clear()
 	props.clear()

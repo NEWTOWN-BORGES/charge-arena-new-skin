@@ -107,6 +107,23 @@ const HITS := {
 	"nin_ar_cai": {"clip": "nin_desce", "dano": 36.0, "tipo": "cai", "alcance": 2.6, "avanca": 3.0, "para": 0.13, "forte": true, "lamina": true, "some": "cima", "mortal": [-1.0, 0.05, 0.19]},
 	"nin_rasto": {"clip": "nin_rasto", "dano": 24.0, "tipo": "medio", "alcance": 3.3, "avanca": 16.0, "para": 0.07, "lamina": true, "passa": 1.9, "atordoa": 0.70},
 	"nin_raio": {"clip": "nin_raio", "dano": 44.0, "tipo": "lanca", "alcance": 2.7, "avanca": 6.0, "para": 0.12, "forte": true, "lamina": true},
+	# A foice do ECLIPSE RUBRO (fight_reaper.gd): larga e longa. puxa = a lâmina apanha o rival por trás e trá-lo até esta distância;
+	# roda = voltas da foice no pulso, como uma serra (entre os dois instantes); lanca = a foice sai da mão, serra o rival e volta.
+	"foi_ceifa": {"clip": "foi_ceifa", "dano": 17.0, "tipo": "leve", "alcance": 3.5, "avanca": 5.0, "para": 0.055, "lamina": true},
+	"foi_volta": {"clip": "foi_volta", "dano": 16.0, "tipo": "leve", "alcance": 3.5, "avanca": 5.0, "para": 0.055, "lamina": true},
+	"foi_puxa": {"clip": "foi_puxa", "dano": 14.0, "tipo": "leve", "alcance": 4.2, "avanca": 4.0, "para": 0.08, "lamina": true, "puxa": 1.75, "atordoa": 0.62},
+	"foi_roda": {"clip": "foi_roda", "dano": 6.0, "vezes": 5, "cada": 0.075, "tipo": "leve", "alcance": 3.4, "avanca": 5.0, "para": 0.02, "lamina": true, "roda": [3.0, 0.03, 0.50]},
+	"foi_lua": {"clip": "foi_lua", "dano": 24.0, "tipo": "medio", "alcance": 3.3, "avanca": 6.0, "para": 0.10, "forte": true, "lamina": true, "atordoa": 0.80, "mortal": [-1.0, 0.07, 0.33]},
+	"foi_sentenca": {"clip": "foi_sentenca", "dano": 46.0, "tipo": "longe", "alcance": 3.8, "avanca": 5.0, "para": 0.17, "forte": true, "lamina": true},
+	"foi_colhe": {"clip": "foi_colhe", "dano": 28.0, "tipo": "lanca", "alcance": 3.4, "avanca": 5.0, "para": 0.10, "forte": true, "lamina": true},
+	"foi_rasa": {"clip": "foi_rasa", "dano": 20.0, "tipo": "varre", "alcance": 3.6, "avanca": 4.0, "para": 0.08, "lamina": true},
+	"foi_crava": {"clip": "foi_crava", "dano": 36.0, "tipo": "cai", "alcance": 3.4, "avanca": 4.0, "para": 0.14, "forte": true, "lamina": true},
+	"foi_lanca": {"clip": "foi_lanca", "dano": 8.0, "tipo": "leve", "alcance": 9.0, "avanca": 0.0, "para": 0.03, "lamina": true, "lanca": true, "de_longe": true},
+	"foi_passa": {"clip": "foi_passa", "dano": 12.0, "tipo": "medio", "alcance": 3.6, "avanca": 14.0, "para": 0.06, "lamina": true, "passa": 2.3, "atordoa": 0.80, "fim": {"espera": 0.24, "dano": 18.0, "tipo": "medio", "para": 0.10}},
+	"foi_ar_d": {"clip": "foi_ar_d", "dano": 14.0, "tipo": "ar", "alcance": 3.3, "avanca": 4.0, "para": 0.045, "lamina": true},
+	"foi_ar_e": {"clip": "foi_ar_e", "dano": 14.0, "tipo": "ar", "alcance": 3.3, "avanca": 4.0, "para": 0.045, "lamina": true},
+	"foi_ar_roda": {"clip": "foi_ar_roda", "dano": 6.0, "vezes": 4, "cada": 0.075, "tipo": "ar", "alcance": 3.3, "avanca": 4.0, "para": 0.02, "lamina": true, "roda": [-2.5, 0.03, 0.42]},
+	"foi_ar_cai": {"clip": "foi_ar_cai", "dano": 40.0, "tipo": "cai", "alcance": 3.3, "avanca": 3.0, "para": 0.14, "forte": true, "lamina": true, "mortal": [-1.0, 0.04, 0.24]},
 	"vagem": {"clip": "rege_ar_cai", "planta": "vagem", "dano": 42.0, "tipo": "cai", "alcance": 9.0, "cresce": 0.17, "raio": 1.7, "para": 0.15, "forte": true, "tom": PETALA, "som": "madeira", "de_longe": true, "alto": 9.0},
 }
 
@@ -181,6 +198,13 @@ const KITS := [
 		"choque": "ombrada", "a": "iman", "b": "sucata", "ult": "bazuca", "apoio": "iman", "desperta": 23},                                         # MAGNUS
 ]
 
+# Quem desperta e passa a lutar de outra maneira: o que muda no kit, por skin.
+const OWN := {
+	# O ECLIPSE RUBRO troca a espada pela foice: apanha de longe, puxa para si e ceifa.
+	16: {"escola": "foice", "vel": 8.2, "ritmo": 0.98, "base": ["foi_ceifa", "foi_volta", "foi_puxa", "foi_roda", "foi_lua", "foi_sentenca"], "cima": ["foi_colhe"], "baixo": ["foi_rasa", "foi_crava"], "lado": ["foi_lanca"],
+		"ar": ["foi_ar_d", "foi_ar_e", "foi_ar_roda", "foi_ar_cai"], "choque": "foi_passa"},
+}
+
 const LEVELS := ["RECRUTA", "VETERANO", "ELITE"]
 # O rival por nível: reação (s), defende, troca, castiga o erro, quanto pensa entre decisões, dano que faz.
 const BRAINS := [
@@ -194,6 +218,11 @@ static func tone(id: String) -> Color:
 		return Color(POWERS[id].tom)
 	return Color(ULTS[id].tom) if ULTS.has(id) else Color.WHITE
 
-## O robô de origem de uma skin (as de elite lutam como ele).
+## O que uma skin sabe fazer: o do robô de origem, com o que for só dela.
+static func kit_of(skin: int) -> Dictionary:
+	var kit: Dictionary = KITS[base_of(skin)]
+	return (OWN[skin] as Dictionary).merged(kit) if OWN.has(skin) else kit
+
+## O robô de origem de uma skin (as de elite lutam como ele, menos as de OWN).
 static func base_of(skin: int) -> int:
 	return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0, 11][skin]

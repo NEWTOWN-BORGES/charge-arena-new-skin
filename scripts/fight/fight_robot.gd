@@ -95,6 +95,7 @@ var _form_v := 0.0
 var _kick := Vector3.ZERO              # o corpo fora do sítio: empurrado por um golpe, ou a ressaltar do que deu
 var _kick_v := Vector3.ZERO
 var _was_white := -1.0
+var _both := 0.0                       # quanto a mão esquerda do RUBRO ampara a foice
 
 func setup(p_game, p_id: int, p_team: int, p_slot: int, p_skin: int) -> void:
 	game = p_game
@@ -116,8 +117,10 @@ func setup(p_game, p_id: int, p_team: int, p_slot: int, p_skin: int) -> void:
 func dress(p_skin: int) -> void:
 	skin = p_skin
 	broken = false
+	if robot != null:
+		game.reaper.recall(self)
 	base = Rules.base_of(skin)
-	kit = Rules.KITS[base]
+	kit = Rules.kit_of(skin)
 	if robot != null:
 		pivot.remove_child(robot)
 		robot.queue_free()
@@ -138,7 +141,7 @@ func dress(p_skin: int) -> void:
 	_trail.width = 0.62 if blade() else 0.5
 	if blade():
 		_edge.paint(Steel.ramp(skin, shot))
-		_edge.width = 0.58 if ninja() else 0.78
+		_edge.width = 0.58 if ninja() else (1.05 if scythe() else 0.78)
 	for node in robot.find_children("*", "GeometryInstance3D", true, false):
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if not game.shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if ninja():
@@ -325,7 +328,11 @@ func _blur(dt: float) -> void:
 		motion.smear.trail(motion, dt, 0.085, 3 if _cutting() else -1)      # o braço da espada já deixa o crescente
 
 func blade() -> bool:
-	return kit.escola in ["lamina", "ninja"]
+	return kit.escola in ["lamina", "ninja", "foice"]
+
+## O ECLIPSE RUBRO: a foice é larga, apanha de longe e puxa (fight_reaper.gd).
+func scythe() -> bool:
+	return kit.escola == "foice"
 
 ## O FAÍSCA: só bate de perto, mas está sempre noutro sítio (fight_ninja.gd).
 func ninja() -> bool:
@@ -337,7 +344,7 @@ func gardener() -> bool:
 
 ## De quão longe este começa a bater.
 func reach() -> float:
-	return 9.4 if gardener() else (3.4 if ninja() else 2.6)
+	return 9.4 if gardener() else (3.4 if ninja() or scythe() else 2.6)
 
 # ---- perguntas
 
@@ -436,7 +443,7 @@ func play(name_: String, speed := 1.0, fade := 0.06) -> void:
 	_old.mix(_shown, 1.0)
 	_fade = 0.0
 	_fade_len = fade
-	clip = name_
+	clip = String(Fight.AS_SCYTHE.get(name_, name_)) if scythe() else name_
 	clip_t = 0.0
 	rate = speed
 
@@ -749,6 +756,10 @@ func start_attack(p_route: String, p_idx: int) -> void:
 	_bites = 0
 	face(foe().position)
 	play(hit.clip, pace() * (1.0 if not hit.get("forte", false) else 0.94), 0.045)
+	if hit.clip == "foi_sentenca":
+		game.reaper.moonrise(self)
+	if scythe() and not hit.has("lanca"):
+		game.reaper.recall(self)
 	if blade() and hit.get("forte", false) and hit_at() > 0.16:
 		game.grand.glint(func() -> Vector3: return limb_ends("r")[1], shot.lightened(0.15))
 	if route == "ar":
@@ -767,6 +778,16 @@ func _attacking(dt: float) -> void:
 	floaty = maxf(floaty - dt, 0.0)
 	if hit.has("planta"):
 		_sowing(dt, enemy, at)
+		return
+	if hit.has("lanca"):
+		# A foice atirada: quem bate é ela.
+		face(enemy.position, dt, 14.0)
+		_slow(dt, 9.0)
+		if not _struck and clip_t >= at:
+			_struck = true
+			connected = true
+			game.reaper.throw(self, hit)
+		_follow_up(at + 0.42)
 		return
 	if hit.has("some") and not _gone and clip_t >= at - (0.155 if hit.some == "cima" else 0.09):
 		_gone = true
@@ -797,10 +818,16 @@ func _attacking(dt: float) -> void:
 		# A janela em que o golpe fere.
 		if gap < float(hit.alcance) + 0.35 and absf(to.y) < 1.8:
 			_struck = true
+			var mine: Dictionary = hit               # se este golpe acabar a ronda, `hit` já é outro
 			var got: String = game.strike(self, enemy, hit)
 			connected = got in ["acerta", "defende"]
-			if ninja() and got != "nada":
+			if (ninja() or scythe()) and got != "nada":
 				_ninja_struck(enemy, way, got)
+			if scythe():
+				if mine.has("puxa") and got == "acerta":
+					game.reaper.pulled(self, enemy)
+				elif mine.clip in ["foi_lua", "foi_crava", "foi_ar_cai"] and position.y < 1.2:
+					game.reaper.planted(self, 1.2 if mine.clip == "foi_crava" else 0.8)
 		elif clip_t > at + 0.07:
 			_struck = true
 	if _bites > 0 and clip_t >= at + float(hit.cada) * (int(hit.vezes) - _bites):
@@ -1155,7 +1182,11 @@ func draw_body(dt: float) -> void:
 		off += ahead().cross(Vector3.UP) * sin(game.eye.clock() * 150.0) * 0.045      # parado no impacto, ainda vibra
 	pivot.transform = Transform3D(turn * Basis.from_scale(form), mid - turn * mid + turn * (root - form * root) + Vector3(0, low + _lift, 0) + Basis(Vector3.UP, yaw).inverse() * off)
 	var flat := vel if state in ["livre", "salto", "esquiva"] else vel * 0.0
+	if scythe():
+		motion.loose = 1.0
 	motion.update(dt, Basis(Vector3.UP, yaw).inverse() * flat, position.y < 0.05 or state in ["ataque", "abilidade", "apoio", "disparo", "preso", "voa", "investida", "ult"], 0.0, false, 0.0)
+	if scythe():
+		_scythe_hands(dt)
 	_blur(dt)
 	if motion.steps != _steps:
 		_steps = motion.steps
@@ -1164,6 +1195,23 @@ func draw_body(dt: float) -> void:
 	if hurt_age > 0.7 and hurt_age < 0.7 + dt:
 		Robots.set_mood(robot, 0)
 	_leave_trail(dt)
+
+## A foice: a roda gira no pulso, e nos golpes pesados a outra mão ampara.
+func _scythe_hands(dt: float) -> void:
+	var gun: Node3D = robot.get_node_or_null("Gun")
+	if gun == null:
+		return
+	var busy_ := state == "ataque" and Fight.CLIPS.has(clip)
+	if busy_ and hit.has("roda"):
+		var turns: Array = hit.roda
+		gun.transform = gun.transform * Transform3D(Basis(Vector3.RIGHT, float(turns[0]) * TAU * smoothstep(float(turns[1]) - 0.05, float(turns[2]) + 0.05, clip_t)), Vector3.ZERO)
+	var want := 0.0
+	if Fight.CLIPS.has(clip) and Fight.CLIPS[clip].has("duas"):
+		var from: Array = Fight.CLIPS[clip].duas
+		want = 1.0 if clip_t >= float(from[0]) and clip_t <= float(from[1]) else 0.0
+	_both = move_toward(_both, want, dt * 9.0)
+	if _both > 0.01:
+		motion._reach(0, gun.global_transform * Vector3(0, -0.05, 0.03), smoothstep(0.0, 1.0, _both))
 
 ## Quanto vai o corpo à roda sobre si: um salto mortal, para trás se for positivo.
 func _somersault() -> float:
@@ -1175,7 +1223,8 @@ func _leave_trail(dt: float) -> void:
 	_edge.tick(dt, game.beat)
 	if _cutting():
 		var ends := limb_ends("r")
-		_edge.add(chest(), ends[0], ends[1])
+		# A roda da foice desenha-se à volta do pulso; os cortes, à volta do ombro.
+		_edge.add(chest() if not hit.has("roda") or state != "ataque" else (robot.get_node("Gun") as Node3D).global_position, ends[0], ends[1])
 		_edge.show_arcs()
 		_trail.tick(dt)
 		return
@@ -1198,13 +1247,15 @@ func _cutting() -> bool:
 	if not blade() or sheathed or not state in ["ataque", "abilidade", "ult", "apoio"] or not Fight.CLIPS.has(clip):
 		return false
 	var data: Dictionary = Fight.CLIPS[clip]
-	if not data.has("hit") or not String(data.get("arm", "")) in ["r", "both"] or not (clip.begins_with("nin_") or clip.begins_with("corte_") or clip == "estocada"):
+	if not data.has("hit") or not String(data.get("arm", "")) in ["r", "both"] or not (clip.begins_with("nin_") or clip.begins_with("corte_") or clip.begins_with("foi_") or clip == "estocada"):
 		return false
 	var at := float(data.hit)
 	var last := at
 	if state == "ataque":
 		last += float(hit.get("cada", 0.0)) * (int(hit.get("vezes", 1)) - 1)
-	return clip_t > at * 0.40 and clip_t < last + 0.11
+	if scythe() and game.reaper.away(self):
+		return false
+	return clip_t > at * (0.40 if clip != "foi_sentenca" else 0.80) and clip_t < last + 0.11
 
 ## Onde começa e acaba o que bate: a lâmina, o antebraço ou a canela.
 func limb_ends(limb: String) -> Array:
@@ -1255,6 +1306,14 @@ func _stage(p, dt: float, _m) -> void:
 			p.bend_l = lerpf(p.bend_l, 0.10, run)
 			p.bend_r = lerpf(p.bend_r, 0.10, run)
 			p.at.y -= 0.10 * run
+		elif scythe():
+			# Corre baixo, com a foice a arrastar atrás dele, ao lado.
+			var run := smoothstep(2.0, 6.0, speed) if state == "livre" else 0.6
+			p.chest = p.chest.lerp(Vector3(-0.42, 0.30, 0), run)
+			p.head = p.head.lerp(Vector3(0.20, -0.12, 0), run)
+			p.arm_r = p.arm_r.lerp(Vector3(-0.62, 0.35, 0.62), run)
+			p.bend_r = lerpf(p.bend_r, 0.22, run)
+			p.at.y -= 0.06 * run
 		elif blade():
 			p.arm_r = p.arm_r.lerp(Vector3(-0.35, 0.0, 0.55), 0.75)
 			p.bend_r = lerpf(p.bend_r, 0.35, 0.75)

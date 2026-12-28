@@ -110,6 +110,7 @@ var kneel := 0.0            # e de joelho em terra: 0..1
 ## (`grab_l`, `grab_r`) com a força `..._w`, e a cabeça olha para `gaze`. As forças gastam-se em cada update: quem as quer
 ## volta a dizê-las.
 var stage := Callable()
+var loose := 0.0            # 1 = o ECLIPSE larga a pose do vazio e mexe o braço esquerdo como os outros
 var own := 0.0              # 1 = a pose manda também no antebraço da arma (a luta, scripts/fight): não aponta sozinho em frente
 var grab_l := Vector3.ZERO
 var grab_l_w := 0.0
@@ -970,7 +971,7 @@ func _apply(p: Pose, spin: Transform3D, aim_pitch: float, sprint: float) -> void
 	var left := Basis(Vector3.RIGHT, p.arm_l.x) * Basis(Vector3.BACK, -p.arm_l.z) * Basis(Vector3.UP, -p.arm_l.y)
 	var fold: float = p.bend_l
 	if _held:          # o ECLIPSE leva o vazio na palma: só larga essa pose para escalar, rebolar e fazer gestos
-		var free: float = maxf(maxf(_mantle, _roll), _clip_w if clip != "" and Clips.CLIPS[clip].tracks.has("arm_l") else 0.0)
+		var free: float = maxf(maxf(maxf(_mantle, _roll), loose), _clip_w if clip != "" and Clips.CLIPS[clip].tracks.has("arm_l") else 0.0)
 		left = Basis.IDENTITY.slerp(left, lerpf(0.30, 1.0, free))
 		fold = lerpf((p.bend_l - 0.3) * 0.18, p.bend_l - _bent, free)
 	(_upper[0] as Node3D).basis = left
