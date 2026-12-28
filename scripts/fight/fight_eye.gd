@@ -254,8 +254,9 @@ func _entrance(cam: Camera3D) -> void:
 		var y := smoothstep(0.5, 1.0, x)
 		var turn := lerpf(PI, TAU - 0.26, y)
 		var reach := lerpf(4.6, 5.4, y)
-		from = Vector3(-sin(turn) * reach, lerpf(1.3, 2.6, y), 5.2 + cos(turn) * reach)
-		cam.look_at_from_position(from, Vector3(0, 1.2, 5.2).lerp(Vector3(0, 1.1, 0), y * y), Vector3.UP)
+		var stand: float = game.apart()
+		from = Vector3(-sin(turn) * reach, lerpf(1.3, 2.6, y), stand + cos(turn) * reach)
+		cam.look_at_from_position(from, Vector3(0, 1.2, stand).lerp(Vector3(0, 1.1, 0), y * y), Vector3.UP)
 	else:
 		cam.look_at_from_position(from, Vector3(0, 1.15, side * 6.0), Vector3.UP)
 	cam.fov = 52.0
@@ -383,12 +384,10 @@ func _follow(cam: Camera3D, real: float) -> void:
 	var far_ := _reach * (1.0 - _near * dance)
 	spot = Vector3(_root.x + sin(around) * far_, _root.y * 0.40 + maxf(_rise + _bob, 0.45), _root.z + cos(around) * far_)
 	var flat := Vector2(spot.x, spot.z)
-	var limit: float = game.map.eye_limit
-	if flat.length() > limit:
+	var inside: Vector2 = game.map.eye_room(flat)
+	if inside != flat:
 		# Encostada à borda: sobe em vez de sair.
-		spot.y += minf((flat.length() - limit) * 0.4, 1.4)
-		flat = flat.normalized() * limit
-		spot = Vector3(flat.x, spot.y, flat.y)
+		spot = Vector3(inside.x, spot.y + minf(flat.distance_to(inside) * 0.4, 1.4), inside.y)
 	aim = aim.lerp(point, minf(real * maxf(11.0, haste * 1.3), 1.0))
 	fov = lerpf(fov, wide, minf(real * 6.0, 1.0))
 	if _face_t > 0.0:

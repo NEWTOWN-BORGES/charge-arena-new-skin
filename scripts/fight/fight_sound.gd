@@ -15,7 +15,7 @@ const KIT := {
 	# as plantas do BROTO
 	"madeira": [F % "madeira_%d", 3], "madeira_forte": [F % "madeira_forte_%d", 2], "raiz": [F % "raiz_%d", 3], "tronco": [F % "tronco_%d", 2], "arvore": [F % "arvore", 1], "folha": [F % "folha_%d", 3], "folha_forte": [F % "folha_forte_%d", 2],
 	"folhas": [F % "folhas_%d", 2], "chicote": [F % "chicote_%d", 2], "flor_abre": [F % "flor_abre", 1], "botao": [F % "botao", 1], "surfa": [F % "surfa", 1], "tora": [F % "tora", 1],
-	"ko": [F % "ko", 1], "salto": [F % "salto", 1], "passo": [F % "passo", 1], "suporte": [F % "suporte", 1], "lider": [F % "lider", 1], "aclama": [F % "aclama", 1],
+	"ko": [F % "ko", 1], "salva_navio": [F % "salva_navio", 1], "salto": [F % "salto", 1], "passo": [F % "passo", 1], "suporte": [F % "suporte", 1], "lider": [F % "lider", 1], "aclama": [F % "aclama", 1],
 	"carrega": [P % "charging", 1], "abilidade": [P % "ready", 1], "disparo": [P % "shot_0_%d", 3], "solta": [P % "unleash", 1], "cartao": [P % "ult_card", 1], "vs": [P % "vs", 1], "vitoria": [P % "goal", 1], "derrota": [P % "beat_miss", 1],
 	"desperta": [P % "surge", 1], "explode": [P % "blast", 1], "meteoro": [P % "meteor", 1], "meteoros": [P % "meteors", 1], "trovao": [P % "thunder", 1], "vortice": [P % "singularity", 1], "vortice_fim": [P % "void_burst", 1],
 	"flor": [P % "bloom", 1], "salva": [P % "volley", 1], "sentinela": [P % "sentry", 1], "sentinelas": [P % "sentries", 1], "saque": [P % "plunder", 1], "sol": [P % "sun_ray", 1], "sol_tique": [P % "sun_tick", 1], "laser_tique": [P % "laser_tick", 1],
@@ -28,6 +28,9 @@ var _tapes := {}
 var _far: Array = []
 var _next := 0
 var _crowd: AudioStreamPlayer
+var _air: AudioStreamPlayer            # o que se ouve à volta do campo: no navio, o mar e a madeira
+var _air_db := 0.0
+var _gulls := 6.0
 var _music: AudioStreamPlayer
 var _heat := 0.0
 
@@ -48,11 +51,12 @@ func _ready() -> void:
 		p.attenuation_filter_cutoff_hz = 20500.0
 		add_child(p)
 		_far.append(p)
-	_crowd = _loop("res://audio/sfx/fight/bancada.wav", -30.0 + linear_to_db(maxf(place * 2.0, 0.001)))
+	_air_db = linear_to_db(maxf(place * 2.0, 0.001))
+	_crowd = _loop("res://audio/sfx/fight/bancada.wav", -30.0 + _air_db)
 	_music = _loop("res://audio/music_cup.ogg", -15.0 + linear_to_db(maxf(music, 0.001)))
 
 func _exit_tree() -> void:
-	for p in _far + [_crowd, _music]:
+	for p in _far + [_crowd, _music] + ([_air] if _air != null else []):
 		p.stop()
 		p.stream = null
 	_tapes.clear()
@@ -75,9 +79,19 @@ func _loop(path: String, db: float) -> AudioStreamPlayer:
 		p.play()
 	return p
 
+## O som de cada campo de batalha. No navio, o mar e a madeira a ranger; a tripulação é menos gente do que a bancada.
+func settle(place: String) -> void:
+	if _air != null:
+		_air.stop()
+		_air.queue_free()
+		_air = null
+	_crowd.set_meta("db", (-36.0 if place == "navio" else -30.0) + _air_db)
+	if place == "navio":
+		_air = _loop("res://audio/arenas/recife.ogg", -19.0 + _air_db)
+
 ## O nome de um som: um dos da lista, ou "ability_<ícone>" para as abilidades da loja.
 func _tape(what: String) -> AudioStream:
-	var path := P % what
+	var path := what if what.begins_with("res://") else P % what
 	if KIT.has(what):
 		var e: Array = KIT[what]
 		path = String(e[0]) % (randi() % int(e[1])) if int(e[1]) > 1 else String(e[0])
@@ -111,3 +125,10 @@ func _process(dt: float) -> void:
 	_heat = maxf(_heat - dt * 0.10, 0.0)
 	if _crowd != null:
 		_crowd.volume_db = float(_crowd.get_meta("db")) + 9.0 * _heat
+	if _air != null:
+		# De vez em quando, uma gaivota, o sino ou o cordame.
+		_gulls -= dt
+		if _gulls <= 0.0:
+			_gulls = randf_range(9.0, 20.0)
+			var a := randf() * TAU
+			at("res://audio/arenas/recife_%d.ogg" % (randi() % 3), Vector3(sin(a) * 14.0, 7.0, cos(a) * 14.0), db_to_linear(_air_db - 13.0))

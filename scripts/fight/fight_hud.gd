@@ -695,6 +695,35 @@ func _tile(skin: int, side: float, ring: Color, act: Callable, mark := "") -> Bu
 	b.pressed.connect(act)
 	return b
 
+## Um campo de batalha: a imagem dele com o nome por baixo; o escolhido tem a moldura acesa.
+func _field(id: String, side: float) -> Button:
+	var b := Button.new()
+	var on: bool = id == game.place
+	var tall_ := side * 0.50
+	b.name = "campo_" + id
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(side, tall_)
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	var look: Texture2D = load("res://art/fight/campo_%s.jpg" % id)
+	var text := tr(game.PLACES[id])
+	b.draw.connect(func():
+		var edge := 0.55 * unit
+		b.draw_rect(Rect2(0, 0, side, tall_), SUN if on else Color("27272d"))
+		var part := look.get_size()
+		var high := part.x * (tall_ - edge * 2.0) / (side - edge * 2.0)
+		b.draw_texture_rect_region(look, Rect2(edge, edge, side - edge * 2.0, tall_ - edge * 2.0), Rect2(0, (part.y - high) * 0.5, part.x, high), Color.WHITE if on else Color(0.62, 0.62, 0.68))
+		var font := UiKit.key_font()
+		var px := int(tall_ * 0.24)
+		var wide_ := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		b.draw_rect(Rect2(edge, tall_ - edge - px * 1.25, side - edge * 2.0, px * 1.25), Color(0.04, 0.04, 0.07, 0.72))
+		b.draw_string(font, Vector2((side - wide_) * 0.5, tall_ - edge - px * 0.30), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, SUN if on else PALE))
+	b.pressed.connect(func():
+		game.change_place(id)
+		open_menu())
+	return b
+
 ## O painel do menu: metade do ecrã (à esquerda ou em baixo); na outra metade está a equipa.
 func _half_sheet() -> VBoxContainer:
 	var back := TextureRect.new()
@@ -723,7 +752,7 @@ func _half_sheet() -> VBoxContainer:
 	center.offset_bottom = -safe.w
 	back.add_child(center)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", int((1.5 if not tall() else 2.2) * unit))
+	column.add_theme_constant_override("separation", int((1.2 if not tall() else 1.7) * unit))
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	center.add_child(column)
 	column.set_meta("fundo", back)
@@ -734,13 +763,13 @@ func open_menu() -> void:
 	_drop(_menu)
 	_menu = _half_sheet()
 	var wide := not tall()
-	_menu.add_child(_line(tr("LUTA 1v1"), (6.4 if wide else 8.0) * unit, PALE, true))
+	_menu.add_child(_line(tr("LUTA 1v1"), (6.0 if wide else 7.2) * unit, PALE, true))
 	_menu.add_child(_line(tr("1 CONTRA 1 · COM 2 ASSISTENTES"), 2.6 * unit, SUN))
 	var team := _row()
 	for k in 3:
 		var column := VBoxContainer.new()
 		column.add_theme_constant_override("separation", int(0.4 * unit))
-		column.add_child(_tile(game.picks[k], ((17.0 if k == 0 else 14.0) if wide else (22.0 if k == 0 else 18.0)) * unit, SUN if k == _slot else Color(BLUE, 0.6), func():
+		column.add_child(_tile(game.picks[k], ((15.6 if k == 0 else 13.0) if wide else (19.0 if k == 0 else 16.0)) * unit, SUN if k == _slot else Color(BLUE, 0.6), func():
 			_slot = k
 			open_menu(), String(Skins.CATALOG[game.picks[k]].name)))
 		column.add_child(_line(tr("LÍDER") if k == 0 else tr("ASSISTENTE"), 2.0 * unit, Color(PALE, 0.8)))
@@ -783,6 +812,10 @@ func open_menu() -> void:
 			game.save_choices()
 			open_menu(), 2.7 * unit))
 	_menu.add_child(row)
+	var fields := _row()
+	for id in game.PLACES:
+		fields.add_child(_field(id, (18.0 if wide else 25.0) * unit))
+	_menu.add_child(fields)
 	var last := _row()
 	last.add_child(_plate(tr("SAIR"), false, func(): game.quit_match(), 3.2 * unit))
 	if touch:

@@ -145,6 +145,8 @@ fi
 # A versão do Samsung A15: o campo de cada arena já pintado (tools/a15/cozer_campo.gd) e as peças dos robôs com menos triângulos,
 # para quando se veem de longe; estas fazem-se aqui, com as peças que vão mesmo no APK.
 if [[ ",$features," == *",a15,"* ]]; then
+	# O navio da LUTA: a luz cozida e as nuvens com metade do lado (no ecrã dele não se nota).
+	sed -i 's|^process/size_limit=0$|process/size_limit=2048|' "$work"/art/fight/navio.jpg.import "$work"/art/fight/navio_nuvens.png.import
 	mkdir -p "$work/art/arenas/leve"
 	cp "$work"/tools/a15/campo/* "$work/art/arenas/leve/"
 fi

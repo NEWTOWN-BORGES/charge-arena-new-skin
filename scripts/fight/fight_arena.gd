@@ -9,12 +9,12 @@ const PcLook = preload("res://scripts/presentation/pc_look.gd")
 const DIR := "res://art/fight/"
 const RING := 18.6
 const FLOOR_SIDE := 37.6
-const WALL := 17.9                     # onde está a barreira de luz
 const MIRROR := 1 << 19                # a camada do que o chão reflete (os lutadores)
 
 var game
 var radius := Rules.RADIUS
 var eye_limit := 22.5                  # até onde a câmara pode ir, do meio
+var wall := 17.9                       # onde está a barreira de luz
 var smokes: Array = []                 # os efeitos do TÁTICO perguntam pelas nuvens; aqui não há
 var hype := 0.15                       # a torcida: 0 calma, 1 ao rubro
 var _moody: Array = []                 # os materiais que escurecem nas cenas e se acendem nos golpes
@@ -51,6 +51,23 @@ func build(p_game) -> void:
 	_make_sky()
 	if game.quality_level >= 2:
 		_make_mirror()
+
+## A luz que cai nos lutadores.
+func light(key: DirectionalLight3D, fill: DirectionalLight3D) -> void:
+	key.basis = Basis.looking_at(Vector3(-0.45, -0.78, -0.42).normalized())
+	key.light_color = Color("fff1dc")
+	key.light_energy = 1.25
+	fill.rotation_degrees = Vector3(-24, 150, 0)
+	fill.light_color = Color("cfe2ff")
+	fill.light_energy = 0.55
+
+## Onde a câmara pode estar, o mais perto possível de `flat`.
+func eye_room(flat: Vector2) -> Vector2:
+	return flat.limit_length(eye_limit)
+
+## O fim de uma ronda: no navio disparam os canhões.
+func salute(_tone: Color) -> void:
+	pass
 
 static func _meshes(file: String) -> Dictionary:
 	var out := {}
@@ -223,14 +240,15 @@ func _make_screens() -> void:
 
 func _make_wall() -> void:
 	var tube := CylinderMesh.new()
-	tube.top_radius = WALL
-	tube.bottom_radius = WALL
+	tube.top_radius = wall
+	tube.bottom_radius = wall
 	tube.height = 7.0
 	tube.radial_segments = 96
 	tube.rings = 1
 	tube.cap_top = false
 	tube.cap_bottom = false
 	_wall_mat = _shader("fight_barreira")
+	_wall_mat.set_shader_parameter("raio_todo", wall)
 	_wall = _show("Barreira", tube, _wall_mat)
 	_wall.position.y = 3.5
 	_wall.visible = false
@@ -349,7 +367,7 @@ func near(at: Vector3) -> Vector3:
 
 ## A barreira acende-se onde alguém lhe bate.
 func ring_hit(at: Vector3, force: float) -> void:
-	var flat := Vector2(at.x, at.z).normalized() * WALL
+	var flat := Vector2(at.x, at.z).normalized() * wall
 	_touch[_next_touch] = Vector4(flat.x, at.y, flat.y, 0.0)
 	_force[_next_touch] = force
 	_next_touch = (_next_touch + 1) % 4
@@ -395,7 +413,7 @@ func confetti(tone: Color) -> void:
 		many.instance_count = 520 if game.quality_level >= 2 else 240
 		for k in many.instance_count:
 			var a := randf() * TAU
-			var r := sqrt(randf()) * 15.0
+			var r := sqrt(randf()) * (radius - 1.0)
 			many.set_instance_transform(k, Transform3D(Basis.IDENTITY, Vector3(cos(a) * r, randf_range(9.0, 26.0), sin(a) * r)))
 			many.set_instance_color(k, Color.WHITE)
 			many.set_instance_custom_data(k, Color(randf(), randf(), randf(), randf()))

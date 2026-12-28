@@ -4,6 +4,7 @@ render_mode unshaded, blend_add, cull_front, depth_draw_never, shadows_disabled,
 uniform vec4 toques[4];           // onde (mundo) e há quanto tempo
 uniform float forcas[4];
 uniform vec3 cor : source_color = vec3(0.42, 0.90, 1.0);
+uniform float raio_todo = 17.9;
 varying vec3 at;
 
 float favo(vec2 p) {
@@ -19,7 +20,7 @@ void vertex() {
 
 void fragment() {
 	float a = 0.0;
-	vec2 q = vec2(atan(at.x, at.z) * 17.9, at.y) * 1.5;
+	vec2 q = vec2(atan(at.x, at.z) * raio_todo, at.y) * 1.5;
 	float borda = smoothstep(0.16, 0.02, favo(q));
 	for (int k = 0; k < 4; k++) {
 		float t = toques[k].w;

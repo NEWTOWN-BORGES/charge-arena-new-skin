@@ -237,11 +237,19 @@ def place(loc=(0, 0, 0), rot=(0, 0, 0), scale=1.0):
     return Matrix.Translation(Vector(loc)) @ r @ Matrix.Diagonal((*s, 1.0))
 
 
-def from_bm(bm, m, group="fixo", pri=1.0, sway=0.0, at=None, smooth=38, name="peca"):
+def from_bm(bm, m, group="fixo", pri=1.0, sway=0.0, at=None, smooth=38, name="peca", pano=False, certo=False, eixo=False):
+    """`certo`: as faces já vêm viradas para fora; `eixo`: é redonda à volta de Z, e é por aí que se sabe onde é fora."""
     me = bpy.data.meshes.new(name)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if not certo:
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     # Uma casca aberta (um pano, uma cinta) não tem dentro nem fora: vê-se dos dois lados (_cull vira-a para a câmara).
-    me["folha"] = any(not e.is_manifold for e in bm.edges)
+    # 1 = um pano a sério; 0.6 = um tubo ou um torneado sem tampas, que visto a toda a volta tem o lado de fora.
+    aberta = any(not e.is_manifold for e in bm.edges)
+    if aberta and not pano:          # um disco (o vidro de uma vigia) também é um pano: só tem um lado
+        pano = sum((f.normal * f.calc_area() for f in bm.faces), Vector()).length > 0.93 * sum(f.calc_area() for f in bm.faces)
+    me["folha"] = (1.0 if pano else 0.6) if aberta else 0.0
+    if aberta and eixo and sum((f.normal.x * f.calc_center_median().x + f.normal.y * f.calc_center_median().y) * f.calc_area() for f in bm.faces) < 0.0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
     bm.to_mesh(me)
     bm.free()
     return _dress(me, m, group, pri, sway, at if at is not None else Matrix.Identity(4), smooth)
@@ -280,7 +288,7 @@ def lathe(profile, loc, m, seg=32, rot=(0, 0, 0), group="fixo", pri=1.0, smooth=
                     bm.faces.new(quad)
                 except ValueError:
                     pass
-    return from_bm(bm, m, group, pri, sway, (at or Matrix.Identity(4)) @ place(loc, rot, scale), smooth)
+    return from_bm(bm, m, group, pri, sway, (at or Matrix.Identity(4)) @ place(loc, rot, scale), smooth, eixo=True)
 
 
 def cyl(r, h, loc, m, rot=(0, 0, 0), r2=None, seg=24, bevel=0.008, group="fixo", pri=1.0, sway=0.0, at=None):
@@ -351,7 +359,7 @@ def tube(pts, r, m, seg=10, steps=6, closed=False, group="fixo", pri=1.0, r_end=
     if caps and not closed:
         bm.faces.new(rings[0][::-1])
         bm.faces.new(rings[-1])
-    return from_bm(bm, m, group, pri, sway, at, 50)
+    return from_bm(bm, m, group, pri, sway, at, 50, certo=not caps and not closed)
 
 
 def corda(pts, r, m, steps=8, **k):
@@ -379,7 +387,7 @@ def sheet(fn, nu, nv, m, group="fixo", pri=1.0, thick=0.0, sway=0.0, at=None, sm
     if thick:
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         bmesh.ops.solidify(bm, geom=list(bm.faces), thickness=thick)
-    return from_bm(bm, m, group, pri, sway, at, smooth)
+    return from_bm(bm, m, group, pri, sway, at, smooth, pano=True)
 
 
 def prism(outline, h, loc, m, rot=(0, 0, 0), bevel=0.006, group="fixo", pri=1.0, sway=0.0, at=None):
@@ -573,7 +581,7 @@ def _join():
     for ob, group, pri, sway in PARTS:
         me = ob.data
         n = len(me.polygons)
-        for key, value in (("peca", names.index(group)), ("prio", pri), ("abana", sway), ("acesa", float(me.materials[0].get("luz", 0.0))), ("folha", float(bool(me.get("folha", False))))):
+        for key, value in (("peca", names.index(group)), ("prio", pri), ("abana", sway), ("acesa", float(me.materials[0].get("luz", 0.0))), ("folha", float(me.get("folha", 0.0)))):
             a = me.attributes.new(key, "FLOAT", "FACE")
             a.data.foreach_set("value", np.full(n, value, np.float32))
     bpy.ops.object.select_all(action="DESELECT")
@@ -585,7 +593,7 @@ def _join():
     return first, names
 
 
-def _cull(ob, focus, names, eyes=None):
+def _cull(ob, focus, names, eyes=None, fixas=(), volta=False):
     """Tira as faces que nenhuma vista do hangar (ou de `eyes`; a primeira é a principal) apanha: são texels para as que se veem."""
     bm = bmesh.new()
     bm.from_mesh(ob.data)
@@ -593,13 +601,24 @@ def _cull(ob, focus, names, eyes=None):
     front = eyes[0] if eyes else cam_at(0, CAM_TILT, CAM_BACK, focus)
     sheet_ = bm.faces.layers.float["folha"]
     for f in bm.faces:
-        if f[sheet_] > 0.5 and (front - f.calc_center_median()).dot(f.normal) < 0.0:
+        if f[sheet_] <= (0.8 if volta else 0.5):
+            continue
+        way = Vector((0, 0, 1)) if volta and abs(f.normal.z) > 0.55 else front - f.calc_center_median()          # uma folha deitada mostra o lado do sol
+        if way.dot(f.normal) < 0.0:
             f.normal_flip()
     tree = BVHTree.FromBMesh(bm)
     eyes = eyes or [cam_at(y, t, b, focus) for y in (-0.16, 0.0, 0.16) for t, b in ((0.02, CAM_BACK), (0.10, CAM_BACK), (0.10, CAM_BACK * 1.5), (0.5, CAM_BACK), (1.0, CAM_BACK))]
     group = bm.faces.layers.float["peca"]
     whole = {names.index(g) for g in GIRA if g in names}
     prio = bm.faces.layers.float["prio"]
+    if volta:
+        gone = _tapadas(bm, tree, eyes, group, names, fixas)
+        total = len(bm.faces)
+        bmesh.ops.delete(bm, geom=gone, context="FACES")
+        bm.to_mesh(ob.data)
+        bm.free()
+        log("faces", total, "->", total - len(gone))
+        return
     gone = []
     for f in bm.faces:
         if int(f[group] + 0.5) in whole:          # as costas levam menos imagem, mas estão lá
@@ -612,7 +631,7 @@ def _cull(ob, focus, names, eyes=None):
         for eye in eyes:
             if (eye - c).dot(f.normal) <= 0.0:
                 continue
-            if f[group] > 0.5:          # o que mexe só perde as costas
+            if f[group] > 0.5 and names[int(f[group] + 0.5)] not in fixas:          # o que mexe só perde as costas
                 seen = True
                 break
             for s in spots:
@@ -633,6 +652,47 @@ def _cull(ob, focus, names, eyes=None):
     bm.to_mesh(ob.data)
     bm.free()
     log("faces", total, "->", total - len(gone))
+
+
+def _tapadas(bm, tree, eyes, group, names, fixas):
+    """As faces das peças fixas que nenhum dos `eyes` apanha, uma a uma (sem deixar as costas de uma tábua só porque se vê a frente).
+    Reparte-se por quatro processos: são milhões de raios."""
+    import multiprocessing
+    prio = bm.faces.layers.float["prio"]
+    faces = [f for f in bm.faces if names[int(f[group] + 0.5)] in fixas and f[prio] > 0.2]          # abaixo disso são os forros, que só se veem pelas frinchas
+
+    def vista(f):
+        c = f.calc_center_median()
+        olhos = [e for e in eyes if (e - c).dot(f.normal) > 0.0]
+        v = [w.co for w in f.verts]
+        spots = [c] + [c.lerp(w, 0.88) for w in v[:4]]
+        mais = []
+        if f.calc_area() > 0.02:          # uma tábua comprida pode ter o meio e as pontas tapados e ver-se entre eles: uma malha de pontos
+            if len(v) == 4:
+                nu = min(16, max(2, int(max((v[1] - v[0]).length, (v[2] - v[3]).length) / 0.20)))
+                nv = min(16, max(2, int(max((v[3] - v[0]).length, (v[2] - v[1]).length) / 0.20)))
+                mais = [v[0].lerp(v[1], a).lerp(v[3].lerp(v[2], a), b) for a in [(i + 0.5) / nu for i in range(nu)] for b in [(j + 0.5) / nv for j in range(nv)]]
+            else:
+                mais = [c.lerp(w, k) for w in v for k in (0.45, 0.92)]
+        for lista in (spots, mais):
+            for eye in olhos:
+                for s in lista:
+                    way = eye - s
+                    if tree.ray_cast(s + f.normal * 0.0015, way.normalized(), way.length)[0] is None:
+                        return True
+        return False
+
+    def parte(k, fila):
+        fila.put([i for i in range(k, len(faces), 4) if not vista(faces[i])])
+    casa = multiprocessing.get_context("fork")
+    fila = casa.Queue()
+    filhos = [casa.Process(target=parte, args=(k, fila)) for k in range(4)]
+    for f in filhos:
+        f.start()
+    out = [faces[i] for _ in filhos for i in fila.get()]
+    for f in filhos:
+        f.join()
+    return out
 
 
 def _unwrap(ob, focus, margin, eye=None, ref=None):
@@ -693,6 +753,7 @@ def _denoise(img, side):
     sc.render.resolution_x = sc.render.resolution_y = side
     sc.render.resolution_percentage = 100
     sc.render.use_compositing = True
+    sc.render.compositor_device = "CPU"                    # há máquinas sem placa gráfica: aí o "GPU" deita tudo abaixo
     sc.render.image_settings.file_format = "OPEN_EXR"
     sc.render.image_settings.color_depth = "32"
     path = QA / "limpa.exr"
@@ -708,15 +769,16 @@ def _denoise(img, side):
     return px.reshape(side, side, 4)[:, :, :3]
 
 
-def bake(name, focus=1.0, samples=16, side=2048, extra=None, eyes=None, ref=None, out=None):
-    """Junta, corta o que não se vê, abre os UV, coze a luz numa imagem e exporta uma malha por peça."""
+def bake(name, focus=1.0, samples=16, side=2048, extra=None, eyes=None, ref=None, out=None, fixas=(), volta=False):
+    """Junta, corta o que não se vê, abre os UV, coze a luz numa imagem e exporta uma malha por peça. `fixas` = as peças que não se
+    mexem: também perdem o que fica tapado por outras. `volta`: o cenário vê-se a toda a volta, e não só da câmara principal."""
     global OUT
     OUT = out or OUT
     OUT.mkdir(parents=True, exist_ok=True)
     QA.mkdir(parents=True, exist_ok=True)
     sc = bpy.context.scene
     ob, names = _join()
-    _cull(ob, focus, names, eyes)
+    _cull(ob, focus, names, eyes, fixas, volta)
     _unwrap(ob, focus, 0.0016 * 2048 / side, eyes[0] if eyes else None, ref)
     log("UV", len(ob.data.polygons), "faces")
     img = bpy.data.images.new("luz", side, side, float_buffer=True)
@@ -735,6 +797,9 @@ def bake(name, focus=1.0, samples=16, side=2048, extra=None, eyes=None, ref=None
     sc.render.bake.view_from = "ACTIVE_CAMERA"
     bpy.ops.object.bake(type="COMBINED")
     log("COZIDO", side, samples)
+    img.filepath_raw = str(QA / ("%s_cru.exr" % name))         # o que demorou horas fica guardado antes de se mexer nele
+    img.file_format = "OPEN_EXR"
+    img.save()
     light = _denoise(img, side)
     light = np.clip(light / RANGE, 0.0, 1.0)
     enc = np.where(light <= 0.0031308, light * 12.92, 1.055 * np.power(np.maximum(light, 1e-9), 1 / 2.4) - 0.055)

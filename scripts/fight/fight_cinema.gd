@@ -225,7 +225,8 @@ func camera(cam: Camera3D, real: float) -> void:
 	var k := clampf(_cam.t / maxf(_cam.len, 0.01), 0.0, 1.0)
 	k = k * k * (3.0 - 2.0 * k)
 	var at := _where(_cam.from).lerp(_where(_cam.to), k)
-	at.y = maxf(at.y, 0.25)
+	var inside: Vector2 = game.map.eye_room(Vector2(at.x, at.z))
+	at = Vector3(inside.x, maxf(at.y, 0.25), inside.y)
 	var look := _where(_cam.look_a).lerp(_where(_cam.look_b), k)
 	if at.distance_to(look) < 0.2:
 		look += Vector3.FORWARD

@@ -86,6 +86,7 @@ func run() -> void:
 	g.start([0, 7, 10], 0, [5, 1, 3])
 	check(g.phase == "entra" and g.pilots.size() == 6 and g.models.is_empty() and g.pilots.all(func(f): return f.visible), "Both teams walk in")
 	check(await until(func(): return g.phase == "luta", 4.0) and g.pilots.filter(func(f): return f.visible).size() == 2, "Then only the two leaders stay in the ring")
+	await fields()
 	await blows()
 	await tricks()
 	await garden()
@@ -107,6 +108,61 @@ func run() -> void:
 	if failures == 0:
 		print("PASS FIGHT: combos, guard, swap, energy, supports, leaders, abilities, ultimates, awakening, K.O., whole matches")
 	quit(1 if failures > 0 else 0)
+
+## Os campos de batalha: o navio do GANCHO, pequeno, e o estádio. Escolhem-se no menu e a escolha fica guardada.
+func fields() -> void:
+	var kept: String = g.place
+	g.open_menu()
+	await process_frame
+	# Cada campo tem um cartão com imagem no menu, e tocar-lhe muda o campo que está por trás.
+	for id in ["estadio", "navio"]:
+		var card: Button = g.hud.find_child("campo_" + id, true, false)
+		check(card != null and ResourceLoader.exists("res://art/fight/campo_%s.jpg" % id), "The menu has a picture of %s" % id)
+		card.pressed.emit()
+		check(g.place == id and g.phase == "menu", "Tapping the picture picks %s" % id)
+		await process_frame
+		await process_frame
+	g.change_place("estadio")
+	check(g.place == "estadio" and g.map.name == "Ringue" and g.map.radius == Rules.RADIUS and g.models.size() == 3, "The stadium can be picked in the menu")
+	g.change_place("navio")
+	await process_frame
+	var ship = g.map
+	check(ship.name == "Navio" and ship.radius < Rules.RADIUS * 0.6 and g.get_children().filter(func(n): return n.name in ["Ringue", "Navio"]).size() == 1, "The ship is a much smaller ring, and only one field is there at a time")
+	var saved := ConfigFile.new()
+	saved.load(Match.SAVE)
+	check(saved.get_value("luta", "campo", "") == "navio", "The choice of field is kept")
+	var parts: Array = ship.get_children().map(func(n): return String(n.name))
+	check(["Chao", "norte", "sul", "bombordo", "estibordo", "casco", "leme", "cabo", "Vela", "Mundo", "Tripulacao", "Lampioes", "Gaivotas", "Salva", "Barreira"].all(func(n): return n in parts) and ship._world.has_node("Mar") and ship._world.has_node("Ceu"),
+		"The ship has its deck, castles, guns, sails, sea, sky and crew")
+	var seats := 0
+	for n in ship.get_children():
+		if String(n.name).begins_with("Tripulacao"):
+			seats += n.multimesh.instance_count
+	# (Sem placa gráfica, o MultiMesh não devolve os lugares: lêem-se de onde vieram.)
+	check(seats > 60 and ship._data.lugares.all(func(p): return Vector2(p[0], p[2]).length() > ship.ROPE + 0.3), "The crew watches from outside the rope (%d)" % seats)
+	# As duas equipas entram dentro do cabo, e a câmara nunca passa das paredes dos castelos.
+	g.start([0, 7, 10], 1, [5, 1, 3])
+	check(g.pilots.all(func(f): return Vector2(f.position.x, f.position.z).length() < ship.radius), "Both teams come in inside the rope")
+	for at in [Vector2(0, 30), Vector2(30, 0), Vector2(-20, -20), Vector2(0, -14)]:
+		var room: Vector2 = ship.eye_room(at)
+		if absf(room.y) > ship.DECK.y - 0.8 or room.length() > ship.eye_limit + 0.01:
+			check(false, "The camera has room at %s" % str(at))
+	check(ship.eye_room(Vector2(3, 4)) == Vector2(3, 4), "The camera stays between the castles")
+	# A palavra pinta-se na vela e apaga-se; no fim da ronda disparam os canhões.
+	ship.board("K.O.", Color.RED, 1.0)
+	for k in 30:
+		ship._process(1.0 / 60.0)
+	var told: bool = ship._board.word == "K.O." and ship._word > 0.99
+	for k in 60:
+		ship._process(1.0 / 60.0)
+	check(told and ship._word < 0.01, "The word is painted on the sails, and then the anchor comes back")
+	ship.salute(Color.RED)
+	var fires: bool = ship._smoke.visible
+	for k in 230:
+		ship._process(1.0 / 60.0)
+	check(fires and not ship._smoke.visible, "The guns fire a salute")
+	g.open_menu()
+	g.change_place(kept)
 
 func blows() -> void:
 	fresh([0, 7, 10], [5, 1, 3])
@@ -195,9 +251,9 @@ func tricks() -> void:
 	# A barreira.
 	fresh([0, 7, 10], [5, 1, 3])
 	foe = g.leader(1)
-	foe.position = Vector3(0, 0.6, -(Rules.RADIUS - 1.0))
+	foe.position = Vector3(0, 0.6, -(g.map.radius - 1.0))
 	foe.take_hit("longe", Vector3(0, 5, -17), 0.5)
-	check(await until(func(): return g.map._wall.visible and foe.vel.z > 0.0, 1.5) and Vector2(foe.position.x, foe.position.z).length() <= Rules.RADIUS + 0.01, "The barrier throws back whoever is hurled at it")
+	check(await until(func(): return g.map._wall.visible and foe.vel.z > 0.0, 1.5) and Vector2(foe.position.x, foe.position.z).length() <= g.map.radius + 0.01, "The barrier throws back whoever is hurled at it")
 
 ## O BROTO: as raízes, os troncos e as folhas chegam onde os braços não chegam.
 func garden() -> void:
@@ -331,15 +387,20 @@ func shadow() -> void:
 	await frames(260)
 	check(g.ninja.flying.is_empty() and g.ninja.stuck.is_empty() and g.ninja._shades.is_empty(), "No kunai or shadow is left behind")
 	# O robô a mandar nele está sempre em cima do rival.
-	fresh([7, 3, 10], [0, 1, 5], 9.0)
-	var b = Brain.new()
-	b.setup(g, 0, 2)
-	g.sides[0].brain = b
+	# (Numa luta só, um lançamento comprido muda tudo: vai de 2 a 7 m. Por isso são cinco, com sementes fixas.)
 	var far := 0.0
-	for k in 480:
-		await step()
-		far += g.leader(0).position.distance_to(g.leader(1).position) / 480.0
-	check(far < 4.6 and g.sides[1].life < Rules.LIFE * 0.9, "Played by the game, it is all over the rival (%.1f m on average)" % far)
+	var hurt := true
+	for fight in 5:
+		fresh([7, 3, 10], [0, 1, 5], 9.0)
+		seed(fight + 1)
+		var b = Brain.new()
+		b.setup(g, 0, 2)
+		g.sides[0].brain = b
+		for k in 480:
+			await step()
+			far += g.leader(0).position.distance_to(g.leader(1).position) / 2400.0
+		hurt = hurt and g.sides[1].life < Rules.LIFE * 0.9
+	check(far < 4.6 and hurt, "Played by the game, it is all over the rival (%.1f m on average)" % far)
 
 ## O estalo da corrida, nas lutas.
 ## As lâminas: o rival fica branco, saltam lascas, o mundo pára, e o crescente fica no ar; quem bate com os punhos não faz nada disto.
@@ -534,6 +595,8 @@ func matches() -> void:
 	# Robô contra robô, até ao fim.
 	Engine.time_scale = 1.0
 	for m in 2:
+		g.open_menu()
+		g.change_place(["navio", "estadio"][m])
 		var all: Array = range(12)
 		all.shuffle()
 		g.start(all.slice(0, 3), 1, all.slice(3, 6))
@@ -544,6 +607,6 @@ func matches() -> void:
 		var inside := [true]
 		var over: bool = await until(func():
 			for f in g.pilots:
-				inside[0] = inside[0] and Vector2(f.position.x, f.position.z).length() < Rules.RADIUS + 0.1 and f.position.y > -0.01 and f.position.y < 14.0
+				inside[0] = inside[0] and Vector2(f.position.x, f.position.z).length() < g.map.radius + 0.1 and f.position.y > -0.01 and f.position.y < 14.0
 			return g.phase == "fim", 330.0)
 		check(over and inside[0], "%s against %s, played to the end" % [str(all.slice(0, 3)), str(all.slice(3, 6))])

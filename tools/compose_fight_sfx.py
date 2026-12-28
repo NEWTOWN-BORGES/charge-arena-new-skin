@@ -4,6 +4,7 @@
     python3 tools/compose_fight_sfx.py plantas    -> só os sons do BROTO: madeira, raízes, folhas e flores
     python3 tools/compose_fight_sfx.py ninja      -> só os do FAÍSCA: aço, kunais, desaparecer e fumo
     python3 tools/compose_fight_sfx.py laminas    -> só o choque das lâminas e o rival que rebenta
+    python3 tools/compose_fight_sfx.py navio      -> só a salva dos canhões do navio
 
 Cada pancada tem três camadas: o estalo (ruído curto e agudo), o corpo (um seno que cai de tom) e o metal (parciais que não são
 harmónicas umas das outras: são robôs)."""
@@ -270,6 +271,19 @@ def blades():
     print("laminas feitas")
 
 
+def ship():
+    """A salva dos dez canhões, de ponta a ponta, com os atrasos de fight_ship.gd, e o eco a perder-se no mar."""
+    total = 3.4
+    out = np.zeros(int(RATE * total))
+    for i in range(10):
+        t = t_of(0.95)
+        f = rng.uniform(0.88, 1.14)
+        shot = sweep(t, 150 * f, 31 * f, 13) * np.exp(-t * 6.0) * 1.5 + band(noise(len(t)), 300, 5200) * np.exp(-t * 34) * 1.1 + band(noise(len(t)), 45, 420) * np.exp(-t * 6.5) * 1.3
+        out += later(crush(shot, 1.3), (i % 5) * 0.11 + (0.055 if i >= 5 else 0.0) + rng.uniform(0, 0.012), total)[: len(out)] * rng.uniform(0.55, 0.95)
+    far = later(band(out, 40, 700), 0.62, total)[: len(out)] * 0.34 + later(band(out, 40, 420), 1.15, total)[: len(out)] * 0.20
+    save("salva_navio", room(crush(out * 0.8 + far, 1.2), 0.7, 0.22), 0.96)
+
+
 def main():
     for k in range(3):
         save("soco_%d" % k, punch(k))
@@ -358,3 +372,6 @@ if __name__ == "__main__":
     if not only or "laminas" in only:
         rng = np.random.default_rng(911)
         blades()
+    if not only or "navio" in only:
+        rng = np.random.default_rng(1717)
+        ship()

@@ -7,6 +7,7 @@ extends Node3D
 const Rules = preload("res://scripts/fight/fight_rules.gd")
 const Fighter = preload("res://scripts/fight/fight_robot.gd")
 const Arena = preload("res://scripts/fight/fight_arena.gd")
+const Ship = preload("res://scripts/fight/fight_ship.gd")
 const Powers = preload("res://scripts/fight/fight_powers.gd")
 const Flora = preload("res://scripts/fight/fight_flora.gd")
 const Ninja = preload("res://scripts/fight/fight_ninja.gd")
@@ -28,6 +29,7 @@ const Robots = preload("res://scripts/presentation/robots.gd")
 const BLUE := Color("35bff2")
 const RED := Color("f4505f")
 const SAVE := "user://fight.cfg"
+const PLACES := {"navio": "NAVIO", "estadio": "ESTÁDIO"}      # os campos de batalha e o nome no menu
 
 # O que os robôs e as peças do jogo pedem a quem os mostra.
 var materials := {}
@@ -35,6 +37,7 @@ var shapes := {}
 var theme := {"sky_low": Color("dfeaf2"), "sky_mid": Color("86c2ee"), "sky_top": Color("3f8edb")}
 var quality_level := 2
 var key_light: DirectionalLight3D
+var fill_light: DirectionalLight3D
 var shadows := false
 
 var map
@@ -58,6 +61,7 @@ var time := 0.0                        # o tempo do combate: pára nos impactos 
 var clock := Rules.ROUND_TIME
 var round_no := 0
 var level := 1
+var place := "navio"                   # o campo de batalha: "navio" (pequeno, o do GANCHO) ou "estadio" (grande)
 var picks := [0, 7, 10]                # a tua equipa (skins), o líder primeiro
 var paused := false
 var upright := false
@@ -87,15 +91,14 @@ func _ready() -> void:
 		# O A15 começa mais leve e só sobe até onde se aguenta liso.
 		quality_level = 1
 		get_viewport().scaling_3d_scale = minf(_scale_was, 0.85)
-	map = Arena.new()
-	add_child(map)
-	map.build(self)
 	_make_air()
+	_make_map()
 	fx = Fx.new()
 	fx.quality = 2 if PcLook.on() else 1
 	add_child(fx)
 	sound = Sound.new()
 	add_child(sound)
+	sound.settle(place)
 	look = Look.new()
 	look.name = "Efeitos"
 	add_child(look)
@@ -149,6 +152,9 @@ func load_choices() -> void:
 			picks = list
 		level = clampi(int(saved.get_value("luta", "nivel", 1)), 0, 2)
 		upright = bool(saved.get_value("luta", "alto", false))
+		place = String(saved.get_value("luta", "campo", place))
+		if not PLACES.has(place):
+			place = PLACES.keys()[0]
 
 func save_choices() -> void:
 	var saved := ConfigFile.new()
@@ -156,6 +162,7 @@ func save_choices() -> void:
 	saved.set_value("luta", "equipa", picks)
 	saved.set_value("luta", "nivel", level)
 	saved.set_value("luta", "alto", upright)
+	saved.set_value("luta", "campo", place)
 	saved.save(SAVE)
 
 func turn_screen(up: bool) -> void:
@@ -164,23 +171,35 @@ func turn_screen(up: bool) -> void:
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_PORTRAIT if up else DisplayServer.SCREEN_SENSOR_LANDSCAPE)
 	save_choices()
 
+## O campo de batalha escolhido, com a luz dele.
+func _make_map() -> void:
+	map = (Ship if place == "navio" else Arena).new()
+	add_child(map)
+	move_child(map, 0)
+	map.build(self)
+	map.light(key_light, fill_light)
+
+## Muda de campo no menu: o outro sai de cena e a equipa fica onde está.
+func change_place(to: String) -> void:
+	if to == place or phase != "menu" or not PLACES.has(to):
+		return
+	place = to
+	save_choices()
+	remove_child(map)
+	map.queue_free()
+	_make_map()
+	sound.settle(place)
+
 func _make_air() -> void:
-	var way := Vector3(-0.45, -0.78, -0.42).normalized()
 	key_light = DirectionalLight3D.new()
-	key_light.basis = Basis.looking_at(way)
-	key_light.light_color = Color("fff1dc")
-	key_light.light_energy = 1.25
 	key_light.shadow_enabled = false
 	if PcLook.on():
 		PcLook.sun(key_light, 46.0)
 		shadows = true
 	add_child(key_light)
-	var fill := DirectionalLight3D.new()
-	fill.rotation_degrees = Vector3(-24, 150, 0)
-	fill.light_color = Color("cfe2ff")
-	fill.light_energy = 0.55
-	PcLook.fill(fill)
-	add_child(fill)
+	fill_light = DirectionalLight3D.new()
+	PcLook.fill(fill_light)
+	add_child(fill_light)
 	var air := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -327,7 +346,7 @@ func next_round() -> void:
 		var way := 1.0 if team == my_team else -1.0
 		for slot in 3:
 			var f = pilots[sides[team].crew[slot]]
-			f.place(Vector3([0.0, -2.2, 2.2][slot], 0, way * (5.2 + (1.5 if slot > 0 else 0.0))), Vector3([0.0, -2.2, 2.2][slot], 0, 0))
+			f.place(Vector3([0.0, -2.2, 2.2][slot], 0, way * (apart() + (1.5 if slot > 0 else 0.0))), Vector3([0.0, -2.2, 2.2][slot], 0, 0))
 			f.enter("entra")
 			f.play("cruza" if slot > 0 else ("energia" if not f.ninja() else "nin_selos"), 1.0, 0.2)
 	me = leader(my_team)
@@ -340,6 +359,10 @@ func next_round() -> void:
 	sound.here("vs", 0.6)
 	if hud.touch:
 		hud.place_keys()
+
+## A que distância do meio cada equipa entra: mais perto no ringue pequeno.
+func apart() -> float:
+	return minf(5.2, map.radius * 0.5)
 
 func leader(team: int):
 	return pilots[sides[team].crew[sides[team].lead]]
@@ -1047,6 +1070,7 @@ func _after_ko() -> void:
 	f.play(["festejar", "heroi", "provocar"][randi() % 3] if not f.ninja() else ["nin_embainha", "nin_vence"][randi() % 2], 1.0, 0.2)
 	if f.ninja():
 		sound.at("embainha", f.chest(), 0.9, 0.85)
+	map.salute(tone_of(_winner))
 	if sides[_winner].wins >= Rules.TO_WIN:
 		phase = "fim"
 		_phase_t = 0.0
