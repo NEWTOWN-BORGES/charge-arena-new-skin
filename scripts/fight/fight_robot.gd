@@ -3,6 +3,7 @@ extends Node3D
 ## quem o comanda: tu (fight_match.gd) e o rival (fight_brain.gd) carregam nos mesmos botões, press() e hold(). Quem decide o que um
 ## golpe faz é a partida (strike). O corpo é o do jogo (robots.gd e robot_motion.gd) com as poses de fight_clips.gd por cima.
 
+const EDGED := ["nin", "corte", "foi", "estocada", "hel", "poe", "ecl"]      # os golpes de lâmina (o princípio do nome)
 const Rules = preload("res://scripts/fight/fight_rules.gd")
 const Fight = preload("res://scripts/fight/fight_clips.gd")
 const Gestures = preload("res://scripts/presentation/robot_clips.gd")
@@ -589,7 +590,7 @@ func _free_move(dt: float) -> void:
 		return
 	if ground and guarding:
 		enter("guarda")
-		play({"jardim": "bloqueia_flor", "lamina": "bloqueia_lamina", "ninja": "bloqueia_ninja"}.get(kit.escola, "bloqueia"), 1.0, 0.04)
+		play({"jardim": "bloqueia_flor", "ninja": "bloqueia_ninja"}.get(kit.escola, "bloqueia_lamina" if blade() else "bloqueia"), 1.0, 0.04)
 		return
 	if ground and charging:
 		enter("energia")
@@ -1318,15 +1319,17 @@ func _cutting() -> bool:
 	if not blade() or sheathed or not state in ["ataque", "abilidade", "ult", "apoio"] or not Fight.CLIPS.has(clip):
 		return false
 	var data: Dictionary = Fight.CLIPS[clip]
-	if not data.has("hit") or not String(data.get("arm", "")) in ["r", "both"] or not (clip.begins_with("nin_") or clip.begins_with("corte_") or clip.begins_with("foi_") or clip == "estocada"):
+	if not data.has("hit") or not String(data.get("arm", "")) in ["r", "both"] or clip.get_slice("_", 0) not in EDGED:
 		return false
+	if data.has("corta"):
+		return clip_t > float(data.corta[0]) and clip_t < float(data.corta[1])
 	var at := float(data.hit)
 	var last := at
 	if state == "ataque":
 		last += float(hit.get("cada", 0.0)) * (int(hit.get("vezes", 1)) - 1)
 	if scythe() and game.reaper.away(self):
 		return false
-	return clip_t > at * (0.40 if clip != "foi_sentenca" else 0.80) and clip_t < last + 0.11
+	return clip_t > at * (0.40 if at < 0.30 else 0.80) and clip_t < last + 0.11
 
 ## Onde começa e acaba o que bate: a lâmina, o antebraço ou a canela.
 func limb_ends(limb: String) -> Array:

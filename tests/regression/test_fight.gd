@@ -102,6 +102,8 @@ func run() -> void:
 	await garden()
 	await shadow()
 	await reaper()
+	await styles()
+	await grips()
 	await steel()
 	await spectacle()
 	await lens()
@@ -487,12 +489,163 @@ func shadow() -> void:
 		hurt = hurt and g.sides[1].life < Rules.LIFE * 0.9
 	check(far < 4.6 and hurt, "Played by the game, it is all over the rival (%.1f m on average)" % far)
 
+## Os dois quietos outra vez, sem recomeçar a partida.
+func again(gap: float, high := 0.0) -> void:
+	g.arts.clear()
+	for team in 2:
+		var side: Dictionary = g.sides[team]
+		side.life = Rules.LIFE
+		side.guard = Rules.GUARD
+		side.energy = 100.0
+		side.combo_t = 0.0
+		side.combo = 0
+		side.weary = 0.0
+		var f = g.leader(team)
+		f.place(Vector3(0, high, (0.5 - team) * gap), Vector3(0, 0, -1.0 if team == 0 else 1.0))
+		f.vel = Vector3.ZERO
+		f.lean = Vector2.ZERO
+		f.enter("salto" if high > 0.0 else "livre")
+		f.loose()
+
+## O que falha quando `me` faz este caminho todo: os gestos que não chegam ao rival.
+func missed(me, route: String, gap: float) -> Array:
+	var foe = g.leader(1 - me.team)
+	var high := 2.4 if route == "ar" else 0.0
+	again(gap, high)
+	if route == "ar":
+		foe.take_hit("ar", Vector3(0, 4, 0), 0.6)
+	var many: int = 1 if route == "choque" else (me.kit[route] as Array).size()
+	var first: int = me.blows
+	var done := {}
+	me.start_attack(route, 0)
+	await until(func():
+		if me.state == "ataque" and me.route == route:
+			done[me.blows] = [String(me.hit.clip), me.connected or (done.get(me.blows, ["", false])[1] as bool)]
+		if me.blows - first < many:
+			me.press("ataque")
+		else:
+			me.take("ataque")
+		return me.state != "ataque" or me.blows - first > many, 7.0)
+	var bad: Array = done.values().filter(func(d): return not d[1]).map(func(d): return d[0])
+	if done.size() < many:
+		bad.append("%s: %d de %d" % [route, done.size(), many])
+	return bad
+
+## Cada robô luta à sua maneira: tudo o que os golpes pedem existe, todos os caminhos de todos chegam ao rival, e o que fazem aparecer
+## arruma-se sozinho.
+func styles() -> void:
+	var lost := []
+	for id in Rules.HITS:
+		var h: Dictionary = Rules.HITS[id]
+		for one in [h, h.get("fim", {}), h.get("ultimo", {})]:
+			for what in [one.get("arte", ""), one.get("prepara", "")]:
+				if what != "" and not g.arts.knows(what):
+					lost.append("%s: %s" % [id, what])
+	check(lost.is_empty(), "Everything a blow makes appear exists (missing %s)" % str(lost))
+	var schools := {}
+	var strings := {}
+	for skin in range(12) + Rules.OWN.keys():
+		var kit: Dictionary = Rules.kit_of(skin)
+		schools[kit.escola] = true
+		strings[str(kit.base)] = true
+	check(schools.size() == 14 and strings.size() == 14, "Fourteen ways of fighting, none like another")
+	for skin in [0, 1, 2, 4, 5, 6, 8, 9, 10, 11, 21, 16]:
+		var base: int = Rules.base_of(skin)
+		fresh([base, 3 if base != 3 else 7, 7], [0 if base != 0 else 8, 3, 7], 2.0)
+		var me = g.leader(0)
+		if skin != base:
+			me.dress(skin)
+			me.loose()
+			await step()
+		var bad := []
+		for route in ["base", "cima", "baixo", "lado", "ar", "choque"]:
+			bad += await missed(me, route, 2.4 if route != "lado" else minf(me.reach(), 3.0))
+		check(bad.is_empty(), "%s: every blow of his reaches the rival (missed %s)" % [me.kit.escola, str(bad)])
+		# Nada do que saiu dos golpes fica no ringue (as luas e os punhos de sucata são do corpo, ficam com ele).
+		await frames(150)
+		var stay: Array = []
+		for node in g.arts._own.values():
+			if is_instance_valid(node) and node.visible and not (me.kit.escola in ["iman", "astros"]):
+				stay.append(node.name)
+		check(stay.is_empty() and g.arts._held.is_empty() and g.arts._worn.is_empty() and g.arts._wait.is_empty(), "%s: the ring is clean afterwards (%s)" % [me.kit.escola, str(stay)])
+	# As luas da ÓRBITA e os punhos do MAGNUS andam com quem está a lutar, e vão-se embora com quem sai.
+	for skin in [2, 11]:
+		fresh([skin, 3, 7], [0, 5, 1], 3.0)
+		await frames(40)
+		var many: int = 3 if skin == 2 else 2
+		var about := func() -> int: return g.arts._own.values().filter(func(n): return is_instance_valid(n) and n.visible).size()
+		var near: bool = g.arts._own.values().all(func(n): return n.global_position.distance_to(g.leader(0).chest()) < 2.4)
+		check(about.call() == many and near, "%s has his %d companions about him" % [g.leader(0).kit.escola, many])
+		g.change_leader(0, 1)
+		await frames(60)
+		check(g.leader(0).skin != skin and about.call() == 0, "They leave with him")
+	g.arts.clear()
+	await process_frame
+	await process_frame
+	check(g.arts.get_child_count() == 0 and g.arts._own.is_empty() and g.arts._yard.is_empty(), "Cleared, nothing of theirs is left")
+
+## Quem agarra tem sempre de largar: quando acaba, quando leva um golpe, quando o rival troca, quando falha e quando a ronda acaba.
+func grips() -> void:
+	var seen := 0
+	for skin in [4, 6, 9]:
+		var kit: Dictionary = Rules.KITS[skin]
+		var mine := {}
+		for route in ["base", "cima", "baixo", "lado", "ar"]:
+			for k in (kit[route] as Array).size():
+				if Rules.HITS[kit[route][k]].has("agarra") and route != "ar":
+					mine[kit[route][k]] = [route, k]
+		if mine.is_empty():
+			continue
+		seen += mine.size()
+		fresh([skin, 3, 7], [0, 5, 1], 1.8)
+		var me = g.leader(0)
+		var foe = g.leader(1)
+		for id in mine:
+			var at: Array = mine[id]
+			# Até ao fim: agarra, leva-o, larga-o e bate.
+			again(1.8)
+			me.start_attack(at[0], at[1])
+			var took: bool = await until(func(): return foe.held(), 1.0)
+			var ends: bool = await until(func(): return not foe.held(), 3.0)
+			await until(func(): return foe.state in ["livre", "guarda"], 5.0)
+			check(took and ends and g.sides[1].life < Rules.LIFE - 20.0 and foe.state == "livre" and foe.position.y > -0.01 and me.state == "livre", "%s: grabbed, thrown, and both free again" % id)
+			# Um golpe em quem agarra solta o agarrado.
+			again(1.8)
+			me.start_attack(at[0], at[1])
+			await until(func(): return foe.held(), 1.0)
+			me.take_hit("leve", Vector3(0, 0, 1), 0.3)
+			await frames(2)
+			check(not foe.held() and foe.state != "preso", "%s: hitting him makes him let go" % id)
+			# Quem está agarrado também pode trocar.
+			again(1.8)
+			me.start_attack(at[0], at[1])
+			await until(func(): return foe.held(), 1.0)
+			g.sides[1].swaps = 2.0
+			foe.press("guarda")
+			await frames(2)
+			check(not foe.held() and foe.state != "preso" and g.sides[1].swaps < 2.0, "%s: the swap gets him out" % id)
+			# Falhar não o deixa a fazer a cena sozinho.
+			again(8.0)
+			me.start_attack(at[0], at[1])
+			await until(func(): return me.state != "ataque", 2.0)
+			check(me.state != "ataque" and foe.state == "livre" and g.sides[1].life == Rules.LIFE, "%s: missing, he goes back to his guard" % id)
+		# A ronda acaba com ele nas mãos.
+		again(1.8)
+		var last: Array = mine.values()[0]
+		me.start_attack(last[0], last[1])
+		await until(func(): return foe.held(), 1.0)
+		g.clock = 0.0
+		await until(func(): return g.phase == "luta" and g.round_no == 2, 12.0)
+		await frames(10)
+		check(g.leader(0).state != "preso" and g.leader(1).state != "preso" and g.arts._held.is_empty(), "%s: the bell frees him" % kit.escola)
+	check(seen >= 3, "The grabs were tried (%d)" % seen)
+
 ## O ECLIPSE RUBRO: a foice puxa, roda, é atirada e volta-lhe sempre à mão.
 func reaper() -> void:
 	fresh([5, 3, 10], [0, 1, 7], 2.4)
 	var me = g.leader(0)
 	var foe = g.leader(1)
-	check(me.kit.escola == "lamina", "ECLIPSE fights with his sword")
+	check(me.kit.escola == "vazio" and me.blade(), "ECLIPSE fights with his sword")
 	me.dress(16)
 	me.loose()
 	await step()
@@ -906,7 +1059,7 @@ func matches() -> void:
 				flashes.append(_steps)
 			bright[0] = now
 			for f in g.pilots:
-				inside[0] = inside[0] and Vector2(f.position.x, f.position.z).length() < g.map.radius + 0.1 and f.position.y > -0.01 and f.position.y < 14.0
+				inside[0] = inside[0] and Vector2(f.position.x, f.position.z).length() < g.map.radius + 0.1 and (f.position.y > -0.01 or f.state == "preso") and f.position.y < 14.0
 			return g.phase == "fim", 330.0)
 		check(over and inside[0], "%s against %s, played to the end" % [str(all.slice(0, 3)), str(all.slice(3, 6))])
 		var most := 0                        # ninguém pode apanhar com uma luz a piscar: nunca três clarões num segundo

@@ -275,6 +275,24 @@ def _(k):       # e com toda a força: a chapa canta
         (estrondo(118, 38, .45, 2.6, seed=k), 0, -2)), 2.4, 5.0, -15.0, .9, 4400.0, 5 + k)
 
 
+@receita("lua", 5, -14.5)
+def _(k):       # uma lua da ÓRBITA a bater: pedra que canta
+    return cola(mistura(
+        (x("soc", de(["hit23", "hit12", "hit31", "hit11", "hit10"], k), .24, ("hp", 60, 2)), 0, -3),
+        (x("rpg", de(["item_stone_01", "stones_04", "item_stone_01", "stones_02", "stones_04"], k), .30, ("hp", 150, 1), tons=de([2, -1, 4, 0, 3], k)), 0, -1),
+        (x("que", de(["rock_breaking_01", "rock_breaking_03", "rock_breaking_02", "rock_breaking_03", "rock_breaking_01"], k), .26, ("hp", 500, 1), tons=3), 4, -8),
+        (x("met", "bing1", .8, ("hp", 420, 1), tons=de([3, 5, 0, 7, 2], k)), 0, -12),
+        (estrondo(150 + 8 * k, 58, .16, 3.0, seed=k), 0, -5)), 1.8, 4.5, -21.0, .6)
+
+
+@receita("lua_forte", 3, -10.0)
+def _(k):       # e a lua grande a cair: o chão abre e ela fica a soar
+    return cola(mistura(
+        (x("soc", de(["hit24", "hit36", "hit21"], k), .40, ("hp", 42, 2)), 0, -2), (x("rpg", de(["stones_04", "stones_02", "stones_04"], k), .6, ("hp", 90, 1), tons=de([-7, -6, -9], k)), 0, 0),
+        (x("que", de(["rock_breaking_02", "rock_breaking_01", "rock_breaking_03"], k), .9, ("hp", 260, 1), tons=-3), 8, -4), (x("met", "bing1", 1.3, ("hp", 180, 1), tons=de([-4, -7, -2], k)), 0, -10),
+        (x("cem", "slam_04", .3, ("lp", 2600, 1), tons=-3), 0, -2), (estrondo(112, 34, .6, 2.6, seed=k), 0, 0)), 2.3, 5.0, -15.0, 1.2, 4200.0, 5 + k)
+
+
 @receita("embate", 2, -9.5)
 def _(k):
     return cola(mistura(

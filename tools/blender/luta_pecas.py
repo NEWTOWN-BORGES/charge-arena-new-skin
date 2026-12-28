@@ -1450,6 +1450,64 @@ def pa():
     return p
 
 
+def _cristal(p, m, long_, r, sides=6):
+    """Um cristal de obsidiana: as facetas desiguais, a ponta fora do meio e um veio aceso ao longo de duas arestas."""
+    a = np.arange(sides) * TAU / sides + p.dice.uniform(-0.20, 0.20, sides)
+    wide = r * p.dice.uniform(0.80, 1.20, sides)
+    lean = p.dice.uniform(-0.05, 0.05, 2) * long_
+    step = [(-0.30, 0.90), (0.0, 1.0), (long_ * 0.34, 0.94), (long_ * 0.66, 0.70), (long_ * 0.86, 0.36), (long_, 0.02)]
+    rings = []
+    for k, (y, s) in enumerate(step):
+        up = np.full(sides, y) + (p.dice.uniform(-0.045, 0.045, sides) * long_ if 1 < k < 5 else 0)
+        t = max(y, 0.0) / long_
+        rings.append(np.stack([np.cos(a) * wide * s + lean[0] * t * t, up, np.sin(a) * wide * s + lean[1] * t * t], 1))
+    p.tone = p.dice.uniform(0.80, 1.30)
+    loft(p, "obs%d" % p.dice.integers(1, 3), rings, m, sharp=9)
+    p.tone = 1.0
+    for k in (0, sides // 2):
+        path = [tuple(ring[k] * (1.0, 1.0, 1.0)) for ring in rings[1:]]
+        drag(p, "glow", path, circle(5, r * 0.075), scale=np.linspace(1.0, 0.35, len(path)), m=m)
+
+
+def espinho(seed):
+    """Os espinhos do ECLIPSE: obsidiana que rompe o chão, com veios da cor dele e a pedra levantada à volta (+Y para cima)."""
+    p = Piece("espinho%d" % seed, 155 + seed, 1.8, sharp=14)
+    _cristal(p, sub(I, 0, 0, 0, rot=(p.dice.uniform(-7, 7), 0, p.dice.uniform(-7, 7))), 2.05, 0.185, 7)
+    turn = p.dice.uniform(0, TAU)
+    for k in range(7):
+        a = turn + k / 7 * TAU + p.dice.uniform(-0.25, 0.25)
+        far, tilt = p.dice.uniform(0.17, 0.33), p.dice.uniform(16, 44)
+        size = p.dice.uniform(0.62, 1.32) * (1.0 - 0.006 * tilt)
+        M = T(math.cos(a) * far, 0, math.sin(a) * far) @ Matrix.Rotation(-a, 4, "Y") @ Matrix.Rotation(-math.radians(tilt), 4, "Z")
+        _cristal(p, M, size, 0.075 + 0.045 * size, 6)
+    for k in range(15):
+        a, r = p.dice.uniform(0, TAU), p.dice.uniform(0.30, 0.62)
+        size = p.dice.uniform(0.045, 0.125)
+        crag(p, "rock%d" % p.dice.integers(1, 4), (math.cos(a) * r, size * 0.40, math.sin(a) * r), size, cuts=9, level=2)
+    return p
+
+
+def dardo():
+    """A lança de luz do POENTE: a haste com um fio de fogo enrolado, a folha comprida e as duas asas de chama. A ponta olha para -Z."""
+    p = Piece("dardo", 157, 1.6, sharp=24)
+    lathe(p, "hot", NOSE, [(0.0, -1.25), (0.012, -1.20), (0.026, -0.92), (0.032, -0.10), (0.034, 0.40), (0.0, 0.46)], 14)
+    w = np.linspace(0, 6 * TAU, 6 * 12)
+    drag(p, "white_hot", [(math.cos(a) * 0.043, math.sin(a) * 0.043, 1.02 - 1.36 * a / w[-1]) for a in w], circle(5, 0.0095))
+    flat = sub(I, 0, 0, 0, rot=(-90, 0, 0))              # o desenho da folha: x para o lado, y para a ponta
+    for role, k, thick in (("ember", 1.0, 0.020), ("hot", 0.76, 0.036), ("white_hot", 0.46, 0.052)):
+        mid = 0.86
+        leaf = [(0.0, 1.36), (0.058, 1.12), (0.104, 0.86), (0.086, 0.62), (0.034, 0.42)]
+        poly = [(x * k, mid + (y - mid) * (0.55 + 0.45 * k)) for x, y in leaf]
+        prism(p, role, flat, poly + [(-x, y) for x, y in poly[:0:-1]], thick, thick * 0.35)
+    for s in (-1, 1):
+        for reach, high, role in ((0.36, 0.98, "ember"), (0.25, 0.80, "hot")):
+            path = curve([(s * 0.030, 0, -0.34), (s * reach * 0.9, 0, -0.30), (s * reach * 1.15, 0, -0.62), (s * reach * 0.72, 0, -high)], 14)
+            drag(p, role, path, circle(8, 1.0), scale=np.stack([np.interp(np.linspace(0, 1, 14), [0, 0.45, 1], [0.026, 0.040, 0.003]), np.interp(np.linspace(0, 1, 14), [0, 0.45, 1], [0.016, 0.018, 0.003])], 1))
+    mring(p, "white_hot", sub(NOSE, 0, 0.42, 0), 0.052, 0.012, 20, 7)
+    mring(p, "ember", sub(NOSE, 0, -0.96, 0), 0.042, 0.010, 18, 6)
+    return p
+
+
 def bola():
     """O disparo do GANCHO: a bala de canhão em brasa, com a costura da fundição."""
     p = Piece("bola", 123, 0.4, sharp=60)
@@ -1548,7 +1606,7 @@ TODAS = {"barril": barril, "corda": corda, "elo": elo, "arpeu": arpeu, "ancora":
          "meteoro0": lambda: meteoro(0), "meteoro1": lambda: meteoro(1), "lua0": lambda: lua(0), "lua1": lambda: lua(1), "lua2": lambda: lua(2), "kunai": kunai, "celula": celula, "sol": sol, "coracao": coracao,
          "broca": broca, "iman": iman, "racha_pedra": racha_pedra, "racha_madeira": racha_madeira, "cunha_pedra0": lambda: cunha_pedra(0), "cunha_pedra1": lambda: cunha_pedra(1),
          "cunha_madeira0": lambda: cunha_madeira(0), "cunha_madeira1": lambda: cunha_madeira(1), "pedaco0": lambda: pedaco(0), "pedaco1": lambda: pedaco(1), "pedaco2": lambda: pedaco(2),
-         "parafuso": parafuso, "chave": chave, "porca": porca, "anel": anel, "pa": pa, "punho_d": punho, "punho_e": lambda: punho("punho_e", -1, 142), "seringa": seringa, "bola": bola, "peso": peso, "boneco0": boneco0, "boneco1": boneco1, "boneco2": boneco2}
+         "parafuso": parafuso, "chave": chave, "porca": porca, "anel": anel, "pa": pa, "espinho0": lambda: espinho(0), "espinho1": lambda: espinho(1), "dardo": dardo, "punho_d": punho, "punho_e": lambda: punho("punho_e", -1, 142), "seringa": seringa, "bola": bola, "peso": peso, "boneco0": boneco0, "boneco1": boneco1, "boneco2": boneco2}
 
 
 def main():

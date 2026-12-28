@@ -36,6 +36,7 @@ CORES = {
     "rust1": ("8a4a2a", FERRUGEM), "rust2": ("a9602f", FERRUGEM), "rust3": ("5e3422", FERRUGEM), "old_blue": ("4f7f98", TINTA), "old_red": ("b9452f", TINTA),
     "old_yellow": ("d79b2b", TINTA), "old_cream": ("d6cbb2", TINTA), "ember": ("ff7a1f", LUZ), "hot": ("ffb347", LUZ), "white_hot": ("ffe7b0", LUZ), "volt": ("7fe6ff", LUZ),
     "violet": ("b79bff", LUZ), "pink": ("ff5cc0", LUZ), "sun": ("ffd84a", LUZ),
+    "obs1": ("382a52", METAL), "obs2": ("4b3a6b", METAL),
     "rock1": ("5d5168", MATE), "rock2": ("73677f", MATE), "rock3": ("473d53", MATE), "moon1": ("cbc6d6", MATE), "moon2": ("9d97b0", MATE), "moon3": ("7f7894", MATE),
     "stone1": ("d9cfba", MATE), "stone2": ("c2b7a1", MATE), "stone3": ("a99e89", MATE), "mosaic1": ("2f6f9a", TINTA), "mosaic2": ("e0a63c", TINTA),
     "deck1": ("c58d52", MATE), "deck2": ("b27842", MATE), "deck3": ("d29c60", MATE), "split": ("ecc98e", MATE), "under": ("8c6440", MATE),

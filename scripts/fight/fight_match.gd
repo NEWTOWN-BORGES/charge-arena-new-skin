@@ -298,7 +298,7 @@ func start(mine: Array, p_level: int, theirs: Array = []) -> void:
 	_drop()
 	for team in 2:
 		sides.append({"team": team, "crew": [], "lead": 0, "life": Rules.LIFE, "shown": Rules.LIFE, "energy": Rules.ENERGY_START, "guard": Rules.GUARD, "guard_wait": 0.0, "swaps": float(Rules.SWAPS), "bar": 0.0,
-			"wait": [0.0, 0.0, 0.0], "lead_wait": 0.0, "wins": 0, "combo": 0, "combo_hurt": 0.0, "combo_t": 0.0, "best": 0, "awake_t": 0.0, "awoke": false, "brain": null})
+			"wait": [0.0, 0.0, 0.0], "lead_wait": 0.0, "wins": 0, "combo": 0, "weary": 0.0, "combo_hurt": 0.0, "combo_t": 0.0, "best": 0, "awake_t": 0.0, "awoke": false, "brain": null})
 	for team in 2:
 		for slot in 3:
 			var id := team * 3 + slot
@@ -371,6 +371,7 @@ func next_round() -> void:
 		side.wait = [0.0, 0.0, 0.0]
 		side.lead_wait = 0.0
 		side.combo = 0
+		side.weary = 0.0
 		side.combo_t = 0.0
 		if side.awake_t > 0.0:
 			_sleep(side)
@@ -534,6 +535,7 @@ func _run_sides(dt: float) -> void:
 			if side.combo_t <= 0.0:
 				side.best = maxi(side.best, side.combo)
 				side.combo = 0
+				side.weary = 0.0
 				side.combo_hurt = 0.0
 		if side.awake_t > 0.0:
 			side.awake_t -= dt
@@ -639,8 +641,10 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 		impact(at, way, tone, 0.4, 0.0)            # quem investe passa por cima dos disparos
 		return "nada"
 	own.combo += 1
+	var share := maxf(1.0 / float(h.get("vezes", 1)), 0.2)    # uma rajada cansa (e rende) como um golpe, não como um por bala
+	own.weary += share
 	own.combo_t = Rules.COMBO_GAP + (0.6 if kind in ["lanca", "longe"] else 0.0)
-	var hurt := float(h.dano) * float(att.kit.forca) * maxf(1.0 - 0.055 * maxi(own.combo - 3, 0), 0.34)
+	var hurt := float(h.dano) * float(att.kit.forca) * maxf(1.0 - 0.055 * maxf(own.weary - 3.0, 0.0), 0.34)
 	if att.awake:
 		hurt *= 1.2
 	if own.brain != null:
@@ -650,8 +654,8 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 	if vic.armor > 0.0:
 		hurt *= 0.6
 	own.combo_hurt += hurt
-	own.energy = minf(own.energy + Rules.GAIN_HIT * float(h.get("ganha", 1.0)), Rules.ENERGY)
-	his.energy = minf(his.energy + Rules.GAIN_HURT, Rules.ENERGY)
+	own.energy = minf(own.energy + Rules.GAIN_HIT * share * float(h.get("ganha", 1.0)), Rules.ENERGY)
+	his.energy = minf(his.energy + Rules.GAIN_HURT * share, Rules.ENERGY)
 	own.bar = minf(own.bar + hurt * 0.10, Rules.TEAM_COST)
 	his.bar = minf(his.bar + hurt * 0.06, Rules.TEAM_COST)
 	var edge: bool = h.get("lamina", false) and att.blade()

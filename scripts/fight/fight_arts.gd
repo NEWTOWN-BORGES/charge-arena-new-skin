@@ -6,6 +6,7 @@ extends Node3D
 const Steel = preload("res://scripts/fight/fight_steel.gd")
 const Props = preload("res://scripts/fight/fight_props.gd")
 const Light = preload("res://scripts/presentation/light_shapes.gd")
+const PUFF := Color("e6dfd2")
 
 var game
 var _wait: Array = []                # [segundos, função]
@@ -13,7 +14,7 @@ var _held: Array = []                # {att, vic, h, t, as}
 var _stuck: Array = []               # os objetos que ficam presos a alguém: {node, on, at}
 var _worn: Array = []                # o que anda com o corpo durante um golpe: {f, n, nodes, step}
 var _own := {}                       # "lutador coisa" -> o objeto dele, sempre o mesmo de golpe para golpe
-var _yard := {}                      # MAGNUS -> os dois punhos de sucata que lhe obedecem
+var _yard := {}                      # MAGNUS -> os dois punhos de sucata que lhe obedecem; ÓRBITA -> as três luas
 
 func _init(p_game) -> void:
 	game = p_game
@@ -67,10 +68,16 @@ func carry(dt: float) -> void:
 		for node in w.nodes:
 			if is_instance_valid(node) and not _worn.any(func(o): return node in o.nodes):
 				node.visible = false
-	for team in 2:
-		var f = game.leader(team)
-		if f != null and f.kit.get("escola", "") == "iman":
-			_magnet(f, dt)
+	var about: Array = [game.leader(0), game.leader(1)]
+	for f in _yard:                          # quem saiu do ringue leva as suas consigo
+		if f not in about:
+			about.append(f)
+	for f in about:
+		if not is_instance_valid(f):
+			continue
+		match String(f.kit.escola):
+			"iman": _magnet(f, dt)
+			"astros": _astros(f, dt)
 
 ## O objeto de `f` chamado `what`: faz-se uma vez, esconde-se no fim do golpe e volta a usar-se.
 func own(f, what: String, maker: Callable) -> Node3D:
@@ -631,16 +638,26 @@ func _order(att, path: Callable, leads := 0) -> void:
 		_yard[att].n = att.blows
 		_yard[att].leads = leads
 
-## Os dois punhos de sucata andam à volta do MAGNUS, seguem o que ele faz com as mãos e caem com ele.
-func _magnet(f, dt: float) -> void:
-	var here: bool = not f.broken and f.state not in ["fora", "ult", "sai"] and f.robot != null and f.robot.visible
+## O que anda sempre com `f` enquanto ele está no ringue (`many`: o nome de cada peça): aparece com ele e desaparece com ele.
+func _company(f, dt: float, many: Array) -> Dictionary:
+	var here: bool = not f.broken and f == game.leader(f.team) and f.state not in ["fora", "ult", "sai"] and f.robot != null and f.robot.visible
 	if not _yard.has(f):
 		if not here:
-			return
-		_yard[f] = {"path": Callable(), "n": -1, "leads": 0, "on": 0.0, "at": {1: f.chest(), -1: f.chest()}, "age": randf() * 9.0}
+			return {}
+		var at := {}
+		for k in many:
+			at[k] = f.chest()
+		_yard[f] = {"path": Callable(), "n": -1, "leads": 0, "on": 0.0, "at": at, "age": randf() * 9.0}
 	var y: Dictionary = _yard[f]
 	y.on = move_toward(y.on, 1.0 if here else 0.0, dt * (3.6 if here else 7.0))
 	y.age += dt
+	return y
+
+## Os dois punhos de sucata andam à volta do MAGNUS, seguem o que ele faz com as mãos e caem com ele.
+func _magnet(f, dt: float) -> void:
+	var y := _company(f, dt, [1, -1])
+	if y.is_empty():
+		return
 	var way: Vector3 = f.ahead()
 	var right := way.cross(Vector3.UP)
 	for s in [1, -1]:
@@ -882,3 +899,657 @@ func _ariete(att, h: Dictionary, _seconds: float) -> void:
 		var way: Vector3 = att.ahead()
 		var right := way.cross(Vector3.UP)
 		return [att.chest() + way * lerpf(0.7, 1.5, smoothstep(lands - 0.08, lands, t)) + right * s * 0.42, way, 60.0, 1.25])
+
+# ================================================================ ÓRBITA
+
+const MOON := 1.05
+
+## Três luas andam sempre à roda da ÓRBITA, cada uma na sua órbita. Num golpe vão aonde `path(lua 0..2, segundo do gesto)` as mandar:
+## [sítio, quanto teima, tamanho], ou [] para continuarem a girar. `leads` é a que deixa rasto (1..3).
+func _astros(f, dt: float) -> void:
+	var y := _company(f, dt, [0, 1, 2])
+	if y.is_empty():
+		return
+	var way: Vector3 = f.ahead()
+	var right := way.cross(Vector3.UP)
+	for k in 3:
+		var moon := own(f, "lua%d" % k, func() -> Node3D: return game.props.put("lua%d" % k, f, MOON))
+		moon.visible = y.on > 0.02
+		if not moon.visible:
+			y.at[k] = f.chest()
+			continue
+		var a: float = y.age * (1.9 + 0.25 * k) + TAU * k / 3.0
+		var want: Vector3 = f.chest() + Vector3(0, 0.12, 0) + Basis(way, [0.34, -0.42, 0.10][k]) * (right * cos(a) + way * sin(a)) * (1.02 + 0.10 * k)
+		var firm := 16.0
+		var size := 1.0
+		match String(f.state):
+			"guarda":                            # em roda à frente dela, como um escudo
+				want = f.chest() + way * 0.82 + (right * cos(a * 3.0) + Vector3.UP * sin(a * 3.0)) * 0.46
+				firm = 26.0
+			"atingido", "voa", "levanta":
+				want = f.chest() - way * 0.5 + right * (k - 1) * 0.8 - Vector3(0, 0.35, 0)
+				firm = 5.0
+			"chao":
+				want = f.position + right.rotated(Vector3.UP, TAU * k / 3.0) * 1.2 + Vector3(0, 0.26, 0)
+				firm = 6.0
+			"energia":
+				want = f.chest() + right.rotated(Vector3.UP, y.age * 8.0 + TAU * k / 3.0) * 1.15 + Vector3(0, 0.35 * sin(y.age * 5.0 + k * 2.0), 0)
+				firm = 30.0
+			"investida":                         # atrás dela, em fila, como a cauda de um cometa
+				want = f.chest() - way * (0.5 + 0.55 * k) + right * 0.3 * sin(y.age * 11.0 + k * 2.1)
+				firm = 20.0
+			"ataque":
+				if y.n == f.blows and y.path.is_valid():
+					var told: Array = y.path.call(k, f.clip_t)
+					if not told.is_empty():
+						want = told[0]
+						firm = told[1]
+						size = told[2] if told.size() > 2 else 1.0
+		var was: Vector3 = y.at[k]
+		y.at[k] = want if firm >= 150.0 else was.lerp(want, 1.0 - exp(-dt * firm))
+		y["big%d" % k] = lerpf(y.get("big%d" % k, 1.0), size, 1.0 - exp(-dt * 20.0))
+		var at: Vector3 = y.at[k]
+		at.y = maxf(at.y, 0.28)
+		size = MOON * float(y["big%d" % k]) * smoothstep(0.0, 1.0, y.on)
+		moon.global_transform = Transform3D(Basis.from_euler(Vector3(0.35 * k, y.age * (1.3 + 0.5 * k), 0.2)).scaled(Vector3.ONE * maxf(size, 0.02)), at)
+		var ran := at - was
+		if y.leads == k + 1 and y.n == f.blows and firm >= 60.0 and ran.length() > 0.12:
+			var edge := ran.cross(game.camera.global_position - at).normalized() * 0.21 * size
+			f._trail.add(at - edge, at + edge)
+
+## Uma lua sai disparada, bate e ressalta para a órbita. `bend`: quanto a viagem dela se curva.
+func _send_moon(att, h: Dictionary, which: int, bend: float) -> void:
+	var lands: float = att.hit_at()
+	var fly := 0.085 if bend == 0.0 else 0.11
+	var side := 1.0 if which == 0 else -1.0
+	var start := {"at": null}
+	_order(att, func(k: int, t: float) -> Array:
+		if k != which:
+			return []
+		var goal := _goal(att, h)
+		var way: Vector3 = (goal - att.chest()).normalized()
+		var right := way.cross(Vector3.UP).normalized()
+		var home: Vector3 = att.chest() + right * side * 0.85 + way * 0.1 + Vector3(0, 0.30, 0)
+		if t < lands - fly:
+			return [home, 45.0, 1.15]
+		if t < lands + 0.03:
+			if start.at == null:
+				start.at = home
+			var x := clampf((t - lands + fly) / fly, 0.0, 1.0)
+			var from: Vector3 = start.at
+			var mid := from.lerp(goal, 0.55) + right * side * bend
+			return [from.lerp(mid, x).lerp(mid.lerp(goal - way * 0.28, x), x), 200.0, 1.5]
+		if t < lands + 0.26:
+			var x := (t - lands - 0.03) / 0.23
+			return [goal - way * (0.28 + 1.3 * x) + right * side * 0.9 * x + Vector3(0, 0.95 * sin(x * PI), 0), 90.0, lerpf(1.5, 1.0, x)]
+		return [], which + 1)
+
+func _lua_direita(att, h: Dictionary, _seconds: float) -> void:
+	_send_moon(att, h, 0, 0.0)
+
+func _lua_curva(att, h: Dictionary, _seconds: float) -> void:
+	_send_moon(att, h, 1, 1.5)
+
+## A lua bateu: lascas de pedra clara e pó.
+func _lua_toca(att, vic, way: Vector3, got: String, _h: Dictionary, _n: int) -> void:
+	if got == "":
+		return
+	var at: Vector3 = vic.chest() - way * 0.25
+	game.fx.debris(at, [Color("cbc6d6"), Color("9d97b0")], 5, 6.0, 0.08, 0.7)
+	game.look.ring(at, 0.1, 0.9, 0.05, att.shot, 0.18)
+	game.fx.sparks(at, tones(att)[1], 8, 8.0, 0.06, 0.28, -way + Vector3(0, 0.4, 0), 60.0, -4.0)
+
+## As três à volta dela numa roda larga: a cada pancada passa uma pelo rival.
+func _rodopio_luas(att, h: Dictionary, _seconds: float) -> void:
+	var lands: float = att.hit_at()
+	var last: float = lands + float(h.cada) * (int(h.vezes) - 1)
+	var turn: float = TAU / 3.0 / float(h.cada)
+	_order(att, func(k: int, t: float) -> Array:
+		if t > last + 0.18:
+			return []
+		var out := (att.ahead() as Vector3).rotated(Vector3.UP, TAU * k / 3.0 - turn * (t - lands))
+		var far := lerpf(1.1, clampf(att.far(), 1.5, 3.1), smoothstep(0.0, lands, t))
+		return [att.chest() + out * far + Vector3(0, 0.15 * sin(t * 8.0 + k * 2.0), 0), 170.0 if t > lands * 0.5 else 40.0, 1.35], 1)
+
+## O poço: um ponto preto à frente dela, com as luas a cair para lá, e tudo o que está perto vai atrás.
+func _poco(att, h: Dictionary, seconds: float) -> void:
+	var lands: float = att.hit_at()
+	var vic = att.foe()
+	var light: Color = tones(att)[1]
+	var eye := func() -> Vector3: return att.chest() + (att.ahead() as Vector3) * 1.35 + Vector3(0, 0.05, 0)
+	game.sound.at("inspira", att.chest(), 1.0, 1.25)
+	game.grand.omen(eye, att.shot, 0.80, seconds + 0.22)
+	for k in 6:
+		later(seconds * 0.2 * k, func() -> void:
+			if att.state != "ataque" or att.hit != h:
+				return
+			var heart: Vector3 = eye.call()
+			game.look.ring(heart, 1.8 - 0.16 * k, 0.12, 0.05, att.shot, 0.22)
+			if att.far() < float(h.alcance) + 0.8:
+				for j in 2:
+					var from: Vector3 = vic.chest() + Vector3(randf_range(-0.4, 0.4), randf_range(-0.6, 0.6), randf_range(-0.4, 0.4))
+					game.look.bolts.stroke([from, from.lerp(heart, 0.6) + Vector3(0, randf_range(-0.3, 0.3), 0), heart], 0.028, light, 0.13))
+	_order(att, func(k: int, t: float) -> Array:
+		if t > lands + 0.28:
+			return []
+		var way: Vector3 = att.ahead()
+		var a := t * 26.0 + TAU * k / 3.0
+		var out := lerpf(1.0, 0.40, smoothstep(0.0, lands, t))
+		return [eye.call() + (way.cross(Vector3.UP) * cos(a) + Vector3.UP * sin(a)) * out + way * 0.14 * sin(a * 2.0), 130.0, 0.85])
+
+## Um golpe que cai do céu segue o rival até faltarem `before` segundos; depois já não muda de sítio, e é aí que se chama `go(sítio)`.
+func _lock(att, h: Dictionary, seconds: float, before: float, go := Callable()) -> void:
+	var vic = att.foe()
+	var n: int = att.blows
+	att.aim = vic.position * Vector3(1, 0, 1)
+	later(maxf(seconds - before, 0.0), func() -> void:
+		if not is_instance_valid(att) or att.state != "ataque" or att.blows != n:
+			return
+		att.aim = ((vic.position - att.position) * Vector3(1, 0, 1)).limit_length(float(h.alcance)) + att.position * Vector3(1, 0, 1)
+		if go.is_valid():
+			go.call(ground(att.aim)))
+
+## Aponta para o céu, e o céu responde: um meteoro em diagonal, a deitar fogo.
+func _meteoro(att, h: Dictionary, seconds: float) -> void:
+	var fall := 0.21
+	var vic = att.foe()
+	game.look.mark(ground(vic.position), 3.4, Light.Mark.SEAL, att.shot, seconds + 0.15)
+	game.grand.glint(func() -> Vector3: return att.limb_ends("r")[1], att.shot, 0.7, 0.22)
+	_lock(att, h, seconds, fall, func(at: Vector3) -> void:
+		var back: Vector3 = -(att.ahead() as Vector3)
+		var from := at + back * 5.4 + Vector3(0, 8.6, 0) + back.cross(Vector3.UP) * 2.0
+		var rock: MeshInstance3D = game.props.put("meteoro0", null, 2.1)
+		game.sound.at("meteoro", at, 0.9, 1.25)
+		game.props.run(rock, fall, func(node: Node3D, k: float, _d: float) -> void:
+			var here := from.lerp(at + Vector3(0, 0.5, 0), k)
+			node.transform = Transform3D(Basis.from_euler(Vector3(k * 7.0, k * 4.0, 1.0)).scaled(Vector3.ONE * 2.1), here)
+			game.fx.fire(here, Color("ff9a4a"), 4, 1.1, 0.35, 0.5, 1.0)
+			game.fx.sparks(here, Color("ffd9a0"), 3, 6.0, 0.10, 0.35, (from - at).normalized(), 24.0, -2.0)))
+
+func _meteoro_bate(att, _vic, _way: Vector3, _got: String, _h: Dictionary, _n: int) -> void:
+	var at := ground(att.aim)
+	var ways := []
+	for k in 6:
+		ways.append(Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 6.0 + 0.3))
+	game.look.explosion(at, 2.1, Color("ff9a4a"), true)
+	game.props.crack(at, 1.5, 2.3)
+	game.grand.rocks(at, ways, 2.3, [Color("fff1d8"), Color("ffc27a"), Color("ff7a2a"), Color("6a3a5a")], {"vida": 1.0, "tamanho": 0.62, "pedra": game.map.rubble(), "corre": 0.06})
+	game.look.ring(at + Vector3(0, 0.2, 0), 0.6, 4.0, 0.12, att.shot, 0.38)
+	game.sound.at("meteoro_cai", at, 1.0)
+	game.quake(at, 0.9)
+
+## A gravidade ao contrário: as pedras do chão sobem, as luas sobem em espiral, e ele com elas.
+func _sem_peso(att, h: Dictionary, seconds: float) -> void:
+	var lands: float = att.hit_at()
+	var vic = att.foe()
+	game.look.mark(ground(vic.position), 3.6, Light.Mark.VORTEX, att.shot, seconds + 0.5)
+	game.sound.at("inspira", vic.chest(), 0.9, 1.3)
+	for k in 5:
+		later(seconds * 0.2 * k, func() -> void:
+			if att.state == "ataque" and att.hit == h:
+				var at := ground(vic.position) + Vector3(randf_range(-0.9, 0.9), 0.1, randf_range(-0.9, 0.9))
+				game.fx.debris(at, game.map.rubble(), 3, 4.0, 0.11, 0.9)
+				game.look.bolts.stroke([at, at + Vector3(0, randf_range(1.0, 2.2), 0)], 0.022, tones(att)[1], 0.16))
+	later(seconds, func() -> void:
+		if att.state == "ataque" and att.hit == h:
+			var at := ground(_goal(att, h))
+			for k in 3:
+				later(0.05 * k, func() -> void: game.look.ring(at + Vector3(0, 0.2 + 0.9 * k, 0), 1.5 - 0.2 * k, 0.5, 0.07, att.shot, 0.28)))
+	_order(att, func(k: int, t: float) -> Array:
+		if t > lands + 0.34:
+			return []
+		var goal := _goal(att, h)
+		var a := t * 17.0 + TAU * k / 3.0
+		var up := smoothstep(lands - 0.10, lands + 0.26, t)
+		return [Vector3(goal.x, lerpf(0.35, 3.3, up) + 0.32 * k, goal.z) + Vector3(cos(a), 0, sin(a)) * lerpf(1.15, 0.75, up), 110.0, 1.2], 1)
+
+## Uma das luas cresce lá em cima até tapar o rival, e cai.
+func _lua_cai(att, h: Dictionary, seconds: float) -> void:
+	var lands: float = att.hit_at()
+	var vic = att.foe()
+	var drop := 0.09
+	game.look.mark(ground(vic.position), 3.4, Light.Mark.SEAL, att.shot, seconds + 0.12)
+	game.sound.at("carrega", att.chest(), 0.8, 0.85)
+	_lock(att, h, seconds, drop)
+	_order(att, func(k: int, t: float) -> Array:
+		if k != 2:
+			return []
+		var high := maxf(vic.position.y, 0.0) + 3.9
+		if t < lands - drop:
+			return [vic.position * Vector3(1, 0, 1) + Vector3(0, high, 0), 24.0, lerpf(1.0, 3.7, smoothstep(0.0, lands - drop, t))]
+		if t < lands + 0.30:
+			return [att.aim * Vector3(1, 0, 1) + Vector3(0, lerpf(high, 0.62, clampf((t - lands + drop) / drop, 0.0, 1.0)), 0), 200.0, 3.7]
+		return [])
+
+func _lua_pisa(att, vic, _way: Vector3, got: String, h: Dictionary, _n: int) -> void:
+	var at := ground(att.aim if h.has("raio") or got == "" else vic.position)
+	game.props.crack(at, 1.6, 2.3)
+	game.look.ring(at + Vector3(0, 0.1, 0), 0.8, 3.8, 0.11, att.shot, 0.4)
+	game.look.mark(at, 5.0, Light.Mark.SHOCK, tones(att)[1], 0.5)
+	game.fx.debris(at + Vector3(0, 0.3, 0), game.map.rubble(), 16, 8.0, 0.14, 0.9)
+	game.fx.smoke(at + Vector3(0, 0.2, 0), PUFF, 14, 1.9, 1.0, 1.0, 0.4)
+	game.sound.at("lua_forte", at, 0.9, 0.9)
+	game.quake(at, 0.9)
+
+## O anel de Saturno à roda dela: abre até ao rival, rala-o e no fim atira-o para longe.
+func _saturno(att, h: Dictionary, _seconds: float) -> void:
+	var lands: float = att.hit_at()
+	var last: float = lands + float(h.cada) * (int(h.vezes) - 1)
+	var ring := own(att, "anel", func() -> Node3D: return game.props.put("anel", att, 1.0))
+	game.sound.at("gira_forte", att.chest(), 1.0, 0.7)
+	wear(att, [ring], func(t: float, _dt: float) -> void:
+		var size := lerpf(0.5, clampf(att.far(), 1.7, 3.3) + 0.25, smoothstep(0.0, lands, t))
+		size = lerpf(size, 4.6, smoothstep(last, last + 0.14, t))
+		var stays := 1.0 - smoothstep(last + 0.10, last + 0.26, t)
+		var turn := Basis.from_euler(Vector3(0.12 * sin(t * 9.0), -t * 11.0, 0.12 * cos(t * 9.0)))
+		ring.global_transform = Transform3D(turn * Basis.from_scale(Vector3(size, maxf(size * 1.1 * stays, 0.02), size)), att.chest() - Vector3(0, 0.10, 0)))
+
+## Ela é que é o cometa: as luas à frente, em triângulo, e a cauda atrás.
+func _cometa(att, _h: Dictionary, seconds: float) -> void:
+	var lands: float = att.hit_at()
+	var t4 := tones(att)
+	game.sound.at("meteoro", att.chest(), 0.7, 1.5)
+	game.grand.moon(att.chest(), Vector3.UP, att.ahead(), 1.35, t4, {"vida": seconds + 0.20, "abertura": 3.4, "grosso": 0.34,
+		"passo": func(p: Dictionary, _k: float, _d: float) -> void: p.node.global_position = att.chest() + (att.ahead() as Vector3) * 0.35})
+	wear(att, [], func(t: float, _dt: float) -> void:
+		if t < lands + 0.16:
+			var way: Vector3 = att.ahead()
+			game.fx.sparks(att.chest() - way * 0.3 + Vector3(randf_range(-0.4, 0.4), randf_range(-0.4, 0.4), randf_range(-0.4, 0.4)), t4[1 + randi() % 2], 3, 7.0, 0.10, 0.45, -way, 16.0, -1.0)
+			game.fx.glow(att.chest() - way * 0.6, t4[2], 0.5, 0.25))
+	_order(att, func(k: int, t: float) -> Array:
+		if t > lands + 0.20:
+			return []
+		var way: Vector3 = att.ahead()
+		var a := t * 24.0 + TAU * k / 3.0
+		return [att.chest() + way * 0.95 + (way.cross(Vector3.UP) * cos(a) + Vector3.UP * sin(a)) * 0.5, 120.0], 1)
+
+# ================================================================ BATIDA
+
+const SHOCK_BLUE := Color("bfe9ff")
+
+## O traço do coração de `a` a `b`: liso, o salto, a queda, e liso outra vez.
+func _ecg(a: Vector3, b: Vector3, tall: float, wide: float, tone: Color, life: float) -> void:
+	var line := []
+	for p: Vector2 in [Vector2(0, 0), Vector2(0.24, 0), Vector2(0.31, 0.16), Vector2(0.38, 0), Vector2(0.44, -0.22), Vector2(0.51, 1.0), Vector2(0.59, -0.55), Vector2(0.66, 0), Vector2(0.75, 0.24), Vector2(0.83, 0), Vector2(1, 0)]:
+		line.append(a.lerp(b, p.x) + Vector3(0, tall * p.y, 0))
+	game.look.bolts.stroke(line, wide, tone, life)
+
+## Cada pancada dela é uma batida: o traço passa pelo rival e ouve-se.
+func _pulso(att, vic, _way: Vector3, got: String, h: Dictionary, _n: int) -> void:
+	if got == "":
+		return
+	var much := 1.35 if h.get("forte", false) or h.tipo != "leve" else 1.0
+	var at: Vector3 = vic.chest()
+	var side: Vector3 = game.camera.global_transform.basis.x
+	_ecg(at - side * 1.3 * much, at + side * 1.3 * much, 0.75 * much, 0.045 * much, tones(att)[1], 0.20)
+	game.look.ring(at, 0.15, 1.1 * much, 0.06, att.shot, 0.22)
+	game.sound.at("coracao", at, 0.9 * much, 1.3)
+
+## As pás do desfibrilhador: esfrega-as uma na outra, saltam faíscas, e aponta-as.
+func _pas(att, _h: Dictionary, _seconds: float) -> void:
+	var lands: float = att.hit_at()
+	var two := [own(att, "pa_d", func() -> Node3D: return game.props.put("pa", att, 1.4)), own(att, "pa_e", func() -> Node3D: return game.props.put("pa", att, 1.4))]
+	game.sound.at("carrega", att.chest(), 1.0, 1.55)
+	wear(att, two, func(t: float, _dt: float) -> void:
+		var hands: Array = [att.limb_ends("r"), att.limb_ends("l")]
+		var size := 1.4 * smoothstep(0.0, 0.08, t)
+		for k in 2:
+			var arm: Vector3 = (hands[k][1] - hands[k][0]).normalized()
+			var other: Vector3 = (hands[1 - k][1] - hands[k][1]).normalized()
+			var way := other.lerp(arm, smoothstep(lands - 0.10, lands - 0.04, t)).normalized()
+			two[k].global_transform = Transform3D(Props.facing(way, 0.0, maxf(size, 0.02)), (hands[k][1] as Vector3) + way * 0.06)
+		if t < lands - 0.08 and randf() < 0.55:
+			var a: Vector3 = two[0].global_position
+			var b: Vector3 = two[1].global_position
+			game.look.bolts.stroke([a, b], 0.03, SHOCK_BLUE, 0.07, 0.22)
+			game.fx.sparks((a + b) * 0.5, SHOCK_BLUE, 4, 6.0, 0.06, 0.3, Vector3.UP, 80.0, -9.0)
+			if randf() < 0.4:
+				game.sound.at("raio", (a + b) * 0.5, 0.45, 1.6))
+
+## CARREGAR... JÁ! O choque atravessa-o e o traço dá um salto do tamanho dele.
+func _choca(att, vic, way: Vector3, got: String, _h: Dictionary, _n: int) -> void:
+	var at: Vector3 = vic.chest() if got != "" else att.chest() + way * 1.3
+	var t4 := tones(att)
+	var side: Vector3 = game.camera.global_transform.basis.x
+	game.grand.star(at, 1.15, Color.WHITE, SHOCK_BLUE, 0.16)
+	for k in 2:
+		later(0.11 * k, func() -> void:
+			game.look.ring(at, 0.2, 2.5 + 0.9 * k, 0.10, t4[1] if k == 0 else SHOCK_BLUE, 0.32)
+			game.sound.at("coracao", at, 1.3, 1.1))
+	for k in 7:
+		var out := Vector3(randf_range(-1, 1), randf_range(-0.8, 1), randf_range(-1, 1)).normalized()
+		game.look.bolts.stroke([at + out * 0.25, at + out * randf_range(1.0, 1.7)], 0.05, SHOCK_BLUE, 0.18, 0.26)
+	_ecg(at - side * 2.7, at + side * 2.7, 1.6, 0.085, t4[1], 0.36)
+	game.fx.sparks(at, SHOCK_BLUE, 26, 12.0, 0.08, 0.5)
+	game.sound.at("trovao", at, 0.9, 1.35)
+	game.sound.at("raio", at, 1.0, 1.0)
+	game.quake(at, 0.6)
+	_push_back(att, way, 4.0)
+
+## A seringa do tamanho de um braço, empunhada como um punhal.
+func _seringa(att, h: Dictionary, _seconds: float) -> void:
+	var lands: float = att.hit_at()
+	var shot := own(att, "seringa", func() -> Node3D: return game.props.put("seringa", att, 3.6))
+	game.sound.at("poe_placa", att.chest(), 0.7, 1.4)
+	wear(att, [shot], func(t: float, _dt: float) -> void:
+		var ends: Array = att.limb_ends("r")
+		var arm: Vector3 = (ends[1] - ends[0]).normalized()
+		var to: Vector3 = (_goal(att, h) - ends[1]).normalized()
+		var way := to.lerp(arm + Vector3(0, -0.5, 0), smoothstep(lands - 0.06, lands, t)).normalized()
+		shot.global_transform = Transform3D(Props.facing(way, t * 2.0, maxf(3.6 * smoothstep(0.0, 0.10, t), 0.02)), (ends[1] as Vector3) + way * 0.30))
+
+## Crava, e o que sai dele cura-a a ela.
+func _suga(att, vic, _way: Vector3, got: String, _h: Dictionary, _n: int) -> void:
+	if got == "":
+		return
+	game.look.ring(vic.chest(), 1.3, 0.15, 0.07, att.shot, 0.26)
+	game.sound.at("crava", vic.chest(), 1.0, 1.15)
+	if got != "acerta":
+		return
+	game.look.drain(vic, att, att.shot)
+	game.sound.at("tiro_dreno", vic.chest(), 1.0, 0.9)
+	var side: Dictionary = game.sides[att.team]
+	side.life = minf(side.life + 14.0, game.Rules.LIFE)
+
+## Bate com as mãos no chão e a batida corre pelo ringue fora: um traço de coração que levanta quem apanha.
+func _compasso(att, h: Dictionary, seconds: float) -> void:
+	var slam := seconds * 0.63
+	var n: int = att.blows
+	game.sound.at("inspira", att.chest(), 0.6, 1.4)
+	later(slam, func() -> void:
+		if att.state != "ataque" or att.blows != n:
+			return
+		var from := ground(att.position + att.ahead() * 0.7)
+		var way: Vector3 = ((_goal(att, h) - from) * Vector3(1, 0, 1)).normalized()
+		var t4 := tones(att)
+		game.look.ring(from + Vector3(0, 0.1, 0), 0.3, 2.0, 0.09, att.shot, 0.26)
+		game.props.crack(from, 0.7, 1.4)
+		game.sound.at("abalo", from, 0.8, 1.3)
+		game.quake(from, 0.45)
+		for k in 5:
+			later((seconds - slam) * k / 4.0, func() -> void:
+				var a := from + way * (0.3 + 1.15 * k) + Vector3(0, 0.12, 0)
+				_ecg(a, a + way * 1.25, 1.05 + 0.16 * k, 0.075, t4[1], 0.30)
+				game.fx.sparks(a + way * 0.6, att.shot, 7, 8.0, 0.08, 0.4, Vector3.UP, 26.0, -9.0)
+				game.look.mark(a + way * 0.6, 1.5, Light.Mark.SHOCK, att.shot, 0.4)
+				game.sound.at("coracao", a, 0.7, 1.1 + 0.08 * k)))
+
+func _eletro(att, vic, _way: Vector3, got: String, _h: Dictionary, _n: int) -> void:
+	if got == "":
+		return
+	var at: Vector3 = vic.chest()
+	for k in 5:
+		var a := TAU * k / 5.0
+		var out := Vector3(cos(a), 0, sin(a)) * 0.6
+		game.look.bolts.stroke([ground(at) + out * 1.5, at + out + Vector3(0, 0.9, 0)], 0.05, SHOCK_BLUE if k % 2 == 0 else tones(att)[1], 0.18, 0.2)
+	game.look.ring(at, 0.3, 1.8, 0.08, att.shot, 0.28)
+	game.sound.at("raio", at, 0.9, 1.1)
+
+# ================================================================ HÉLIO e POENTE
+
+## Um aro de frente para `way`: o ar furado por uma estocada.
+func _hoop(at: Vector3, way: Vector3, from: float, to: float, thick: float, tone: Color, life: float) -> void:
+	game.look.ring(at, from, to, thick, tone, life).basis = Basis.looking_at(way, Vector3.UP if absf(way.y) < 0.95 else Vector3.RIGHT) * Basis(Vector3.RIGHT, PI * 0.5)
+
+func _ponta(att, vic, way: Vector3, got: String, _h: Dictionary, n: int) -> void:
+	var tip: Vector3 = att.mouth()
+	var aim := _to(att, vic, way) if got != "" else way
+	var t4 := tones(att)
+	game.look.bolts.stroke([tip - aim * 1.2, tip + aim * (0.9 + 0.12 * n)], 0.045, t4[1], 0.12)
+	_hoop(tip + aim * 0.15, aim, 0.08, 0.62 + 0.10 * n, 0.045, att.shot, 0.16)
+	game.fx.sparks(tip, att.shot, 5, 9.0, 0.06, 0.22, aim, 20.0, 0.0)
+
+## A volta inteira abre uma coroa de sol à roda dele.
+func _coroa(att, _vic, way: Vector3, _got: String, _h: Dictionary, _n: int) -> void:
+	var t4 := tones(att)
+	game.grand.moon(att.chest(), way.cross(Vector3.UP), way, 2.3, t4, {"vida": 0.36, "abertura": 6.0, "grosso": 0.32, "onda": 1.0})
+	game.look.ring(att.chest() - Vector3(0, 0.1, 0), 1.2, 3.0, 0.07, t4[1], 0.28)
+	for k in 10:
+		var out := Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 10.0)
+		game.fx.sparks(att.chest() + out * 1.6, t4[1], 3, 6.0, 0.08, 0.35, out, 20.0, -3.0)
+	game.sound.at("chama", att.chest(), 0.7, 1.4)
+
+## O sol nasce-lhe atrás da cabeça e a luz junta-se na ponta da arma.
+func _junta_sol(att, h: Dictionary, seconds: float) -> void:
+	var t4 := tones(att)
+	var tip := func() -> Vector3: return att.limb_ends("r")[1]
+	var behind: Vector3 = att.chest() - (att.ahead() as Vector3) * 0.75 + Vector3(0, 0.75, 0)
+	behind += (behind - game.camera.global_position).normalized() * 0.9
+	game.powers._sun(behind, game.camera.global_position - behind, 1.30, seconds + 0.40)
+	game.sound.at("carrega", att.chest(), 1.0, 1.2)
+	game.grand.omen(tip, att.shot, 0.62, seconds)
+	for k in 7:
+		later(seconds * (0.08 + 0.11 * k), func() -> void:
+			if att.state == "ataque" and att.hit == h:
+				var at: Vector3 = tip.call()
+				var out := Vector3(randf_range(-1, 1), randf_range(-0.3, 1), randf_range(-1, 1)).normalized() * 1.5
+				game.look.bolts.stroke([at + out, at], 0.04, t4[1], 0.15))
+
+## A arma feita uma roda de fogo à volta da mão.
+func _roda_fogo(att, vic, way: Vector3, got: String, _h: Dictionary, n: int) -> void:
+	var hub: Vector3 = (att.robot.get_node("Gun") as Node3D).global_position
+	if n % 2 == 0:
+		game.grand.moon(hub, Vector3.UP.rotated(way.cross(Vector3.UP), n * 1.1), way.rotated(way.cross(Vector3.UP), n * 1.1), 1.75, tones(att), {"vida": 0.20, "abertura": 5.7, "grosso": 0.20})
+	if got != "":
+		game.fx.sparks(vic.chest(), tones(att)[1], 6, 9.0, 0.07, 0.25, Vector3.UP + way * 0.3, 40.0, -8.0)
+
+## Uma coluna de luz: o miolo da cor dele, não branco.
+func _light_column(att, at: Vector3, radius: float, tall: float, life: float) -> void:
+	var t4 := tones(att)
+	game.grand.column(at, radius, tall, [(t4[0] as Color).lerp(t4[1], 0.65), t4[1], t4[2], t4[3]], life)
+
+## Onde a arma bate no chão.
+func _under(att, vic, way: Vector3, got: String) -> Vector3:
+	return ground(vic.position if got != "" else att.position + way * 1.9)
+
+func _sol_corta(att, vic, way: Vector3, got: String, _h: Dictionary, _n: int) -> void:
+	var at := _under(att, vic, way, got)
+	var t4 := tones(att)
+	_light_column(att, at, 0.40, 5.6, 0.55)
+	game.look.explosion(at, 1.7, att.shot, false)
+	game.props.crack(at, 1.25, 2.1)
+	game.grand.rocks(at, [way.rotated(Vector3.UP, 0.3), way, way.rotated(Vector3.UP, -0.3)], 2.6, t4, {"vida": 1.0, "tamanho": 0.60, "pedra": game.map.rubble(), "corre": 0.10})
+	game.look.ring(at + Vector3(0, 0.1, 0), 0.5, 3.6, 0.10, t4[1], 0.36)
+	game.sound.at("explode", at, 0.9, 1.1)
+	game.sound.at("chama", at, 0.9, 0.9)
+	game.quake(at, 0.8)
+
+## O corte para cima deixa um crescente de luz a subir.
+func _aurora(att, _vic, way: Vector3, _got: String, _h: Dictionary, _n: int) -> void:
+	var t4 := tones(att)
+	var from: Vector3 = att.chest() + way * 0.7
+	game.grand.moon(from, Vector3.UP, way, 1.9, t4, {"vida": 0.42, "abertura": 3.5, "grosso": 0.38,
+		"passo": func(p: Dictionary, k: float, _d: float) -> void: p.node.global_position = from + Vector3(0, 2.0 * k, 0) + way * 0.5 * k})
+	game.fx.sparks(from, t4[1], 16, 10.0, 0.08, 0.45, Vector3.UP + way * 0.2, 26.0, -8.0)
+	game.sound.at("chama", from, 0.6, 1.5)
+
+## A espada cravada: o chão acende-se como um relógio de sol e a luz sobe à volta da lâmina.
+func _relogio_sol(att, vic, way: Vector3, got: String, _h: Dictionary, _n: int) -> void:
+	var at := _under(att, vic, way, got)
+	var t4 := tones(att)
+	game.look.mark(at, 5.0, Light.Mark.SEAL, att.shot, 0.95)
+	_light_column(att, at, 0.28, 4.6, 0.42)
+	for k in 12:
+		var out := Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 12.0)
+		game.look.bolts.stroke([at + out * 0.9 + Vector3(0, 0.08, 0), at + out * (2.6 if k % 3 == 0 else 1.9) + Vector3(0, 0.08, 0)], 0.055, t4[1], 0.34)
+	game.props.crack(at, 1.0, 1.9)
+	game.sound.at("crava", at, 1.0, 0.9)
+	game.sound.at("sol_tique" if game.sound.has("sol_tique") else "chama", at, 0.8, 1.1)
+	game.quake(at, 0.6)
+
+## Um crescente que sai da lâmina quando ela passa à frente (`start`, parte do tempo) e chega ao rival no instante do golpe.
+func _fly_crescent(att, h: Dictionary, seconds: float, start: float, size: float, dark := false) -> void:
+	var n: int = att.blows
+	later(seconds * start, func() -> void:
+		if att.state != "ataque" or att.blows != n:
+			return
+		var from: Vector3 = att.chest() + (att.ahead() as Vector3) * 0.8
+		var goal := _goal(att, h)
+		var way := (goal - from).normalized()
+		var fly := seconds * (1.0 - start)
+		var t4 := tones(att)
+		var skins: Array = [[t4[2], 1.0], [Color.WHITE, 0.90]] if not dark else [[t4[1], 1.10], [t4[2], 1.04], [Color("07040e"), 0.95]]
+		for k in skins.size():
+			var one: Node3D = game.powers._crescent(size * float(skins[k][1]), skins[k][0])
+			(one.material_override as StandardMaterial3D).render_priority = k
+			if dark:                              # a noite não brilha: tapa o que está atrás
+				(one.material_override as StandardMaterial3D).blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+				(one.material_override as StandardMaterial3D).albedo_color = skins[k][0]
+			var turn := Props.facing(way, 0.42)
+			game.props.run(one, fly + 0.13, func(node: Node3D, x: float, _d: float) -> void:
+				var t := x * (fly + 0.13)
+				var over := maxf(t - fly, 0.0)
+				var wide := smoothstep(-0.4, 1.0, t / fly) * (1.0 + over * 3.0)
+				node.global_transform = Transform3D(turn.scaled(Vector3(wide, wide, wide * maxf(1.0 - over / 0.13, 0.05))), from.lerp(goal, minf(t / fly, 1.0)) + way * (over * 22.0 + 0.01 * k) + Vector3(0, 0.004 * k, 0)))
+		game.sound.at("zas_forte", from, 1.0, 0.9 if dark else 1.2))
+
+func _onda_sol(att, h: Dictionary, seconds: float) -> void:
+	_fly_crescent(att, h, seconds, 0.66, 1.9)
+
+## O dardo: uma lança de luz igual à dele voa da mão e atravessa o rival.
+func _dardo(att, h: Dictionary, seconds: float) -> void:
+	var n: int = att.blows
+	var start := 0.64
+	game.sound.at("carrega", att.chest(), 0.8, 1.5)
+	later(seconds * start, func() -> void:
+		if att.state != "ataque" or att.blows != n:
+			return
+		var from: Vector3 = att.mouth()
+		var goal := _goal(att, h)
+		var way := (goal - from).normalized()
+		var fly := seconds * (1.0 - start)
+		var spear: MeshInstance3D = game.props.put("dardo", att, 1.0)
+		var gone := {"by": from}
+		game.sound.at("solta", from, 0.9, 1.3)
+		_hoop(from, way, 0.2, 1.2, 0.07, att.shot, 0.22)
+		game.props.run(spear, fly + 0.20, func(node: Node3D, x: float, _d: float) -> void:
+			var t := x * (fly + 0.20)
+			var at := from.lerp(goal, t / fly)
+			node.global_transform = Transform3D(Props.facing(way, t * 30.0, 1.15), at)
+			game.look.bolts.stroke([gone.by, at], 0.05, tones(att)[2], 0.18)
+			game.fx.fire(at - way * 0.5, Color("ff8a3a"), 2, 0.55, 0.25)
+			gone.by = at))
+
+func _dardo_bate(att, vic, way: Vector3, got: String, _h: Dictionary, _n: int) -> void:
+	if got == "":
+		return
+	_hoop(vic.chest(), way, 0.3, 2.2, 0.09, att.shot, 0.30)
+	game.fx.sparks(vic.chest() + way * 0.4, tones(att)[1], 20, 12.0, 0.08, 0.4, way, 30.0, -5.0)
+	game.sound.at("chama", vic.chest(), 0.8, 1.2)
+
+## O sol põe-se em cima dele: meio disco no chão, a coluna e a terra em brasa para a frente.
+func _ocaso(att, vic, way: Vector3, got: String, _h: Dictionary, _n: int) -> void:
+	var at := _under(att, vic, way, got)
+	var t4 := tones(att)
+	game.powers._sun(at + Vector3(0, 0.25, 0), game.camera.global_position - at, 1.7, 0.60)
+	_light_column(att, at, 0.36, 4.2, 0.46)
+	game.props.crack(at, 1.3, 2.2)
+	game.grand.rocks(at, [way.rotated(Vector3.UP, 0.5), way.rotated(Vector3.UP, 0.17), way.rotated(Vector3.UP, -0.17), way.rotated(Vector3.UP, -0.5)], 2.3, t4, {"vida": 1.0, "tamanho": 0.56, "pedra": game.map.rubble(), "corre": 0.08})
+	game.look.ring(at + Vector3(0, 0.1, 0), 0.5, 3.4, 0.10, t4[1], 0.34)
+	game.sound.at("crava", at, 1.0, 0.85)
+	game.sound.at("explode", at, 0.9, 0.95)
+	game.quake(at, 0.8)
+
+# ================================================================ ECLIPSE
+
+## Preto por dentro, com a borda na cor dele.
+func _night(att) -> Array:
+	var t4 := tones(att)
+	return [t4[0], t4[2], Color("1c1030"), Color("07040e")]
+
+## A mão esquerda aberta: o vazio junta-se na palma e o rival vai atrás do que lhe foge.
+func _garra(att, h: Dictionary, seconds: float) -> void:
+	var vic = att.foe()
+	var t4 := tones(att)
+	var palm := func() -> Vector3: return (att.limb_ends("l")[1] as Vector3) + (att.ahead() as Vector3) * 0.28
+	game.sound.at("inspira", att.chest(), 1.0, 0.8)
+	game.grand.omen(palm, att.shot, 0.85, seconds + 0.20)
+	for k in 6:
+		later(seconds * 0.19 * k, func() -> void:
+			if att.state != "ataque" or att.hit != h:
+				return
+			var hand: Vector3 = palm.call()
+			game.look.ring(hand, 1.1 - 0.08 * k, 0.08, 0.05, att.shot, 0.20)
+			if att.far() < float(h.alcance) + 0.8:
+				game.look.ring(vic.chest(), 1.5 - 0.16 * k, 0.5, 0.05, t4[2], 0.18)
+				for j in 2:
+					var from: Vector3 = vic.chest() + Vector3(randf_range(-0.4, 0.4), randf_range(-0.7, 0.7), randf_range(-0.4, 0.4))
+					game.look.bolts.stroke([from, from.lerp(hand, 0.5) + Vector3(0, randf_range(-0.4, 0.4), 0), hand], 0.032, t4[1 + j], 0.14))
+
+## Ergue a espada com as duas mãos e a noite junta-se nela: a lua dele nasce por trás.
+func _junta_noite(att, _h: Dictionary, seconds: float) -> void:
+	game.reaper.moonrise(att)
+	game.grand.omen(func() -> Vector3: return att.limb_ends("r")[1], att.shot, 0.95, seconds)
+	game.sound.at("carrega", att.chest(), 1.0, 0.75)
+
+## O golpe que fecha: o chão abre-se num vórtice e uma coluna preta sobe.
+func _noite(att, vic, way: Vector3, got: String, _h: Dictionary, _n: int) -> void:
+	var at := _under(att, vic, way, got)
+	var t4 := tones(att)
+	game.grand.vortex(at, 2.7, t4, 1.0)
+	game.grand.black_star(at + Vector3(0, 1.0, 0), 1.9, att.shot, 0.28)
+	game.grand.column(at, 0.62, 5.4, [Color("0d0718"), Color("2c1458"), t4[2], t4[1]], 0.55)
+	game.props.crack(at, 1.6, 2.4)
+	game.reaper.planted(att, 1.35)
+	game.look.ring(at + Vector3(0, 0.1, 0), 0.6, 4.2, 0.12, t4[2], 0.40)
+	game.sound.at("colapso", at, 0.9, 1.15)
+	game.sound.at("talho_forte", at, 1.0, 0.7)
+	game.quake(at, 1.0)
+
+## A sombra dele corre pelo chão até ficar debaixo do rival.
+func _sombra(att, h: Dictionary, seconds: float) -> void:
+	var from: Vector3 = ground(att.position + att.ahead() * 0.6)
+	var vic = att.foe()
+	game.sound.at("some", att.chest(), 0.9, 0.7)
+	for k in 6:
+		later(seconds * 0.13 * k, func() -> void:
+			if att.state == "ataque" and att.hit == h:
+				var at := from.lerp(ground(vic.position), (k + 1) / 6.0)
+				game.fx.smoke(at + Vector3(0, 0.08, 0), Color("1a0f2a"), 4, 0.75, 0.45, 0.4, 0.15)
+				game.fx.sparks(at + Vector3(0, 0.1, 0), att.shot, 3, 3.0, 0.06, 0.3, Vector3.UP, 50.0, -3.0))
+	_lock(att, h, seconds, 0.09, func(at: Vector3) -> void: game.look.mark(at, 3.4, Light.Mark.VORTEX, att.shot, 0.7))
+
+## E dela saem os espinhos.
+func _espinhos(att, _vic, _way: Vector3, _got: String, _h: Dictionary, _n: int) -> void:
+	var at := ground(att.aim)
+	game.props.crack(at, 1.1, 1.7)
+	for k in 6:
+		var a := TAU * k / 5.0 + 0.4
+		var spot := at + (Vector3.ZERO if k == 0 else Vector3(cos(a), 0, sin(a)) * randf_range(0.75, 1.1))
+		var size := 1.25 if k == 0 else randf_range(0.62, 0.86)
+		var turn := Basis(Vector3.UP, randf() * TAU) if k == 0 else Basis(Vector3(-sin(a), 0, cos(a)), -0.42) * Basis(Vector3.UP, randf() * TAU)
+		var wait := 0.0 if k == 0 else 0.012 * k
+		var node: MeshInstance3D = game.props.put("espinho%d" % (k % 2), att, 0.02)
+		game.props.run(node, 0.95, func(n_: Node3D, x: float, _d: float) -> void:
+			var t := x * 0.95 - wait
+			var up := (1.0 - pow(1.0 - clampf(t / 0.08, 0.0, 1.0), 3.0)) * (1.0 + 0.16 * exp(-maxf(t, 0.0) * 14.0))
+			var down := smoothstep(0.62, 0.93, x * 0.95)
+			n_.transform = Transform3D(turn.scaled(Vector3(size, size * maxf(up, 0.02), size)), spot - Vector3(0, 2.4 * size * down + 0.04, 0)))
+	game.fx.debris(at, game.map.rubble(), 12, 8.0, 0.13, 0.9)
+	game.fx.smoke(at + Vector3(0, 0.15, 0), Color("2a1a40"), 10, 1.4, 0.8, 0.8, 0.5)
+	game.sound.at("crava", at, 1.0, 0.7)
+	game.sound.at("raiz", at, 0.7, 0.8)
+	game.quake(at, 0.55)
+
+## A espada até meio no chão, com um corte que se vê de alto a baixo.
+func _sentenca(att, vic, way: Vector3, got: String, _h: Dictionary, _n: int) -> void:
+	var at := _under(att, vic, way, got)
+	game.steel.gash(at + Vector3(0, 1.4, 0), Vector3.UP + way * 0.15, _night(att), 3.8, 0.28, 0.16)
+	game.grand.black_star(at + Vector3(0, 0.5, 0), 2.0, att.shot, 0.28)
+	game.props.crack(at, 1.35, 2.1)
+	game.reaper.planted(att, 1.15)
+	game.sound.at("talho_forte", at, 0.9, 0.75)
+	game.quake(at, 0.7)
+
+func _onda_noite(att, h: Dictionary, seconds: float) -> void:
+	_fly_crescent(att, h, seconds, 0.70, 2.2, true)
+
+## Já está do outro lado, de costas; só então o corte se abre.
+func _corte_atrasado(att, vic, way: Vector3, _got: String, _h: Dictionary, _n: int) -> void:
+	var at: Vector3 = vic.chest()
+	var side: Vector3 = way.cross(Vector3.UP)
+	game.grand.black_star(at, 2.6, att.shot, 0.30)
+	for a: float in [0.55, -0.55]:
+		game.steel.gash(at, side + Vector3(0, a, 0), _night(att), 3.2, 0.26, 0.11)
+	game.sound.at("talho_forte", at, 1.0, 0.85)
+	game.quake(at, 0.45)
