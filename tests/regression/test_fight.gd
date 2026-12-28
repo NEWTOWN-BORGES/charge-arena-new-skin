@@ -111,6 +111,7 @@ func run() -> void:
 	await styles()
 	await forms()
 	await thunder()
+	await tides()
 	await worlds()
 	await grips()
 	await steel()
@@ -819,7 +820,7 @@ func styles() -> void:
 		var kit: Dictionary = Rules.kit_of(skin)
 		schools[kit.escola] = true
 		strings[str(kit.base)] = true
-	check(schools.size() == 16 and strings.size() == 16, "Sixteen ways of fighting, none like another")
+	check(schools.size() == 17 and strings.size() == 17, "Seventeen ways of fighting, none like another")
 	for skin in [0, 1, 2, 4, 5, 6, 8, 9, 10, 11, 21, 16]:
 		var base: int = Rules.base_of(skin)
 		fresh([base, 3 if base != 3 else 7, 7], [0 if base != 0 else 8, 3, 7], 2.0)
@@ -1103,6 +1104,86 @@ func thunder() -> void:
 	await until(func(): return g.phase == "luta", 9.0)
 	await frames(10)
 	check(god._choir.is_empty(), "And they leave with it")
+
+## O REI DOS MARES: tridente na direita, gancho na esquerda, perna de pau; cada golpe sobe a maré e, com ela cheia, sai uma baleia.
+func tides() -> void:
+	await form_of(9, "REI DOS MARES", "mare", "musica_mar", ["Head"])
+	var me = g.leader(0)
+	var foe = g.leader(1)
+	var king = g.forms.mod(me)
+	var many := func(what: String) -> int: return me.robot.find_children(what, "Node3D", true, false).size()
+	check(many.call("RHelm") == 1 and many.call("RSail?") == 2 and many.call("RTail?") == 2 and many.call("RFish?") == 3 and many.call("RParrot") == 1, "The wheel, the sails, the fish and the parrot came aboard")
+	check(me.eye().y > 1.48, "And he stands taller (eyes at %.2f)" % me.eye().y)
+	# O tridente: de pé quando está quieto, e no seguimento do braço quando espeta. O braço nunca passa a canhão.
+	await frames(40)
+	var spear: Dictionary = king._spears[me.id]
+	check(spear.node.visible and spear.way.y > 0.92 and me._deploy < 0.05, "At rest the trident stands in his fist (%.2f)" % spear.way.y)
+	again(2.6)
+	me.start_attack("base", 0)
+	await until(func(): return me.connected, 1.0)
+	var arm: Array = me.limb_ends("r")
+	check((arm[1] - arm[0]).normalized().dot(spear.way) > 0.95 and spear.node.global_position.distance_to(arm[0]) < 1.0, "And follows his arm when he thrusts (%.2f)" % (arm[1] - arm[0]).normalized().dot(spear.way))
+	check(foe.position.distance_to(arm[1]) < 2.2, "With its point on the rival (%.1f)" % foe.position.distance_to(arm[1]))
+	# A maré.
+	var soft := {"dano": 4.0, "tipo": "leve", "tom": Color.WHITE, "para": 0.0}
+	again(2.4)
+	king._tide[me.id] = 0.0
+	for k in 7:
+		foe.safe = 0.0
+		g.strike(me, foe, soft)
+	check(king._tide[me.id] == 7.0, "Every blow raises the tide (%.1f)" % king._tide[me.id])
+	var before: float = g.sides[1].life
+	foe.safe = 0.0
+	g.strike(me, foe, soft)
+	var after: float = g.sides[1].life
+	check(after < before and after > before - 12.0 and king._tide[me.id] == 0.0, "The eighth calls the whale")
+	check(await until(func(): return g.sides[1].life < after - 20.0, 1.2) and foe.state in ["voa", "atingido", "chao"], "Which comes up under the rival a moment later (%.0f, %s)" % [after - g.sides[1].life, foe.state])
+	check(king._tide[me.id] == 0.0, "And the whale itself raises nothing")
+	g.sides[1].life = Rules.LIFE
+	again(2.4)
+	king._tide[me.id] = 7.0
+	g.strike(me, foe, soft)
+	after = g.sides[1].life
+	foe.loose()
+	foe.enter("livre")
+	foe.position += foe.ahead().cross(Vector3.UP) * 4.0
+	await frames(40)
+	check(g.sides[1].life == after, "Whoever gets out in time escapes it")
+	again(2.4)
+	king._tide[me.id] = 0.0
+	for k in 6:
+		foe.safe = 0.0
+		g.strike(me, foe, soft.merged({"vezes": 6}))
+	check(absf(king._tide[me.id] - 2.04) < 0.05, "A flurry counts for less (%.2f)" % king._tide[me.id])
+	# No mar o chão não parte.
+	check(g.forms.sea(Vector3.ZERO), "The field is his sea")
+	var loose: int = g.props.get_child_count()
+	g.props.crack(Vector3(1, 0, 1), 1.0)
+	g.props.wedge(Vector3(1, 0, -1), Vector3.FORWARD, 0.6)
+	check(g.props.get_child_count() == loose, "Where nothing cracks: it splashes")
+	# A onda da investida.
+	again(5.0)
+	me.go = Vector3(0, 0, 1)
+	me.press("investida")
+	await frames(6)
+	check(king._surf.has(me.id), "He dashes on top of a wave")
+	me.go = Vector3.ZERO
+	await until(func(): return not king._surf.has(me.id), 2.0)
+	check(not king._surf.has(me.id), "Which breaks when he stops")
+	# A ultimate: o navio dele, com ele à proa; no fim não fica nada no campo e as contas são as do SAQUE.
+	again(3.0)
+	g.sides[1].life = 420.0
+	g.sides[0].awake_t = 20.0
+	me.press("ult")
+	await until(func(): return not king._set.is_empty(), 4.0)
+	check(king._set.size() == 1 and king._set[0].node.is_inside_tree(), "His ultimate brings the ship")
+	await until(func(): return king._set.is_empty() or float(king._set[0].t) > 0.45, 1.0)
+	check(me.position.y > 1.0 and me.state == "ult", "With him at the bow (%.1f m up)" % me.position.y)
+	await until(func(): return g.phase == "luta", 9.0)
+	await frames(10)
+	var hurt: float = 420.0 - g.sides[1].life
+	check(king._set.is_empty() and me.position.y < 0.1, "Which goes down with the scene")
+	check(absf(hurt - (238.0 * 1.2 + 24.0 * Rules.AWAKE_FORCE) * float(me.kit.forca)) < 1.0, "It takes what SAQUE does, and the blow that opens it (%.0f)" % hurt)
 
 ## As coisas dos dois mundos que cresceram do lado errado da fronteira: [as do jardim, as das nuvens, quantas há ao todo].
 func strays() -> Array:

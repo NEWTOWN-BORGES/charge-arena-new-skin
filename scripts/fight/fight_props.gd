@@ -168,6 +168,9 @@ func scrap(k := -1, size := 1.0) -> MeshInstance3D:
 ## Um buraco: o soalho ou a pedra levantam-se de repente à volta de `at`, ficam um bocado e descem.
 func crack(at: Vector3, radius: float, seconds := 2.4) -> void:
 	at = Vector3(at.x, 0.0, at.z)
+	if game.forms.sea(at):
+		game.forms.act("racha", [at, radius])
+		return
 	if Vector2(at.x, at.z).length() + radius * 0.7 > game.map.radius:
 		at = Vector3(at.x, 0, at.z).limit_length(maxf(game.map.radius - radius * 0.7, 0.0))
 	game.sound.at("tabuas" if wood() else "pedras", at, clampf(radius * 0.55, 0.6, 1.1), clampf(1.5 / maxf(radius, 0.5), 0.75, 1.15))
@@ -182,6 +185,9 @@ func crack(at: Vector3, radius: float, seconds := 2.4) -> void:
 ## Uma cunha do chão a romper, inclinada para `way`.
 func wedge(at: Vector3, way: Vector3, size: float, seconds := 1.0) -> void:
 	if Vector2(at.x, at.z).length() > game.map.radius - 0.3:
+		return
+	if game.forms.sea(at):
+		game.forms.act("racha", [Vector3(at.x, 0, at.z), size * 0.7])
 		return
 	game.sound.at("tabuas" if wood() else "pedras", at, 0.55, _dice.randf_range(1.0, 1.3))
 	var node := put(("cunha_madeira%d" if wood() else "cunha_pedra%d") % (_dice.randi() % 2))

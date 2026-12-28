@@ -19,6 +19,16 @@
 "wav",
 1
 ],
+"agua_bate": [
+4,
+"wav",
+1
+],
+"agua_corte": [
+3,
+"wav",
+1
+],
 "ancora": [
 2,
 "ogg",
@@ -49,6 +59,11 @@
 "ogg",
 2
 ],
+"baleia": [
+2,
+"ogg",
+2
+],
 "barreira": [
 2,
 "wav",
@@ -63,6 +78,16 @@
 2,
 "ogg",
 1
+],
+"bolha": [
+4,
+"wav",
+1
+],
+"bolha_abre": [
+1,
+"ogg",
+2
 ],
 "botao": [
 1,
@@ -254,6 +279,11 @@
 "wav",
 1
 ],
+"jato": [
+2,
+"wav",
+1
+],
 "ko": [
 2,
 "ogg",
@@ -293,6 +323,11 @@
 3,
 "wav",
 1
+],
+"mar_abre": [
+1,
+"ogg",
+2
 ],
 "meteoro": [
 3,
@@ -334,6 +369,11 @@
 "ogg",
 2
 ],
+"musica_mar": [
+1,
+"ogg",
+2
+],
 "musica_navio": [
 1,
 "ogg",
@@ -345,6 +385,11 @@
 2
 ],
 "ohh": [
+3,
+"ogg",
+2
+],
+"onda_mar": [
 3,
 "ogg",
 2
@@ -367,6 +412,11 @@
 "perfeita": [
 2,
 "ogg,wav",
+1
+],
+"perna_pau": [
+2,
+"wav",
 1
 ],
 "placa": [
@@ -418,6 +468,11 @@
 5,
 "wav",
 1
+],
+"sino_navio": [
+1,
+"ogg",
+2
 ],
 "soco": [
 5,

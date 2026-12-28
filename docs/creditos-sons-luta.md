@@ -32,6 +32,8 @@ vivo (eco de cada campo, câmara lenta, música que se baixa para os golpes gran
 | Madeira, fogo, mar e vento | `tree-creaking`, `fire-crackling` | AntumDeluge |
 | | `fireplace-sound-loop` | PagDev |
 | | `water-waves` | transitking |
+| | `40-cc0-water-splash-slime-sfx` | rubberduck |
+| | `bubbles-pop` | farfadet46 |
 | | `beach-ocean-waves` | jasinski |
 | | `wind-whoosh-loop` | SketchMan3 |
 | | `solo-seagull-sound-effects` | Rango Mango |
@@ -47,6 +49,7 @@ vivo (eco de cada campo, câmara lenta, música que se baixa para os golpes gran
 | Música da última ronda | `boss-battle-music` («Epic Boss Battle») | Juhani Junkala (SubspaceAudio) |
 | Música do BROTO EM FLOR | `bosskoto` («Boss_Koto») | G_P |
 | Música do FAÍSCA CELESTE | `boss-battle-2-symphonic-metal` | nene |
+| Música do REI DOS MARES | `pirates-orchestra-208` («Pirate's Orchestra») | Dizzy Crow |
 
 Para os voltar a fazer: descarregar cada pacote para uma pasta com o nome da página e correr
 `python3 tools/compose_fight_real.py <pasta>` (precisa de `numpy` e do `ffmpeg`).

@@ -57,6 +57,8 @@ TOE_OUT = 11.0
 HAND = 1.06
 ID = Matrix.Identity(4)
 LEG = {"hip": HIP, "knee": KNEE, "ankle": ANKLE, "toe_out": TOE_OUT}
+# Para o jogo: as pernas direitas (a anca fica à mesma altura do chão), o cotovelo do braço que se transforma e a cintura.
+STRAIGHT, ELBOW_AT, WAIST_AT = (0.2415, 0.2265), (0.330, 0.874, 0.028), (0, 0.770, 0.004)
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 # A cabeça e a bacia são desenhadas nas medidas do GANCHO capitão (1,76 m) e postas no sítio por estas matrizes.
 TOP_Y = 1.1650

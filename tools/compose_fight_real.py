@@ -33,6 +33,7 @@ PACOTES = {
     "mar": "battle-at-sea", "exp": "chunky-explosion", "lon": "muffled-distant-explosion", "tro": "rain-long-thunder", "fol": "20-rustles-dry-leaves", "pas": "fantozzis-footsteps-grasssand-stone",
     "pa2": "footsteps-leather-cloth-armor", "arv": "tree-creaking", "ond": "water-waves", "pra": "beach-ocean-waves", "ven": "wind-whoosh-loop", "pub": "crowd-shoutingspeaking-ambience",
     "pal": "applause-in-a-large-hall-or-church", "gri": "female-warrior-cheer", "gai": "solo-seagull-sound-effects", "fog": "fire-crackling", "lar": "fireplace-sound-loop", "tam": "horde-war-drums-loop",
+    "agu": "40-cc0-water-splash-slime-sfx", "pop": "bubbles-pop", "pir": "pirates-orchestra-208",
     "bat": "52-cc0-drums-and-synths", "ove": "overloading-sound", "med": "medieval-sound-effects-weapon-impacts",
     "ani": "determination-anime-style-music", "per": "determined-pursuit-epic-orchestra-loop", "bos": "boss-battle-music",
     "kot": "bosskoto", "nen": "boss-battle-2-symphonic-metal",
@@ -891,6 +892,100 @@ def _(k):       # o buraco negro puxa tudo
     return sala(abre(mistura((n(aperta(grave * g, 2.6)), 0, 0), (n(vento * g), 0, -3), (n(eq(inverte(fim(tudo("lon", "muffled_distant_explosion"), d)), ("lp", 700, 1))), 0, -6)), 14, .7, k), 1.4, -12.0, 3000.0, seed=3, largo=True)
 
 
+# ================================================================ o mar do GANCHO transformado
+def _vaga(k, segundos, tons=-3.0):
+    """Uma onda a rebentar, das gravadas na praia."""
+    z = ataque(tudo("pra", de(["wave_01_cc0-18363__jasinski__alkaibeach", "wave_02_cc0-18363__jasinski__alkaibeach", "wave_03_cc0-18363__jasinski__alkaibeach", "wave_04_cc0-18363__jasinski__alkaibeach"], k)), .30, 60.0)
+    return n(eq(fim(tom(z, tons), segundos, 1.3), ("hp", 60, 1), ("lp", 7500, 1)))
+
+
+@receita("agua_corte", 3, -14.0)
+def _(k):       # um corte de água: a lâmina assobia e a água vem agarrada a ela
+    d = .42
+    t = np.arange(int(d * SR)) / SR
+    sopro = varre(ruido(d, 160 + k), 700, 4200, .8) * np.interp(t, [0, .05, .14, d], [0, 1, .5, 0])
+    return cola(mistura((x("agu", de(["splash_08", "splash_06", "splash_14"], k), .55, ("hp", 240, 1), tons=de([-2, -4, -1], k)), 10, 0), (n(sopro), 0, -4), (x("agu", de(["splash_10", "splash_09", "slime_15"], k), .3, ("hp", 90, 1), tons=-2), 6, -5), (estrondo(190, 90, .14, 1.8, seed=k), 0, -10)), 1.7, 3.0, -19.0, .5, 6000.0, 30 + k)
+
+
+@receita("agua_bate", 4, -11.5)
+def _(k):       # a água a bater em chapa: pesada, com a pancada por baixo
+    return cola(mistura((x("agu", de(["splash_04", "splash_10", "splash_11", "splash_02"], k), .8, ("hp", 70, 1), tons=de([-3, -4, -5, -4], k)), 0, 0), (x("agu", de(["splash_07", "splash_05", "splash_01", "splash_12"], k), .7, ("hp", 500, 1), tons=-2), 14, -6), (x("soc", de(["hit24", "hit36", "hit21", "hit25"], k), .3, ("hp", 50, 1), ("lp", 4000, 1)), 0, -3), (x("que", de(["metal_hit_02", "metal_hit_04", "metal_hit_06", "metal_hit_05"], k), .25, ("hp", 220, 1), tons=-3), 1, -13), (estrondo(140, 46, .30, 2.4, seed=k), 0, -4)), 2.0, 4.0, -17.0, .7, 5200.0, 33 + k)
+
+
+@receita("onda_mar", 3, -10.0, True)
+def _(k):       # uma onda da altura de um navio a rebentar
+    cai = mistura((_vaga(k, 2.2, -5.0), 0, 0), (x("agu", "splash_07", 1.2, ("hp", 200, 1), tons=-6), 40, -3), (x("agu", "splash_04", 1.1, ("hp", 60, 1), tons=-8), 0, -1), (x("agu", "splash_01", 1.3, ("hp", 900, 1), tons=-3), 120, -9), (estrondo(92, 30, .9, 2.8, seed=k), 0, -1))
+    return sala(abre(aperta(cai / np.abs(cai).max(), 1.9), 16, .7, k), 1.5, -12.0, 4600.0, seed=36 + k, largo=True)
+
+
+@receita("jato", 2, -14.0)
+def _(k):       # a água sai com força de um cano de latão
+    d = .75
+    t = np.arange(int(d * SR)) / SR
+    env = np.interp(t, [0, .03, .30, d], [0, 1, .7, 0])
+    corre = tudo("agu", "loop_water_01")[int(.4 * SR):][:len(t)]
+    return cola(mistura((n(varre(ruido(d, 170 + k), 1500, 5200, .6) * env), 0, 0), (n(eq(corre, ("hp", 500, 1)) * env), 0, -4), (x("agu", "splash_12", .5, ("hp", 300, 1)), 0, -4), (x("agu", "bubble_01", .4, ("hp", 80, 1), tons=-5), 30, -10), (estrondo(170, 70, .2, 2.0, seed=k), 0, -7)), 1.8, 3.0, -18.0, .6, 6000.0, 40 + k)
+
+
+def _gota(de_, ate, segundos, seed=0):
+    """Uma bolha a cantar: um tom que sobe de repente, como as de sabão."""
+    t = np.arange(int(segundos * SR)) / SR
+    fr = de_ * (ate / de_) ** (t / segundos) ** .6
+    return n(np.sin(2 * np.pi * np.cumsum(fr) / SR + seed) * np.exp(-t / segundos * 4.5) * np.minimum(t / .003, 1))
+
+
+@receita("bolha", 4, -15.0)
+def _(k):       # uma pancada numa bolha: ela cede, canta e volta
+    return cola(mistura((x("agu", de(["bubble_01", "bubble_02", "bubble_03", "bubble_01"], k), .5, ("hp", 90, 1), tons=de([0, 3, -4, -3], k)), 0, 0), (_gota(210 + 40 * k, 620 + 70 * k, .20, k), 0, -4), (_gota(420 + 60 * k, 980, .14, k), 70, -11), (x("pop", "pop", .2, ("hp", 200, 1), tons=-5), 0, -9), (estrondo(160, 80, .16, 1.6, seed=k), 0, -8)), 1.5, 2.5, -16.0, .7, 6000.0, 44 + k)
+
+
+@receita("bolha_abre", 1, -15.0, True)
+def _(k):       # a bolha a encher à volta dele
+    d = .6
+    t = np.arange(int(d * SR)) / SR
+    sobe = np.sin(2 * np.pi * np.cumsum(150 * (3.4 ** (t / d))) / SR) * np.interp(t, [0, .3, .5, d], [0, 1, .7, 0])
+    ferve = tudo("agu", "loop_bubbles_1")[int(.6 * SR):][:len(t)] * np.interp(t, [0, .1, .5, d], [0, 1, .8, 0])
+    return sala(abre(mistura((n(sobe), 0, -3), (n(eq(ferve, ("hp", 200, 1))), 0, 0), (_gota(500, 1300, .16), 480, -7), (n(varre(ruido(d, 180), 500, 3800, .8) * np.interp(t, [0, .4, d], [0, 1, 0])), 0, -8)), 12, .6), .9, -13.0, 6000.0, seed=48, largo=True)
+
+
+@receita("sino_navio", 1, -13.0, True, .2)
+def _(k):       # o sino de bordo
+    d = 2.4
+    t = np.arange(int(d * SR)) / SR
+    y = sum(a * np.sin(2 * np.pi * 587 * r * t + j) * np.exp(-t * q) for j, (r, a, q) in enumerate(((.5, .5, 1.2), (1, 1, 1.6), (1.19, .6, 2.0), (1.5, .35, 2.4), (2.0, .7, 2.6), (2.53, .35, 3.6), (3.01, .4, 4.2), (4.17, .25, 6.0), (5.43, .18, 9.0))))
+    bate = x("cem", "bell_03", .6, ("hp", 900, 1))
+    return sala(abre(mistura((n(y * np.minimum(t / .002, 1)), 0, 0), (bate, 0, -8), (g("mace norse sword blade", 1, .12, ("hp", 900, 1)), 0, -12)), 11, .5), 1.8, -12.0, 6000.0, seed=49, largo=True)
+
+
+@receita("baleia", 2, -12.0, True, .3)
+def _(k):       # o canto dela: dois arcos de voz grave, a vibrar, com o peito a ressoar e o mar à volta
+    d = 2.6
+    t = np.arange(int(d * SR)) / SR
+    fr = np.interp(t, *([[0, .5, 1.1, 1.5, 2.1, d], [92, 168, 132, 210, 150, 84]] if k == 0 else [[0, .35, .9, 1.6, d], [150, 240, 118, 96, 70]]))
+    fr = fr * (1 + .018 * np.sin(2 * np.pi * 5.1 * t) + .010 * np.sin(2 * np.pi * 11.3 * t))
+    fase = 2 * np.pi * np.cumsum(fr) / SR
+    voz = sum(np.sin(fase * j + j) / j ** 1.15 for j in range(1, 13))
+    env = np.interp(t, [0, .25, .9, 1.25, 1.7, d], [0, 1, .55, 1, .8, 0])
+    voz = eq(aperta(voz * env / 3, 1.8), ("bell", 330, 9, 1.4), ("bell", 740, 7, 2.0), ("lp", 2600, 1), ("hp", 60, 1))
+    ar = varre(ruido(d, 190 + k), 300, 900, .9) * env
+    return sala(abre(mistura((n(voz), 0, 0), (n(ar), 0, -14), (_vaga(k, 2.4, -7.0), 0, -13)), 17, .7), 2.6, -7.0, 3200.0, seed=50 + k, largo=True)
+
+
+@receita("perna_pau", 2, -13.0)
+def _(k):       # a perna de pau no convés: seca, com o oco por baixo
+    return cola(mistura((x("mad", "impactwood15", .22, ("hp", 120, 1), ("lp", 6000, 1), tons=de([-3, -5], k)), 0, 0), (x("ce2", "wood_01", .3, ("hp", 90, 1), tons=-6), 0, -3), (x("bat", de(["kick5", "kick6"], k), .4, ("hp", 45, 1), ("lp", 1800, 1)), 0, -4), (x("agu", "splash_09", .3, ("hp", 300, 1)), 12, -8), (estrondo(150, 58, .28, 2.0, seed=k), 0, -4)), 1.9, 4.0, -17.0, .7, 4200.0, 52 + k)
+
+
+@receita("mar_abre", 1, -9.5, True, .3)
+def _(k):       # o mar a recuar e a levantar-se todo de uma vez à volta do campo
+    d = 1.1
+    t = np.arange(int(d * SR)) / SR
+    puxa = n(inverte(_vaga(2, d, -4.0))[:len(t)] * np.interp(t, [0, d], [.1, 1]))
+    sobe = n(varre(ruido(d, 200), 200, 2600, .8) * np.interp(t, [0, .9, d], [0, 1, .2]))
+    cai = mistura((_vaga(0, 2.8, -7.0), 0, 0), (_vaga(3, 2.6, -4.0), 260, -4), (x("agu", "splash_07", 1.2, ("hp", 200, 1), tons=-7), 0, -2), (x("exp", "chunky_explosion", 1.4, ("hp", 30, 1), ("lp", 2600, 1), tons=-6), 0, -4), (estrondo(84, 26, 1.6, 2.8), 0, 0))
+    return sala(abre(mistura((puxa, 0, -4), (sobe, 0, -7), (cai, d * 1000 - 20, 0)), 18, .7), 2.0, -10.0, 4200.0, seed=54, largo=True)
+
+
 # ================================================================ a imagem que se parte (a ultimate do FAÍSCA)
 @receita("vidro_racha", 2, -13.0, True, .2)
 def _(k):       # os cortes todos num só: o vidro estala de uma vez e fica a zunir, parado
@@ -1086,12 +1181,34 @@ def _guerra(a):
     return a + eq(t, ("hs", 6000, -4.0)) * (np.sqrt((a ** 2).mean()) / np.sqrt((t ** 2).mean())) * db(-3.5)
 
 
+def _gale(a):
+    """Os tambores de guerra mais devagar (8 compassos em 16 dos da música, a 180), a marcar as remadas, e a marujada a gritar no fim
+    de cada frase."""
+    t = tudo("tam", "hector", 2)
+    compasso = 4 * 60 / 180
+    alvo = int(round(16 * compasso * SR))
+    t = np.stack([np.interp(np.arange(alvo) * len(t) / alvo, np.arange(len(t)), t[:, c]) for c in (0, 1)], 1)
+    t = np.concatenate([t] * (len(a) // alvo + 1))[:len(a)]
+    forte = lambda z: np.sqrt((z ** 2).mean()) + 1e-9
+    y = a + eq(t, ("hp", 45, 1), ("hs", 5000, 3.0)) * (forte(a) / forte(t)) * db(-2.0)
+    vozes = np.zeros_like(y)
+    for b in range(7, len(a) // int(compasso * SR), 8):
+        for q in (0, 2):
+            grito = RECEITAS["tripulacao"][0]((b + q) % 4)
+            i = int((.0036 + b * compasso + q * compasso / 4) * SR)
+            grito = grito[:max(len(y) - i, 0)]
+            vozes[i:i + len(grito)] += grito
+    return y + vozes * (forte(a) / forte(vozes)) * db(-11.0)
+
+
 CICLOS = {"ar_estadio": (_ar_estadio, -23.0, 3), "ar_navio": (_ar_navio, -24.0, 3), "musica_estadio": (_musica("ani", "determination"), -15.0, 3.5), "musica_navio": (_musica("per", "pursuit_loop"), -15.0, 3.5),
     "musica_final": (_musica("bos", "looping]"), -15.0, 3.5),
     # A transformação do BROTO: 32 compassos a 130, a começar onde a música rebenta.
     "musica_flor": (_musica("kot", "boss_koto", (.460 + 8 * 240 / 130, .460 + 40 * 240 / 130)), -14.0, 3.5),
     # A do FAÍSCA: guitarras e orquestra a 145, com tambores de guerra. (No pacote os nomes dos dois ficheiros estão trocados.)
-    "musica_trovao": (_musica("nen", "opening", None, _guerra), -14.0, 3.5)}
+    "musica_trovao": (_musica("nen", "opening", None, _guerra), -14.0, 3.5),
+    # A do GANCHO: orquestra e acordeão a 180, do compasso 8 ao 88, com os tambores das galés e a marujada.
+    "musica_mar": (_musica("pir", "orchestra", (.0036 + 8 * 4 / 3, .0036 + 88 * 4 / 3), _gale), -14.0, 3.5)}
 
 
 # ================================================================ fazer

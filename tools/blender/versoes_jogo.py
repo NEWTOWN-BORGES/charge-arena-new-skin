@@ -125,6 +125,29 @@ def faisca_celeste(v):
     return parts, nodes
 
 
+def gancho_mares(v):
+    """A transformação da LUTA: a roda do leme nunca pára, as velas respiram, as abas, as plumas e o papagaio baloiçam e os peixes dão a volta à barriga."""
+    parts = {"parrot": light(loose(v.parrot), 0.8), **{f"fish{k}": loose(v.fish, k) for k in range(len(v.SHOAL))},
+             "plume": light(lambda p: v.plume(v.Through(jogo.Placed(p), v.HEAD)), 0.8)}
+    for i, s in enumerate((1, -1)):
+        parts[f"sail{i}"] = loose(v.sail, s)
+        parts[f"tail{i}"] = light(loose(v.tail, s), 0.8)
+
+    def nodes(entry, prefix):
+        for one in entry["nodes"]:
+            if one["name"] == "RHelm":
+                one.pop("track")
+                one.update(keys=STILL, spin=turn((0, 0, 1), 0.55))
+        for k, (_y, _far, _size, way, _start) in enumerate(v.SHOAL):
+            node(entry, prefix, f"RFish{k}", f"fish{k}", v.TANK, spin=turn((0, 1, 0), -way * (0.62 + 0.21 * k)))
+        node(entry, prefix, "RParrot", "parrot", v.PARROT, swing=[0.0, 1.0, 0.0, 0.200, 1.3, 0.0])
+        node(entry, prefix, "RPlume", "plume", v.HEAD @ Vector(v.PLUMES[1][0]), "Head", swing=[*bj.vec(Vector((0.62, 0.0, 0.78)).normalized()), 0.060, 1.40, 0.6])
+        for i, s in enumerate((1, -1)):
+            node(entry, prefix, f"RSail{i}", f"sail{i}", v.ROOT(s), swing=[*bj.vec(Vector((0.10, 1.0 * s, 0.22 * s)).normalized()), 0.085, 1.30, 0.0])
+            node(entry, prefix, f"RTail{i}", f"tail{i}", v.TAIL_AT(s), swing=[*bj.vec(Vector((1.0, 0.0, 0.35 * s)).normalized()), 0.120, 1.45, 1.1 * i])
+    return parts, nodes
+
+
 def bigorna_forja(v):
     v.APART = True
     parts = {f"fire{k}": loose(v.flames, k) for k in range(len(v.CHIMNEYS))}
@@ -194,6 +217,7 @@ VERSIONS = {        # módulo do modelo: (cozinheiro, prefixo, ficheiro, o que t
     "faisca_tempestade": ("faisca_novo_jogo", "faiscat_", "faiscatempestade.glb", None),
     "faisca_celeste": ("faisca_novo_jogo", "faiscac_", "faiscaceleste.glb", faisca_celeste),
     "batida_neon": ("batida_novo_jogo", "batidax_", "batidaneon.glb", None),
+    "gancho_mares": ("gancho_novo_jogo", "ganchom_", "ganchomares.glb", gancho_mares),
     "gancho_negro_novo": ("gancho_novo_jogo", "ganchoz_", "ganchonegro.glb", gancho_negro_novo),
 }
 

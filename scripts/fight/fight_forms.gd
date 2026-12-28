@@ -17,7 +17,7 @@ const Pecas = preload("res://scripts/presentation/pecas.gd")
 const NOISE := preload("res://art/fps/ruido.png")
 const CLOUDS := preload("res://art/fight/nuvens.png")
 ## O que cada forma tem de só seu, por robô base.
-const MODS := {7: preload("res://scripts/fight/forms/form_7.gd")}
+const MODS := {7: preload("res://scripts/fight/forms/form_7.gd"), 9: preload("res://scripts/fight/forms/form_9.gd")}
 const SPEED := 15.0                    # metros por segundo a que o mundo muda
 const REACH := 44.0
 const SKIES := [preload("res://shaders/fight_ceu.gdshader"), preload("res://shaders/fight_ceu_mar.gdshader")]
@@ -30,6 +30,9 @@ const PLACES := {
 	7: {"ceu_a": "c4e6ff", "ceu_b": "2f7fe4", "key": "fff0c8", "key_e": 1.50, "fill": "cfe4ff", "fill_e": 0.85, "estilo": 2, "musica": "musica_trovao",
 		"chao": ["6fb9f7", "ffffff", "ffe9a6", "f2b632"], "ar": ["fff2b0", "ffffff"], "sobe": 0.9, "grao": 0.050, "estica": 1.6,
 		"clima": {"navio": [1.12, 1.06, 0.96, 0.95], "estadio": [1.70, 1.62, 1.50, 0.95], "treino": [1.10, 1.06, 0.98, 0.95]}},
+	9: {"ceu_a": "ffd6a0", "ceu_b": "1fa9c4", "key": "ffe4b8", "key_e": 1.50, "fill": "b8f2f6", "fill_e": 0.85, "estilo": 3, "musica": "musica_mar",
+		"chao": ["2cc3d0", "8defe2", "f2ffff", "fff0b4"], "ar": ["f2ffff", "9af4ff"], "sobe": 0.55, "grao": 0.060, "estica": 1.0,
+		"clima": {"navio": [1.10, 1.06, 1.00, 0.95], "estadio": [1.62, 1.64, 1.58, 0.95], "treino": [1.06, 1.06, 1.02, 0.95]}},
 }
 
 var game
@@ -330,6 +333,10 @@ static func holds(lay: Dictionary, at: Vector3) -> bool:
 		return true
 	return lay.foe.z < Vector2(at.x - lay.foe.x, at.z - lay.foe.y).length() - 1.0
 
+## Se em `at` o chão é o mar do REI DOS MARES: aí nada parte, salta água.
+func sea(at: Vector3) -> bool:
+	return _lays.any(func(lay): return lay.base == 9 and holds(lay, at))
+
 ## Um golpe forte da equipa `team` empurra a fronteira.
 func push(team: int, big: bool) -> void:
 	if halved() and who != null and other != null:
@@ -471,6 +478,10 @@ func step(dt: float) -> void:
 	for base in _mods:
 		_mods[base].tick(dt)
 
+func carry(dt: float) -> void:
+	for base in _mods:
+		_mods[base].carry(dt)
+
 func tick(dt: float) -> void:
 	_mount(dt)
 	if _busy <= 0.0 and who == null or _floors.is_empty() or _of != game.map:
@@ -501,7 +512,14 @@ func tick(dt: float) -> void:
 		_spread()
 	_border(dt)
 	var night: float = game.map._night
+	var feet := [Vector3(99, 99, 0), Vector3(99, 99, 0)]
+	for f in game.pilots:
+		if f.visible and f.state != "fora" and f == game.leader(f.team):
+			feet[f.team] = Vector3(f.position.x, f.position.z, clampf(1.0 - f.position.y * 1.6, 0.0, 1.0))
 	for lay in _lays:
+		if lay.place.estilo == 3:
+			lay.paint.set_shader_parameter("pe_a", feet[0])
+			lay.paint.set_shader_parameter("pe_b", feet[1])
 		lay.paint.set_shader_parameter("onda", lay.reach * much)
 		lay.paint.set_shader_parameter("noite", night)
 	_air.set_shader_parameter("quanto", much)

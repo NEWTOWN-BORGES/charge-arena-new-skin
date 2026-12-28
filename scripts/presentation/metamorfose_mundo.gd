@@ -11,12 +11,13 @@ const SKY := preload("res://shaders/metamorfose_ceu.gdshader")
 const SKIES := {
 	3: ["ffe9dc", "2f9cf0", "fff8f6", "dcaed0", "ffe9a8", 0.0, "a4d2ee"],
 	7: ["cfe9ff", "0f5fdc", "ffffff", "86aeee", "ffdc80", 0.03, "b4d6ff"],
+	9: ["fff0cc", "16a0cc", "fffdf6", "a6dfe6", "ffe2a0", 0.02, "bdeef2"],
 }
 const MEADOW := preload("res://shaders/fight_prado.gdshader")
 const DUST := preload("res://shaders/fight_poalha.gdshader")
 const RINGS := [0.0, 3.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.5, 25.0, 28.0, 32.0, 36.0, 40.0, 44.0, 49.0, 55.0, 62.0, 70.0, 78.0, 86.0, 96.0, 110.0, 130.0]
 ## As cristas de cada terra, da mais perto para a mais longe: [a que distância, que largura, que altura].
-const RIDGES := {0: [[22.0, 6.5, 1.8], [42.0, 11.0, 6.2], [84.0, 24.0, 15.5]], 2: [[17.0, 5.0, 0.9], [36.0, 10.0, 3.4], [78.0, 24.0, 10.5]]}
+const RIDGES := {0: [[22.0, 6.5, 1.8], [42.0, 11.0, 6.2], [84.0, 24.0, 15.5]], 2: [[17.0, 5.0, 0.9], [36.0, 10.0, 3.4], [78.0, 24.0, 10.5]], 3: [[26.0, 7.0, 0.7], [48.0, 10.0, 1.9], [86.0, 16.0, 4.2]]}
 const TURNS := 84
 ## As peças de cada mundo: [malha, onde, tamanho, volta, quanto se perde no ar, quanto boia]. As primeiras veem-se com o telemóvel ao
 ## alto; as do fim, de lado, só num ecrã deitado.
@@ -24,6 +25,14 @@ const PIECES := {
 	3: [["gigante1", Vector3(-1.85, 0, -8.2), 0.68, 0.35], ["gigante2", Vector3(1.95, 0, -9.4), 0.80, -0.4], ["folhagem0", Vector3(-1.7, -0.1, -9.6), 0.42, 0.2], ["folhagem1", Vector3(1.9, -0.1, -10.6), 0.42, -0.5],
 		["gigante0", Vector3(-2.5, 0, -14.5), 0.95, 0.3], ["gigante1", Vector3(2.9, 0, -16.5), 1.05, -0.35], ["gigante2", Vector3(-0.9, 0, -22.0), 1.05, 0.1], ["gigante0", Vector3(1.9, 0, -27.0), 1.25, -0.1],
 		["gigante1", Vector3(5.2, 0, -8.5), 1.0, -0.6], ["folhagem0", Vector3(-4.6, -0.1, -7.0), 0.9, 0.7], ["gigante2", Vector3(-6.4, 0, -10.0), 1.15, 0.5], ["folhagem1", Vector3(4.4, -0.1, -10.5), 0.9, -0.8], ["gigante0", Vector3(7.6, 0, -13.0), 1.3, -0.6], ["gigante0", Vector3(-9.0, 0, -15.0), 1.4, 0.5]],
+	9: [["arco0", Vector3(0, -0.2, -10.5), 1.18, 0.0], ["navio0", Vector3(-2.7, 0.05, -17.0), 1.55, 0.95, 0.08, 0.10], ["navio0", Vector3(5.4, 0.3, -40.0), 2.6, -0.8, 0.30, 0.16],
+		["onda0", Vector3(-1.72, -0.12, -3.7), 0.62, 0.55, 0.0, 0.03], ["onda2", Vector3(1.85, -0.12, -4.2), 0.60, -0.5, 0.0, 0.03], ["onda1", Vector3(-2.5, -0.2, -7.4), 1.05, 0.35, 0.02, 0.05], ["onda2", Vector3(2.7, -0.2, -8.6), 1.15, -0.4, 0.02, 0.05],
+		["medusa0", Vector3(-1.22, 2.75, -4.8), 0.70, 0.4, 0.0, 0.12], ["medusa0", Vector3(1.32, 3.35, -6.4), 0.80, 1.2, 0.0, 0.14], ["medusa0", Vector3(-1.9, 4.7, -10.0), 1.00, 2.0, 0.04, 0.16], ["medusa0", Vector3(1.3, 5.6, -13.0), 1.10, 0.8, 0.06, 0.18],
+		["peixe0", Vector3(1.02, 2.25, -3.4), 0.50, 1.9, 0.0, 0.07], ["peixe1", Vector3(-1.10, 1.75, -3.8), 0.52, -1.7, 0.0, 0.07], ["peixe1", Vector3(1.55, 1.55, -5.6), 0.62, 1.4, 0.0, 0.08], ["peixe0", Vector3(-1.75, 3.6, -7.4), 0.70, -1.5, 0.02, 0.10],
+		["coral0", Vector3(-0.98, 0, -1.3), 0.80, 0.3], ["coral0", Vector3(1.18, 0, -1.9), 0.95, 1.5], ["concha0", Vector3(0.80, 0, -0.35), 0.62, -0.5], ["estrela0", Vector3(-0.70, 0, 0.42), 0.60, 0.9],
+		["onda0", Vector3(0.9, -0.3, -22.0), 2.0, 0.1, 0.10, 0.10], ["onda2", Vector3(-5.4, -0.4, -27.0), 2.7, 0.4, 0.14, 0.12], ["onda1", Vector3(6.4, -0.4, -29.0), 3.1, -0.4, 0.16, 0.12], ["baleia0", Vector3(-6.0, 5.6, -38.0), 9.0, 1.3, 0.26, 0.5],
+		["ostra0", Vector3(-4.3, 0, -6.2), 1.15, 0.6], ["ostra0", Vector3(4.3, 0, -6.2), 1.15, -0.6], ["onda0", Vector3(-6.4, -0.3, -9.0), 1.6, 0.7, 0.02, 0.06], ["onda2", Vector3(6.6, -0.3, -9.6), 1.6, -0.7, 0.02, 0.06], ["navio0", Vector3(14.0, 0.2, -31.0), 2.4, -1.2, 0.24, 0.14],
+		["medusa0", Vector3(-4.6, 3.6, -8.0), 1.1, 0.0, 0.0, 0.15], ["medusa0", Vector3(4.9, 4.2, -9.0), 1.2, 0.6, 0.0, 0.15], ["peixe0", Vector3(3.6, 2.2, -5.0), 0.8, 1.7, 0.0, 0.09], ["peixe1", Vector3(-3.6, 2.6, -5.4), 0.8, -1.6, 0.0, 0.09]],
 	7: [["portal0", Vector3(0, 0.1, -15.5), 1.16, 0.0, 0.12], ["taiko0", Vector3(-1.32, 0.0, -5.4), 0.72, 0.30, 0.0], ["taiko0", Vector3(1.32, 0.0, -5.4), 0.72, -0.30, 0.0],
 		["pagode0", Vector3(4.1, 1.7, -47.0), 1.95, -0.25, 0.34, 0.25], ["nuvem2", Vector3(4.1, 0.6, -46.0), 3.2, 0.2, 0.30, 0.25], ["pagode0", Vector3(-6.6, 5.2, -74.0), 1.75, 0.3, 0.52, 0.35], ["nuvem1", Vector3(-6.6, 4.0, -73.0), 5.0, 0.0, 0.48, 0.35],
 		["lanterna0", Vector3(-1.18, 3.15, -5.0), 0.62, 0.4, 0.0, 0.10], ["lanterna0", Vector3(1.36, 3.55, -6.8), 0.66, 1.2, 0.0, 0.12], ["lanterna0", Vector3(-1.95, 4.75, -11.0), 0.80, 2.0, 0.05, 0.14], ["lanterna0", Vector3(1.05, 5.55, -13.0), 0.85, 0.7, 0.06, 0.14],
@@ -223,7 +232,9 @@ func _make_things() -> void:
 		mat.set_shader_parameter("cresce", 0.0)
 		mat.set_shader_parameter("boia", float(one[5]) / float(one[2]) if one.size() > 5 else 0.0)
 		mat.set_shader_parameter("ar", Color(String(_sky[6])) * Color(1, 1, 1, 0) + Color(0, 0, 0, float(one[4]) if one.size() > 4 else 0.0))
-		_things.append({"mat": mat, "quando": 0.10 + minf((one[1] as Vector3).length() / 34.0, 0.9), "bate": String(one[0]).begins_with("taiko"), "feito": false})
+		_things.append({"mat": mat, "quando": 0.10 + minf((one[1] as Vector3).length() / 34.0, 0.9), "bate": String(one[0]).begins_with("taiko") or String(one[0]).begins_with("ostra"), "feito": false})
+		if game.base == 9:
+			mat.set_shader_parameter("nada", 1.0 if String(one[0]).begins_with("peixe") else -1.0 if String(one[0]).begins_with("baleia") else 0.0)
 
 ## Um instante à vista, do tamanho de um grão, para o telemóvel compilar tudo antes de fazer falta.
 func warm() -> void:
@@ -299,7 +310,7 @@ func tick(dt: float, wave: float) -> void:
 	for mat in _meadow:
 		mat.set_shader_parameter("onda", wave)
 		mat.set_shader_parameter("pe_a", Vector3.ZERO)
-	_beat = pow(1.0 - fposmod(game.song_at() / 0.41379, 1.0), 5.0) * 0.8
+	_beat = pow(1.0 - fposmod(game.song_at() / (0.66667 if game.base == 9 else 0.41379), 1.0), 5.0) * 0.8
 	for g in _things:
 		if not g.feito:
 			var k := clampf((_t - float(g.quando)) / 0.62, 0.0, 1.0)
@@ -312,6 +323,40 @@ func tick(dt: float, wave: float) -> void:
 		if _bolt <= 0.0:
 			_bolt = randf_range(1.8, 4.2)
 			_far_bolt()
+	elif game.base == 9:
+		_bolt -= dt
+		if _bolt <= 0.0:
+			_bolt = randf_range(4.0, 7.5)
+			var left := randf() < 0.5
+			whale(Vector3(-3.4 if left else 3.4, 0, randf_range(-24.0, -13.0)), Vector3.RIGHT if left else Vector3.LEFT, randf_range(4.6, 6.4))
+
+## Uma baleia salta, dá a volta no ar e mergulha.
+func whale(at: Vector3, way: Vector3, size: float) -> void:
+	var side := Vector3.UP.cross(way).normalized()
+	_leap("baleia0", at, 1.9, func(k: float) -> Transform3D:
+		var a := lerpf(-0.25, PI + 0.35, k)
+		var nose := (way * sin(a) + Vector3.UP * cos(a)).normalized()
+		return Transform3D(Basis(side, nose.cross(side), nose) * Basis.from_scale(Vector3.ONE * size), at + way * size * lerpf(-0.18, 0.62, k) + Vector3(0, size * (1.15 * sin(PI * k) - 0.62), 0)))
+	game.look.later(0.10, func() -> void:
+		game.fx.smoke(at + Vector3(0, 0.2, 0), Color("eafcff"), 6, size * 0.16, 0.9, size * 0.3, 1.0))
+	game.sound.at("baleia", at, 0.30, randf_range(0.9, 1.1))
+
+## Um peixe salta da água ao pé dele.
+func fish(at: Vector3, way: Vector3, high: float) -> void:
+	var side := Vector3.UP.cross(way).normalized()
+	_leap("peixe%d" % (randi() % 2), at, 0.85, func(k: float) -> Transform3D:
+		var fall := (way * 1.2 + Vector3(0, high * cos(PI * k) * 3.0, 0)).normalized()
+		return Transform3D(Basis(side, fall.cross(side), fall) * Basis.from_scale(Vector3.ONE * maxf(0.42 * sin(PI * minf(k * 1.15, 1.0)), 0.003)), at + way * (0.7 * k - 0.35) + Vector3(0, high * sin(PI * k), 0)))
+	for k in 2:
+		game.look.later(0.80 * k, func() -> void: game.look.ring(at + way * (0.7 * k - 0.35) + Vector3(0, 0.03, 0), 0.05, 0.42, 0.018, Color("eafcff"), 0.45))
+
+func _leap(what: String, _at: Vector3, life: float, where: Callable) -> void:
+	var node: MeshInstance3D = game.world.piece(9, what)
+	node.material_override.set_shader_parameter("nada", 1.0 if what.begins_with("peixe") else -1.0)
+	add_child(node)
+	game.look.act(node, life, func(n: Node3D, k: float, _d: float) -> void:
+		n.visible = open
+		n.global_transform = where.call(k))
 
 ## Um raio lá ao fundo, por trás das nuvens.
 func _far_bolt() -> void:

@@ -17,6 +17,14 @@ func clear() -> void:
 func tick(_dt: float) -> void:
 	pass
 
+## Depois de os corpos estarem desenhados: o que ele leva na mão.
+func carry(_dt: float) -> void:
+	pass
+
+## A ultimate só dele, na mesma forma das cenas (fight_cinema.gd); vazia, fica a do robô de sempre.
+func ultimate(_cinema) -> Array:
+	return []
+
 func begin(_f) -> void:
 	pass
 

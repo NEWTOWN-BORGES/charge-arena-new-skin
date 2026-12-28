@@ -1,7 +1,7 @@
 shader_type spatial;
 // O chão de quem se transformou (scripts/fight/fight_forms.gd): espalha-se dos pés dele com uma orla acesa. estilo 0 = o musgo claro e as
 // pétalas do BROTO EM FLOR; 1 = as ondas de energia dos outros, nas cores deles; 2 = o mar de nuvens do FAÍSCA CELESTE, com o selo dos
-// oito tambores ao meio. Só acende e clareia: nunca escurece o chão. Com os dois transformados há dois tapetes, um de cada lado de uma
+// oito tambores ao meio; 3 = a água baixa e clara do REI DOS MARES. Só acende e clareia: nunca escurece o chão. Com os dois transformados há dois tapetes, um de cada lado de uma
 // fronteira acesa que anda com a luta.
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 uniform sampler2D ruido : filter_linear_mipmap, repeat_enable;
@@ -17,6 +17,8 @@ uniform vec3 cor_d = vec3(1.0, 0.72, 0.85);     // as pétalas caídas
 uniform float noite = 0.0;
 uniform vec4 corte = vec4(0.0);                 // a fronteira: para que lado fica este mundo (xz), a que distância do meio, e 1 ou -1 (0 = não há outro)
 uniform vec3 outra = vec3(0.0);                 // de onde veio a onda do outro e até onde já chegou
+uniform vec3 pe_a = vec3(99.0, 99.0, 0.0);      // na água: onde estão os pés de cada um (xz) e com que força a mexem
+uniform vec3 pe_b = vec3(99.0, 99.0, 0.0);
 uniform float miudo = 1.0;                      // no hangar, que se vê de perto, o desenho é mais miúdo (e tudo o resto se mede nele)
 varying vec2 w;
 
@@ -54,6 +56,12 @@ float selo(vec2 p, float bate) {
 	float volta = sin((s + d * 1.35) * 3.0);
 	float virgulas = smoothstep(0.10, 0.42, volta) * smoothstep(1.85, 1.65, d) * smoothstep(0.12, 0.30, d);
 	return clamp(rodas + tambor + virgulas * 0.75, 0.0, 1.0);
+}
+
+// Os círculos na água à volta de uns pés.
+float circulos(vec3 pe) {
+	float d = distance(w, pe.xy);
+	return smoothstep(0.55, 1.0, sin(d * 9.0 - TIME * 7.0) * 0.5 + 0.5) * exp(-d * 1.15) * smoothstep(0.10, 0.45, d) * pe.z;
 }
 
 void fragment() {
@@ -105,6 +113,27 @@ void fragment() {
 		float ra = volta * (fim + 3.0) + (n.b - 0.5) * 1.5;
 		float fio = exp(-abs(length(w) - ra) * 9.0) * (1.0 - volta) * smoothstep(0.35, 0.60, m.r + 0.10);
 		c = mix(c, vec3(1.0, 0.98, 0.86), clamp(fio * 1.4, 0.0, 1.0));
+	} else if (estilo == 3) {
+		// Água pelos tornozelos, em cima de areia clara: a rede de luz no fundo (onde duas camadas de ruído se igualam), a rebentação a
+		// vir do anel para o meio em linhas de espuma, e o sol a piscar à tona.
+		vec2 torce = (vec2(m.g, n.g) - 0.5) * 0.22;
+		float a1 = texture(ruido, w * 0.150 + torce + vec2(TIME * 0.0150, TIME * 0.0100)).r;
+		float a2 = texture(ruido, w.yx * 0.150 - torce + vec2(-TIME * 0.0130, TIME * 0.0170)).r;
+		float rede = pow(clamp(1.0 - abs(a1 - a2) * 5.5, 0.0, 1.0), 5.0);
+		float b1 = texture(ruido, w * 0.290 + vec2(-TIME * 0.021, TIME * 0.012)).g;
+		float fina = pow(clamp(1.0 - abs(b1 - a2) * 6.0, 0.0, 1.0), 6.0);
+		c = mix(cor_a, cor_b, smoothstep(0.25, 0.75, n.g * 0.5 + a1 * 0.5));
+		c = mix(c, vec3(0.93, 1.0, 0.97), clamp(rede * 0.62 + fina * 0.30, 0.0, 1.0));
+		float vem = length(w) * 0.155 + TIME * 0.085 + (n.r - 0.5) * 0.55 + (m.r - 0.5) * 0.12;
+		float linha = fract(vem);
+		float espuma = (smoothstep(0.0, 0.035, linha) * smoothstep(0.30, 0.05, linha)) * smoothstep(0.30, 0.62, m.b * 0.6 + n.b * 0.4 + 0.10) * smoothstep(2.0, 6.0, length(w));
+		c = mix(c, vec3(1.0), clamp(espuma * 0.85, 0.0, 1.0));
+		vec2 casa = floor(w * 3.0);
+		float pisca = step(0.86, acaso(casa)) * smoothstep(0.75, 1.0, sin(TIME * (2.0 + 3.0 * acaso(casa + 2.0)) + acaso(casa + 5.0) * 40.0));
+		vec2 q = fract(w * 3.0) - 0.5;
+		c = mix(c, cor_d, pisca * smoothstep(0.22, 0.02, abs(q.x) + abs(q.y)) * 0.95);
+		c = mix(c, vec3(1.0), clamp(circulos(pe_a) + circulos(pe_b), 0.0, 1.0) * 0.80);
+		forte = 0.90 + 0.08 * rede;
 	} else {
 		float corre = fract(d * 0.22 - TIME * 0.55);
 		float anel = exp(-corre * 7.0) * smoothstep(0.0, 0.04, corre);

@@ -18,6 +18,7 @@ const SOOT := Color("4a433e")
 var game
 var fx
 var bolts
+var burns := Callable()             # em que sítios o chão pode ficar queimado (sem isto: em todos)
 var _acts: Array = []              # {node, t, life, step}
 var _wait: Array = []              # {t, call}
 var _auras := {}                   # "id/género" -> o ato que segue o robô
@@ -239,7 +240,8 @@ func fly(node: Node3D, from: Vector3, to: Vector3, seconds: float, arc: float, t
 func explosion(at: Vector3, radius: float, color: Color, big := false) -> void:
 	fx.blast(at + Vector3(0, 0.4, 0), color, radius * (0.75 if big else 0.6))
 	mark(at, radius * 2.6, Light.Mark.SHOCK, color.lightened(0.2), 0.55)
-	mark(at, radius * 1.9, Light.Mark.BURN, Color("ff7a2a"), 3.2)
+	if not burns.is_valid() or burns.call(at):
+		mark(at, radius * 1.9, Light.Mark.BURN, Color("ff7a2a"), 3.2)
 	fx.debris(at + Vector3(0, 0.3, 0), [Color("cfc6ba"), Color("8d7f70"), color], 16 if big else 7, 8.0 if big else 5.5, 0.15, 1.2)
 	if big:
 		for k in 4:

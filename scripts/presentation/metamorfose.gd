@@ -25,6 +25,7 @@ const SCENE := {"faixas": [0.50, 0.65, 0.80, 0.95, 1.10, 1.25, 1.40, 1.60], "ado
 const SCENES := {
 	3: {"faixas": [0.55, 0.70, 0.85, 1.00, 1.14, 1.30, 1.46, 1.66], "adornos": [1.90, 0.085], "auge": 3.00, "fim": 4.00},
 	7: {"faixas": [0.46, 0.53, 0.60, 0.98, 1.05, 1.13, 1.50, 1.60], "adornos": [2.10, 0.062], "auge": 2.98, "fim": 4.05},
+	9: {"faixas": [0.56, 0.68, 0.80, 1.06, 1.18, 1.30, 1.58, 1.70], "adornos": [2.00, 0.072], "auge": 3.02, "fim": 4.10},
 }
 const BACK := 0.95                     # voltar atrás, ao todo
 const WIDE := 11.0                     # até onde vai o tapete
@@ -152,6 +153,9 @@ var _dusk := 0.0
 var _dusk_to := 0.0
 var _flash: ColorRect
 var _spark := 0.0
+var _spear: MeshInstance3D             # o tridente, na mão dele
+var _spear_k := 0.0
+var _bud: Array = []                   # as ondas que o fecham mesmo antes do fim
 
 func setup(p_hud, index: int) -> void:
 	hud = p_hud
@@ -228,6 +232,7 @@ func begin() -> void:
 	match base:
 		3: _bloom()
 		7: _thunder()
+		9: _tide()
 		_: _plain()
 	_beats.sort_custom(func(a, b): return a[0] < b[0])
 
@@ -423,6 +428,14 @@ func _born(g: Dictionary) -> void:
 					sound.here("taiko", 0.75, 0.85 + 0.07 * g.adorno)
 			elif randf() < 0.6:
 				fx.sparks(at, Color("ffe98a"), 4, 2.4, 0.035, 0.28, Vector3.UP, 120.0, -5.0)
+		9:
+			if extra:
+				_spray(at, Vector3.UP, 6, 2.0)
+				fx.glow(at, Color("a8f4ff"), 0.6, 0.20, 1.5)
+				look.ring(at, 0.05, 0.34, 0.02, Color("a8f4ff"), 0.24)
+				sound.here("bolha", 0.75, 0.85 + 0.06 * g.adorno)
+			elif randf() < 0.6:
+				_spray(at, Vector3.UP, 2, 1.4)
 		_:
 			fx.sparks(at, tone, 3 if not extra else 8, 2.0, 0.035, 0.3, Vector3.UP, 120.0, -4.0)
 			if extra:
@@ -506,6 +519,15 @@ func _live(dt: float) -> void:
 				var k: int = randi() % drums.size()
 				drums[k].strike()
 				look.bolts.stroke([drums[k].global_position, drums[(k + 1) % drums.size()].global_position], 0.022, Color("ffe98a"), 0.18, 0.16)
+	if base == 9:
+		_hold_spear(dt)
+		if state == "esta":
+			_spark -= dt
+			if _spark <= 0.0:
+				_spark = randf_range(1.6, 3.2)
+				var spot := Vector3([-1.0, 1.0][randi() % 2] * randf_range(0.7, 1.1), 0, randf_range(-1.4, -0.5))
+				stage.fish(spot, Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU), randf_range(0.55, 0.95))
+				sound.here("bolha", 0.35, randf_range(0.9, 1.3))
 
 func _lay_carpet() -> void:
 	var place: Dictionary = Forms.PLACES.get(base, {})
@@ -546,6 +568,10 @@ func _warm() -> void:
 			flora.petals(at, 2, Vector3.ZERO, 0.0, true, 0.01)
 			flora.grow("raizinha", at, 0.0, 0.05, 0.05, 0.05, 0.01, true)
 			garden.storm(1, at, Vector3.FORWARD, 4, 0.01, 0.01, 0.06, 0.005)
+		9:
+			for what in ["onda0", "tridente0", "tromba0", "baleia0"]:
+				_water(what, 0.05, func(node: Node3D, _k: float, _d: float) -> void: node.transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.004), at))
+			fx.smoke(at, Color.WHITE, 1, 0.01, 0.05)
 		7:
 			grand.thunder([at], [Color.WHITE, tone, tone, tone], 0.01, 0.05)
 			fx.smoke(at, Color.WHITE, 1, 0.01, 0.05)
@@ -694,6 +720,112 @@ func _thunder() -> void:
 			add_child(node)
 			_puffs.append([node, (0.26 if out.z > 0.3 else 0.36) * randf_range(0.85, 1.15), -0.05 * (k % 3), 0.0]), true)
 	_beat(auge + 0.60, func(): _aim = Vector3(1, _low, 2.6))
+
+# ---- GANCHO: a maré sobe-lhe pelo corpo
+
+## Uma peça do mar dele, que vive `life` segundos.
+func _water(what: String, life: float, step: Callable) -> void:
+	var node: MeshInstance3D = world.piece(9, what)
+	add_child(node)
+	look.act(node, life, step)
+
+func _spray(at: Vector3, way: Vector3, many: int, speed: float) -> void:
+	fx.embers(at, Color("eafcff"), many, speed, 0.035, 0.5, way, 50.0, -7.0)
+
+## Ondas a correr em círculo à roda dele, da altura `from` à altura `to`: por onde passam, ele muda.
+func _swirl(many: int, size: float, wide: float, from: float, to: float, life: float) -> void:
+	for n in many:
+		_water("onda%d" % (n % 2), life, func(node: Node3D, k: float, _d: float) -> void:
+			var a := TAU * n / many + 7.5 * k * life
+			var out := Vector3(sin(a), 0, cos(a))
+			var up := smoothstep(0.0, 0.24, k) * (1.0 - smoothstep(0.68, 1.0, k))
+			node.transform = Transform3D(Basis.looking_at(-(Vector3(cos(a), 0, -sin(a)) - out * 0.35).normalized()) * Basis.from_scale(Vector3(size, maxf(size * 1.15 * up, 0.004), size) * (0.7 + 0.3 * up)), out * wide + Vector3(0, lerpf(from, to, k) - 0.06, 0)))
+
+## De cabeça baixa, a mão na aba do chapéu. Toca o sino e o mar sobe-lhe pelo corpo em três voltas: as botas, o casaco, a cara; os
+## adereços saltam um a um, como bolhas; as ondas fecham-se por cima dele... e abrem-se: está de tridente na mão, no meio do mar.
+func _tide() -> void:
+	var low := Vector3.ZERO
+	var foam := Color("eafcff")
+	var blue := Color("a8f4ff")
+	var auge: float = _scene.auge
+	_beat(0.0, func():
+		_play("mar_vigia", {}, 1.0, 0.22)
+		_aim = Vector3(0.97, 0.0, 2.4)
+		_dusk_to = 0.62
+		sound.here("sino_navio", 1.0)
+		fx.smoke(low + Vector3(0, 0.1, 0), Color("a9cde0"), 8, 0.9, 1.4, 0.4, 0.05))
+	for k in 3:
+		_beat([0.44, 0.94, 1.46][k], func():
+			_swirl(5 if quality_level > 1 else 4, [0.44, 0.38, 0.34][k], [0.72, 0.66, 0.56][k], [0.0, 0.52, 1.06][k], [0.16, 0.74, 1.30][k], 0.66)
+			_spray(low + Vector3(0, [0.15, 0.8, 1.4][k], 0), Vector3.UP, 14, 3.4)
+			look.ring(low + Vector3(0, 0.04, 0), 0.25, 1.5 + 0.4 * k, 0.045, blue, 0.45)
+			sound.here("onda_mar", 0.85 + 0.1 * k, 1.25 - 0.08 * k)
+			sound.here("agua_corte", 0.6, 0.9 + 0.1 * k)
+			if k == 2:
+				sound.here("sino_navio", 0.9, 0.9)
+			shake(0.26 + 0.08 * k))
+	_beat(1.96, func():
+		_play("mar_ergue", {}, 1.0, 0.16)
+		_aim = Vector3(1.0, -0.05, 3.0)
+		sound.here("mar_abre", 1.0))
+	_beat(2.46, func():
+		# Fecham-se por cima dele: sobem até lhe passarem a cabeça.
+		for n in 6:
+			_water("onda%d" % (n % 2), auge - 2.46 + 0.16, func(node: Node3D, k: float, _d: float) -> void:
+				var a := TAU * n / 6.0 + 0.4 + 3.4 * k * k
+				var out := Vector3(sin(a), 0, cos(a))
+				var up := smoothstep(0.0, 0.85, k)
+				node.transform = Transform3D(Basis.looking_at(-(Vector3(cos(a), 0, -sin(a)) - out * 0.35).normalized()) * Basis.from_scale(Vector3(0.52, maxf((1.45 + 0.35 * (n % 2)) * up, 0.004), 0.60)), out * lerpf(1.9, 0.86, up) + Vector3(0, -0.10, 0)))
+		sound.here("onda_mar", 1.0, 0.95))
+	_beat(auge, func():
+		_play("mar_desperta", {}, 1.0, 0.05)
+		_crown(foam)
+		_hop = 0.10
+		_hop_t = 0.0
+		for n in 7:
+			# Para todos os lados, menos para o da câmara.
+			var out := Vector3.FORWARD.rotated(Vector3.UP, (n - 3) * 0.62)
+			_water("onda%d" % (n % 2), 0.95, func(node: Node3D, k: float, _d: float) -> void:
+				var up := smoothstep(0.0, 0.18, k) * (1.0 - smoothstep(0.5, 1.0, k))
+				node.transform = Transform3D(Basis.looking_at(-out) * Basis.from_scale(Vector3(0.75, maxf(0.95 * up, 0.004), 0.75)), out * (0.7 + 3.4 * (1.0 - pow(1.0 - k, 1.8))) + Vector3(0, -0.12, 0)))
+		for n in 2:
+			var spot := Vector3(-1.5 + 3.0 * n, 0, -2.6)
+			_water("tromba0", 1.0 + 0.1 * n, func(node: Node3D, k: float, _d: float) -> void:
+				var up := (1.0 - pow(1.0 - minf(k / 0.25, 1.0), 3.0)) * (1.0 - smoothstep(0.6, 1.0, k))
+				node.transform = Transform3D(Basis(Vector3.UP, k * 13.0) * Basis.from_scale(Vector3(0.9, maxf(2.9 * up, 0.004), 0.9) * maxf(1.0 - smoothstep(0.75, 1.0, k), 0.01)), spot))
+		look.ring(low + Vector3(0, 0.05, 0), 0.3, 3.2, 0.07, blue, 0.5)
+		look.mark(low, 4.2, Look.Light.Mark.SHOCK, Color("22a8ea"), 0.9)
+		_spray(low + Vector3(0, 0.3, 0), Vector3.UP, 26, 5.0)
+		sound.here("agua_bate", 1.1, 0.75)
+		sound.here("onda_mar", 1.1, 0.8)
+		sound.here("desperta", 0.9), true)
+	_beat(auge + 0.32, func(): stage.whale(Vector3(-2.6, 0, -11.0), Vector3.RIGHT, 5.6))
+	_beat(auge + 0.62, func(): _aim = Vector3(1, _low, 2.6))
+
+## O tridente vai-lhe na mão direita, de pé, com o cabo no chão; quando ele volta ao que era, some-se.
+func _hold_spear(dt: float) -> void:
+	var on := state == "esta" or state == "vai" and t >= float(_scene.auge)
+	_spear_k = move_toward(_spear_k, 1.0 if on else 0.0, dt * (5.0 if on else 7.0))
+	if _spear_k <= 0.0:
+		if _spear != null:
+			_spear.visible = false
+		return
+	if _spear == null:
+		_spear = world.piece(9, "tridente0")
+		add_child(_spear)
+	var fore := fresh.find_child("RForearm", true, false) as Node3D
+	var palm := fresh.find_child("RPalm", true, false) as Node3D
+	if palm == null or fore == null:
+		return
+	var way := (palm.global_position - fore.global_position).normalized()
+	var fist := palm.global_position + way * 0.055
+	var frame := fresh.global_transform.basis.orthonormalized()
+	var up := (frame * Vector3(0.05, 0.985, -0.14)).normalized()
+	var side := frame * Vector3.RIGHT
+	side = (side - up * side.dot(up)).normalized()
+	var size := 0.72 * (1.0 - pow(1.0 - _spear_k, 3.0))
+	_spear.visible = true
+	_spear.global_transform = Transform3D(Basis(side, up, side.cross(up)) * Basis.from_scale(Vector3.ONE * maxf(size, 0.002)), fist - up * maxf(fist.y / up.y, 0.05))
 
 ## As que ainda não têm cena só sua: luz na cor delas, dos pés à cabeça.
 func _plain() -> void:

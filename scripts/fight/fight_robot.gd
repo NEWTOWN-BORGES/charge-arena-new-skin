@@ -3,7 +3,7 @@ extends Node3D
 ## quem o comanda: tu (fight_match.gd) e o rival (fight_brain.gd) carregam nos mesmos botões, press() e hold(). Quem decide o que um
 ## golpe faz é a partida (strike). O corpo é o do jogo (robots.gd e robot_motion.gd) com as poses de fight_clips.gd por cima.
 
-const EDGED := ["nin", "corte", "foi", "estocada", "hel", "poe", "ecl"]      # os golpes de lâmina (o princípio do nome)
+const EDGED := ["nin", "corte", "foi", "estocada", "hel", "poe", "ecl", "mar"]      # os golpes de lâmina (o princípio do nome)
 const Rules = preload("res://scripts/fight/fight_rules.gd")
 const Fight = preload("res://scripts/fight/fight_clips.gd")
 const Gestures = preload("res://scripts/presentation/robot_clips.gd")
@@ -141,7 +141,7 @@ func dress(p_skin: int) -> void:
 	flow.reset()
 	robot.scale = Vector3.ONE * Stature.scale_for(robot, TALL)
 	big = clampf(Stature.head_box(robot).end.y * robot.scale.y / (Stature.BIT_HEAD * TALL / Stature.BIT_TALL), 0.8, 1.05)
-	_deploy = 1.0 if blade() else 0.0
+	_deploy = 1.0 if blade() and not polearm() else 0.0
 	robot.set_meta("deploy", _deploy)
 	var own: String = String(Rules.FORMS[skin].tom) if Rules.FORMS.has(skin) else (String(game.Skins.CATALOG[skin].shot) if skin != Rules.DUMMY else "ffc42a")
 	shot = Color(own) if own != "" else Color("5fe6ff")
@@ -336,7 +336,11 @@ func _blur(dt: float) -> void:
 		motion.smear.trail(motion, dt, 0.120 if state == "livre" and speed > 5.0 else 0.085, 3 if _cutting() else -1)      # o braço da espada já deixa o crescente
 
 func blade() -> bool:
-	return kit.escola in ["lamina", "ninja", "trovao", "foice", "vazio", "cavaleiro", "lanceiro"]
+	return kit.escola in ["lamina", "ninja", "trovao", "foice", "vazio", "cavaleiro", "lanceiro", "mare"]
+
+## O REI DOS MARES: a lâmina é um tridente que traz na mão (forms/form_9.gd); o braço não se transforma.
+func polearm() -> bool:
+	return kit.escola == "mare"
 
 ## O ECLIPSE RUBRO: a foice é larga, apanha de longe e puxa (fight_reaper.gd).
 func scythe() -> bool:
@@ -622,11 +626,11 @@ func _free_move(dt: float) -> void:
 	if ground and guarding:
 		enter("guarda")
 		pricks = 0.0
-		play({"jardim": "bloqueia_flor", "florido": "bloqueia_florido", "ninja": "bloqueia_ninja", "trovao": "bloqueia_trovao"}.get(kit.escola, "bloqueia_lamina" if blade() else "bloqueia"), 1.0, 0.04)
+		play({"jardim": "bloqueia_flor", "florido": "bloqueia_florido", "ninja": "bloqueia_ninja", "trovao": "bloqueia_trovao", "mare": "bloqueia_mare"}.get(kit.escola, "bloqueia_lamina" if blade() else "bloqueia"), 1.0, 0.04)
 		return
 	if ground and charging:
 		enter("energia")
-		play({"jardim": "energia_flor", "florido": "energia_flor", "ninja": "nin_selos", "trovao": "energia_trovao"}.get(kit.escola, "energia"), 1.0, 0.10)
+		play({"jardim": "energia_flor", "florido": "energia_flor", "ninja": "nin_selos", "trovao": "energia_trovao", "mare": "energia_mare"}.get(kit.escola, "energia"), 1.0, 0.10)
 		game.charge_starts(self)
 		return
 	var most: float = float(kit.vel) * (1.12 if awake else 1.0)
@@ -1027,7 +1031,7 @@ func _after_hit(enemy, way: Vector3, got: String, mine: Dictionary) -> void:
 		_drag = (was - position).limit_length(1.4)
 		if motion.smear != null:
 			motion.smear.forget()
-		if blade():
+		if blade() and not polearm():
 			game.ninja.shade(self, 0.22, 0.9)
 			game.look.bolts.stroke([was + Vector3(0, 1.0, 0), position + Vector3(0, 1.0, 0)], 0.06, shot, 0.22, 0.12)
 			game.ninja.slash(enemy.chest(), way.rotated(Vector3.UP, 0.5), shot, 1.5, 0.16)
@@ -1413,7 +1417,7 @@ func _land(fall: float) -> void:
 func draw_body(dt: float) -> void:
 	if state == "fora" or broken:
 		return
-	var armed: bool = not sheathed and (blade() or kit.get("armado", false) or state == "ataque" and hit.get("arma", false) or state in ["abilidade", "apoio", "disparo", "ult"] and (state == "disparo" or power == "" or bool(Rules.POWERS.get(power, {}).get("arma", false))))
+	var armed: bool = not sheathed and (blade() and not polearm() or kit.get("armado", false) or state == "ataque" and hit.get("arma", false) or state in ["abilidade", "apoio", "disparo", "ult"] and not (polearm() and power == "") and (state == "disparo" or power == "" or bool(Rules.POWERS.get(power, {}).get("arma", false))))
 	_deploy = move_toward(_deploy, 1.0 if armed else 0.0, dt * (9.0 if armed else 4.0))
 	robot.set_meta("deploy", _deploy)
 	rotation.y = yaw
@@ -1470,7 +1474,9 @@ func _two_hands(dt: float) -> void:
 	_both = move_toward(_both, want, dt * 9.0)
 	if _both > 0.01:
 		var grip: Vector3 = gun.global_transform * Vector3(0, -0.05, 0.03)
-		if not blade():
+		if polearm():
+			grip = (limb_ends("r")[0] as Vector3).lerp(limb_ends("r")[1], 0.30)
+		elif not blade():
 			var fore := limb_ends("r")                # por baixo do antebraço que dispara
 			grip = (fore[0] as Vector3).lerp(fore[1], 0.42) + Vector3(0, -0.10 * big, 0)
 		motion._reach(0, grip, smoothstep(0.0, 1.0, _both))
@@ -1527,6 +1533,10 @@ func limb_ends(limb: String) -> Array:
 		"r":
 			var fore: Node3D = motion._fore_r
 			var from: Vector3 = fore.global_position if fore != null else chest()
+			if polearm() and fore != null:                # do punho à ponta do tridente
+				var run: Vector3 = (fore.global_transform.basis * motion._barrel).normalized()
+				var wrist: float = (motion._hand_l.position.length() + motion._tall * 0.045) * robot.scale.y
+				return [from + run * wrist, from + run * (wrist + 1.62 * big)]
 			if blade():
 				var tip := mouth()
 				return [from.lerp(tip, 0.35), tip + (tip - from).normalized() * 0.25]

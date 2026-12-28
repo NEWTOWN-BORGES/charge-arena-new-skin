@@ -21,9 +21,9 @@ PREFIX = jogo.prefix("ganchon_")
 FINE, FINE_HEAD = 0.50, 0.56
 FINE_LOOSE = 0.40                     # as peças da âncora que só se veem a mexer
 HIP = Vector(gn.HIP)
-THIGH, SHIN = 0.2415, 0.2265          # as pernas direitas: a anca fica à mesma altura do chão
+THIGH, SHIN = gn.STRAIGHT              # as pernas direitas: a anca fica à mesma altura do chão
 
-ARM = jogo.Arm(PREFIX, gn, (gn.forearm, gn.gun_parts, gn.hand), (0.330, 0.874, 0.028))
+ARM = jogo.Arm(PREFIX, gn, (gn.forearm, gn.gun_parts, gn.hand), gn.ELBOW_AT)
 REST_HAND = gn.hand_rest(1)
 # O eixo do punho, no sítio da mão antes de rodar.
 WRIST = ARM.spot(v=-gn.LN)
@@ -92,7 +92,7 @@ def torso_part(p):
         build(q)
 
 
-LIMBS, JOINTS = jogo.limbs(ARM, (0, 0.770, 0.004), (gn.waist, gn.pelvis), lambda p: gn.forearm(jogo.Everything(p), -1, ""),
+LIMBS, JOINTS = jogo.limbs(ARM, gn.WAIST_AT, (gn.waist, gn.pelvis), lambda p: gn.forearm(jogo.Everything(p), -1, ""),
                            lambda p: gn.hand(jogo.Everything(p), -1, ""), low=gn.BASE)
 
 

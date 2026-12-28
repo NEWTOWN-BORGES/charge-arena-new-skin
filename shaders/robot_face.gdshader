@@ -39,6 +39,7 @@ uniform float aspect = 1.45;
 uniform float seed = 0.0;
 uniform float mouth = 0.0;
 uniform float brightness = 1.6;
+uniform float serio = 0.0;         // o olho só, em sossego: não passeia nem descansa (o REI DOS MARES)
 uniform float evil = 0.0;          // um corrompido: as emoções do olho só são todas malévolas e vermelhas
 
 float sd_box(vec2 p, vec2 b, float r) {
@@ -310,7 +311,12 @@ vec2 single_face(vec2 p, float lid) {
 	vec2 qb = vec2(q.x, q.y / lid);          // o olho a pestanejar (a sobrancelha fica)
 	float R = 0.19;
 	float W = 0.25;
-	if (mood == 0) {
+	if (mood == 0 && serio > 0.5) {
+		// Sério: a pálpebra a meio, o olhar em frente, sem piscar para os lados, e a sobrancelha direita e carregada.
+		vec2 firme = vec2(0.020 * sin(TIME * 0.35 + seed), -0.012);
+		d = cy_lid(cy_eye(qb, R, firme, 0.082), qb, R, 0.055, 0.16, 0.0);
+		d = min(d, brow(p, 0.170, 0.0, 0.070, 0.0, W, 0.038));
+	} else if (mood == 0) {
 		// Calmo: olha à volta, devagar; sobrancelha descansada.
 		vec2 look = vec2(0.045 * sin(TIME * 0.6 + seed), 0.025 * sin(TIME * 0.9 + seed * 2.0));
 		d = cy_eye(qb, R, look, 0.09);

@@ -129,6 +129,7 @@ func _ready() -> void:
 	look = Look.new()
 	look.name = "Efeitos"
 	add_child(look)
+	look.burns = func(at: Vector3) -> bool: return at.y < 0.6 and not forms.sea(at)      # nem no ar, nem na água
 	look.setup(self)
 	props = Props.new()
 	props.name = "Objetos"
@@ -598,6 +599,7 @@ func step(real: float) -> void:
 	for f in pilots:
 		f.draw_body(dt)
 	arts.carry(dt)
+	forms.carry(dt)
 	marks.carry(dt)
 	for side in sides:
 		side.shown = move_toward(side.shown, side.life, real * (90.0 if side.combo_t <= 0.0 else 0.0))

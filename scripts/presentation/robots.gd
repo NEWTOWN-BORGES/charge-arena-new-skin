@@ -39,11 +39,12 @@ const MUZZLE = Vector3(0.29, 0.70, -0.86)
 const STATION_SKIN = 100
 const DUMMY_SKIN = 99                    # o boneco da sala de treino da LUTA
 # As transformações da LUTA (fight_rules.gd, FORM + o robô de origem): corpos que só lá aparecem e não se escolhem em lado nenhum.
-const FORMS := {81: "salvo_gala", 82: "orbita_gala", 83: "broto_flor", 84: "bigorna_gala", 86: "rosca_gala", 87: "faisca_celeste", 88: "batida_gala", 89: "gancho_gala"}
+const FORMS := {81: "salvo_gala", 82: "orbita_gala", 83: "broto_flor", 84: "bigorna_gala", 86: "rosca_gala", 87: "faisca_celeste", 88: "batida_gala", 89: "gancho_mares"}
 ## Os que já têm a transformação desenhada de raiz: a cor dela, o ficheiro do corpo e os adereços
 ## novos, pela ordem em que nascem. (Os outros, por agora, só mudam de cor.) É por
 ## aqui que o hangar sabe quem tem o botão (scripts/presentation/metamorfose.gd).
-const AWAKE := {3: [Color("ff8cc4"), "brotoflor", ["RRibbon", "RFlower", "RLeafWing", "Head/RSprout"]], 7: [Color("ffd23c"), "faiscaceleste", ["RSheathed", "RStorm"]]}
+const AWAKE := {3: [Color("ff8cc4"), "brotoflor", ["RRibbon", "RFlower", "RLeafWing", "Head/RSprout"]], 7: [Color("ffd23c"), "faiscaceleste", ["RSheathed", "RStorm"]],
+	9: [Color("4fd8ff"), "ganchomares", ["RTail", "RFish", "RSail", "RHelm", "RParrot", "Head/RPlume"]]}
 
 static func form_of(index: int) -> int:
 	return 80 + index if AWAKE.has(index) else -1
@@ -296,7 +297,7 @@ const NEW_KITS := {"tijolo": "tijolos", "drone": "drone", "bitn": "bitnovo", "br
 	"batidan": "batidanovo", "ganchon": "ganchonovo", "orbitan": "orbitanovo", "faiscan": "faiscanovo", "magnusn": "magnusnovo", "magnuss": "magnusnovo",
 	"helion": "helionovo", "heliop": "helionovo", "eclipsen": "eclipsenovo", "bite": "bitelite", "eclipser": "eclipserubro",
 	"salvoz": "salvoblindado", "orbitad": "orbitadourada", "brotos": "brotoselvagem", "bigornaf": "bigornaforja", "roscat": "roscaturbo",
-	"faiscat": "faiscatempestade", "batidax": "batidaneon", "ganchoz": "ganchonegro", "boneco": "boneco", "brotof": "brotoflor", "faiscac": "faiscaceleste"}
+	"faiscat": "faiscatempestade", "batidax": "batidaneon", "ganchoz": "ganchonegro", "boneco": "boneco", "brotof": "brotoflor", "ganchom": "ganchomares", "faiscac": "faiscaceleste"}
 static var force_new_bit := false
 static var force_new: Array = []
 static var _new_read: Dictionary = {}
@@ -614,6 +615,7 @@ static func build(view, body: Node3D, skin: int, team: Color, tint: bool = false
 	face.set_shader_parameter("mouth", 1.0 if plan.mouth and ArtStyle.eyes() == "" else 0.0)
 	# Um corrompido (os de modo difícil) tem as emoções malévolas e vermelhas (o GANCHO NEGRO).
 	face.set_shader_parameter("evil", 1.0 if bool(plan.get("hard", false)) else 0.0)
+	face.set_shader_parameter("serio", 1.0 if String(plan.parts.head) == "ganchom_head" else 0.0)
 	# A robot may tint the glass of its screen (the roster's "glass"); the rest keep it dark.
 	var glass = String(plan.palette.get("glass", ""))
 	if glass != "":

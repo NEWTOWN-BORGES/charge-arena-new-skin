@@ -147,12 +147,17 @@ func begin(f, v, id: String) -> void:
 	v.face(f.position)
 	game.hud.scene(true)
 	game.map.night(true)
-	game.map.board(tr(Rules.ULTS[id].nome), _tone, 3.0)
-	var made: Array = call("_" + id)
+	var form = game.forms.mod(f)
+	var made: Array = form.ultimate(self) if form != null else []
+	var own := not made.is_empty()
+	game.map.board(tr(String(Rules.FORMS[f.skin].get("ultimate", "")) if own else Rules.ULTS[id].nome), _tone, 3.0)
+	if not own:
+		made = call("_" + id)
 	_beats = made[0]
 	_end = made[1]
-	_cuts(id)
-	_still(id)
+	if not own:
+		_cuts(id)
+		_still(id)
 	_frame()
 
 ## Cortes a meio dos planos compridos: [quando, de onde, até onde (como em _p), a que altura do rival olha, segundos, abertura].
