@@ -14,6 +14,7 @@ const Edge = preload("res://scripts/fight/fight_edge.gd")
 const Steel = preload("res://scripts/fight/fight_steel.gd")
 const Stature = preload("res://scripts/presentation/robot_stature.gd")
 const Smear = preload("res://scripts/presentation/robot_smear.gd")
+const Flow = preload("res://scripts/fight/fight_flow.gd")
 const TALL := 1.95                     # o BIT; os outros à proporção (robot_stature.gd)
 const CEILING := 10.0                  # mais alto do que isto não se sobe, por muito que se leve
 const BUFFER := 0.24                   # um botão carregado um pouco antes do tempo ainda conta
@@ -65,12 +66,8 @@ var _buf := {}
 var _struck := false
 var _tilt := 0.0
 var _trail
-var _old := Motion.Pose.new()
-var _shown := Motion.Pose.new()
-var _fade := 1.0
-var _fade_len := 0.08
+var flow                               # como se mexe: liga as poses umas às outras (fight_flow.gd)
 var _deploy := 0.0
-var _steps := 0
 var _shots := 0
 var _shot_in := 0.0
 var aim := Vector3.ZERO                # onde nasce a planta de um golpe do BROTO
@@ -115,6 +112,7 @@ func setup(p_game, p_id: int, p_team: int, p_slot: int, p_skin: int) -> void:
 	add_child(_trail)
 	_edge = Edge.new()
 	add_child(_edge)
+	flow = Flow.new(self)
 	dress(p_skin)
 	visible = false
 
@@ -135,7 +133,9 @@ func dress(p_skin: int) -> void:
 	Robots.build(game, robot, skin, game.tone_of(team))
 	motion = Motion.of(robot)
 	motion.own = 1.0
+	motion.snap = false                    # a passada contínua: a corrida da luta é a de fight_flow.gd
 	motion.stage = _stage
+	flow.reset()
 	robot.scale = Vector3.ONE * Stature.scale_for(robot, TALL)
 	big = clampf(Stature.head_box(robot).end.y * robot.scale.y / (Stature.BIT_HEAD * TALL / Stature.BIT_TALL), 0.8, 1.05)
 	_deploy = 1.0 if blade() else 0.0
@@ -308,7 +308,7 @@ func _blur(dt: float) -> void:
 		"salto":
 			much = 0.022 * smoothstep(7.0, 10.0, speed)
 		"livre":
-			much = 0.016 * smoothstep(6.5, 9.0, speed)
+			much = lerpf(0.018, 0.034, flow.rush) * smoothstep(5.0, 8.0, speed)
 	var want := (-vel * much).limit_length(1.0)
 	_drag = _drag.lerp(want, minf(dt * (30.0 if want.length() > _drag.length() else 12.0), 1.0))
 	if game.frozen():
@@ -319,7 +319,7 @@ func _blur(dt: float) -> void:
 		if lit != _was_white:
 			mat.set_shader_parameter("clarao", lit)
 	_was_white = lit
-	# A correr no chão, os arcos são os da passada (robot_motion.gd); no resto, os do que os membros varrem.
+	# O que os membros varrem fica no ar um instante: a correr, um pouco mais, que é a passada que se quer ver.
 	if motion.smear == null:
 		motion.smear = Smear.new()
 		if gardener():
@@ -327,10 +327,10 @@ func _blur(dt: float) -> void:
 		elif ninja():
 			motion.smear.tone = Color(shot.darkened(0.12), 0.80)
 	_hush = maxf(_hush - dt, 0.0)
-	if _hush > 0.0 or (state == "livre" and speed > 5.0 and position.y < 0.05):
+	if _hush > 0.0:
 		motion.smear.forget()
 	else:
-		motion.smear.trail(motion, dt, 0.085, 3 if _cutting() else -1)      # o braço da espada já deixa o crescente
+		motion.smear.trail(motion, dt, 0.120 if state == "livre" and speed > 5.0 else 0.085, 3 if _cutting() else -1)      # o braço da espada já deixa o crescente
 
 func blade() -> bool:
 	return kit.escola in ["lamina", "ninja", "foice", "vazio", "cavaleiro", "lanceiro"]
@@ -460,12 +460,10 @@ func _leave_plants(next: String) -> void:
 		_garden = null
 
 func play(name_: String, speed := 1.0, fade := 0.06) -> void:
-	_old.mix(_shown, 1.0)
-	_fade = 0.0
-	_fade_len = fade
 	clip = String(Fight.AS_SCYTHE.get(name_, name_)) if scythe() else name_
 	clip_t = 0.0
 	rate = speed
+	flow.cut(fade, float(Fight.CLIPS[clip].get("hit", 0.0)) / maxf(speed, 0.1) if Fight.CLIPS.has(clip) else 0.0)
 
 func stop_clip(fade := 0.12) -> void:
 	if clip != "":
@@ -492,6 +490,7 @@ func place(at: Vector3, look: Vector3) -> void:
 	_form_v = 0.0
 	_kick = Vector3.ZERO
 	_kick_v = Vector3.ZERO
+	flow.reset()
 	position = at
 	vel = Vector3.ZERO
 	yaw = 0.0
@@ -623,12 +622,16 @@ func _free_move(dt: float) -> void:
 		game.charge_starts(self)
 		return
 	var most: float = float(kit.vel) * (1.12 if awake else 1.0)
-	var want := go.limit_length(1.0) * most
-	var grip := 60.0 if ground else 18.0
-	vel.x = move_toward(vel.x, want.x, grip * dt)
-	vel.z = move_toward(vel.z, want.z, grip * dt)
-	# Ao longe corre para onde vai; ao perto não tira os olhos do rival.
+	# Ao longe corre para onde vai; ao perto não tira os olhos do rival, e anda à volta dele com mais cuidado.
 	var gap := far()
+	var want := go.limit_length(1.0) * most * lerpf(0.74, 1.0, smoothstep(2.6, 5.0, gap))
+	var grip := 18.0
+	if ground:
+		# Arranca com força, e quando larga a alavanca a correr trava em meio passo, a escorregar.
+		grip = 54.0 if go.length() > 0.15 else (30.0 if flow.skid > 0.0 else 46.0)
+	var now := Vector2(vel.x, vel.z).move_toward(Vector2(want.x, want.z), grip * dt)
+	vel.x = now.x
+	vel.z = now.y
 	if go.length() > 0.15 and gap > 3.6 and ground:
 		var turn := atan2(-go.x, -go.z)
 		yaw = lerp_angle(yaw, turn, minf(12.0 * dt, 1.0))
@@ -696,9 +699,14 @@ func _dashing(dt: float) -> void:
 	if ninja():
 		_shadow_dash(dt, enemy, to, gap, way)
 		return
-	vel = way * Rules.DASH * (1.12 if awake else 1.0)
+	vel = way * Rules.DASH * (1.12 if awake else 1.0) * lerpf(0.35, 1.0, smoothstep(0.0, 0.11, t))
 	if absf(to.y) < 0.4:
 		vel.y = 0.0
+	if grounded():
+		_next_shade -= dt
+		if _next_shade <= 0.0:
+			_next_shade = 0.07
+			game.skimmed(self)
 	if take("salto"):
 		vel *= 0.4
 		jump()
@@ -847,7 +855,8 @@ func _attacking(dt: float) -> void:
 		var left := maxf((at - clip_t) / rate, 0.02)
 		var want := 0.0
 		if gap < 5.2:
-			want = clampf((gap - float(hit.alcance) * 0.62) / left, -2.0, 25.0 if ninja() else 17.0)
+			# Um bote: quase não anda no balanço e larga-se todo no fim.
+			want = clampf((gap - float(hit.alcance) * 0.62) / left * Flow.lunge(clip_t / at), -2.0, 32.0 if ninja() else 23.0)
 		else:
 			want = float(hit.avanca)
 		vel.x = way.x * want
@@ -858,7 +867,7 @@ func _attacking(dt: float) -> void:
 			else:
 				vel.y = clampf(to.y / left, -9.0, 9.0) if route == "ar" else vel.y
 	else:
-		_slow(dt, 11.0)
+		_slow(dt, 15.0 if grounded() else 11.0)
 	var mine: Dictionary = hit                   # se um golpe acabar a ronda, `hit` já é outro
 	if not _struck and clip_t >= at:
 		# A janela em que o golpe fere.
@@ -933,6 +942,7 @@ func _out_of_nowhere(enemy, way: Vector3, at: float) -> void:
 			spot = enemy.position - way * 0.75
 	spot.y = maxf(enemy.position.y, 0.0) if hit.some != "cima" else enemy.position.y + 2.5
 	game.ninja.vanish(self, spot, enemy.position)
+	game.eye.whip((spot - position).limit_length(0.6))
 	if hit.some == "cima":
 		var left := maxf((at - clip_t) / rate, 0.04)
 		vel.y = -(2.5 if enemy.position.y < 0.6 else 1.8) / left
@@ -1144,6 +1154,7 @@ func take_hit(kind: String, push: Vector3, seconds: float) -> void:
 	vel = push
 	Robots.set_mood(robot, 3)
 	motion.hit(Vector2(randf_range(-0.5, 0.5), 1.0), 0.9)
+	flow.knock(-ahead(), {"leve": 0.75, "medio": 1.0}.get(kind, 1.25), randf_range(-0.4, 1.0) if kind != "varre" else -1.0)
 	if kind in ["leve", "medio"] and ground:
 		enter("atingido")
 		stun = seconds
@@ -1302,7 +1313,7 @@ func draw_body(dt: float) -> void:
 	if _kunai != null and is_instance_valid(_kunai):
 		_kunai.visible = not sheathed and not (state == "disparo" and _struck and clip_t < 0.17)
 	_bounce(dt)
-	var turn := Basis(Vector3.RIGHT, _tilt + _somersault())
+	var turn := Basis(Vector3.RIGHT, _tilt + _somersault() - flow.lean.x) * Basis(Vector3.BACK, -flow.lean.y)
 	var form := Vector3(1.0 - _form * 0.55, 1.0 + _form, 1.0 - _form * 0.55) * (1.0 + swell)
 	var root := mid if swell > 0.0 or state in ["voa", "chao"] else Vector3.ZERO      # agacha-se sobre os pés; no ar, à volta do meio
 	var off := _kick
@@ -1315,10 +1326,6 @@ func draw_body(dt: float) -> void:
 	motion.update(dt, Basis(Vector3.UP, yaw).inverse() * flat, position.y < 0.05 or state in ["ataque", "abilidade", "apoio", "disparo", "preso", "voa", "investida", "ult"], 0.0, false, 0.0)
 	_two_hands(dt)
 	_blur(dt)
-	if motion.steps != _steps:
-		_steps = motion.steps
-		if state == "livre" and flat.length() > 2.0:
-			game.stepped(self)
 	if hurt_age > 0.7 and hurt_age < 0.7 + dt:
 		Robots.set_mood(robot, 0)
 	_leave_trail(dt)
@@ -1409,60 +1416,6 @@ func limb_ends(limb: String) -> Array:
 			return [motion._knees[0].global_position, motion._feet[0].global_transform * Vector3(0, -0.05, -0.18)]
 	return [chest(), chest()]
 
-## A pose: a guarda da escola quando está parado, e por cima o golpe. De uma pose à outra passa-se num instante, sem saltos.
+## A pose de cada imagem: a passada, a guarda, o golpe e o peso, ligados uns aos outros (fight_flow.gd).
 func _stage(p, dt: float, _m) -> void:
-	var speed := Vector2(vel.x, vel.z).length()
-	var calm := 0.0
-	if state in ["livre", "guarda", "ataque", "disparo", "abilidade", "apoio", "energia", "ult", "atingido", "quebrada", "perdido", "solta"]:
-		calm = 1.0 - smoothstep(0.6, 3.0, speed) if state == "livre" else 1.0
-	var stance: Dictionary = Fight.STANCES[kit.escola]
-	for field in stance:
-		p.set(field, lerp(p.get(field), stance[field], calm))
-	if calm > 0.5 and state == "livre":
-		# Na guarda não se está quieto: o peso vai e vem.
-		p.at.y -= 0.022 * (1.0 + sin(game.time * 5.2 + id)) * calm
-		p.at.x += 0.02 * sin(game.time * 2.6 + id * 1.3) * calm
-		if gardener():
-			# Os braços e a cabeça balançam como folhas ao vento.
-			p.arm_l.z += 0.13 * sin(game.time * 2.3) * calm
-			p.arm_r.z += 0.13 * sin(game.time * 2.3 + 2.2) * calm
-			p.head.z += 0.09 * sin(game.time * 1.7) * calm
-	elif state in ["livre", "salto"] and not (clip != ""):
-		# A correr e a saltar: os punhos fechados, ou a lâmina para trás.
-		if ninja():
-			# Corre dobrado para a frente, com os braços para trás e a katana a arrastar atrás dele.
-			var run := smoothstep(2.5, 6.5, speed) if state == "livre" else 0.55
-			p.chest = p.chest.lerp(Vector3(-0.78, p.chest.y * 0.5, 0), run)
-			p.head = p.head.lerp(Vector3(0.10, 0, 0), run)
-			p.arm_l = p.arm_l.lerp(Vector3(-1.15, 0, 0.26), run)
-			p.arm_r = p.arm_r.lerp(Vector3(-1.10, 0, 0.30), run)
-			p.bend_l = lerpf(p.bend_l, 0.10, run)
-			p.bend_r = lerpf(p.bend_r, 0.10, run)
-			p.at.y -= 0.10 * run
-		elif scythe():
-			# Corre baixo, com a foice a arrastar atrás dele, ao lado.
-			var run := smoothstep(2.0, 6.0, speed) if state == "livre" else 0.6
-			p.chest = p.chest.lerp(Vector3(-0.42, 0.30, 0), run)
-			p.head = p.head.lerp(Vector3(0.20, -0.12, 0), run)
-			p.arm_r = p.arm_r.lerp(Vector3(-0.62, 0.35, 0.62), run)
-			p.bend_r = lerpf(p.bend_r, 0.22, run)
-			p.at.y -= 0.06 * run
-		elif blade():
-			p.arm_r = p.arm_r.lerp(Vector3(-0.35, 0.0, 0.55), 0.75)
-			p.bend_r = lerpf(p.bend_r, 0.35, 0.75)
-	if Fight.CLIPS.has(clip):
-		var data: Dictionary = Fight.CLIPS[clip]
-		var long := float(data.len)
-		var at := clip_t
-		if data.get("loop", false):
-			at = fmod(clip_t, long)
-		Gestures.lay(p, data.tracks, minf(at, long), 1.0)
-	elif Gestures.CLIPS.has(clip):
-		Gestures.lay(p, Gestures.CLIPS[clip].tracks, minf(clip_t, float(Gestures.CLIPS[clip].len) * 0.98), 1.0)
-	if _fade < 1.0:
-		_fade = minf(_fade + dt / _fade_len, 1.0)
-		var whirl: float = p.whirl
-		_old.mix(p, _fade * _fade * (3.0 - 2.0 * _fade))
-		p.mix(_old, 1.0)
-		p.whirl = whirl
-	_shown.mix(p, 1.0)
+	flow.stage(p, dt)

@@ -919,16 +919,24 @@ func lens() -> void:
 	var me = g.leader(0)
 	var seen := {"passos": 0, "lado": 0.0, "largo": 0.0, "salto": 0.0, "fora": 0, "imagens": 0}
 	var was: Basis = g.camera.global_basis
+	var shot := {"quantos": 0, "vira": 0.0, "frente": Vector3.ZERO}
 	for k in 260:
 		me.press("ataque")
+		var before: bool = g.eye.filming()
+		var ahead: Vector3 = g.stick_world(Vector2(0, 1))
 		await step()
+		var cut: bool = before or g.eye.filming()         # um plano de cinema é um corte: não conta como salto
+		if g.eye.filming() and not before:
+			shot.quantos += 1
+		shot.vira = maxf(shot.vira, rad_to_deg(ahead.angle_to(g.stick_world(Vector2(0, 1)))))
 		var turn: float = g.eye._want_turn
 		if absf(turn) > 0.08 and signf(turn) != float(seen.lado):
 			seen.lado = signf(turn)
 			seen.passos += 1
 		seen.largo = maxf(seen.largo, absf(g.eye._turn))
 		var now: Basis = g.camera.global_basis
-		seen.salto = maxf(seen.salto, rad_to_deg(was.z.angle_to(now.z)))
+		if not cut:
+			seen.salto = maxf(seen.salto, rad_to_deg(was.z.angle_to(now.z)))
 		was = now
 		for f in [me, g.leader(1)]:
 			seen.imagens += 1
@@ -937,7 +945,8 @@ func lens() -> void:
 			if p.z > -0.3 or absf(p.y / p.z) > half or absf(p.x / p.z) > half * 1.78:
 				seen.fora += 1
 	check(seen.passos >= 5 and seen.largo > 0.06 and seen.largo < 0.8, "The camera dances to the blows (%s)" % str(seen))
-	check(seen.salto < 9.0 and seen.fora < seen.imagens * 0.04, "It never jumps and keeps both of them in sight")
+	check(seen.salto < 9.0 and seen.fora < seen.imagens * 0.04, "It never jumps and keeps both of them in sight (%s)" % str(seen))
+	check(shot.quantos >= 1 and shot.vira < 9.0, "The blow that closes a long combo gets its own shot, and the stick keeps its way (%s)" % str(shot))
 
 func blur() -> void:
 	fresh([0, 7, 10], [5, 1, 3], 11.0)

@@ -47,6 +47,7 @@ var _night := 0.0
 var _pulse := 0.0
 var _pulse_tone := Color.WHITE
 var _bars := 0.0                       # as barras de cinema
+var _film := 0.0                       # e as finas, de um plano a meio da luta: segundos que faltam
 var _in_scene := false
 var _help_t := [0.0, 0.0, 0.0]
 var _dazzle := 0.0
@@ -236,7 +237,8 @@ func _process(dt: float) -> void:
 	_night = maxf(_night - dt, 0.0)
 	_pulse = maxf(_pulse - dt * 2.2, 0.0)
 	_dazzle = maxf(_dazzle - dt, 0.0)
-	_bars = move_toward(_bars, 1.0 if _in_scene else 0.0, dt * 6.0)
+	_film = maxf(_film - dt, 0.0)
+	_bars = move_toward(_bars, 1.0 if _in_scene else (0.62 if _film > 0.16 else 0.0), dt * 6.0)
 	for k in 2:
 		_words[k][1] -= dt
 		_names[k][1] -= dt
@@ -327,6 +329,9 @@ func scene(on: bool) -> void:
 	if on:
 		_roles.clear()
 		_push = Vector2.ZERO
+
+func film(seconds: float) -> void:
+	_film = seconds
 
 func flash(color: Color, much: float) -> void:
 	_flash = Color(color, much)

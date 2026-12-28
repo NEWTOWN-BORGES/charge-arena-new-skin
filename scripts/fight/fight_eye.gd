@@ -52,6 +52,89 @@ var _root := Vector3.ZERO
 var _reach := 5.0
 var _rise := 1.8
 var _fresh := 0.0                      # acabou de vir de outra câmara: chega ao sítio mais depressa
+# As velocidades com que anda: arranca devagar e chega devagar, como uma câmara em cima de um carro.
+var _root_v := Vector3.ZERO
+var _aim_v := Vector3.ZERO
+var _reach_v := 0.0
+var _rise_v := 0.0
+var _fov_v := 0.0
+var front := Vector3.ZERO              # para onde é a frente do ecrã, para a alavanca: um plano de cinema não a muda
+var _film := {}                        # o plano que está a correr
+
+# ---- os planos: a pancada que fecha uma sequência vê-se como no cinema
+
+## `kind`: longe (por trás de quem bate, a ver o outro ir), lanca (do chão, a olhar para cima), cai (do alto), perfil (de lado, rente).
+func film(att, vic, kind: String, seconds: float) -> void:
+	if game.phase != "luta":
+		return
+	var way: Vector3 = (vic.position - att.position) * Vector3(1, 0, 1)
+	way = way.normalized() if way.length() > 0.1 else att.ahead()
+	var side := way.cross(Vector3.UP)
+	if side.dot(spot - att.position) < 0.0:
+		side = -side                                 # do lado em que a câmara já está: ninguém troca de sítio no ecrã
+	_film = {"t": 0.0, "long": seconds, "kind": kind, "att": att, "vic": vic, "way": way, "side": side}
+	game.hud.film(seconds)
+
+func filming() -> bool:
+	return not _film.is_empty()
+
+func _shoot(cam: Camera3D, real: float) -> void:
+	if _film.is_empty():
+		return
+	_film.t += real
+	if _film.t >= _film.long or game.phase != "luta":
+		_film = {}
+		return
+	var k: float = _film.t / _film.long
+	var w: float = smoothstep(0.0, 0.07, _film.t) * (1.0 - smoothstep(_film.long - 0.28, _film.long, _film.t))
+	var way: Vector3 = _film.way
+	var side: Vector3 = _film.side
+	var a: Vector3 = _film.att.position
+	var b: Vector3 = _film.vic.position
+	var mid := a.lerp(b, 0.5)
+	var tall: bool = game.hud.tall()
+	var more := 1.0 if not tall else 1.35
+	var at: Vector3
+	var to: Vector3
+	var wide := 40.0
+	var roll := 0.05
+	match _film.kind:
+		"longe":
+			at = a - way * lerpf(2.0, 1.45, k) * more + side * lerpf(1.05, 1.35, k) * more + Vector3(0, lerpf(1.05, 0.70, k), 0)
+			to = a.lerp(b, 0.6) + Vector3(0, 1.0, 0)
+			wide = 52.0
+			roll = 0.09
+		"lanca":
+			at = b * Vector3(1, 0, 1) + side * lerpf(2.9, 2.5, k) * more - way * 0.6 + Vector3(0, 0.32, 0)
+			to = mid + Vector3(0, 0.95, 0)
+			wide = 58.0
+		"cai":
+			at = b * Vector3(1, 0, 1) + side * 2.1 * more - way * 1.7 * more + Vector3(0, lerpf(3.6, 2.6, k), 0)
+			to = b + Vector3(0, 0.55, 0)
+			wide = 50.0
+			roll = -0.07
+		_:
+			at = mid + side * lerpf(3.2, 2.75, k) * more + way * lerpf(-0.6, 0.35, k) + Vector3(0, 0.72, 0)
+			to = mid + Vector3(0, 1.02, 0)
+	var inside: Vector2 = game.map.eye_room(Vector2(at.x, at.z))
+	at = Vector3(inside.x, maxf(at.y, 0.28), inside.y)
+	if at.distance_to(to) < 0.6:
+		return
+	cam.transform = cam.transform.interpolate_with(Transform3D(Basis.IDENTITY, at).looking_at(to, Vector3.UP), w)
+	cam.rotate_object_local(Vector3.FORWARD, roll * w * (1.0 if side.dot(cam.global_basis.x) >= 0.0 else -1.0))
+	cam.fov = lerpf(cam.fov, wide + (10.0 if tall else 0.0), w)
+
+## Alguém desapareceu e apareceu noutro sítio: a câmara dá uma chicotada para esse lado.
+func whip(way: Vector3) -> void:
+	_push_v += way.limit_length(1.0) * 6.0
+	_turn_v += 1.5 * _foot
+
+## Vai ter com `to` sem solavancos. Devolve onde fica e a que velocidade vai.
+static func _glide(now, speed, to, quick: float, dt: float) -> Array:
+	var fall := exp(-quick * dt)
+	var gap = now - to
+	var carry = (speed + gap * quick) * dt
+	return [to + (gap + carry) * fall, (speed - carry * quick) * fall]
 
 # ---- o que o combate lhe faz
 
@@ -137,6 +220,7 @@ func reset() -> void:
 	_face_t = 0.0
 	_ko_t = 0.0
 	_held = false
+	_film = {}
 
 # ---- em cada imagem
 
@@ -174,6 +258,8 @@ func tick(real: float) -> void:
 			_layers(cam, 1.0)
 		_:
 			_follow(cam, real)
+			front = (-cam.global_basis.z * Vector3(1, 0, 1)).normalized()
+			_shoot(cam, real)
 			_layers(cam, 1.0)
 
 ## As molas: o que uma pancada desloca volta ao sítio, com um bocadinho de embalo.
@@ -342,6 +428,11 @@ func _follow(cam: Camera3D, real: float) -> void:
 	if not _held:
 		_held = true
 		_fresh = 0.6
+		_root_v = Vector3.ZERO
+		_aim_v = Vector3.ZERO
+		_reach_v = 0.0
+		_rise_v = 0.0
+		_fov_v = 0.0
 		_root = root
 		axis = atan2(spot.x - root.x, spot.z - root.z)
 		_reach = clampf(Vector2(spot.x - root.x, spot.z - root.z).length(), 2.4, 12.0)
@@ -384,6 +475,13 @@ func _follow(cam: Camera3D, real: float) -> void:
 			point = point.lerp(a.chest(), 0.35)
 		"abilidade", "disparo":
 			wide -= 2.0
+		"livre":
+			# A correr a fundo: mais baixa, mais larga, e a olhar para onde ele vai.
+			var rush: float = a.flow.rush * (1.0 - close)
+			wide += 8.0 * rush
+			back *= 1.0 - 0.10 * rush
+			tallness -= 0.34 * rush + 0.02 * rush * sin(a.flow._ph * 2.0)
+			point += Vector3(a.vel.x, 0, a.vel.z) * 0.07 * (1.0 - close)
 	if b.state == "voa" or a.state == "voa":
 		# Alguém vai pelo ar fora: a câmara abre e vai com ele.
 		var gone = b if b.state == "voa" else a
@@ -391,9 +489,15 @@ func _follow(cam: Camera3D, real: float) -> void:
 		wide += 7.0 * fast
 		point = point.lerp(gone.position + Vector3(0, 0.9, 0), 0.30 * fast)
 		haste += 3.0 * fast
-	_root = _root.lerp(root, minf(real * haste, 1.0))
-	_reach = lerpf(_reach, back, minf(real * 6.0, 1.0))
-	_rise = lerpf(_rise, maxf(tallness, 0.55), minf(real * 6.0, 1.0))
+	var step := _glide(_root, _root_v, root, haste * 2.0, real)
+	_root = step[0]
+	_root_v = step[1]
+	step = _glide(_reach, _reach_v, back, 12.0, real)
+	_reach = step[0]
+	_reach_v = step[1]
+	step = _glide(_rise, _rise_v, maxf(tallness, 0.55), 12.0, real)
+	_rise = step[0]
+	_rise_v = step[1]
 	var dance := close * (1.0 if not tall else 0.6)
 	var around := axis + _turn * dance
 	var far_ := _reach * (1.0 - _near * dance)
@@ -403,8 +507,12 @@ func _follow(cam: Camera3D, real: float) -> void:
 	if inside != flat:
 		# Encostada à borda: sobe em vez de sair.
 		spot = Vector3(inside.x, spot.y + minf(flat.distance_to(inside) * 0.4, 1.4), inside.y)
-	aim = aim.lerp(point, minf(real * maxf(11.0, haste * 1.3), 1.0))
-	fov = lerpf(fov, wide, minf(real * 6.0, 1.0))
+	step = _glide(aim, _aim_v, point, maxf(22.0, haste * 2.6), real)
+	aim = step[0]
+	_aim_v = step[1]
+	step = _glide(fov, _fov_v, wide, 12.0, real)
+	fov = step[0]
+	_fov_v = step[1]
 	if _face_t > 0.0:
 		_face_t -= real
 		_face(cam, a, tall)

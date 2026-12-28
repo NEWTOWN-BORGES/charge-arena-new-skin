@@ -756,6 +756,8 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 	if edge:
 		halt = maxf(halt * 1.4, 0.13) if big else maxf(halt * 1.4, 0.06)
 	impact(at, way, tone, (1.5 if big else 0.85) * float(h.get("brilho", 1.0)), halt, edge)
+	if from == Vector3.INF and not h.get("de_longe", false):
+		att.flow.thud(1.0 if big else 0.55)
 	if edge:
 		steel.punch(att, vic, way, big, clampf(float(h.get("brilho", 1.0)), 0.6, 1.2))
 		if big and from == Vector3.INF:
@@ -787,8 +789,8 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 			# O golpe que fecha uma sequência comprida: o tempo abranda um instante e a câmara chega-se.
 			_slow_wait = 2.4
 			_flourish(att, vic, h)
-			slow_motion(0.28, 0.24)
-			eye.pop(-5.0)
+			slow_motion(0.28, 0.26)
+			eye.film(att, vic, kind, 0.66)
 	his.life = maxf(his.life - hurt, 1.0) if drill else his.life - hurt
 	if his.life <= 0.0:
 		his.life = 0.0
@@ -1004,6 +1006,20 @@ func stepped(f) -> void:
 	if f.vel.length() > 7.0:
 		fx.smoke(f.position + Vector3(0, 0.05, 0), Color("e6dfd2"), 1, 0.45, 0.35, 0.2, 0.2)
 
+## Arranca a correr: o pó fica no sítio de onde saiu.
+func started(f) -> void:
+	fx.smoke(f.position + Vector3(0, 0.08, 0) - f.vel.normalized() * 0.25, Color("e6dfd2"), 5, 0.7, 0.5, 0.45, 0.25)
+	sound.at("salto", f.position, 0.55, 0.85)
+
+## Trava a fundo: os pés à frente a levantar pó.
+func braked(f) -> void:
+	fx.smoke(f.position + Vector3(0, 0.08, 0) + f.vel.normalized() * 0.45, Color("e6dfd2"), 7, 0.8, 0.6, 0.5, 0.25)
+	sound.at("investida", f.position, 0.35, 0.7)
+
+## A investida vai rente ao chão e deixa um risco de pó.
+func skimmed(f) -> void:
+	fx.smoke(f.position + Vector3(0, 0.06, 0), Color("e6dfd2"), 2, 0.55, 0.45, 0.3, 0.2)
+
 func swung(f, h: Dictionary) -> void:
 	if h.has("planta"):
 		sound.at("gira", f.chest(), 0.8, 1.3)
@@ -1120,6 +1136,7 @@ func swap(f) -> bool:
 		f.motion.smear.forget()
 	f._drag = (was - f.position).limit_length(1.4)          # chega ainda a esticar do sítio de onde veio
 	eye.pop(8.0)
+	eye.whip((f.position - was).normalized())
 	eye.tilt(5.0 if randf() < 0.5 else -5.0)
 	sound.at("troca", f.chest(), 1.0)
 	if sides[enemy.team].combo >= 4:
@@ -1429,7 +1446,7 @@ func mood(f, which: int) -> void:
 
 ## A alavanca (x = direita, y = para cima no ecrã) em direção no mundo, conforme a câmara está.
 func stick_world(stick: Vector2) -> Vector3:
-	var ahead := -camera.global_basis.z
+	var ahead: Vector3 = eye.front if phase == "luta" and eye.front != Vector3.ZERO else -camera.global_basis.z
 	ahead.y = 0.0
 	ahead = ahead.normalized()
 	var side := ahead.cross(Vector3.UP)
