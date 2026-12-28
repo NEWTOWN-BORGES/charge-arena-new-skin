@@ -13,6 +13,9 @@ const SHOTS := {
 }
 const SCRAP := ["sucata0", "sucata1", "sucata2", "sucata3", "sucata4", "sucata5", "sucata6"]
 const SCRAP_SIZE := [0.62, 0.50, 0.70, 0.66, 0.92, 0.72, 0.72]       # para ficarem todas do mesmo porte
+# O que cada robô há de usar nos golpes: pinta-se durante a entrada, uma peça por imagem, para nada engasgar a meio de um combo.
+const NEEDS := {0: ["celula"], 1: ["morteiro", "bala", "missil"], 2: ["lua0", "lua1", "lua2", "anel"], 4: ["peso", "bigorna"], 5: ["espinho0", "espinho1"], 6: ["chave", "broca", "porca", "parafuso"],
+	8: ["pa", "seringa", "coracao"], 9: ["ancora", "arpeu", "barril", "bola"], 10: ["dardo"], 11: ["punho_d", "punho_e", "iman"]}
 const LINKS := {"corda": [0.16, 1.7], "elo": [0.133, 1.15]}         # quanto mede cada volta e quanto cresce
 
 static var _shapes := {}                       # nome -> malha
@@ -22,6 +25,7 @@ var game
 var _bits: Array = []                          # os que andam soltos pelo ringue
 var _plates := {}                              # lutador -> as placas da couraça
 var _dice := RandomNumberGenerator.new()
+var _soon: Array = []                          # [peça, cores] ainda por pintar
 
 static func shape(what: String) -> ArrayMesh:
 	if _shapes.is_empty():
@@ -94,6 +98,12 @@ func setup() -> void:
 	shape("bala")
 	# Os estilhaços que saltam deixam de ser cubos: lascas no navio, pedras no estádio.
 	(game.fx.batches["debris"] as MultiMeshInstance3D).multimesh.mesh = _bare("pedaco1" if wood() else "pedaco0")
+
+func expect(pilots: Array) -> void:
+	_soon = []
+	for f in pilots:
+		for what in NEEDS.get(f.base, []):
+			_soon.append([what, paint_of(game, f)])
 
 func wood() -> bool:
 	return game.place == "navio"
@@ -279,6 +289,9 @@ func _tick_plates(dt: float) -> void:
 # ---- o tempo
 
 func tick(dt: float) -> void:
+	if not _soon.is_empty():
+		var next: Array = _soon.pop_front()
+		dressed(next[0], next[1])
 	for k in range(_bits.size() - 1, -1, -1):
 		if k >= _bits.size():
 			continue

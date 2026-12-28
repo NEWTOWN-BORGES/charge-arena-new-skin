@@ -313,6 +313,7 @@ func start(mine: Array, p_level: int, theirs: Array = []) -> void:
 	brain.setup(self, 1 - my_team, level)
 	sides[1 - my_team].brain = brain
 	wreck = Wreck.new()
+	props.expect(pilots)
 	if pilots.any(func(f): return f.base == 3):
 		flora.warm()
 	round_no = 0
@@ -692,7 +693,7 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 		if own.combo >= 7 and kind in ["lanca", "longe", "cai"] and _slow_wait <= 0.0:
 			# O golpe que fecha uma sequência comprida: o tempo abranda um instante e a câmara chega-se.
 			_slow_wait = 2.4
-			_flourish(att, vic)
+			_flourish(att, vic, h)
 			slow_motion(0.28, 0.24)
 			eye.pop(-5.0)
 	his.life -= hurt
@@ -776,22 +777,15 @@ func impact(at: Vector3, way: Vector3, tone: Color, size: float, stop: float, ed
 	eye.blow(way, size, size > 1.2)
 
 ## O remate de um combo comprido: cada um tem o seu.
-func _flourish(att, vic) -> void:
+func _flourish(att, vic, h: Dictionary) -> void:
+	if h.has("arte"):
+		return                                       # o golpe já traz o seu
 	var tones: Array = Steel.ramp(att.skin, att.shot)
 	var ground: Vector3 = vic.position * Vector3(1, 0, 1)
 	match int(att.base):
-		5:
-			grand.waves(ground, att.yaw, tones, 3.8, 1.05)
-			sound.at("abalo", ground, 0.7, 1.2)
 		7:
 			grand.bolt(ground, tones, 1.6)
 			sound.at("trovao", ground, 0.9, 1.1)
-		10:
-			grand.column(ground, 0.75, 6.5, tones, 0.60)
-			sound.at("chama", ground, 1.0, 1.1)
-		2:
-			grand.black_star(vic.chest(), 2.4, att.shot)
-			sound.at("colapso", ground, 0.6, 1.2)
 		0:
 			grand.black_star(vic.chest(), 1.9, att.shot, 0.18)
 		_:

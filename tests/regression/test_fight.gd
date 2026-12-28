@@ -94,7 +94,9 @@ func run() -> void:
 	# A entrada e o primeiro golpe.
 	g.start([0, 7, 10], 0, [5, 1, 3])
 	check(g.phase == "entra" and g.pilots.size() == 6 and g.models.is_empty() and g.pilots.all(func(f): return f.visible), "Both teams walk in")
+	var waiting: int = g.props._soon.size()
 	check(await until(func(): return g.phase == "luta", 4.0) and g.pilots.filter(func(f): return f.visible).size() == 2, "Then only the two leaders stay in the ring")
+	check(waiting > 0 and g.props._soon.is_empty() and g.props.NEEDS.values().all(func(list): return list.all(func(what): return g.props.shape(what) != null)), "Their things are ready before the first blow (%d)" % waiting)
 	await fields()
 	await noise()
 	await blows()

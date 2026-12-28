@@ -1336,7 +1336,7 @@ func _roda_fogo(att, vic, way: Vector3, got: String, _h: Dictionary, n: int) -> 
 ## Uma coluna de luz: o miolo da cor dele, não branco.
 func _light_column(att, at: Vector3, radius: float, tall: float, life: float) -> void:
 	var t4 := tones(att)
-	game.grand.column(at, radius, tall, [(t4[0] as Color).lerp(t4[1], 0.65), t4[1], t4[2], t4[3]], life)
+	game.grand.column(at, radius * 0.7, tall, [t4[1], (t4[1] as Color).lerp(t4[2], 0.55), t4[2], t4[3]], life)
 
 ## Onde a arma bate no chão.
 func _under(att, vic, way: Vector3, got: String) -> Vector3:
