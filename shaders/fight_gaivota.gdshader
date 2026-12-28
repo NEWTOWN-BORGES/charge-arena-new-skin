@@ -2,6 +2,7 @@ shader_type spatial;
 // As gaivotas à volta dos mastros. Em INSTANCE_CUSTOM: raio, altura, compasso, velocidade. Nas cores: R = quanto da asa bate, G = ponta cinzenta.
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
 uniform float noite = 0.0;
+uniform vec4 clima = vec4(1.0, 1.0, 1.0, 0.0);      // a cor de quem se transformou e quanto dela (fight_forms.gd)
 varying vec3 cor;
 
 void vertex() {
@@ -21,6 +22,7 @@ void vertex() {
 	vec3 lado = vec3(frente.z, 0.0, -frente.x);
 	VERTEX = at + lado * v.x + vec3(0.0, v.y, 0.0) + frente * v.z;
 	cor = mix(vec3(0.99, 0.95, 0.90), vec3(0.45, 0.47, 0.55), COLOR.g) * (0.86 + 0.14 * COLOR.b) * (1.0 - 0.7 * noite);
+	cor = mix(cor, mix(cor, vec3(dot(cor, vec3(0.3, 0.6, 0.1))), 0.30) * clima.rgb, clima.a);
 }
 
 void fragment() {

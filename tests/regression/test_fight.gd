@@ -10,6 +10,9 @@ const Gestures = preload("res://scripts/presentation/robot_clips.gd")
 const Cinema = preload("res://scripts/fight/fight_cinema.gd")
 const Show = preload("res://scripts/fight/fight_show.gd")
 const Brain = preload("res://scripts/fight/fight_brain.gd")
+const Forms = preload("res://scripts/fight/fight_forms.gd")
+const Flora = preload("res://scripts/fight/fight_flora.gd")
+const Robots = preload("res://scripts/presentation/robots.gd")
 var failures := 0
 var g
 
@@ -105,6 +108,7 @@ func run() -> void:
 	await shadow()
 	await reaper()
 	await styles()
+	await forms()
 	await grips()
 	await steel()
 	await spectacle()
@@ -812,7 +816,7 @@ func styles() -> void:
 		var kit: Dictionary = Rules.kit_of(skin)
 		schools[kit.escola] = true
 		strings[str(kit.base)] = true
-	check(schools.size() == 14 and strings.size() == 14, "Fourteen ways of fighting, none like another")
+	check(schools.size() == 15 and strings.size() == 15, "Fifteen ways of fighting, none like another")
 	for skin in [0, 1, 2, 4, 5, 6, 8, 9, 10, 11, 21, 16]:
 		var base: int = Rules.base_of(skin)
 		fresh([base, 3 if base != 3 else 7, 7], [0 if base != 0 else 8, 3, 7], 2.0)
@@ -849,6 +853,128 @@ func styles() -> void:
 	check(g.arts.get_child_count() == 0 and g.arts._own.is_empty() and g.arts._yard.is_empty(), "Cleared, nothing of theirs is left")
 
 ## Quem agarra tem sempre de largar: quando acaba, quando leva um golpe, quando o rival troca, quando falha e quando a ronda acaba.
+## Há madeira nesta malha? (o acabamento 1 é a casca: raízes, troncos, a árvore)
+func woody(mesh: Mesh) -> bool:
+	if not mesh is ArrayMesh:
+		return false
+	for k in mesh.get_surface_count():
+		var paint = mesh.surface_get_arrays(k)[Mesh.ARRAY_COLOR]
+		if paint != null and Array(paint).any(func(c): return c.a > 0.95):
+			return true
+	return false
+
+## A transformação: outro corpo, outro campo, outra música e outros golpes, por um tempo, e depois tudo como era.
+func forms() -> void:
+	const CORRUPT := [12, 13, 14, 15, 17, 18, 19, 20]
+	check(range(12).all(func(k): return not int(Rules.kit_of(k).desperta) in CORRUPT), "Nobody awakens into a corrupted robot")
+	fresh([3, 7, 10], [0, 1, 5], 3.0)
+	var me = g.leader(0)
+	var foe = g.leader(1)
+	var rest: String = g.sound._tunes[g.sound._tune].get_meta("what", "")
+	g.sides[0].life = 200.0
+	check(g.awaken(0) and g.phase == "cena" and me.skin == 3, "BROTO closes up in a bud")
+	check(await until(func(): return g.phase == "luta", 7.0) and me.awake and me.skin == 83 and me.base == 3 and g.called(me.skin) == tr("BROTO EM FLOR"), "And blooms into a body of its own")
+	check(me.robot.has_node("Head/RSprout") and me.robot.has_node("RFlower0") and me.robot.has_node("RRibbon1") and Robots.missing.is_empty(), "With flowers, leaf wings and ribbons, nothing missing")
+	check(me.kit.escola == "florido" and me.kit.base != Rules.kit_of(3).base and g.sides[0].awake_t > Rules.AWAKE_TIME - 2.0, "Its own way of fighting, for a while")
+	var tune: String = g.sound._tunes[g.sound._tune].get_meta("what", "")
+	check(tune == "musica_flor" and tune != rest, "Its own music")
+	await until(func(): return g.forms.much >= 1.0 and g.forms.reach > 20.0, 3.0)
+	check(g.forms.who == me and g.garden._place.visible and g.forms._now.clima.a > 0.3 and g.garden._giants.any(func(o): return o.k > 0.9), "And its garden over the whole field")
+	# Todos os golpes chegam, fazem mais mossa e não têm madeira nenhuma.
+	var seen := {}
+	var wood := {}
+	var look := func() -> void:
+		for home in [g.flora, g.garden, g.powers]:
+			for node in home.find_children("*", "GeometryInstance3D", true, false):
+				var mesh = node.mesh if node is MeshInstance3D else (node.multimesh.mesh if node is MultiMeshInstance3D and node.multimesh != null else null)
+				if mesh != null and not seen.has(mesh):
+					seen[mesh] = true
+					if woody(mesh):
+						wood[Flora._kit.find_key(mesh)] = true
+	var missed := []
+	for blow in [["base", 0], ["base", 1], ["base", 2], ["base", 3], ["base", 4], ["base", 5], ["cima", 0], ["baixo", 0], ["lado", 0], ["choque", 0], ["perto", 0]]:
+		for f in [me, foe]:
+			f.loose()
+			f.vel = Vector3.ZERO
+		g.phase = "luta"
+		me.position = Vector3(0, 0, 1.0 if blow[0] == "perto" else 2.6)
+		foe.position = Vector3(0, 0, -1.0 if blow[0] == "perto" else -2.6)
+		foe.safe = 0.0
+		g.sides[1].life = Rules.LIFE
+		me.face(foe.position)
+		me.start_attack(blow[0], blow[1])
+		await until(func():
+			look.call()
+			return g.sides[1].life < Rules.LIFE, 1.6)
+		if g.sides[1].life >= Rules.LIFE:
+			missed.append(blow)
+		for k in 20:
+			await step()
+			look.call()
+	check(missed.is_empty(), "Every flower blow lands (missed %s)" % str(missed))
+	check(wood.is_empty() and seen.size() > 12, "Flowers, leaves and rose branches, no wood at all (%d shapes, wood %s)" % [seen.size(), str(wood.keys())])
+	var hits_for := []
+	for awake in [false, true]:
+		fresh([3, 7, 10], [0, 1, 5], 2.0)
+		if awake:
+			g.awoken(g.leader(0))
+		g.strike(g.leader(0), g.leader(1), {"dano": 30.0, "tipo": "leve", "tom": Color.WHITE, "para": 0.0})
+		hits_for.append(Rules.LIFE - g.sides[1].life)
+	check(hits_for[1] > hits_for[0] * 1.1, "The same blow hurts more (%.1f against %.1f)" % [hits_for[1], hits_for[0]])
+	# A defesa dele: a flor com espinhos pica quem insiste.
+	fresh_blooming(1.6)
+	me = g.leader(0)
+	foe = g.leader(1)
+	me.guarding = true
+	await until(func(): return me.state == "guarda", 1.0)
+	await frames(20)
+	check(g.garden._shields.has(me.id) and g.garden._shields[me.id].on and not g.flora._buds.has(me.id), "It guards behind an open flower, not in a bud")
+	var hurt: float = g.sides[1].life
+	var hits := [0]
+	await until(func():
+		if foe.state == "livre":
+			foe.position = me.position + me.ahead() * 1.6
+			foe.face(me.position)
+			foe.start_attack("base", 0)
+			hits[0] += 1
+		return g.sides[1].life < hurt, 6.0)
+	check(g.sides[1].life == hurt - Rules.PRICK and foe.state == "atingido" and hits[0] == 3, "Whoever insists gets pricked by the third blow (%d, %s)" % [hits[0], foe.state])
+	me.guarding = false
+	await until(func(): return me.state != "guarda" and not g.garden._shields.has(me.id), 2.0)
+	check(not g.garden._shields.has(me.id), "And the flower closes")
+	# O rival também se transforma: o campo passa a ser dele, e volta quando ele acaba.
+	g.awoken(foe)
+	check(g.forms.who == foe and not g.garden._open, "The last one to transform owns the field")
+	g._sleep(g.sides[1])
+	check(g.forms.who == me and g.garden._open, "Then it goes back to the garden")
+	# O tempo dela acaba.
+	g.sides[0].awake_t = 0.05
+	await until(func(): return not me.awake, 1.0)
+	check(not me.awake and me.skin == 3 and me.kit.escola == "jardim" and g.forms.who == null, "The bloom ends and BROTO is BROTO again")
+	check(g.sound._tunes[g.sound._tune].get_meta("what", "") == rest, "The arena's music comes back")
+	await until(func(): return g.forms.much <= 0.0 and not g.garden._place.visible, 4.0)
+	await frames(130)
+	check(not g.garden._place.visible and not g.forms._floor.visible and g.forms._now.clima.a < 0.02, "And so does the arena (%s, %s, %s)" % [g.garden._place.visible, g.forms._floor.visible, g.forms._now.clima.a])
+	# Uma ronda nova começa sem nada disto.
+	g.awoken(me)
+	await frames(30)
+	g.next_round()
+	check(g.forms.who == null and g.forms._now.clima.a == 0.0 and not g.forms._floor.visible and not g.leader(0).awake, "A new round starts clean")
+	# E os outros têm, por agora, o seu campo de energia.
+	var plainly := []
+	for base in range(12):
+		if base == 3:
+			continue
+		var place: Dictionary = Forms.place_of(g.leader(0) if base == g.leader(0).base else {"base": base, "shot": Color("ff8a2a")})
+		if not place.has_all(["ceu_a", "ceu_b", "key", "fill", "chao", "ar", "clima", "musica", "estilo"]):
+			plainly.append(base)
+	check(plainly.is_empty(), "The others bring a field of energy of their own colour")
+
+## Uma luta com o BROTO já em flor, sem ver a cena.
+func fresh_blooming(gap: float) -> void:
+	fresh([3, 7, 10], [0, 1, 5], gap)
+	g.awoken(g.leader(0))
+
 func grips() -> void:
 	var seen := 0
 	for skin in [4, 6, 9]:

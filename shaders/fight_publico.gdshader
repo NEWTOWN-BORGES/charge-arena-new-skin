@@ -5,6 +5,7 @@ render_mode unshaded, shadows_disabled, fog_disabled;
 uniform float festa = 0.15;
 uniform float onda = -1.0;        // por onde vai a onda (0 a 1, dá a volta ao estádio); -1 = não há
 uniform float noite = 0.0;
+uniform vec4 clima = vec4(1.0, 1.0, 1.0, 0.0);      // a cor de quem se transformou e quanto dela (fight_forms.gd)
 uniform vec3 brilho_cor = vec3(1.0);
 uniform float brilho = 0.0;
 varying vec3 cor;
@@ -31,6 +32,7 @@ void vertex() {
 	vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	cor = mix(cor, vec3(0.62, 0.74, 0.88), smoothstep(18.0, 75.0, length(at - CAMERA_POSITION_WORLD)) * 0.20);
 	cor *= 1.0 - 0.72 * noite * (COLOR.b < 0.75 ? 1.0 : 0.0);
+	cor = mix(cor, mix(cor, vec3(dot(cor, vec3(0.3, 0.6, 0.1))), 0.30) * clima.rgb, clima.a);
 	cor += brilho_cor * brilho * (0.05 + cor) * 0.6;
 }
 

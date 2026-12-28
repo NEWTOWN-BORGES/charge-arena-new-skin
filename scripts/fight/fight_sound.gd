@@ -203,13 +203,16 @@ func _loop(p: AudioStreamPlayer, what: String) -> void:
 func rest() -> void:
 	tune(_place.music)
 
-## Muda de música com uma passagem: a de antes desce enquanto a nova sobe.
-func tune(what: String) -> void:
+## Muda de música com uma passagem: a de antes desce enquanto a nova sobe. `now` corta de uma vez: a nova entra já no volume dela.
+func tune(what: String, now := false) -> void:
 	if String(_tunes[_tune].get_meta("what", "")) == what:
 		return
 	_tune = 1 - _tune
 	_loop(_tunes[_tune], what)
 	_tunes[_tune].set_meta("what", what)
+	if now:
+		_tunes[_tune].volume_db = 0.0
+		_tunes[1 - _tune].volume_db = -14.0
 
 # ---- tocar
 

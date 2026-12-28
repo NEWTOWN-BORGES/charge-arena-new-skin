@@ -6,6 +6,7 @@ uniform sampler2D ondas : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 sol = vec3(0.65, 0.55, 0.53);
 uniform float andar = 2.6;        // metros por segundo
 uniform float noite = 0.0;
+uniform vec4 clima = vec4(1.0, 1.0, 1.0, 0.0);      // a cor de quem se transformou e quanto dela (fight_forms.gd)
 uniform vec3 brilho_cor = vec3(1.0);
 uniform float brilho = 0.0;
 uniform vec3 ilhas[8];             // x, z e raio do que passa ao longe
@@ -72,6 +73,7 @@ void fragment() {
 	vec3 linha = ceu(normalize(vec3(v.x, 0.012, v.z)));
 	x = mix(x, linha, smoothstep(60.0, 400.0, longe) * 0.82);
 	x *= 1.0 - 0.78 * noite;
+	x = mix(x, mix(x, vec3(dot(x, vec3(0.3, 0.6, 0.1))), 0.30) * clima.rgb, clima.a);
 	x += brilho_cor * brilho * 0.06;
 	x = x / (1.0 + dot(x, vec3(0.2126, 0.7152, 0.0722)) * 0.20);
 	ALBEDO = mix(x * 12.92, 1.055 * pow(max(x, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), x));

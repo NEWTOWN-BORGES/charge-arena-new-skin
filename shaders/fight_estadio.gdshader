@@ -7,6 +7,7 @@ uniform vec3 equipa : source_color = vec3(0.2, 0.75, 0.95);
 uniform vec3 sol = vec3(0.45, 0.78, 0.42);
 uniform float ganho = 1.12;
 uniform float noite = 0.0;        // as cenas das ultimates escurecem o estádio
+uniform vec4 clima = vec4(1.0, 1.0, 1.0, 0.0);      // a cor de quem se transformou e quanto dela (fight_forms.gd)
 uniform vec3 brilho_cor = vec3(1.0);
 uniform float brilho = 0.0;       // o clarão de um golpe grande nas bancadas
 varying vec3 at;
@@ -51,6 +52,7 @@ void fragment() {
 	light = mix(light, vec3(0.80, 0.90, 1.0), longe * 0.20);
 	float aceso = step(0.4, own);
 	light *= mix(1.0 - 0.72 * noite, 1.0, aceso);
+	light = mix(light, mix(light, vec3(dot(light, vec3(0.3, 0.6, 0.1))), 0.30) * clima.rgb, clima.a);
 	light += brilho_cor * brilho * (0.10 + 0.9 * light) * 0.6;
 	light = filme(light);
 	ALBEDO = mix(light * 12.92, 1.055 * pow(max(light, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), light));

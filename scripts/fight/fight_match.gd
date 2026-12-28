@@ -11,6 +11,8 @@ const Ship = preload("res://scripts/fight/fight_ship.gd")
 const Lab = preload("res://scripts/fight/fight_lab.gd")
 const Powers = preload("res://scripts/fight/fight_powers.gd")
 const Flora = preload("res://scripts/fight/fight_flora.gd")
+const Garden = preload("res://scripts/fight/fight_garden.gd")
+const Forms = preload("res://scripts/fight/fight_forms.gd")
 const Ninja = preload("res://scripts/fight/fight_ninja.gd")
 const Reaper = preload("res://scripts/fight/fight_reaper.gd")
 const Arts = preload("res://scripts/fight/fight_arts.gd")
@@ -57,6 +59,8 @@ var hud
 var powers
 var flora                              # as plantas do BROTO
 var props                              # os objetos: barris, âncoras, mísseis, sucata, o chão partido
+var garden                             # o que só o BROTO EM FLOR faz, e o jardim dele (fight_garden.gd)
+var forms                              # o mundo de quem se transforma: chão, céu, luz, ar e música (fight_forms.gd)
 var ninja                              # as kunais e as sombras do FAÍSCA
 var reaper
 var marks                             # o que um combo deixa no rival, e o REMATE que o faz rebentar (fight_marks.gd)
@@ -138,6 +142,12 @@ func _ready() -> void:
 	flora.name = "Plantas"
 	flora.game = self
 	add_child(flora)
+	garden = Garden.new()
+	garden.name = "Jardineiro"
+	garden.game = self
+	add_child(garden)
+	forms = Forms.new(self)
+	add_child(forms)
 	reaper = Reaper.new(self)
 	add_child(reaper)
 	arts = Arts.new(self)
@@ -356,12 +366,15 @@ func start(mine: Array, p_level: int, theirs: Array = []) -> void:
 	props.expect(pilots)
 	if pilots.any(func(f): return f.base == 3):
 		flora.warm()
+	forms.warm(pilots.map(func(f): return f.base))
 	round_no = 0
 	next_round()
 
 func _drop() -> void:
 	powers.clear()
 	flora.clear()
+	garden.clear()
+	forms.clear()
 	ninja.clear()
 	reaper.clear()
 	arts.clear()
@@ -390,6 +403,8 @@ func next_round() -> void:
 	round_no += 1
 	powers.clear()
 	flora.clear()
+	garden.clear()
+	forms.clear()
 	ninja.clear()
 	reaper.clear()
 	arts.clear()
@@ -438,6 +453,7 @@ func next_round() -> void:
 	phase = "entra"
 	_phase_t = 0.0
 	map.clean()
+	play_tune()
 	if drill:
 		# O boneco está na marca, a meio do ringue, e começa-se logo: nem ronda, nem apresentações.
 		var dummy = leader(1 - my_team)
@@ -453,15 +469,22 @@ func next_round() -> void:
 	map.board(tr("RONDA %d") % round_no, Color("ffcf48"), 2.6)
 	hud.round_card(round_no)
 	var last: bool = sides.all(func(s): return s.wins == Rules.TO_WIN - 1)
-	if last:
-		sound.tune(sound.LAST_TUNE)                 # a ronda que decide tem música própria
 	sound.here("vs", 0.9)
 	sound.say("voz_ultima" if last else "voz_ronda_%d" % mini(round_no, 2), 0.75)
 	if hud.touch:
 		hud.place_keys()
 
+## A música de agora: a do campo, ou a da ronda que decide. Quem se transforma traz a sua (fight_forms.gd).
+func play_tune() -> void:
+	if not drill and sides.size() == 2 and sides.all(func(s): return s.wins == Rules.TO_WIN - 1):
+		sound.tune(sound.LAST_TUNE)
+	else:
+		sound.rest()
+
 ## O nome de quem veste uma skin.
 func called(skin: int) -> String:
+	if Rules.FORMS.has(skin):
+		return tr(Rules.FORMS[skin].nome) if Rules.FORMS[skin].has("nome") else called(Rules.base_of(skin))
 	return tr("BONECO") if skin == Rules.DUMMY else String(Skins.CATALOG[skin].name)
 
 ## Quanto dura a entrada: na sala de treino é só a câmara a assentar.
@@ -559,6 +582,7 @@ func step(real: float) -> void:
 	for f in pilots:
 		f.tick(dt)
 	flora.tick(dt)
+	garden.tick(dt)
 	props.tick(dt)
 	ninja.tick(dt)
 	reaper.tick(dt)
@@ -579,6 +603,7 @@ func step(real: float) -> void:
 	me = leader(my_team)
 	eye.tick(real)
 	map.follow(camera)
+	forms.tick(real)
 	_pace(real)
 
 var _slow_for := 0.0
@@ -729,8 +754,10 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 			slow_motion(0.35, 0.22)
 			eye.pop(-9.0)
 			eye.tilt(-5.0)
-			if vic.gardener():
-				flora.petals(at, 14, -way * 4.0, 3.0, vic.awake)
+			if vic.gardener() and vic.awake:
+				garden.shield_burst(vic)
+			elif vic.gardener():
+				flora.petals(at, 14, -way * 4.0, 3.0)
 			elif vic.ninja():
 				ninja.slash(at, way.cross(Vector3.UP), Color("fff2b8"), 1.8, 0.22)
 			look.ring(at, 0.3, 2.4, 0.06, Color("fff2b8"), 0.35)
@@ -758,6 +785,7 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 		impact(at, way, Color("bfe4ff"), 0.6, 0.03)
 		if vic.gardener():
 			flora.bud_hit(vic, at, way)
+			_prick(vic, att, own, h, way)
 		if vic.ninja():
 			# A lâmina desvia: faíscas para o lado.
 			fx.sparks(at, Color("ffe2a0"), 12, 9.0, 0.07, 0.35, way.cross(Vector3.UP) * (1.0 if randf() < 0.5 else -1.0) + Vector3(0, 0.4, 0), 40.0, -9.0)
@@ -779,7 +807,7 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 	own.combo_t = Rules.COMBO_GAP + (0.6 if kind in ["lanca", "longe"] else 0.0)
 	var hurt := float(h.dano) * float(att.kit.forca) * maxf(1.0 - 0.055 * maxf(own.weary - 3.0, 0.0), 0.34)
 	if att.awake:
-		hurt *= 1.2
+		hurt *= Rules.AWAKE_FORCE
 	if own.brain != null:
 		hurt *= float(Rules.BRAINS[own.brain.level].dano)
 	if vic.state == "energia":
@@ -881,6 +909,24 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 		vic.safe = 0.9
 	return "acerta"
 
+## O escudo do BROTO EM FLOR tem espinhos: ao terceiro golpe aparado de perto a flor farta-se, abre-se de repente e atira quem bate
+## para trás, picado e aberto a um combo.
+func _prick(vic, att, own: Dictionary, h: Dictionary, way: Vector3) -> void:
+	if not vic.awake or vic.state != "guarda":
+		return
+	vic.pricks += maxf(1.0 / float(h.get("vezes", 1)), 0.2)
+	if vic.pricks < Rules.PRICKS or att.position.distance_to(vic.position) > 3.6 or not att.state in ["ataque", "investida", "livre", "salto"]:
+		return
+	vic.pricks = 0.0
+	own.life = maxf(own.life - Rules.PRICK, 1.0)
+	att.vel = -way * 9.5
+	att.enter("atingido")
+	att.stun = 0.62
+	att.play("leva_a", 1.0, 0.03)
+	garden.shield_burst(vic)
+	impact(att.chest(), -way, Color("ff9cc8"), 1.2, 0.09)
+	eye.pop(-6.0)
+
 ## Um golpe de planta que chega: pode bater várias vezes seguidas, e o laço atira para o lado.
 func sown(att, vic, h: Dictionary) -> String:
 	var from := Vector3.INF
@@ -890,9 +936,18 @@ func sown(att, vic, h: Dictionary) -> String:
 	var got := strike(att, vic, h, from)
 	if got in ["acerta", "defende"]:
 		for n in range(1, int(h.get("vezes", 1))):
-			flora.later(0.055 * n, func() -> void:
+			flora.later(float(h.get("cada", 0.055)) * n, func() -> void:
 				if vic == leader(vic.team) and att == leader(att.team):
 					strike(att, vic, h, from))
+	if got == "acerta" and h.has("fim"):
+		var last: Dictionary = {"de_longe": true, "tom": att.shot}
+		last.merge(h.fim, true)
+		flora.later(float(last.espera), func() -> void:
+			var still: bool = vic == leader(vic.team) and att == leader(att.team) and vic.state in ["atingido", "voa"]
+			if last.has("planta"):
+				flora.cast(att, last.planta, vic.position, (vic.position - att.position).normalized())
+			if still:
+				sown(att, vic, last))
 	return got
 
 ## O que se vê e se sente num impacto: faíscas, uma estrela, a onda, a câmara a abanar e o mundo parado um instante.
@@ -1092,7 +1147,7 @@ func chased(f) -> void:
 	if f.gardener():
 		# Uma raiz em mola leva-o para cima atrás do rival.
 		flora.grow("mola", f.position * Vector3(1, 0, 1), f.yaw, 0.12, 0.30, 0.30, 0.95, f.awake)
-		flora.dirt(f.position * Vector3(1, 0, 1), 1.0)
+		flora.dirt(f.position * Vector3(1, 0, 1), 1.0, f.awake)
 	if f.ninja():
 		ninja.shade(f, 0.28, 0.9)
 	sound.at("salto", f.position, 1.2, 1.25)
@@ -1399,14 +1454,22 @@ func awoken(f) -> void:
 	side.energy = Rules.ENERGY
 	f.dress(int(f.kit.desperta))
 	f.awake = true
+	forms.begin(f)
 
 func _sleep(side: Dictionary) -> void:
 	side.awake_t = 0.0
 	for id in side.crew:
 		var f = pilots[id]
 		if f.awake:
+			# A meio de uma defesa, o escudo-flor dá lugar ao botão.
+			var shut: bool = f.gardener() and f.state == "guarda"
+			if shut:
+				flora.bud(f, false)
 			f.awake = false
 			f.dress(f.base)
+			if shut:
+				flora.bud(f, true)
+			forms.finish(f)
 			look.tower(f.position, 0.3, 1.4, 2.2, f.shot, 0.35)
 
 # ---- o fim das rondas
@@ -1493,7 +1556,7 @@ func _after_ko() -> void:
 		sound.here("vitoria" if _winner == my_team else "derrota", 1.0)
 		sound.say("voz_vence" if _winner == my_team else "voz_perde", 2.8 if whole else 0.8)
 		map.confetti(tone_of(_winner))
-		map.board(String(Skins.CATALOG[f.skin].name), tone_of(_winner), 60.0)
+		map.board(called(f.skin), tone_of(_winner), 60.0)
 		hud.show_result(_winner == my_team)
 	else:
 		phase = "ronda"

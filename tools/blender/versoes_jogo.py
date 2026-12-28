@@ -90,6 +90,23 @@ def broto_selvagem(v):
     return parts, nodes
 
 
+def broto_flor(v):
+    """A transformação da LUTA: as flores do jarro, as folhas-asa, as fitas e a planta da cabeça baloiçam cada uma por si."""
+    v.APART = True
+    parts = {**{f"flower{k}": light(loose(v.big_flower, k), 0.62) for k in range(len(v.FLOWERS))},
+             **{f"leafwing{i}": light(loose(v.wing, s), 0.8) for i, s in enumerate((1, -1))},
+             **{f"ribbon{i}": light(loose(v.ribbon, s), 0.7) for i, s in enumerate((1, -1))}, "sprout": light(loose(v.crown_plant), 0.8)}
+
+    def nodes(entry, prefix):
+        for k, (way, *_more) in enumerate(v.FLOWERS):
+            node(entry, prefix, f"RFlower{k}", f"flower{k}", way[0], swing=[*bj.vec(Vector((0.7, 0.0, 0.7 if k % 2 else -0.7)).normalized()), 0.075, 1.35 + 0.22 * k, 1.9 * k])
+        for i, s in enumerate((1, -1)):
+            node(entry, prefix, f"RLeafWing{i}", f"leafwing{i}", (0.05 * s, 0.905, 0.340), swing=[*bj.vec(Vector((0.25, 0.0, s)).normalized()), 0.095, 1.15, 0.5 + 0.4 * i])
+            node(entry, prefix, f"RRibbon{i}", f"ribbon{i}", (0.07 * s, 0.800, 0.386), swing=[*bj.vec(Vector((1.0, 0.0, 0.5 * s)).normalized()), 0.150, 1.7, 1.3 * i])
+        node(entry, prefix, "RSprout", "sprout", v.SPROUT[0], "Head", swing=[*bj.vec(Vector((0.6, 0.0, 0.8)).normalized()), 0.070, 1.6, 0.8])
+    return parts, nodes
+
+
 def bigorna_forja(v):
     v.APART = True
     parts = {f"fire{k}": loose(v.flames, k) for k in range(len(v.CHIMNEYS))}
@@ -128,6 +145,7 @@ VERSIONS = {        # módulo do modelo: (cozinheiro, prefixo, ficheiro, o que t
     "salvo_blindado": ("salvo_novo_jogo", "salvoz_", "salvoblindado.glb", salvo_blindado),
     "orbita_dourada": ("orbita_novo_jogo", "orbitad_", "orbitadourada.glb", orbita_dourada),
     "broto_selvagem": ("broto_novo_jogo", "brotos_", "brotoselvagem.glb", broto_selvagem),
+    "broto_flor": ("broto_novo_jogo", "brotof_", "brotoflor.glb", broto_flor),
     "bigorna_forja": ("bigorna_novo_jogo", "bigornaf_", "bigornaforja.glb", bigorna_forja),
     "rosca_turbo": ("rosca_novo_jogo", "roscat_", "roscaturbo.glb", rosca_turbo),
     "faisca_tempestade": ("faisca_novo_jogo", "faiscat_", "faiscatempestade.glb", None),

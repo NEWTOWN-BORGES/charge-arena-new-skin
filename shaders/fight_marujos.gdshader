@@ -7,6 +7,7 @@ uniform float festa = 0.15;
 uniform float onda = -1.0;
 uniform vec3 sol = vec3(0.65, 0.55, 0.53);
 uniform float noite = 0.0;
+uniform vec4 clima = vec4(1.0, 1.0, 1.0, 0.0);      // a cor de quem se transformou e quanto dela (fight_forms.gd)
 uniform vec3 brilho_cor = vec3(1.0);
 uniform float brilho = 0.0;
 varying flat vec3 pele;
@@ -71,6 +72,7 @@ void fragment() {
 		c += pele * vec3(0.30, 0.38, 0.52) * smoothstep(0.1, 0.9, reflect(-v, m).y) * 0.5 * apanha;
 	}
 	c *= 1.0 - 0.68 * noite;
+	c = mix(c, mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))), 0.30) * clima.rgb, clima.a);
 	c += brilho_cor * brilho * (0.03 + pele) * 0.6;
 	if (tipo == 7) {
 		// O ecrã: dois olhos que piscam, sorriem quando há festa, e um reflexo de vidro.

@@ -5,6 +5,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
 uniform sampler2D luz : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float ganho = 1.12;
 uniform float noite = 0.0;        // as cenas das ultimates escurecem o navio
+uniform vec4 clima = vec4(1.0, 1.0, 1.0, 0.0);      // a cor de quem se transformou e quanto dela (fight_forms.gd)
 uniform vec3 brilho_cor = vec3(1.0);
 uniform float brilho = 0.0;       // o clarão de um golpe grande
 uniform float bruma = 0.0;         // o que está longe perde-se no ar da tarde
@@ -40,6 +41,7 @@ void fragment() {
 	float aceso = step(0.4, COLOR.r);
 	light *= 1.0 + aceso * (0.10 * sin(TIME * 7.0 + at.x * 2.0) * sin(TIME * 4.3 + at.z) + 0.45 * noite);
 	light *= mix(1.0 - 0.72 * noite, 1.0, aceso);
+	light = mix(light, mix(light, vec3(dot(light, vec3(0.3, 0.6, 0.1))), 0.30) * clima.rgb, clima.a);
 	light += brilho_cor * brilho * (0.10 + 0.9 * light) * 0.6;
 	light = mix(light, bruma_cor, bruma * smoothstep(40.0, 330.0, length(at - CAMERA_POSITION_WORLD)));
 	light = filme(light);

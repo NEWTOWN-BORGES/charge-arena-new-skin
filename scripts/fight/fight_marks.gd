@@ -19,7 +19,7 @@ const EXTRA := 13.0                      # o que a última junta por cada marca
 const MIX := 15.0                        # e por cada robô diferente a seguir ao primeiro
 
 ## O sinal de cada escola.
-const SIGN := {"boxe": "bit_remate", "trincheira": "sal_remate", "astros": "orb_remate", "jardim": "bro_remate", "luta": "big_remate", "vazio": "ecl_remate", "oficina": "ros_remate", "ninja": "nin_remate",
+const SIGN := {"boxe": "bit_remate", "trincheira": "sal_remate", "astros": "orb_remate", "jardim": "bro_remate", "florido": "bro_remate", "luta": "big_remate", "vazio": "ecl_remate", "oficina": "ros_remate", "ninja": "nin_remate",
 	"ritmo": "bat_remate", "corrente": "gan_remate", "cavaleiro": "hel_remate", "iman": "mag_remate", "lanceiro": "poe_remate", "foice": "foi_remate"}
 
 ## O que cada um deixa: o objeto (fight_props.gd), o tamanho, e se fica espetado ou a andar à roda.
@@ -109,7 +109,7 @@ func _make(what: int, f) -> Node3D:
 			# A semente do BROTO: um botão de flor, fechado.
 			var bud := Node3D.new()
 			var skin: ShaderMaterial = game.flora._skin(f.awake)
-			skin.set_shader_parameter("petala_a", Vector3(1.0, 0.45, 0.66) if not f.awake else Vector3(0.75, 0.40, 1.0))
+			skin.set_shader_parameter("petala_a", Vector3(1.0, 0.45, 0.66) if not f.awake else Vector3(1.0, 0.86, 0.52))
 			for k in 5:
 				var leaf := MeshInstance3D.new()
 				leaf.mesh = Flora.shape("botao_petala" if k < 3 else "botao_sepala")

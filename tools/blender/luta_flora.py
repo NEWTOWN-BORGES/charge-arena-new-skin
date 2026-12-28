@@ -1,6 +1,7 @@
 """As plantas do BROTO na LUTA, com o acabamento do modelo dele: raízes, troncos, a árvore, folhas, flores e cogumelos.
 
     python3 tools/blender/luta_flora.py            (a textura faz-se à parte: luta_flora_textura.py)
+    python3 tools/blender/luta_flora.py --jardim   (só o jardim da transformação do BROTO: art/fight/jardim.glb)
 
 Escreve art/fight/flora.glb: uma malha por planta, já crescida, com a sombra de contacto cozida no Cycles. Quem as faz crescer é o
 sombreador (shaders/fight_planta.gdshader), por isso cada vértice leva:
@@ -21,6 +22,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "art" / "fight" / "flora.glb"
+GARDEN = ROOT / "art" / "fight" / "jardim.glb"
 SHEET = ROOT / "art" / "fight" / "flora.png"
 
 CASCA, CERNE, FOLHA, PETALA, MUSGO, TERRA, LISO, LUZ = 1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.2
@@ -494,7 +496,7 @@ def knot(m, at, out, along, size, s, pivot):
 def thorn(m, at, out, size, s, tint=None):
     way = Way(np.stack([np.asarray(at) - unit(out) * size * 0.15, at + unit(out) * size * 0.5, at + unit(out) * size + np.array([0, size * 0.25, 0])]), 16)
     limb(m, way, [size * 0.24, size * 0.13, size * 0.004], 6, (s, min(1, s + 0.05)), size * 0.22, tint=BARK[2] if tint is None else tint, tip=(0.25, ROOT_TIP), relief=0.05, flute=0, bead=0, tile=0.6,
-         part=(0, 0.4))
+         part=(0, 0.4), finish=CASCA if tint is None else LISO)
 
 
 ICO = None
@@ -901,6 +903,381 @@ def loose():
     return out
 
 
+# ---- o jardim do BROTO EM FLOR: só flores e folhas (nem troncos nem raízes), e mais leves, que são muitas
+
+STEM = lin("5f9f3a")
+
+
+def stem(m, way, thick, s=(0.0, 1.0), sides=7, step=0.13, tint=STEM):
+    """Um caule verde e liso, que cresce de baixo para cima."""
+    rows = max(4, int(math.ceil(way.long / step)) + 1)
+    t, k = np.linspace(0, 1, rows), np.linspace(0, 1, sides + 1)
+    r = fat(thick, t)[:, None]
+    ang = np.broadcast_to(k[None] * 2 * math.pi, (rows, sides + 1))
+    A, B = way._pick(way.a, t), way._pick(way.b, t)
+    out = np.cos(ang)[..., None] * A[:, None] + np.sin(ang)[..., None] * B[:, None]
+    centre = way.at(t)
+    uv = np.stack([np.broadcast_to(R_LEAF[0] + (R_LEAF[1] - R_LEAF[0]) * (0.18 + 0.22 * np.abs(2 * k - 1)), (rows, sides + 1)),
+                   np.broadcast_to(R_LEAF[2] + (R_LEAF[3] - R_LEAF[2]) * (0.2 + 0.6 * t[:, None]), (rows, sides + 1))], -1)
+    rgb = np.broadcast_to(tint * (0.80 + 0.30 * t[:, None, None]), (rows, sides + 1, 3))
+    m.grid(centre[:, None] + out * r[..., None], uv, rgb, FOLHA, centre[:, None], (s[0] + (s[1] - s[0]) * t)[:, None], 0.0, wrap=True, outward=out)
+
+
+def wheel(m, centre, axis, size, s, petals=5, wide=0.5, open_=72, rows=3, cols=1, shade=0.5, deep=0.0, turn=0.0, curl=0.0, pivot=None, start=0.06, cup=0.24, spiral=0.0):
+    """Uma roda de pétalas: `open_` 0 fechada, 90 no plano da flor; `curl` quanto mais se abre até à ponta; `spiral` nascem umas a seguir às outras."""
+    centre, y = np.asarray(centre, float), unit(axis)
+    x = unit(np.cross(y, [0.31, 0.2, 0.93] if abs(y[1]) > 0.5 else [0, 1, 0.1]))
+    z = np.cross(y, x)
+    t, e = np.linspace(0, 1, rows), np.linspace(-1, 1, cols + 1)
+    half = np.interp(t, [0, 0.3, 0.65, 0.9, 1], [0.25, 0.75, 1.0, 0.62, 0.12]) * wide * 0.5
+    shape = (rows, cols + 1)
+    uv = np.stack([R_PETAL[0] + (R_PETAL[1] - R_PETAL[0]) * np.broadcast_to((e + 1) / 2, shape), np.broadcast_to(R_PETAL[3] - (R_PETAL[3] - R_PETAL[2]) * t[:, None], shape)], -1)
+    for k in range(petals):
+        a = turn + 2 * math.pi * k / petals + wry(0.06)
+        out, side = x * math.cos(a) + z * math.sin(a), -x * math.sin(a) + z * math.cos(a)
+        tilt = math.radians(open_ + wry(5)) + math.radians(curl) * t
+        run = np.r_[0, np.cumsum(np.sin((tilt[1:] + tilt[:-1]) / 2))] / (rows - 1)
+        rise = np.r_[0, np.cumsum(np.cos((tilt[1:] + tilt[:-1]) / 2))] / (rows - 1)
+        up = y[None] * np.sin(tilt)[:, None] - out[None] * np.cos(tilt)[:, None]
+        P = centre + (out * (start + run)[:, None, None] + y * rise[:, None, None] + side * (half[:, None] * e[None])[..., None]
+                      + up[:, None] * (cup * half[:, None] * e[None] ** 2)[..., None]) * size
+        rgb = np.stack([np.broadcast_to(t[:, None], shape), np.full(shape, shade), np.full(shape, deep)], -1)
+        m.grid(P, uv, rgb, PETALA, centre if pivot is None else pivot, s + spiral * k / petals, np.broadcast_to(t[:, None], shape) * 0.5, outward=up[:, None])
+
+
+def flower(m, at, face, size, s, kind=0):
+    """Uma flor pequena das que enfeitam: 0 margarida, 1 camélia dobrada, 2 lírio."""
+    if kind == 2:
+        wheel(m, at, face, size, s, 5, 0.46, 34, 4, 2, 0.3, 0.2, dice.uniform(0, 2), 50)
+    else:
+        wheel(m, at, face, size * 0.62, s, 6 if kind else 9, 0.66 if kind else 0.36, 74, 3, 1, dice.uniform(0.1, 0.9), 0.0, dice.uniform(0, 2))
+        if kind:
+            wheel(m, at, face, size * 0.42, s, 5, 0.62, 40, 3, 1, 0.5, 0.7, dice.uniform(0, 2))
+    dome(m, np.asarray(at, float) + unit(face) * size * 0.04, face, size * 0.13, size * 0.11, GOLD, s, np.asarray(at, float), 7, 2)
+
+
+def rose(m, at, face, size, s):
+    """Uma rosa: pétalas em caracol, de dentro para fora."""
+    at = np.asarray(at, float)
+    for k in range(13):
+        q = k / 12.0
+        wheel(m, at, face, size * (0.34 + 0.24 * q), s + 0.02 * q, 1, 0.85, 10 + 62 * q ** 0.8, 4, 2, dice.uniform(0.2, 0.8), 1.0 - 0.8 * q, 2.399 * k, 20 * q, start=0.05 + 0.16 * q, cup=0.42)
+    x = unit(np.cross(unit(face), [0.3, 0.9, 0.2]))
+    z = np.cross(unit(face), x)
+    for k in range(5):
+        a = 2 * math.pi * k / 5
+        leaf(m, at - unit(face) * size * 0.05, x * math.cos(a) + z * math.sin(a), face, size * 0.42, s, tint=LEAVES[2], curl=-20, wide=0.36, rows=3, cols=2, stalk=False, flutter=0.0)
+
+
+def roseira(m, way, thick, s=(0.0, 0.8), thorns=10, leaves=5, leaf_size=0.42, size=0.17, sides=7):
+    """Um ramo verde de roseira: o caule, os espinhos virados para trás e as folhas aos pares."""
+    stem(m, way, thick, s, sides, 0.13)
+    for k in range(thorns):
+        q = (k + 0.6) / thorns
+        out = way.out(q, 2.399 * k)
+        thorn(m, way.at(q) + out * float(fat(thick, np.array([q]))[0]) * 0.8, out - way.dir(q) * 0.45, size * dice.uniform(0.8, 1.25), s[0] + (s[1] - s[0]) * q, lin("d8e08a"))
+    for k in range(leaves):
+        q = 0.12 + 0.76 * (k + 0.5) / leaves
+        leaf(m, way.at(q), way.out(q, 2.399 * k + 1.0) + way.dir(q) * 0.5, (0, 1, 0), leaf_size * dice.uniform(0.8, 1.2), s[0] + (s[1] - s[0]) * q, rows=5, cols=2, curl=55)
+
+
+def gigante(seed):
+    """As flores do tamanho de árvores: 0 peónia, 1 girassol, 2 lírio."""
+    m = Plant(f"gigante{seed}", 1400 + seed)
+    tall = (2.5, 3.0, 2.0)[seed]
+    way = Way([(0, -0.3, 0), (0.18, tall * 0.42, 0.06), (-0.10, tall * 0.80, -0.04), (0.02, tall, 0.24)])
+    stem(m, way, [0.090, 0.064, 0.052, 0.046])
+    for k, s in enumerate((0.09, 0.20, 0.36, 0.56)):
+        leaf(m, way.at(s), way.out(s, 2.3 * k + seed) + [0, 0.55, 0], (0, 1, 0), (1.05, 0.95, 0.74, 0.52)[k], s, heart=k % 2 == 0, rows=6, cols=4, curl=75)
+    top, face = way.at(1.0), unit([0.05, 0.42, 1.0])
+    if seed == 0:
+        for n, size, wide, open_, curl, deep in ((9, 0.98, 0.64, 80, 16, 0.0), (8, 0.76, 0.60, 58, 10, 0.4), (6, 0.52, 0.56, 30, 8, 1.0)):
+            wheel(m, top, face, size, 0.88, n, wide, open_, 5, 3, dice.uniform(0.2, 0.7), deep, size * 3, curl)
+        dome(m, top + face * 0.06, face, 0.15, 0.13, GOLD, 0.9, top, 8, 3)
+    elif seed == 1:
+        for size, open_, deep in ((0.98, 86, 0.0), (0.80, 70, 0.6)):
+            wheel(m, top, face, size, 0.88, 16, 0.25, open_, 4, 2, 0.5, deep, size * 4)
+        dome(m, top + face * 0.02, face, 0.33, 0.16, lin("8a4a1c"), 0.9, top, 12, 3)
+        for k in range(16):
+            a, r = k * 2.399, 0.07 * math.sqrt(k + 0.5)
+            x, z = np.array([1.0, 0, 0]), unit(np.cross(face, [1.0, 0, 0]))
+            bead(m, top + face * (0.17 - 0.25 * r * r) + (x * math.cos(a) + z * math.sin(a)) * r, 0.026, GOLD, 0.92, top)
+    else:
+        for n, size, wide, open_, curl, deep in ((6, 1.05, 0.46, 34, 66, 0.0), (3, 0.70, 0.40, 22, 40, 0.8)):
+            wheel(m, top, face, size, 0.88, n, wide, open_, 6, 3, 0.35, deep, 0.4 * n, curl)
+        for k in range(5):
+            a = 2 * math.pi * k / 5
+            tip = top + unit(face + [0.42 * math.cos(a), 0.42 * math.sin(a), 0]) * 0.78
+            thread(m, top, tip, 0.012, lin("fff0c0"), 0.92, top)
+            bead(m, tip, 0.045, GOLD, 0.93, top)
+    for k in range(5):
+        a = 2 * math.pi * k / 5
+        leaf(m, top - face * 0.03, unit([math.cos(a), math.sin(a) + 0.2, 0.15]), face, 0.44, 0.86, tint=LEAVES[2], curl=-25, wide=0.4, rows=4, cols=2, stalk=False, flutter=0.0)
+    for k, s in enumerate((0.48, 0.70)):
+        bud(m, way.at(s) + way.out(s, 1.0 + 3 * k) * 0.10, way.out(s, 1.0 + 3 * k) + [0, 0.8, 0], 0.26, s + 0.05)
+    return m
+
+
+def folhagem(seed):
+    """Um maciço de folhas enormes em arco, com umas flores no meio: o que faz de árvore neste jardim."""
+    m = Plant(f"folhagem{seed}", 1300 + seed)
+    many = 7 + seed
+    for k in range(many):
+        a = 2 * math.pi * k / many + wry(0.25)
+        d = np.array([math.cos(a), 0, math.sin(a)])
+        tall, far = dice.uniform(1.5, 2.7), dice.uniform(0.45, 1.05)
+        way = Way([d * 0.10 + [0, -0.3, 0], d * far * 0.35 + [0, tall * 0.62, 0], d * far + [0, tall, 0]])
+        stem(m, way, [0.060, 0.045, 0.030], (0.0, 0.60), 6, 0.22, LEAVES[k % 4])
+        leaf(m, way.at(1.0), way.dir(1.0) + d * 0.35, (0, 1, 0) - d * 0.4, dice.uniform(1.35, 1.95), 0.62, tint=LEAVES[(k * 3 + seed) % 4] * dice.uniform(0.95, 1.15), heart=k % 3 != 1, rows=9, cols=6,
+             curl=dice.uniform(70, 105), wide=0.70 if k % 3 != 1 else 0.40, stalk=False, flutter=0.5)
+    for k in range(4 + seed):
+        a = 2.399 * k + 0.7
+        d = np.array([math.cos(a), 0, math.sin(a)])
+        way = Way([d * 0.15, d * 0.35 + [0, 0.6, 0], d * dice.uniform(0.5, 0.95) + [0, dice.uniform(0.9, 1.6), 0]])
+        stem(m, way, [0.030, 0.022, 0.018], (0.05, 0.75), 5, 0.25)
+        flower(m, way.at(1.0), d + [0, 0.7, 0], dice.uniform(0.55, 0.85), 0.80, k % 3)
+    return m
+
+
+def girassol(seed):
+    """O que dispara: nasce, dobra o pescoço para +Z e abre a cara."""
+    m = Plant("girassol0", 1500)
+    way = Way([(0, -0.5, 0), (0.05, 0.9, -0.42), (-0.03, 2.0, -0.40), (0.0, 2.40, 0.30)])
+    stem(m, way, [0.150, 0.105, 0.090, 0.080], sides=9, step=0.11)
+    for k, s in enumerate((0.10, 0.17, 0.26, 0.37, 0.50, 0.66)):
+        leaf(m, way.at(s), way.out(s, 2.399 * k) + [0, 0.5, 0], (0, 1, 0), 1.15 - 0.11 * k, s, heart=k % 2 == 0, rows=7, cols=4, curl=70)
+    top, face = way.at(1.0), unit([0, -0.04, 1.0])
+    for size, open_, deep in ((1.10, 86, 0.0), (0.92, 74, 0.3), (0.72, 58, 0.8)):
+        wheel(m, top, face, size, 0.86, 17, 0.25, open_, 5, 2, 0.5, deep, size * 5, 6)
+    dome(m, top + face * 0.03, face, 0.40, 0.20, lin("8a4a1c"), 0.88, top, 16, 4)
+    for k in range(30):
+        a, r = k * 2.399, 0.066 * math.sqrt(k + 3.0)
+        bead(m, top + face * (0.225 - 0.75 * r * r) + np.array([math.cos(a), math.sin(a), 0]) * r, 0.027, GOLD, 0.9, top)
+    dome(m, top + face * 0.17, face, 0.12, 0.10, lin("fff2a0"), 0.92, top, 10, 3, LUZ)
+    for k in range(6):
+        a = 2 * math.pi * k / 6
+        leaf(m, top - face * 0.05, (math.cos(a), math.sin(a), 0.1), face, 0.62, 0.84, tint=LEAVES[2], curl=-30, wide=0.4, rows=4, cols=2, stalk=False, flutter=0.0)
+    return m
+
+
+def rosa(seed):
+    """A que se abre no chão, debaixo do rival, e o atira ao ar."""
+    m = Plant("rosa0", 1600)
+    for k in range(9):
+        a = 2 * math.pi * k / 9 + wry(0.12)
+        d = np.array([math.cos(a), 0, math.sin(a)])
+        leaf(m, d * 0.35 + [0, 0.06, 0], d + [0, 0.42 if k % 2 else 0.22, 0], (0, 1, 0), 1.35 if k % 2 else 1.70, 0.12 + 0.02 * k, heart=True, rows=7, cols=4, curl=55, wide=0.62, stalk=False, flutter=0.4)
+    for k in range(6):                                   # e entre elas os ramos com espinhos, alguns a acabar em botão
+        a = 2 * math.pi * (k + 0.5) / 6 + wry(0.12)
+        d = np.array([math.cos(a), 0, math.sin(a)])
+        way = Way([d * 0.30 + [0, 0.0, 0], d * 0.95 + [0, 0.62, 0], d * 1.65 + [0, 0.50, 0], d * 2.10 + [0, 0.10, 0]])
+        roseira(m, way, [0.075, 0.060, 0.042, 0.018], (0.05, 0.60), 8 if k % 2 == 0 else 0, 3, 0.40, 0.20, 6)
+        if k % 2:
+            rose(m, way.at(0.55) + [0, 0.05, 0], d * 0.3 + [0, 1, 0], 0.62, 0.45)
+    core = np.array([0.0, 0.10, 0.0])
+    for k in range(28):                                  # em caracol, de dentro para fora
+        q = k / 27.0
+        wheel(m, core, (0, 1, 0), 0.52 + 1.0 * q, 0.30 + 0.45 * (1 - q), 1, 0.74 + 0.16 * q, 8 + 68 * q ** 0.8, 6, 4, dice.uniform(0.2, 0.8), 1.0 - 0.85 * q, 2.399 * k, 22 * q, start=0.05 + 0.16 * q, cup=0.40)
+    dome(m, core + [0, 0.12, 0], (0, 1, 0), 0.13, 0.20, lin("fff2a0"), 0.8, core, 9, 3, LUZ)
+    return m
+
+
+def calice(seed):
+    """A flor da ultimate: um caule de quatro metros com ramos de roseira enrolados (dois picam, um tem rosas) e, lá em cima, uma flor
+    aberta para o céu que leva o rival dentro."""
+    m = Plant("calice0", 1950)
+    way = Way([(0, -0.5, 0), (0.16, 1.2, 0.08), (-0.10, 2.6, -0.06), (0, 4.05, 0)])
+    stem(m, way, [0.24, 0.17, 0.14, 0.20], (0.0, 0.58), 10, 0.14)
+    for n in range(3):
+        pts = []
+        for q in np.linspace(0.06, 0.95 - 0.10 * n, 16):
+            a, r = 2 * math.pi * (n / 3 + 1.7 * q), 0.22 + 0.46 * (1 - q) ** 2
+            pts.append(way.at(q) + np.array([r * math.cos(a), 0, r * math.sin(a)]))
+        climb = Way(pts)
+        roseira(m, climb, [0.066, 0.054, 0.040, 0.016], (0.05, 0.66), 16 if n != 1 else 0, 7, 0.46, 0.21, 6)
+        for q in ((0.40, 0.68, 0.94) if n == 1 else (0.99,)):
+            d = unit(climb.at(q) - way.at(min(q, 0.98)) + np.array([0, 0.12, 0]))
+            rose(m, climb.at(q) + d * 0.05, d, 0.50, 0.30 + 0.36 * q)
+    for k in range(7):
+        a = 2 * math.pi * k / 7 + wry(0.12)
+        d = np.array([math.cos(a), 0, math.sin(a)])
+        leaf(m, d * 0.16 + [0, 0.02, 0], d + [0, 0.60, 0], (0, 1, 0), 1.45, 0.05 + 0.02 * k, heart=k % 2 == 0, rows=7, cols=4, curl=62)
+    core = way.at(1.0)
+    for k in range(6):
+        a = 2 * math.pi * k / 6 + 0.3
+        d = np.array([math.cos(a), 0, math.sin(a)])
+        leaf(m, core + d * 0.10 - [0, 0.10, 0], d + [0, 0.28, 0], (0, 1, 0), 1.75, 0.62, tint=LEAVES[k % 4], rows=7, cols=3, curl=46, wide=0.40, stalk=False)
+    for k in range(24):                                  # em caracol, com o meio vazio para quem lá vai dentro
+        q = k / 23.0
+        wheel(m, core, (0, 1, 0), 0.95 + 0.95 * q, 0.66 + 0.14 * (1 - q), 1, 0.72 + 0.16 * q, 24 + 50 * q ** 0.8, 6, 4, dice.uniform(0.2, 0.8), 0.9 - 0.8 * q, 2.399 * k, 24 * q, start=0.30 - 0.06 * q, cup=0.40)
+    dome(m, core + [0, 0.02, 0], (0, 1, 0), 0.30, 0.16, lin("fff2a0"), 0.7, core, 10, 3, LUZ)
+    return m
+
+
+def folhona(seed):
+    """O mata-moscas: uma folha de três metros que se arma para trás e cai em cima do rival (faz de martelo)."""
+    m = Plant("folhona0", 1700)
+    way = Way([(0, -0.5, 0), (0, 0.7, -0.15), (0, 1.35, 0.05), (0, 1.60, 0.45)])
+    stem(m, way, [0.15, 0.11, 0.09, 0.08], (0.0, 0.45), 8, 0.12)
+    rib = Way([(0, 1.60, 0.45), (0, 1.80, 1.30), (0, 1.45, 2.30), (0, 0.55, 3.15)])
+    stem(m, rib, [0.075, 0.055, 0.035, 0.010], (0.40, 0.92), 6, 0.20, LEAVES[3])
+    leaf(m, (0, 1.60, 0.45), (0, 0.28, 1), (0, 1, -0.2), 3.15, 0.50, tint=LEAVES[1], heart=True, rows=15, cols=10, curl=86, wide=0.74, stalk=False, flutter=0.10)
+    for k in range(6):
+        a = 2 * math.pi * k / 6 + 0.4
+        d = np.array([math.cos(a), 0, math.sin(a)])
+        leaf(m, d * 0.1, d + [0, 0.7, 0], (0, 1, 0), 0.95, 0.08 + 0.02 * k, rows=6, cols=4, curl=70, heart=k % 2 == 0)
+    flower(m, (0.05, 1.62, 0.36), (0.3, 0.9, -0.5), 0.75, 0.55, 1)
+    flower(m, (-0.10, 0.85, 0.02), (-0.9, 0.5, 0.2), 0.50, 0.35, 0)
+    return m
+
+
+def lanca(seed):
+    """Folhas compridas que furam do chão para +Z com um lírio na ponta (faz de espeto)."""
+    m = Plant(f"lanca{seed}", 1750 + seed)
+    for k, (x, long_, z) in enumerate(((0.0, 2.05, 0.92), (0.16, 1.75, 0.80), (-0.15, 1.65, 0.86), (0.05, 1.35, 0.55), (-0.06, 1.25, 1.10))):
+        leaf(m, (x * 0.6, -0.12, -0.05 * k), (x * 1.1 + wry(0.05), 1.0, z), (x * 2.0, 0.55, -1), long_, 0.02 + 0.03 * k, tint=LEAVES[(k + seed) % 4], rows=8, cols=4, curl=28, wide=0.17, stalk=False, flutter=0.05)
+    way = Way([(0, -0.1, 0), (0.03, 0.75, 0.52), (0, 1.28, 1.22)])
+    stem(m, way, [0.050, 0.040, 0.030], (0.0, 0.72), 6, 0.20)
+    flower(m, way.at(1.0), (0, 0.45, 0.9), 0.95, 0.70, 2)
+    flower(m, way.at(0.62), way.out(0.62, 1.0 + 2 * seed) + [0, 0.5, 0], 0.46, 0.55, seed % 2)
+    for k in range(4):
+        a = 2 * math.pi * k / 4 + 0.6
+        leaf(m, (0, 0, 0), (math.cos(a), 0.45, math.sin(a)), (0, 1, 0), 0.62, 0.05, rows=5, cols=2, curl=60)
+    return m
+
+
+def ramo(seed):
+    """Um ramo de roseira que salta do chão em arco para +Z: o 0 cheio de espinhos, o 1 só com folhas e mais rosas."""
+    m = Plant(f"ramo{seed}", 1780 + seed)
+    way = Way([(0, -0.35, 0), (0.05, 0.85, 0.18), (-0.04, 1.42, 0.85), (0, 1.18, 1.62)])
+    roseira(m, way, [0.105, 0.085, 0.062, 0.030], (0.0, 0.80), 0 if seed else 16, 8 if seed else 5, 0.52, 0.24, 8)
+    rose(m, way.at(1.0), (0, 0.10, 1.0), 1.05, 0.74)
+    for k, q in enumerate((0.50, 0.70, 0.36)[:2 + seed]):
+        out = way.out(q, 1.4 + 2.6 * k + seed)
+        rose(m, way.at(q) + out * 0.12, out + [0, 0.5, 0], 0.66 - 0.08 * k, 0.45 + 0.25 * q)
+    for k in range(5):
+        a = 2 * math.pi * k / 5 + 0.3 * seed
+        leaf(m, (0, 0, 0), (math.cos(a), 0.40, math.sin(a)), (0, 1, 0), 0.75, 0.05, rows=6, cols=4, curl=60, heart=k % 2 == 0)
+    return m
+
+
+def tulipa(seed):
+    """Uma tulipa fechada que sai do chão e bate como um aríete, para +Z (faz de tronco)."""
+    m = Plant("tulipa0", 1800)
+    way = Way([(0, -0.4, 0), (0, 0.75, 0.10), (0, 1.22, 0.70), (0, 1.25, 1.35)])
+    stem(m, way, [0.15, 0.12, 0.11, 0.12], (0.0, 0.62), 9, 0.11)
+    top, face = way.at(1.0), unit([0, 0.02, 1.0])
+    for n, size, wide, open_, curl, deep, turn in ((3, 1.32, 0.78, 26, -34, 0.0, 0.0), (3, 1.26, 0.78, 22, -30, 0.35, 1.05), (3, 1.05, 0.66, 12, -14, 0.9, 0.5)):
+        wheel(m, top, face, size, 0.56, n, wide, open_, 8, 5, 0.6, deep, turn, curl, start=0.10, cup=0.55)
+    for k in range(5):
+        a = 2 * math.pi * k / 5 + 0.3
+        d = np.array([math.cos(a), 0, math.sin(a)])
+        leaf(m, d * 0.08 + [0, 0.02, 0], d * 0.7 + [0, 1.0, 0], (0, 0.4, 0) - d, 1.45, 0.08 + 0.02 * k, tint=LEAVES[k % 4], rows=8, cols=4, curl=62, wide=0.30, stalk=False, flutter=0.3)
+    return m
+
+
+def florinha(seed):
+    """Um pé pequeno de folhas e flores: o rasto que ele deixa (faz de raizinha)."""
+    m = Plant(f"florinha{seed}", 1850 + seed)
+    for k in range(5):
+        a = 2 * math.pi * k / 5 + wry(0.3)
+        leaf(m, (0, 0, 0), (math.cos(a), dice.uniform(0.5, 1.1), math.sin(a)), (0, 1, 0), dice.uniform(0.38, 0.58), 0.05 * k, rows=5, cols=2, curl=65)
+    for k in range(2):
+        a = 3.0 * k + seed
+        top = np.array([0.16 * math.cos(a), 0.50 + 0.18 * k, 0.16 * math.sin(a)])
+        thread(m, np.array([0.0, 0, 0]), top, 0.018, STEM, 0.3, np.zeros(3))
+        flower(m, top, (math.cos(a), 1.0, math.sin(a)), 0.42 - 0.08 * k, 0.5, (seed + k) % 3)
+    return m
+
+
+def prancha(seed):
+    """A folha em que ele desliza: a ponta levantada para +Z e uma flor na proa."""
+    m = Plant("prancha0", 1900)
+    leaf(m, (0, 0.07, -0.98), (0, -0.05, 1), (0, 1, 0), 2.05, 0.0, tint=LEAVES[1] * 1.1, heart=True, rows=12, cols=8, curl=-34, wide=0.50, stalk=False, flutter=0.10)
+    for k in (-1, 1):
+        leaf(m, (0.10 * k, 0.05, -0.75), (0.9 * k, 0.12, -0.55), (0, 1, 0), 0.72, 0.25, tint=LEAVES[3], rows=6, cols=4, curl=18, stalk=False, flutter=0.6)
+    flower(m, (0, 0.34, 0.86), (0, 0.8, 0.7), 0.55, 0.5, 1)
+    for k in (-1, 1):
+        flower(m, (0.12 * k, 0.12, -0.92), (0.6 * k, 0.8, -0.5), 0.40, 0.4, 0)
+    return m
+
+
+def ramalhete(seed):
+    """O que fica no lugar dele quando se esquiva: um ramo de flores do tamanho dele (faz de tora)."""
+    m = Plant("ramalhete0", 1950)
+    for k in range(8):
+        a = 2 * math.pi * k / 8 + wry(0.2)
+        d = np.array([math.cos(a), 0, math.sin(a)])
+        way = Way([d * 0.13, d * 0.05 + [0, 0.40, 0], d * dice.uniform(0.20, 0.38) + [0, dice.uniform(0.75, 1.10), 0]])
+        stem(m, way, [0.028, 0.026, 0.020], (0.0, 0.5), 5, 0.22)
+        flower(m, way.at(1.0), d * 0.6 + [0, 1, 0], dice.uniform(0.48, 0.70), 0.55, k % 3)
+        leaf(m, d * 0.05 + [0, 0.42, 0], d * 0.8 + [0, 1, 0], (0, 1, 0) - d, 0.75, 0.3, rows=6, cols=4, curl=70, stalk=False)
+    way = Way([(0.10 * math.cos(q), 0.40 + 0.02 * math.sin(3 * q), 0.10 * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 9)])
+    stem(m, way, [0.035, 0.035], (0.2, 0.4), 6, 0.10, lin("ff9cc4"))
+    return m
+
+
+def escudo():
+    """A defesa dele: uma flor virada para +Z, em três rodas que giram ao contrário umas das outras. Raio de um metro."""
+    out = []
+    for name, n, size, wide, open_, curl, deep, rows, cols, z in (("escudo_a", 11, 1.0, 0.44, 78, 14, 0.0, 6, 4, 0.0), ("escudo_b", 9, 0.68, 0.46, 66, 16, 0.55, 5, 3, 0.07)):
+        m = Plant(name, 2000 + n)
+        wheel(m, (0, 0, z), (0, 0, 1), size, 0.0, n, wide, open_, rows, cols, 0.45, deep, 0.0, curl, start=0.10, cup=0.30, spiral=0.55)
+        if name == "escudo_b":
+            wheel(m, (0, 0, z + 0.03), (0, 0, 1), 0.34, 0.55, 6, 0.55, 40, 4, 2, 0.9, 1.0, 0.3, 18)
+            dome(m, (0, 0, z + 0.05), (0, 0, 1), 0.13, 0.12, GOLD, 0.6, np.array([0, 0, z]), 10, 3)
+            dome(m, (0, 0, z + 0.14), (0, 0, 1), 0.06, 0.06, lin("fff2a0"), 0.7, np.array([0, 0, z]), 8, 2, LUZ)
+        out.append(m)
+    m = Plant("escudo_c", 2030)
+    for k in range(9):
+        a = 2 * math.pi * k / 9
+        leaf(m, (0, 0, -0.06), (math.cos(a), math.sin(a), 0.10), (0, 0, 1), 1.16 if k % 2 else 1.02, 0.55 * k / 9, tint=LEAVES[(1, 3, 0)[k % 3]], rows=6, cols=4, curl=-16, wide=0.46, stalk=False, flutter=0.25)
+    # A borda: uma grinalda de roseira, com espinhos virados para fora e três rosas.
+    q = np.linspace(0, 2 * math.pi, 15)
+    way = Way([(0.90 * math.cos(a), 0.90 * math.sin(a), 0.05 * math.sin(3 * a) - 0.02) for a in q])
+    stem(m, way, [0.034, 0.034], (0.05, 0.70), 6, 0.16)
+    for k in range(16):
+        a = 2 * math.pi * k / 16
+        d = np.array([math.cos(a), math.sin(a), 0.0])
+        thorn(m, d * 0.92, d + [0, 0, 0.25], 0.17, 0.05 + 0.65 * k / 16, lin("d8e08a"))
+    for k in range(3):
+        a = 2 * math.pi * k / 3 + 0.5
+        d = np.array([math.cos(a), math.sin(a), 0.0])
+        rose(m, d * 0.90 + [0, 0, 0.05], d * 0.25 + [0, 0, 1], 0.42, 0.5)
+    out.append(m)
+    return out
+
+
+def meadow():
+    """As do prado, às centenas: um tufo de erva e uma florinha, com um metro de altura (o jogo encolhe-as)."""
+    out = []
+    m = Plant("relva", 5)
+    for k in range(6):
+        a = 2 * math.pi * k / 6 + wry(0.3)
+        d = np.array([math.cos(a), 0, math.sin(a)])
+        leaf(m, d * 0.07, d * dice.uniform(0.15, 0.6) + [0, 1, 0], d * 0.2 + [0, 0.3, 0], dice.uniform(0.75, 1.05), 0.0, tint=LEAVES[3 if k % 2 else 1], wide=0.13, curl=55, rows=3, cols=1, stalk=False)
+    out.append(m)
+    m = Plant("margarida", 6)
+    top = np.array([0.05, 0.86, 0.03])
+    leaf(m, (0, 0, 0), top, (0, 0.2, 1), 0.95, 0.0, tint=LEAVES[2], wide=0.05, curl=6, rows=2, cols=1, stalk=False)
+    wheel(m, top, (0.22, 1, 0.12), 0.34, 0.0, 6, 0.66, 72, 3, 1, 0.5)
+    dome(m, top + [0.004, 0.02, 0.002], (0.22, 1, 0.12), 0.085, 0.06, GOLD, 0.0, top, 6, 2)
+    out.append(m)
+    return out
+
+
+def espinho():
+    """Um espinho solto, para os ramos que o jogo tece (o chicote)."""
+    m = Plant("espinho", 7)
+    thorn(m, np.zeros(3), np.array([0.0, 1.0, 0.0]), 1.0, 0.0, lin("d8e08a"))
+    return m
+
+
+def garden():
+    return ([gigante(k) for k in range(3)] + [folhagem(0), folhagem(1), girassol(0), rosa(0), calice(0), folhona(0), lanca(0), lanca(1), ramo(0), ramo(1), tulipa(0)] + [florinha(k) for k in range(3)]
+            + [prancha(0), ramalhete(0), espinho()] + escudo() + meadow())
+
+
 # ---- a sombra de contacto e o ficheiro
 
 def bake(plants, samples=48, reach=0.45):
@@ -971,6 +1348,12 @@ def write(plants, path):
 
 def main():
     began = time.time()
+    if "--jardim" in sys.argv:
+        plants = garden()
+        bake(plants)
+        print("luz cozida em", round(time.time() - began, 1), "s")
+        write(plants, GARDEN)
+        return
     plants = [espeto(k) for k in range(3)] + [raizinha(k) for k in range(3)] + [tronco(k) for k in range(2)]
     plants += [martelo(0), arvore(0), mola(0), arco(0), tora(0), vagem(0), trompa(0), canteiro(0), canteiro(1)] + loose()
     print("modeladas em", round(time.time() - began, 1), "s")

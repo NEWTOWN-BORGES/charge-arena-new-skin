@@ -4,6 +4,9 @@ render_mode unshaded, cull_front, depth_draw_never, shadows_disabled, fog_disabl
 uniform sampler2D ruido : filter_linear_mipmap, repeat_enable;
 uniform vec3 sol = vec3(0.45, 0.62, 0.42);
 uniform float noite = 0.0;
+uniform vec4 clima = vec4(1.0, 1.0, 1.0, 0.0);      // quanto o céu já é o de quem se transformou (fight_forms.gd)
+uniform vec3 ceu_a = vec3(1.0, 0.85, 0.76);
+uniform vec3 ceu_b = vec3(1.0, 0.62, 0.77);
 varying vec3 way;
 
 void vertex() {
@@ -22,6 +25,7 @@ void fragment() {
 	c = mix(c, mix(vec3(0.78, 0.85, 0.94), vec3(1.0, 0.99, 0.96), clamp(0.6 + (n - alto) * 2.2, 0.0, 1.0)), nuvem * 0.92);
 	float s = max(dot(d, normalize(sol)), 0.0);
 	c += vec3(1.0, 0.86, 0.60) * (pow(s, 700.0) * 2.0 + pow(s, 24.0) * 0.22);
+	c = mix(c, mix(ceu_a, ceu_b, smoothstep(0.0, 0.60, d.y)) * (0.66 + 0.44 * dot(c, vec3(0.3, 0.6, 0.1))), min(clima.a * 1.9, 0.94));
 	c = mix(c, vec3(0.05, 0.05, 0.16), noite * 0.80);
 	ALBEDO = c;
 }

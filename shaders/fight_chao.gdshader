@@ -17,6 +17,7 @@ uniform vec3 volta_alto = vec3(0.95, 0.93, 0.88);
 uniform vec3 volta_ceu = vec3(0.45, 0.72, 1.0);
 uniform vec3 linha : source_color = vec3(0.42, 0.93, 1.0);
 uniform float noite = 0.0;
+uniform vec4 clima = vec4(1.0, 1.0, 1.0, 0.0);      // a cor de quem se transformou e quanto dela (fight_forms.gd)
 uniform vec3 brilho_cor = vec3(1.0);
 uniform float brilho = 0.0;
 varying vec3 at;
@@ -61,6 +62,7 @@ void fragment() {
 	}
 	float acende = texture(aceso, uv).r;
 	c *= 1.0 - 0.60 * noite;
+	c = mix(c, mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))), 0.30) * clima.rgb, clima.a);
 	c = mix(c, linha * (1.15 + 0.25 * sin(TIME * 2.4 + atan(at.x, at.z) * 6.0)), acende);
 	c += brilho_cor * brilho * 0.30 * exp(-dot(at.xz, at.xz) * 0.004);
 	c = filme(c);

@@ -6,6 +6,7 @@ const Net = preload("res://scripts/fight/fight_net.gd")
 var failures := 0
 var host
 var guest
+var bloom := false                       # é a vez do BROTO se transformar
 var hands := {}                         # quem -> os comandos ao acaso que está a dar
 
 func check(ok: bool, description: String) -> void:
@@ -51,6 +52,9 @@ func play(g, dice: RandomNumberGenerator) -> void:
 		hand.charge = dice.randf() < 0.10
 	var way := to.normalized()
 	g.net.stick(way * hand.lean.y + way.cross(Vector3.UP) * hand.lean.x, hand.lean, hand.guard, hand.charge)
+	# Quando é a vez do BROTO se transformar, é isso que o convidado faz mal possa.
+	if bloom and g == guest and g.can_awake(1) and dice.randf() < 0.1:
+		g.order("desperta" if f.base == 3 else "lider0")
 	if dice.randf() < 0.22:
 		g.order("ataque")
 	if dice.randf() < 0.03:
@@ -110,6 +114,13 @@ func run() -> void:
 	host.net.lossy = 0.0
 	guest.net.lossy = 0.0
 	check(host.net.tick - was > 480 and guest.net.fixes == 0, "With a third of the packets lost it goes on, and stays the same (%d steps, %d corrections)" % [host.net.tick - was, guest.net.fixes])
+	# O BROTO transforma-se: os dois veem o mesmo, e a luta em flor também é igual nos dois.
+	bloom = true
+	var opened: bool = await until_step(func(): return [host, guest].all(func(g): return g.leader(1).skin == 83 and g.phase == "luta"), dice, 5400)
+	check(opened and [host, guest].all(func(g): return g.forms.who == g.leader(1) and g.garden._open), "BROTO blooms on both screens")
+	await fight(420, dice)
+	bloom = false
+	check(guest.net.fixes == 0, "And fighting in bloom is the same on both (%d corrections)" % guest.net.fixes)
 	# Se alguma conta sair diferente, o convidado acerta-se pelo anfitrião.
 	await until_step(func(): return host.phase == "luta" and guest.phase == "luta", dice)
 	guest.sides[1].life -= 37.0

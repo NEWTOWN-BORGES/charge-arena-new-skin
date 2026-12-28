@@ -47,6 +47,7 @@ func run() -> void:
 		if Robots.ROSTER.data.cast[skin].has("base"):
 			jobs.append([skin, "cast_%d_dark" % skin, true])
 	jobs.append([Robots.DUMMY_SKIN, "cast_%d" % Robots.DUMMY_SKIN, false])      # o boneco da sala de treino
+	jobs.append([83, "cast_83", false])                    # as transformações da LUTA com corpo próprio (Robots.FORMS)
 	for kind in range(10):
 		jobs.append([Robots.STATION_SKIN + kind, "road_%d" % kind, false])
 	var only: PackedStringArray = OS.get_environment("ONLY").split(",", false)

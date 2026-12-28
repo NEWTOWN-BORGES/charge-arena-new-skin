@@ -40,6 +40,7 @@ var yaw := 0.0
 var state := "fora"
 var t := 0.0
 var stun := 0.0
+var pricks := 0.0                      # quantos golpes o escudo-flor já aparou (só o BROTO EM FLOR)
 var go := Vector3.ZERO                 # para onde quer andar, no mundo (0 a 1)
 var lean := Vector2.ZERO               # a alavanca vista do rival: y = para ele, x = para o lado
 var guarding := false
@@ -142,7 +143,7 @@ func dress(p_skin: int) -> void:
 	big = clampf(Stature.head_box(robot).end.y * robot.scale.y / (Stature.BIT_HEAD * TALL / Stature.BIT_TALL), 0.8, 1.05)
 	_deploy = 1.0 if blade() else 0.0
 	robot.set_meta("deploy", _deploy)
-	var own := String(game.Skins.CATALOG[skin].shot) if skin != Rules.DUMMY else "ffc42a"
+	var own: String = String(Rules.FORMS[skin].tom) if Rules.FORMS.has(skin) else (String(game.Skins.CATALOG[skin].shot) if skin != Rules.DUMMY else "ffc42a")
 	shot = Color(own) if own != "" else Color("5fe6ff")
 	_trail.paint(shot.lightened(0.15))
 	_trail.width = 0.62 if blade() else 0.5
@@ -325,7 +326,7 @@ func _blur(dt: float) -> void:
 	if motion.smear == null:
 		motion.smear = Smear.new()
 		if gardener():
-			motion.smear.tone = Color("a6d64f", 0.72)
+			motion.smear.tone = Color("ff9ccb", 0.80) if awake else Color("a6d64f", 0.72)
 		elif ninja():
 			motion.smear.tone = Color(shot.darkened(0.12), 0.80)
 	_hush = maxf(_hush - dt, 0.0)
@@ -347,7 +348,7 @@ func ninja() -> bool:
 
 ## O BROTO: rege as plantas em vez de bater com as mãos.
 func gardener() -> bool:
-	return kit.escola == "jardim"
+	return kit.escola in ["jardim", "florido"]
 
 ## De quão longe este começa a bater.
 func reach() -> float:
@@ -618,11 +619,12 @@ func _free_move(dt: float) -> void:
 		return
 	if ground and guarding:
 		enter("guarda")
-		play({"jardim": "bloqueia_flor", "ninja": "bloqueia_ninja"}.get(kit.escola, "bloqueia_lamina" if blade() else "bloqueia"), 1.0, 0.04)
+		pricks = 0.0
+		play({"jardim": "bloqueia_flor", "florido": "bloqueia_florido", "ninja": "bloqueia_ninja"}.get(kit.escola, "bloqueia_lamina" if blade() else "bloqueia"), 1.0, 0.04)
 		return
 	if ground and charging:
 		enter("energia")
-		play({"jardim": "energia_flor", "ninja": "nin_selos"}.get(kit.escola, "energia"), 1.0, 0.10)
+		play({"jardim": "energia_flor", "florido": "energia_flor", "ninja": "nin_selos"}.get(kit.escola, "energia"), 1.0, 0.10)
 		game.charge_starts(self)
 		return
 	var most: float = float(kit.vel) * (1.12 if awake else 1.0)
@@ -1428,7 +1430,7 @@ func draw_body(dt: float) -> void:
 		_tilt = lerp_angle(_tilt, want, minf(dt * (16.0 if state == "chao" else (26.0 if held() else 11.0)), 1.0))
 	var mid := Vector3(0, 0.95 * big, 0)
 	var low := lerpf(0.0, 0.23 - 0.95 * big, sin(clampf(absf(wrapf(_tilt, -PI, PI)), 0.0, PI * 0.5))) if state in ["chao", "levanta"] else 0.0
-	_lift = move_toward(_lift, 0.40 if gardener() and state == "investida" else 0.0, dt * 4.5)
+	_lift = move_toward(_lift, (0.20 if awake else 0.40) if gardener() and state == "investida" else 0.0, dt * 4.5)
 	_flip[1] += dt
 	if _kunai != null and is_instance_valid(_kunai):
 		_kunai.visible = not sheathed and not (state == "disparo" and _struck and clip_t < 0.17)

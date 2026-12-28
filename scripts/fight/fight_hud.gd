@@ -421,8 +421,21 @@ func icon(on: CanvasItem, id: String, at: Vector2, ink: Color, side: float) -> v
 func _face(skin: int) -> Texture2D:
 	if not _faces.has(skin):
 		var path := "res://art/robots/portraits/cast_%d.png" % skin
+		if Rules.FORMS.has(skin) and not ResourceLoader.exists(path):
+			path = "res://art/robots/portraits/cast_%d.png" % Rules.base_of(skin)
 		_faces[skin] = load(path) if ResourceLoader.exists(path) else null
 	return _faces[skin]
+
+## Uma moldura que se vai gastando à volta de um retângulo, a partir do meio de cima.
+func _lap(r: Rect2, share: float, color: Color, thick: float) -> void:
+	var top := Vector2(r.get_center().x, r.position.y)
+	var path := [top, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position, top]
+	var left := 2.0 * (r.size.x + r.size.y) * clampf(share, 0.0, 1.0)
+	for k in 5:
+		var long: float = path[k].distance_to(path[k + 1])
+		if left > 0.0:
+			draw_line(path[k], path[k].lerp(path[k + 1], minf(left / long, 1.0)), color, thick)
+		left -= long
 
 func _slab(x: float, y: float, w: float, h: float, skew: float, color: Color) -> void:
 	draw_colored_polygon(PackedVector2Array([Vector2(x + skew, y), Vector2(x + w + skew, y), Vector2(x + w, y + h), Vector2(x, y + h)]), color)
@@ -505,7 +518,9 @@ func _draw_side(team: int, side: int, u: float) -> void:
 		var part := face.get_size()
 		draw_texture_rect_region(face, Rect2(fx, top, face_w, face_w * 1.12), Rect2(part.x * 0.12, 0, part.x * 0.76, part.x * 0.85), Color.WHITE)
 	if f.awake:
-		draw_rect(Rect2(fx, top, face_w, face_w * 1.12), Color(SUN, 0.7 + 0.3 * sin(_clock * 8.0)), false, 0.7 * u)
+		# A moldura acesa é o tempo que a forma ainda dura; no fim pisca.
+		var left: float = float(s.awake_t) / Rules.AWAKE_TIME
+		_lap(Rect2(fx, top, face_w, face_w * 1.12), left, Color(f.shot.lerp(SUN, 0.35), 1.0 if left > 0.2 else 0.65 + 0.35 * sin(_clock * 14.0)), 0.9 * u)
 	var x0 := edge + dir * (face_w + 1.6 * u)
 	# A vida.
 	var h := 4.0 * u
@@ -781,6 +796,8 @@ func _draw_keys(u: float) -> void:
 					draw_circle(at, r, Color(SUN, 0.92) if form or on else INK)
 					draw_arc(at, r, 0, TAU, 32, SUN, 0.5 * u, true)
 					icon(self, "aura", at, Color("1a1206") if form or on else SUN, r * 1.3)
+					if form:
+						draw_arc(at, r * 1.16, -PI * 0.5, -PI * 0.5 + TAU * clampf(float(s.awake_t) / Rules.AWAKE_TIME, 0.0, 1.0), 40, PALE, 0.8 * u, true)
 				elif game.can_awake(game.my_team):
 					var beat := 1.0 + 0.10 * sin(_clock * 9.0)
 					draw_circle(at, r * 1.25 * beat, Color(SUN, 0.35))

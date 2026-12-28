@@ -7,9 +7,11 @@ extends RefCounted
 ## Um golpe: [quanto dura, instante em que bate, o que bate (r, l, both, leg_r, leg_l, body), poses, mais].
 
 const SHORT := {"c": "chest", "h": "hips", "k": "head", "at": "at", "ar": "arm_r", "al": "arm_l", "br": "bend_r", "bl": "bend_l", "fr": "foot_r", "fl": "foot_l", "sr": "sole_r", "sl": "sole_l", "w": "whirl"}
-const SCHOOLS := {"lock": "", "bit": "boxe", "sal": "trincheira", "big": "luta", "gan": "corrente", "ros": "oficina", "mag": "iman", "orb": "astros", "bat": "ritmo", "hel": "cavaleiro", "poe": "lanceiro", "ecl": "vazio", "bro": "jardim", "nin": "ninja", "foi": "foice"}       # o princípio do nome do golpe -> a escola
+const SCHOOLS := {"lock": "", "bit": "boxe", "sal": "trincheira", "big": "luta", "gan": "corrente", "ros": "oficina", "mag": "iman", "orb": "astros", "bat": "ritmo", "hel": "cavaleiro", "poe": "lanceiro", "ecl": "vazio", "bro": "jardim", "flo": "florido", "nin": "ninja", "foi": "foice"}       # o princípio do nome do golpe -> a escola
 
 const GUARDS := {
+	# BROTO EM FLOR: direito como quem vai dançar, uma mão estendida ao rival e a outra em arco por cima da cabeça.
+	"florido": {"at": [0, .01, 0], "h": [0, .26, 0], "c": [.08, .22, .04], "k": [-.05, -.16, .05], "ar": [1.18, .05, .42], "br": .38, "al": [.62, 0, 1.55], "bl": .85, "fr": [.05, 0, -.20], "fl": [-.09, 0, .20], "sr": [-.10, .15, 0], "sl": [-.45, .55, 0]},
 	# BIT: boxe leve, aos saltinhos, com o calcanhar de trás no ar.
 	"boxe": {"at": [0, -.09, 0], "h": [0, -.36, 0], "c": [-.09, -.30, 0], "k": [-.02, 0, 0], "al": [1.24, .10, .12], "bl": 1.58, "ar": [.84, .34, .18], "br": 1.98, "fl": [-.05, 0, -.25], "fr": [.08, 0, .26], "sr": [-.28, .5, 0], "sl": [0, .05, 0]},
 	# SALVO: baixo e largo, o antebraço esquerdo à frente como um escudo, a metralhadora à anca.
@@ -61,6 +63,50 @@ const MOVES := {
 		[0.0, {"w": 0.0, "at": [0, -0.2, 0], "c": [-0.3, 0, 0]}], [.21, {"w": 3.14159, "at": [0, 0.22, 0], "c": [0.22, 0, 0], "k": [0.1, 0, 0], "ar": [2.7, 0, 0.35], "br": 0.2, "al": [2.7, 0, 0.35], "bl": 0.2, "fr": [0.1, 0.35, 0.05], "fl": [-0.1, 0.42, -0.05], "sr": [-0.6, 0, 0], "sl": [-0.6, 0, 0]}],
 		[.36, {"at": [0, 0.34, 0], "ar": [2.95, 0, 0.3], "al": [2.95, 0, 0.3], "c": [0.3, 0, 0], "fr": [0.1, 0.46, 0.05], "fl": [-0.1, 0.5, -0.05]}], [.44, {"at": [0, -0.34, 0], "c": [-0.72, 0, 0], "k": [0.45, 0, 0], "ar": [1.05, 0, 0.18], "br": 0.1, "al": [1.05, 0, 0.18], "bl": 0.1, "fr": [0.16, 0, 0.1], "fl": [-0.16, 0, -0.2], "sr": [0, 0.3, 0], "sl": [0, 0.3, 0]}],
 		[1.0, {"w": 3.14159, "at": [0, -0.34, 0], "c": [-0.72, 0, 0], "k": [0.45, 0, 0], "ar": [1.05, 0, 0.18], "br": 0.1, "al": [1.05, 0, 0.18], "bl": 0.1, "fr": [0.16, 0, 0.1], "fl": [-0.16, 0, -0.2], "sr": [0, 0.3, 0], "sl": [0, 0.3, 0]}], [1.25, {"w": 6.28318}]]],
+	# BROTO EM FLOR (fight_garden.gd): uma dança. Cada golpe acaba onde o seguinte começa.
+	"flo_corte": [.46, .17, "r", [
+		[0.0, {"at": [0, -.03, 0], "ar": [1.0, .2, .3], "br": .7}], [.08, {"at": [0, -.12, .06], "h": [0, -.45, 0], "c": [.04, -.80, -.10], "k": [0, .60, 0], "ar": [1.45, .7, -.60], "br": 1.15, "al": [-.20, 0, 1.35], "bl": .25, "fr": [.07, .12, .16], "sr": [-.4, .3, 0]}],
+		[.17, {"at": [0, -.17, -.16], "h": [0, .42, 0], "c": [-.10, .78, .12], "k": [.02, -.52, 0], "ar": [1.58, -.2, 1.20], "br": .05, "al": [.30, 0, 1.65], "bl": .30, "fr": [.09, 0, -.38], "fl": [-.10, 0, .34], "sr": [0, .1, 0], "sl": [-.6, .5, 0]}],
+		[.29, {"at": [0, -.12, -.12], "h": [0, .50, 0], "c": [-.04, .92, .12], "k": [0, -.60, 0], "ar": [1.50, -.2, 1.55], "br": .18, "al": [.55, 0, 1.75], "bl": .55, "fr": [.09, 0, -.38], "fl": [-.10, 0, .32], "sl": [-.6, .5, 0]}]]],
+	"flo_volta": [.52, .20, "l", [
+		[0.0, {"w": 0.0, "at": [0, -.10, -.08], "c": [0, .80, .10]}], [.09, {"w": -1.9, "at": [0, .05, -.04], "c": [.06, .30, 0], "ar": [1.2, 0, 1.3], "br": .5, "al": [1.9, 0, .9], "bl": .6, "fr": [.05, .30, -.10], "sr": [-.8, .3, 0], "sl": [-.7, .2, 0]}],
+		[.20, {"w": -6.283, "at": [0, -.17, -.14], "h": [0, -.40, 0], "c": [-.10, -.74, -.12], "k": [.02, .50, 0], "al": [1.58, .2, 1.15], "bl": .05, "ar": [.30, 0, 1.65], "br": .30, "fl": [-.09, 0, -.38], "fr": [.10, 0, .34], "sl": [0, .1, 0], "sr": [-.6, .5, 0]}],
+		[.33, {"w": -6.283, "at": [0, -.12, -.10], "h": [0, -.46, 0], "c": [-.04, -.88, -.12], "k": [0, .56, 0], "al": [1.50, .2, 1.50], "bl": .18, "ar": [.55, 0, 1.75], "br": .55, "fl": [-.09, 0, -.38], "fr": [.10, 0, .32], "sr": [-.6, .5, 0]}]]],
+	"flo_rosas": [.50, .20, "both", [
+		[0.0, {"at": [0, -.05, 0], "ar": [.9, 0, 1.2], "al": [.9, 0, 1.2]}], [.10, {"at": [0, .06, .05], "c": [.24, 0, 0], "k": [.20, 0, 0], "ar": [.55, -.2, 2.05], "br": .18, "al": [.55, -.2, 2.05], "bl": .18, "sr": [-.6, .2, 0], "sl": [-.6, .2, 0]}],
+		[.20, {"at": [0, -.24, -.08], "c": [-.36, 0, 0], "k": [.20, 0, 0], "ar": [1.45, .95, -.20], "br": .70, "al": [1.55, .95, -.20], "bl": .70, "fr": [.08, 0, -.26], "fl": [-.09, 0, .24], "sr": [0, .1, 0], "sl": [-.3, .4, 0]}],
+		[.33, {"at": [0, -.20, -.07], "c": [-.30, 0, 0], "k": [.16, 0, 0], "ar": [1.38, .90, -.14], "br": .80, "al": [1.48, .90, -.14], "bl": .80, "fr": [.08, 0, -.26], "fl": [-.09, 0, .24]}]]],
+	"flo_danca": [.80, .22, "both", [
+		[0.0, {"w": 0.0, "at": [0, -.10, 0]}], [.09, {"w": .55, "at": [0, -.22, 0], "c": [-.10, -.30, 0], "ar": [.95, .8, .10], "br": .95, "al": [.60, -.2, 1.30], "bl": .4, "fr": [.10, 0, .12], "fl": [-.10, 0, -.10]}],
+		[.30, {"w": -4.6, "at": [0, .12, 0], "c": [.12, 0, .05], "k": [.12, 0, 0], "ar": [2.75, 0, .42], "br": .75, "al": [2.75, 0, .42], "bl": .75, "fr": [.02, .50, -.10], "sr": [-1.0, 0, 0], "sl": [-1.0, 0, 0]}],
+		[.56, {"w": -12.566, "at": [0, .10, 0], "c": [.10, 0, .02], "k": [.10, 0, 0], "ar": [2.65, 0, .55], "br": .70, "al": [2.65, 0, .55], "bl": .70, "fr": [.02, .46, -.08], "sr": [-.9, 0, 0], "sl": [-.9, 0, 0]}],
+		[.66, {"w": -12.566, "at": [0, -.12, 0], "c": [-.05, .15, 0], "ar": [1.5, 0, .9], "br": .2, "al": [.8, 0, 1.5], "bl": .4, "fr": [.08, 0, -.24], "fl": [-.09, 0, .22]}]]],
+	"flo_sol": [.92, .38, "both", [
+		[0.0, {"at": [0, -.05, 0]}], [.18, {"at": [0, .10, .04], "h": [0, .10, 0], "c": [.26, .10, 0], "k": [.34, 0, 0], "ar": [2.85, 0, .55], "br": .10, "al": [2.85, 0, .55], "bl": .10, "sr": [-.7, .2, 0], "sl": [-.7, .2, 0]}],
+		[.29, {"at": [0, -.20, .12], "h": [0, .50, 0], "c": [.05, .70, .04], "k": [0, -.55, 0], "ar": [.45, .5, .20], "br": 1.75, "al": [.75, .8, -.05], "bl": 1.55, "fr": [.09, 0, -.12], "fl": [-.12, 0, .30], "sl": [0, .6, 0]}],
+		[.38, {"at": [0, -.24, -.22], "h": [0, .05, 0], "c": [-.32, 0, 0], "k": [.22, 0, 0], "ar": [1.58, .1, .06], "br": .04, "al": [1.58, .1, .06], "bl": .04, "fr": [.09, 0, -.46], "fl": [-.12, 0, .44], "sr": [0, .1, 0], "sl": [-.4, .5, 0]}],
+		[.68, {"at": [0, -.22, -.12], "h": [0, .05, 0], "c": [-.22, 0, 0], "k": [.16, 0, 0], "ar": [1.55, .1, .08], "br": .10, "al": [1.55, .1, .08], "bl": .10, "fr": [.09, 0, -.44], "fl": [-.12, 0, .42], "sl": [-.4, .5, 0]}]]],
+	"flo_lotus": [1.30, .34, "both", [
+		[0.0, {"at": [0, -.05, 0]}], [.17, {"at": [0, .10, .02], "c": [.20, 0, 0], "k": [.18, 0, 0], "ar": [1.45, 0, 1.75], "br": .10, "al": [1.45, 0, 1.75], "bl": .10, "sr": [-.8, .2, 0], "sl": [-.8, .2, 0]}],
+		[.34, {"at": [0, -.16, -.08], "c": [-.16, 0, 0], "k": [.10, 0, 0], "ar": [1.50, .55, -.42], "br": .55, "al": [1.50, .55, -.42], "bl": .55, "fr": [.08, 0, -.24], "fl": [-.09, 0, .22], "sl": [-.3, .4, 0]}],
+		[.70, {"at": [0, -.24, -.04], "c": [-.34, 0, 0], "k": [.24, 0, 0], "ar": [1.35, .75, -.55], "br": 1.05, "al": [1.35, .75, -.55], "bl": 1.05, "fr": [.08, 0, -.24], "fl": [-.09, 0, .22], "sl": [-.3, .4, 0]}],
+		[.80, {"at": [0, .16, 0], "c": [.34, 0, 0], "k": [.26, 0, 0], "ar": [2.05, 0, 1.45], "br": .04, "al": [2.05, 0, 1.45], "bl": .04, "fr": [.10, .12, -.10], "fl": [-.10, .10, .10], "sr": [-.9, .2, 0], "sl": [-.9, .2, 0]}],
+		[1.05, {"at": [0, .02, 0], "c": [.24, 0, 0], "k": [.16, 0, 0], "ar": [1.85, 0, 1.60], "br": .15, "al": [1.85, 0, 1.60], "bl": .15, "fr": [.09, 0, -.10], "fl": [-.10, 0, .14], "sl": [-.3, .4, 0]}]]],
+	"flo_rosa": [.72, .25, "both", [
+		[0.0, {"at": [0, -.05, 0]}], [.13, {"at": [0, -.40, 0], "c": [-.50, 0, 0], "k": [.30, 0, 0], "ar": [.45, .5, .35], "br": .35, "al": [.45, .5, .35], "bl": .35, "fr": [.15, 0, .02], "fl": [-.15, 0, .02], "sr": [0, .5, 0], "sl": [0, .5, 0]}],
+		[.25, {"w": 0.0, "at": [0, .22, 0], "c": [.30, 0, 0], "k": [.42, 0, 0], "ar": [2.90, 0, .70], "br": .06, "al": [2.90, 0, .70], "bl": .06, "fr": [.07, .16, 0], "fl": [-.07, .10, .04], "sr": [-1.0, .2, 0], "sl": [-1.0, .2, 0]}],
+		[.46, {"w": -6.283, "at": [0, .10, 0], "c": [.18, 0, 0], "k": [.28, 0, 0], "ar": [2.60, 0, 1.05], "br": .30, "al": [2.60, 0, 1.05], "bl": .30, "fr": [.07, .02, 0], "fl": [-.07, 0, .08], "sr": [-.5, .2, 0], "sl": [-.5, .2, 0]}]]],
+	"flo_vento": [.70, .24, "both", [
+		[0.0, {"at": [0, -.05, 0]}], [.12, {"at": [.03, -.14, .06], "h": [0, -.55, 0], "c": [.05, -.95, -.10], "k": [0, .75, 0], "ar": [1.45, .6, -.75], "br": .60, "al": [1.35, 0, 1.45], "bl": .15, "fr": [.12, 0, .10], "fl": [-.12, 0, -.14]}],
+		[.24, {"at": [-.03, -.20, -.10], "h": [0, .50, 0], "c": [-.08, .85, .12], "k": [0, -.60, 0], "ar": [1.45, 0, 1.40], "br": .06, "al": [1.55, .6, -.70], "bl": .25, "fr": [.14, 0, -.34], "fl": [-.14, 0, .34], "sl": [-.6, .5, 0]}],
+		[.44, {"at": [-.03, -.16, -.08], "h": [0, .60, 0], "c": [-.02, 1.10, .12], "k": [0, -.72, 0], "ar": [1.35, 0, 1.75], "br": .16, "al": [1.45, .6, -.50], "bl": .45, "fr": [.14, 0, -.34], "fl": [-.14, 0, .32], "sl": [-.6, .5, 0]}]]],
+	"flo_saia": [.58, .16, "both", [
+		[0.0, {"w": 0.0, "at": [0, -.14, 0], "ar": [1.0, .7, .1], "br": 1.1, "al": [1.0, .7, .1], "bl": 1.1}], [.16, {"w": -4.2, "at": [0, .02, 0], "c": [.05, 0, 0], "ar": [.95, 0, 1.50], "br": .05, "al": [.95, 0, 1.50], "bl": .05, "fr": [.02, .22, -.12], "sr": [-.8, .2, 0], "sl": [-.9, 0, 0]}],
+		[.38, {"w": -12.566, "at": [0, .02, 0], "c": [.05, 0, 0], "ar": [.90, 0, 1.55], "br": .10, "al": [.90, 0, 1.55], "bl": .10, "fr": [.04, .12, -.14], "sr": [-.6, .2, 0], "sl": [-.7, 0, 0]}]]],
+	"flo_onda": [.60, .19, "both", [
+		[0.0, {"at": [0, -.10, -.06], "c": [-.30, 0, 0]}], [.09, {"at": [0, .10, .04], "c": [.22, 0, 0], "ar": [2.5, 0, .6], "br": .3, "al": [2.5, 0, .6], "bl": .3, "fr": [.06, .34, -.14], "sr": [-.7, .1, 0]}],
+		[.19, {"at": [0, -.40, -.20], "c": [-.60, 0, 0], "k": [.42, 0, 0], "ar": [1.30, 0, .35], "br": .06, "al": [1.30, 0, .35], "bl": .06, "fr": [.10, 0, -.46], "fl": [-.12, 0, .40], "sr": [0, .1, 0], "sl": [-.7, .4, 0]}],
+		[.36, {"at": [0, -.36, -.16], "c": [-.50, 0, 0], "k": [.36, 0, 0], "ar": [1.40, 0, .60], "br": .10, "al": [1.40, 0, .60], "bl": .10, "fr": [.10, 0, -.46], "fl": [-.12, 0, .40], "sl": [-.7, .4, 0]}]]],
 	# BIGORNA: segura um peso que ninguém vê e deixa-o cair.
 	"big_remate": [1.25, .44, "body", [
 		[0.0, {"w": 0.0, "at": [0, -0.25, 0], "c": [-0.4, 0, 0], "ar": [0.8, 0, 0.4], "br": 0.6, "al": [0.8, 0, 0.4], "bl": 0.6}], [.21, {"w": -3.14159, "at": [0, -0.1, 0], "c": [0.2, 0, 0], "h": [0, 0, 0], "k": [0.15, 0, 0], "ar": [2.85, 0, 0.38], "br": 0.45, "al": [2.85, 0, 0.38], "bl": 0.45, "fr": [0.24, 0, 0], "fl": [-0.24, 0, 0]}],
@@ -486,6 +532,25 @@ const MOVES := {
 # pancada, mesmo que falhe; prepara = o que se vê antes; arma = o braço transforma-se; ultimo = o que muda na última pancada;
 # coice = quanto recua quem bate; agarra = até que instante segura o rival (e depois vem o `fim`, com o rival largado).
 const HITS := {
+	# BROTO EM FLOR: as plantas são as de fight_garden.gd e batem ao longe, como as do BROTO (planta, cresce, raio: ver fight_rules.gd).
+	# cada = entre pancadas seguidas; fim = o golpe que vem depois; fica = o rival não sai dali enquanto dura.
+	"flo_corte": {"clip": "flo_corte", "planta": "corte_d", "dano": 17.0, "tipo": "leve", "alcance": 10.5, "cresce": .13, "raio": 1.35, "para": .05, "tom": Color("ff9cc8"), "som": "folha", "de_longe": true},
+	"flo_volta": {"clip": "flo_volta", "planta": "corte_e", "dano": 9.0, "vezes": 2, "cada": .07, "tipo": "leve", "alcance": 10.5, "cresce": .13, "raio": 1.35, "para": .04, "tom": Color("ffd27a"), "som": "folha", "de_longe": true},
+	"flo_rosas": {"clip": "flo_rosas", "planta": "rosas", "dano": 11.0, "vezes": 2, "cada": .08, "tipo": "leve", "alcance": 10.5, "cresce": .12, "raio": 1.4, "para": .045, "tom": Color("ff6fa8"), "som": "folha", "de_longe": true},
+	"flo_danca": {"clip": "flo_danca", "planta": "remoinho", "dano": 6.0, "vezes": 5, "cada": .075, "tipo": "leve", "alcance": 10.5, "cresce": .12, "raio": 1.5, "para": .02, "atordoa": .62, "tom": Color("ffb4d8"), "som": "folha", "de_longe": true, "alto": 4.0},
+	"flo_sol": {"clip": "flo_sol", "planta": "girassol", "dano": 34.0, "tipo": "medio", "alcance": 11.0, "cresce": .30, "raio": 1.35, "para": .11, "atordoa": .95, "forte": true, "tom": Color("ffd84a"), "som": "sol", "de_longe": true, "alto": 3.2},
+	"flo_lotus": {"clip": "flo_lotus", "planta": "lotus", "dano": 6.0, "vezes": 3, "cada": .13, "tipo": "leve", "empurra": 0.0, "alcance": 10.5, "cresce": .16, "raio": 1.7, "para": .04, "atordoa": .90, "tom": Color("ff8cc4"), "som": "folha", "de_longe": true, "alto": 3.4,
+		"fim": {"espera": .47, "dano": 40.0, "tipo": "longe", "para": .17, "forte": true, "planta": "lotus_abre", "tom": Color("ffe08a"), "som": "flor_abre"}},
+	"flo_rosa": {"clip": "flo_rosa", "planta": "rosa", "dano": 32.0, "tipo": "lanca", "alcance": 10.5, "cresce": .13, "raio": 1.45, "para": .11, "forte": true, "tom": Color("ff5f9c"), "som": "flor_abre", "de_longe": true},
+	"flo_folhona": {"clip": "rege_esmaga", "planta": "martelo", "dano": 44.0, "tipo": "cai", "alcance": 10.5, "cresce": .17, "raio": 1.5, "para": .14, "forte": true, "tom": Color("ffb0d0"), "som": "folha", "de_longe": true, "alto": 3.4},
+	"flo_vento": {"clip": "flo_vento", "planta": "vento", "dano": 7.0, "vezes": 3, "cada": .07, "tipo": "leve", "empurra": .3, "alcance": 10.5, "cresce": .16, "raio": 1.8, "para": .025, "tom": Color("ffc0dc"), "som": "folha", "de_longe": true, "alto": 3.4,
+		"fim": {"espera": .23, "dano": 24.0, "tipo": "longe", "lado": true, "para": .11, "forte": true, "tom": Color("ff9cc8"), "som": "folha"}},
+	"flo_saia": {"clip": "flo_saia", "planta": "saia", "dano": 10.0, "vezes": 2, "cada": .08, "tipo": "medio", "alcance": 3.7, "cresce": .10, "raio": 2.6, "para": .06, "empurra": 4.0, "forte": true, "tom": Color("ffd0e4"), "som": "folha"},
+	"flo_onda": {"clip": "flo_onda", "planta": "onda_flor", "dano": 32.0, "tipo": "varre", "alcance": 4.2, "cresce": .10, "raio": 2.6, "para": .10, "forte": true, "tom": Color("ff9cc8"), "som": "flor_abre"},
+	"flo_ar_d": {"clip": "rege_ar_d", "planta": "corte_d", "dano": 14.0, "tipo": "ar", "alcance": 9.5, "cresce": .12, "raio": 1.7, "para": .045, "tom": Color("ff9cc8"), "som": "folha", "de_longe": true, "alto": 9.0},
+	"flo_ar_e": {"clip": "rege_ar_e", "planta": "corte_e", "dano": 14.0, "tipo": "ar", "alcance": 9.5, "cresce": .12, "raio": 1.7, "para": .045, "tom": Color("ffd27a"), "som": "folha", "de_longe": true, "alto": 9.0},
+	"flo_ar_danca": {"clip": "flo_danca", "planta": "remoinho", "dano": 6.0, "vezes": 4, "cada": .075, "tipo": "ar", "alcance": 9.5, "cresce": .12, "raio": 1.8, "para": .02, "tom": Color("ffb4d8"), "som": "folha", "de_longe": true, "alto": 9.0},
+	"flo_ar_sol": {"clip": "rege_ar_cai", "planta": "sol_cai", "dano": 44.0, "tipo": "cai", "alcance": 9.5, "cresce": .18, "raio": 1.8, "para": .15, "forte": true, "tom": Color("ffd84a"), "som": "sol", "de_longe": true, "alto": 9.0},
 	"bit_um": {"clip": "bit_um", "dano": 9.0, "vezes": 2, "cada": .09, "tipo": "leve", "alcance": 1.85, "avanca": 5.0, "para": .03},
 	"bit_dois": {"clip": "bit_dois", "dano": 17.0, "tipo": "leve", "alcance": 1.95, "avanca": 5.0, "para": .05},
 	"bit_joelho": {"clip": "bit_joelho", "dano": 19.0, "tipo": "leve", "alcance": 1.7, "avanca": 6.0, "para": .06},

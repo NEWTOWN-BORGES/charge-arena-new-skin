@@ -35,7 +35,18 @@ const PERFECT := 0.15                 # defender mesmo em cima do golpe atira o 
 const SUPPORT_WAIT := 10.0
 const LEAD_WAIT := 6.0                # entre mudanças de líder
 const AWAKE_AT := 0.38                # com menos vida do que isto pode-se despertar
-const AWAKE_TIME := 18.0
+const AWAKE_TIME := 20.0
+const AWAKE_FORCE := 1.25              # quanto mais bate quem se transformou
+const PRICKS := 3.0                    # quantos golpes aparados fartam o escudo do BROTO EM FLOR
+const PRICK := 14.0                    # e quanto pica quem lhe bate
+## As transformações: a skin FORM + o robô de origem. São versões melhoradas dele, nunca as corrompidas: outro corpo, outras cores,
+## o campo e a música mudam com ele (fight_forms.gd) e, em quem já tem a sua, os golpes também (OWN). O BIT, o ECLIPSE, o HÉLIO e o
+## MAGNUS transformam-se nas de elite.
+const FORM := 80
+const FORMS := {
+	81: {"tom": "ff9a3c"}, 82: {"tom": "8fdcff"}, 83: {"tom": "ff8cc4", "nome": "BROTO EM FLOR"}, 84: {"tom": "ff8a2a"},
+	86: {"tom": "6fe8cc"}, 87: {"tom": "ffe85a"}, 88: {"tom": "ff8ac0"}, 89: {"tom": "5fe8d8"},
+}
 const TEAM_COST := 100.0              # a barra da equipa cheia: a ultimate dos três
 const COMBO_GAP := 1.05               # sem acertar durante isto, o combo acaba
 
@@ -180,38 +191,38 @@ const ULTS := {
 # Cada robô (pela ordem das skins). escola: a guarda e os golpes. ritmo: quanto acelera os golpes. forca: quanto dói.
 # base: carregar em ATAQUE; ao terceiro golpe, a alavanca muda o fim: cima (lança para o ar), baixo (contra o chão), lado (longe).
 # ar: os golpes no ar. choque: o golpe no fim de uma investida. tiro: de longe. apoio: o que faz como suporte. desperta: a forma
-# em que se transforma quando desperta (as versões de elite).
+# em que se transforma quando desperta (FORMS, ou as versões de elite).
 const KITS := [
 	# O BIT boxeia e acaba com o canhão encostado ao rival.
 	{"escola": "boxe", "vel": 8.9, "ritmo": 1.12, "forca": 0.98, "base": ["bit_um", "bit_dois", "bit_joelho", "bit_cano", "bit_mortal", "bit_mega"], "cima": ["bit_foguete"], "baixo": ["bit_bomba"], "lado": ["bit_desliza"], "ar": ["bit_ar_um", "bit_ar_dois", "bit_ar_giro", "bit_ar_cano"],
 		"choque": "bit_voa", "a": "explosao", "b": "laser", "ult": "contas", "apoio": "explosao", "desperta": 22},                                  # BIT
 	# O SALVO luta como num assalto: coronhada, cotovelo, rajada, bota e uma granada colada ao peito.
 	{"escola": "trincheira", "vel": 8.2, "ritmo": 1.10, "forca": 1.16, "alcance": 2.5, "base": ["sal_coronha", "sal_cotovelo", "sal_rajada", "sal_bota", "sal_granada"], "cima": ["sal_mina"], "baixo": ["sal_bombardeio"], "lado": ["sal_varre"], "ar": ["sal_ar_coronha", "sal_ar_rajada", "sal_ar_botas"],
-		"choque": "sal_carga", "a": "morteiro", "b": "metralhadora", "ult": "salva", "apoio": "morteiro", "desperta": 12},                            # SALVO
+		"choque": "sal_carga", "a": "morteiro", "b": "metralhadora", "ult": "salva", "apoio": "morteiro", "desperta": 81},                            # SALVO
 	# A ÓRBITA paira e não toca em ninguém: três luas batem por ela, e no fim cai um meteoro.
 	{"escola": "astros", "vel": 8.0, "ritmo": 0.97, "forca": 0.96, "alcance": 3.5, "base": ["orb_um", "orb_dois", "orb_tres", "orb_poco", "orb_fim"], "cima": ["orb_sobe"], "baixo": ["orb_esmaga"], "lado": ["orb_anel"], "ar": ["orb_ar_um", "orb_ar_dois", "orb_ar_tres", "orb_ar_cai"],
-		"choque": "orb_cometa", "a": "orbes", "b": "gravidade", "ult": "meteoros", "apoio": "gravidade", "desperta": 13},                                # ÓRBITA
+		"choque": "orb_cometa", "a": "orbes", "b": "gravidade", "ult": "meteoros", "apoio": "gravidade", "desperta": 82},                                # ÓRBITA
 	# O BROTO é pequeno: luta de longe e são as plantas que batem. distancia = de onde gosta de lutar; perto = afasta quem lhe chega.
 	{"escola": "jardim", "vel": 7.8, "ritmo": 1.04, "forca": 0.94, "distancia": 7.0, "base": ["raiz", "raiz_cruz", "folhas", "tronco", "arvore"], "cima": ["raiz_mola"], "baixo": ["tronco_martelo"], "lado": ["laca"], "perto": ["sopro"], "ar": ["ar_vinha_d", "ar_vinha_e", "ar_folhas", "vagem"],
-		"choque": "onda_raiz", "a": "raizes", "b": "cura", "ult": "florescer", "apoio": "cura", "desperta": 14},                                    # BROTO
+		"choque": "onda_raiz", "a": "raizes", "b": "cura", "ult": "florescer", "apoio": "cura", "desperta": 83},                                    # BROTO
 	# O BIGORNA faz luta livre: agarra, levanta e deita ao chão.
 	{"escola": "luta", "vel": 7.2, "ritmo": 0.95, "forca": 1.04, "base": ["big_d", "big_e", "big_barriga", "big_agarra"], "cima": ["big_ergue"], "baixo": ["big_punhos"], "lado": ["big_roda"], "ar": ["big_ar_d", "big_ar_e", "big_pilao"],
-		"choque": "big_touro", "a": "abalo", "b": "couraca", "ult": "bigorna", "apoio": "abalo", "desperta": 15},                                     # BIGORNA
+		"choque": "big_touro", "a": "abalo", "b": "couraca", "ult": "bigorna", "apoio": "abalo", "desperta": 84},                                     # BIGORNA
 	# O ECLIPSE não tem pressa: a espada pesa, e a mão do vazio traz-lhe o rival.
 	{"escola": "vazio", "vel": 8.2, "ritmo": 1.0, "forca": 1.10, "alcance": 3.0, "base": ["ecl_a", "ecl_mao", "ecl_b", "ecl_pisca", "ecl_fim"], "cima": ["ecl_espinhos"], "baixo": ["ecl_julga"], "lado": ["ecl_lua"], "ar": ["ecl_ar_a", "ecl_ar_b", "ecl_ar_cai"],
 		"choque": "ecl_vulto", "a": "lunar", "b": "piscar", "ult": "singularidade", "apoio": "lunar", "desperta": 16},                                # ECLIPSE
 	# O ROSCA conserta à pancada: a chave, a testa, a broca, e aperta o rival como um parafuso.
 	{"escola": "oficina", "vel": 7.9, "ritmo": 1.06, "forca": 1.06, "base": ["ros_d", "ros_e", "ros_testa", "ros_broca", "ros_aperta"], "cima": ["ros_parafuso"], "baixo": ["ros_porca"], "lado": ["ros_helice"], "ar": ["ros_ar_d", "ros_ar_e", "ros_ar_broca"],
-		"choque": "ros_fura", "a": "broca", "b": "torre", "ult": "sentinelas", "apoio": "torre", "desperta": 17},                                   # ROSCA
+		"choque": "ros_fura", "a": "broca", "b": "torre", "ult": "sentinelas", "apoio": "torre", "desperta": 86},                                   # ROSCA
 	# O FAÍSCA é ninja: só luta em cima do rival. Corta, desaparece e aparece-lhe nas costas; as kunais são para lá chegar.
 	{"escola": "ninja", "vel": 10.6, "ritmo": 1.22, "forca": 1.03, "base": ["nin_saca", "nin_volta", "nin_pe", "nin_x", "nin_atras", "nin_giro", "nin_fim"], "cima": ["nin_sobe"], "baixo": ["nin_desce"], "lado": ["nin_sombra"], "costas": ["nin_atras"], "raio": ["nin_raio"],
-		"ar": ["nin_ar_d", "nin_ar_e", "nin_ar_volta", "nin_ar_e", "nin_ar_giro", "nin_ar_cai"], "choque": "nin_rasto", "a": "relampago", "b": "kunai", "ult": "trovoada", "apoio": "relampago", "desperta": 18},          # FAÍSCA
+		"ar": ["nin_ar_d", "nin_ar_e", "nin_ar_volta", "nin_ar_e", "nin_ar_giro", "nin_ar_cai"], "choque": "nin_rasto", "a": "relampago", "b": "kunai", "ult": "trovoada", "apoio": "relampago", "desperta": 87},          # FAÍSCA
 	# A BATIDA luta ao ritmo do coração: palmas a pares, capoeira, e o desfibrilhador a fechar.
 	{"escola": "ritmo", "vel": 8.8, "ritmo": 1.14, "forca": 1.10, "base": ["bat_tum", "bat_ta", "bat_meia", "bat_armada", "bat_choque"], "cima": ["bat_au"], "baixo": ["bat_injeta"], "lado": ["bat_onda"], "ar": ["bat_ar_um", "bat_ar_dois", "bat_ar_machado"],
-		"choque": "bat_arraia", "a": "dreno", "b": "onda", "ult": "sobrecarga", "apoio": "dreno", "desperta": 19},                                     # BATIDA
+		"choque": "bat_arraia", "a": "dreno", "b": "onda", "ult": "sobrecarga", "apoio": "dreno", "desperta": 88},                                     # BATIDA
 	# O GANCHO luta a meia distância: roda a âncora na corrente, puxa com o arpéu e acaba à canhonada.
 	{"escola": "corrente", "vel": 8.2, "ritmo": 1.0, "forca": 1.11, "alcance": 3.4, "base": ["gan_d", "gan_e", "gan_arpeu", "gan_bota", "gan_roda", "gan_salva"], "cima": ["gan_ica"], "baixo": ["gan_ancora"], "lado": ["gan_barril"], "ar": ["gan_ar_d", "gan_ar_e", "gan_ar_cai"],
-		"choque": "gan_aborda", "a": "arpeu", "b": "barril", "ult": "saque", "apoio": "arpeu", "desperta": 20},                                        # GANCHO
+		"choque": "gan_aborda", "a": "arpeu", "b": "barril", "ult": "saque", "apoio": "arpeu", "desperta": 89},                                        # GANCHO
 	# O HÉLIO é um cavaleiro: espada longa, estocadas a direito e a luz do sol no último golpe.
 	{"escola": "cavaleiro", "vel": 8.4, "ritmo": 1.04, "forca": 1.06, "alcance": 2.9, "base": ["hel_a", "hel_b", "hel_tres", "hel_giro", "hel_sol"], "cima": ["hel_sobe"], "baixo": ["hel_crava"], "lado": ["hel_onda"], "ar": ["hel_ar_a", "hel_ar_b", "hel_ar_cai"],
 		"choque": "hel_passa", "a": "solar", "b": "clarao", "ult": "raio_sol", "apoio": "solar", "desperta": 21},                                    # HÉLIO
@@ -227,6 +238,9 @@ const OWN := {
 	# O ECLIPSE RUBRO troca a espada pela foice: apanha de longe, puxa para si e ceifa.
 	16: {"escola": "foice", "vel": 8.2, "ritmo": 0.98, "alcance": 3.4, "base": ["foi_ceifa", "foi_volta", "foi_puxa", "foi_roda", "foi_lua", "foi_sentenca"], "cima": ["foi_colhe"], "baixo": ["foi_rasa", "foi_crava"], "lado": ["foi_lanca"],
 		"ar": ["foi_ar_d", "foi_ar_e", "foi_ar_roda", "foi_ar_cai"], "choque": "foi_passa"},
+	# O BROTO EM FLOR dança: as lâminas são de pétalas, o girassol dispara o sol e o lótus fecha-se sobre o rival (fight_garden.gd).
+	83: {"escola": "florido", "vel": 8.6, "ritmo": 1.10, "forca": 0.89, "distancia": 6.2, "base": ["flo_corte", "flo_volta", "flo_rosas", "flo_danca", "flo_sol", "flo_lotus"], "cima": ["flo_rosa"], "baixo": ["flo_folhona"], "lado": ["flo_vento"],
+		"perto": ["flo_saia"], "ar": ["flo_ar_d", "flo_ar_e", "flo_ar_danca", "flo_ar_sol"], "choque": "flo_onda"},
 	# O boneco da sala de treino: quase não bate, e quando bate são os golpes de sempre, devagar.
 	DUMMY: {"escola": "boneco", "vel": 6.0, "ritmo": 0.90, "forca": 0.8, "alcance": 2.3, "base": ["jab", "direto", "pontape"], "cima": ["upper"], "baixo": ["rasteira"], "lado": ["giro"], "ar": ["ar_direto", "ar_gancho", "ar_pontape"], "choque": "voadora"},
 }
@@ -253,4 +267,6 @@ static func kit_of(skin: int) -> Dictionary:
 static func base_of(skin: int) -> int:
 	if skin == DUMMY:
 		return skin
+	if FORMS.has(skin):
+		return skin - FORM
 	return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0, 11][skin]

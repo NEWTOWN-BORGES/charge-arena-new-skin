@@ -35,6 +35,7 @@ PACOTES = {
     "pal": "applause-in-a-large-hall-or-church", "gri": "female-warrior-cheer", "gai": "solo-seagull-sound-effects", "fog": "fire-crackling", "lar": "fireplace-sound-loop", "tam": "horde-war-drums-loop",
     "bat": "52-cc0-drums-and-synths", "ove": "overloading-sound", "med": "medieval-sound-effects-weapon-impacts",
     "ani": "determination-anime-style-music", "per": "determined-pursuit-epic-orchestra-loop", "bos": "boss-battle-music",
+    "kot": "bosskoto",
 }
 _LISTAS: dict = {}
 
@@ -1048,9 +1049,18 @@ def _ar_navio():
 
 
 # ================================================================ as músicas (já vêm sem emenda)
-def _musica(pacote, nome):
+def _musica(pacote, nome, corte=None):
+    """`corte`: (de, até) em segundos, dois compassos iguais da música. O que vinha a seguir ao fim entra no princípio, para não se
+    ouvir a emenda."""
     def fn():
         a = tudo(pacote, nome, 2)
+        if corte:
+            de, ate = (int(round(q * SR)) for q in corte)
+            volta = int(.6 * SR)
+            sobe = np.linspace(0, 1, volta)[:, None] ** .5
+            segue = a[ate:ate + volta]
+            a = a[de:ate].copy()
+            a[:volta] = a[:volta] * sobe + segue * np.sqrt(1 - sobe ** 2)
         borda = int(1.5 * SR)
         # O lugar dos golpes: menos grave de bombo e menos presença, que são deles.
         v = eq(np.concatenate([a[-borda:], a, a[:borda]]), ("hp", 38, 2), ("bell", 78, -2.5, .9), ("bell", 2600, -2.5, .7), ("hs", 9000, 1.0))
@@ -1059,7 +1069,9 @@ def _musica(pacote, nome):
 
 
 CICLOS = {"ar_estadio": (_ar_estadio, -23.0, 3), "ar_navio": (_ar_navio, -24.0, 3), "musica_estadio": (_musica("ani", "determination"), -15.0, 3.5), "musica_navio": (_musica("per", "pursuit_loop"), -15.0, 3.5),
-    "musica_final": (_musica("bos", "looping]"), -15.0, 3.5)}
+    "musica_final": (_musica("bos", "looping]"), -15.0, 3.5),
+    # A transformação do BROTO: 32 compassos a 130, a começar onde a música rebenta.
+    "musica_flor": (_musica("kot", "boss_koto", (.460 + 8 * 240 / 130, .460 + 40 * 240 / 130)), -14.0, 3.5)}
 
 
 # ================================================================ fazer

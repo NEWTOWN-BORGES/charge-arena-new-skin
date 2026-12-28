@@ -6,6 +6,9 @@ uniform float tem_nuvens = 0.0;
 uniform vec2 faixa = vec2(-0.035, 0.80);                      // que alturas (seno) a imagem cobre
 uniform vec3 sol = vec3(0.65, 0.55, 0.53);
 uniform float noite = 0.0;
+uniform vec4 clima = vec4(1.0, 1.0, 1.0, 0.0);      // quanto o céu já é o de quem se transformou (fight_forms.gd)
+uniform vec3 ceu_a = vec3(1.0, 0.85, 0.76);
+uniform vec3 ceu_b = vec3(1.0, 0.62, 0.77);
 varying vec3 way;
 
 vec3 ceu(vec3 d) {
@@ -33,6 +36,7 @@ void fragment() {
 			c = mix(c, cor, n.a);
 		}
 	}
+	c = mix(c, pow(mix(ceu_a, ceu_b, smoothstep(0.0, 0.60, d.y)), vec3(2.2)) * (0.70 + 0.55 * dot(c, vec3(0.3, 0.6, 0.1))), min(clima.a * 1.9, 0.94));
 	c *= 1.0 - 0.80 * noite;
 	c = c / (1.0 + dot(c, vec3(0.2126, 0.7152, 0.0722)) * 0.20);
 	ALBEDO = mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));

@@ -60,7 +60,7 @@ func bolt(f) -> void:
 	var node: Node3D
 	if f.gardener():
 		# O disparo dele é uma folha, que corta e larga pétalas.
-		node = game.flora.blade(0.62)
+		node = game.flora.blade(0.62, f.awake)
 		_launch(f, node, from, way * 24.0, 0.44, blow(11.0, "leve", Rules.SEIVA, {"para": 0.02, "brilho": 0.6, "atordoa": 0.30, "som": "folha"}), 0.95, 1.6, "folha")
 		game.fx.embers(from, Rules.SEIVA, 3, 2.0, 0.08, 0.3)
 		return
@@ -181,7 +181,7 @@ func fire(f, what: String, n: int) -> void:
 			game.sound.at("tiro_orbes", f.chest(), 1.0, 0.95 + 0.1 * n)
 		"raizes":
 			fields.append({"kind": "raizes", "at": f.position + flat * 1.4, "way": flat, "by": f, "left": 0.75, "t": 0.0, "n": 0, "hit": false})
-			game.sound.at("raiz", f.position, 1.0, 0.8)
+			game.sound.at(game.flora.rustle("raiz", f.awake), f.position, 1.0, 0.8)
 			game.sound.at("folhas", f.position, 1.0, 1.1)
 		"cura":
 			var side: Dictionary = game.sides[f.team]
@@ -511,15 +511,15 @@ func _tick_fields(dt: float) -> void:
 					var spot: Vector3 = z.at + z.way * z.n * 0.95
 					if Vector2(spot.x, spot.z).length() > game.map.radius:
 						break
-					_thorn(spot, z.n)
+					_thorn(spot, z.n, f.awake)
 					if z.n % 2 == 1:
-						game.sound.at("raiz", spot, 0.6, 0.95 + 0.03 * z.n)
+						game.sound.at(game.flora.rustle("raiz", f.awake), spot, 0.6, 0.95 + 0.03 * z.n)
 					if not z.hit and Vector2(enemy.position.x - spot.x, enemy.position.z - spot.z).length() < 1.15 and enemy.position.y < 1.4:
-						z.hit = game.strike(f, enemy, blow(84.0, "lanca", Rules.tone("raizes"), {"forte": true, "para": 0.11, "som": "madeira"})) != "nada"
+						z.hit = game.strike(f, enemy, blow(84.0, "lanca", Rules.tone("raizes"), {"forte": true, "para": 0.11, "som": game.flora.rustle("madeira", f.awake)})) != "nada"
 						if z.hit:
 							game.flora.grow("mola", enemy.position * Vector3(1, 0, 1), randf() * TAU, 0.12, 0.55, 0.35, 1.05, f.awake)
-							game.flora.dirt(enemy.position * Vector3(1, 0, 1), 1.6)
-							game.sound.at("raiz", enemy.position, 1.0, 0.8)
+							game.flora.dirt(enemy.position * Vector3(1, 0, 1), 1.6, f.awake)
+							game.sound.at(game.flora.rustle("raiz", f.awake), enemy.position, 1.0, 0.8)
 			"abalo":
 				var front: float = z.t / 0.42 * 9.5
 				# O chão rompe por onde a onda passa, cada vez mais alto.
@@ -586,11 +586,11 @@ func _tick_fields(dt: float) -> void:
 			_drop(z)
 			fields.remove_at(k)
 
-## Uma raiz que rompe o ringue; cada quarta é das grandes.
-func _thorn(at: Vector3, n: int) -> void:
+## Uma raiz que rompe o ringue; cada quarta é das grandes. Em flor são florinhas, e as grandes lírios e ramos de roseira.
+func _thorn(at: Vector3, n: int, wild := false) -> void:
 	var big: bool = n % 4 == 3
-	game.flora.grow("espeto" if big else "raizinha", at + Vector3(randf_range(-0.25, 0.25), 0, randf_range(-0.25, 0.25)), randf() * TAU, 0.10, 0.34, 0.30, randf_range(0.8, 1.0) if big else randf_range(1.0, 1.5))
-	game.flora.dirt(at, 0.7 if big else 0.35)
+	game.flora.grow("espeto" if big else "raizinha", at + Vector3(randf_range(-0.25, 0.25), 0, randf_range(-0.25, 0.25)), randf() * TAU, 0.10, 0.34, 0.30, randf_range(0.8, 1.0) if big else randf_range(1.0, 1.5), wild)
+	game.flora.dirt(at, 0.7 if big else 0.35, wild)
 	if n % 3 == 0:
 		game.shake(0.10)
 

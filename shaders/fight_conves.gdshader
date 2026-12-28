@@ -13,6 +13,7 @@ uniform vec2 meio_lado = vec2(12.4, 14.6);
 uniform float cabo = 9.75;
 uniform vec3 sol = vec3(0.65, 0.55, 0.53);
 uniform float noite = 0.0;
+uniform vec4 clima = vec4(1.0, 1.0, 1.0, 0.0);      // a cor de quem se transformou e quanto dela (fight_forms.gd)
 uniform vec3 brilho_cor = vec3(1.0);
 uniform float brilho = 0.0;
 varying vec3 at;
@@ -138,6 +139,7 @@ void fragment() {
 		c = mix(c, e.rgb / max(e.a, 0.01), e.a * espelha * (0.13 + 0.45 * raso) * mix(0.4, 1.0, liso));
 	}
 	c *= 1.0 - 0.60 * noite;
+	c = mix(c, mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))), 0.30) * clima.rgb, clima.a);
 	c += brilho_cor * brilho * 0.30 * exp(-dot(p, p) * 0.008);
 	c = filme(c);
 	ALBEDO = mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));

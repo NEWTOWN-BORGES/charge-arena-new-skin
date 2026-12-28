@@ -3,14 +3,24 @@ extends Node3D
 ## troncos floridos, a árvore, as videiras, as folhas que cortam, o botão onde se fecha e a tora que fica no lugar dele.
 ## São modelos do Blender (tools/blender/luta_flora.py), com o acabamento do robô dele; cada planta é uma cópia com o seu material:
 ## `cresce` e `murcha` dão-lhe vida (o sombreador fight_planta). Uma planta cresce para +Z; quem a chama roda-a para onde vai.
+## O BROTO EM FLOR (`wild`) não usa troncos nem raízes: em vez deles nascem flores, folhas e ramos de roseira (BLOOM).
 
 const PLANT := preload("res://shaders/fight_planta.gdshader")
 const GRAIN := preload("res://art/fight/flora.png")                 # o relevo da casca, das folhas e das pétalas
 const KIT := "res://art/fight/flora.glb"                            # as plantas, feitas por tools/blender/luta_flora.py
+const GARDEN := "res://art/fight/jardim.glb"                        # e as do BROTO EM FLOR
 const FLOWERS := [Color("fff8f4"), Color("ff9cc4")]                 # as flores dele
-const WILD := [Color("ffd65c"), Color("ff4f38")]                    # e as do BROTO SELVAGEM
+const WILD := [Color("ffecee"), Color("ff5fa8")]                    # e as do BROTO EM FLOR
+## As que têm cor própria: [o meio da pétala, a ponta].
+const TONES := {"girassol": [Color("ffe76a"), Color("ff9d12")], "gigante1": [Color("f6eaff"), Color("a56bff")], "gigante2": [Color("fff3a8"), Color("ffb01e")],
+	"petala": [Color("ffc4de"), Color("ff4f9e")]}
 const DIRT := [Color("7a5c42"), Color("a08767"), Color("d8d2c4")]
 const CHIPS := [Color("8a5f3a"), Color("c99a62"), Color("7fb04c")]
+const LEAFY := [Color("6fbf45"), Color("a2d85c"), Color("ff9cc8"), Color("ffe08a")]
+## O que nasce no lugar de cada planta quando ele está em flor, e de que tamanho.
+const BLOOM := {"raizinha": [["florinha", 1.30]], "espeto": [["lanca", 1.0], ["ramo", 1.0]], "tronco": [["tulipa", 1.05]], "arvore": [["gigante", 1.35]], "mola": [["rosa", 0.62]],
+	"martelo": [["folhona", 1.0]], "arco": [["prancha", 1.25]], "tora": [["ramalhete", 1.35]]}
+const RUSTLE := {"raiz": "folhas", "tronco": "flor_abre", "arvore": "flor_abre", "madeira": "folha"}
 
 var game
 var _live: Array = []                  # as plantas de pé
@@ -70,18 +80,23 @@ static func _fat(values: Array, steps: int) -> Array:
 	return out
 
 ## Quantos feitios há de cada planta, para não sair sempre a mesma.
-const FORMS := {"espeto": 3, "raizinha": 3, "tronco": 2, "canteiro": 2}
+const FORMS := {"espeto": 3, "raizinha": 3, "tronco": 2, "canteiro": 2, "lanca": 2, "ramo": 2, "florinha": 3, "gigante": 3, "folhagem": 2}
 ## Quanto treme na ponta (metros) quando acaba de crescer: as que batem com força.
-const SHAKE := {"espeto": 0.045, "raizinha": 0.02, "tronco": 0.07, "martelo": 0.08, "arvore": 0.06, "mola": 0.03}
+const SHAKE := {"espeto": 0.045, "raizinha": 0.02, "tronco": 0.07, "martelo": 0.08, "arvore": 0.06, "mola": 0.03,
+	"lanca": 0.045, "ramo": 0.05, "tulipa": 0.07, "folhona": 0.09, "gigante": 0.05, "rosa": 0.03}
 static var _kit := {}                  # nome -> malha (as plantas e as folhas, flores e pétalas soltas)
+static var _read := []                 # os ficheiros já lidos: o do jardim só se abre se alguém o usar
 
 static func shape(what: String) -> ArrayMesh:
-	if _kit.is_empty():
-		var root: Node = (load(KIT) as PackedScene).instantiate()
+	for file in [KIT, GARDEN]:
+		if _kit.has(what) or file in _read:
+			continue
+		_read.append(file)
+		var root: Node = (load(file) as PackedScene).instantiate()
 		for node in root.find_children("*", "MeshInstance3D", true, false):
 			_kit[String(node.name)] = (node as MeshInstance3D).mesh
 		root.free()
-	return _kit[what]
+	return _kit.get(what)
 
 ## Uma folha ou uma flor de um molho: onde, para onde aponta e o tamanho.
 func _bit(list: Array, at: Vector3, way: Vector3, size: float, s: float) -> void:
@@ -109,37 +124,47 @@ func warm() -> void:
 	grow("raizinha", Vector3(0, 0.4, -1.0), 0.0, 0.05, 0.5, 0.05, 0.01)
 	petals(Vector3(0, 0.4, -1.0), 2, Vector3.ZERO, 0.0, false, 0.01)
 
+## O som de uma planta a sair: madeira no BROTO, folhas e flores a abrir no BROTO EM FLOR.
+static func rustle(what: String, wild: bool) -> String:
+	return RUSTLE.get(what, what) if wild else what
+
 # ---- plantar
 
 static func yaw_of(way: Vector3) -> float:
 	return atan2(way.x, way.z)
 
 ## A pele das plantas; `loose` para as folhas e pétalas soltas (MultiMesh).
-func _skin(wild: bool, loose := false) -> ShaderMaterial:
+func _skin(wild: bool, loose := false, what := "") -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = PLANT
 	mat.set_shader_parameter("flora", GRAIN)
 	mat.set_shader_parameter("enxame", 1.0 if loose else 0.0)
 	mat.set_shader_parameter("relevo", 1.0 if game.quality_level > 0 else 0.0)
-	var tones: Array = WILD if wild else FLOWERS
+	var tones: Array = TONES.get(what, TONES.get(what.rstrip("0123456789"), WILD)) if wild else FLOWERS
 	mat.set_shader_parameter("petala_a", Vector3(tones[0].r, tones[0].g, tones[0].b))
 	mat.set_shader_parameter("petala_b", Vector3(tones[1].r, tones[1].g * 0.72, tones[1].b * 0.86))
 	if wild:
-		mat.set_shader_parameter("madeira", Vector3(0.62, 0.40, 0.46))
-		mat.set_shader_parameter("verde", Vector3(1.10, 0.78, 0.70))
-		mat.set_shader_parameter("seiva", Vector3(1.0, 0.46, 0.12))
+		mat.set_shader_parameter("verde", Vector3(1.06, 1.12, 0.86))
+		mat.set_shader_parameter("seiva", Vector3(1.0, 0.82, 0.30))
 	return mat
 
 ## Uma planta neste sítio: cresce em `up` segundos, fica `hold` e recolhe em `down`. `step` mexe nela enquanto vive.
 func grow(kind: String, at: Vector3, yaw: float, up := 0.12, hold := 0.24, down := 0.30, size := 1.0, wild := false, step := Callable()) -> Dictionary:
+	if wild and BLOOM.has(kind):
+		var other: Array = BLOOM[kind][_dice.randi() % BLOOM[kind].size()]
+		kind = other[0]
+		size *= float(other[1])
 	var node := Node3D.new()
 	node.position = at
 	node.rotation.y = yaw
-	node.scale = Vector3.ONE * size * (1.14 if wild else 1.0)
+	node.scale = Vector3.ONE * size
 	add_child(node)
 	var body := MeshInstance3D.new()
-	body.mesh = shape(kind + str(_dice.randi() % int(FORMS.get(kind, 1))))
-	body.material_override = _skin(wild)
+	if not kind.right(1).is_valid_int():
+		kind += str(_dice.randi() % int(FORMS.get(kind, 1)))
+	body.mesh = shape(kind)
+	body.material_override = _skin(wild, false, kind)
+	kind = kind.rstrip("0123456789")
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body.custom_aabb = AABB(Vector3(-3, -1, -3), Vector3(6, 7, 6))
 	node.add_child(body)
@@ -159,14 +184,18 @@ func _dress(p: Dictionary) -> void:
 	mat.set_shader_parameter("abalo", float(p.shake) * k * exp(-since * 10.0))
 	mat.set_shader_parameter("calor", 1.1 * exp(-since * 6.0))
 
-## Terra e lascas a saltar de onde uma planta fura.
-func dirt(at: Vector3, size: float) -> void:
+## Terra e lascas a saltar de onde uma planta fura; em flor, folhinhas e pétalas.
+func dirt(at: Vector3, size: float, wild := false) -> void:
+	if wild:
+		game.fx.debris(at + Vector3(0, 0.08, 0), LEAFY, int(4 * size) + 1, 3.6 + 1.6 * size, 0.08 + 0.03 * size, 0.7)
+		petals(at + Vector3(0, 0.15, 0), int(6 * size) + 2, Vector3.UP * (1.4 + size), 1.4 + size, true)
+		return
 	game.fx.debris(at + Vector3(0, 0.08, 0), DIRT, int(5 * size) + 1, 4.0 + 1.8 * size, 0.10 + 0.05 * size, 0.7)
 	game.fx.smoke(at + Vector3(0, 0.10, 0), Color("d9c8ab"), int(2 * size) + 1, 0.5 + 0.4 * size, 0.5, 0.25 * size, 0.3)
 
 ## O que salta de um golpe de planta: lascas, folhas e pétalas.
 func hit(at: Vector3, way: Vector3, big: bool, wild := false) -> void:
-	game.fx.debris(at, CHIPS, 11 if big else 5, 7.0 if big else 5.0, 0.12 if big else 0.08, 0.7, way * 0.7)
+	game.fx.debris(at, LEAFY if wild else CHIPS, 11 if big else 5, 7.0 if big else 5.0, 0.12 if big else 0.08, 0.7, way * 0.7)
 	petals(at, 18 if big else 7, way * (3.2 if big else 2.0), 3.6 if big else 2.2, wild)
 
 func petals(at: Vector3, many: int, push: Vector3, speed: float, wild := false, size := 0.15) -> void:
@@ -228,45 +257,46 @@ func cast(f, what: String, spot: Vector3, way: Vector3) -> void:
 			for k in steps:
 				grow("raizinha", start.lerp(base, (k + 0.4) / steps) + side * _dice.randf_range(-0.22, 0.22), yaw_of(way) + _dice.randf_range(-0.5, 0.5), 0.07, 0.05 + 0.03 * k, 0.20, _dice.randf_range(0.65, 0.95), wild)
 			grow("espeto", base, yaw_of(ground - base), 0.10, 0.20, 0.28, 1.0, wild)
-			dirt(base, 0.9)
-			game.sound.at("raiz", base, 0.9, _dice.randf_range(0.95, 1.1))
+			dirt(base, 0.9, wild)
+			game.sound.at(rustle("raiz", wild), base, 0.9, _dice.randf_range(0.95, 1.1))
 		"cruz":
 			for s in [-1.0, 1.0]:
 				var base: Vector3 = ground + side * s * 1.28 - way * 0.35
 				grow("espeto", base, yaw_of(ground + way * 0.1 - base), 0.10, 0.22, 0.28, 0.95, wild)
-				dirt(base, 0.7)
-			game.sound.at("raiz", ground, 0.9, 1.2)
+				dirt(base, 0.7, wild)
+			game.sound.at(rustle("raiz", wild), ground, 0.9, 1.2)
 		"tronco":
 			var base := ground - way * 2.55
 			grow("tronco", base, yaw_of(way), 0.13, 0.34, 0.38, 1.0, wild)
-			dirt(base, 1.7)
-			game.sound.at("tronco", base, 1.0, _dice.randf_range(0.95, 1.05))
+			dirt(base, 1.7, wild)
+			game.sound.at(rustle("tronco", wild), base, 1.0, _dice.randf_range(0.95, 1.05))
 			game.shake(0.14)
 		"arvore":
 			grow("arvore", ground - way * 0.35, _dice.randf() * TAU, 0.16, 0.85, 0.55, 1.0, wild)
-			dirt(ground, 2.6)
-			game.sound.at("arvore", ground, 1.0)
+			dirt(ground, 2.6, wild)
+			game.sound.at(rustle("arvore", wild), ground, 1.0)
 			game.look.mark(ground, 5.4, game.look.Light.Mark.BLOSSOM, (WILD if wild else FLOWERS)[1], 0.9)
 			later(0.15, func() -> void: petals(ground + Vector3(0, 3.6, 0), 24, Vector3(0, -0.4, 0), 4.0, wild, 0.17))
 			game.shake(0.3)
 		"mola":
 			grow("mola", ground, _dice.randf() * TAU, 0.11, 0.20, 0.28, 1.0, wild)
-			dirt(ground, 1.4)
-			game.sound.at("raiz", ground, 1.0, 0.8)
+			dirt(ground, 1.4, wild)
+			game.sound.at(rustle("raiz", wild), ground, 1.0, 0.8)
 		"martelo":
 			# Nasce atrás do rival, arma-se para trás e cai-lhe em cima.
-			var base := ground + way * 2.30
+			var base := ground + way * (2.05 if wild else 2.30)
 			var turn := yaw_of(-way)
+			var low := 0.22 if wild else 0.0
 			grow("martelo", base, turn, 0.10, 0.42, 0.36, 1.0, wild, func(n: Node3D, t: float, _d: float) -> void:
 				var swing := smoothstep(0.03, 0.16, t)
-				n.basis = (Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, lerpf(-1.25, 0.0, swing * swing))).scaled(n.scale))
-			dirt(base, 1.4)
-			game.sound.at("tronco", base, 1.0, 0.85)
+				n.basis = (Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, lerpf(-1.25, low, swing * swing))).scaled(n.scale))
+			dirt(base, 1.4, wild)
+			game.sound.at(rustle("tronco", wild), base, 1.0, 0.85)
 		"laca":
 			whip(f, 1.0, 0.42, true)
 			game.sound.at("chicote", f.chest(), 0.9, 0.9)
 		"folhas":
-			swarm([hand(f, "r"), hand(f, "l")], spot + Vector3(0, 1.0, 0), 18, 0.24)
+			swarm([hand(f, "r"), hand(f, "l")], spot + Vector3(0, 1.0, 0), 18, 0.24, 0.46, wild)
 			game.sound.at("folhas", f.chest(), 0.9)
 		"sopro":
 			var at: Vector3 = f.position + way * 0.62 + Vector3(0, 1.05 * f.big, 0)
@@ -280,8 +310,8 @@ func cast(f, what: String, spot: Vector3, way: Vector3) -> void:
 			for k in 5:
 				var a := (k - 2) * 0.42
 				grow("espeto", f.position * Vector3(1, 0, 1) + way.rotated(Vector3.UP, a) * 0.7, yaw_of(way.rotated(Vector3.UP, a)), 0.09, 0.16, 0.26, 0.85, wild)
-			dirt(f.position * Vector3(1, 0, 1) + way, 1.8)
-			game.sound.at("tronco", f.position, 0.9, 1.15)
+			dirt(f.position * Vector3(1, 0, 1) + way, 1.8, wild)
+			game.sound.at(rustle("tronco", wild), f.position, 0.9, 1.15)
 		"chicote_e", "chicote_d":
 			whip(f, 1.0 if what == "chicote_d" else -1.0, 0.24)
 			game.sound.at("chicote", f.chest(), 0.8, _dice.randf_range(1.0, 1.15))
@@ -293,9 +323,12 @@ func cast(f, what: String, spot: Vector3, way: Vector3) -> void:
 				n.position = Vector3(over.x, lerpf(over.y + 3.0, over.y, fall * fall), over.z)
 				n.rotation.x = 0.6 * (1.0 - fall))
 			game.sound.at("gira_forte", spot, 0.8, 0.8)
+		_:
+			game.garden.cast(f, what, spot, way)
 
 # ---- a videira: um chicote que sai da mão
 
+## Em flor é um ramo de roseira: o da mão direita com espinhos, o da esquerda só com folhas, os dois com rosas.
 func whip(f, lean: float, secs: float, coil := false) -> void:
 	var node := MeshInstance3D.new()
 	node.mesh = ArrayMesh.new()
@@ -311,7 +344,20 @@ func whip(f, lean: float, secs: float, coil := false) -> void:
 	leaves.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	leaves.custom_aabb = AABB(Vector3(-25, -3, -25), Vector3(50, 20, 50))
 	node.add_child(leaves)
-	_whips.append({"node": node, "f": f, "lean": lean, "t": 0.0, "secs": secs, "coil": coil, "leaves": leaves.multimesh})
+	var w := {"node": node, "f": f, "lean": lean, "t": 0.0, "secs": secs, "coil": coil, "leaves": leaves.multimesh, "rose": f.awake}
+	if f.awake:
+		for one in ([["espinhos", "espinho", 16], ["rosas", "flor", 4]] if lean > 0.0 else [["rosas", "flor", 6]]):
+			list = []
+			for k in int(one[2]):
+				_bit(list, Vector3.ZERO, Vector3.UP, 1.0, -0.2)
+			var more := MultiMeshInstance3D.new()
+			more.multimesh = _many(one[1], list)
+			more.material_override = leaves.material_override
+			more.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			more.custom_aabb = leaves.custom_aabb
+			node.add_child(more)
+			w[one[0]] = more.multimesh
+	_whips.append(w)
 
 func _lash(w: Dictionary) -> void:
 	var f = w.f
@@ -338,7 +384,7 @@ func _lash(w: Dictionary) -> void:
 			path.append(enemy.position + (-way * cos(turn) + side * sin(turn)) * 0.46 + Vector3(0, 1.25 - 0.045 * k, 0))
 			fat.append(lerpf(0.05, 0.015, k / 13.0))
 	var weave := Weave.new()
-	weave.tube(path, fat, 7, Color(0.20, 0.30, 0.05, 1.0))
+	weave.tube(path, fat, 7, Color(0.17, 0.42, 0.07, 0.4) if w.rose else Color(0.20, 0.30, 0.05, 1.0))
 	# As folhas vão agarradas à videira, um lado de cada vez, a apontar para a ponta.
 	var leaves: MultiMesh = w.leaves
 	for k in leaves.instance_count:
@@ -349,6 +395,23 @@ func _lash(w: Dictionary) -> void:
 		var y := (out + dir * 0.9 + Vector3(0, 0.35, 0)).normalized()
 		var x := y.cross(Vector3.UP).normalized()
 		leaves.set_instance_transform(k, Transform3D(Basis(x, y, x.cross(y)).scaled(Vector3.ONE * (0.20 + 0.10 * sin(k * 2.7)) * smoothstep(0.02, 0.30, reach)), (path[at] as Vector3).lerp(path[at + 1], far_on - at)))
+	var small_ := smoothstep(0.02, 0.30, reach)
+	for what in ["espinhos", "rosas"]:
+		if not w.has(what):
+			continue
+		# As rosas: a maior na ponta, a abrir para a frente. Os espinhos: a toda a volta, virados para trás.
+		var some: MultiMesh = w[what]
+		for k in some.instance_count:
+			var rose: bool = what == "rosas"
+			var far_on := (path.size() - 1.0) * ((1.0 - 0.27 * k) if rose else lerpf(0.06, 0.97, (k + 0.5) / some.instance_count))
+			var at := clampi(int(far_on), 0, path.size() - 2)
+			var dir: Vector3 = ((path[at + 1] as Vector3) - (path[at] as Vector3)).normalized()
+			var spot := (path[at] as Vector3).lerp(path[at + 1], clampf(far_on - at, 0.0, 1.0))
+			var out := dir.cross(Vector3(0.2, 0.9, 0.3)).normalized().rotated(dir, 2.4 * k)
+			var y := (out - dir * 0.5 if not rose else (dir if k == 0 else out + dir * 0.4)).normalized()
+			var x := y.cross(Vector3(0.3, 0.8, 0.1)).normalized()
+			var size: float = (0.85 if k == 0 else 0.42) if rose else 0.15
+			some.set_instance_transform(k, Transform3D(Basis(x, y, x.cross(y)).scaled(Vector3.ONE * maxf(size * small_, 0.01)), spot + (Vector3.ZERO if rose else out * 0.03)))
 	var mesh: ArrayMesh = w.node.mesh
 	mesh.clear_surfaces()
 	var arrays := []
@@ -363,7 +426,7 @@ func _lash(w: Dictionary) -> void:
 
 # ---- as folhas que cortam
 
-func swarm(from: Array, to: Vector3, many: int, secs: float, size := 0.46) -> void:
+func swarm(from: Array, to: Vector3, many: int, secs: float, size := 0.46, wild := false) -> void:
 	var node := MultiMeshInstance3D.new()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -372,7 +435,7 @@ func swarm(from: Array, to: Vector3, many: int, secs: float, size := 0.46) -> vo
 	mm.mesh = shape("folha")
 	mm.instance_count = many
 	node.multimesh = mm
-	node.material_override = _skin(false, true)
+	node.material_override = _skin(wild, true)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.custom_aabb = AABB(Vector3(-25, -3, -25), Vector3(50, 20, 50))
 	add_child(node)
@@ -399,30 +462,34 @@ func _fly_leaves(s: Dictionary) -> void:
 		var small := smoothstep(0.0, 0.08, q) * (1.0 - smoothstep(1.12, 1.42, q))
 		s.mm.set_instance_transform(k, Transform3D((Basis(x, dir, x.cross(dir)) * Basis(Vector3.UP, e[3] * q)).scaled(Vector3.ONE * e[4] * small), at))
 
-## Uma folha solta, para os disparos: voa de ponta e a rodar.
-func blade(size: float) -> Node3D:
+## Uma folha solta, para os disparos: voa de ponta e a rodar. Em flor são três pétalas em hélice.
+func blade(size: float, wild := false) -> Node3D:
 	var node := Node3D.new()
 	add_child(node)
-	for k in 2:
+	var many := 3 if wild else 2
+	for k in many:
 		var leaf := MeshInstance3D.new()
-		leaf.mesh = shape("folha")
-		leaf.material_override = _skin(false)
+		leaf.mesh = shape("petala" if wild else "folha")
+		leaf.material_override = _skin(wild, false, "petala")
 		leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		leaf.basis = (Basis(Vector3.BACK, PI * k) * Basis(Vector3.RIGHT, -PI * 0.5)).scaled(Vector3.ONE * size)
+		leaf.basis = (Basis(Vector3.BACK, TAU * k / many) * Basis(Vector3.RIGHT, -PI * 0.5)).scaled(Vector3.ONE * size)
 		node.add_child(leaf)
 	return node
 
 # ---- o botão: fecha-se nas pétalas para defender
 
 func bud(f, on: bool) -> void:
+	game.garden.shield(f, on and f.awake)              # em flor não se fecha: abre uma flor à frente dele
+	if on and f.awake:
+		on = false
 	if not _buds.has(f.id):
 		if not on:
 			return
 		var node := Node3D.new()
 		add_child(node)
 		var petals_: Array = []
-		var mat := _skin(f.awake)
-		var tones: Array = WILD if f.awake else FLOWERS
+		var mat := _skin(false)
+		var tones: Array = FLOWERS
 		var warm_: Color = (tones[0] as Color).lerp(tones[1], 0.40)
 		mat.set_shader_parameter("petala_a", Vector3(warm_.r, warm_.g, warm_.b))
 		# Cinco pétalas por dentro, cinco por fora desencontradas, e as folhinhas verdes que as seguram.
@@ -443,6 +510,9 @@ func bud(f, on: bool) -> void:
 
 ## Levou um golpe fechado: o botão estremece e larga pétalas.
 func bud_hit(f, at: Vector3, way: Vector3) -> void:
+	if f.awake:
+		game.garden.shield_hit(f, at, way)
+		return
 	if _buds.has(f.id):
 		_buds[f.id].knock = 1.0
 	petals(at, 6, way * 2.0, 2.0, f.awake)
@@ -454,7 +524,7 @@ func ride(f, on: bool, way := Vector3.FORWARD) -> void:
 		var p := grow("arco", f.position * Vector3(1, 0, 1), yaw_of(way), 0.08, 0.0, 0.26, 1.0, f.awake)
 		p.stay = true
 		_rides[f.id] = {"f": f, "p": p, "last": f.position * Vector3(1, 0, 1)}
-		dirt(f.position * Vector3(1, 0, 1), 1.2)
+		dirt(f.position * Vector3(1, 0, 1), 1.2, f.awake)
 		game.sound.at("surfa", f.position, 0.9)
 	elif _rides.has(f.id):
 		var p: Dictionary = _rides[f.id].p
@@ -543,7 +613,10 @@ func tick(dt: float) -> void:
 		if node.position.distance_to(r.last) > 1.05:
 			r.last = node.position
 			grow("raizinha", node.position - flat.normalized() * 1.1 + Vector3(_dice.randf_range(-0.3, 0.3), 0, _dice.randf_range(-0.3, 0.3)), node.rotation.y + PI, 0.07, 0.10, 0.28, _dice.randf_range(0.7, 1.05), f.awake)
-			game.fx.smoke(node.position, Color("d9c8ab"), 1, 0.6, 0.4, 0.2, 0.2)
+			if f.awake:
+				petals(node.position + Vector3(0, 0.25, 0) - flat.normalized() * 0.6, 3, -flat * 0.25 + Vector3.UP, 1.2, true)
+			else:
+				game.fx.smoke(node.position, Color("d9c8ab"), 1, 0.6, 0.4, 0.2, 0.2)
 	for k in range(_live.size() - 1, -1, -1):
 		var p: Dictionary = _live[k]
 		p.t += dt

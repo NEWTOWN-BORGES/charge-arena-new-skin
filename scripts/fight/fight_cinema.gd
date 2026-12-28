@@ -303,7 +303,7 @@ func _finish() -> void:
 func _bite(much: float, big := false, at := Vector3.INF) -> void:
 	var own: Dictionary = game.sides[_f.team]
 	var his: Dictionary = game.sides[_v.team]
-	var hurt: float = much * float(_f.kit.forca) * (1.15 if _f.awake else 1.0)
+	var hurt: float = much * float(_f.kit.forca) * (1.2 if _f.awake else 1.0)
 	if own.brain != null:
 		hurt *= float(Rules.BRAINS[own.brain.level].dano)
 	his.life = maxf(his.life - hurt, 0.0 if big and not game.drill else 1.0)
@@ -587,6 +587,8 @@ func _meteoros() -> Array:
 func _florescer() -> Array:
 	var flora = game.flora
 	var wild: bool = _f.awake
+	if wild:
+		_tone = _f.shot
 	var beats := [[0.0, func():
 		# Bate o pé: as raízes correm pelo ringue até ao rival.
 		_f.play("rege_empurra", 0.9, 0.05)
@@ -594,11 +596,11 @@ func _florescer() -> Array:
 		_shot(_f.position + _way().cross(Vector3.UP) * 1.7 * _side + _way() * 0.9 + Vector3(0, 0.45, 0), _f.position + _way().cross(Vector3.UP) * 2.4 * _side + _way() * 0.2 + Vector3(0, 0.7, 0), _of(_f, 0.7), _of(_v, 0.8), 0.7, 52.0)],
 	[0.20, func():
 		game.shake(0.5)
-		game.sound.at("tronco", _f.position, 1.0, 0.8)
+		game.sound.at(flora.rustle("tronco", wild), _f.position, 1.0, 0.8)
 		for k in 16:
 			var turn := TAU * k / 16.0
 			var out := Vector3(cos(turn), 0, sin(turn))
-			flora.grow("raizinha", _f.position * Vector3(1, 0, 1) + out * (1.0 + 0.7 * (k % 3)), flora.yaw_of(out), 0.10 + 0.05 * (k % 3), 1.3, 0.4, 1.1 + 0.25 * (k % 3), wild)],
+			flora.grow("raizinha", _f.position * Vector3(1, 0, 1) + out * (1.0 + 0.7 * (k % 3)), flora.yaw_of(out), 0.10 + 0.05 * (k % 3), 1.3, 0.4, (1.1 + 0.25 * (k % 3)) * (0.50 if wild else 1.0), wild)],
 	[0.42, func():
 		# Prendem-no: quatro raízes cruzadas e uma mola à volta.
 		var at: Vector3 = _v.position * Vector3(1, 0, 1)
@@ -606,8 +608,8 @@ func _florescer() -> Array:
 		for k in 4:
 			var out := Vector3(cos(TAU * k / 4.0 + 0.5), 0, sin(TAU * k / 4.0 + 0.5))
 			flora.grow("espeto", at + out * 1.25, flora.yaw_of(-out), 0.12, 0.70, 0.3, 1.0, wild)
-		flora.dirt(at, 2.0)
-		game.sound.at("raiz", at, 1.0, 0.8)
+		flora.dirt(at, 2.0, wild)
+		game.sound.at(flora.rustle("raiz", wild), at, 1.0, 0.8)
 		_v.play("leva_c", 1.0, 0.03)
 		_shot(_p(3.4, 0.6, -1.6), _p(3.0, 1.1, -0.8), _of(_v, 0.9), _of(_v, 1.1), 0.55, 46.0)
 		_bite(24.0)],
@@ -621,12 +623,15 @@ func _florescer() -> Array:
 	[1.30, func():
 		# A árvore nasce debaixo dele e leva-o para cima, preso na copa.
 		var at: Vector3 = _v.position * Vector3(1, 0, 1)
-		flora.grow("arvore", at, 0.6, 0.30, 1.75, 0.5, 1.35, wild)
-		flora.dirt(at, 3.2)
-		game.sound.at("arvore", at, 1.0, 0.9)
+		# (Em flor não há árvore: é um cálice do tamanho dela, com a roseira enrolada no caule, e o rival fica lá dentro.)
+		flora.grow("calice0" if wild else "arvore", at, 0.6, 0.30, 1.75, 0.5, 1.0 if wild else 1.35, wild)
+		flora.dirt(at, 3.2, wild)
+		if wild:
+			game.garden.storm(3, at, Vector3.FORWARD, 120, 2.6, 6.0, 1.5, 0.20)
+		game.sound.at(flora.rustle("arvore", wild), at, 1.0, 0.9)
 		game.shake(0.8)
 		_v.play("voa", 1.0, 0.05)
-		_lift(4.7, 0.32)
+		_lift(4.25 if wild else 4.7, 0.32)
 		_bite(30.0)],
 	[1.72, func():
 		_f.play("rege_gira", 0.9, 0.05)
@@ -637,7 +642,7 @@ func _florescer() -> Array:
 			# Um furacão de folhas à volta da copa.
 			var turn := TAU * k * 0.38
 			var side := Vector3(cos(turn), 0.1, sin(turn))
-			flora.swarm([_v.chest() + side * 4.2, _v.chest() + side.rotated(Vector3.UP, 0.5) * 4.0], _v.chest(), 12, 0.22, 0.55)
+			flora.swarm([_v.chest() + side * 4.2, _v.chest() + side.rotated(Vector3.UP, 0.5) * 4.0], _v.chest(), 12, 0.22, 0.55, wild)
 			_v.play(["leva_a", "leva_b", "leva_c"][k % 3], 1.0, 0.02)
 			_bite(13.0)])
 	beats.append_array([[2.52, func():
@@ -653,6 +658,8 @@ func _florescer() -> Array:
 		_boom(_v.position * Vector3(1, 0, 1), 3.4)
 		for k in 3:
 			flora.petals(_v.chest() + Vector3(0, 0.4 * k, 0), 26, Vector3(0, 1.5, 0), 7.5, wild, 0.24)
+		if wild:
+			game.garden.storm(3, _v.position * Vector3(1, 0, 1), Vector3.FORWARD, 170, 5.0, 5.5, 1.3, 0.24)
 		game.fx.embers(_v.chest(), Color("ffd0e8"), 40, 8.0, 0.16, 1.6, Vector3.UP, 140.0, -1.5)
 		game.sound.at("flor_abre", _v.chest(), 1.0, 0.7)]])
 	return [beats, 3.75]
@@ -1365,6 +1372,11 @@ func awaken(f) -> void:
 	game.hud.scene(true)
 	game.map.night(true)
 	game.map.board(tr("DESPERTAR"), _tone, 1.8)
+	if f.base == 3:
+		var made := _florir()
+		_beats = made[0]
+		_end = made[1]
+		return
 	var ahead: Vector3 = f.ahead()
 	var side: Vector3 = ahead.cross(Vector3.UP)
 	_beats = [[0.0, func():
@@ -1388,10 +1400,90 @@ func awaken(f) -> void:
 		game.shake(1.0)
 		game.hud.flash_word(_f.team, tr("DESPERTAR"))
 		game.map.cheer(1.0)
-		if _v.position.distance_to(_f.position) < 7.5 and _v.safe <= 0.0:
-			var way: Vector3 = _v.position - _f.position
-			way.y = 0.0
-			way = way.normalized() if way.length() > 0.05 else ahead
-			_v.take_hit("longe", way * 13.0 + Vector3(0, 5.0, 0), 0.6)
+		_shove(ahead)
 		_shot(_f.position + ahead * 3.6 - side * 1.2 + Vector3(0, 0.6, 0), _f.position + ahead * 4.6 - side * 1.6 + Vector3(0, 0.9, 0), _of(_f, 1.2), _of(_f, 1.2), 0.9, 48.0)]]
 	_end = 1.75
+
+## Quem está perto é empurrado pela transformação.
+func _shove(ahead: Vector3) -> void:
+	if _v.position.distance_to(_f.position) < 7.5 and _v.safe <= 0.0:
+		var way: Vector3 = _v.position - _f.position
+		way.y = 0.0
+		way = way.normalized() if way.length() > 0.05 else ahead
+		_v.take_hit("longe", way * 13.0 + Vector3(0, 5.0, 0), 0.6)
+
+## O BROTO floresce: a relva e os ramos nascem-lhe aos pés, as pétalas fecham-se sobre ele num botão que pulsa... silêncio... e o botão
+## abre-se: outro corpo, outra música, e o jardim a correr pelo campo fora.
+func _florir() -> Array:
+	var flora = game.flora
+	var garden = game.garden
+	var ahead: Vector3 = _f.ahead()
+	var side: Vector3 = ahead.cross(Vector3.UP) * _side
+	var low: Vector3 = _f.position * Vector3(1, 0, 1)
+	var pink := Color("ff8cc4")
+	var beats := [[0.0, func():
+		_f.play("energia_flor", 0.75, 0.08)
+		game.sound.at("inspira", _f.chest(), 1.0, 0.8)
+		game.sound.duck(16.0)
+		game.fx.embers(low, Color("ffe08a"), 22, 1.4, 0.07, 1.4, Vector3.UP, 60.0, 0.4)
+		_shot(low + ahead * 1.7 + side * 0.5 + Vector3(0, 0.20, 0), low + ahead * 2.1 + side * 1.1 + Vector3(0, 0.62, 0), low + Vector3(0, 0.18, 0), low + Vector3(0, 0.75, 0), 0.80, 50.0)],
+	[0.80, func():
+		_shot(low + ahead * 2.3 - side * 1.5 + Vector3(0, 0.9, 0), low + ahead * 1.9 - side * 2.4 + Vector3(0, 1.3, 0), _of(_f, 0.75), _of(_f, 0.95), 0.62, 50.0)],
+	[0.98, func():
+		garden.cocoon(_f)
+		garden.storm(3, low, ahead, 90, 1.7, 2.4, 1.0, 0.16)
+		game.sound.at("folhas", _f.chest(), 1.0, 0.8)],
+	[1.42, func():
+		_shot(low + ahead * 4.6 + side * 1.9 + Vector3(0, 0.9, 0), low + ahead * 3.5 + side * 1.2 + Vector3(0, 1.0, 0), low + Vector3(0, 0.95, 0), low + Vector3(0, 1.0, 0), 0.80, 42.0)],
+	[1.86, func(): game.sound.hush(0.26)],
+	[2.14, func():
+		_flash(Color("fff0f6"), 1.0)
+		game.map.night(false)
+		garden._burst(_f, low)
+		game.awoken(_f)
+		_tone = _f.shot
+		_f.enter("ult")
+		_f.play("abre", 0.8, 0.03)
+		game.sound.at("desperta", _f.chest(), 1.0)
+		garden.storm(3, low, ahead, 150, 4.6, 3.4, 1.3, 0.22)
+		game.look.tower(low, 0.5, 5.0, 4.4, pink, 0.7)
+		game.look.mark(low, 9.0, game.look.Light.Mark.BLOSSOM, pink, 1.1)
+		game.shake(0.9)
+		game.map.board(tr(Rules.FORMS[_f.skin].nome), pink, 1.8)
+		game.hud.flash_word(_f.team, tr(Rules.FORMS[_f.skin].nome))
+		game.map.cheer(1.0)
+		_shove(ahead)
+		# Sai do botão no ar e assenta devagar, enquanto o jardim corre até à barreira.
+		var f = _f
+		var node := Node3D.new()
+		add_child(node)
+		game.look.act(node, 1.5, func(_n: Node3D, k: float, _d: float) -> void:
+			if is_instance_valid(f) and _kind == "desperta":
+				f.position.y = 0.95 * sin(PI * pow(k, 0.55)))
+		_shot(low + ahead * 3.0 + side * 0.4 + Vector3(0, 1.0, 0), low + ahead * 3.5 + side * 1.2 + Vector3(0, 0.6, 0), _of(_f, 0.95), _of(_f, 1.0), 0.95, 52.0)],
+	[2.90, func(): _f.play(game.marks.SIGN[_f.kit.escola], 1.0, 0.10)],
+	[3.16, func():
+		game.mood(_f, 1)
+		# Volta-se para nós, de cara ao pé da câmara, e ela recua até se ver o jardim todo e o rival lá ao fundo.
+		_shot(low - ahead * 1.9 + side * 0.8 + Vector3(0, 0.75, 0), low - ahead * 4.6 + side * 1.7 + Vector3(0, 2.0, 0), _of(_f, 1.0), low + ahead * 2.6 + Vector3(0, 1.0, 0), 1.25, 54.0)]]
+	# Três rodas de florinhas, cada uma maior do que a de dentro, e depois os ramos de roseira a subir à volta dele.
+	for n in 3:
+		beats.append([0.06 + 0.16 * n, func():
+			game.sound.at("folha", low, 0.7, 1.25 - 0.12 * n)
+			for k in 6 + 2 * n:
+				var out := Vector3.FORWARD.rotated(Vector3.UP, TAU * k / (6.0 + 2.0 * n) + 0.5 * n)
+				flora.grow("raizinha", low + out * (0.55 + 0.42 * n), flora.yaw_of(out), 0.22, 1.75 - 0.16 * n, 0.25, 0.34 + 0.07 * n, true)])
+	for k in 6:
+		beats.append([0.52 + 0.07 * k, func():
+			# (só dos lados e por trás: à frente está a câmara)
+			var out := ahead.rotated(Vector3.UP, (1.0 if k % 2 == 0 else -1.0) * (1.35 + 0.62 * (k / 2)))
+			flora.grow("ramo%d" % (k % 2), low + out * 1.30, flora.yaw_of(-out), 0.30, 1.25 - 0.07 * k, 0.25, 0.78, true)
+			game.sound.at("raiz" if k == 0 else "folha", low, 0.6, 1.3)])
+	for k in 2:
+		beats.append([1.50 + 0.28 * k, func():
+			game.fx.glow(low + Vector3(0, 1.0, 0), pink, 2.6 + 1.2 * k, 0.24, 1.5)
+			game.look.ring(low + Vector3(0, 0.1, 0), 0.5, 3.0 + k, 0.07, pink, 0.4)
+			game.sound.at("coracao", low, 1.0, 1.1 + 0.15 * k)
+			game.shake(0.25)])
+	beats.sort_custom(func(a, b): return a[0] < b[0])
+	return [beats, 4.35]
