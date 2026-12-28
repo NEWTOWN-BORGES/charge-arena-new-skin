@@ -365,14 +365,11 @@ func pages(list: Array, at: Vector3, force := false) -> bool:
 	_open_page(_pages.pop_front())
 	return true
 
-## O golpe que fecha uma ultimate ou uma ronda: um papel creme com as silhuetas a tinta, e logo a noite com os corpos acesos.
+## O golpe que fecha uma ultimate ou uma ronda: uma pose única, sem piscar do branco ao preto.
 func blow(att, vic, at: Vector3, tone: Color) -> bool:
 	var deep := Color.from_hsv(tone.h, minf(tone.s + 0.2, 0.9), 0.42)
-	var both := {att: [INK, PAPER], vic: [INK, PAPER]}
-	var lit := {att: [deep, tone.lightened(0.25)], vic: [tone, Color.WHITE]}
-	return pages([
-		{"t": 0.034, "fundo": PAPER, "risco": INK, "quantos": 0.62, "perto": 0.16, "corpos": both},
-		{"t": 0.052, "fundo": NIGHT, "risco": tone, "quantos": 0.34, "perto": 0.24, "corpos": lit}], at)
+	var both := {att: [INK, tone.lightened(0.25)], vic: [deep, PAPER]}
+	return pages([{"t": 0.09, "fundo": PAPER.darkened(0.20), "risco": INK, "quantos": 0.40, "perto": 0.25, "corpos": both}], at)
 
 ## O vazio antes do golpe: a arena e os efeitos somem-se e ficam os corpos no escuro, com a luz só de um lado.
 func hole(seconds: float, att, vic) -> void:

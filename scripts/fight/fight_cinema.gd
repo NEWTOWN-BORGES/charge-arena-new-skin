@@ -16,8 +16,7 @@ var _beats: Array = []
 var _next := 0
 var _end := 0.0
 var _kind := ""                        # "", ult, equipa, desperta
-var _cam := {}                         # {from, to, look_a, look_b, fov, t, len, roll}
-var _lens := 46.0                      # a abertura sem os zooms das pancadas
+var _cam := {}                         # {from, to, look_a, look_b, fov, start, len, roll}
 var _seen := Vector3(0, 1, 0)
 var _dutch := 1.0                      # cada corte inclina-se para o lado contrário do anterior
 var _tone := Color.WHITE
@@ -35,6 +34,7 @@ func films() -> bool:
 
 func stop() -> void:
 	_kind = ""
+	_cam = {}
 	game.map.night(false)
 	if game.hud != null:
 		game.hud.scene(false)                      # quem sai a meio de uma cena não leva o ecrã de cinema para a luta seguinte
@@ -268,6 +268,7 @@ func tick(dt: float) -> void:
 func _finish() -> void:
 	var kind := _kind
 	_kind = ""
+	_cam = {}
 	for n in _loose:
 		if is_instance_valid(n):
 			n.queue_free()
@@ -343,17 +344,16 @@ func _bite(much: float, big := false, at := Vector3.INF) -> void:
 ## De um sítio a outro em `seconds`, a olhar de um ponto a outro. Os pontos podem ser funções (para seguir quem se mexe).
 func _shot(from: Variant, to: Variant, look_a: Variant, look_b: Variant, seconds: float, fov := 46.0) -> void:
 	_dutch = -_dutch
-	_cam = {"from": from, "to": to, "look_a": look_a, "look_b": look_b, "len": seconds, "fov": fov, "t": 0.0, "roll": _dutch * randf_range(0.045, 0.095)}
-	_lens = fov + 7.0 + (10.0 if game.hud.tall() else 0.0)
+	_cam = {"from": from, "to": to, "look_a": look_a, "look_b": look_b, "len": seconds, "fov": fov, "start": _t, "roll": _dutch * randf_range(0.025, 0.048)}
 
 static func _where(point: Variant) -> Vector3:
 	return (point as Callable).call() if point is Callable else point
 
-func camera(cam: Camera3D, real: float) -> void:
+func camera(cam: Camera3D) -> bool:
 	if _cam.is_empty():
-		return
-	_cam.t += real
-	var k := clampf(_cam.t / maxf(_cam.len, 0.01), 0.0, 1.0)
+		return false
+	# Plano, lente e gestos seguem o mesmo relógio, mesmo em câmara lenta.
+	var k := clampf((_t - _cam.start) / maxf(_cam.len, 0.01), 0.0, 1.0)
 	k = k * k * (3.0 - 2.0 * k)
 	var at := _where(_cam.from).lerp(_where(_cam.to), k)
 	var inside: Vector2 = game.map.eye_room(Vector2(at.x, at.z))
@@ -364,9 +364,9 @@ func camera(cam: Camera3D, real: float) -> void:
 	_seen = look
 	cam.look_at_from_position(at, look, Vector3.UP if absf((look - at).normalized().y) < 0.98 else Vector3.RIGHT)
 	# Entra em cada plano já a chegar-se, inclinada, e vai-se endireitando.
-	_lens = lerpf(_lens, float(_cam.fov) + lerpf(2.0, -3.5, k) + (10.0 if game.hud.tall() else 0.0), minf(real * 12.0, 1.0))
-	cam.fov = _lens
+	cam.fov = float(_cam.fov) + lerpf(3.0, -1.0, k) + (10.0 if game.hud.tall() else 0.0)
 	cam.rotate_object_local(Vector3.FORWARD, float(_cam.roll) * lerpf(1.0, 0.35, k))
+	return true
 
 ## O que a câmara está a ver agora: é à volta disto que ela dança (fight_eye.gd).
 func focus() -> Vector3:
@@ -405,14 +405,13 @@ func _jab(angle: float, clip: String, high := 0.0, far := 1.5) -> void:
 	game.look.bolts.stroke([was + Vector3(0, 1.0, 0), _f.chest()], 0.06, _tone, 0.22)
 	game.sound.at("lamina" if _f.blade() else "gira", _f.chest(), 1.0, 1.25)
 
-## As imagens de impacto de um disparo enorme: o ecrã claro com os corpos a tinta, e o preto só com a luz do disparo.
+## Um só desenho de impacto, com a cor do disparo a recortar os corpos.
 func _fire_pages(light: Color) -> void:
-	game.grand.pages([
-		{"t": 0.034, "fundo": light, "risco": _tone.darkened(0.55), "quantos": 0.45, "perto": 0.22, "corpos": {_f: [game.Show.INK, light], _v: [game.Show.INK, light]}},
-		{"t": 0.050, "fundo": game.Show.NIGHT, "risco": _tone, "quantos": 0.20, "perto": 0.30, "corpos": {_f: [Color("120c22"), _tone], _v: [_tone.darkened(0.35), Color.WHITE]}}], _v.chest())
+	game.grand.pages([{"t": 0.085, "fundo": light.darkened(0.23), "risco": _tone.darkened(0.55), "quantos": 0.32, "perto": 0.27,
+		"corpos": {_f: [game.Show.INK, light], _v: [_tone.darkened(0.65), light]}}], _v.chest())
 
 func _flash(color := Color.WHITE, much := 0.8) -> void:
-	game.hud.flash(color, much)
+	game.hud.flash(color, much * 0.42)
 
 func _lift(high: float, seconds: float) -> void:
 	var from: float = _v.position.y

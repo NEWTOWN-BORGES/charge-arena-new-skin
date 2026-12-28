@@ -764,6 +764,24 @@ func _draw_ways(u: float) -> void:
 func _way_tone(name_: String) -> Color:
 	return {"guarda": Color("ffb84a"), "energia": Color("8fe9ff")}.get(name_, SUN)
 
+## O aro da guarda fecha-se até ao contacto. Dourado na janela de defesa
+## perfeita. Não se anuncia uma defesa contra agarrões nem ataques à distância.
+func _guard_hint(f, at: Vector2, r: float, u: float) -> void:
+	if game.phase != "luta" or f.state != "livre" or not f.grounded():
+		return
+	var other = f.foe()
+	if other.state != "ataque" or other.hit.get("tipo", "") == "agarra":
+		return
+	for kind in ["planta", "lanca", "remate", "raio"]:
+		if other.hit.has(kind):
+			return
+	var left: float = (other.hit_at() - other.clip_t) / other.rate
+	if left <= 0.0 or left > 0.36 or f.far() > maxf(float(other.hit.alcance) + 0.35, 5.2):
+		return
+	var radius := r * (1.05 + left)
+	var tone := SUN if left <= Rules.PERFECT else PALE
+	draw_arc(at, radius, 0, TAU, 36, Color(tone, 0.90), 0.78 * u, true)
+
 func _draw_keys(u: float) -> void:
 	var held := _roles.values()
 	var ways := ways_out()
@@ -841,6 +859,10 @@ func _draw_keys(u: float) -> void:
 				draw_arc(at, r, 0, TAU, 36, Color(PALE, 0.55), 0.4 * u, true)
 				if name_ == "ataque":
 					_draw_marks(at, r, u)
+					if f.state == "ataque" and f.connected and not f.hit.has("remate"):
+						draw_arc(at, r * 0.91, 0, TAU, 36, SUN, u * 0.8, true)
+				elif name_ == "guarda":
+					_guard_hint(f, at, r, u)
 				var ink := Color("120d08") if on else PALE
 				icon(self, {"ataque": "soco" if not f.blade() else "pierce", "salto": "pulo", "investida": "corrida", "disparo": "poder" if not f.ninja() else "kunai", "guarda": "guarda", "energia": "aura"}[name_], at, ink, r * 1.3)
 

@@ -16,7 +16,8 @@ var _guard_for := 0.0
 var _react := 0.0
 var _seen := ""
 var _around := 1.0
-var _hits := 0
+var _last_pilot := -1
+var _last_blow := -1
 var _route := Vector2.ZERO
 var _taken := 0                        # os golpes que já levou deste combo
 var _flee_at := 99                     # ao fim de quantos foge
@@ -97,7 +98,6 @@ func think(dt: float) -> void:
 				f.lean = Vector2(0, -1)
 				f.press("investida")
 			else:
-				_hits = 0
 				_route = [Vector2.ZERO, Vector2(0, 1), Vector2(0, -1), Vector2(1, 0)][_dice.randi() % 4]
 				f.press("ataque")
 		else:
@@ -111,7 +111,6 @@ func think(dt: float) -> void:
 			if gap < f.reach():
 				if _next <= 0.0:
 					_next = float(_n.pausa) * _dice.randf_range(0.5, 1.4)
-					_hits = 0
 					_route = [Vector2.ZERO, Vector2(0, 1), Vector2(0, -1), Vector2(1, 0)][_dice.randi() % 4]
 					f.press("ataque")
 				else:
@@ -226,28 +225,31 @@ func _use_power(f, side: Dictionary, gap: float) -> void:
 
 ## A meio de um combo: continua, muda-lhe o fim, e gasta o que tiver enquanto está a entrar.
 func _combo(f, _enemy, side: Dictionary) -> void:
+	# Uma decisão por golpe, não uma por imagem enquanto se vê o impacto.
+	if f.id == _last_pilot and f.blows == _last_blow:
+		return
+	if f.clip_t < f.hit_at() + (0.03 if f.connected else 0.075):
+		return
+	_last_pilot = f.id
+	_last_blow = f.blows
 	if not f.connected:
-		if f.clip_t > f.hit_at() + 0.02:
-			return
 		if _luck(0.35):
 			f.press("ataque")
 		return
-	if f.clip_t < f.hit_at() + 0.03:
-		return
-	_hits += 1
+	var hits := int(side.combo)
 	var marks: int = game.marks.many(f.foe())
-	if marks >= 3 and _luck([0.05, 0.16, 0.34][level]) or marks == 2 and _hits > 9 and _luck(0.03 * level):
+	if marks >= 3 and _luck([0.05, 0.16, 0.34][level]) or marks == 2 and hits > 9 and _luck(0.03 * level):
 		f.press("remate")
 		return
-	if side.energy >= Rules.ULT_COST and _hits > 4 and _luck(0.10 + 0.10 * level):
+	if side.energy >= Rules.ULT_COST and hits > 4 and _luck(0.10 + 0.10 * level):
 		f.press("ult")
 		return
-	if side.energy >= 34.0 and _hits > 6 and _luck(0.05 + 0.05 * level):
+	if side.energy >= 34.0 and hits > 6 and _luck(0.05 + 0.05 * level):
 		_use_power(f, side, f.far())
 		return
-	if _hits > 3 and _luck(0.012 + 0.022 * level):
+	if hits > 3 and _luck(0.012 + 0.022 * level):
 		_call(side)
-	if _luck([0.35, 0.72, 0.92][level]):
+	if _luck([0.53, 0.80, 0.94][level]):
 		f.press("ataque")
 
 func _call(side: Dictionary) -> void:

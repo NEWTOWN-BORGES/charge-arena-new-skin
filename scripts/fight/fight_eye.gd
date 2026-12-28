@@ -6,7 +6,7 @@ extends RefCounted
 ## dançam e tremem da mesma maneira.
 
 const FACE := 0.42                     # segundos do grande plano
-const SPIN := 5.2                      # o mais depressa que anda à volta deles (radianos por segundo)
+const SPIN := 4.0                      # o mais depressa que anda à volta deles (radianos por segundo)
 const TURN := 6.6                      # o mais depressa que vira a cara
 
 var game
@@ -72,13 +72,14 @@ func film(att, vic, kind: String, seconds: float) -> void:
 	var side := way.cross(Vector3.UP)
 	if side.dot(spot - att.position) < 0.0:
 		side = -side                                 # do lado em que a câmara já está: ninguém troca de sítio no ecrã
-	_film = {"t": 0.0, "long": seconds, "kind": kind, "att": att, "vic": vic, "way": way, "side": side}
+	_film = {"t": 0.0, "long": seconds, "end": seconds, "kind": kind, "att": att, "vic": vic, "way": way, "side": side}
 	game.hud.film(seconds)
 
 ## Acaba mais cedo, sem saltos.
 func film_ends(seconds: float) -> void:
 	if not _film.is_empty():
-		_film.long = minf(_film.long, _film.t + seconds)
+		# Encurta a saída, sem fazer avançar o movimento para o último fotograma.
+		_film.end = minf(_film.end, _film.t + seconds)
 
 func filming() -> bool:
 	return not _film.is_empty()
@@ -87,11 +88,11 @@ func _shoot(cam: Camera3D, real: float) -> void:
 	if _film.is_empty():
 		return
 	_film.t += real
-	if _film.t >= _film.long or game.phase != "luta":
+	if _film.t >= _film.end or game.phase != "luta":
 		_film = {}
 		return
 	var k: float = _film.t / _film.long
-	var w: float = smoothstep(0.0, 0.07, _film.t) * (1.0 - smoothstep(_film.long - 0.28, _film.long, _film.t))
+	var w: float = smoothstep(0.0, 0.20, _film.t) * (1.0 - smoothstep(_film.end - 0.22, _film.end, _film.t))
 	var way: Vector3 = _film.way
 	var side: Vector3 = _film.side
 	var a: Vector3 = _film.att.position
@@ -139,13 +140,14 @@ func _shoot(cam: Camera3D, real: float) -> void:
 	if at.distance_to(to) < 0.6:
 		return
 	cam.transform = cam.transform.interpolate_with(Transform3D(Basis.IDENTITY, at).looking_at(to, Vector3.UP), w)
-	cam.rotate_object_local(Vector3.FORWARD, roll * w * (1.0 if side.dot(cam.global_basis.x) >= 0.0 else -1.0))
+	# O sentido da inclinação não muda a meio do plano quando a câmara passa de perfil.
+	cam.rotate_object_local(Vector3.FORWARD, roll * w * (0.55 if side.dot(way.cross(Vector3.UP)) >= 0.0 else -0.55))
 	cam.fov = lerpf(cam.fov, wide + (10.0 if tall else 0.0), w)
 
 ## Alguém desapareceu e apareceu noutro sítio: a câmara dá uma chicotada para esse lado.
 func whip(way: Vector3) -> void:
-	_push_v += way.limit_length(1.0) * 6.0
-	_turn_v += 1.5 * _foot
+	_push_v += way.limit_length(1.0) * 3.5
+	_turn_v += 0.85 * _foot
 
 ## Vai ter com `to` sem solavancos. Devolve onde fica e a que velocidade vai.
 static func _glide(now, speed, to, quick: float, dt: float) -> Array:
@@ -163,8 +165,8 @@ func blow(way: Vector3, much: float, big := false) -> void:
 	var side := cam.global_basis.x.dot(way)
 	shake((0.30 if big else 0.13) * much)
 	pop(-(6.4 if big else 2.3) * much)
-	_lean_v += clampf(side * 2.0, -1.0, 1.0) * deg_to_rad(96.0 if big else 30.0) * much
-	_push_v += way * (6.5 if big else 2.4) * much
+	_lean_v += clampf(side * 2.0, -1.0, 1.0) * deg_to_rad(52.0 if big else 18.0) * much
+	_push_v += way * (4.0 if big else 1.5) * much
 	if much > 0.55 and _beat_t > 0.07:
 		_step(way, much, big)
 
@@ -173,28 +175,28 @@ func _step(way: Vector3, much: float, big: bool) -> void:
 	_tempo = lerpf(_tempo, clampf(1.0 / maxf(_beat_t, 0.12), 0.0, 6.0), 0.45)
 	_beat_t = 0.0
 	_foot = -_foot
-	_want_turn = _foot * (0.13 + 0.15 * _heat) * minf(much, 1.2)
-	_want_bob = (0.16 if _foot > 0.0 else -0.26) * (0.7 + 0.5 * _heat)
-	_near_v += 0.85 * much
+	_want_turn = _foot * (0.13 + 0.06 * _heat) * minf(much, 1.2)
+	_want_bob = (0.10 if _foot > 0.0 else -0.15) * (0.7 + 0.5 * _heat)
+	_near_v += 0.5 * much
 	if big:
-		_want_turn = _foot * 0.46
-		_want_bob = -0.42 if way.y < 0.3 else 0.3
-		_near_v += 1.1
+		_want_turn = _foot * 0.28
+		_want_bob = -0.24 if way.y < 0.3 else 0.18
+		_near_v += 0.65
 
 ## O zoom dá um salto de `degrees` (negativo = para perto) e volta sozinho.
 func pop(degrees: float) -> void:
-	_zoom_v += degrees * 28.0
+	_zoom_v += degrees * 18.0
 
 func tilt(degrees: float) -> void:
-	_lean_v += deg_to_rad(degrees) * 28.0
+	_lean_v += deg_to_rad(degrees) * 16.0
 
 func shake(much: float) -> void:
-	_shake = minf(_shake + much, 1.15)
+	_shake = minf(_shake + much, 0.85)
 
-## A pancada de um golpe final: a câmara salta logo para perto, num só fotograma, e leva um pontapé para cima que morre depressa.
+## A pancada de um golpe final: empurra a mola sem mudar a lente num só fotograma.
 func slam(much: float) -> void:
-	_zoom = minf(_zoom, 0.0) - 5.5 * much
-	_jolt = 0.085 * much
+	pop(-3.0 * much)
+	_jolt = 0.032 * minf(much, 1.25)
 	_jolt_t = 0.0
 
 ## Uma coisa grande caiu no chão em `at`: treme mais quanto mais perto.
@@ -216,6 +218,8 @@ func clock() -> float:
 func reset() -> void:
 	axis = 0.0
 	_shake = 0.0
+	_jolt = 0.0
+	_tip = 0.0
 	_zoom = 0.0
 	_zoom_v = 0.0
 	_lean = 0.0
@@ -249,6 +253,10 @@ func tick(real: float) -> void:
 	_springs(real)
 	if game.phase != _last:
 		_last = game.phase
+		# Uma cena ou um K.O. pode interromper um remate. Não retomar o plano antigo depois.
+		if game.phase != "luta":
+			_film = {}
+			_face_t = 0.0
 		_ko_t = 0.0
 		_held = false
 		if game.phase != "ko":
@@ -257,7 +265,8 @@ func tick(real: float) -> void:
 		_menu(cam, real)
 		return
 	if game.phase == "cena" and game.cinema.films():
-		game.cinema.camera(cam, real)
+		if not game.cinema.camera(cam):
+			return
 		_dance(cam, game.cinema.focus())
 		spot = cam.position
 		aim = cam.position - cam.basis.z * 5.0
@@ -305,11 +314,11 @@ func _springs(real: float) -> void:
 	var rest := smoothstep(0.35, 1.1, _beat_t)
 	_want_turn = lerpf(_want_turn, 0.05 * sin(_clock * 0.9), minf(real * 5.0 * rest, 1.0))
 	_want_bob = lerpf(_want_bob, 0.05 * sin(_clock * 1.35), minf(real * 5.0 * rest, 1.0))
-	_near = clampf(_near, -0.10, 0.24)
-	_bank = lerpf(_bank, clampf(-_turn_v * 0.040, -0.085, 0.085), minf(real * 12.0, 1.0))
-	_zoom = clampf(_zoom, -15.0, 13.0)
-	_lean = clampf(_lean, -0.17, 0.17)
-	_push = _push.limit_length(0.6)
+	_near = clampf(_near, -0.06, 0.11)
+	_bank = lerpf(_bank, clampf(-_turn_v * 0.026, -0.045, 0.045), minf(real * 12.0, 1.0))
+	_zoom = clampf(_zoom, -8.0, 8.0)
+	_lean = clampf(_lean, -0.085, 0.085)
+	_push = _push.limit_length(0.32)
 	_shake = maxf(_shake - real * 2.3, 0.0)
 	_jolt_t += real
 	if _jolt_t > 0.5:
@@ -319,14 +328,14 @@ func _springs(real: float) -> void:
 func _layers(cam: Camera3D, much: float) -> void:
 	var t := _clock
 	var k := _shake * _shake * much
-	var x := sin(t * 113.0) * 0.6 + sin(t * 71.0 + 1.7) * 0.4
-	var y := sin(t * 97.0 + 0.6) * 0.6 + sin(t * 139.0) * 0.4
+	# Abaixo dos 15 Hz para o tremor se ler também a 30 imagens por segundo.
+	var x := sin(t * 69.0) * 0.6 + sin(t * 43.0 + 1.7) * 0.4
+	var y := sin(t * 59.0 + 0.6) * 0.6 + sin(t * 81.0) * 0.4
 	var b := cam.basis
 	cam.position += _push + b.x * (x * k * 0.17 + sin(t * 1.3) * 0.012) + b.y * (y * k * 0.15 + sin(t * 1.7 + 0.9) * 0.010)
 	if _jolt > 0.001:
-		# Em partes da altura do ecrã: 8 % no primeiro instante, e em dois décimos de segundo acabou.
-		var tall := 2.0 * tan(deg_to_rad(cam.fov) * 0.5) * clampf(cam.position.distance_to(aim), 3.0, 9.0)
-		cam.position += b.y * _jolt * tall * exp(-_jolt_t / 0.085) * cos(_jolt_t * TAU * 13.0)
+		var tall := 2.0 * tan(deg_to_rad(cam.fov) * 0.5) * clampf(cam.position.distance_to(aim), 1.0, 5.0)
+		cam.position += b.y * _jolt * tall * exp(-_jolt_t / 0.085) * sin(_jolt_t * TAU * 7.0)
 	cam.position.y = maxf(cam.position.y, 0.22)
 	cam.rotate_object_local(Vector3.FORWARD, _lean + (x * 0.6 + y * 0.4) * k * 0.030)
 	cam.rotate_object_local(Vector3.RIGHT, y * k * 0.010)
@@ -439,7 +448,7 @@ func _follow(cam: Camera3D, real: float) -> void:
 		var line_ := atan2(-d.x, -d.z)
 		_way = 1.0 if angle_difference(line_, axis) >= 0.0 else -1.0
 	_heat = move_toward(_heat, hot, real * (1.9 if hot > _heat else 0.9))
-	_orbit = move_toward(_orbit, (0.62 if not tall else 0.16) * _heat * _way, real * (0.55 if hot > 0.0 else 0.8))
+	_orbit = move_toward(_orbit, (0.40 if not tall else 0.16) * _heat * _way, real * (0.45 if hot > 0.0 else 0.6))
 	# Ao longe vê-se por trás do teu; ao perto a câmara abre para o lado, para se verem os dois, e fica do lado em que já estava.
 	var close := 1.0 - smoothstep(2.4, 9.0, gap)
 	var root: Vector3 = a.position.lerp(b.position, 0.5 * close)
@@ -472,7 +481,7 @@ func _follow(cam: Camera3D, real: float) -> void:
 	var apart := absf(a.position.y - b.position.y)
 	# Com o ecrã ao alto os lados são estreitos: mais longe, e os passos da dança mais curtos.
 	var back := lerpf(4.3 if not tall else 6.4, 3.70 if not tall else 6.4, close) + gap * (0.16 if not tall else 0.40) + high * 0.12 + apart * 0.42
-	back *= lerpf(1.0, 0.82 if not tall else 0.93, _heat * close)
+	back *= lerpf(1.0, 0.93 if not tall else 0.96, _heat * close)
 	var tallness := (1.75 if not tall else 2.4) + gap * 0.085 + high * 0.22
 	# O combo aquece: mais baixa. Um deles no ar: olha-se de baixo.
 	tallness -= (0.62 * _heat * close + 0.45 * smoothstep(0.8, 2.6, high)) * (1.0 if not tall else 1.2)
@@ -480,7 +489,7 @@ func _follow(cam: Camera3D, real: float) -> void:
 	var haste := 7.5
 	var point: Vector3 = a.position.lerp(b.position, 0.5)
 	point.y = 1.06 + (a.position.y + b.position.y) * 0.46 + apart * 0.09       # vai com eles para o ar
-	wide -= 5.0 * _heat * close
+	wide -= 2.0 * _heat * close
 	match a.state:
 		"investida":
 			wide += 9.0

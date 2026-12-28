@@ -62,6 +62,7 @@ var held_by = null
 var clip := ""
 var clip_t := 0.0
 var rate := 1.0
+var _after_windup := 0.0
 var juggled := 0
 var _buf := {}
 var _struck := false
@@ -303,16 +304,16 @@ func _blur(dt: float) -> void:
 	var much := 0.0
 	match state:
 		"investida":
-			much = 0.042
+			much = 0.032
 		"voa":
-			much = 0.036 * smoothstep(7.0, 15.0, speed)
+			much = 0.024 * smoothstep(7.0, 15.0, speed)
 		"ataque":
-			much = 0.045 * smoothstep(6.0, 14.0, speed)
+			much = 0.025 * smoothstep(6.0, 14.0, speed)
 		"salto":
 			much = 0.022 * smoothstep(7.0, 10.0, speed)
 		"livre":
-			much = lerpf(0.018, 0.034, flow.rush) * smoothstep(5.0, 8.0, speed)
-	var want := (-vel * much).limit_length(1.0)
+			much = lerpf(0.012, 0.022, flow.rush) * smoothstep(5.0, 8.0, speed)
+	var want := (-vel * much).limit_length(0.70)
 	_drag = _drag.lerp(want, minf(dt * (30.0 if want.length() > _drag.length() else 12.0), 1.0))
 	if game.frozen():
 		_drag *= exp(-game.beat * 26.0)            # parados no choque, os corpos ficam nítidos: os riscos são os do ar
@@ -333,7 +334,7 @@ func _blur(dt: float) -> void:
 	if _hush > 0.0:
 		motion.smear.forget()
 	else:
-		motion.smear.trail(motion, dt, 0.120 if state == "livre" and speed > 5.0 else 0.085, 3 if _cutting() else -1)      # o braço da espada já deixa o crescente
+		motion.smear.trail(motion, dt, 0.090 if state == "livre" and speed > 5.0 else 0.070, 3 if _cutting() else -1)      # o braço da espada já deixa o crescente
 
 func blade() -> bool:
 	return kit.escola in ["lamina", "ninja", "trovao", "foice", "vazio", "cavaleiro", "lanceiro", "mare"]
@@ -443,6 +444,11 @@ func forget() -> void:
 # ---- os estados
 
 func enter(what: String) -> void:
+	# Se o próximo golpe ou uma pancada interrompe o mortal, a pose nova
+	# parte da inclinação que já se via, em vez de saltar para a vertical.
+	if (state == "ataque" and hit.has("mortal")) or (ninja() and what in ["voa", "chao", "preso", "quebrada"]):
+		_tilt = wrapf(_tilt + _somersault(), -PI, PI)
+		_flip[1] = 99.0
 	if gardener() and what != state:
 		_leave_plants(what)
 	if awake and what != state and "guarda" in [state, what] and game.forms.mod(self) != null:
@@ -451,8 +457,6 @@ func enter(what: String) -> void:
 		if state == "energia" and what != state:
 			game.ninja.seals(self, false)
 		sheathed = what in ["energia", "entra", "vence"] and kit.escola == "ninja"
-		if what in ["voa", "chao", "preso", "quebrada"]:
-			_flip[1] = 99.0
 	state = what
 	t = 0.0
 	if what != "ataque":
@@ -474,6 +478,7 @@ func play(name_: String, speed := 1.0, fade := 0.06) -> void:
 	clip = String(Fight.AS_SCYTHE.get(name_, name_)) if scythe() else name_
 	clip_t = 0.0
 	rate = speed
+	_after_windup = 0.0
 	flow.cut(fade, float(Fight.CLIPS[clip].get("hit", 0.0)) / maxf(speed, 0.1) if Fight.CLIPS.has(clip) else 0.0)
 
 func stop_clip(fade := 0.12) -> void:
@@ -507,7 +512,6 @@ func place(at: Vector3, look: Vector3) -> void:
 	yaw = 0.0
 	face(look)
 	spin = 0.0
-	_tilt = 0.0
 	juggled = 0
 	safe = 0.0
 	armor = 0.0
@@ -517,6 +521,7 @@ func place(at: Vector3, look: Vector3) -> void:
 	visible = true
 	forget()
 	loose()
+	_tilt = 0.0
 
 func tick(dt: float) -> void:
 	if state == "fora":
@@ -530,6 +535,11 @@ func tick(dt: float) -> void:
 		_buf[key] = maxf(float(_buf[key]) - dt, 0.0)
 	if clip != "":
 		clip_t += dt * rate
+		if _after_windup > 0.0 and clip_t >= hit_at():
+			# Só o balanço abranda. A recuperação e as rajadas ficam à velocidade própria.
+			clip_t = hit_at() + (clip_t - hit_at()) * _after_windup / rate
+			rate = _after_windup
+			_after_windup = 0.0
 	if hurt_age < Rules.REFLEX and trapped():
 		# Quem carregou um instante antes de levar também foge.
 		for what in ["guarda", "energia"]:
@@ -595,6 +605,14 @@ func _slow(dt: float, much: float) -> void:
 	vel.x *= k
 	vel.z *= k
 
+func prepare_guard() -> void:
+	if state != "livre" or not grounded() or not guarding:
+		return
+	take("guarda")
+	enter("guarda")
+	pricks = 0.0
+	play({"jardim": "bloqueia_flor", "florido": "bloqueia_florido", "ninja": "bloqueia_ninja", "trovao": "bloqueia_trovao", "mare": "bloqueia_mare"}.get(kit.escola, "bloqueia_lamina" if blade() else "bloqueia"), 1.0, 0.04)
+
 func _free_move(dt: float) -> void:
 	var enemy = foe()
 	var ground := grounded()
@@ -624,9 +642,7 @@ func _free_move(dt: float) -> void:
 		play(_shot_clip(), 1.25 * pace(), 0.05)
 		return
 	if ground and guarding:
-		enter("guarda")
-		pricks = 0.0
-		play({"jardim": "bloqueia_flor", "florido": "bloqueia_florido", "ninja": "bloqueia_ninja", "trovao": "bloqueia_trovao", "mare": "bloqueia_mare"}.get(kit.escola, "bloqueia_lamina" if blade() else "bloqueia"), 1.0, 0.04)
+		prepare_guard()
 		return
 	if ground and charging:
 		enter("energia")
@@ -816,7 +832,11 @@ func start_attack(p_route: String, p_idx: int) -> void:
 	_miss = 99.0
 	blows += 1
 	face(foe().position)
-	play(hit.clip, pace() * (1.0 if not hit.get("forte", false) else 0.94), 0.045)
+	var speed := pace() * (1.0 if not hit.get("forte", false) else 0.94)
+	play(hit.clip, speed, 0.045)
+	if idx == 0 and route in ["base", "perto", "choque"] and game.sides[team].combo == 0 and hit_at() > 0.0 and hit_at() < speed * Rules.OPENING:
+		_after_windup = speed
+		rate = hit_at() / Rules.OPENING
 	if hit.clip == "foi_sentenca":
 		game.reaper.moonrise(self)
 	if scythe() and not hit.has("lanca"):
@@ -1076,7 +1096,7 @@ func _sowing(dt: float, enemy, at: float) -> void:
 
 ## Depois do golpe: se acertou, o que vem a seguir; se não, a recuperação.
 func _follow_up(at: float) -> void:
-	var ready := at + (0.075 if connected else 0.17)
+	var ready := at + (Rules.LINK_DELAY if connected else 0.17)
 	if clip_t >= ready:
 		if connected:
 			# Depois de acertar, um golpe pode passar a uma abilidade, à ultimate, a uma investida ou a um salto.
@@ -1329,7 +1349,6 @@ func _upright() -> void:
 func _calm_down() -> void:
 	juggled = 0
 	spin = 0.0
-	_tilt = 0.0
 
 func break_guard(seconds: float) -> void:
 	enter("quebrada")
@@ -1422,20 +1441,31 @@ func draw_body(dt: float) -> void:
 	robot.set_meta("deploy", _deploy)
 	rotation.y = yaw
 	# De costas para o chão quando voa ou está caído.
-	var want := 0.0
-	if state == "voa":
-		want = _tilt + spin * dt if spin > 0.0 else 1.25
-		want = clampf(want, 0.35, 7.6)
-	elif state == "chao":
-		want = PI * 0.5
-	elif state == "preso" and clip == "voa":
-		want = hang
-	if state == "voa":
-		_tilt = want
+	if state == "voa" and spin > 0.0:
+		_tilt = minf(7.6, move_toward(_tilt, maxf(_tilt, 0.35), 5.0 * dt) + spin * dt)
 	else:
-		_tilt = lerp_angle(_tilt, want, minf(dt * (16.0 if state == "chao" else (26.0 if held() else 11.0)), 1.0))
+		var want := 0.0
+		var settle := 11.0
+		if state == "voa":
+			want = 1.25
+			settle = 18.0
+		elif state == "chao":
+			want = PI * 0.5
+			settle = 16.0
+		elif state == "preso" and clip == "voa":
+			want = hang
+			settle = 26.0
+		elif state == "ataque":
+			settle = 24.0
+		_tilt = wrapf(lerp_angle(_tilt, want, 1.0 - exp(-settle * dt)), -PI, PI)
 	var mid := Vector3(0, 0.95 * big, 0)
-	var low := lerpf(0.0, 0.23 - 0.95 * big, sin(clampf(absf(wrapf(_tilt, -PI, PI)), 0.0, PI * 0.5))) if state in ["chao", "levanta"] else 0.0
+	# O centro desce com o peso do corpo quando assenta. Ao levantar,
+	# a projeção vertical das pernas mantém os pés acima do chão.
+	var low := 0.0
+	if state in ["chao", "levanta"]:
+		low = (0.23 - mid.y) * (1.0 - absf(cos(_tilt)))
+		if state == "chao":
+			low *= smoothstep(0.0, 0.10, t)
 	_lift = move_toward(_lift, (0.20 if awake else 0.40) if gardener() and state == "investida" else 0.0, dt * 4.5)
 	_flip[1] += dt
 	if _kunai != null and is_instance_valid(_kunai):

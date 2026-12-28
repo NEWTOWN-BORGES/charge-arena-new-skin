@@ -514,20 +514,33 @@ func _process(real: float) -> void:
 	else:
 		step(real)
 
+## A luta abranda por inteiro, incluindo animações e projéteis. A rede, o toque,
+## os menus e as sequências com música mantêm os seus relógios.
+func _fight_delta(real: float) -> float:
+	var fighting: bool = phase == "luta" and not lock.on()
+	var speed := Rules.FIGHT_SPEED if fighting else 1.0
+	# Amortece o impacto sem imobilizar os dois corpos. Amostra a meio do
+	# passo para não acrescentar um fotograma inteiro a cada pausa no A15.
+	var scale := 1.0
+	if _stop > 0.0:
+		if fighting:
+			scale = lerpf(1.0, 0.22, smoothstep(0.0, 0.06, _stop - real * 0.5))
+		else:
+			scale = 0.04
+		_stop = maxf(_stop - real, 0.0)
+	if _drag_left > 0.0:
+		var drag := lerpf(1.0, _drag, smoothstep(0.0, 0.10, _drag_left - real * 0.5))
+		scale = minf(scale, drag) if fighting else scale * _drag
+		_drag_left = maxf(_drag_left - real, 0.0)
+	return real * speed * scale
+
 ## Um passo da luta.
 func step(real: float) -> void:
 	real = minf(real, 0.05)
 	if paused:
 		return
 	beat = real
-	var dt := real
-	# O mundo pára um instante em cada impacto, e abranda nas cenas.
-	if _stop > 0.0:
-		_stop -= real
-		dt = real * 0.04
-	if _drag_left > 0.0:
-		_drag_left -= real
-		dt *= _drag
+	var dt := _fight_delta(real)
 	time += dt
 	fx.tick(time)
 	look.tick(dt)
@@ -559,6 +572,10 @@ func step(real: float) -> void:
 					sound.here("solta", 0.7)
 					sound.say("voz_luta")
 		"luta":
+			# Resolver as duas guardas antes de qualquer golpe, independentemente
+			# da ordem dos pilotos. Um toque já largado continua a pedir troca.
+			for team in 2:
+				leader(team).prepare_guard()
 			if drill:
 				_refill(dt)
 			else:

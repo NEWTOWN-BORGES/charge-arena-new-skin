@@ -176,8 +176,9 @@ static func _curve(keys: Array, hit: float, loop: bool) -> Array:
 		enter.append(pass_by)
 		leave.append(pass_by)
 		if before != null and k > 0 and absf(at[k] - hit) < 0.006:
-			enter[k] = before * 1.85                          # chega ao golpe a acelerar
-			leave[k] = before * 0.20                          # e ainda passa um pouco do ponto
+			# Mesmo a 30 fps, deixa ver a extensão do braço antes do contacto.
+			enter[k] = before * 1.20
+			leave[k] = before * 0.12
 	return [at, value, enter, leave]
 
 ## A velocidade com que se atravessa uma pose sem passar do ponto: nenhuma, se é ali que se volta para trás.
@@ -216,12 +217,14 @@ static func _pose(kind: String, school: String, table: Dictionary) -> Dictionary
 		_poses[key] = out
 	return _poses[key]
 
-## O tempo de um golpe: demora-se no balanço, parte depressa, e fica um instante cravado antes de recolher.
+## A curva da junta já acelera no fim. Um balanço leve mantém a preparação visível
+## e chega ao contacto no instante do dano, mesmo nos golpes curtos de um combo.
 static func ramp(t: float, hit: float, single: bool) -> float:
 	if hit <= 0.0:
 		return t
 	if t < hit:
-		return hit * pow(maxf(t, 0.0) / hit, 1.30)
+		var phase := maxf(t, 0.0) / hit
+		return hit * phase * lerpf(0.90, 1.0, phase)
 	if not single:
 		return t
 	var x := t - hit

@@ -103,6 +103,7 @@ func run() -> void:
 	check(waiting > 0 and g.props._soon.is_empty() and g.props.NEEDS.values().all(func(list): return list.all(func(what): return g.props.shape(what) != null)), "Their things are ready before the first blow (%d)" % waiting)
 	await fields()
 	await noise()
+	await rhythm()
 	await blows()
 	await tricks()
 	await garden()
@@ -261,6 +262,42 @@ func fields() -> void:
 	check(fires and not ship._smoke.visible, "The guns fire a salute")
 	g.open_menu()
 	g.change_place(kept)
+
+## As decisões são por golpe e a guarda funciona antes de se resolver qualquer
+## contacto do passo, mesmo quando o defensor é o último a ser atualizado.
+func rhythm() -> void:
+	for fps in [30, 60, 120]:
+		var dt := 1.0 / float(fps)
+		fresh([0, 7, 10], [5, 1, 3])
+		var first = g.leader(0)
+		first.press("ataque")
+		var elapsed := 0.0
+		while elapsed < 1.0 and g.sides[0].combo == 0:
+			g.step(dt)
+			elapsed += dt
+		check(elapsed >= 0.25 - 0.0001 and elapsed < 0.34 and g.sides[0].combo == 1, "BIT opening at %d FPS: %.3f s" % [fps, elapsed])
+		var before: float = first.clip_t
+		g.step(dt)
+		check(first.clip_t > before + dt * 0.1, "Impact keeps moving at %d FPS" % fps)
+		var brain = Brain.new()
+		brain.setup(g, 0, 1)
+		first.clip_t = first.hit_at() + 0.04
+		brain._combo(first, first.foe(), g.sides[0])
+		var roll: int = brain._dice.state
+		for k in 6:
+			brain._combo(first, first.foe(), g.sides[0])
+		check(brain._dice.state == roll, "AI makes just one choice per blow")
+		for team in 2:
+			fresh([0, 7, 10], [5, 1, 3])
+			var att = g.leader(team)
+			var vic = g.leader(1 - team)
+			att.start_attack("base", 0)
+			att.clip_t = att.hit_at() - dt * att.rate * 0.4
+			vic.guarding = true
+			vic.press("guarda")
+			g.step(dt)
+			check(att.state == "atingido" and vic.state == "guarda" and g.sides[vic.team].swaps == Rules.SWAPS, "Last-frame guard parries on side %d at %d FPS" % [vic.team, fps])
+		await process_frame
 
 func blows() -> void:
 	fresh([0, 7, 10], [5, 1, 3])
@@ -636,12 +673,13 @@ func garden() -> void:
 		me.lean = Vector2.ZERO
 		me.forget()
 		var what := {"alto": 0.0, "chao": 9.0, "lado": 0.0}
+		var start: float = g.time
 		for k in 50:
 			await step()
 			what.alto = maxf(what.alto, foe.position.y)
 			what.lado = maxf(what.lado, absf(foe.position.x))
 			if foe.state in ["chao", "levanta"]:
-				what.chao = minf(what.chao, k / 60.0)
+				what.chao = minf(what.chao, g.time - start)
 		ends[route[0]] = what
 	check(ends.cima.alto > 2.2 and ends.baixo.chao < 0.5 and ends.lado.lado > 3.0, "The stick picks the ending: coil, hammer or lasso (%s)" % str(ends))
 	# De perto, sopra o rival para longe; e a investida para trás foge a surfar numa raiz.
