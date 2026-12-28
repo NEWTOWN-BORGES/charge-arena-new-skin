@@ -140,7 +140,7 @@ func dress(p_skin: int) -> void:
 	big = clampf(Stature.head_box(robot).end.y * robot.scale.y / (Stature.BIT_HEAD * TALL / Stature.BIT_TALL), 0.8, 1.05)
 	_deploy = 1.0 if blade() else 0.0
 	robot.set_meta("deploy", _deploy)
-	var own := String(game.Skins.CATALOG[skin].shot)
+	var own := String(game.Skins.CATALOG[skin].shot) if skin != Rules.DUMMY else "ffc42a"
 	shot = Color(own) if own != "" else Color("5fe6ff")
 	_trail.paint(shot.lightened(0.15))
 	_trail.width = 0.62 if blade() else 0.5

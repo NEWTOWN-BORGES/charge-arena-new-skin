@@ -1,6 +1,7 @@
 {
 	"about": "Receitas dos robôs: brick = peça do tijolo temático que defende a muralha; peças do kit (art/robots/kit.glb), cores por papel, escala do corpo e desgaste da pintura. Cores vazias usam a cor da equipa. eye_style: capsule, dots, bars, square, slant, monocle, visor, equalizer, single, rings, stars, arcs, slits (um rasgo num casco, sem ecrã).",
 	"heads": {
+		"boneco_head": {"top": 2.07, "center": 1.868, "aspect": 1.889, "pivot": [0.0, 1.742, -0.003]},
 		"salvoz_head": {"top": 1.671, "center": 1.46, "aspect": 2.161},
 		"eclipser_head": {"top": 2.156, "center": 1.986, "aspect": 2.222, "pivot": [0.0, 1.87, -0.04]},
 		"bite_head": {"top": 2.03, "center": 1.856, "aspect": 1.532, "pivot": [0.0, 1.74, -0.004]},
@@ -665,6 +666,20 @@
 		"wear": 0.45
 	},
 	"alt": {
+		"boneco": {
+			"name": "BONECO",
+			"brick": "brick_crate",
+			"brick_top": "top_antenna",
+			"eye_style": "dots",
+			"mouth": false,
+			"scale": [1.0, 1.0, 1.0],
+			"wear": 0.12,
+			"hip": [0.118, 1.062, 0.006],
+			"muzzle": [0.346, 1.237, -0.2618],
+			"parts": {"head": "boneco_head", "top": "", "spin": "", "torso": "boneco_torso", "shoulders": "", "back": "", "arm": "boneco_arm", "legs": "boneco_leg", "gun": "boneco_gun"},
+			"palette": {"shell": "ffc42a", "trim": "e23f2e", "dark": "22242b", "metal": "b9c0c8", "glow": "9df1ff", "team": "e23f2e", "eyes": "9df1ff", "rubber": "101215", "hazard": "ff8a2a", "label": "f6f2e6", "rust": "c98a12", "glass": "05070a"},
+			"design_note": "O boneco da sala de treino da LUTA (tools/blender/boneco_treino.py): cabeça de ovo com visor, marcas de ensaio nas têmporas, nos ombros, nas ancas e nos joelhos, réguas nos antebraços e nas canelas, alvo ao peito, cintura de mola, caixa negra com antena às costas e a argola de o pendurar. Não é escolhido por ninguém: só leva."
+		},
 		"gancho_negro": {"name": "GANCHO NEGRO", "hard": true, "eye_style": "single", "wear": 0.3, "brick": "brick_chest", "brick_top": "top_crest", "scale": [1.0, 1.0, 1.0], "hip": [0.126, 0.58, 0.008], "muzzle": [0.33, 0.8429, -0.5947], "parts": {"head": "ganchoz_head", "top": "", "spin": "", "torso": "ganchoz_torso", "shoulders": "", "back": "", "arm": "ganchoz_arm", "legs": "ganchoz_leg", "gun": "ganchoz_gun"}, "palette": {"team": "", "shell": "16171d", "trim": "26343a", "dark": "0b0c10", "metal": "7a6236", "glow": "1fffa8", "eyes": "5affc4", "rubber": "07080a", "hazard": "3a4a48", "label": "9fb0a6", "rust": "2c2622", "glass": "020806"}, "design_note": "GANCHO NEGRO novo (tools/blender/gancho_negro_novo.py), corrompido pelo ECLIPSE: o pirata amaldiçoado; bicórnio com a caveira, o papagaio de ossos, os tentáculos do Kraken às costas, a capa-bandeira e a lanterna da alma penada. Só com a marca de exportação gancho_novo."},
 		"batida_neon": {"name": "BATIDA NEON", "hard": true, "eye_style": "doctor", "wear": 0.18, "brick": "brick_speaker", "brick_top": "top_mohawk", "scale": [1.0, 1.0, 1.0], "hip": [0.116, 0.832, 0.01], "muzzle": [0.252, 1.03, -0.4474], "parts": {"head": "batidax_head", "top": "", "spin": "", "torso": "batidax_torso", "shoulders": "", "back": "", "arm": "batidax_arm", "legs": "batidax_leg", "gun": "batidax_gun"}, "palette": {"team": "", "shell": "1e1929", "trim": "4a1a4c", "dark": "0c0910", "metal": "6f6b80", "glow": "ff2fa0", "eyes": "ff6ac0", "rubber": "07050a", "hazard": "3a2a55", "label": "9c8ab6", "rust": "6e1158", "glass": "08030a"}, "design_note": "BATIDA NEON nova (tools/blender/batida_neon.py), corrompida pelo ECLIPSE: a médica louca, de bata preta rasgada; máscara com um sorriso cosido em luz, o leque de seringas de soro tóxico às costas e a prancheta da caveira. Só com a marca de exportação batida_novo."},
 		"faisca_tempestade": {"name": "FAÍSCA TEMPESTADE", "hard": true, "eye_style": "ninja", "wear": 0.16, "brick": "brick_coil", "brick_top": "top_bolts", "scale": [1.0, 1.0, 1.0], "hip": [0.14, 1.12, -0.02], "muzzle": [0.275, 1.3196, -0.4789], "parts": {"head": "faiscat_head", "top": "", "spin": "", "torso": "faiscat_torso", "shoulders": "", "back": "", "arm": "faiscat_arm", "legs": "faiscat_leg", "gun": "faiscat_gun"}, "palette": {"team": "", "shell": "1a1a28", "trim": "4c4a66", "dark": "0b0a12", "metal": "6d6a82", "glow": "a23dff", "eyes": "c07bff", "rubber": "06050a", "hazard": "3a2168", "rust": "2a2340", "spark": "b45cff", "glass": "05020a"}, "design_note": "FAÍSCA TEMPESTADE novo (tools/blender/faisca_tempestade.py), corrompido pelo ECLIPSE: o demónio do trovão; máscara de oni e chifres, tambores com espigões num aro de raios, dois sabres em cruz e cristais nas ombreiras. Só com a marca de exportação faisca_novo."},

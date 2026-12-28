@@ -5,6 +5,7 @@ extends RefCounted
 const Moves = preload("res://scripts/fight/fight_moves.gd")
 
 const LIFE := 1250.0
+const DUMMY := 99                     # a skin do boneco de testes (robots.gd, DUMMY_SKIN): não é de ninguém
 const TO_WIN := 2                     # rondas
 const ROUND_TIME := 99.0
 const RADIUS := 17.2                  # o ringue é redondo: até onde se pode ir
@@ -219,6 +220,8 @@ const OWN := {
 	# O ECLIPSE RUBRO troca a espada pela foice: apanha de longe, puxa para si e ceifa.
 	16: {"escola": "foice", "vel": 8.2, "ritmo": 0.98, "alcance": 3.4, "base": ["foi_ceifa", "foi_volta", "foi_puxa", "foi_roda", "foi_lua", "foi_sentenca"], "cima": ["foi_colhe"], "baixo": ["foi_rasa", "foi_crava"], "lado": ["foi_lanca"],
 		"ar": ["foi_ar_d", "foi_ar_e", "foi_ar_roda", "foi_ar_cai"], "choque": "foi_passa"},
+	# O boneco da sala de treino: quase não bate, e quando bate são os golpes de sempre, devagar.
+	DUMMY: {"escola": "boneco", "vel": 6.0, "ritmo": 0.90, "forca": 0.8, "alcance": 2.3, "base": ["jab", "direto", "pontape"], "cima": ["upper"], "baixo": ["rasteira"], "lado": ["giro"], "ar": ["ar_direto", "ar_gancho", "ar_pontape"], "choque": "voadora"},
 }
 
 const LEVELS := ["RECRUTA", "VETERANO", "ELITE"]
@@ -236,9 +239,11 @@ static func tone(id: String) -> Color:
 
 ## O que uma skin sabe fazer: o do robô de origem, com o que for só dela.
 static func kit_of(skin: int) -> Dictionary:
-	var kit: Dictionary = KITS[base_of(skin)]
+	var kit: Dictionary = KITS[0 if skin == DUMMY else base_of(skin)]
 	return (OWN[skin] as Dictionary).merged(kit) if OWN.has(skin) else kit
 
 ## O robô de origem de uma skin (as de elite lutam como ele, menos as de OWN).
 static func base_of(skin: int) -> int:
+	if skin == DUMMY:
+		return skin
 	return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0, 11][skin]

@@ -34,6 +34,8 @@ func films() -> bool:
 func stop() -> void:
 	_kind = ""
 	game.map.night(false)
+	if game.hud != null:
+		game.hud.scene(false)                      # quem sai a meio de uma cena não leva o ecrã de cinema para a luta seguinte
 	_beats = []
 	for n in _loose:
 		if is_instance_valid(n):
@@ -217,10 +219,11 @@ func _bite(much: float, big := false, at := Vector3.INF) -> void:
 	var hurt: float = much * float(_f.kit.forca) * (1.15 if _f.awake else 1.0)
 	if own.brain != null:
 		hurt *= float(Rules.BRAINS[own.brain.level].dano)
-	his.life = maxf(his.life - hurt, 0.0 if big else 1.0)
+	his.life = maxf(his.life - hurt, 0.0 if big and not game.drill else 1.0)
 	own.combo += 1
 	own.combo_hurt += hurt
 	own.combo_t = 1.2
+	game.count(_f.team, hurt, Vector3.INF, big)
 	game.hud.struck(_f.team, own.combo, own.combo_hurt)
 	var spot: Vector3 = _v.chest() if at == Vector3.INF else at
 	var out: Vector3 = (_v.position - _f.position).normalized() if _v.position.distance_to(_f.position) > 0.1 else Vector3.FORWARD

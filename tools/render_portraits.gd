@@ -46,6 +46,7 @@ func run() -> void:
 		jobs.append([skin, "cast_%d" % skin, false])
 		if Robots.ROSTER.data.cast[skin].has("base"):
 			jobs.append([skin, "cast_%d_dark" % skin, true])
+	jobs.append([Robots.DUMMY_SKIN, "cast_%d" % Robots.DUMMY_SKIN, false])      # o boneco da sala de treino
 	for kind in range(10):
 		jobs.append([Robots.STATION_SKIN + kind, "road_%d" % kind, false])
 	var only: PackedStringArray = OS.get_environment("ONLY").split(",", false)
@@ -61,7 +62,7 @@ func run() -> void:
 				node.hide()
 		var body: Node3D = pilot.get_node("Body")
 		# Um braço que se transforma: a arma pronta e o cano no antebraço, como nos cartões.
-		Robots.pose_rig(body, 1.0)
+		Robots.pose_rig(body, 0.0 if job[0] == Robots.DUMMY_SKIN else 1.0)
 		Robots.carry_gun(body)
 		var mover = Motion.of(body)      # os robôs novos: de pé, como estão no jogo
 		if mover != null:

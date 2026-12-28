@@ -2,7 +2,7 @@ extends Control
 ## O ecrã da LUTA: a vida das duas equipas, a energia, as trocas, o combo e os comandos. No telemóvel, a alavanca à esquerda (aparece
 ## onde pousas o polegar) e os botões à direita, com o ataque ao meio; ao alto e deitado. Tocar num suporte chama-o; mantê-lo carregado
 ## faz dele o líder. No PC, o teclado: WASD, J ataque, K salto, L investida, I disparo, U e O abilidades, P ultimate, H guarda, N energia,
-## Q e E suportes (com SHIFT, muda de líder), R desperta.
+## Q e E suportes (com SHIFT, muda de líder), R desperta. Na sala de treino, T a ultimate dos três e B o que o boneco faz.
 
 const Rules = preload("res://scripts/fight/fight_rules.gd")
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
@@ -18,6 +18,7 @@ const CELL := 160.0
 const CELLS := ["visor", "salto", "molotov", "fumo", "orbital", "gravidade", "muro_vivo", "cura", "muro_ferro", "couraca", "piscar", "armadilha", "torre", "clarao", "arpeu", "barril", "abalo", "contas",
 	"soco", "pontape", "guarda", "troca", "corrida", "aura", "suporte", "mudar", "pulo", "poder", "cadeia", "coroa", "kunai"]
 const HOLD_LEAD := 0.42                # segundos a carregar num suporte para ele passar a líder
+const HURT := 0.85                     # quanto dura um número a saltar
 
 var game
 var touch := false
@@ -51,6 +52,7 @@ var _help_t := [0.0, 0.0, 0.0]
 var _dazzle := 0.0
 var _edge: GradientTexture2D
 var _slot := 0                         # no menu: qual dos três se está a escolher
+var _hurts: Array = []                 # na sala de treino, os números que saltam do boneco: {at, text, t, big, x}
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -103,6 +105,12 @@ func place_keys() -> void:
 			"desperta": [Vector2(l + 50 * u, b - 14 * u), 9.0 * u],
 		}
 	keys["pausa"] = [Vector2(size.x * 0.5, safe.y + (17.5 if tall() else 17.0) * u), 4.2 * u]
+	if game != null and game.drill:
+		# Sem relógio, a pausa sobe para o lugar dele; o despertar e a ultimate dos três estão sempre à mão.
+		keys["pausa"][0].y = safe.y + 6.4 * u
+		keys["desperta"][1] = 6.8 * u
+		keys["equipa"] = [keys["ult"][0] + (Vector2(-17.0, -1.0) if tall() else Vector2(-15.5, -4.5)) * u, 5.8 * u]
+		keys["habito"] = [_habit_spot(u), 6.6 * u]
 	if game != null and not game.sides.is_empty():
 		var n := 0
 		for slot in 3:
@@ -167,6 +175,12 @@ func _do(key: String, on: bool) -> void:
 		"desperta":
 			if on:
 				game.awaken(game.my_team)
+		"equipa":
+			if on and game.drill:
+				game.crown()
+		"habito":
+			if on and game.drill:
+				game.teach(game.habit + 1)
 		"s0", "s1", "s2":
 			if on:
 				_press_t[int(key.right(1))] = 0.0
@@ -183,7 +197,7 @@ func _do(key: String, on: bool) -> void:
 
 func _key(event: InputEventKey) -> void:
 	var on := event.pressed
-	var what: String = {KEY_J: "ataque", KEY_K: "salto", KEY_SPACE: "salto", KEY_L: "investida", KEY_I: "disparo", KEY_U: "a", KEY_O: "b", KEY_P: "ult", KEY_H: "guarda", KEY_N: "energia", KEY_R: "desperta"}.get(event.physical_keycode, "")
+	var what: String = {KEY_J: "ataque", KEY_K: "salto", KEY_SPACE: "salto", KEY_L: "investida", KEY_I: "disparo", KEY_U: "a", KEY_O: "b", KEY_P: "ult", KEY_H: "guarda", KEY_N: "energia", KEY_R: "desperta", KEY_T: "equipa", KEY_B: "habito"}.get(event.physical_keycode, "")
 	if what != "":
 		_do(what, on)
 		return
@@ -225,6 +239,10 @@ func _process(dt: float) -> void:
 		_names[k][1] -= dt
 	for k in 3:
 		_help_t[k] = maxf(_help_t[k] - dt, 0.0)
+	if not _hurts.is_empty():
+		for h in _hurts:
+			h.t += dt
+		_hurts = _hurts.filter(func(h): return h.t < HURT)
 	if not _card.is_empty():
 		_card.t += dt
 		if _card.t > 1.6:
@@ -267,6 +285,12 @@ func new_leader(_team: int) -> void:
 func struck(team: int, _combo: int, _hurt: float) -> void:
 	if team == game.my_team:
 		_combo_kick = 1.0
+
+## Quanto doeu este golpe, a saltar do sítio onde bateu.
+func number(at: Vector3, hurt: float, big: bool) -> void:
+	if _hurts.size() >= 16:
+		_hurts.pop_front()
+	_hurts.append({"at": at, "text": str(maxi(roundi(hurt), 1)), "t": 0.0, "big": big, "x": randf_range(-1.0, 1.0)})
 
 func poor() -> void:
 	_poor_t = 0.5
@@ -351,10 +375,17 @@ func _draw() -> void:
 	if not _in_scene and game.phase != "fim":
 		_draw_side(game.my_team, 0, u)
 		_draw_side(1 - game.my_team, 1, u)
-		_draw_clock(u)
+		if game.drill:
+			_draw_hurts(u)
+			_draw_habit(u)
+		else:
+			_draw_clock(u)
 		if touch and game.phase in ["luta", "entra", "ronda", "ko"]:
 			_draw_keys(u)
-	_draw_combo(u)
+	if game.drill:
+		_draw_tally(u)
+	else:
+		_draw_combo(u)
 	_draw_words(u)
 	_draw_card(u)
 	if _round_t > 0.0:
@@ -404,10 +435,12 @@ func _draw_side(team: int, side: int, u: float) -> void:
 	var life: float = s.life / Rules.LIFE
 	bar.call(top, h, life, (Color("6fe37a") if life > 0.5 else (Color("ffc93a") if life > 0.25 else RED)), wide)
 	bar.call(top, h * 0.36, life, Color(1, 1, 1, 0.26), wide)
-	if not s.awoke and life > 0.0:
+	if not s.awoke and life > 0.0 and not game.drill:
 		var ax: float = x0 + dir * wide * Rules.AWAKE_AT
 		draw_line(Vector2(ax, top - 0.4 * u), Vector2(ax - 1.2 * u * dir * 0.5, top + h + 0.4 * u), Color(SUN, 0.8), 0.35 * u)
-	words(String(Skins.CATALOG[f.skin].name), Vector2(x0 + dir * 0.6 * u, top + h + 2.2 * u), 2.7 * u, PALE, true, true, 1 if side == 0 else 2)
+	words(game.called(f.skin), Vector2(x0 + dir * 0.6 * u, top + h + 2.2 * u), 2.7 * u, PALE, true, true, 1 if side == 0 else 2)
+	if game.drill and side == 1:
+		return                                    # o boneco só tem vida
 	# A energia, com a marca do que a ultimate custa.
 	var ey := top + h + 4.4 * u
 	bar.call(ey, 2.0 * u, 1.0, Color(0.06, 0.06, 0.09, 0.72), wide * 0.72)
@@ -434,7 +467,7 @@ func _draw_side(team: int, side: int, u: float) -> void:
 		if tl > 0.5:
 			_slab(tx if side == 0 else tx - tl, ey + 3.9 * u, tl, 1.3 * u, 0.5 * u * dir, Color("ff8ad4") if not ready else Color("ff8ad4").lerp(Color.WHITE, 0.4 + 0.4 * sin(_clock * 9.0)))
 	# As rondas ganhas.
-	for k in Rules.TO_WIN:
+	for k in Rules.TO_WIN if not game.drill else 0:
 		var c := Vector2(size.x * 0.5 + (-1.0 if side == 0 else 1.0) * (2.4 + k * 3.4) * u, top + 11.0 * u)
 		draw_circle(c, 1.2 * u, tone if k < s.wins else Color(0.1, 0.1, 0.12, 0.8))
 		draw_arc(c, 1.2 * u, 0, TAU, 18, Color(PALE, 0.7), 0.25 * u, true)
@@ -496,6 +529,47 @@ func _draw_combo(u: float) -> void:
 	if his.combo >= 3 and not _in_scene:
 		words("%d" % his.combo, Vector2(size.x * 0.5, size.y * 0.30), 6.0 * u, Color(RED, 0.9), true)
 
+## Na sala de treino: o combo de agora (ou o último, mais apagado) e o melhor até aqui.
+func _draw_tally(u: float) -> void:
+	var log: Dictionary = game.tally
+	if log.golpes < 1:
+		return
+	var live: bool = game.sides[game.my_team].combo > 0
+	var at := Vector2(size.x * (0.21 if touch else 0.14), size.y * 0.42) if not tall() else Vector2(size.x * 0.82, size.y * 0.27)
+	if _in_scene:
+		at = Vector2(size.x * 0.14, size.y * 0.26)
+	var k := 1.0 if live else 0.74
+	var tone := SUN if log.golpes < 10 else (Color("ff9a3a") if log.golpes < 20 else Color("ff5a6a"))
+	words(str(int(log.golpes)), at, (10.0 + 5.0 * _combo_kick) * u if live else 9.0 * u, Color(tone, k), true)
+	words(tr("GOLPES"), at + Vector2(0, 7.2 * u), 3.0 * u, Color(PALE, k), true)
+	words("%s %d" % [tr("DANO"), roundi(log.dano)], at + Vector2(0, 11.2 * u), 3.4 * u, Color(PALE, k), true)
+	words("%s %d" % [tr("MELHOR"), roundi(log.melhor)], at + Vector2(0, 15.0 * u), 2.6 * u, Color("7df0c8"), true)
+
+func _draw_hurts(u: float) -> void:
+	var cam: Camera3D = game.camera
+	for h in _hurts:
+		if cam.is_position_behind(h.at):
+			continue
+		var k: float = h.t / HURT
+		var at: Vector2 = cam.unproject_position(h.at) + Vector2(h.x * (2.0 + 6.0 * k), -3.0 - 11.0 * (1.0 - pow(1.0 - k, 2.0))) * u
+		var px: float = (6.2 if h.big else 4.0) * u * (1.0 + 0.7 * maxf(1.0 - h.t / 0.12, 0.0))
+		words(h.text, at, px, Color(SUN if h.big else PALE, 1.0 - smoothstep(0.55, 1.0, k)), true)
+
+## Debaixo do nome do boneco.
+func _habit_spot(u: float) -> Vector2:
+	var safe: Vector4 = UiKit.safe_margins(size)
+	return Vector2(size.x - safe.z - (23.0 if tall() else 25.0) * u, safe.y + 15.6 * u)
+
+## O que o boneco está a fazer: um toque muda-o.
+func _draw_habit(u: float) -> void:
+	var at := _habit_spot(u)
+	var on: bool = _roles.values().has("habito")
+	_slab(at.x - 10.0 * u, at.y - 2.5 * u, 20.0 * u, 5.0 * u, 0.9 * u, Color(SUN, 0.9) if on else INK)
+	icon(self, "mudar", at + Vector2(-7.0 * u, 0), Color("120d08") if on else SUN, 3.8 * u)
+	words(tr(game.Dummy.HABITS[game.habit]), at + Vector2(2.0 * u, 0), 2.9 * u, Color("120d08") if on else PALE, true, not on)
+	if not touch:
+		words("B", at + Vector2(12.6 * u, 0), 2.4 * u, PALE)
+
 func _draw_words(u: float) -> void:
 	for team in 2:
 		var mine: bool = team == game.my_team
@@ -553,7 +627,7 @@ func _draw_round(u: float) -> void:
 		var mine: bool = team == game.my_team
 		var show_it: bool = (_round_t < 1.35) if mine else (_round_t >= 1.35)
 		if show_it:
-			var names := " · ".join(game.sides[team].crew.map(func(id): return String(Skins.CATALOG[game.pilots[id].skin].name)))
+			var names := " · ".join(game.sides[team].crew.map(func(id): return game.called(game.pilots[id].skin)))
 			words(names, Vector2(size.x * 0.5, size.y * (0.90 if not tall() else 0.78)), 4.4 * u, BLUE if mine else RED, true)
 
 func _draw_keys(u: float) -> void:
@@ -573,11 +647,22 @@ func _draw_keys(u: float) -> void:
 				if _press_t.has(int(name_.right(1))):
 					draw_arc(at, r * 1.28, -PI * 0.5, -PI * 0.5 + TAU * minf(_press_t[int(name_.right(1))] / HOLD_LEAD, 1.0), 32, SUN, 1.0 * u, true)
 			"desperta":
-				if game.can_awake(game.my_team):
+				if game.drill:
+					var form: bool = s.awake_t > 0.0          # já transformado: o mesmo botão desfaz
+					draw_circle(at, r, Color(SUN, 0.92) if form or on else INK)
+					draw_arc(at, r, 0, TAU, 32, SUN, 0.5 * u, true)
+					icon(self, "aura", at, Color("1a1206") if form or on else SUN, r * 1.3)
+				elif game.can_awake(game.my_team):
 					var beat := 1.0 + 0.10 * sin(_clock * 9.0)
 					draw_circle(at, r * 1.25 * beat, Color(SUN, 0.35))
 					draw_circle(at, r, SUN)
 					icon(self, "aura", at, Color("1a1206"), r * 1.35)
+			"equipa":
+				draw_circle(at, r, Color("ff8ad4", 0.92))
+				draw_arc(at, r, 0, TAU, 32, Color(PALE, 0.7), 0.4 * u, true)
+				icon(self, "coroa", at, Color("120d08"), r * 1.3)
+			"habito":
+				pass                                  # _draw_habit, que também se vê no PC
 			"pausa":
 				draw_circle(at, r, INK)
 				words("II", at, r * 0.9, PALE, false, false)
@@ -590,7 +675,7 @@ func _draw_keys(u: float) -> void:
 				if not ready:
 					draw_arc(at, r, -PI * 0.5, -PI * 0.5 + TAU * s.energy / float(p.custo), 32, Color(Rules.tone(f.kit[name_]), 0.8), 0.7 * u, true)
 			"ult":
-				var team_ready: bool = s.bar >= Rules.TEAM_COST and s.energy >= Rules.ULT_COST * 0.5
+				var team_ready: bool = s.bar >= Rules.TEAM_COST and s.energy >= Rules.ULT_COST * 0.5 and not game.drill
 				var ready: bool = team_ready or s.energy >= Rules.ULT_COST
 				var tone: Color = Color("ff8ad4") if team_ready else Rules.tone(f.kit.ult)
 				if ready:
@@ -764,7 +849,7 @@ func open_menu() -> void:
 	_menu = _half_sheet()
 	var wide := not tall()
 	_menu.add_child(_line(tr("LUTA 1v1"), (6.0 if wide else 7.2) * unit, PALE, true))
-	_menu.add_child(_line(tr("1 CONTRA 1 · COM 2 ASSISTENTES"), 2.6 * unit, SUN))
+	_menu.add_child(_line(tr("SALA DE TREINO") if game.place == "treino" else tr("1 CONTRA 1 · COM 2 ASSISTENTES"), 2.6 * unit, SUN))
 	var team := _row()
 	for k in 3:
 		var column := VBoxContainer.new()
@@ -806,11 +891,15 @@ func open_menu() -> void:
 		knows.add_child(_line(tr(data.nome), 2.3 * unit, SUN if ult else PALE))
 	_menu.add_child(knows)
 	var row := _row()
-	for k in 3:
-		row.add_child(_plate(tr(Rules.LEVELS[k]), k == game.level, func():
-			game.level = k
-			game.save_choices()
-			open_menu(), 2.7 * unit))
+	var drill: bool = game.place == "treino"
+	if drill:
+		_habits(row, open_menu, 2.7 * unit)
+	else:
+		for k in 3:
+			row.add_child(_plate(tr(Rules.LEVELS[k]), k == game.level, func():
+				game.level = k
+				game.save_choices()
+				open_menu(), 2.7 * unit))
 	_menu.add_child(row)
 	var fields := _row()
 	for id in game.PLACES:
@@ -820,20 +909,30 @@ func open_menu() -> void:
 	last.add_child(_plate(tr("SAIR"), false, func(): game.quit_match(), 3.2 * unit))
 	if touch:
 		last.add_child(_plate(tr("DEITADO") if tall() else tr("AO ALTO"), false, func(): game.turn_screen(not game.upright), 3.2 * unit))
-	last.add_child(_plate(tr("LUTAR"), true, func():
+	last.add_child(_plate(tr("TREINAR") if drill else tr("LUTAR"), true, func():
 		_drop(_menu)
 		_menu = null
 		game.start(game.picks, game.level), 4.6 * unit))
 	_menu.add_child(last)
 
+## O que o boneco faz: parado, a defender-se ou a atacar.
+func _habits(row: Control, after: Callable, px: float) -> void:
+	for k in game.Dummy.HABITS.size():
+		row.add_child(_plate(tr(game.Dummy.HABITS[k]), k == game.habit, func():
+			game.teach(k)
+			after.call(), px))
+
 func close_menu() -> void:
 	_drop(_menu)
 	_menu = null
 
-func show_pause(on: bool) -> void:
+func show_pause(on: bool, help := false) -> void:
 	_drop(_menu)
 	_menu = null
 	if not on:
+		return
+	if game.drill and not help:
+		_drill_pause()
 		return
 	_menu = _sheet(0.76)
 	_menu.add_child(_line(tr("PAUSA"), 8.0 * unit, PALE, true))
@@ -854,10 +953,39 @@ func show_pause(on: bool) -> void:
 		how.add_child(l)
 	_menu.add_child(how)
 	var last := _row()
-	last.add_child(_plate(tr("SAIR"), false, func():
-		game.paused = false
-		close_menu()
-		game.open_menu(), 3.8 * unit))
+	if game.drill:
+		last.add_child(_plate(tr("VOLTAR"), false, func(): show_pause(true), 3.8 * unit))
+	else:
+		last.add_child(_plate(tr("SAIR"), false, _leave_match, 3.8 * unit))
+	last.add_child(_plate(tr("CONTINUAR"), true, func(): game.pause(false), 5.2 * unit))
+	_menu.add_child(last)
+
+func _leave_match() -> void:
+	game.paused = false
+	close_menu()
+	game.open_menu()
+
+## A pausa da sala de treino: trocar de robô num toque e dizer ao boneco o que há de fazer.
+func _drill_pause() -> void:
+	_menu = _sheet(0.76)
+	_menu.add_child(_line(tr("TREINO"), 7.0 * unit, PALE, true))
+	var grid := GridContainer.new()
+	grid.columns = 6
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	grid.add_theme_constant_override("h_separation", int(1.2 * unit))
+	grid.add_theme_constant_override("v_separation", int(1.2 * unit))
+	for skin in 12:
+		grid.add_child(_tile(skin, (14.0 if tall() else 17.0) * unit, SUN if skin == game.me.base else Color(1, 1, 1, 0), func():
+			close_menu()
+			game.train(skin)))
+	_menu.add_child(grid)
+	_menu.add_child(_line(tr("BONECO"), 2.6 * unit, Color(PALE, 0.8)))
+	var row := _row()
+	_habits(row, func(): show_pause(true), 3.2 * unit)
+	_menu.add_child(row)
+	var last := _row()
+	last.add_child(_plate(tr("SAIR"), false, _leave_match, 3.8 * unit))
+	last.add_child(_plate(tr("AJUDA"), false, func(): show_pause(true, true), 3.8 * unit))
 	last.add_child(_plate(tr("CONTINUAR"), true, func(): game.pause(false), 5.2 * unit))
 	_menu.add_child(last)
 

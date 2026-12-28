@@ -8,6 +8,7 @@ uniform float noite = 0.0;        // as cenas das ultimates escurecem o navio
 uniform vec3 brilho_cor = vec3(1.0);
 uniform float brilho = 0.0;       // o clarão de um golpe grande
 uniform float bruma = 0.0;         // o que está longe perde-se no ar da tarde
+uniform vec3 bruma_cor = vec3(0.92, 0.68, 0.52);
 varying vec3 at;
 
 vec3 filme(vec3 c) {
@@ -40,7 +41,7 @@ void fragment() {
 	light *= 1.0 + aceso * (0.10 * sin(TIME * 7.0 + at.x * 2.0) * sin(TIME * 4.3 + at.z) + 0.45 * noite);
 	light *= mix(1.0 - 0.72 * noite, 1.0, aceso);
 	light += brilho_cor * brilho * (0.10 + 0.9 * light) * 0.6;
-	light = mix(light, vec3(0.92, 0.68, 0.52), bruma * smoothstep(40.0, 330.0, length(at - CAMERA_POSITION_WORLD)));
+	light = mix(light, bruma_cor, bruma * smoothstep(40.0, 330.0, length(at - CAMERA_POSITION_WORLD)));
 	light = filme(light);
 	ALBEDO = mix(light * 12.92, 1.055 * pow(max(light, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), light));
 }

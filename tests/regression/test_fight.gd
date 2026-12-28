@@ -75,7 +75,7 @@ func run() -> void:
 		var his: Dictionary = Rules.kit_of(skin)
 		for route in ["base", "cima", "baixo", "lado", "ar", "perto"]:
 			fine = fine and his.get(route, []).all(func(k): return Rules.HITS.has(k))
-		fine = fine and Rules.HITS.has(his.choque) and Clips.STANCES.has(his.escola) and his.ult == Rules.KITS[Rules.base_of(skin)].ult
+		fine = fine and Rules.HITS.has(his.choque) and Clips.STANCES.has(his.escola) and his.ult == Rules.KITS[0 if skin == Rules.DUMMY else Rules.base_of(skin)].ult
 	check(fine and Clips.AS_SCYTHE.values().all(func(c): return Clips.CLIPS.has(c)), "The robots with blows of their own only ask for what exists")
 	var seen := {}
 	for kit in Rules.KITS:
@@ -114,6 +114,7 @@ func run() -> void:
 	await powers()
 	await ultimates()
 	await finish()
+	await drill()
 	await matches()
 	g.open_menu()
 	await frames(3)
@@ -546,7 +547,7 @@ func styles() -> void:
 	check(lost.is_empty(), "Everything a blow makes appear exists (missing %s)" % str(lost))
 	var schools := {}
 	var strings := {}
-	for skin in range(12) + Rules.OWN.keys():
+	for skin in range(12) + Rules.OWN.keys().filter(func(k): return k != Rules.DUMMY):
 		var kit: Dictionary = Rules.kit_of(skin)
 		schools[kit.escola] = true
 		strings[str(kit.base)] = true
@@ -1038,6 +1039,123 @@ func finish() -> void:
 				if a != b:
 					clear = clear and at.distance_to(g.hud.keys[b][0]) > r + float(g.hud.keys[b][1])
 		check(clear and g.hud.key_at(g.hud.keys.ataque[0]) == "ataque", "The buttons fit and never overlap (%s)" % str(screen))
+
+## A sala de treino: um boneco a meio do ringue, sem relógio nem rondas, e tudo à mão para experimentar.
+func drill() -> void:
+	var kept: String = g.place
+	g.open_menu()
+	await process_frame
+	var card: Button = g.hud.find_child("campo_treino", true, false)
+	card.pressed.emit()
+	await process_frame
+	await process_frame
+	check(g.place == "treino" and g.map.name == "Sala" and g.map._bags.size() == 6 and g.map._data.ecra.size() > 0 and ResourceLoader.exists("res://art/fight/campo_treino.jpg"), "The training hall can be picked in the menu")
+	g.teach(0)
+	g.start([0, 7, 10], 2)
+	var dummy = g.leader(1)
+	check(g.drill and g.pilots.size() == 4 and dummy.skin == Rules.DUMMY and dummy.position.length() < 0.1 and dummy.motion != null and ResourceLoader.exists("res://art/robots/portraits/cast_%d.png" % Rules.DUMMY), "A single dummy waits in the middle of the ring")
+	check(await until(func(): return g.phase == "luta", 1.2) and g.pilots.filter(func(f): return f.visible).size() == 2, "And there is no waiting: no round, no speeches")
+	var clock: float = g.clock
+	# Parado, leva tudo; os ecrãs contam, e a vida volta quando o combo acaba.
+	var me = g.me
+	me.place(Vector3(0, 0, 1.7), Vector3.ZERO)
+	for k in 240:
+		if k % 9 == 0:
+			me.press("ataque")
+		await step()
+	var best: float = g.tally.melhor
+	check(g.tally.mais >= 3 and best > 40.0 and g.sides[0].life == Rules.LIFE, "Standing still, it takes every blow, and they are counted (%d, %d)" % [g.tally.mais, roundi(best)])
+	check(await until(func(): return g.sides[1].life == Rules.LIFE, 5.0) and g.tally.melhor >= best, "Its life comes back when the combo ends, and the best stays on the board")
+	check(await until(func(): return dummy.position.length() < 0.5 and dummy.state == "livre", 12.0), "And it walks back to its mark")
+	# Nunca cai, nem com a ultimate; e a energia não falta.
+	g.sides[1].life = 5.0
+	g.sides[0].energy = 0.0
+	await frames(50)
+	check(g.sides[0].energy >= Rules.ENERGY and g.sides[0].bar >= Rules.TEAM_COST, "The energy comes back in a moment")
+	var least := [Rules.LIFE]
+	var weak := []
+	for skin in 12:
+		g.train(skin)
+		await until(func(): return g.phase == "luta", 1.5)
+		me = g.me
+		dummy = g.leader(1)
+		me.place(Vector3(0, 0, 2.6), Vector3.ZERO)
+		g.sides[1].life = 5.0
+		me.press("ult")
+		var filmed: bool = await until(func(): return g.phase == "cena", 1.5)
+		if filmed and g.cinema._kind == "equipa":
+			weak.append(skin)
+		await until(func():
+			least[0] = minf(least[0], g.sides[1].life)
+			return g.phase != "cena", 9.0)
+		if not filmed or g.phase != "luta" or g.tally.melhor < 100.0 or me.base != skin or dummy.skin != Rules.DUMMY:
+			weak.append(skin)
+	check(weak.is_empty() and least[0] >= 1.0, "Any robot can be tried in a tap, and no ultimate brings the dummy down (%s)" % str(weak))
+	await until(func(): return g.me.state == "livre" and dummy.state == "livre" and dummy.safe <= 0.0, 8.0)
+	me.place(dummy.position + Vector3(0, 0, 2.4), dummy.position)
+	g.crown()
+	check(await until(func(): return g.cinema._kind == "equipa", 1.0) and await until(func(): return g.phase == "luta", 9.0), "The team's ultimate has a button of its own")
+	# A forma de elite, quando se quer e enquanto se quiser.
+	g.train(5)
+	await until(func(): return g.phase == "luta", 1.5)
+	check(g.sides[0].life == Rules.LIFE and g.can_awake(0) and not g.can_awake(1) and g.awaken(0), "The elite form can be tried with full life")
+	await until(func(): return g.phase == "luta" and g.me.state == "livre", 8.0)
+	var left: float = g.sides[0].awake_t
+	await frames(60)
+	check(g.me.awake and g.me.skin == 16 and g.sides[0].awake_t == left, "It does not wear off")
+	check(g.awaken(0) and not g.me.awake and g.me.skin == 5 and g.can_awake(0), "And the same button undoes it")
+	# De guarda: tapa os golpes até a guarda se partir, e nunca devolve um.
+	g.teach(1)
+	me = g.me
+	dummy = g.leader(1)
+	me.place(dummy.position + Vector3(0, 0, 1.7), dummy.position)
+	await frames(10)
+	var kept_up: bool = dummy.state == "guarda"
+	var broke := [false, true]
+	for k in 600:
+		if k % 9 == 0:
+			me.press("ataque")
+		await step()
+		broke[0] = broke[0] or dummy.state == "quebrada"
+		broke[1] = broke[1] and me.state in ["livre", "ataque", "investida", "salto"]
+	check(kept_up and broke[0] and broke[1] and g.sides[0].life == Rules.LIFE, "On guard, it holds until the guard breaks, and never hits back")
+	# A atacar: bate, mas nunca te deita abaixo, e também recuperas.
+	g.teach(2)
+	check(await until(func(): return g.sides[0].life < Rules.LIFE, 14.0), "Told to attack, it does")
+	g.sides[0].life = 3.0
+	var low := [Rules.LIFE]
+	for k in 420:
+		await step()
+		low[0] = minf(low[0], g.sides[0].life)
+	check(low[0] >= 1.0 and g.phase == "luta", "And it never knocks you out")
+	g.teach(0)
+	check(await until(func(): return g.sides[0].life == Rules.LIFE, 8.0) and g.clock == clock, "Your life comes back too, and the clock never ran")
+	# Os comandos: mais dois botões, e o nome do que o boneco faz.
+	g.hud.touch = true
+	for screen in [Vector2(2340, 1080), Vector2(1080, 2340)]:
+		g.hud.size = screen
+		g.hud.place_keys()
+		var clear := true
+		for a in g.hud.keys:
+			var at: Vector2 = g.hud.keys[a][0]
+			var r: float = g.hud.keys[a][1]
+			clear = clear and at.x - r > 0 and at.y - r > 0 and at.x + r < screen.x and at.y + r < screen.y
+			for b in g.hud.keys:
+				if a != b:
+					clear = clear and at.distance_to(g.hud.keys[b][0]) > r + float(g.hud.keys[b][1])
+		check(clear and g.hud.key_at(g.hud.keys.equipa[0]) == "equipa" and g.hud.key_at(g.hud.keys.habito[0]) == "habito", "Its buttons fit and never overlap (%s)" % str(screen))
+	g.hud._do("habito", true)
+	check(g.habit == 1, "A tap on its name changes what it does")
+	g.teach(0)
+	# Cá fora, volta tudo ao que era.
+	g.open_menu()
+	g.change_place("navio")
+	g.start([0, 7, 10], 1, [5, 1, 3])
+	g.hud.place_keys()
+	check(not g.drill and g.pilots.size() == 6 and not g.hud.keys.has("equipa") and not g.hud.keys.has("habito") and not g.can_awake(0), "Outside, a fight is a fight again")
+	g.hud.touch = false
+	g.open_menu()
+	g.change_place(kept)
 
 func matches() -> void:
 	# Robô contra robô, até ao fim.

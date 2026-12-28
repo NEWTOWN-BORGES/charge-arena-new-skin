@@ -258,7 +258,7 @@ func _menu(cam: Camera3D, real: float) -> void:
 
 ## A entrada: a câmara passa por uma equipa, pela outra, e assenta atrás da tua.
 func _entrance(cam: Camera3D) -> void:
-	var k := clampf(game._phase_t / 2.6, 0.0, 1.0)
+	var k := clampf((game._phase_t + 2.6 - game.entry()) / 2.6, 0.0, 1.0)
 	var mine := k > 0.42
 	var side := 1.0 if mine else -1.0
 	var x := (k - 0.42) / 0.58 if mine else k / 0.42

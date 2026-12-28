@@ -10,7 +10,6 @@ const DECK := Vector2(12.0, 14.2)      # meia boca e meio comprido do convés
 const SAILS := [[-19.4, 5.9, 13.4, 6.4, 5.0, 1.0], [17.8, 7.7, 14.2, 5.6, 4.3, -1.0]]      # z, de baixo a cima, meia largura em baixo e em cima, para onde enche
 const DRIFT := 2.6                     # a velocidade do navio
 
-var _data := {}
 var _world: Node3D                     # o mar, o céu e o que passa ao longe
 var _sea: ShaderMaterial
 var _hides: Array = []                 # os materiais do que se desfaz à frente da câmara
@@ -101,14 +100,6 @@ func _make_ship() -> void:
 		node.position = pivots.get(tag, Vector3.ZERO)
 		if tag == "leme":
 			_wheel = node
-
-static func _pivots(file: String) -> Dictionary:
-	var out := {}
-	var world: Node = (load(DIR + file + ".glb") as PackedScene).instantiate()
-	for node in world.find_children("*", "MeshInstance3D", true, false):
-		out[String(node.name)] = (node as MeshInstance3D).position
-	world.free()
-	return out
 
 func _make_sails() -> void:
 	_screen = SubViewport.new()
@@ -208,15 +199,6 @@ func _make_world() -> void:
 		_sea.set_shader_parameter("ilhas", _shores)
 		_sea.set_shader_parameter("quantas", _shores.size())
 
-func _put(parent: Node3D, tag: String, mesh: Mesh, mat: Material) -> MeshInstance3D:
-	var node := MeshInstance3D.new()
-	node.name = tag
-	node.mesh = mesh
-	node.material_override = mat
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(node, true)
-	return node
-
 func _make_crowd() -> void:
 	var meshes: Array = _meshes("tripulacao").values()
 	_crowd = _shader("fight_marujos")
@@ -249,29 +231,6 @@ func _make_crowd() -> void:
 				many.set_instance_color(i, Color.WHITE)
 				many.set_instance_custom_data(i, end[m][i][1])
 			_many("Tripulacao", many, _crowd)
-
-func _many(tag: String, mesh: MultiMesh, mat: Material) -> MultiMeshInstance3D:
-	var node := MultiMeshInstance3D.new()
-	node.name = tag
-	node.multimesh = mesh
-	node.material_override = mat
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(node, true)
-	return node
-
-func _make_lights() -> void:
-	var many := MultiMesh.new()
-	many.transform_format = MultiMesh.TRANSFORM_3D
-	var card := QuadMesh.new()
-	card.size = Vector2.ONE * 2.0
-	many.mesh = card
-	many.instance_count = _data.luzes.size()
-	for i in _data.luzes.size():
-		var p: Array = _data.luzes[i]
-		many.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * (0.62 + 0.42 * float(p[3]))), Vector3(p[0], p[1], p[2])))
-	var mat := _shader("fight_halo")
-	_moody.append(mat)
-	_many("Lampioes", many, mat).custom_aabb = AABB(Vector3(-15, 0, -26), Vector3(30, 12, 50))
 
 func _make_gulls() -> void:
 	var tool := SurfaceTool.new()

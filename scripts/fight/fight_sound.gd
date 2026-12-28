@@ -14,6 +14,7 @@ const OLD := {"disparo": "shot_0_0", "meteoros": "meteors", "vortice": "singular
 const PLACES := {
 	"estadio": {"room": 0.80, "damp": 0.45, "wet": 0.13, "gap": 42.0, "air": "ar_estadio", "air_db": -5.0, "music": "musica_estadio", "step": "passo", "crowd": ["aclama", "ohh", 1.0]},
 	"navio": {"room": 0.26, "damp": 0.85, "wet": 0.04, "gap": 14.0, "air": "ar_navio", "air_db": -3.0, "music": "musica_navio", "step": "passo_madeira", "crowd": ["tripulacao", "tripulacao", 0.75]},
+	"treino": {"room": 0.42, "damp": 0.62, "wet": 0.07, "gap": 20.0, "air": "", "air_db": -20.0, "music": "musica_estadio", "step": "passo", "crowd": []},
 }
 const LAST_TUNE := "musica_final"      # a música da ronda que decide
 const MUSIC_DB := -6.5
@@ -329,9 +330,9 @@ func _slow_pitch() -> float:
 ## A bancada (ou a tripulação) aquece com os golpes grandes e acalma sozinha.
 func heat(much: float) -> void:
 	_heat = minf(_heat + much * 0.4, 1.0)
-	if _cheer_t > 0.0 or much < 0.45:
-		return
 	var crowd: Array = _place.crowd
+	if _cheer_t > 0.0 or much < 0.45 or crowd.is_empty():
+		return
 	if much > 0.8:
 		_cheer_t = 2.6
 		here(crowd[0], crowd[2])

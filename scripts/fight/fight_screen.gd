@@ -48,7 +48,7 @@ func _draw() -> void:
 			var part := face.get_size()
 			var tall := h * 1.02
 			draw_texture_rect_region(face, Rect2(w * (0.25 if k == 0 else 0.75) - tall * 0.5, h * 0.02, tall, tall), Rect2(0, 0, part.x, part.x))
-		_text(String(Skins.CATALOG[f.skin].name), Vector2(w * (0.25 if k == 0 else 0.75), h * 0.88), h * 0.17, Color.WHITE, w * 0.42)
+		_text(game.called(f.skin), Vector2(w * (0.25 if k == 0 else 0.75), h * 0.88), h * 0.17, Color.WHITE, w * 0.42)
 		for n in Rules.TO_WIN:
 			draw_circle(Vector2(mid + side * w * (0.045 + n * 0.05), h * 0.10), h * 0.045, ink if n < game.sides[team].wins else Color(0.2, 0.22, 0.3))
 	if word != "":

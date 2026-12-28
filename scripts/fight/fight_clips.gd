@@ -19,6 +19,9 @@ const FIRST_STANCES := {
 	# O FAÍSCA: de lado, muito baixo, a katana escondida atrás e a kunai à frente da cara.
 	"ninja": {"at": Vector3(0, -0.24, 0.02), "hips": Vector3(0, -0.55, 0), "chest": Vector3(-0.30, -0.45, 0), "head": Vector3(0.08, 0, 0), "arm_r": Vector3(-1.05, 0, 0.34), "bend_r": 0.12, "arm_l": Vector3(1.15, 0.35, 0.10), "bend_l": 1.55,
 		"foot_l": Vector3(-0.05, 0, -0.32), "foot_r": Vector3(0.08, 0, 0.32), "sole_r": Vector3(-0.3, 0.6, 0), "sole_l": Vector3(0, 0.05, 0)},
+	# O boneco da sala de treino: de pé, direito, com os braços um pouco abertos, à espera da próxima.
+	"boneco": {"at": Vector3(0, -0.015, 0), "hips": V0, "chest": Vector3(0.02, 0, 0), "head": Vector3(-0.02, 0, 0), "arm_l": Vector3(0.10, 0, 0.34), "bend_l": 0.28, "arm_r": Vector3(0.10, 0, 0.34), "bend_r": 0.28,
+		"foot_l": Vector3(-0.05, 0, 0.0), "foot_r": Vector3(0.05, 0, 0.0), "sole_r": Vector3(0, -0.12, 0), "sole_l": Vector3(0, 0.12, 0)},
 	# O ECLIPSE RUBRO: direito, sem pressa, com a foice ao alto e a lâmina por cima da cabeça.
 	"foice": {"at": Vector3(0, -0.08, 0.02), "hips": Vector3(0, 0.3, 0), "chest": Vector3(-0.08, 0.28, 0), "head": Vector3(0.04, 0, 0), "arm_r": Vector3(0.5, 0.15, 0.3), "bend_r": 2.25, "arm_l": Vector3(0.55, 0.4, 0.25), "bend_l": 1.2, "foot_r": Vector3(0.06, 0, -0.2), "foot_l": Vector3(-0.08, 0, 0.24), "sole_r": Vector3(0, 0.05, 0), "sole_l": Vector3(0, 0.55, 0)},
 	# O BROTO: leve, de mãos abertas ao lado, como quem vai reger uma orquestra.

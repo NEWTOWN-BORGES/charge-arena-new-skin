@@ -8,6 +8,7 @@ const Rules = preload("res://scripts/fight/fight_rules.gd")
 const Fighter = preload("res://scripts/fight/fight_robot.gd")
 const Arena = preload("res://scripts/fight/fight_arena.gd")
 const Ship = preload("res://scripts/fight/fight_ship.gd")
+const Lab = preload("res://scripts/fight/fight_lab.gd")
 const Powers = preload("res://scripts/fight/fight_powers.gd")
 const Flora = preload("res://scripts/fight/fight_flora.gd")
 const Ninja = preload("res://scripts/fight/fight_ninja.gd")
@@ -19,6 +20,7 @@ const Show = preload("res://scripts/fight/fight_show.gd")
 const Props = preload("res://scripts/fight/fight_props.gd")
 const Cinema = preload("res://scripts/fight/fight_cinema.gd")
 const Brain = preload("res://scripts/fight/fight_brain.gd")
+const Dummy = preload("res://scripts/fight/fight_dummy.gd")
 const Sound = preload("res://scripts/fight/fight_sound.gd")
 const Hud = preload("res://scripts/fight/fight_hud.gd")
 const Look = preload("res://scripts/fps/tactic_fx.gd")
@@ -33,7 +35,7 @@ const Robots = preload("res://scripts/presentation/robots.gd")
 const BLUE := Color("35bff2")
 const RED := Color("f4505f")
 const SAVE := "user://fight.cfg"
-const PLACES := {"navio": "NAVIO", "estadio": "ESTÁDIO"}      # os campos de batalha e o nome no menu
+const PLACES := {"navio": "NAVIO", "estadio": "ESTÁDIO", "treino": "TREINO"}      # os campos de batalha e o nome no menu
 
 # O que os robôs e as peças do jogo pedem a quem os mostra.
 var materials := {}
@@ -69,7 +71,12 @@ var time := 0.0                        # o tempo do combate: pára nos impactos 
 var clock := Rules.ROUND_TIME
 var round_no := 0
 var level := 1
-var place := "navio"                   # o campo de batalha: "navio" (pequeno, o do GANCHO) ou "estadio" (grande)
+var place := "navio"                   # o campo de batalha: "navio" (pequeno, o do GANCHO), "estadio" (grande) ou "treino" (a sala do boneco)
+var drill := false                     # na sala de treino: sem rondas nem relógio, com um boneco em vez do rival
+var habit := 0                         # o que o boneco faz (fight_dummy.gd): 0 está parado, 1 defende, 2 ataca
+var tally := {"golpes": 0, "dano": 0.0, "melhor": 0.0, "mais": 0}      # na sala: o combo de agora (ou o último) e o melhor
+var _crown := 0.0                      # segundos em que a ultimate pedida é a da equipa
+var _calm := 0.0                       # há quanto tempo ninguém bate no boneco
 var picks := [0, 7, 10]                # a tua equipa (skins), o líder primeiro
 var paused := false
 var upright := false
@@ -180,6 +187,7 @@ func load_choices() -> void:
 		place = String(saved.get_value("luta", "campo", place))
 		if not PLACES.has(place):
 			place = PLACES.keys()[0]
+		habit = clampi(int(saved.get_value("luta", "boneco", 0)), 0, Dummy.HABITS.size() - 1)
 
 func save_choices() -> void:
 	var saved := ConfigFile.new()
@@ -188,6 +196,7 @@ func save_choices() -> void:
 	saved.set_value("luta", "nivel", level)
 	saved.set_value("luta", "alto", upright)
 	saved.set_value("luta", "campo", place)
+	saved.set_value("luta", "boneco", habit)
 	saved.save(SAVE)
 
 func turn_screen(up: bool) -> void:
@@ -198,7 +207,7 @@ func turn_screen(up: bool) -> void:
 
 ## O campo de batalha escolhido, com a luz dele.
 func _make_map() -> void:
-	map = (Ship if place == "navio" else Arena).new()
+	map = {"navio": Ship, "treino": Lab}.get(place, Arena).new()
 	add_child(map)
 	move_child(map, 0)
 	map.build(self)
@@ -296,20 +305,29 @@ func start(mine: Array, p_level: int, theirs: Array = []) -> void:
 		rest.shuffle()
 		theirs = rest.slice(0, 3)
 	_drop()
+	drill = place == "treino"
+	tally = {"golpes": 0, "dano": 0.0, "melhor": 0.0, "mais": 0}
+	_crown = 0.0
+	_calm = 0.0
 	for team in 2:
 		sides.append({"team": team, "crew": [], "lead": 0, "life": Rules.LIFE, "shown": Rules.LIFE, "energy": Rules.ENERGY_START, "guard": Rules.GUARD, "guard_wait": 0.0, "swaps": float(Rules.SWAPS), "bar": 0.0,
 			"wait": [0.0, 0.0, 0.0], "lead_wait": 0.0, "wins": 0, "combo": 0, "weary": 0.0, "combo_hurt": 0.0, "combo_t": 0.0, "best": 0, "awake_t": 0.0, "awoke": false, "brain": null})
 	for team in 2:
 		for slot in 3:
+			if drill and team != my_team:
+				if slot > 0:
+					sides[team].crew.append(sides[team].crew[0])      # o boneco está sozinho: é ele os três
+					continue
+				theirs = [Rules.DUMMY]
 			var id := team * 3 + slot
 			info.append({"team": team, "name": ""})
 			var f = Fighter.new()
 			add_child(f)
 			f.setup(self, id, team, slot, (mine if team == my_team else theirs)[slot])
-			info[id].name = String(Skins.CATALOG[f.skin].name)
+			info[id].name = called(f.skin)
 			pilots.append(f)
 			sides[team].crew.append(id)
-	var brain = Brain.new()
+	var brain = (Dummy if drill else Brain).new()
 	brain.setup(self, 1 - my_team, level)
 	sides[1 - my_team].brain = brain
 	wreck = Wreck.new()
@@ -393,6 +411,18 @@ func next_round() -> void:
 	phase = "entra"
 	_phase_t = 0.0
 	map.clean()
+	if drill:
+		# O boneco está na marca, a meio do ringue, e começa-se logo: nem ronda, nem apresentações.
+		var dummy = leader(1 - my_team)
+		dummy.place(Vector3.ZERO, me.position)
+		dummy.enter("entra")
+		sides[my_team].energy = Rules.ENERGY         # tudo pronto a usar desde o primeiro instante
+		sides[my_team].bar = Rules.TEAM_COST
+		map.board("")
+		sound.here("transforma", 0.5)
+		if hud.touch:
+			hud.place_keys()
+		return
 	map.board(tr("RONDA %d") % round_no, Color("ffcf48"), 2.6)
 	hud.round_card(round_no)
 	var last: bool = sides.all(func(s): return s.wins == Rules.TO_WIN - 1)
@@ -402,6 +432,14 @@ func next_round() -> void:
 	sound.say("voz_ultima" if last else "voz_ronda_%d" % mini(round_no, 2), 0.75)
 	if hud.touch:
 		hud.place_keys()
+
+## O nome de quem veste uma skin.
+func called(skin: int) -> String:
+	return tr("BONECO") if skin == Rules.DUMMY else String(Skins.CATALOG[skin].name)
+
+## Quanto dura a entrada: na sala de treino é só a câmara a assentar.
+func entry() -> float:
+	return 0.9 if drill else 2.6
 
 ## A que distância do meio cada equipa entra: mais perto no ringue pequeno.
 func apart() -> float:
@@ -447,7 +485,7 @@ func _process(real: float) -> void:
 	_phase_t += dt
 	match phase:
 		"entra":
-			if _phase_t > 2.6:
+			if _phase_t > entry():
 				phase = "luta"
 				_phase_t = 0.0
 				for team in 2:
@@ -456,13 +494,17 @@ func _process(real: float) -> void:
 							pilots[id].loose()
 						else:
 							_leave(pilots[id])
-				hud.shout(tr("LUTA!"))
 				map.board("")
-				map.cheer(0.8)
-				sound.here("solta", 0.7)
-				sound.say("voz_luta")
+				if not drill:
+					hud.shout(tr("LUTA!"))
+					map.cheer(0.8)
+					sound.here("solta", 0.7)
+					sound.say("voz_luta")
 		"luta":
-			clock = maxf(clock - dt, 0.0)
+			if drill:
+				_refill(dt)
+			else:
+				clock = maxf(clock - dt, 0.0)
 			_run_sides(dt)
 			powers.tick(dt)
 			if clock <= 0.0:
@@ -538,11 +580,58 @@ func _run_sides(dt: float) -> void:
 				side.combo = 0
 				side.weary = 0.0
 				side.combo_hurt = 0.0
-		if side.awake_t > 0.0:
+		if side.awake_t > 0.0 and not drill:
 			side.awake_t -= dt
 			side.energy = minf(side.energy + 7.0 * dt, Rules.ENERGY)
 			if side.awake_t <= 0.0:
 				_sleep(side)
+
+## Na sala de treino não falta nada: a energia, as trocas e os assistentes voltam num instante. A vida do boneco volta quando o
+## combo acaba, e a tua quando ele deixa de te bater.
+func _refill(dt: float) -> void:
+	_crown = maxf(_crown - dt, 0.0)
+	for side in sides:
+		side.energy = minf(side.energy + 170.0 * dt, Rules.ENERGY)
+		side.swaps = minf(side.swaps + 2.0 * dt, float(Rules.SWAPS))
+		side.bar = Rules.TEAM_COST
+		side.lead_wait = maxf(side.lead_wait - dt * 6.0, 0.0)
+		for k in 3:
+			side.wait[k] = maxf(side.wait[k] - dt * 6.0, 0.0)
+	_calm = _calm + dt if sides[my_team].combo_t <= 0.0 else 0.0
+	if _calm > 1.0:
+		_heal(sides[1 - my_team], dt)
+	if leader(my_team).hurt_age > 1.6:
+		_heal(sides[my_team], dt)
+
+func _heal(side: Dictionary, dt: float) -> void:
+	side.life = minf(side.life + Rules.LIFE * 1.6 * dt, Rules.LIFE)
+	side.shown = maxf(side.shown, side.life)
+
+## O que um golpe teu tirou, para os ecrãs da sala e para os números que saltam (em `at`; sem sítio, só conta).
+func count(team: int, hurt: float, at: Vector3, big: bool) -> void:
+	if not drill or team != my_team:
+		return
+	var own: Dictionary = sides[team]
+	tally.golpes = own.combo
+	tally.dano = own.combo_hurt
+	tally.melhor = maxf(tally.melhor, tally.dano)
+	tally.mais = maxi(tally.mais, tally.golpes)
+	if at != Vector3.INF:
+		hud.number(at, hurt, big)
+
+## O que o boneco faz a partir de agora.
+func teach(what: int) -> void:
+	habit = wrapi(what, 0, Dummy.HABITS.size())
+	save_choices()
+
+## Trocar de robô a meio do treino, sem ir ao menu.
+func train(skin: int) -> void:
+	var where: int = picks.find(skin)
+	if where > 0:
+		picks[where] = picks[0]
+	picks[0] = skin
+	paused = false
+	start(picks, level)
 
 ## Os dois líderes não se atravessam.
 func _part_them() -> void:
@@ -587,7 +676,7 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 	var at: Vector3 = vic.chest() - way * 0.35 + Vector3(randf_range(-0.15, 0.15), randf_range(-0.2, 0.3), 0)
 	var kind: String = h.tipo
 	if vic.state == "guarda" and vic.ahead().dot(way) < 0.2 and kind != "agarra":
-		if vic.t < Rules.PERFECT and from == Vector3.INF:
+		if vic.t < Rules.PERFECT and from == Vector3.INF and vic.skin != Rules.DUMMY:
 			# Mesmo em cima do golpe: quem bateu é que cambaleia.
 			att.vel = -way * 8.0
 			att.enter("atingido")
@@ -686,6 +775,7 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 		sound.say("voz_combo", 0.0, 5.0)
 	if att == me or vic == me:
 		_buzz(40 if big else 18, 0.7 if big else 0.35)
+	count(att.team, hurt, at, big)
 	hud.struck(att.team, own.combo, own.combo_hurt)
 	map.cheer(0.5 if big else 0.2)
 	if big:
@@ -696,7 +786,7 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 			_flourish(att, vic, h)
 			slow_motion(0.28, 0.24)
 			eye.pop(-5.0)
-	his.life -= hurt
+	his.life = maxf(his.life - hurt, 1.0) if drill else his.life - hurt
 	if his.life <= 0.0:
 		his.life = 0.0
 		_knock_out(vic, way, att if edge else null)
@@ -833,7 +923,8 @@ func start_ult(f) -> bool:
 	if phase != "luta" or f != leader(f.team):
 		return false
 	var side: Dictionary = sides[f.team]
-	if side.bar >= Rules.TEAM_COST and side.energy >= Rules.ULT_COST * 0.5:
+	if side.bar >= Rules.TEAM_COST and side.energy >= Rules.ULT_COST * 0.5 and (not drill or _crown > 0.0):
+		_crown = 0.0
 		side.bar = 0.0
 		side.energy -= Rules.ULT_COST * 0.5
 		cinema.team_ult(f)
@@ -842,6 +933,11 @@ func start_ult(f) -> bool:
 		return false
 	cinema.ult(f)
 	return true
+
+## A ultimate dos três: na sala de treino tem o seu próprio botão.
+func crown() -> void:
+	_crown = 0.3
+	leader(my_team).press("ult")
 
 func charge_starts(f) -> void:
 	if f.gardener():
@@ -1105,11 +1201,16 @@ func change_leader(team: int, slot: int) -> bool:
 
 func can_awake(team: int) -> bool:
 	var side: Dictionary = sides[team]
+	if drill:
+		return phase == "luta" and team == my_team and leader(team).state in ["livre", "salto", "guarda", "energia"]
 	return phase == "luta" and not side.awoke and side.life > 0.0 and side.life <= Rules.LIFE * Rules.AWAKE_AT and leader(team).state in ["livre", "salto", "guarda", "energia"]
 
 func awaken(team: int) -> bool:
 	if not can_awake(team):
 		return false
+	if drill and sides[team].awake_t > 0.0:
+		_sleep(sides[team])                          # na sala, o mesmo botão desfaz
+		return true
 	sides[team].awoke = true
 	cinema.awaken(leader(team))
 	return true

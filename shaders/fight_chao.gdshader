@@ -8,6 +8,13 @@ uniform sampler2D grao : filter_linear_mipmap, repeat_enable;
 uniform sampler2D espelho : source_color, filter_linear, repeat_disable;
 uniform float espelha = 0.0;
 uniform float lado = 37.6;
+uniform float polido = 1.0;                      // quanto reflete o que está à volta
+// As cores do que se vê à volta, de baixo para cima: o muro, as bancadas (duas cores às fatias), as velas e o céu.
+uniform vec3 volta_muro = vec3(0.16, 0.22, 0.36);
+uniform vec3 volta_um = vec3(0.95, 0.42, 0.12);
+uniform vec3 volta_dois = vec3(0.10, 0.62, 0.56);
+uniform vec3 volta_alto = vec3(0.95, 0.93, 0.88);
+uniform vec3 volta_ceu = vec3(0.45, 0.72, 1.0);
 uniform vec3 linha : source_color = vec3(0.42, 0.93, 1.0);
 uniform float noite = 0.0;
 uniform vec3 brilho_cor = vec3(1.0);
@@ -42,11 +49,11 @@ void fragment() {
 	// O que o chão vê no sentido do reflexo: o muro, as bancadas às cores, as velas e o céu.
 	vec3 r = vec3(olha.x, -olha.y, olha.z);
 	float fatia = sin(atan(r.x, r.z) * 12.0);
-	vec3 bancada = mix(vec3(0.95, 0.42, 0.12), vec3(0.10, 0.62, 0.56), smoothstep(-0.25, 0.25, fatia));
-	vec3 volta = mix(vec3(0.16, 0.22, 0.36), bancada, smoothstep(0.02, 0.09, r.y));
-	volta = mix(volta, vec3(0.95, 0.93, 0.88), smoothstep(0.20, 0.30, r.y));
-	volta = mix(volta, vec3(0.45, 0.72, 1.0), smoothstep(0.34, 0.50, r.y));
-	c = mix(c, volta, (0.03 + 0.34 * raso) * mix(0.85, 1.15, g));
+	vec3 bancada = mix(volta_um, volta_dois, smoothstep(-0.25, 0.25, fatia));
+	vec3 volta = mix(volta_muro, bancada, smoothstep(0.02, 0.09, r.y));
+	volta = mix(volta, volta_alto, smoothstep(0.20, 0.30, r.y));
+	volta = mix(volta, volta_ceu, smoothstep(0.34, 0.50, r.y));
+	c = mix(c, volta, (0.03 + 0.34 * raso) * mix(0.85, 1.15, g) * polido);
 	if (espelha > 0.0) {
 		vec2 s = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y) + (g - 0.5) * vec2(0.004, 0.006);
 		vec4 e = texture(espelho, s);

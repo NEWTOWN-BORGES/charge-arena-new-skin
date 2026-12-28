@@ -38,6 +38,7 @@ var _mirror_eye: Camera3D
 var _floor: ShaderMaterial
 var _paper: MultiMeshInstance3D
 var _paper_t := 99.0
+var _data := {}                        # o que o cenário traz do Blender (art/fight/<campo>.json)
 
 func build(p_game) -> void:
 	game = p_game
@@ -77,6 +78,15 @@ static func _meshes(file: String) -> Dictionary:
 	world.free()
 	return out
 
+## À volta de que ponto roda cada peça que mexe.
+static func _pivots(file: String) -> Dictionary:
+	var out := {}
+	var world: Node = (load(DIR + file + ".glb") as PackedScene).instantiate()
+	for node in world.find_children("*", "MeshInstance3D", true, false):
+		out[String(node.name)] = (node as MeshInstance3D).position
+	world.free()
+	return out
+
 func _shader(file: String) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/%s.gdshader" % file)
@@ -91,6 +101,39 @@ func _show(tag: String, mesh: Mesh, mat: Material, turn := 0.0) -> MeshInstance3
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node, true)
 	return node
+
+func _put(parent: Node3D, tag: String, mesh: Mesh, mat: Material) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.name = tag
+	node.mesh = mesh
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(node, true)
+	return node
+
+func _many(tag: String, mesh: MultiMesh, mat: Material) -> MultiMeshInstance3D:
+	var node := MultiMeshInstance3D.new()
+	node.name = tag
+	node.multimesh = mesh
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node, true)
+	return node
+
+## O halo de cada candeeiro.
+func _make_lights() -> void:
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	var card := QuadMesh.new()
+	card.size = Vector2.ONE * 2.0
+	many.mesh = card
+	many.instance_count = _data.luzes.size()
+	for i in _data.luzes.size():
+		var p: Array = _data.luzes[i]
+		many.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * (0.62 + 0.42 * float(p[3]))), Vector3(p[0], p[1], p[2])))
+	var mat := _shader("fight_halo")
+	_moody.append(mat)
+	_many("Lampioes", many, mat).custom_aabb = AABB(Vector3(-15, 0, -26), Vector3(30, 12, 50))
 
 # ---- o que se vê
 
@@ -301,12 +344,14 @@ func _process(dt: float) -> void:
 	if game == null or game.paused:
 		return
 	hype = move_toward(hype, 0.15, dt * 0.22)
-	_crowd.set_shader_parameter("festa", clampf(hype, 0.0, 1.0))
+	if _crowd != null:
+		_crowd.set_shader_parameter("festa", clampf(hype, 0.0, 1.0))
 	if _wave >= 0.0:
 		_wave += dt * 0.30
 		if _wave > 2.0:
 			_wave = -1.0
-		_crowd.set_shader_parameter("onda", _wave)
+		if _crowd != null:
+			_crowd.set_shader_parameter("onda", _wave)
 	_glow = maxf(_glow - dt * 3.0, 0.0)
 	_flash = maxf(_flash - dt * 1.9, 0.0)
 	_night = move_toward(_night, _night_to, dt * 3.0)

@@ -37,6 +37,7 @@ const OUTLINE = preload("res://shaders/robot_outline.gdshader")
 const LEG_PIVOT = Vector3(0.19, 0.40, 0.0)
 const MUZZLE = Vector3(0.29, 0.70, -0.86)
 const STATION_SKIN = 100
+const DUMMY_SKIN = 99                    # o boneco da sala de treino da LUTA
 # Each robot's wall brick, by cast index: the robot's own thing, whatever its shape, on a base they all share, in the team's
 # colour (tools/blender/tijolos.py). A hard skin uses its boss's brick in its own colours, with a neon line round the base.
 const BRICKS = ["tijolo_bit", "tijolo_salvo", "tijolo_orbita", "tijolo_broto", "tijolo_bigorna", "tijolo_eclipse",
@@ -98,7 +99,10 @@ static func recipe(skin: int) -> Dictionary:
 	var entry: Dictionary = data.cast[index]
 	var key := "cast%d" % index
 	var mark := String(NEW_ROBOTS.get(index, ""))
-	if mark != "" and use_new(mark) and (data.get("alt", {}) as Dictionary).has(mark):
+	if skin == DUMMY_SKIN:
+		entry = data.alt.boneco
+		key = "boneco"
+	elif mark != "" and use_new(mark) and (data.get("alt", {}) as Dictionary).has(mark):
 		entry = data.alt[mark]
 		key += "n"
 	var hard: bool = bool(entry.get("hard", false))
@@ -279,7 +283,7 @@ const NEW_KITS := {"tijolo": "tijolos", "drone": "drone", "bitn": "bitnovo", "br
 	"batidan": "batidanovo", "ganchon": "ganchonovo", "orbitan": "orbitanovo", "faiscan": "faiscanovo", "magnusn": "magnusnovo", "magnuss": "magnusnovo",
 	"helion": "helionovo", "heliop": "helionovo", "eclipsen": "eclipsenovo", "bite": "bitelite", "eclipser": "eclipserubro",
 	"salvoz": "salvoblindado", "orbitad": "orbitadourada", "brotos": "brotoselvagem", "bigornaf": "bigornaforja", "roscat": "roscaturbo",
-	"faiscat": "faiscatempestade", "batidax": "batidaneon", "ganchoz": "ganchonegro"}
+	"faiscat": "faiscatempestade", "batidax": "batidaneon", "ganchoz": "ganchonegro", "boneco": "boneco"}
 static var force_new_bit := false
 static var force_new: Array = []
 static var _new_read: Dictionary = {}
