@@ -157,8 +157,33 @@ def bit_elite(v):
     return parts, nodes
 
 
+def bit_mega(v):
+    """A transformação da LUTA: a auréola roda à volta da cabeça, e as penas e as abas baloiçam cada uma por si. Os dois braços são canhão."""
+    parts = {"halo": light(loose(v.halo), 0.8)}
+    for i, s in enumerate((1, -1)):
+        parts[f"tail{i}"] = loose(v.tail, s)
+        for k in range(len(v.FEATHERS)):
+            parts[f"feather{k}{i}"] = loose(v.feather, k, s)
+
+    def nodes(entry, prefix):
+        entry["twin"] = True
+        for one in entry["nodes"]:
+            if one["name"] == "RFan":
+                one["spin"][3] = 1.5
+            elif one["name"].startswith("RJet"):
+                one["spin"][3] *= 0.22
+        node(entry, prefix, "RHalo", "halo", v.HALO, "Head", spin=turn(v.halo_frame().to_3x3() @ Vector((0, 0, 1)), 1.4))
+        for i, s in enumerate((1, -1)):
+            node(entry, prefix, f"RTail{i}", f"tail{i}", (0.066 * s, 1.225, 0.110), swing=[*bj.vec(Vector((1.0, 0.0, 0.4 * s)).normalized()), 0.110, 1.35, 0.9 * i])
+            flap = v.wing_frame(s).to_3x3() @ Vector((0, 0, 1))
+            for k in range(len(v.FEATHERS)):
+                node(entry, prefix, f"RFeather{k}{i}", f"feather{k}{i}", v.feather_root(k, s), swing=[*bj.vec(flap.normalized()), 0.055 + 0.012 * k, 1.15, 0.6 * k + 0.2 * i])
+    return parts, nodes
+
+
 VERSIONS = {        # módulo do modelo: (cozinheiro, prefixo, ficheiro, o que tem a mais)
     "bit_elite": ("bit_estudante_jogo", "bite_", "bitelite.glb", bit_elite),
+    "bit_mega": ("bit_estudante_jogo", "megab_", "megabit.glb", bit_mega),
     "eclipse_rubro": ("eclipse_novo_jogo", "eclipser_", "eclipserubro.glb", None),
     "salvo_blindado": ("salvo_novo_jogo", "salvoz_", "salvoblindado.glb", salvo_blindado),
     "orbita_dourada": ("orbita_novo_jogo", "orbitad_", "orbitadourada.glb", orbita_dourada),
