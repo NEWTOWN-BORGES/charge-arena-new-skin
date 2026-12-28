@@ -103,11 +103,11 @@ func act(what: String, args: Array) -> void:
 	var name_ := "_" + what
 	if has_method(name_):
 		callv(name_, args)
-	else:
+	elif not game.forms.act(what, args):
 		push_error("LUTA: não há a arte '%s'" % what)
 
 func knows(what: String) -> bool:
-	return has_method("_" + what)
+	return has_method("_" + what) or game.forms.knows(what)
 
 func tones(f) -> Array:
 	return Steel.ramp(f.skin, f.shot)

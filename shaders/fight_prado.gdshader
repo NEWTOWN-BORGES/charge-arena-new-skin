@@ -7,11 +7,16 @@ uniform float onda = 0.0;                       // até onde o jardim já chegou
 uniform vec3 pe_a = vec3(99.0);
 uniform vec3 pe_b = vec3(99.0);
 uniform float noite = 0.0;
+uniform vec4 corte = vec4(0.0);                 // a fronteira com o mundo do outro, e a onda dele (ver fight_tapete.gdshader)
+uniform vec3 outra = vec3(0.0);
 varying vec3 cor;
 
 void vertex() {
 	vec3 base = MODEL_MATRIX[3].xyz;
 	float k = clamp((onda - distance(base.xz, centro)) / 1.5, 0.0, 1.0);
+	if (corte.w != 0.0) {
+		k *= 1.0 - clamp((outra.z - distance(base.xz, outra.xy)) / 1.5, 0.0, 1.0) * smoothstep(1.3, 0.3, dot(base.xz, corte.xy) - corte.z);
+	}
 	k *= 1.0 + 1.6 * (1.0 - k) * k;                // rebenta, passa um bocadinho e assenta
 	vec3 p = (VERTEX - base) * k;
 	float alto = max(p.y, 0.0);

@@ -46,6 +46,7 @@ vivo (eco de cada campo, câmara lenta, música que se baixa para os golpes gran
 | Música do navio | `determined-pursuit-epic-orchestra-loop` («Determined Pursuit») | Emma_MA |
 | Música da última ronda | `boss-battle-music` («Epic Boss Battle») | Juhani Junkala (SubspaceAudio) |
 | Música do BROTO EM FLOR | `bosskoto` («Boss_Koto») | G_P |
+| Música do FAÍSCA CELESTE | `boss-battle-2-symphonic-metal` | nene |
 
 Para os voltar a fazer: descarregar cada pacote para uma pasta com o nome da página e correr
 `python3 tools/compose_fight_real.py <pasta>` (precisa de `numpy` e do `ffmpeg`).

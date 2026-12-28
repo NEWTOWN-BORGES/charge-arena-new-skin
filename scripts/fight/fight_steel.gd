@@ -6,7 +6,7 @@ extends Node3D
 const POOL := 7
 # Do branco quente ao fundo: o rasto da lâmina e as lascas, por skin.
 const RAMPS := {
-	83: ["fffaf0", "ffe08a", "ff86be", "c22f78"],
+	83: ["fffaf0", "ffe08a", "ff86be", "c22f78"], 87: ["fffdf2", "ffe98a", "ffc21e", "2b7be0"],
 	5: ["fcf4ff", "e0adff", "a23cff", "5a18cc"], 16: ["fff3f0", "ffa08f", "ff2f42", "8a0f46"],
 	7: ["f6feff", "9df1ff", "2bb4ff", "4148ff"], 18: ["f4fff6", "a4ffb8", "27d98a", "0f7f9c"],
 	10: ["fffbe6", "ffe24a", "ff991f", "ff4676"], 21: ["fff4e0", "ffc13a", "ff6328", "bd2a78"],

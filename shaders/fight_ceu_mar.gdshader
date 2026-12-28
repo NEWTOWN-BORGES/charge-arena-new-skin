@@ -9,6 +9,10 @@ uniform float noite = 0.0;
 uniform vec4 clima = vec4(1.0, 1.0, 1.0, 0.0);      // quanto o céu já é o de quem se transformou (fight_forms.gd)
 uniform vec3 ceu_a = vec3(1.0, 0.85, 0.76);
 uniform vec3 ceu_b = vec3(1.0, 0.62, 0.77);
+uniform vec4 corte = vec4(0.0);                     // com dois mundos o céu também se parte: a fronteira do chão continua por ele acima
+uniform vec3 ceu_c = vec3(1.0);
+uniform vec3 ceu_d = vec3(1.0);
+varying vec2 onde;
 varying vec3 way;
 
 vec3 ceu(vec3 d) {
@@ -19,6 +23,7 @@ vec3 ceu(vec3 d) {
 }
 
 void vertex() {
+	onde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 	way = VERTEX;
 }
 
@@ -36,7 +41,13 @@ void fragment() {
 			c = mix(c, cor, n.a);
 		}
 	}
-	c = mix(c, pow(mix(ceu_a, ceu_b, smoothstep(0.0, 0.60, d.y)), vec3(2.2)) * (0.70 + 0.55 * dot(c, vec3(0.3, 0.6, 0.1))), min(clima.a * 1.9, 0.94));
+	vec3 seu = mix(ceu_a, ceu_b, smoothstep(0.0, 0.60, d.y));
+	if (corte.w != 0.0) {
+		float lado = dot(onde, corte.xy) - corte.z + (sin(d.y * 23.0 + TIME * 0.3) * 0.5 + sin(d.y * 51.0 - TIME * 0.2) * 0.28) * length(onde) * 0.06;
+		float beira = length(onde) * 0.05 + 0.6;
+		seu = mix(mix(ceu_c, ceu_d, smoothstep(0.0, 0.60, d.y)), seu, smoothstep(-beira, beira, lado));
+	}
+	c = mix(c, pow(seu, vec3(2.2)) * (0.70 + 0.55 * dot(c, vec3(0.3, 0.6, 0.1))), min(clima.a * 1.9, 0.94));
 	c *= 1.0 - 0.80 * noite;
 	c = c / (1.0 + dot(c, vec3(0.2126, 0.7152, 0.0722)) * 0.20);
 	ALBEDO = mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));

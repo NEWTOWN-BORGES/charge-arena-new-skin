@@ -45,7 +45,7 @@ const PRICK := 14.0                    # e quanto pica quem lhe bate
 const FORM := 80
 const FORMS := {
 	81: {"tom": "ff9a3c"}, 82: {"tom": "8fdcff"}, 83: {"tom": "ff8cc4", "nome": "BROTO EM FLOR"}, 84: {"tom": "ff8a2a"},
-	86: {"tom": "6fe8cc"}, 87: {"tom": "ffe85a"}, 88: {"tom": "ff8ac0"}, 89: {"tom": "5fe8d8"},
+	86: {"tom": "6fe8cc"}, 87: {"tom": "ffd23c", "nome": "FAÍSCA CELESTE"}, 88: {"tom": "ff8ac0"}, 89: {"tom": "5fe8d8"},
 }
 const TEAM_COST := 100.0              # a barra da equipa cheia: a ultimate dos três
 const COMBO_GAP := 1.05               # sem acertar durante isto, o combo acaba
@@ -241,6 +241,9 @@ const OWN := {
 	# O BROTO EM FLOR dança: as lâminas são de pétalas, o girassol dispara o sol e o lótus fecha-se sobre o rival (fight_garden.gd).
 	83: {"escola": "florido", "vel": 8.6, "ritmo": 1.10, "forca": 0.89, "distancia": 6.2, "base": ["flo_corte", "flo_volta", "flo_rosas", "flo_danca", "flo_sol", "flo_lotus"], "cima": ["flo_rosa"], "baixo": ["flo_folhona"], "lado": ["flo_vento"],
 		"perto": ["flo_saia"], "ar": ["flo_ar_d", "flo_ar_e", "flo_ar_danca", "flo_ar_sol"], "choque": "flo_onda"},
+	# O FAÍSCA CELESTE paira e corta com eco; cada golpe acende um dos oito tambores e ao oitavo cai o raio (forms/form_7.gd).
+	87: {"escola": "trovao", "vel": 11.2, "ritmo": 1.20, "forca": 0.95, "alcance": 3.5, "base": ["tro_corta", "tro_leque", "tro_passa", "tro_tambor", "tro_chuva", "tro_some", "tro_juizo"], "cima": ["tro_sobe"], "baixo": ["tro_cai"], "lado": ["tro_danca"], "costas": ["tro_some"],
+		"raio": ["tro_raio"], "ar": ["tro_ar_a", "tro_ar_b", "tro_ar_x", "tro_ar_roda", "tro_ar_cai"], "choque": "tro_rasto"},
 	# O boneco da sala de treino: quase não bate, e quando bate são os golpes de sempre, devagar.
 	DUMMY: {"escola": "boneco", "vel": 6.0, "ritmo": 0.90, "forca": 0.8, "alcance": 2.3, "base": ["jab", "direto", "pontape"], "cima": ["upper"], "baixo": ["rasteira"], "lado": ["giro"], "ar": ["ar_direto", "ar_gancho", "ar_pontape"], "choque": "voadora"},
 }

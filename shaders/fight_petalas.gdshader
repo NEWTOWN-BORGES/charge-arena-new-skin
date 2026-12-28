@@ -12,6 +12,7 @@ uniform float tamanho = 0.15;
 uniform vec3 cor_a = vec3(1.0, 0.95, 0.90);
 uniform vec3 cor_b = vec3(1.0, 0.62, 0.79);
 uniform vec3 cor_c = vec3(0.93, 0.34, 0.60);
+uniform vec4 corte = vec4(0.0);                 // na chuva do jardim: a fronteira com o mundo do outro
 varying vec3 cor;
 
 mat3 roda(vec3 e, float a) {
@@ -34,6 +35,9 @@ void vertex() {
 		p = vec3((fract(r.x + TIME * 0.010) * 2.0 - 1.0) * caixa.x + sin(TIME * (0.6 + r.w) + r.z * 40.0) * 0.8, h * caixa.y,
 			(r.z * 2.0 - 1.0) * caixa.z + cos(TIME * (0.5 + r.w) + r.x * 40.0) * 0.6);
 		s *= smoothstep(0.0, 0.03, h) * smoothstep(1.0, 0.9, h) * step(fract(r.w * 3.7), quanto);
+		if (corte.w != 0.0) {
+			s *= smoothstep(-0.6, 0.4, dot(p.xz, corte.xy) - corte.z);
+		}
 		volta += TIME * mix(1.4, 3.6, r.w);
 	} else if (modo == 1) {
 		float h = fract(r.y + idade * 1.25);

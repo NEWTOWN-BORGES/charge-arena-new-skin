@@ -583,6 +583,7 @@ func step(real: float) -> void:
 		f.tick(dt)
 	flora.tick(dt)
 	garden.tick(dt)
+	forms.step(dt)
 	props.tick(dt)
 	ninja.tick(dt)
 	reaper.tick(dt)
@@ -754,7 +755,9 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 			slow_motion(0.35, 0.22)
 			eye.pop(-9.0)
 			eye.tilt(-5.0)
-			if vic.gardener() and vic.awake:
+			if forms.mod(vic) != null:
+				forms.mod(vic).shield_burst(vic, att)
+			elif vic.gardener() and vic.awake:
 				garden.shield_burst(vic)
 			elif vic.gardener():
 				flora.petals(at, 14, -way * 4.0, 3.0)
@@ -786,6 +789,10 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 		if vic.gardener():
 			flora.bud_hit(vic, at, way)
 			_prick(vic, att, own, h, way)
+		elif forms.mod(vic) != null:
+			_prick(vic, att, own, h, way)
+			forms.mod(vic).shield_hit(vic, at, way)
+			return "defende"
 		if vic.ninja():
 			# A lâmina desvia: faíscas para o lado.
 			fx.sparks(at, Color("ffe2a0"), 12, 9.0, 0.07, 0.35, way.cross(Vector3.UP) * (1.0 if randf() < 0.5 else -1.0) + Vector3(0, 0.4, 0), 40.0, -9.0)
@@ -826,6 +833,9 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 	impact(at, way, tone, (1.5 if big else 0.85) * float(h.get("brilho", 1.0)), halt, edge)
 	if from == Vector3.INF and not h.get("de_longe", false):
 		att.flow.thud(1.0 if big else 0.55)
+	forms.push(att.team, big)
+	if forms.mod(att) != null:
+		forms.mod(att).landed(att, vic, h, at, way, big)
 	if edge:
 		steel.punch(att, vic, way, big, clampf(float(h.get("brilho", 1.0)), 0.6, 1.2))
 		if big and from == Vector3.INF:
@@ -909,8 +919,8 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 		vic.safe = 0.9
 	return "acerta"
 
-## O escudo do BROTO EM FLOR tem espinhos: ao terceiro golpe aparado de perto a flor farta-se, abre-se de repente e atira quem bate
-## para trás, picado e aberto a um combo.
+## O escudo de quem se transformou farta-se: o do BROTO EM FLOR tem espinhos, os tambores do FAÍSCA CELESTE batem todos ao mesmo tempo.
+## Ao terceiro golpe aparado de perto, quem bate vai para trás, magoado e aberto a um combo.
 func _prick(vic, att, own: Dictionary, h: Dictionary, way: Vector3) -> void:
 	if not vic.awake or vic.state != "guarda":
 		return
@@ -923,8 +933,11 @@ func _prick(vic, att, own: Dictionary, h: Dictionary, way: Vector3) -> void:
 	att.enter("atingido")
 	att.stun = 0.62
 	att.play("leva_a", 1.0, 0.03)
-	garden.shield_burst(vic)
-	impact(att.chest(), -way, Color("ff9cc8"), 1.2, 0.09)
+	if forms.mod(vic) != null:
+		forms.mod(vic).shield_burst(vic, att)
+	else:
+		garden.shield_burst(vic)
+	impact(att.chest(), -way, Color("ff9cc8") if vic.gardener() else vic.shot, 1.2, 0.09)
 	eye.pop(-6.0)
 
 ## Um golpe de planta que chega: pode bater várias vezes seguidas, e o laço atira para o lado.
@@ -1077,6 +1090,8 @@ func charge_ends(_f) -> void:
 
 func jumped(f, twice: bool) -> void:
 	sound.at("salto", f.position, 1.0, 1.2 if twice else 1.0)
+	if forms.mod(f) != null:
+		forms.mod(f).jumped(f)
 	if twice:
 		look.ring(f.position, 0.2, 1.3, 0.08, f.shot, 0.3)
 		if f.ninja():
@@ -1465,6 +1480,9 @@ func _sleep(side: Dictionary) -> void:
 			var shut: bool = f.gardener() and f.state == "guarda"
 			if shut:
 				flora.bud(f, false)
+			if forms.mod(f) != null:
+				forms.mod(f).shield(f, false)
+				forms.mod(f).finish(f)
 			f.awake = false
 			f.dress(f.base)
 			if shut:

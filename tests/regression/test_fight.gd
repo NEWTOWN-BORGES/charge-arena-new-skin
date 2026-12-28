@@ -11,6 +11,7 @@ const Cinema = preload("res://scripts/fight/fight_cinema.gd")
 const Show = preload("res://scripts/fight/fight_show.gd")
 const Brain = preload("res://scripts/fight/fight_brain.gd")
 const Forms = preload("res://scripts/fight/fight_forms.gd")
+const Floater = preload("res://scripts/presentation/floater.gd")
 const Flora = preload("res://scripts/fight/fight_flora.gd")
 const Robots = preload("res://scripts/presentation/robots.gd")
 var failures := 0
@@ -109,6 +110,8 @@ func run() -> void:
 	await reaper()
 	await styles()
 	await forms()
+	await thunder()
+	await worlds()
 	await grips()
 	await steel()
 	await spectacle()
@@ -816,7 +819,7 @@ func styles() -> void:
 		var kit: Dictionary = Rules.kit_of(skin)
 		schools[kit.escola] = true
 		strings[str(kit.base)] = true
-	check(schools.size() == 15 and strings.size() == 15, "Fifteen ways of fighting, none like another")
+	check(schools.size() == 16 and strings.size() == 16, "Sixteen ways of fighting, none like another")
 	for skin in [0, 1, 2, 4, 5, 6, 8, 9, 10, 11, 21, 16]:
 		var base: int = Rules.base_of(skin)
 		fresh([base, 3 if base != 3 else 7, 7], [0 if base != 0 else 8, 3, 7], 2.0)
@@ -944,9 +947,11 @@ func forms() -> void:
 	check(not g.garden._shields.has(me.id), "And the flower closes")
 	# O rival também se transforma: o campo passa a ser dele, e volta quando ele acaba.
 	g.awoken(foe)
-	check(g.forms.who == foe and not g.garden._open, "The last one to transform owns the field")
+	check(g.forms.who == foe and g.forms.other == me and g.forms.halved() and g.garden._open, "Both transformed, the field is split in two worlds")
 	g._sleep(g.sides[1])
 	check(g.forms.who == me and g.garden._open, "Then it goes back to the garden")
+	await until(func(): return not g.forms.halved(), 3.0)
+	check(not g.forms.halved() and g.forms._lays.size() == 1 and g.forms._lays[0].base == 3 and g.garden._place.visible, "Which sweeps the other one away")
 	# O tempo dela acaba.
 	g.sides[0].awake_t = 0.05
 	await until(func(): return not me.awake, 1.0)
@@ -954,12 +959,12 @@ func forms() -> void:
 	check(g.sound._tunes[g.sound._tune].get_meta("what", "") == rest, "The arena's music comes back")
 	await until(func(): return g.forms.much <= 0.0 and not g.garden._place.visible, 4.0)
 	await frames(130)
-	check(not g.garden._place.visible and not g.forms._floor.visible and g.forms._now.clima.a < 0.02, "And so does the arena (%s, %s, %s)" % [g.garden._place.visible, g.forms._floor.visible, g.forms._now.clima.a])
+	check(not g.garden._place.visible and not g.forms.seen() and g.forms._now.clima.a < 0.02, "And so does the arena (%s, %s, %s)" % [g.garden._place.visible, g.forms.seen(), g.forms._now.clima.a])
 	# Uma ronda nova começa sem nada disto.
 	g.awoken(me)
 	await frames(30)
 	g.next_round()
-	check(g.forms.who == null and g.forms._now.clima.a == 0.0 and not g.forms._floor.visible and not g.leader(0).awake, "A new round starts clean")
+	check(g.forms.who == null and g.forms._now.clima.a == 0.0 and not g.forms.seen() and not g.leader(0).awake, "A new round starts clean")
 	# E os outros têm, por agora, o seu campo de energia.
 	var plainly := []
 	for base in range(12):
@@ -969,6 +974,223 @@ func forms() -> void:
 		if not place.has_all(["ceu_a", "ceu_b", "key", "fill", "chao", "ar", "clima", "musica", "estilo"]):
 			plainly.append(base)
 	check(plainly.is_empty(), "The others bring a field of energy of their own colour")
+
+func tune() -> String:
+	return g.sound._tunes[g.sound._tune].get_meta("what", "")
+
+## O que se pede a cada transformação com corpo, campo, música, golpes e defesa só seus. Fica-se com ela acordada.
+func form_of(base: int, called: String, school: String, song: String, parts: Array) -> void:
+	var mates: Array = [3, 10, 6].filter(func(k): return k != base)
+	fresh([base, mates[0], mates[1]], [0, 1, 5], 3.0)
+	var me = g.leader(0)
+	var foe = g.leader(1)
+	var rest := tune()
+	var usual: Dictionary = Rules.kit_of(base)
+	g.sides[0].life = 200.0
+	check(g.awaken(0) and g.phase == "cena" and me.skin == base, "%s: the scene starts" % called)
+	check(await until(func(): return g.phase == "luta", 7.0) and me.awake and me.skin == 80 + base and me.base == base and g.called(me.skin) == tr(called), "And it turns into a body of its own")
+	check(parts.all(func(p): return me.robot.has_node(p)) and Robots.missing.is_empty(), "With new things all over it (missing %s)" % str(parts.filter(func(p): return not me.robot.has_node(p)) + Robots.missing.keys()))
+	check(me.kit.escola == school and me.kit.base != usual.base and me.kit.a == usual.a and me.kit.ult == usual.ult and g.sides[0].awake_t > Rules.AWAKE_TIME - 2.0, "Its own way of fighting, for a while")
+	check(tune() == song and song != rest and ResourceLoader.exists("res://audio/sfx/fight/%s.ogg" % song), "Its own music (%s)" % tune())
+	await until(func(): return g.forms.much >= 1.0 and g.forms.reach > 20.0, 3.0)
+	await frames(60)
+	var w: Dictionary = g.forms.world._made[base]
+	var grown: int = w.things.filter(func(o): return float(o.k) > 0.9).size()
+	check(g.forms.who == me and w.node.visible and g.forms.seen() and grown > w.things.size() / 2, "And its own world over the whole field (%d of %d things)" % [grown, w.things.size()])
+	var bad := []
+	for route in me.kit:
+		if me.kit[route] is Array and route in ["base", "cima", "baixo", "lado", "costas", "ar"]:
+			bad += await missed(me, route, 2.2)
+	bad += await missed(me, "choque", 4.0)
+	check(bad.is_empty(), "Every new blow lands (missed %s)" % str(bad))
+	# Dá mais dano.
+	var hurts := []
+	for awake in [false, true]:
+		fresh([base, mates[0], mates[1]], [0, 1, 5], 2.0)
+		if awake:
+			g.awoken(g.leader(0))
+		g.strike(g.leader(0), g.leader(1), {"dano": 30.0, "tipo": "leve", "tom": Color.WHITE, "para": 0.0})
+		hurts.append(Rules.LIFE - g.sides[1].life)
+	check(hurts[1] > hurts[0] * 1.1, "The same blow hurts more (%.1f against %.1f)" % [hurts[1], hurts[0]])
+	# A defesa dela: quem insiste paga ao terceiro golpe.
+	fresh([base, mates[0], mates[1]], [0, 1, 5], 1.6)
+	me = g.leader(0)
+	foe = g.leader(1)
+	g.awoken(me)
+	me.guarding = true
+	await until(func(): return me.state == "guarda", 1.0)
+	await frames(20)
+	check(g.forms.mod(me)._shields.has(me.id) and g.forms.mod(me)._shields[me.id].on, "It has a guard of its own")
+	var life: float = g.sides[1].life
+	var hits := [0]
+	await until(func():
+		if foe.state == "livre":
+			foe.position = me.position + me.ahead() * 1.6
+			foe.face(me.position)
+			foe.start_attack("base", 0)
+			hits[0] += 1
+		return g.sides[1].life < life, 6.0)
+	check(g.sides[1].life == life - Rules.PRICK and foe.state == "atingido" and hits[0] == 3, "Whoever insists pays for it at the third blow (%d, %s)" % [hits[0], foe.state])
+	me.guarding = false
+	await until(func(): return me.state != "guarda" and not g.forms.mod(me)._shields.has(me.id), 2.0)
+	check(not g.forms.mod(me)._shields.has(me.id), "And the guard puts itself away")
+	# O tempo acaba e tudo volta ao que era.
+	g.sides[0].awake_t = 0.05
+	await until(func(): return not me.awake, 1.0)
+	check(not me.awake and me.skin == base and me.kit.escola == usual.escola and g.forms.who == null and tune() == rest, "It ends and he is himself again, with the arena's music")
+	await until(func(): return not g.forms.seen() and not w.node.visible, 4.0)
+	check(not w.node.visible and not g.forms.seen(), "The world goes away")
+	g.awoken(me)
+	await frames(30)
+	g.next_round()
+	await frames(2)
+	check(g.forms.who == null and not g.forms.seen() and not g.leader(0).awake, "A new round starts clean")
+	fresh([base, mates[0], mates[1]], [0, 1, 5], 2.4)
+	g.awoken(g.leader(0))
+
+## O FAÍSCA CELESTE: oito tambores às costas, um por golpe, e ao oitavo cai o céu.
+func thunder() -> void:
+	await form_of(7, "FAÍSCA CELESTE", "trovao", "musica_trovao", ["Head"])
+	var me = g.leader(0)
+	var foe = g.leader(1)
+	var god = g.forms.mod(me)
+	check(Floater.drums(me.robot).size() == 8, "Eight drums on his back (%d)" % Floater.drums(me.robot).size())
+	var lit := func() -> int: return Floater.drums(me.robot).filter(func(d): return d.lit).size()
+	var soft := {"dano": 4.0, "tipo": "leve", "tom": Color.WHITE, "para": 0.0}
+	for k in 7:
+		foe.safe = 0.0
+		g.strike(me, foe, soft)
+	check(lit.call() == 7 and god._lit[me.id] == 7.0, "Every blow lights one (%d)" % lit.call())
+	var before: float = g.sides[1].life
+	foe.safe = 0.0
+	g.strike(me, foe, soft)
+	var after: float = g.sides[1].life
+	check(after < before and after > before - 12.0 and god._lit[me.id] == 0.0, "The eighth calls the thunder")
+	check(await until(func(): return g.sides[1].life < after - 20.0, 1.0) and foe.state in ["voa", "atingido", "chao"], "Which falls on the rival a moment later (%.0f, %s)" % [after - g.sides[1].life, foe.state])
+	check(lit.call() == 0 and god._lit[me.id] == 0.0, "And they go dark again")
+	# Quem sai de lá a tempo escapa.
+	g.sides[1].life = Rules.LIFE
+	again(2.4)
+	god._lit[me.id] = 7.0
+	g.strike(me, foe, soft)
+	after = g.sides[1].life
+	foe.loose()
+	foe.enter("livre")
+	foe.position += foe.ahead().cross(Vector3.UP) * 4.0
+	await frames(40)
+	check(g.sides[1].life == after, "Whoever gets out in time escapes it")
+	# Uma rajada não os acende todos de uma vez.
+	again(2.4)
+	god._lit[me.id] = 0.0
+	for k in 6:
+		foe.safe = 0.0
+		g.strike(me, foe, soft.merged({"vezes": 6}))
+	check(absf(god._lit[me.id] - 2.04) < 0.05, "A flurry counts for less (%.2f)" % god._lit[me.id])
+	# Na ultimate, oito tambores enormes à roda do rival, que saem de cena com ela.
+	again(3.0)
+	g.sides[1].life = 400.0
+	me.press("ult")
+	await until(func(): return god._choir.size() == 8, 4.0)
+	check(god._choir.size() == 8, "His TROVOADA brings eight giant drums (%d)" % god._choir.size())
+	await until(func(): return g.phase == "luta", 9.0)
+	await frames(10)
+	check(god._choir.is_empty(), "And they leave with it")
+
+## As coisas dos dois mundos que cresceram do lado errado da fronteira: [as do jardim, as das nuvens, quantas há ao todo].
+func strays() -> Array:
+	var F = g.forms
+	var way := Vector2(sin(F._yaw), cos(F._yaw))
+	var god: float = 1.0 if F._lays[0].base == 7 else -1.0
+	var out := [0, 0, 0, 0]
+	for one in g.garden._giants:
+		if float(one.k) > 0.95:
+			out[2] += 1
+			if (Vector2(one.at.x, one.at.z).dot(way) - F._edge) * god > 0.6:
+				out[0] += 1
+	for one in F.world._made[7].things:
+		if float(one.k) > 0.95:
+			out[3] += 1
+			if (Vector2(one.at.x, one.at.z).dot(way) - F._edge) * god < -0.6:
+				out[1] += 1
+	return out
+
+## Os dois transformados: o campo parte-se ao meio e a fronteira anda com a luta.
+func worlds() -> void:
+	fresh([7, 0, 10], [3, 0, 1], 3.0)
+	var me = g.leader(0)
+	var foe = g.leader(1)
+	var F = g.forms
+	g.awoken(foe)
+	await until(func(): return F.reach > 40.0, 5.0)
+	check(not F.halved() and g.garden._open and not F.world.on(7), "First the garden has the whole field")
+	g.awoken(me)
+	check(F.halved() and F.who == me and F.other == foe and g.garden._open and F.world.on(7) and tune() == "musica_trovao", "Then the clouds come from the other side, with their music")
+	await until(func(): return F._lays[0].reach > 40.0, 5.0)
+	await frames(60)
+	var way := Vector3(sin(F._yaw), 0, cos(F._yaw))
+	check(F._lays[0].met and me.position.dot(way) > F._edge + 0.5 and foe.position.dot(way) < F._edge - 0.5, "Each one stands in his own world (%.1f, %.1f, %.1f)" % [me.position.dot(way), F._edge, foe.position.dot(way)])
+	var s := strays()
+	check(s[0] == 0 and s[1] == 0 and s[2] > 3 and s[3] > 6, "Nothing grows on the wrong side (%s)" % str(s))
+	# Quem está a ganhar empurra o mundo do outro.
+	var before: float = F._edge
+	g.sides[1].life = Rules.LIFE * 0.35
+	await frames(90)
+	check(F._edge < before - 1.5, "The winner's world gains ground (%.1f to %.1f)" % [before, F._edge])
+	g.sides[1].life = Rules.LIFE
+	g.sides[0].life = Rules.LIFE * 0.35
+	await frames(110)
+	check(F._edge > before + 1.5, "And loses it when he is losing (%.1f)" % F._edge)
+	g.sides[0].life = Rules.LIFE
+	# Uma passagem rápida para trás do outro não vira o mundo; ficar lá sim.
+	await frames(60)
+	var yaw: float = F._yaw
+	me.position = Vector3(0, 0, -3.0)
+	foe.position = Vector3.ZERO
+	await frames(30)
+	check(absf(angle_difference(yaw, F._yaw)) < 0.8, "A quick pass behind the rival does not turn the world round")
+	for k in 260:
+		me.position = Vector3(0, 0, -3.0)
+		foe.position = Vector3.ZERO
+		await step()
+	check(absf(angle_difference(yaw, F._yaw)) > 2.6, "Staying there does")
+	# Numa ultimate o campo é todo de quem a faz; depois volta a haver dois mundos.
+	again(3.0)
+	g.sides[1].life = 400.0
+	me.press("ult")
+	await until(func(): return g.phase == "cena", 2.0)
+	await until(func(): return F._edge < -g.map.wall, 1.5)
+	check(g.phase == "cena" and F._edge < -g.map.wall, "During an ultimate the whole field is his (%.1f)" % F._edge)
+	await until(func(): return g.phase == "luta", 9.0)
+	await until(func(): return absf(F._edge) < 8.0, 3.0)
+	check(F.halved() and absf(F._edge) < 8.0, "Then the two worlds are back (%.1f)" % F._edge)
+	# O mais velho acaba primeiro: as nuvens varrem o jardim.
+	g._sleep(g.sides[1])
+	check(F.who == me and F.other == null and F.halved() and tune() == "musica_trovao", "The bloom ends")
+	await until(func(): return not F.halved(), 3.0)
+	await frames(70)
+	check(not F.halved() and not g.garden._place.visible and F.world.on(7) and F._lays[0].base == 7, "And the clouds sweep the garden away")
+	# E ao contrário: acaba o mais novo e fica o jardim.
+	g.awoken(foe)
+	await frames(40)
+	g.awoken(foe)
+	g._sleep(g.sides[1])
+	await frames(10)
+	check(F.who == me and g.sound._tunes[g.sound._tune].get_meta("what", "") == "musica_trovao", "Whoever stays keeps his music")
+	await until(func(): return not F.halved(), 3.0)
+	g._sleep(g.sides[0])
+	check(F.who == null and tune() == g.map_tune() if g.has_method("map_tune") else F.who == null, "Then the other one ends too")
+	await until(func(): return not F.seen(), 4.0)
+	check(not F.seen() and F._lays.is_empty() and F._now.clima.a < 0.02, "And the field is itself again")
+	# Dois da mesma forma: um só mundo.
+	fresh([3, 0, 10], [3, 0, 1], 3.0)
+	g.awoken(g.leader(0))
+	await frames(20)
+	g.awoken(g.leader(1))
+	check(not F.halved() and F.other != null, "Two of the same share one world")
+	g._sleep(g.sides[1])
+	check(F.who == g.leader(0) and g.garden._open and F.seen(), "Which stays while one of them does")
+	g.next_round()
+	check(not F.seen() and F._lays.is_empty() and not g.garden._place.visible, "A new round starts clean")
 
 ## Uma luta com o BROTO já em flor, sem ver a cena.
 func fresh_blooming(gap: float) -> void:

@@ -19,7 +19,7 @@ const EXTRA := 13.0                      # o que a última junta por cada marca
 const MIX := 15.0                        # e por cada robô diferente a seguir ao primeiro
 
 ## O sinal de cada escola.
-const SIGN := {"boxe": "bit_remate", "trincheira": "sal_remate", "astros": "orb_remate", "jardim": "bro_remate", "florido": "bro_remate", "luta": "big_remate", "vazio": "ecl_remate", "oficina": "ros_remate", "ninja": "nin_remate",
+const SIGN := {"boxe": "bit_remate", "trincheira": "sal_remate", "astros": "orb_remate", "jardim": "bro_remate", "florido": "bro_remate", "luta": "big_remate", "vazio": "ecl_remate", "oficina": "ros_remate", "ninja": "nin_remate", "trovao": "tro_remate",
 	"ritmo": "bat_remate", "corrente": "gan_remate", "cavaleiro": "hel_remate", "iman": "mag_remate", "lanceiro": "poe_remate", "foice": "foi_remate"}
 
 ## O que cada um deixa: o objeto (fight_props.gd), o tamanho, e se fica espetado ou a andar à roda.

@@ -38,6 +38,8 @@ func stop() -> void:
 	game.map.night(false)
 	if game.hud != null:
 		game.hud.scene(false)                      # quem sai a meio de uma cena não leva o ecrã de cinema para a luta seguinte
+	if game.forms != null:
+		game.forms.hush()
 	_beats = []
 	for n in _loose:
 		if is_instance_valid(n):
@@ -123,7 +125,7 @@ func begin(f, v, id: String) -> void:
 	_fell = false
 	_t = 0.0
 	_next = 0
-	_tone = Rules.tone(id)
+	_tone = Rules.tone(id) if game.forms.mod(f) == null else f.shot
 	_hurt = 0.0
 	_side = 1.0 if randf() < 0.5 else -1.0
 	game.phase = "cena"
@@ -265,6 +267,7 @@ func _finish() -> void:
 		if is_instance_valid(n):
 			n.queue_free()
 	_loose = []
+	game.forms.hush()
 	game.hud.scene(false)
 	game.map.night(false)
 	game.phase = "luta"
@@ -821,6 +824,7 @@ func _trovoada() -> Array:
 	var ring := 3.3
 	var center: Vector3 = (_f.position + _v.position) * 0.5 + _way() * 0.6
 	center.y = 0.0
+	var god = game.forms.mod(_f)           # já transformado: oito tambores enormes à roda do rival, e cada corte toca um
 	var beats := [[0.0, func():
 		game.grand.ready_glass()
 		_v.play("leva_c", 0.45, 0.04)
@@ -865,6 +869,8 @@ func _trovoada() -> Array:
 		for k in 7:
 			game.look.bolts.stroke([nails[k] + Vector3(0, 0.45, 0), nails[(k + 1) % 7] + Vector3(0, 0.45, 0)], 0.045, _tone, 1.0, 0.25)
 		game.look.mark(center, ring * 2.3, game.look.Light.Mark.WEB, _tone, 1.5, 0.6)
+		if god != null:
+			god.choir(center, ring + 1.5)
 		game.sound.at("raio", center, 1.3, 0.8)
 		game.sound.at("trovao", center, 0.7, 1.4)])
 	# De kunai em kunai, sempre pelo meio dele: uma estrela de sete pontas.
@@ -890,6 +896,8 @@ func _trovoada() -> Array:
 				game.sound.at("raio", b, 0.9)
 			if k == 0:
 				_shot(_p(4.4, 1.5, 2.2), _p(5.4, 2.0, -1.6), _of(_v), _of(_v), 0.95, 50.0)
+			if god != null:
+				god.toll(k)
 			_bite(13.0)])
 	beats.append_array([[1.90, func():
 		# De costas para o rival, a guardar a katana.
@@ -916,6 +924,10 @@ func _trovoada() -> Array:
 			var a := TAU * k / 5.0 + 0.9
 			far.append(game.map.near(center + Vector3(sin(a), 0, cos(a)) * ring * 2.0))
 		game.grand.storm(center, [{"sitios": nails, "quando": 0.13}, {"sitios": far, "quando": 0.32}], game.Steel.ramp(_f.skin, _tone))
+		if god != null:
+			god.toll(-1)
+			game.grand.thunder([center], game.Steel.ramp(_f.skin, _tone), 4.2, 0.70)
+			game.look.tower(center, 0.6, 5.0, 6.0, _tone, 0.6)
 		game.look.later(0.13, func() -> void: game.sound.at("trovao", center, 1.1, 0.9))
 		game.look.later(0.32, func() -> void:
 			game.sound.at("trovao", center, 1.2, 0.72)
@@ -1372,8 +1384,8 @@ func awaken(f) -> void:
 	game.hud.scene(true)
 	game.map.night(true)
 	game.map.board(tr("DESPERTAR"), _tone, 1.8)
-	if f.base == 3:
-		var made := _florir()
+	var made: Array = _florir() if f.base == 3 else game.forms.scene(f, self)
+	if not made.is_empty():
 		_beats = made[0]
 		_end = made[1]
 		return

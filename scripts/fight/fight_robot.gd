@@ -336,7 +336,7 @@ func _blur(dt: float) -> void:
 		motion.smear.trail(motion, dt, 0.120 if state == "livre" and speed > 5.0 else 0.085, 3 if _cutting() else -1)      # o braço da espada já deixa o crescente
 
 func blade() -> bool:
-	return kit.escola in ["lamina", "ninja", "foice", "vazio", "cavaleiro", "lanceiro"]
+	return kit.escola in ["lamina", "ninja", "trovao", "foice", "vazio", "cavaleiro", "lanceiro"]
 
 ## O ECLIPSE RUBRO: a foice é larga, apanha de longe e puxa (fight_reaper.gd).
 func scythe() -> bool:
@@ -344,7 +344,7 @@ func scythe() -> bool:
 
 ## O FAÍSCA: só bate de perto, mas está sempre noutro sítio (fight_ninja.gd).
 func ninja() -> bool:
-	return kit.escola == "ninja"
+	return kit.escola in ["ninja", "trovao"]
 
 ## O BROTO: rege as plantas em vez de bater com as mãos.
 func gardener() -> bool:
@@ -441,10 +441,12 @@ func forget() -> void:
 func enter(what: String) -> void:
 	if gardener() and what != state:
 		_leave_plants(what)
+	if awake and what != state and "guarda" in [state, what] and game.forms.mod(self) != null:
+		game.forms.mod(self).shield(self, what == "guarda")
 	if ninja():
 		if state == "energia" and what != state:
 			game.ninja.seals(self, false)
-		sheathed = what in ["energia", "entra", "vence"]
+		sheathed = what in ["energia", "entra", "vence"] and kit.escola == "ninja"
 		if what in ["voa", "chao", "preso", "quebrada"]:
 			_flip[1] = 99.0
 	state = what
@@ -620,11 +622,11 @@ func _free_move(dt: float) -> void:
 	if ground and guarding:
 		enter("guarda")
 		pricks = 0.0
-		play({"jardim": "bloqueia_flor", "florido": "bloqueia_florido", "ninja": "bloqueia_ninja"}.get(kit.escola, "bloqueia_lamina" if blade() else "bloqueia"), 1.0, 0.04)
+		play({"jardim": "bloqueia_flor", "florido": "bloqueia_florido", "ninja": "bloqueia_ninja", "trovao": "bloqueia_trovao"}.get(kit.escola, "bloqueia_lamina" if blade() else "bloqueia"), 1.0, 0.04)
 		return
 	if ground and charging:
 		enter("energia")
-		play({"jardim": "energia_flor", "florido": "energia_flor", "ninja": "nin_selos"}.get(kit.escola, "energia"), 1.0, 0.10)
+		play({"jardim": "energia_flor", "florido": "energia_flor", "ninja": "nin_selos", "trovao": "energia_trovao"}.get(kit.escola, "energia"), 1.0, 0.10)
 		game.charge_starts(self)
 		return
 	var most: float = float(kit.vel) * (1.12 if awake else 1.0)

@@ -9,6 +9,9 @@ uniform float tamanho = 0.07;
 uniform float estica = 1.0;                     // 1 = redondas; mais = riscos a subir
 uniform vec3 cor_a = vec3(1.0, 0.92, 0.55);
 uniform vec3 cor_b = vec3(1.0, 0.70, 0.85);
+uniform vec4 corte = vec4(0.0);                 // com dois mundos: do outro lado da fronteira o ar é o do outro
+uniform vec3 cor_c = vec3(1.0);
+uniform vec3 cor_d = vec3(1.0);
 varying vec3 cor;
 
 void vertex() {
@@ -17,7 +20,8 @@ void vertex() {
 	vec3 c = vec3((r.x * 2.0 - 1.0) * caixa.x + sin(TIME * (0.4 + r.w) + r.z * 30.0) * 0.6, h * caixa.y,
 		(r.z * 2.0 - 1.0) * caixa.z + cos(TIME * (0.5 + r.w) + r.x * 30.0) * 0.6);
 	float s = tamanho * (0.45 + 1.1 * fract(r.w * 5.3)) * smoothstep(0.0, 0.08, h) * smoothstep(1.0, 0.7, h) * step(fract(r.w * 9.1), quanto);
-	cor = mix(cor_a, cor_b, r.z) * (0.55 + 0.45 * sin(TIME * (2.0 + 4.0 * r.x) + r.z * 40.0));
+	bool meu = corte.w == 0.0 || dot(c.xz, corte.xy) > corte.z;
+	cor = (meu ? mix(cor_a, cor_b, r.z) : mix(cor_c, cor_d, r.z)) * (0.55 + 0.45 * sin(TIME * (2.0 + 4.0 * r.x) + r.z * 40.0));
 	VERTEX = c + (INV_VIEW_MATRIX[0].xyz * VERTEX.x + mix(INV_VIEW_MATRIX[1].xyz, vec3(0.0, 1.0, 0.0), clamp(estica - 1.0, 0.0, 1.0)) * VERTEX.y * estica) * s;
 }
 

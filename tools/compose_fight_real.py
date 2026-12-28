@@ -35,7 +35,7 @@ PACOTES = {
     "pal": "applause-in-a-large-hall-or-church", "gri": "female-warrior-cheer", "gai": "solo-seagull-sound-effects", "fog": "fire-crackling", "lar": "fireplace-sound-loop", "tam": "horde-war-drums-loop",
     "bat": "52-cc0-drums-and-synths", "ove": "overloading-sound", "med": "medieval-sound-effects-weapon-impacts",
     "ani": "determination-anime-style-music", "per": "determined-pursuit-epic-orchestra-loop", "bos": "boss-battle-music",
-    "kot": "bosskoto",
+    "kot": "bosskoto", "nen": "boss-battle-2-symphonic-metal",
 }
 _LISTAS: dict = {}
 
@@ -874,6 +874,13 @@ def _(k):       # dois punhos de toneladas no chão
     return cola(mistura((x("cem", "slam_03", .5, ("hp", 36, 1), tons=-4), 0, 0), (x("exp", "chunky_explosion", 1.5, ("hp", 28, 1), ("lp", 5000, 1), tons=de([-3, -5], k)), 0, 0), (x("rpg", "item_stone_01", .5, ("hp", 90, 1), tons=-9), 0, -3), (x("que", "rock_breaking_02", .8, ("hp", 300, 1), tons=-4), 40, -7), (g("mace norse sword blade", k, .6, ("hp", 200, 1), tons=-10), 0, -7), (x("rpg", "stones_03", .8, ("hp", 300, 1), tons=-3), 260, -12), (estrondo(96, 27, 1.1, 3.0, seed=k), 0, 2)), 2.4, 4.0, -14.0, 1.3, 3800.0, 12)
 
 
+@receita("taiko", 3, -11.0)
+def _(k):       # um tambor da altura de uma pessoa: a baqueta grossa, a pele que desce e a caixa toda a tremer
+    toque = tudo("tam", "hector", 2).mean(1)[int(de([11.775, 13.045, 5.665], k) * SR):][:int(.34 * SR)]
+    return cola(mistura((n(eq(fim(toque, .34), ("hp", 48, 1), ("lp", 6500, 1))), 0, 0), (x("bat", de(["kick5", "kick6", "kick2"], k), .8, ("hp", 40, 1), ("lp", 2600, 1), tons=-2), 0, -2),
+        (x("mad", "impactwood15", .30, ("hp", 170, 1), ("lp", 4200, 1), tons=-4), 0, -10), (estrondo(132, 62, .95, 1.5, seed=k), 0, -1), (estrondo(196, 124, .55, 1.2, seed=k + 4), 4, -10)), 2.2, 3.5, -15.0, 1.1, 3600.0, 21 + k)
+
+
 @receita("aspira", 2, -14.0, True)
 def _(k):       # o buraco negro puxa tudo
     d = 1.8
@@ -1049,11 +1056,13 @@ def _ar_navio():
 
 
 # ================================================================ as músicas (já vêm sem emenda)
-def _musica(pacote, nome, corte=None):
+def _musica(pacote, nome, corte=None, junta=None):
     """`corte`: (de, até) em segundos, dois compassos iguais da música. O que vinha a seguir ao fim entra no princípio, para não se
-    ouvir a emenda."""
+    ouvir a emenda. `junta`: o que se toca por cima."""
     def fn():
         a = tudo(pacote, nome, 2)
+        if junta:
+            a = junta(a)
         if corte:
             de, ate = (int(round(q * SR)) for q in corte)
             volta = int(.6 * SR)
@@ -1068,10 +1077,21 @@ def _musica(pacote, nome, corte=None):
     return fn
 
 
+def _guerra(a):
+    """Os tambores de guerra (8 compassos a 130) por cima da música (16 a 145): andam mais depressa, e por isso soam um tom acima."""
+    t = tudo("tam", "hector", 2)
+    meio = len(a) // 2
+    t = np.stack([np.interp(np.arange(meio) * len(t) / meio, np.arange(len(t)), t[:, c]) for c in (0, 1)], 1)
+    t = np.concatenate([t, t, np.zeros((len(a) - 2 * meio, 2))])
+    return a + eq(t, ("hs", 6000, -4.0)) * (np.sqrt((a ** 2).mean()) / np.sqrt((t ** 2).mean())) * db(-3.5)
+
+
 CICLOS = {"ar_estadio": (_ar_estadio, -23.0, 3), "ar_navio": (_ar_navio, -24.0, 3), "musica_estadio": (_musica("ani", "determination"), -15.0, 3.5), "musica_navio": (_musica("per", "pursuit_loop"), -15.0, 3.5),
     "musica_final": (_musica("bos", "looping]"), -15.0, 3.5),
     # A transformação do BROTO: 32 compassos a 130, a começar onde a música rebenta.
-    "musica_flor": (_musica("kot", "boss_koto", (.460 + 8 * 240 / 130, .460 + 40 * 240 / 130)), -14.0, 3.5)}
+    "musica_flor": (_musica("kot", "boss_koto", (.460 + 8 * 240 / 130, .460 + 40 * 240 / 130)), -14.0, 3.5),
+    # A do FAÍSCA: guitarras e orquestra a 145, com tambores de guerra. (No pacote os nomes dos dois ficheiros estão trocados.)
+    "musica_trovao": (_musica("nen", "opening", None, _guerra), -14.0, 3.5)}
 
 
 # ================================================================ fazer

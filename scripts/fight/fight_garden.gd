@@ -421,11 +421,15 @@ func open(at: Vector3) -> void:
 	for g in _giants:
 		g.k = 0.0
 
-func shut() -> void:
+## `now`: já não se vê nada dele (o mundo do outro passou-lhe por cima, ou a ronda acabou).
+func shut(now := false) -> void:
 	_open = false
+	if now and _place != null and _place.visible and _peek <= 0.0:
+		_place.visible = false
 
-## Chamado por fight_forms.gd em cada imagem: até onde a onda chegou, quanto do jardim já se vê e quão escura está a cena.
-func bloom(at: Vector3, reach: float, much: float, night: float, dt: float) -> void:
+## Chamado por fight_forms.gd em cada imagem: a camada do jardim (até onde a onda chegou e, se houver outro mundo, por onde passa a
+## fronteira), quanto dele já se vê e quão escura está a cena.
+func bloom(lay: Dictionary, much: float, night: float, dt: float) -> void:
 	if _place == null or not _place.visible:
 		return
 	_peek -= dt
@@ -437,11 +441,14 @@ func bloom(at: Vector3, reach: float, much: float, night: float, dt: float) -> v
 		if f.visible and feet.size() < 2 and f.state != "fora":
 			feet.append(f.position)
 	for mat in _meadow:
-		mat.set_shader_parameter("onda", reach * much)
+		mat.set_shader_parameter("onda", float(lay.get("reach", 0.0)) * much)
+		mat.set_shader_parameter("corte", lay.get("cut", Vector4.ZERO))
+		mat.set_shader_parameter("outra", lay.get("foe", Vector3.ZERO))
 		mat.set_shader_parameter("noite", night)
 		mat.set_shader_parameter("pe_a", feet[0] if feet.size() > 0 else Vector3.ONE * 99.0)
 		mat.set_shader_parameter("pe_b", feet[1] if feet.size() > 1 else Vector3.ONE * 99.0)
 	_rain.set_shader_parameter("quanto", much if _open else much * 0.6)
+	_rain.set_shader_parameter("corte", lay.get("cut", Vector4.ZERO))
 	# As da borda crescem quando a onda lhes toca, e encolhem-se se ficarem entre a câmara e a luta.
 	var eye: Vector3 = game.camera.global_position * Vector3(1, 0, 1)
 	var look: Vector3 = (feet[0] if feet.size() > 0 else Vector3.ZERO) * Vector3(1, 0, 1)
@@ -451,7 +458,7 @@ func bloom(at: Vector3, reach: float, much: float, night: float, dt: float) -> v
 		var to: Vector3 = g.at - eye
 		var along := clampf(to.dot(line) / (far * far), 0.0, 1.0)
 		var clear := (to - line * along).length() > 1.5 * float(g.size) + 0.4 and to.length() > 2.4 * float(g.size)
-		var want: float = 1.0 if _open and clear and reach > (g.at as Vector3).distance_to(at) - 1.0 else 0.0
+		var want: float = 1.0 if _open and clear and game.forms.holds(lay, g.at) else 0.0
 		g.k = move_toward(float(g.k), want, dt * (1.5 if want > 0.5 else 3.6))
 		if absf(float(g.k) - float(g.is)) > 0.002:
 			g.is = g.k
