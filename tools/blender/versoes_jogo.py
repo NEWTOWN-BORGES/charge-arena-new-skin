@@ -107,6 +107,24 @@ def broto_flor(v):
     return parts, nodes
 
 
+def faisca_celeste(v):
+    """A transformação da LUTA: o anel roda devagar com os seus oito tambores, e as faixas do céu baloiçam cada uma por si."""
+    v.APART = True
+    parts = {f"sash{k}{i}": loose(v.sash, k, s) for k in range(len(v.SASHES)) for i, s in enumerate((1, -1))}
+    for n, (k, side) in enumerate((k, side) for k in range(len(v.DRUMS)) for side in (1, -1)):
+        parts[f"drum{n}"] = lambda p, k=k, side=side: [v.drum(v.Flat(jogo.Placed(p)), v.drum_frame(k, side)), v.lit(v.Flat(jogo.Placed(p)), k, side)]
+
+    def nodes(entry, prefix):
+        for one in entry["nodes"]:
+            if one["name"] == "RStorm":
+                one["float"] = [0.0, 1.0, 0.0, 0.07, *bj.vec(Vector((0, 0, 1))), 0.42]
+        for k, (way, *_more) in enumerate(v.SASHES):
+            for i, s in enumerate((1, -1)):
+                x, y, z = way[0]
+                node(entry, prefix, f"RSash{k}{i}", f"sash{k}{i}", (s * x, y, z), swing=[*bj.vec(Vector((1.0, 0.0, 0.45 * s)).normalized()), 0.115 - 0.02 * k, 1.25 + 0.35 * k, 1.4 * i + 0.7 * k])
+    return parts, nodes
+
+
 def bigorna_forja(v):
     v.APART = True
     parts = {f"fire{k}": loose(v.flames, k) for k in range(len(v.CHIMNEYS))}
@@ -149,6 +167,7 @@ VERSIONS = {        # módulo do modelo: (cozinheiro, prefixo, ficheiro, o que t
     "bigorna_forja": ("bigorna_novo_jogo", "bigornaf_", "bigornaforja.glb", bigorna_forja),
     "rosca_turbo": ("rosca_novo_jogo", "roscat_", "roscaturbo.glb", rosca_turbo),
     "faisca_tempestade": ("faisca_novo_jogo", "faiscat_", "faiscatempestade.glb", None),
+    "faisca_celeste": ("faisca_novo_jogo", "faiscac_", "faiscaceleste.glb", faisca_celeste),
     "batida_neon": ("batida_novo_jogo", "batidax_", "batidaneon.glb", None),
     "gancho_negro_novo": ("gancho_novo_jogo", "ganchoz_", "ganchonegro.glb", gancho_negro_novo),
 }
