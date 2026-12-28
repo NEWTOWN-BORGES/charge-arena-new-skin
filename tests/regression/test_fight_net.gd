@@ -86,8 +86,10 @@ func run() -> void:
 	await process_frame
 	host.change_place("navio")
 	guest.change_place("treino")
-	host.picks = [7, 0, 10]
-	guest.picks = [3, 5, 9]
+	# Quem comanda cada equipa: dois dos que se transformam (DUELO=7,3 troca-os).
+	var duel := Array((OS.get_environment("DUELO") if OS.has_environment("DUELO") else "9,3").split(",")).map(func(k): return int(k))
+	host.picks = [duel[0], 0, 10]
+	guest.picks = [duel[1], 5, 8]
 	check(host.net.host(), "One player opens a room")
 	host.hud.open_menu()
 	guest.net.seek()
@@ -101,7 +103,7 @@ func run() -> void:
 	guest.net.want(true)
 	check(await until(func(): return host.net.live and guest.net.live, 8.0), "Both ready: it starts")
 	check(guest.place == "navio" and host.my_team == 0 and guest.my_team == 1 and host.sides.all(func(s): return s.brain == null) and guest.sides.all(func(s): return s.brain == null)
-		and range(6).all(func(k): return host.pilots[k].skin == guest.pilots[k].skin) and guest.leader(1).skin == 3 and guest.leader(0).skin == 7, "Same ring, same six robots, each player with their own team and no computer")
+		and range(6).all(func(k): return host.pilots[k].skin == guest.pilots[k].skin) and guest.leader(1).skin == duel[1] and guest.leader(0).skin == duel[0], "Same ring, same six robots, each player with their own team and no computer")
 	# A mesma luta nos dois, com o convidado a desenhar mais devagar.
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 11
@@ -146,8 +148,8 @@ func run() -> void:
 		g.sides[0].life = 380.0
 		g.sides[1].life = 380.0
 	bloom = true
-	var opened: bool = await until_step(func(): return [host, guest].all(func(g): return g.leader(0).skin == 87 and g.leader(1).skin == 83 and g.phase == "luta"), dice, 2400)
-	check(opened and [host, guest].all(func(g): return g.forms.who != null and g.garden._open and g.forms.world.on(7)), "BROTO blooms and FAÍSCA becomes the thunder god, on both screens")
+	var opened: bool = await until_step(func(): return [host, guest].all(func(g): return g.leader(0).skin == 80 + duel[0] and g.leader(1).skin == 80 + duel[1] and g.phase == "luta"), dice, 2400)
+	check(opened and [host, guest].all(func(g): return g.forms.who != null and duel.all(func(k): return g.garden._open if k == 3 else g.forms.world.on(k))), "Both leaders transform, each with a world of its own, on both screens (%s)" % str(duel))
 	bloom = false
 	var right: int = guest.net.fixes
 	await fight(900, dice)
