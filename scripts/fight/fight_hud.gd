@@ -1036,11 +1036,12 @@ func show_pause(on: bool, help := false) -> void:
 	how.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	how.add_theme_constant_override("h_separation", int(3.0 * unit))
 	how.add_theme_constant_override("v_separation", int(0.7 * unit))
-	for pair in [[tr("ATAQUE"), tr("Carrega seguido; ao terceiro golpe, a alavanca muda o fim: para o rival lança-o ao ar, para trás espeta-o no chão, para o lado atira-o longe.")],
+	for pair in [[tr("ATAQUE"), tr("Carrega seguido. Com a alavanca para o rival lança-o ao ar, para trás espeta-o no chão, para o lado atira-o longe: cada uma, uma vez por combo, e o combo continua.")],
+			[tr("REMATE"), tr("Os golpes deixam marcas no rival (os arcos à volta do ATAQUE). Acerta e MANTÉM o ATAQUE: viras-lhe as costas e elas rebentam. Marcas de robôs diferentes doem mais.")],
 			[tr("GUARDA"), tr("Defende.")],
 			[tr("FUGIR DE UM COMBO"), tr("GUARDA: apareces atrás dele (um losango). ENERGIA: afasta-o (45). Assistente: vem buscar-te. SALTO: no ar, endireita-te.")],
 			[tr("INVESTIDA"), tr("Corre para o rival, por cima dos disparos.")], [tr("ENERGIA"), tr("Mantém para carregar: paga as abilidades, a investida e a ultimate.")],
-			[tr("ASSISTENTES"), tr("Toca para os chamar. Mantém para trocar de líder, mesmo a meio de um combo.")], [tr("DESPERTAR"), tr("Sempre que quiseres. Outro toque desfaz.") if game.drill else tr("Com pouca vida, uma vez por ronda: a forma de elite.")]]:
+			[tr("ASSISTENTES"), tr("Toca para os chamar: a meio de um combo, continuam-no com golpes deles. Mantém para trocar de líder.")], [tr("DESPERTAR"), tr("Sempre que quiseres. Outro toque desfaz.") if game.drill else tr("Com pouca vida, uma vez por ronda: a forma de elite.")]]:
 		how.add_child(_line(pair[0], 2.8 * unit, SUN, true))
 		var l := _line(pair[1], 2.3 * unit, PALE)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
