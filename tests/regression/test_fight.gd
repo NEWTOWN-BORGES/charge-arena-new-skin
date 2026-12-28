@@ -477,10 +477,10 @@ func shadow() -> void:
 	await frames(260)
 	check(g.ninja.flying.is_empty() and g.ninja.stuck.is_empty() and g.ninja._shades.is_empty(), "No kunai or shadow is left behind")
 	# O robô a mandar nele está sempre em cima do rival.
-	# (Numa luta só, um lançamento comprido muda tudo: vai de 2 a 7 m. Por isso são cinco, com sementes fixas.)
+	# (Numa luta só, um lançamento comprido muda tudo: vai de 2 a 7 m. Por isso são dez, com sementes fixas.)
 	var far := 0.0
 	var hurt := true
-	for fight in 5:
+	for fight in 10:
 		fresh([7, 3, 10], [0, 1, 5], 9.0)
 		seed(fight + 1)
 		var b = Brain.new()
@@ -488,7 +488,7 @@ func shadow() -> void:
 		g.sides[0].brain = b
 		for k in 480:
 			await step()
-			far += g.leader(0).position.distance_to(g.leader(1).position) / 2400.0
+			far += g.leader(0).position.distance_to(g.leader(1).position) / 4800.0
 		hurt = hurt and g.sides[1].life < Rules.LIFE * 0.9
 	check(far < 4.6 and hurt, "Played by the game, it is all over the rival (%.1f m on average)" % far)
 

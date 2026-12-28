@@ -944,7 +944,7 @@ func show_pause(on: bool, help := false) -> void:
 	for pair in [[tr("ATAQUE"), tr("Carrega seguido; ao terceiro golpe, a alavanca muda o fim: para o rival lança-o ao ar, para trás espeta-o no chão, para o lado atira-o longe.")],
 			[tr("GUARDA"), tr("Defende. Carregada mesmo quando levas um golpe, trocas de sítio e apareces atrás dele (gasta um losango).")],
 			[tr("INVESTIDA"), tr("Corre para o rival, por cima dos disparos.")], [tr("ENERGIA"), tr("Mantém para carregar: paga as abilidades, a investida e a ultimate.")],
-			[tr("ASSISTENTES"), tr("Toca para os chamar. Mantém para trocar de líder, mesmo a meio de um combo.")], [tr("DESPERTAR"), tr("Com pouca vida, uma vez por ronda: a forma de elite.")]]:
+			[tr("ASSISTENTES"), tr("Toca para os chamar. Mantém para trocar de líder, mesmo a meio de um combo.")], [tr("DESPERTAR"), tr("Sempre que quiseres. Outro toque desfaz.") if game.drill else tr("Com pouca vida, uma vez por ronda: a forma de elite.")]]:
 		how.add_child(_line(pair[0], 2.8 * unit, SUN, true))
 		var l := _line(pair[1], 2.3 * unit, PALE)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
