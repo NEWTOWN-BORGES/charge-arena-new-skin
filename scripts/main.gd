@@ -237,6 +237,7 @@ func _ready() -> void:
 	hud.arena_view = arena
 	hud.skin_selected.connect(select_skin)
 	hud.skin_previewed.connect(preview_skin_music)
+	hud.form_previewed.connect(func(key: String, path: String): hud.viewer_tape = music.play_form(key, path))
 	hud.skin_preview_closed.connect(restore_skin_music)
 	hud.sync_skins(skins)
 	dress_pilots(0)

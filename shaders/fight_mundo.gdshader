@@ -13,6 +13,7 @@ uniform float foge = 0.0;             // 1: encolhe-se à volta dos pés de quem
 uniform vec3 pe_a = vec3(99.0);
 uniform vec3 pe_b = vec3(99.0);
 uniform vec3 tinge = vec3(1.0);
+uniform vec4 ar = vec4(0.0);           // quanto se perde na cor do ar, ao longe (no hangar)
 uniform vec3 luzes = vec3(1.0, 0.86, 0.42);   // a cor de que se acende
 varying float acende;
 varying float tom;
@@ -101,4 +102,6 @@ void fragment() {
 	ALBEDO = to_srgb(ALBEDO);
 	EMISSION = to_srgb(EMISSION);
 #endif
+	ALBEDO *= 1.0 - ar.a;
+	EMISSION = mix(EMISSION, ar.rgb, ar.a);
 }

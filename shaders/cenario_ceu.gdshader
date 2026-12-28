@@ -17,6 +17,7 @@ uniform vec3 cloud_dark = vec3(0.62, 0.66, 0.78);
 uniform float stars = 0.0;
 uniform float eclipse = 0.0;      // o sol tapado: um disco negro com a coroa a arder
 uniform float clarao = 0.0;       // um relâmpago por trás das nuvens
+uniform float ganho = 1.0;        // mais escuro enquanto o robô se transforma
 uniform sampler2D ruido : filter_linear_mipmap, repeat_enable;
 
 float hash(vec2 p) {
@@ -60,5 +61,5 @@ void fragment() {
 	}
 	c += vec3(0.30, 0.34, 0.52) * clarao * smoothstep(0.0, 0.4, h);
 	c += (hash(floor(FRAGCOORD.xy)) - 0.5) * 0.008;
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(c * pow(ganho, 0.4545), 1.0);
 }

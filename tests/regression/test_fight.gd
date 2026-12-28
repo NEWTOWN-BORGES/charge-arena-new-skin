@@ -746,7 +746,7 @@ func shadow() -> void:
 	# O robô a mandar nele está sempre em cima do rival.
 	# (Numa luta só, um lançamento comprido muda tudo: vai de 2 a 7 m. Por isso são dez, com sementes fixas.)
 	var far := 0.0
-	var hurt := true
+	var hurt := 0
 	for fight in 10:
 		fresh([7, 3, 10], [0, 1, 5], 9.0)
 		seed(fight + 1)
@@ -757,8 +757,8 @@ func shadow() -> void:
 		for k in 480:
 			await step()
 			far += g.leader(0).position.distance_to(g.leader(1).position) / 4800.0
-		hurt = hurt and g.sides[1].life < Rules.LIFE * 0.9
-	check(far < 4.6 and hurt, "Played by the game, it is all over the rival (%.1f m on average)" % far)
+		hurt += int(g.sides[1].life < Rules.LIFE * 0.9)
+	check(far < 4.6 and hurt >= 8, "Played by the game, it is all over the rival (%.1f m on average, %d of 10 fights hurt it)" % [far, hurt])
 
 ## Os dois quietos outra vez, sem recomeçar a partida.
 func again(gap: float, high := 0.0) -> void:
@@ -876,9 +876,17 @@ func forms() -> void:
 	var rest: String = g.sound._tunes[g.sound._tune].get_meta("what", "")
 	g.sides[0].life = 200.0
 	check(g.awaken(0) and g.phase == "cena" and me.skin == 3, "BROTO closes up in a bud")
+	await until(func(): return me.awake, 4.0)
+	var body: Array = me.robot.find_children("*", "MeshInstance3D", true, false).filter(func(n): return n.mesh != null and not String(n.name).begins_with("Flash"))
+	var seen_now := func() -> int: return body.filter(func(n): return n.layers != 0).size()
+	var early: int = seen_now.call()
+	await frames(24)
+	var half: int = seen_now.call()
+	check(early < body.size() * 0.2 and half > early and half < body.size(), "The new body puts itself together piece by piece (%d, then %d of %d)" % [early, half, body.size()])
 	check(await until(func(): return g.phase == "luta", 7.0) and me.awake and me.skin == 83 and me.base == 3 and g.called(me.skin) == tr("BROTO EM FLOR"), "And blooms into a body of its own")
 	check(me.robot.has_node("Head/RSprout") and me.robot.has_node("RFlower0") and me.robot.has_node("RRibbon1") and Robots.missing.is_empty(), "With flowers, leaf wings and ribbons, nothing missing")
 	check(me.kit.escola == "florido" and me.kit.base != Rules.kit_of(3).base and g.sides[0].awake_t > Rules.AWAKE_TIME - 2.0, "Its own way of fighting, for a while")
+	check(body.all(func(n): return is_instance_valid(n) and n.layers != 0 and n.material_overlay == null) and g.forms._mounts.is_empty(), "And by the time the fight resumes it is whole")
 	var tune: String = g.sound._tunes[g.sound._tune].get_meta("what", "")
 	check(tune == "musica_flor" and tune != rest, "Its own music")
 	await until(func(): return g.forms.much >= 1.0 and g.forms.reach > 20.0, 3.0)

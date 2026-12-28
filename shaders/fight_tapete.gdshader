@@ -17,10 +17,11 @@ uniform vec3 cor_d = vec3(1.0, 0.72, 0.85);     // as pétalas caídas
 uniform float noite = 0.0;
 uniform vec4 corte = vec4(0.0);                 // a fronteira: para que lado fica este mundo (xz), a que distância do meio, e 1 ou -1 (0 = não há outro)
 uniform vec3 outra = vec3(0.0);                 // de onde veio a onda do outro e até onde já chegou
+uniform float miudo = 1.0;                      // no hangar, que se vê de perto, o desenho é mais miúdo (e tudo o resto se mede nele)
 varying vec2 w;
 
 void vertex() {
-	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz * miudo;
 }
 
 float acaso(vec2 p) {

@@ -6,6 +6,7 @@ uniform sampler2D luz : filter_linear_mipmap, repeat_disable;
 uniform float vira = 0.0;
 uniform float vento = 1.0;
 uniform float pulso = 1.0;
+uniform float ganho = 1.0;
 varying vec3 at;
 
 void vertex() {
@@ -25,5 +26,5 @@ void fragment() {
 			c = vec3(0.25, 0.78, 1.0) * force;
 		}
 	}
-	ALBEDO = min(c * 2.0, c * 1.33484 + 0.018416) * mix(1.0, sqrt(pulso), COLOR.r);
+	ALBEDO = min(c * 2.0, c * 1.33484 + 0.018416) * mix(1.0, sqrt(pulso), COLOR.r) * pow(ganho, 0.4545);
 }

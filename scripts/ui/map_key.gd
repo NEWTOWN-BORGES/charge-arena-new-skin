@@ -10,6 +10,11 @@ var icon_id := "":
 	set(value):
 		icon_id = value
 		queue_redraw()
+# A cor do ícone, se não é a das outras teclas (a da transformação, no hangar).
+var tone := Color(0, 0, 0, 0):
+	set(value):
+		tone = value
+		queue_redraw()
 var caption := "":
 	set(value):
 		caption = value
@@ -104,7 +109,7 @@ func _draw() -> void:
 				big -= 1
 			draw_string(font, Vector2(0, size.y * 0.5 + big * 0.40), words, HORIZONTAL_ALIGNMENT_CENTER, size.x, big, ink if chosen else UiKit.MUTED)
 		_:
-			glyph(size * 0.5, icon_id, ink)
+			glyph(size * 0.5, icon_id, tone if tone.a > 0.0 and not disabled else ink)
 
 ## A placa presa à borda: o lado de dentro inclinado como as teclas da barra, um contorno escuro para se destacar do mapa e a
 ## seta em grande.
@@ -149,6 +154,7 @@ static func draw_glyph(on: CanvasItem, c: Vector2, id: String, ink: Color, k: fl
 		return
 	var cell: int = ORDER.find("voltar" if id == "esquerda" else id)
 	if cell < 0:
+		draw_power(on, c, id, ink, 52.0 * k)
 		return
 	var side := 34.0 * k
 	on.draw_texture_rect_region(SHEET, Rect2(c - Vector2(side, side) * 0.5, Vector2(side, side)), Rect2(cell % 6 * 128, cell / 6 * 128, 128, 128), ink)

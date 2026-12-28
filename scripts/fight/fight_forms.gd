@@ -13,6 +13,7 @@ const CARPET := preload("res://shaders/fight_tapete.gdshader")
 const DUST := preload("res://shaders/fight_poalha.gdshader")
 const Robots = preload("res://scripts/presentation/robots.gd")
 const World = preload("res://scripts/fight/fight_world.gd")
+const Pecas = preload("res://scripts/presentation/pecas.gd")
 const NOISE := preload("res://art/fps/ruido.png")
 const CLOUDS := preload("res://art/fight/nuvens.png")
 ## O que cada forma tem de só seu, por robô base.
@@ -53,6 +54,7 @@ var _skies: Array = []
 var _now := {}                         # as cores que se veem agora, a caminho das que se querem
 var _base := {}                        # e as do campo
 var _busy := 0.0
+var _mounts: Array = []                # os corpos que se estão a montar: {pecas, tom, t}
 var _of = null                         # o campo a que isto está agarrado
 var _motes: MultiMeshInstance3D
 var _air: ShaderMaterial
@@ -193,6 +195,7 @@ func begin(f, music := true) -> void:
 	who = f
 	place = place_of(f)
 	_busy = 2.5
+	assemble(f)
 	if mod(f) != null:
 		mod(f).begin(f)
 	if music:
@@ -292,6 +295,7 @@ func _tones() -> void:
 
 ## Entre rondas e à saída: tudo como o campo é, de uma vez.
 func clear() -> void:
+	_mounts.clear()
 	who = null
 	other = null
 	much = 0.0
@@ -425,12 +429,50 @@ func _sparks(a: Dictionary, b: Dictionary, way: Vector2, dt: float) -> void:
 	else:
 		game.fx.embers(spot, tone, 5, 2.4, 0.055, 0.7, Vector3.UP, 40.0, 0.3)
 
+## O corpo de quem acaba de despertar monta-se peça a peça por baixo do clarão, dos pés à cabeça, com os adereços no fim. É só o que se
+## vê: para a luta ele já está inteiro.
+func assemble(f) -> void:
+	finish_mounts()
+	var list := Pecas.of(f.robot, f.shot, Robots.AWAKE[f.base][2] if Robots.AWAKE.has(f.base) else [])
+	for g in list:
+		g.quando = 0.10 + 0.060 * float(g.faixa) if g.adorno < 0 else 0.66 + 0.034 * float(g.adorno)
+		Pecas.seed(g)
+	_mounts.append({"pecas": list, "tom": f.shot, "t": 0.0})
+
+func _mount(dt: float) -> void:
+	for k in range(_mounts.size() - 1, -1, -1):
+		var one: Dictionary = _mounts[k]
+		one.t += dt
+		var left := false
+		for g in one.pecas:
+			if g.feito:
+				continue
+			left = true
+			var part = g.pecas[0][0]
+			if not is_instance_valid(part) or not part.is_inside_tree():     # já não é o corpo dele
+				g.feito = true
+			elif Pecas.enter(g, one.t):
+				if g.adorno >= 0:
+					game.fx.glow(Pecas.spot(g), one.tom, 0.7, 0.18, 1.4)
+				elif randf() < 0.4:
+					game.fx.sparks(Pecas.spot(g), one.tom, 3, 3.0, 0.045, 0.3, Vector3.UP, 120.0, -5.0)
+		if not left:
+			_mounts.remove_at(k)
+
+## Acaba já o que estiver a meio.
+func finish_mounts() -> void:
+	for one in _mounts:
+		for g in one.pecas:
+			Pecas.rest(g)
+	_mounts.clear()
+
 ## O que é de cada forma e conta para a luta: anda ao passo do jogo, como os golpes.
 func step(dt: float) -> void:
 	for base in _mods:
 		_mods[base].tick(dt)
 
 func tick(dt: float) -> void:
+	_mount(dt)
 	if _busy <= 0.0 and who == null or _floors.is_empty() or _of != game.map:
 		return
 	_busy -= dt

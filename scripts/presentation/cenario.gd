@@ -286,6 +286,12 @@ func animate(dt: float, cam: Camera3D, mover, free: bool) -> void:
 		act_t += dt
 		mover.stage = _stage if weight > 0.001 else Callable()
 
+## Enquanto o robô se transforma (metamorfose.gd) o mundo dele escurece, para a luz ser só dele: 0 é como sempre.
+func dim(much: float) -> void:
+	for paint in [mat, sky]:
+		if paint != null:
+			paint.set_shader_parameter("ganho", pow(1.0 - 0.9 * much, 2.2))
+
 func _stage(p, dt: float, mover) -> void:
 	act(p, dt, mover, _ease(weight))
 

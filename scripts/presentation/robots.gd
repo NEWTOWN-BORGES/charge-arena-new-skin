@@ -40,6 +40,14 @@ const STATION_SKIN = 100
 const DUMMY_SKIN = 99                    # o boneco da sala de treino da LUTA
 # As transformações da LUTA (fight_rules.gd, FORM + o robô de origem): corpos que só lá aparecem e não se escolhem em lado nenhum.
 const FORMS := {81: "salvo_gala", 82: "orbita_gala", 83: "broto_flor", 84: "bigorna_gala", 86: "rosca_gala", 87: "faisca_celeste", 88: "batida_gala", 89: "gancho_gala"}
+## Os que já têm a transformação desenhada de raiz: a cor dela, o ficheiro do corpo e os adereços
+## novos, pela ordem em que nascem. (Os outros, por agora, só mudam de cor.) É por
+## aqui que o hangar sabe quem tem o botão (scripts/presentation/metamorfose.gd).
+const AWAKE := {3: [Color("ff8cc4"), "brotoflor", ["RRibbon", "RFlower", "RLeafWing", "Head/RSprout"]], 7: [Color("ffd23c"), "faiscaceleste", ["RSheathed", "RStorm"]]}
+
+static func form_of(index: int) -> int:
+	return 80 + index if AWAKE.has(index) else -1
+
 # Each robot's wall brick, by cast index: the robot's own thing, whatever its shape, on a base they all share, in the team's
 # colour (tools/blender/tijolos.py). A hard skin uses its boss's brick in its own colours, with a neon line round the base.
 const BRICKS = ["tijolo_bit", "tijolo_salvo", "tijolo_orbita", "tijolo_broto", "tijolo_bigorna", "tijolo_eclipse",

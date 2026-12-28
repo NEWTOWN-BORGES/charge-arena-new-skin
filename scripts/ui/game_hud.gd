@@ -48,6 +48,7 @@ signal skin_selected(index: int)
 signal cosmetic_bought(id: String)
 signal cosmetic_equipped(kind: String, id: String, skin: int)
 signal skin_previewed(index: int)
+signal form_previewed(key: String, path: String)
 signal skin_preview_closed
 var skin_strip: ScrollContainer
 var skin_music_note: Label
@@ -380,6 +381,11 @@ var viewer_wide := 0.6
 var viewer_room := Rect2()           # onde o robô cabe; desliza para viewer_goal() quando algo abre
 var viewer_turntable: Node3D
 var viewer_pilot: Node3D
+## A transformação que se vê no prato (metamorfose.gd), ou null. Vem do disco, com as suas peças, enquanto se olha para o robô.
+const FORM_SCENE := "res://scripts/presentation/metamorfose.gd"
+const FORM_FILES := [FORM_SCENE, "res://art/fight/flora.glb", "res://art/fight/jardim.glb", "res://art/fight/mundo_ceu.glb"]
+var viewer_form: Node3D
+var viewer_tape: AudioStreamPlayer      # por onde toca a música da forma (quem a põe a tocar é o main.gd)
 var viewer_skin = -1
 var viewer_locked = false
 # OFICINA state: the looks owned (set by main), the item being looked at, the open mode.
@@ -629,6 +635,11 @@ func build_skins_menu() -> void:
 	workshop_action = dock_key(hangar_dock, "")
 	workshop_action.pressed.connect(workshop_act)
 	workshop_action.hide()
+	# A transformação do robô, para quem já a tem (Robots.AWAKE): toca-se e ele muda, peça a peça; outra vez e volta atrás.
+	hangar_keys.forma = MapKey.make("key")
+	hangar_keys.forma.tooltip_text = "Transformar"
+	hangar_keys.forma.pressed.connect(toggle_form)
+	hangar_dock.add_child(hangar_keys.forma)
 	hangar_keys.menu = MapKey.make("key", "menu")
 	hangar_keys.menu.tooltip_text = "Menu"
 	hangar_keys.menu.pressed.connect(func(): open_hangar_sheet("menu"))
@@ -828,9 +839,14 @@ func renew_viewer_sky() -> void:
 
 ## Os cenários dos pilotos do lado vêm do disco noutra linha, enquanto se olha para este: passar ao seguinte não engasga.
 func fetch_neighbours() -> void:
+	if DisplayServer.get_name() == "headless":       # (sem ecrã, o desenhador a fingir não aguenta duas linhas ao mesmo tempo)
+		return
 	var wanted: Dictionary = {}
 	for dir in [1, -1]:
 		for path in Cenario.files(Cenario.of(wrapi(preview_index + dir, 0, Skins.in_game))):
+			wanted[path] = true
+	if Robots.form_of(preview_index) >= 0:           # e o que a transformação dele pede
+		for path in FORM_FILES + ["res://art/robots/%s.glb" % Robots.AWAKE[preview_index][1]]:
 			wanted[path] = true
 	for path in viewer_near.keys():
 		if not wanted.has(path) and viewer_near[path] != null:
@@ -986,9 +1002,13 @@ func frame_viewer() -> void:
 	var distance: float = (back + 0.15) * viewer_zoom
 	# Seen from as high as in the lobby, and swaying as slowly as there.
 	var tilt: float = VIEWER_TILT + viewer_pitch
+	if viewer_form != null:
+		distance *= viewer_form.push
 	if viewer_set is Cenario:
 		tilt = maxf(float(viewer_set.spec.tilt) + viewer_pitch, 0.02)      # nunca por baixo do chão dele
 		distance *= float(viewer_set.spec.back)
+	if viewer_form != null:
+		tilt = maxf(tilt + viewer_form.tilt, 0.02)
 	var yaw: float = sin(viewer_clock * 0.2) * 0.10
 	var focus := Vector3(0, middle, 0)
 	viewer_camera.transform = Transform3D(Basis(), focus + Vector3(sin(yaw) * cos(tilt), sin(tilt), cos(yaw) * cos(tilt)) * distance).looking_at(focus, Vector3.UP)
@@ -998,6 +1018,9 @@ func frame_viewer() -> void:
 	# (A wide one does not fill the height: it stands low, near its name, with the light above.)
 	var spare: float = maxf(room.size.y - viewer_tall / per_pixel, 0.0) * 0.28 if viewer_zoom >= 0.95 else 0.0
 	viewer_camera.v_offset = (room.get_center().y + spare - viewer.size.y * 0.5) * per_pixel
+	if viewer_form != null:
+		viewer_camera.h_offset += viewer_form.jolt.x * distance * 0.25
+		viewer_camera.v_offset += viewer_form.jolt.y * distance * 0.25
 	VideoSettings.PcLook.lens(viewer_camera, distance)
 
 ## How tall and how wide what stands on the turntable is, in world units.
@@ -1034,6 +1057,7 @@ func build_viewer_pilot() -> void:
 	var showcase = workshop_mode and workshop_pick.kind == "brick" and not locked
 	if viewer_skin == preview_index and viewer_locked == locked and viewer_paint == paint and viewer_brick_style == brick_style and viewer_brick_mode == showcase and is_instance_valid(viewer_pilot):
 		return
+	drop_form()
 	viewer_paint = paint
 	viewer_brick_style = brick_style
 	viewer_brick_mode = showcase
@@ -1141,10 +1165,77 @@ func pinch_span() -> float:
 	var points = viewer_touches.values()
 	return (points[0] as Vector2).distance_to(points[1])
 
+## Transforma o robô que está no prato, salta para o fim da cena se ela vai a meio, ou volta atrás se já acabou.
+func toggle_form() -> void:
+	if viewer_form != null:
+		viewer_form.tap()
+	elif Robots.form_of(preview_index) >= 0 and not viewer_locked and not viewer_brick_mode and is_instance_valid(viewer_pilot):
+		if hangar_sheet != "":
+			open_hangar_sheet(hangar_sheet)          # o que estiver aberto fecha-se: a cena quer o ecrã
+		show_move("")
+		viewer_idle = 9.0                            # vira-se para nós
+		viewer_form = load(FORM_SCENE).new()
+		viewer_stage.add_child(viewer_form)
+		viewer_form.setup(self, preview_index)
+		viewer_form.begin()
+	refresh_hangar_keys()
+
+## O corpo da forma, no mesmo sítio do prato.
+func build_form(form: int) -> Node3D:
+	var pilot: Node3D = arena_view.build_player(CYAN, 0, form, viewer_turntable, false, {})
+	pilot.position = Vector3.ZERO
+	pilot.get_node("TeamRing").visible = not viewer_set is Cenario
+	return pilot
+
+func size_of(pilot: Node3D) -> Vector2:
+	var was := [viewer_pilot, viewer_tall, viewer_wide]
+	viewer_pilot = pilot
+	measure_viewer_pilot()
+	var found := Vector2(viewer_tall, viewer_wide)
+	viewer_pilot = was[0]
+	viewer_tall = was[1]
+	viewer_wide = was[2]
+	return found
+
+## O nome do robô, ou o da forma dele, na cor dela.
+func form_named(yes: bool) -> void:
+	var form: int = Robots.form_of(preview_index)
+	hangar_name.text = tr(String(viewer_form.Rules.FORMS[form].nome)) if yes else skin_name.text
+	hangar_name.add_theme_color_override("font_color", viewer_form.tone.lerp(Color.WHITE, 0.25) if yes else Color.WHITE)
+	if not yes and skins_overlay.visible:
+		skin_previewed.emit(preview_index)
+	refresh_hangar_keys()
+
+## No auge da transformação entra a música dela.
+func form_sung() -> void:
+	UiMotion.enter(hangar_name)
+	var song: String = String(viewer_form.Forms.PLACES.get(preview_index, {}).get("musica", ""))
+	if song != "" and skins_overlay.visible:
+		form_previewed.emit("form_%d" % preview_index, "res://audio/sfx/fight/%s.ogg" % song)
+
+## Larga a transformação já, sem cena: o robô de sempre volta ao prato.
+func drop_form() -> void:
+	if viewer_form == null:
+		return
+	var gone: Node3D = viewer_form
+	var sang: bool = gone.on()
+	gone.drop()
+	viewer_form = null
+	gone.queue_free()
+	hangar_name.text = skin_name.text
+	hangar_name.add_theme_color_override("font_color", Color.WHITE)
+	if sang and skins_overlay.visible:
+		skin_previewed.emit(preview_index)
+	refresh_hangar_keys()
+
 func animate_viewer(dt: float) -> void:
 	viewer_clock += dt
 	viewer_idle += dt
 	collect_neighbours()
+	if viewer_form != null:
+		viewer_form.tick(dt)          # (a voltar atrás, acaba aqui: drop_form)
+	# Transformado, ou a caminho disso: quem lhe dá a pose é a transformação (menos a meio de um movimento escolhido).
+	var formed: bool = viewer_form != null and (viewer_form.busy() or viewer_move == "")
 	# O robô desliza para o espaço que lhe fica quando a ficha ou a oficina abrem.
 	var goal := viewer_goal()
 	var ease_: float = 1.0 - exp(-dt * 9.0)
@@ -1157,14 +1248,19 @@ func animate_viewer(dt: float) -> void:
 		viewer_fire_timer = 1.0
 	elif viewer_idle > VIEWER_SETTLE:
 		viewer_yaw = lerp_angle(viewer_yaw, viewer_front() + viewer_rig_turn * smoothstep(0.0, 0.35, viewer_rig_k), minf(dt * 2.5, 1.0))
-	viewer_turntable.rotation.y = viewer_yaw
+	viewer_turntable.rotation.y = viewer_yaw + (viewer_form.spin if viewer_form != null else 0.0)
 	var body: Node3D = viewer_pilot.get_node("Body")
 	var mover = Motion.of(body)
-	var acting: bool = mover != null and viewer_acting()
-	if viewer_set is Cenario:
+	var acting: bool = mover != null and viewer_form == null and viewer_acting()
+	if viewer_set is Cenario and viewer_set.visible:
 		viewer_scene_t += dt
 		viewer_set.animate(dt, viewer_camera, mover, acting)
-	if acting:
+	if formed:
+		viewer_form.pose(dt)
+		viewer_rig_k = 1.0
+		viewer_rig_turn = 0.0
+		viewer_rig_t = 2.4 + VIEWER_RIG_SPAN
+	elif acting:
 		body.set_meta("deploy", move_toward(float(body.get_meta("deploy", 1.0)), 0.0, dt * 1.6))
 		viewer_rig_k = 1.0
 		viewer_rig_turn = 0.0
@@ -1175,7 +1271,9 @@ func animate_viewer(dt: float) -> void:
 		viewer_rig_k = 1.0 - clampf(float(body.get_meta("deploy", 1.0)) * 1.02, 0.0, 1.0)
 		viewer_rig_turn = 0.0
 	arena_view.spin_parts(body, viewer_clock)
-	if mover != null:
+	if formed:
+		pass
+	elif mover != null:
 		drive_viewer(mover, body, dt)
 	else:
 		body.position.y = sin(viewer_clock * 2.2) * 0.02
@@ -1540,7 +1638,8 @@ func refresh_skins() -> void:
 	skins_total.text = tr("COLEÇÃO: %d / %d") % [skins_progress.unlocked_count(), Skins.in_game]
 	var secret: bool = not open and entry.has("secret")      # o MAGNUS IMPERADOR, até a história o mostrar
 	skin_name.text = "???" if secret else String(entry.name)
-	hangar_name.text = skin_name.text
+	if viewer_form == null or not viewer_form.on():
+		hangar_name.text = skin_name.text
 	skin_weapon.text = tr(String(entry.weapon))
 	# The wall this pilot defends: its own themed brick (a hard skin's with neon).
 	var brick_name = tr(String(Skins.CATALOG[preview_index].get("bricks", ""))).to_upper()
@@ -1682,6 +1781,11 @@ func refresh_hangar_keys() -> void:
 	hangar_keys.movimentos.visible = viewer_can_move or workshop_mode
 	hangar_keys.oficina.visible = open
 	hangar_keys.menu.chosen = hangar_drawer.visible
+	hangar_keys.forma.visible = open and not workshop_mode and Robots.form_of(preview_index) >= 0
+	if hangar_keys.forma.visible:
+		hangar_keys.forma.icon_id = Powers.base_id(String(Skins.CATALOG[preview_index].ultimate))
+		hangar_keys.forma.tone = Robots.AWAKE[preview_index][0]
+	hangar_keys.forma.chosen = viewer_form != null and viewer_form.on()
 	layout_hangar()
 
 ## Os tijolos do piloto vão para o pedestal com a ficha aberta, que é onde se fala deles.
@@ -1719,6 +1823,7 @@ func layout_hangar() -> void:
 func close_skins() -> void:
 	if workshop_mode:
 		set_workshop(false)
+	drop_form()
 	hangar_sheet = ""
 	skins_overlay.hide()
 	skin_preview_closed.emit()
@@ -1840,6 +1945,7 @@ func show_hangar_grid() -> void:
 		set_workshop(false)
 	if hangar_sheet == "movimentos":
 		show_move("")
+	drop_form()
 	hangar_sheet = ""
 	skins_panel.hide()
 	hangar_grid.show()

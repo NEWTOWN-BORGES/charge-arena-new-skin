@@ -34,6 +34,7 @@ const FADE_SECONDS = 1.4
 const BASE_DB = -7.0
 # Masters preserve the original melodies, arrangements and tempo; originals remain archived.
 const BOSS_PRESENCE_DB = 1.25
+const FORM_PRESENCE_DB = -4.5          # as da LUTA estão gravadas mais alto
 const DUCK_DB = {"countdown": -5.0, "goal": -9.0, "finished": -9.0}
 const DUCK_SPEED_DB = 14.0
 var enabled = true
@@ -84,18 +85,37 @@ func play_skin(index: int) -> void:
 	index = preload("res://scripts/progression/skins.gd").base_of(index)
 	play("match" if index <= 0 else "skin_%d" % clampi(index, 1, 11))
 
+## A música de uma transformação, que é a da LUTA: só está em memória enquanto se ouve.
+func play_form(key: String, path: String) -> AudioStreamPlayer:
+	if not players.has(key):
+		var player = AudioStreamPlayer.new()
+		player.stream = load(path)
+		if player.stream == null:
+			player.free()
+			return null
+		player.stream.loop = true
+		player.volume_db = -80
+		add_child(player)
+		players[key] = player
+		levels[key] = 0.0
+	track = key
+	return players[key]
+
 func follow_phase(phase: String) -> void:
 	duck_target_db = DUCK_DB.get(phase, 0.0)
 
 func gain_db(key: String) -> float:
 	# Squared slider gives a more even loudness taper than a linear one.
 	var presence = BOSS_PRESENCE_DB if key.begins_with("skin_") or key == "cup_boss" else 0.0
+	if key.begins_with("form_"):
+		presence = FORM_PRESENCE_DB
 	return linear_to_db(maxf(levels[key] * volume * volume, 0.00001)) + BASE_DB + duck_db + presence
 
 func _process(dt: float) -> void:
 	if suspended:
 		return
 	duck_db = move_toward(duck_db, duck_target_db, DUCK_SPEED_DB * dt)
+	var over: Array = []
 	for key in players:
 		var target = 1.0 if enabled and key == track else 0.0
 		levels[key] = move_toward(levels[key], target, dt / FADE_SECONDS)
@@ -104,10 +124,16 @@ func _process(dt: float) -> void:
 			# A silent track restarts from its beginning the next time it is chosen.
 			if player.playing:
 				player.stop()
+			if key != track and String(key).begins_with("form_"):
+				over.append(key)
 			continue
 		player.volume_db = gain_db(key)
 		if not player.playing:
 			player.play()
+	for key in over:
+		players[key].queue_free()
+		players.erase(key)
+		levels.erase(key)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_EXIT_TREE:

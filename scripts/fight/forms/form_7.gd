@@ -349,7 +349,7 @@ func choir(center: Vector3, wide: float) -> void:
 		var o := {"node": drum, "mat": drum.material_override, "beat": 1.0, "t": -0.035 * n, "off": 0.0}
 		_choir.append(o)
 		var at := center + out * wide + Vector3(0, 1.75, 0)
-		game.look.act(Node3D.new(), 6.0, func(_n: Node3D, _k: float, d: float) -> void:
+		o.hold = game.look.act(Node3D.new(), 6.0, func(_n: Node3D, _k: float, d: float) -> void:
 			if not is_instance_valid(drum):
 				return
 			o.t += d
@@ -373,8 +373,9 @@ func toll(n: int) -> void:
 
 func hush() -> void:
 	for o in _choir:
-		if is_instance_valid(o.node):
-			o.node.queue_free()
+		for one in [o.node, o.hold]:
+			if is_instance_valid(one):
+				one.queue_free()
 	_choir.clear()
 
 # ---- a cena em que desperta
