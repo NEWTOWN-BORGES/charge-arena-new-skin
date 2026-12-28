@@ -1,0 +1,592 @@
+{
+"abalo": [
+2,
+"ogg",
+1
+],
+"abilidade": [
+2,
+"wav",
+1
+],
+"aclama": [
+3,
+"ogg",
+2
+],
+"aco": [
+5,
+"wav",
+1
+],
+"ancora": [
+2,
+"ogg",
+1
+],
+"ar_estadio": [
+1,
+"ogg",
+2
+],
+"ar_navio": [
+1,
+"ogg",
+2
+],
+"arpeu": [
+2,
+"wav",
+1
+],
+"arvore": [
+2,
+"ogg",
+2
+],
+"aspira": [
+2,
+"ogg",
+2
+],
+"barreira": [
+2,
+"wav",
+1
+],
+"barril": [
+2,
+"wav",
+1
+],
+"bigorna": [
+2,
+"ogg",
+1
+],
+"botao": [
+1,
+"wav",
+1
+],
+"broca": [
+2,
+"ogg",
+1
+],
+"cai": [
+4,
+"wav",
+1
+],
+"canhao": [
+3,
+"wav",
+1
+],
+"capsula": [
+4,
+"wav",
+1
+],
+"carrega": [
+3,
+"ogg",
+1
+],
+"cartao": [
+2,
+"ogg",
+2
+],
+"chama": [
+3,
+"ogg",
+1
+],
+"chicote": [
+3,
+"wav",
+1
+],
+"colapso": [
+2,
+"ogg",
+2
+],
+"coracao": [
+2,
+"wav",
+1
+],
+"corda": [
+3,
+"wav",
+1
+],
+"corrente": [
+3,
+"wav",
+1
+],
+"corta": [
+6,
+"wav",
+1
+],
+"corta_forte": [
+4,
+"wav",
+1
+],
+"crava": [
+4,
+"wav",
+1
+],
+"defende": [
+5,
+"wav",
+1
+],
+"derrota": [
+1,
+"ogg",
+2
+],
+"desperta": [
+2,
+"ogg",
+2
+],
+"embainha": [
+2,
+"wav",
+1
+],
+"embate": [
+2,
+"ogg",
+1
+],
+"estoira": [
+2,
+"ogg",
+2
+],
+"explode": [
+3,
+"ogg",
+1
+],
+"explode_grande": [
+2,
+"ogg",
+2
+],
+"feixe": [
+2,
+"ogg",
+2
+],
+"flor_abre": [
+2,
+"ogg",
+1
+],
+"folha": [
+4,
+"wav",
+1
+],
+"folha_forte": [
+3,
+"wav",
+1
+],
+"folhas": [
+3,
+"ogg",
+1
+],
+"fumo": [
+2,
+"wav",
+1
+],
+"gaivota": [
+4,
+"ogg",
+1
+],
+"gira": [
+6,
+"wav",
+1
+],
+"gira_forte": [
+4,
+"wav",
+1
+],
+"iman": [
+2,
+"ogg",
+1
+],
+"inspira": [
+2,
+"ogg",
+2
+],
+"investida": [
+3,
+"wav",
+1
+],
+"ko": [
+2,
+"ogg",
+2
+],
+"kunai": [
+5,
+"wav",
+1
+],
+"lamina": [
+6,
+"wav",
+1
+],
+"lider": [
+1,
+"ogg",
+2
+],
+"madeira": [
+5,
+"wav",
+1
+],
+"madeira_forte": [
+3,
+"wav",
+1
+],
+"meteoro": [
+3,
+"ogg",
+1
+],
+"meteoro_cai": [
+3,
+"wav",
+1
+],
+"metralha": [
+5,
+"wav",
+1
+],
+"missil": [
+3,
+"wav",
+1
+],
+"morteiro": [
+3,
+"wav",
+1
+],
+"musica_estadio": [
+1,
+"ogg",
+2
+],
+"musica_final": [
+1,
+"ogg",
+2
+],
+"musica_navio": [
+1,
+"ogg",
+2
+],
+"ohh": [
+3,
+"ogg",
+2
+],
+"passo": [
+6,
+"wav",
+1
+],
+"passo_madeira": [
+6,
+"wav",
+1
+],
+"pedras": [
+4,
+"wav",
+1
+],
+"perfeita": [
+2,
+"ogg,wav",
+1
+],
+"placa": [
+5,
+"wav",
+1
+],
+"poe_placa": [
+3,
+"wav",
+1
+],
+"quebra": [
+2,
+"wav",
+1
+],
+"queixa": [
+6,
+"wav",
+1
+],
+"raio": [
+5,
+"wav",
+1
+],
+"raiz": [
+4,
+"wav",
+1
+],
+"range": [
+4,
+"ogg",
+1
+],
+"salto": [
+3,
+"wav",
+1
+],
+"salva_navio": [
+2,
+"ogg",
+2
+],
+"servo": [
+5,
+"wav",
+1
+],
+"soco": [
+5,
+"wav",
+1
+],
+"soco_forte": [
+4,
+"wav",
+1
+],
+"sol": [
+1,
+"ogg",
+2
+],
+"solta": [
+2,
+"ogg",
+1
+],
+"some": [
+3,
+"wav",
+1
+],
+"suporte": [
+2,
+"wav",
+1
+],
+"surfa": [
+2,
+"ogg",
+1
+],
+"tabuas": [
+4,
+"wav",
+1
+],
+"talho": [
+5,
+"wav",
+1
+],
+"talho_forte": [
+4,
+"wav",
+1
+],
+"tiro_abalo": [
+3,
+"wav",
+1
+],
+"tiro_arpeu": [
+3,
+"wav",
+1
+],
+"tiro_broca": [
+4,
+"wav",
+1
+],
+"tiro_dreno": [
+3,
+"wav",
+1
+],
+"tiro_explosao": [
+3,
+"wav",
+1
+],
+"tiro_iman": [
+4,
+"wav",
+1
+],
+"tiro_morteiro": [
+4,
+"wav",
+1
+],
+"tiro_orbes": [
+3,
+"wav",
+1
+],
+"tora": [
+2,
+"wav",
+1
+],
+"transforma": [
+3,
+"wav",
+1
+],
+"tripulacao": [
+4,
+"ogg",
+2
+],
+"troca": [
+2,
+"wav",
+1
+],
+"tronco": [
+3,
+"ogg",
+1
+],
+"trovao": [
+4,
+"ogg",
+1
+],
+"trovao_grande": [
+3,
+"ogg",
+2
+],
+"vitoria": [
+1,
+"ogg",
+2
+],
+"voz_combo": [
+1,
+"ogg",
+2
+],
+"voz_escolhe": [
+1,
+"ogg",
+2
+],
+"voz_luta": [
+1,
+"ogg",
+2
+],
+"voz_perde": [
+1,
+"ogg",
+2
+],
+"voz_perfeita": [
+1,
+"ogg",
+2
+],
+"voz_ronda_1": [
+1,
+"ogg",
+2
+],
+"voz_ronda_2": [
+1,
+"ogg",
+2
+],
+"voz_tempo": [
+1,
+"ogg",
+2
+],
+"voz_troca": [
+1,
+"ogg",
+2
+],
+"voz_ultima": [
+1,
+"ogg",
+2
+],
+"voz_vence": [
+1,
+"ogg",
+2
+],
+"vs": [
+2,
+"ogg",
+2
+],
+"zas": [
+4,
+"wav",
+1
+],
+"zas_forte": [
+3,
+"wav,ogg,ogg",
+1
+]
+}

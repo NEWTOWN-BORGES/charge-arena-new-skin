@@ -155,7 +155,7 @@ func throw(f, n: int) -> void:
 	var fans: Array = [[0.0], [-0.055, 0.055], [-0.13, 0.0, 0.13], [0.0]][clampi(n - 1, 0, 3)]
 	for a in fans:
 		_send(f, from, way.rotated(Vector3.UP, a), "papel" if n >= 4 else "")
-	game.sound.at("kunai", from, 0.75, 1.0 + 0.06 * n)
+	game.sound.at("kunai", from, 1.0, 1.0 + 0.06 * n)
 
 ## Do mortal para trás caem três de uma vez.
 func scatter(f) -> void:
@@ -163,12 +163,12 @@ func scatter(f) -> void:
 	var way: Vector3 = f.aim_way()
 	for a in [-0.10, 0.0, 0.10]:
 		_send(f, from, way.rotated(Vector3.UP, a), "")
-	game.sound.at("kunai", from, 0.9, 0.9)
+	game.sound.at("kunai", from, 1.0, 0.9)
 
 ## A kunai do trovão: maior, com um relâmpago atado; onde ela acertar, ele aparece.
 func mark(f) -> void:
 	_send(f, f.motion._hand_l.global_position, f.aim_way(), "trovao")
-	game.sound.at("kunai", f.chest(), 1.0, 0.8)
+	game.sound.at("kunai", f.chest(), 1.2, 0.85)
 	game.sound.at("trovao", f.chest(), 0.35, 1.8)
 
 func _send(f, from: Vector3, way: Vector3, kind: String) -> void:
@@ -238,7 +238,7 @@ func _reach(s: Dictionary, enemy, near: Vector3, dir: Vector3) -> bool:
 				_arrive(s, true, enemy)
 			return true
 		"defende", "quebra", "perfeita":
-			game.sound.at("aco", near, 0.6, 1.3)
+			game.sound.at("aco", near, 0.8, 1.2)
 			_bounce(s, -dir)
 	return false
 
@@ -269,7 +269,7 @@ func _plant(s: Dictionary, dir: Vector3) -> void:
 	var way := Vector3(dir.x, 0, dir.z).normalized() if Vector2(dir.x, dir.z).length() > 0.05 else Vector3.FORWARD
 	var spot := Vector3(s.at.x, 0.17 * s.size, s.at.z)
 	node.transform = Transform3D(_along(way * 0.5 + Vector3.DOWN).scaled(Vector3.ONE * s.size), spot)
-	game.sound.at("crava", spot, 0.35, 1.3)
+	game.sound.at("crava", spot, 0.7, 1.25)
 	game.fx.sparks(Vector3(spot.x, 0.05, spot.z), STEEL, 3, 3.0, 0.05, 0.22)
 	stuck.append({"node": node, "on": null, "left": 2.4 if s.kind != "papel" else 9.0, "tag": s.kind, "by": s.by, "fuse": 0.50})
 	if s.kind == "trovao":
@@ -303,7 +303,7 @@ func _burst(s: Dictionary) -> void:
 	var at: Vector3 = s.node.global_position
 	var enemy = s.by.foe()
 	game.look.explosion(Vector3(at.x, maxf(at.y - 0.4, 0.0), at.z), 1.5, Color("ffb45a"), true)
-	game.sound.at("explode", at, 0.7, 1.35)
+	game.sound.at("explode", at, 0.9, 1.25)
 	if enemy.chest().distance_to(at) < 1.9:
 		game.strike(s.by, enemy, {"dano": 26.0, "tipo": "medio", "tom": Color("ffb45a"), "para": 0.06, "forte": true, "brilho": 1.1, "atordoa": 0.6, "de_longe": true, "ganha": 0.5}, at - (enemy.chest() - at).normalized() * 0.5)
 
@@ -320,7 +320,8 @@ func _arrive(s: Dictionary, hit: bool, enemy) -> void:
 		to = enemy.position - way * 1.15
 	vanish(f, to, enemy.position if hit else f.foe().position, 1.0)
 	game.look.lightning(to * Vector3(1, 0, 1), 1.3, f.shot)
-	game.sound.at("trovao", to, 0.7, 1.5)
+	game.sound.at("raio", to, 1.2)
+	game.sound.at("trovao", to, 0.8, 1.35)
 	if hit:
 		f.jumps = 0
 		f.start_attack("raio", 0)
@@ -348,7 +349,7 @@ func vanish(f, to: Vector3, look_at: Vector3, much := 1.0) -> void:
 		game.look.bolts.stroke([f.position + side - way * randf_range(0.9, 1.7), f.position + side - way * 0.2], 0.014, Color("f2fbff"), 0.14)
 	if was.y < 0.6:
 		game.fx.smoke(was + Vector3(0, 0.12, 0), PUFF, 3, 0.55, 0.35, 0.3, 0.2)
-	game.sound.at("some", f.chest(), 0.55 * much, randf_range(1.0, 1.2))
+	game.sound.at("some", f.chest(), 0.8 * much, randf_range(1.0, 1.2))
 
 ## A forma dele agora, parada (ou a ir de um sítio a outro, se `to` for dado: um clone que passa a cortar).
 func shade(f, life: float, strong := 1.0, from := Vector3.INF, to := Vector3.INF, yaw := INF) -> void:
@@ -455,7 +456,7 @@ func seals(f, on: bool) -> void:
 			node.transform = Transform3D(_along(Vector3(-sin(a) * 0.35, -1.0, -cos(a) * 0.35)).scaled(Vector3.ONE * 1.7), spot + Vector3(0, 0.32, 0))
 			list.append(node)
 		_seals[f] = {"nodes": list, "t": 0.0, "next": 0.0}
-		game.sound.at("crava", f.position, 0.6, 1.1)
+		game.sound.at("crava", f.position, 0.9, 1.05)
 	elif _seals.has(f):
 		for node in _seals[f].nodes:
 			stuck.append({"node": node, "on": null, "left": 0.35, "tag": "", "by": f, "fuse": 0.0})
@@ -491,7 +492,7 @@ func dummy(f) -> void:
 				game.props.toss(node, node.position, Vector3(randf_range(-2.2, 2.2), 1.4 + 1.9 * high, randf_range(-2.2, 2.2)), 1.25, Vector3.ZERO, 0.15))
 	game.fx.smoke(at + Vector3(0, 0.9, 0), PUFF, 16, 1.2, 0.6, 0.9, 0.35)
 	game.look.ring(at + Vector3(0, 0.1, 0), 0.3, 1.8, 0.07, Color("fff6e0"), 0.3)
-	game.sound.at("fumo", at, 0.9)
+	game.sound.at("fumo", at, 1.0)
 	later(0.12, func() -> void:
 		game.fx.debris(at + Vector3(0, 0.9, 0), wood, 10, 5.0, 0.11, 0.7)
 		slash(at + Vector3(0, 0.95, 0), Vector3(1, 0.3, 0.4), Color("fff6e0"), 0.9, 0.16))

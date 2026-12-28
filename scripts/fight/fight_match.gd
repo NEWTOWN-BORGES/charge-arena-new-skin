@@ -99,6 +99,7 @@ func _ready() -> void:
 	fx.quality = 2 if PcLook.on() else 1
 	add_child(fx)
 	sound = Sound.new()
+	sound.game = self
 	add_child(sound)
 	sound.settle(place)
 	look = Look.new()
@@ -239,6 +240,9 @@ func sphere(parent: Node3D, pos: Vector3, scale_value: Vector3, color: Color, lu
 
 func open_menu() -> void:
 	phase = "menu"
+	sound.quiet()
+	sound.rest()
+	sound.say("voz_escolhe", 0.7, 45.0)
 	_drop()
 	map.clean()
 	map.board("")
@@ -367,7 +371,11 @@ func next_round() -> void:
 	map.clean()
 	map.board(tr("RONDA %d") % round_no, Color("ffcf48"), 2.6)
 	hud.round_card(round_no)
-	sound.here("vs", 0.6)
+	var last: bool = sides.all(func(s): return s.wins == Rules.TO_WIN - 1)
+	if last:
+		sound.tune(sound.LAST_TUNE)                 # a ronda que decide tem música própria
+	sound.here("vs", 0.9)
+	sound.say("voz_ultima" if last else "voz_ronda_%d" % mini(round_no, 2), 0.75)
 	if hud.touch:
 		hud.place_keys()
 
@@ -426,7 +434,8 @@ func _process(real: float) -> void:
 				hud.shout(tr("LUTA!"))
 				map.board("")
 				map.cheer(0.8)
-				sound.here("solta", 0.8)
+				sound.here("solta", 0.7)
+				sound.say("voz_luta")
 		"luta":
 			clock = maxf(clock - dt, 0.0)
 			_run_sides(dt)
@@ -565,6 +574,7 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 				ninja.slash(at, way.cross(Vector3.UP), Color("fff2b8"), 1.8, 0.22)
 			look.ring(at, 0.3, 2.4, 0.06, Color("fff2b8"), 0.35)
 			sound.at("perfeita", at, 1.0)
+			sound.duck(6.0)
 			hud.flash_word(vic.team, tr("DEFESA PERFEITA"))
 			return "perfeita"
 		his.guard -= float(h.dano) * (1.05 if big else 0.62)
@@ -579,6 +589,7 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 			look.ring(vic.position + Vector3(0, 0.1, 0), 0.4, 3.4, 0.08, Color("ff9a5a"), 0.5)
 			fx.debris(at, [Color("fff2d8"), tone_of(vic.team)], 14, 6.0, 0.16, 0.9)
 			sound.at("quebra", at, 1.0)
+			sound.duck(8.0)
 			hud.flash_word(att.team, tr("GUARDA QUEBRADA"))
 			return "quebra"
 		impact(at, way, Color("bfe4ff"), 0.6, 0.03)
@@ -587,9 +598,11 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 		if vic.ninja():
 			# A lâmina desvia: faíscas para o lado.
 			fx.sparks(at, Color("ffe2a0"), 12, 9.0, 0.07, 0.35, way.cross(Vector3.UP) * (1.0 if randf() < 0.5 else -1.0) + Vector3(0, 0.4, 0), 40.0, -9.0)
-			sound.at("aco", at, 0.8)
+			sound.at("aco", at, 1.0)
+		elif vic.blade():
+			sound.at("aco", at, 1.1, 0.82)
 		else:
-			sound.at("defende", at, 0.8)
+			sound.at("defende", at, 1.0)
 		return "defende"
 	if phase != "luta":
 		return "nada"
@@ -627,6 +640,14 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 		sound.at("talho_forte" if big else "talho", at, 1.0, randf_range(0.96, 1.08))
 	else:
 		sound.at(("corta_forte" if big else "corta") if h.get("lamina", false) else ("soco_forte" if big else "soco"), at, 1.0)
+	if big:
+		sound.duck(5.0)
+	sound.moan(vic, big)
+	if vic.armor > 0.0:
+		sound.at("placa", at)
+		props.plate_hit(vic)
+	if own.combo in [10, 25]:
+		sound.say("voz_combo", 0.0, 5.0)
 	if att == me or vic == me:
 		_buzz(40 if big else 18, 0.7 if big else 0.35)
 	hud.struck(att.team, own.combo, own.combo_hurt)
@@ -746,7 +767,7 @@ func start_power(f, what: String) -> bool:
 		return false
 	f.begin_power(what)
 	hud.named(f.team, what)
-	sound.at("abilidade", f.chest(), 0.5, 1.2)
+	sound.at("abilidade", f.chest(), 1.0)
 	look.ring(f.position + Vector3(0, 0.1, 0), 0.3, 1.6, 0.07, Rules.tone(what), 0.35)
 	return true
 
@@ -768,10 +789,10 @@ func charge_starts(f) -> void:
 	if f.gardener():
 		f._garden = flora.grow("canteiro", f.position, randf() * TAU, 0.75, 0.05, 0.35, 1.0, f.awake)
 		f._garden.stay = true
-		sound.at("flor_abre", f.position, 0.6, 0.85)
+		sound.at("flor_abre", f.position, 1.0, 0.85)
 	if f.ninja():
 		ninja.seals(f, true)
-	sound.at("carrega", f.chest(), 0.7)
+	sound.at("carrega", f.chest(), 1.0, 0.95)
 	look.mark(f.position, 3.0, look.Light.Mark.SEAL, f.shot, 0.7)
 
 func charge(f, dt: float) -> void:
@@ -783,6 +804,8 @@ func charge(f, dt: float) -> void:
 		var at: Vector3 = f.position + Vector3(cos(a) * r, randf_range(0.0, 0.4), sin(a) * r)
 		fx.emit("glow", at, Vector3(-cos(a) * 0.6, randf_range(3.0, 6.0), -sin(a) * 0.6), f.shot.lightened(0.2), 0.30, 0.05, 0.45)
 		look.bolts.stroke([at, at + Vector3(0, randf_range(1.0, 1.9), 0)], 0.028, f.shot, 0.16)
+	if f.t > 0.9 and fmod(f.t, 1.05) < dt:
+		sound.at("carrega", f.chest(), 0.9, minf(1.0 + 0.07 * f.t, 1.35))      # quanto mais carrega, mais agudo
 	if fmod(time, 0.28) < dt:
 		look.ring(f.position + Vector3(0, 0.08, 0), 0.4, 1.9, 0.06, f.shot, 0.4)
 		fx.debris(f.position + Vector3(0, 0.05, 0), [Color("d8d2c4")], 2, 2.6, 0.08, 0.6)
@@ -792,7 +815,7 @@ func charge_ends(_f) -> void:
 	pass
 
 func jumped(f, twice: bool) -> void:
-	sound.at("salto", f.position, 0.5, 1.2 if twice else 1.0)
+	sound.at("salto", f.position, 1.0, 1.2 if twice else 1.0)
 	if twice:
 		look.ring(f.position, 0.2, 1.3, 0.08, f.shot, 0.3)
 		if f.ninja():
@@ -803,7 +826,9 @@ func jumped(f, twice: bool) -> void:
 func landed(f, fall: float) -> void:
 	if fall > 7.0:
 		fx.smoke(f.position + Vector3(0, 0.1, 0), Color("e6dfd2"), int(minf(fall * 0.5, 12.0)), 0.8, 0.6, 0.7, 0.3)
-		sound.at("cai", f.position, clampf(fall / 18.0, 0.3, 1.0))
+		sound.at("cai", f.position, clampf(fall / 16.0, 0.4, 1.2), clampf(1.0 / f.big, 0.8, 1.25))
+	elif fall > 1.0:
+		sound.step(f)
 	if fall > 15.0:
 		look.mark(f.position, 4.6, look.Light.Mark.SHOCK, Color("fff0d8"), 0.5)
 		look.mark(f.position, 3.2, look.Light.Mark.BURN, Color("d8b890"), 1.6)
@@ -811,18 +836,20 @@ func landed(f, fall: float) -> void:
 		shake(0.5)
 
 func stepped(f) -> void:
-	sound.at("passo", f.position, 0.25)
+	sound.step(f)
 	if f.vel.length() > 7.0:
 		fx.smoke(f.position + Vector3(0, 0.05, 0), Color("e6dfd2"), 1, 0.45, 0.35, 0.2, 0.2)
 
 func swung(f, h: Dictionary) -> void:
 	if h.has("planta"):
-		sound.at("gira", f.chest(), 0.28, 1.3)
+		sound.at("gira", f.chest(), 0.8, 1.3)
 		return
 	if f.ninja():
-		sound.at("lamina" if h.get("lamina", false) else "gira", f.chest(), 0.42, 1.25)
+		sound.at("lamina" if h.get("lamina", false) else "gira", f.chest(), 1.0, 1.2)
 		return
-	sound.at("lamina" if h.get("lamina", false) else ("gira_forte" if h.get("forte", false) else "gira"), f.chest(), 0.5, f.pace())
+	sound.at("lamina" if h.get("lamina", false) else ("gira_forte" if h.get("forte", false) else "gira"), f.chest(), 1.0, f.pace())
+	if randf() < 0.45:
+		sound.at("servo", f.chest(), 0.9, 1.1 * f.pace())
 
 func dashed(f) -> void:
 	if f.gardener():
@@ -830,14 +857,14 @@ func dashed(f) -> void:
 		return
 	if f.ninja():
 		ninja.shade(f, 0.30, 0.9)
-		sound.at("some", f.chest(), 0.8, 0.9)
+		sound.at("some", f.chest(), 1.0, 0.95)
 		if f._away:
 			fx.smoke(f.position + Vector3(0, 0.3, 0), Ninja.PUFF, 12, 1.0, 0.7, 0.6, 0.3)
-			sound.at("fumo", f.position, 0.5, 1.1)
+			sound.at("fumo", f.position, 0.8, 1.1)
 		elif f._side == 0.0:
 			look.burst_of_speed(f.position, f.aim_way(), f.shot)
 		return
-	sound.at("investida", f.chest(), 0.8)
+	sound.at("investida", f.chest(), 1.0, clampf(1.0 / f.big, 0.8, 1.2))
 	look.burst_of_speed(f.position, f.aim_way(), f.shot)
 	fx.smoke(f.position + Vector3(0, 0.15, 0), Color("e6dfd2"), 7, 0.8, 0.5, 0.5, 0.2)
 
@@ -848,7 +875,8 @@ func chased(f) -> void:
 		flora.dirt(f.position * Vector3(1, 0, 1), 1.0)
 	if f.ninja():
 		ninja.shade(f, 0.28, 0.9)
-	sound.at("salto", f.position, 0.7, 1.3)
+	sound.at("salto", f.position, 1.2, 1.25)
+	sound.at("investida", f.chest(), 0.7, 1.2)
 	look.ring(f.position + Vector3(0, 0.1, 0), 0.3, 2.0, 0.08, f.shot, 0.35)
 
 ## As duas investidas uma contra a outra: ninguém ganha, saltam os dois para trás.
@@ -861,6 +889,7 @@ func clash(a, b) -> void:
 	look.mark(Vector3(at.x, 0, at.z), 7.0, look.Light.Mark.SHOCK, Color("fff2b8"), 0.6)
 	look.tower(Vector3(at.x, 0, at.z), 0.5, 3.6, 1.8, Color("fff2b8"), 0.4)
 	sound.at("embate", at, 1.0)
+	sound.duck(9.0)
 	for pair in [[a, -1.0], [b, 1.0]]:
 		pair[0].enter("esquiva")
 		pair[0].play("esquiva", 1.0, 0.04)
@@ -869,9 +898,13 @@ func clash(a, b) -> void:
 func shoot(f) -> void:
 	powers.bolt(f)
 	if f.gardener():
-		sound.at("folhas", f.mouth(), 0.55, randf_range(1.25, 1.45))
-	elif not f.ninja():
-		sound.at("disparo", f.mouth(), 0.7, randf_range(0.95, 1.1))
+		sound.at("folha", f.mouth(), 0.8, randf_range(1.2, 1.4))
+	elif f.blade():
+		if not f.ninja():                           # o corte que voa
+			sound.at("lamina", f.mouth(), 1.5, 0.9)
+			sound.at("gira_forte", f.mouth(), 0.9, 1.25)
+	else:
+		sound.at("tiro_" + String(f.kit.a), f.mouth(), 1.0, randf_range(0.96, 1.05))
 
 ## Contra a borda do ringue: uma barreira de luz devolve quem lá bate com força.
 func at_edge(f, out: Vector3, speed: float) -> void:
@@ -882,6 +915,7 @@ func at_edge(f, out: Vector3, speed: float) -> void:
 		impact(at, -out, Color("9fe8ff"), 1.4, 0.09)
 		map.ring_hit(at, 1.0)
 		sound.at("barreira", at, 1.0)
+		sound.duck(4.0)
 		var side: Dictionary = sides[f.team]
 		side.life = maxf(side.life - 14.0, 1.0)
 		sides[1 - f.team].combo_t = maxf(sides[1 - f.team].combo_t, 0.9)
@@ -921,6 +955,8 @@ func swap(f) -> bool:
 	eye.pop(8.0)
 	eye.tilt(5.0 if randf() < 0.5 else -5.0)
 	sound.at("troca", f.chest(), 1.0)
+	if sides[enemy.team].combo >= 4:
+		sound.say("voz_troca", 0.0, 9.0)
 	sides[enemy.team].combo_t = 0.01
 	hud.flash_word(f.team, tr("TROCA!"))
 	return true
@@ -1041,6 +1077,8 @@ func _sleep(side: Dictionary) -> void:
 func _knock_out(vic, way: Vector3, blade = null) -> void:
 	phase = "ko"
 	_phase_t = 0.0
+	sound.quiet()
+	sound.duck(22.0)
 	_winner = 1 - vic.team
 	sides[_winner].wins += 1
 	sides[_winner].best = maxi(sides[_winner].best, sides[_winner].combo)
@@ -1077,7 +1115,8 @@ func _time_over() -> void:
 	phase = "ko"
 	_phase_t = 0.6
 	hud.shout(tr("TEMPO!"), 1.4)
-	sound.here("ko", 0.8)
+	sound.here("ko", 0.6)
+	sound.say("voz_tempo")
 
 func _after_ko() -> void:
 	powers.clear()
@@ -1093,6 +1132,9 @@ func _after_ko() -> void:
 	if f.ninja():
 		sound.at("embainha", f.chest(), 0.9, 0.85)
 	map.salute(tone_of(_winner))
+	var whole: bool = sides[_winner].life >= Rules.LIFE - 0.5
+	if whole:
+		sound.say("voz_perfeita", 0.35)
 	if sides[_winner].wins >= Rules.TO_WIN:
 		phase = "fim"
 		_phase_t = 0.0
@@ -1102,7 +1144,8 @@ func _after_ko() -> void:
 				g.place(map.near(f.position + Vector3(-1.9 if slot % 2 == 0 else 1.9, 0, 0.8).rotated(Vector3.UP, f.yaw)), f.position + f.ahead() * 9.0)
 				g.enter("vence")
 				g.play(["heroi", "festejar", "cruza"][randi() % 3], 1.0, 0.2)
-		sound.here("vitoria" if _winner == my_team else "derrota", 0.9)
+		sound.here("vitoria" if _winner == my_team else "derrota", 1.0)
+		sound.say("voz_vence" if _winner == my_team else "voz_perde", 2.8 if whole else 0.8)
 		map.confetti(tone_of(_winner))
 		map.board(String(Skins.CATALOG[f.skin].name), tone_of(_winner), 60.0)
 		hud.show_result(_winner == my_team)

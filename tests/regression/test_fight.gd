@@ -87,6 +87,7 @@ func run() -> void:
 	check(g.phase == "entra" and g.pilots.size() == 6 and g.models.is_empty() and g.pilots.all(func(f): return f.visible), "Both teams walk in")
 	check(await until(func(): return g.phase == "luta", 4.0) and g.pilots.filter(func(f): return f.visible).size() == 2, "Then only the two leaders stay in the ring")
 	await fields()
+	await noise()
 	await blows()
 	await tricks()
 	await garden()
@@ -105,9 +106,80 @@ func run() -> void:
 	g.queue_free()
 	g = null
 	await create_timer(1.0).timeout          # os sons acabam de tocar
+	check(["Luta", "LutaGolpes", "LutaAr", "LutaMusica"].all(func(b): return AudioServer.get_bus_index(b) < 0), "Leaving, the fight takes its sound channels with it")
 	if failures == 0:
 		print("PASS FIGHT: combos, guard, swap, energy, supports, leaders, abilities, ultimates, awakening, K.O., whole matches")
 	quit(1 if failures > 0 else 0)
+
+## O som: tudo o que a luta pede existe, os golpes grandes nunca ficam sem voz e a mistura mexe-se com a luta.
+func noise() -> void:
+	var sound = g.sound
+	var lost: Array = sound.names().filter(func(n): return not sound.paths_of(n).all(func(p): return ResourceLoader.exists(p)))
+	check(sound.names().size() > 100 and lost.is_empty(), "%d sounds, each with its recordings (missing %s)" % [sound.names().size(), str(lost)])
+	# Todos os nomes que os guiões da luta pedem.
+	var asked := {}
+	var find := RegEx.create_from_string("sound\\.(?:at|here|say)\\(([^,\n]*)")
+	var word := RegEx.create_from_string("\"([a-z_0-9]+)\"")
+	for file in DirAccess.get_files_at("res://scripts/fight"):
+		if file.ends_with(".gd"):
+			for hit in find.search_all(FileAccess.get_file_as_string("res://scripts/fight/" + file)):
+				for w in word.search_all(hit.get_string(1)):
+					asked[w.get_string(1)] = file
+	for k in 12:
+		if not k in [3, 5, 7, 10]:                # as plantas, o ninja e as espadas atiram outras coisas
+			asked["tiro_" + String(Rules.KITS[k].a)] = "kit"
+	for name in ["lamina", "ability_", "tiro_", "voz_ronda_", "_forte"]:
+		asked.erase(name)
+	var bad: Array = asked.keys().filter(func(n): return not sound.has(n) and not ResourceLoader.exists("res://audio/sfx/premium/%s.wav" % n))
+	check(asked.size() > 80 and bad.is_empty(), "The fight only asks for sounds that exist (%d; missing %s)" % [asked.size(), str(bad)])
+	for bus in ["Luta", "LutaGolpes", "LutaAr", "LutaMusica"]:
+		check(AudioServer.get_bus_index(bus) > 0, "Channel " + bus)
+	var room := AudioServer.get_bus_effect(AudioServer.get_bus_index("LutaGolpes"), 1) as AudioEffectReverb
+	sound.settle("estadio")
+	var big: float = room.room_size
+	sound.settle("navio")
+	check(big > room.room_size + 0.3, "The stadium echoes, the open deck does not")
+	# Com as vozes todas ocupadas por coisas pequenas, o golpe final ainda se ouve.
+	for k in 60:
+		sound._clock += 0.03
+		sound.at("gira" if k % 2 == 0 else "servo", Vector3(k * 0.1, 1, 0))
+		sound.here("coracao")
+	sound.at("ko", Vector3.ZERO)
+	sound.at("soco_forte", Vector3.ZERO)
+	check(sound._near.any(func(v): return v.what == "ko") and sound._far.any(func(v): return v.what == "soco_forte"), "However busy it gets, the big blows are heard")
+	var was := ""
+	var twice := false
+	for k in 40:
+		sound._tape("soco")
+		var now: String = sound._last["tape_soco"]
+		twice = twice or now == was
+		was = now
+	check(not twice, "The same recording never plays twice in a row")
+	# O vazio antes do golpe final, e a câmara lenta que também se ouve.
+	fresh([0, 7, 10], [5, 1, 3], 3.0)
+	for k in 60:
+		sound._process(1.0 / 60.0)
+	var music := AudioServer.get_bus_index("LutaMusica")
+	var before := AudioServer.get_bus_volume_db(music)
+	sound.hush(0.3)
+	for k in 12:
+		sound._process(1.0 / 60.0)
+	var under := AudioServer.get_bus_volume_db(music)
+	for k in 90:
+		sound._process(1.0 / 60.0)
+	check(under < before - 25.0 and AudioServer.get_bus_volume_db(music) > before - 6.0, "Everything goes quiet before the last blow, then comes back (%.0f, %.0f, %.0f dB)" % [before, under, AudioServer.get_bus_volume_db(music)])
+	g.slow_motion(0.25, 1.0)
+	for k in 20:
+		sound._process(1.0 / 60.0)
+	check(sound._slow_pitch() < 0.75, "Slow motion slows the sound too (%.2f)" % sound._slow_pitch())
+	g._drag_left = 0.0
+	g.sides[1].life = 0.0
+	g.sides[0].wins = 1
+	g.sides[1].wins = 1
+	g.next_round()
+	check(sound._tunes[sound._tune].get_meta("what") == "musica_final" and sound._lines.any(func(l): return l[1] == "voz_ultima"), "The deciding round has its own music, and the announcer says so")
+	g.open_menu()
+	check(sound._tunes[sound._tune].get_meta("what") == "musica_navio", "Back in the menu, the music of the field")
 
 ## Os campos de batalha: o navio do GANCHO, pequeno, e o estádio. Escolhem-se no menu e a escolha fica guardada.
 func fields() -> void:
@@ -564,6 +636,8 @@ func powers() -> void:
 func ultimates() -> void:
 	var worked := []
 	var hurts := {}
+	var mute := []                           # as que não se ouviram como deviam
+	var voice := {"contas": "feixe", "salva": "missil", "meteoros": "meteoro_cai", "florescer": "arvore", "bigorna": "bigorna", "singularidade": "colapso", "sentinelas": "metralha", "trovoada": "trovao_grande", "sobrecarga": "coracao", "saque": "ancora", "raio_sol": "sol", "bazuca": "canhao"}
 	# À beira do campo mais pequeno: na cena ninguém pode sair do ringue.
 	g.open_menu()
 	g.change_place("navio")
@@ -574,6 +648,7 @@ func ultimates() -> void:
 		var me = g.leader(0)
 		me.position.x += 5.5
 		g.leader(1).position.x += 5.5
+		g.sound._last.clear()
 		me.press("ult")
 		var filmed: bool = await until(func(): return g.phase == "cena", 2.0)
 		if filmed and await until(func():
@@ -582,8 +657,11 @@ func ultimates() -> void:
 					out.append(skin)
 			return g.phase == "luta", 7.0):
 			worked.append(me.kit.ult)
+		if not g.sound._last.has(voice[me.kit.ult]) or not g.sound._last.has("cartao") or g.sound._last.has("inspira") != Cinema.HOLD.has(me.kit.ult):
+			mute.append(me.kit.ult)
 		hurts[me.kit.ult] = roundi((Rules.LIFE - g.sides[1].life) / float(me.kit.forca))
 	check(worked.size() == 12, "The twelve ultimates play their scene and give the ring back")
+	check(mute.is_empty(), "Each has its own sound, and silence before the last blow (%s)" % str(mute))
 	check(out.is_empty(), "Nobody leaves the ring in an ultimate, even at the edge of the ship (%s)" % str(out))
 	print("as doze: ", hurts)
 	check(hurts.values().min() > 180 and hurts.values().max() < 420 and hurts.values().max() < hurts.values().min() * 1.45, "And hurt about the same: %s" % str(hurts))

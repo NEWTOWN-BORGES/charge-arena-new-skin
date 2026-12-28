@@ -143,11 +143,11 @@ func fire(f, what: String, n: int) -> void:
 			look.Light.ball(shot.node, Vector3.ZERO, 0.24, tone)
 			game.fx.muzzle(from, way, tone, 0.08, 6, 1.2)
 			look.ring(from, 0.3, 1.5, 0.08, tone, 0.3).basis = Basis.looking_at(way) * Basis(Vector3.RIGHT, PI * 0.5)
-			game.sound.at("explode", from, 0.7, 1.25)
+			game.sound.at("canhao", from, 1.0, 1.12)
 			game.shake(0.35)
 		"laser":
 			beams.append({"by": f, "left": 0.92, "bite": 0.0, "tone": tone, "n": 0})
-			game.sound.at("ability_laser", from, 0.9)
+			game.sound.at("feixe", from, 0.8, 1.06)
 		"morteiro":
 			var spot: Vector3 = enemy.position + enemy.vel * Vector3(0.35, 0, 0.35) + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8)) * n
 			spot = game.map.near(spot)
@@ -155,14 +155,14 @@ func fire(f, what: String, n: int) -> void:
 			look.fly(node, from + Vector3(0, 0.4, 0), spot, 0.85, 5.0, tone)
 			look.landing(spot, 2.0, 0.85, tone)
 			game.fx.muzzle(from, Vector3.UP, tone, 0.08, 4, 0.8)
-			game.sound.at("ability_mortar", from, 0.6)
+			game.sound.at("morteiro", from, 1.0, 1.0 + 0.04 * n)
 			_after(0.85, func() -> void: _burst(f, spot, 2.3, blow(40.0, "varre", tone, {"forte": n == 2, "para": 0.07})))
 		"metralhadora":
 			var wide := Vector3(randf_range(-0.05, 0.05), randf_range(-0.03, 0.04), randf_range(-0.05, 0.05))
 			_object(f, "bala", 2.4, from, (way + wide).normalized() * 34.0, 0.42, blow(9.5, "leve", tone, {"para": 0.012, "brilho": 0.55, "atordoa": 0.28}), 0.5, 0.0, 4.0, true)
 			game.props.shell_out(from, way)
 			game.fx.muzzle(from, way, tone, 0.04, 2, 0.6)
-			game.sound.at("disparo", from, 0.45, 1.25)
+			game.sound.at("metralha", from, 0.9)
 			f.vel -= flat * 0.7
 		"gravidade":
 			var spot: Vector3 = enemy.position
@@ -173,14 +173,15 @@ func fire(f, what: String, n: int) -> void:
 			fields.append({"kind": "gravidade", "at": spot, "by": f, "left": 1.35, "t": 0.0, "radius": 3.0, "held": false, "nodes": rocks})
 			look.gravity_well(spot, 3.0, 1.4, tone)
 			look.mark(spot, 6.4, look.Light.Mark.VORTEX, tone, 1.4, 0.6)
-			game.sound.at("ability_slow", spot, 0.9)
+			game.sound.at("aspira", spot, 0.7, 1.15)
 		"orbes":
 			var side: Vector3 = flat.cross(Vector3.UP) * (n - 1) * 0.9
 			_object(f, "lua%d" % n, 1.05, f.chest() + side + Vector3(0, 1.0, 0), (side * 3.0 + Vector3(0, 3.0, 0) + flat * 5.0), 0.62, blow(33.0, "medio", tone, {"para": 0.05}), 2.6, 9.0, 0.7, false)
-			game.sound.at("ability_magnet", f.chest(), 0.5, 1.2 + 0.1 * n)
+			game.sound.at("tiro_orbes", f.chest(), 1.0, 0.95 + 0.1 * n)
 		"raizes":
 			fields.append({"kind": "raizes", "at": f.position + flat * 1.4, "way": flat, "by": f, "left": 0.75, "t": 0.0, "n": 0, "hit": false})
-			game.sound.at("flor", f.position, 0.7, 1.1)
+			game.sound.at("raiz", f.position, 1.0, 0.8)
+			game.sound.at("folhas", f.position, 1.0, 1.1)
 		"cura":
 			var side: Dictionary = game.sides[f.team]
 			var boss = game.leader(f.team)
@@ -190,25 +191,27 @@ func fire(f, what: String, n: int) -> void:
 			if n == 0:
 				game.flora.grow("canteiro", boss.position * Vector3(1, 0, 1), randf() * TAU, 0.35, 0.9, 0.5, 1.0, f.awake)
 			game.flora.petals(boss.chest(), 7, Vector3.UP * 1.5, 1.6, f.awake)
-			game.sound.at("ability_weld", boss.chest(), 0.7, 1.0 + 0.1 * n)
+			game.sound.at("flor_abre", boss.chest(), 1.0, 1.0 + 0.1 * n)
+			game.sound.at("ability_weld", boss.chest(), 0.35, 1.0 + 0.1 * n)
 		"abalo":
 			look.quake_line(f.position, flat, tone)
 			look.mark(f.position, 5.6, look.Light.Mark.SHOCK, tone, 0.6)
 			game.shake(0.7)
-			game.sound.at("cai", f.position, 1.0, 0.8)
-			game.sound.at("explode", f.position, 0.6, 0.8)
+			game.sound.at("abalo", f.position, 1.0)
+			game.sound.duck(5.0)
 			fields.append({"kind": "abalo", "at": f.position, "way": flat, "by": f, "left": 0.45, "t": 0.0, "n": 0, "hit": false})
 		"couraca":
 			f.armor = 7.0
 			game.props.plate(f)
 			look.aura(f.id, "couraca", tone, 7.0, 1.2)
 			look.ring(f.position + Vector3(0, 0.8, 0), 2.2, 0.5, 0.07, tone, 0.4)
-			game.sound.at("cristal", f.chest(), 0.9)
+			game.sound.at("cristal", f.chest(), 0.4)
 		"lunar":
 			var node := _crescent(2.1, tone)
 			node.basis = Basis.looking_at(flat) * Basis(Vector3.BACK, 0.35)
 			_launch(f, node, f.chest() + flat * 0.8, flat * 19.0, 1.35, blow(82.0, "medio", tone, {"forte": true, "lamina": true, "para": 0.10, "brilho": 1.4, "atordoa": 0.85}), 1.0, 0.0, "atravessa")
-			game.sound.at("onda", f.chest(), 0.8, 1.3)
+			game.sound.at("gira_forte", f.chest(), 1.4, 0.8)
+			game.sound.at("onda", f.chest(), 0.6, 1.2)
 			game.shake(0.3)
 		"piscar":
 			if n == 0:
@@ -221,13 +224,13 @@ func fire(f, what: String, n: int) -> void:
 				f.safe = 0.14
 				f.face(enemy.position)
 				look.blink(was, f.position, tone)
-				game.sound.at("ability_ghost", f.chest(), 0.9, 1.2)
+				game.sound.at("some", f.chest(), 1.1, 0.8)
 			elif _near(f, 2.9):
 				game.strike(f, enemy, blow(64.0, "medio", tone, {"forte": true, "lamina": true, "para": 0.10, "atordoa": 0.8, "de_longe": false}))
 		"broca":
 			fields.append({"kind": "broca", "at": f.position, "way": flat, "by": f, "left": 0.62, "t": 0.0, "bite": 0.0, "n": 0, "nodes": [game.props.put("broca", f, 1.15)]})
 			f.vel = flat * 15.0
-			game.sound.at("ability_pierce", f.chest(), 0.9)
+			game.sound.at("broca", f.chest(), 1.2)
 		"torre":
 			for k in range(turrets.size() - 1, -1, -1):
 				if turrets[k].by.team == f.team:
@@ -236,7 +239,8 @@ func fire(f, what: String, n: int) -> void:
 			var set: Dictionary = look.sentry(spot, f.team, 0.8)
 			set.merge({"at": spot, "by": f, "left": 7.5, "cool": 0.7})
 			turrets.append(set)
-			game.sound.at("sentinelas", spot, 0.7)
+			game.sound.at("transforma", spot, 1.0, 1.1)
+			game.sound.at("sentinelas", spot, 0.35)
 		"relampago":
 			_through(f, enemy, n, flat, tone)
 		"kunai":
@@ -251,20 +255,22 @@ func fire(f, what: String, n: int) -> void:
 					var took := minf(his.energy, 5.0)
 					his.energy -= took
 					side.energy = minf(side.energy + took, Rules.ENERGY)
-				game.sound.at("ability_drain", f.chest(), 0.7, 1.0 + 0.08 * n)
+				game.sound.at("tiro_dreno", f.chest(), 1.0, 0.9 + 0.08 * n)
 		"onda":
 			look.tower(f.position, 0.4, 4.9, 2.2, tone, 0.5)
 			look.mark(f.position, 9.6, look.Light.Mark.BLOSSOM, tone, 0.7)
 			look.ring(f.chest(), 0.4, 4.9, 0.05, tone, 0.45)
 			_heart(f)
-			game.sound.at("desperta", f.chest(), 0.8, 1.2)
+			game.sound.at("coracao", f.chest(), 1.4, 1.1)
+			game.sound.at("solta", f.chest(), 0.9, 1.15)
 			game.shake(0.35)
 			if _near(f, 5.2, 3.0):
 				game.strike(f, enemy, blow(58.0, "longe", tone, {"forte": true, "para": 0.10}))
 		"arpeu":
 			var shot := _object(f, "arpeu", 1.2, from, way * 30.0, 0.8, blow(30.0, "agarra", tone, {"para": 0.08, "atordoa": 1.0}), 0.62, 2.0, 1.5, true, "gancho")
 			shot.cord = game.props.cord("corda")
-			game.sound.at("saque", from, 0.7, 1.3)
+			game.sound.at("arpeu", from, 1.0)
+			game.sound.at("corda", from, 0.8)
 		"barril":
 			var node: Node3D = game.props.put("barril", f)
 			look.Light.ball(node, Vector3(0.0, 0.53, 0.0), 0.06, Color("ffc06a"))
@@ -273,14 +279,15 @@ func fire(f, what: String, n: int) -> void:
 			look.fly(node, f.chest() + flat * 0.5, spot + Vector3(0, 0.3, 0), seconds, 2.2, tone, 9.0, false)
 			look.landing(spot, 2.6, seconds, tone)
 			_after(seconds, func() -> void: _burst(f, spot, 2.9, blow(88.0, "longe", tone, {"forte": true, "para": 0.12}), true))
-			game.sound.at("gira_forte", f.chest(), 0.7)
+			game.sound.at("gira_forte", f.chest(), 1.0, 0.85)
+			game.sound.at("barril", f.chest(), 0.8)
 		"solar":
 			look.pillar(f.position + flat * 1.1, 0.75, 6.0, tone, 0.6)
 			look.tower(f.position + flat * 1.1, 0.4, 2.2, 3.4, tone, 0.5)
 			for k in 4:
 				game.fx.fire(f.position + flat * 1.2 + Vector3(0, 0.4 + k * 0.7, 0), tone, 4, 0.8, 0.5, 0.4, 3.0)
 			look.mark(f.position + flat * 1.1, 4.0, look.Light.Mark.BURN, Color("ff9a3a"), 1.8)
-			game.sound.at("sun_beam", f.chest(), 0.9)
+			game.sound.at("chama", f.chest(), 1.0)
 			f.vel = flat * 5.0 + Vector3(0, 6.5, 0)
 			f.position.y = 0.05
 			if _near(f, 3.6, 4.0):
@@ -288,7 +295,8 @@ func fire(f, what: String, n: int) -> void:
 		"clarao":
 			look.flare(f.chest() + flat * 1.2 + Vector3(0, 1.2, 0))
 			_sun(f.chest() + flat * 1.2 + Vector3(0, 1.2, 0), flat)
-			game.sound.at("ability_blast", f.chest(), 0.9, 1.3)
+			game.sound.at("chama", f.chest(), 0.8, 1.3)
+			game.sound.at("solta", f.chest(), 0.7, 1.5)
 			if f.far() < 7.5 and f.ahead().dot((enemy.position - f.position).normalized()) > 0.2:
 				if enemy.state == "guarda":
 					enemy.guarding = false
@@ -297,7 +305,7 @@ func fire(f, what: String, n: int) -> void:
 				if enemy.team == game.my_team:
 					game.hud.dazzle(0.8)
 		"iman":
-			game.sound.at("ability_magnet", from, 0.9)
+			game.sound.at("iman", from, 1.1)
 			game.props.run(game.props.put("iman", f, 1.0), 0.62, func(n: Node3D, x: float, _d: float) -> void:
 				var open := minf(x * 7.0, 1.0) * minf((1.0 - x) * 7.0, 1.0)
 				n.transform = Transform3D(Props.facing(f.aim_way(), 0.10 * sin(x * 60.0) * (1.0 - x), maxf(1.15 * open, 0.01)), f.mouth() + f.aim_way() * 0.25))
@@ -307,7 +315,8 @@ func fire(f, what: String, n: int) -> void:
 				fields.append({"kind": "puxa", "by": f, "left": 0.32, "t": 0.0, "end": "cabecada"})
 		"sucata":
 			fields.append({"kind": "sucata", "by": f, "left": 2.1, "t": 0.0, "n": 0, "nodes": _scraps(f)})
-			game.sound.at("ability_cluster", f.chest(), 0.7, 0.9)
+			game.sound.at("iman", f.chest(), 0.9, 1.2)
+			game.sound.at("corrente", f.chest(), 0.7, 0.8)
 		_:
 			game.sound.at("ability_" + icon, f.chest(), 0.7)
 
@@ -338,7 +347,8 @@ func _burst(f, at: Vector3, radius: float, h: Dictionary, big := false) -> void:
 	game.look.explosion(at, radius, h.tom, big)
 	if big:
 		game.props.crack(at, radius * 0.48, 2.2)
-	game.sound.at("explode", at, 0.8, randf_range(0.9, 1.15))
+	game.sound.at("explode", at, 1.0 if big else 0.85, randf_range(0.85, 0.95) if big else randf_range(0.95, 1.15))
+	game.sound.duck(4.0 if big else 2.0)
 	var enemy = f.foe()
 	if Vector2(enemy.position.x - at.x, enemy.position.z - at.z).length() < radius + 0.4 and enemy.position.y < radius + 0.6:
 		game.strike(f, enemy, h, at - (enemy.position - at).normalized() * 0.4)
@@ -369,7 +379,8 @@ func _through(f, enemy, n: int, flat: Vector3, tone: Color) -> void:
 	if n == 4:
 		f.play("nin_fim", 1.0, 0.03)
 		f.clip_t = 0.30
-		game.sound.at("trovao", enemy.chest(), 0.9, 1.1)
+		game.sound.at("trovao", enemy.chest(), 1.1, 1.05)
+		game.sound.duck(5.0)
 		look.lightning(enemy.position * Vector3(1, 0, 1), 1.6, tone)
 		game.strike(f, enemy, blow(34.0, "longe", tone, {"forte": true, "lamina": true, "para": 0.14, "brilho": 1.3}))
 		for a in [0.5, -0.6, 1.5]:
@@ -394,10 +405,11 @@ func _through(f, enemy, n: int, flat: Vector3, tone: Color) -> void:
 		f.motion.smear.forget()
 	for k in 2:
 		look.bolts.stroke([was + Vector3(0, 0.8 + 0.4 * k, 0), end + Vector3(0, 0.8 + 0.4 * k, 0)], 0.06, tone, 0.30, 0.35)
-	game.sound.at("some", end, 0.7, 1.0 + 0.12 * n)
+	game.sound.at("some", end, 0.8, 1.0 + 0.12 * n)
+	game.sound.at("raio", end, 1.0, 0.9 + 0.1 * n)
 	if n == 0:
 		look.mark(was.lerp(end, 0.5), 5.0, look.Light.Mark.WEB, tone, 0.6)
-		game.sound.at("trovao", end, 0.5, 1.6)
+		game.sound.at("trovao", end, 0.6, 1.5)
 	var got := "nada"
 	if hits:
 		got = game.strike(f, enemy, blow(13.0, "leve", tone, {"lamina": true, "para": 0.04, "atordoa": 0.62, "brilho": 0.9}), was)
@@ -434,7 +446,10 @@ func _tick_shots(dt: float) -> void:
 			var got: String = game.strike(s.by, enemy, s.h, s.at - (s.vel as Vector3).normalized())
 			if got != "nada":
 				done = true
+				if s.kind == "gancho":
+					game.sound.at("crava", s.at, 1.0, 0.8)
 				if s.kind == "gancho" and got == "acerta":
+					game.sound.at("corda", s.at, 1.0, 0.8)
 					fields.append({"kind": "puxa", "by": s.by, "left": 0.34, "t": 0.0, "end": "", "nodes": [node], "cord": s.cord})
 					shots.remove_at(k)
 					continue
@@ -443,9 +458,11 @@ func _tick_shots(dt: float) -> void:
 		if done:
 			if s.kind == "rebenta":
 				game.look.explosion(Vector3(s.at.x, maxf(s.at.y - 0.6, 0.0), s.at.z), 2.0, s.tone, true)
-				game.sound.at("explode", s.at, 0.8)
+				game.sound.at("explode", s.at, 1.0)
+				game.sound.duck(4.0)
 			if s.kind == "gancho":
 				# Falhou: a corda traz o arpéu de volta.
+				game.sound.at("corda", s.at, 0.9, 1.2)
 				fields.append({"kind": "recolhe", "by": s.by, "left": 0.26, "t": 0.0, "at": s.at, "nodes": [node], "cord": s.cord})
 				shots.remove_at(k)
 				continue
@@ -479,7 +496,7 @@ func _tick_fields(dt: float) -> void:
 						z.held = game.strike(f, enemy, blow(18.0, "medio", Rules.tone("gravidade"), {"para": 0.03, "atordoa": 1.15})) == "acerta"
 				if z.left <= 0.0:
 					game.look.collapse(z.at + Vector3(0, 1.1, 0), 2.6, Rules.tone("gravidade"))
-					game.sound.at("vortice_fim", z.at, 0.8, 1.2)
+					game.sound.at("colapso", z.at, 0.7, 1.15)
 					if Vector2(d.x, d.z).length() < z.radius:
 						game.strike(f, enemy, blow(62.0, "cai", Rules.tone("gravidade"), {"forte": true, "para": 0.12}), z.at)
 			"raizes":
@@ -490,6 +507,8 @@ func _tick_fields(dt: float) -> void:
 					if Vector2(spot.x, spot.z).length() > game.map.radius:
 						break
 					_thorn(spot, z.n)
+					if z.n % 2 == 1:
+						game.sound.at("raiz", spot, 0.6, 0.95 + 0.03 * z.n)
 					if not z.hit and Vector2(enemy.position.x - spot.x, enemy.position.z - spot.z).length() < 1.15 and enemy.position.y < 1.4:
 						z.hit = game.strike(f, enemy, blow(84.0, "lanca", Rules.tone("raizes"), {"forte": true, "para": 0.11, "som": "madeira"})) != "nada"
 						if z.hit:
@@ -518,7 +537,7 @@ func _tick_fields(dt: float) -> void:
 						f.vel = z.way * 5.0
 						game.strike(f, enemy, blow(13.0, "leve", Rules.tone("broca"), {"para": 0.02, "atordoa": 0.34}))
 						game.fx.sparks(enemy.chest(), Color("ffd28a"), 8, 9.0, 0.08, 0.3, -z.way, 60.0)
-						game.sound.at("laser_tique", f.chest(), 0.5, 0.7)
+						game.sound.at("aco", enemy.chest(), 0.6, randf_range(1.1, 1.3))
 					if fmod(z.t, 0.05) < dt:
 						game.look.ring(f.chest() + z.way * 0.9, 0.2, 0.9, 0.09, Rules.tone("broca"), 0.2).basis = Basis.looking_at(z.way) * Basis(Vector3.RIGHT, PI * 0.5)
 					if z.left <= 0.0 and _near(f, 2.8, 2.0):
@@ -556,7 +575,8 @@ func _tick_fields(dt: float) -> void:
 					z.nodes[z.n] = null
 					z.n += 1
 					_launch(f, node, node.position, (enemy.chest() - node.position).normalized() * 25.0, 0.6, blow(24.0, "medio", Rules.tone("sucata"), {"para": 0.05}), 1.1, 2.5)
-					game.sound.at("gira", node.position, 0.7)
+					game.sound.at("gira", node.position, 1.2, 0.85)
+					game.sound.at("placa", node.position, 0.6, 0.9)
 		if z.left <= 0.0:
 			_drop(z)
 			fields.remove_at(k)
@@ -593,7 +613,7 @@ func _tick_beams(dt: float) -> void:
 		if b.bite <= 0.0:
 			b.bite = 0.125
 			b.n += 1
-			game.sound.at("laser_tique", from, 0.6)
+			game.sound.at("laser_tique", from, 0.25)
 			if hits:
 				game.strike(f, enemy, blow(15.0 if b.left > 0.14 else 26.0, "leve" if b.left > 0.14 else "longe", b.tone, {"para": 0.02, "brilho": 0.8, "atordoa": 0.34, "forte": b.left <= 0.14}))
 			f.vel -= f.ahead() * 0.5
@@ -606,6 +626,7 @@ func _tick_turrets(dt: float) -> void:
 		t.cool -= dt
 		if t.left <= 0.0:
 			game.look.explosion(t.at, 1.1, Color("ffb05a"))
+			game.sound.at("explode", t.at, 0.5, 1.35)
 			t.node.queue_free()
 			turrets.remove_at(k)
 			continue
@@ -618,4 +639,4 @@ func _tick_turrets(dt: float) -> void:
 			var node: Node3D = game.look.Light.ball(self, muzzle, 0.11, Rules.tone("torre"))
 			_launch(t.by, node, muzzle, to.normalized() * 24.0, 0.42, blow(11.0, "leve", Rules.tone("torre"), {"para": 0.015, "brilho": 0.6, "atordoa": 0.26}), 0.8, 0.0)
 			game.fx.muzzle(muzzle, to.normalized(), Rules.tone("torre"), 0.04, 1, 0.4)
-			game.sound.at("sentinela", muzzle, 0.5)
+			game.sound.at("tiro_broca", muzzle, 0.8, 1.15)

@@ -377,6 +377,7 @@ func ring_hit(at: Vector3, force: float) -> void:
 ## A torcida anima-se. Ao rubro, faz a onda.
 func cheer(much: float) -> void:
 	hype = minf(maxf(hype, much * 0.7) + much * 0.08, 1.0)
+	game.sound.heat(much)
 	if much >= 0.95 and _wave < 0.0:
 		_wave = 0.0
 

@@ -398,7 +398,7 @@ func salute(tone: Color) -> void:
 	_salute_t = 0.0
 	_salute.set_shader_parameter("idade", 0.0)
 	_smoke.visible = true
-	game.sound.here("salva_navio", 0.62)
+	game.sound.here("salva_navio", 0.9)
 	cheer(0.9)
 
 func clean() -> void:

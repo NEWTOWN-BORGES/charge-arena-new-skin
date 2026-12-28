@@ -146,6 +146,8 @@ func run(node: Node3D, seconds: float, step: Callable) -> void:
 func shell_out(at: Vector3, way: Vector3) -> void:
 	var side := way.cross(Vector3.UP).normalized()
 	toss(put("capsula", null, 1.5), at - way * 0.30 + Vector3(0, 0.05, 0), side * _dice.randf_range(1.8, 3.0) + Vector3(0, _dice.randf_range(2.0, 3.2), 0) - way * 0.6, 1.0, Vector3(14, 3, 9), 0.05)
+	if _dice.randf() < 0.45:
+		game.look.later(0.42, func() -> void: game.sound.at("capsula", at + side, 1.0, _dice.randf_range(0.9, 1.15)))
 
 func scrap(k := -1, size := 1.0) -> MeshInstance3D:
 	var i := k % SCRAP.size() if k >= 0 else _dice.randi() % SCRAP.size()
@@ -158,6 +160,7 @@ func crack(at: Vector3, radius: float, seconds := 2.4) -> void:
 	at = Vector3(at.x, 0.0, at.z)
 	if Vector2(at.x, at.z).length() + radius * 0.7 > game.map.radius:
 		at = Vector3(at.x, 0, at.z).limit_length(maxf(game.map.radius - radius * 0.7, 0.0))
+	game.sound.at("tabuas" if wood() else "pedras", at, clampf(radius * 0.55, 0.6, 1.1), clampf(1.5 / maxf(radius, 0.5), 0.75, 1.15))
 	var node := put("racha_madeira" if wood() else "racha_pedra")
 	var turn := 0.0 if wood() else _dice.randf() * TAU
 	run(node, seconds, func(n: Node3D, k: float, _d: float) -> void:
@@ -170,6 +173,7 @@ func crack(at: Vector3, radius: float, seconds := 2.4) -> void:
 func wedge(at: Vector3, way: Vector3, size: float, seconds := 1.0) -> void:
 	if Vector2(at.x, at.z).length() > game.map.radius - 0.3:
 		return
+	game.sound.at("tabuas" if wood() else "pedras", at, 0.55, _dice.randf_range(1.0, 1.3))
 	var node := put(("cunha_madeira%d" if wood() else "cunha_pedra%d") % (_dice.randi() % 2))
 	var turn := facing(way, 0.0) * Basis(Vector3.UP, _dice.randf_range(-0.35, 0.35))
 	run(node, seconds, func(n: Node3D, k: float, _d: float) -> void:
@@ -229,6 +233,10 @@ func plate(f) -> void:
 	for k in 6:
 		list.append(put("placa", f, 0.01))
 	_plates[f] = {"nodes": list, "t": 0.0, "hit": 0.0}
+	for k in 3:                                     # encaixam duas a duas
+		game.look.later(0.10 + 0.085 * k, func() -> void:
+			if is_instance_valid(f):
+				game.sound.at("poe_placa", f.chest(), 1.0, 0.92 + 0.09 * k))
 
 func plate_hit(f) -> void:
 	if _plates.has(f):
@@ -240,6 +248,7 @@ func _unplate(f, falling := true) -> void:
 	for node in _plates[f].nodes:
 		if is_instance_valid(node):
 			if falling:
+				game.sound.at("placa", node.position, 0.6, _dice.randf_range(0.8, 1.0))
 				var out: Vector3 = (node.position - f.chest()) * Vector3(1, 0, 1)
 				toss(node, node.position, out.normalized() * 2.6 + Vector3(0, 2.2, 0), 1.1, Vector3.ZERO, 0.09)
 			else:
