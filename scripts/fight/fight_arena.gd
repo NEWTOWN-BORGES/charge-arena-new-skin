@@ -374,6 +374,10 @@ func ring_hit(at: Vector3, force: float) -> void:
 	_next_touch = (_next_touch + 1) % 4
 	_wall.visible = true
 
+## De que é feito o chão que se parte aqui: a cor à luz, a do meio e a da sombra.
+func rubble() -> Array:
+	return [Color("e6d6b8"), Color("b49c7c"), Color("6f5a4c")]
+
 ## A torcida anima-se. Ao rubro, faz a onda.
 func cheer(much: float) -> void:
 	hype = minf(maxf(hype, much * 0.7) + much * 0.08, 1.0)

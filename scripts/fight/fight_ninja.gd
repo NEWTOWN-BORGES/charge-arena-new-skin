@@ -319,7 +319,7 @@ func _arrive(s: Dictionary, hit: bool, enemy) -> void:
 		way = way.normalized() if way.length() > 0.05 else f.ahead()
 		to = enemy.position - way * 1.15
 	vanish(f, to, enemy.position if hit else f.foe().position, 1.0)
-	game.look.lightning(to * Vector3(1, 0, 1), 1.3, f.shot)
+	game.grand.bolt(to * Vector3(1, 0, 1), game.Steel.ramp(f.skin, f.shot), 1.15)
 	game.sound.at("raio", to, 1.2)
 	game.sound.at("trovao", to, 0.8, 1.35)
 	if hit:

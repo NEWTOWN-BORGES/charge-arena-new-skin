@@ -149,6 +149,7 @@ func dress(p_skin: int) -> void:
 		_kunai.transform = Transform3D((Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, 0.15)).scaled(Vector3.ONE * 1.25), Vector3(0.0, -0.095, -0.01))
 	_stretchy()
 	game.map.reflect(robot)
+	game.Show.stage(self)
 
 # ---- o estalo: o corpo que estica e se desfaz em fiapos quando vai depressa, como na corrida
 
@@ -157,6 +158,9 @@ const STRETCH := """
 uniform vec3 arrasto = vec3(0.0);       // para trás de quem corre, no mundo: até onde esticam os fiapos
 uniform float clarao = 0.0;             // 1 = todo branco, no instante em que uma lâmina acerta
 uniform vec3 orla : source_color = vec3(0.6, 0.95, 1.0);      // a borda do branco, na cor de quem bateu
+uniform float chapa = 0.0;              // 1 = duas cores lisas, nas imagens de impacto (fight_show.gd)
+uniform vec3 chapa_a : source_color = vec3(0.05, 0.04, 0.09);
+uniform vec3 chapa_b : source_color = vec3(1.0, 0.95, 0.84);
 float fiapo(vec3 p) {
 	return fract(sin(dot(floor(p), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
 }
@@ -180,9 +184,16 @@ const WHITE := """
 		METALLIC *= 1.0 - clarao;
 		SPECULAR *= 1.0 - clarao;
 	}
+	if (chapa > 0.5) {
+		ALBEDO = vec3(0.0);
+		METALLIC = 0.0;
+		SPECULAR = 0.0;
+		ROUGHNESS = 1.0;
+		EMISSION = dot(normalize(NORMAL), normalize(vec3(-0.62, 0.70, 0.20))) > 0.62 ? chapa_b : chapa_a;
+	}
 """
 const WHITE_FLAT := """
-	ALBEDO = mix(ALBEDO, vec3(1.0), clarao);
+	ALBEDO = mix(mix(ALBEDO, vec3(1.0), clarao), chapa_b, step(0.5, chapa));
 """
 static var _stretch_shaders := {}
 var _skins: Array = []
@@ -239,6 +250,14 @@ func blaze(seconds: float, rim: Color) -> void:
 	white = seconds
 	for mat in _skins:
 		mat.set_shader_parameter("orla", rim)
+
+## Pinta o corpo de duas cores lisas, `dark` e, onde a luz bate, `light`: as silhuetas das imagens de impacto.
+func plate(dark: Color, light: Color, on: bool) -> void:
+	for mat in _skins:
+		mat.set_shader_parameter("chapa", 1.0 if on else 0.0)
+		if on:
+			mat.set_shader_parameter("chapa_a", dark)
+			mat.set_shader_parameter("chapa_b", light)
 
 ## Um golpe mexe com o corpo: `push` atira-o para fora do sítio, `tall` estica-o (e volta, com balanço).
 func jolt(push: Vector3, tall: float) -> void:
@@ -730,6 +749,8 @@ func start_attack(p_route: String, p_idx: int) -> void:
 	_bites = 0
 	face(foe().position)
 	play(hit.clip, pace() * (1.0 if not hit.get("forte", false) else 0.94), 0.045)
+	if blade() and hit.get("forte", false) and hit_at() > 0.16:
+		game.grand.glint(func() -> Vector3: return limb_ends("r")[1], shot.lightened(0.15))
 	if route == "ar":
 		floaty = 0.5
 	game.swung(self, hit)

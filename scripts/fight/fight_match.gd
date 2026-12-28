@@ -13,6 +13,7 @@ const Flora = preload("res://scripts/fight/fight_flora.gd")
 const Ninja = preload("res://scripts/fight/fight_ninja.gd")
 const Eye = preload("res://scripts/fight/fight_eye.gd")
 const Steel = preload("res://scripts/fight/fight_steel.gd")
+const Show = preload("res://scripts/fight/fight_show.gd")
 const Props = preload("res://scripts/fight/fight_props.gd")
 const Cinema = preload("res://scripts/fight/fight_cinema.gd")
 const Brain = preload("res://scripts/fight/fight_brain.gd")
@@ -51,6 +52,7 @@ var flora                              # as plantas do BROTO
 var props                              # os objetos: barris, âncoras, mísseis, sucata, o chão partido
 var ninja                              # as kunais e as sombras do FAÍSCA
 var steel                              # o peso dos golpes de lâmina
+var grand                              # os efeitos grandes (fight_show.gd)
 var cinema
 var pilots: Array = []                 # os seis, por esta ordem: três da equipa 0, três da 1
 var models: Array = []                 # a tua equipa em pose, por trás do menu
@@ -126,6 +128,9 @@ func _ready() -> void:
 	steel = Steel.new()
 	steel.game = self
 	add_child(steel)
+	grand = Show.new()
+	grand.game = self
+	add_child(grand)
 	cinema = Cinema.new()
 	cinema.game = self
 	add_child(cinema)
@@ -138,6 +143,9 @@ func _ready() -> void:
 	camera.make_current()
 	eye = Eye.new()
 	eye.game = self
+	Show.stage(fx)
+	Show.stage(steel)
+	grand.warm()
 	hud = Hud.new()
 	hud.game = self
 	var layer := CanvasLayer.new()
@@ -307,6 +315,7 @@ func _drop() -> void:
 	flora.clear()
 	ninja.clear()
 	steel.clear()
+	grand.clear()
 	props.clear()
 	look.clear()
 	cinema.stop()
@@ -330,6 +339,7 @@ func next_round() -> void:
 	flora.clear()
 	ninja.clear()
 	steel.clear()
+	grand.clear()
 	props.clear()
 	look.clear()
 	if wreck != null and wreck.get_parent() != null:
@@ -416,6 +426,7 @@ func _process(real: float) -> void:
 		for f in models:
 			f.tick(dt)
 			f.draw_body(dt)
+		grand.tick(dt, real)
 		eye.tick(real)
 		map.follow(camera)
 		return
@@ -461,6 +472,7 @@ func _process(real: float) -> void:
 	props.tick(dt)
 	ninja.tick(dt)
 	steel.tick(dt, real)
+	grand.tick(dt, real)
 	_part_them()
 	if phase == "cena":
 		_keep_in()
@@ -575,6 +587,8 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 			look.ring(at, 0.3, 2.4, 0.06, Color("fff2b8"), 0.35)
 			sound.at("perfeita", at, 1.0)
 			sound.duck(6.0)
+			grand.pages([{"t": 0.050, "fundo": Show.NIGHT, "risco": Color("fff2b8"), "quantos": 0.30, "perto": 0.18,
+				"corpos": {vic: [Color("ffcf5a"), Color.WHITE], att: [Color("1c1430"), tone]}}], at)
 			hud.flash_word(vic.team, tr("DEFESA PERFEITA"))
 			return "perfeita"
 		his.guard -= float(h.dano) * (1.05 if big else 0.62)
@@ -632,6 +646,8 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 	impact(at, way, tone, (1.5 if big else 0.85) * float(h.get("brilho", 1.0)), halt, edge)
 	if edge:
 		steel.punch(att, vic, way, big, clampf(float(h.get("brilho", 1.0)), 0.6, 1.2))
+		if big and from == Vector3.INF:
+			grand.arc(att, way, clampf(float(h.get("brilho", 1.0)), 0.85, 1.15))
 	if h.has("som"):
 		sound.at(String(h.som) + ("_forte" if big else ""), at, 1.0, randf_range(0.94, 1.06))
 		if att.gardener():
@@ -657,6 +673,7 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 		if own.combo >= 7 and kind in ["lanca", "longe", "cai"] and _slow_wait <= 0.0:
 			# O golpe que fecha uma sequência comprida: o tempo abranda um instante e a câmara chega-se.
 			_slow_wait = 2.4
+			_flourish(att, vic)
 			slow_motion(0.28, 0.24)
 			eye.pop(-5.0)
 	his.life -= hurt
@@ -733,6 +750,29 @@ func impact(at: Vector3, way: Vector3, tone: Color, size: float, stop: float, ed
 			var side: Vector3 = fx.cone_direction(way, 70.0)
 			look.bolts.stroke([at, at + side * randf_range(1.2, 2.4) * size], 0.03, tone.lightened(0.4), 0.16)
 	eye.blow(way, size, size > 1.2)
+
+## O remate de um combo comprido: cada um tem o seu.
+func _flourish(att, vic) -> void:
+	var tones: Array = Steel.ramp(att.skin, att.shot)
+	var ground: Vector3 = vic.position * Vector3(1, 0, 1)
+	match int(att.base):
+		5:
+			grand.waves(ground, att.yaw, tones, 3.8, 1.05)
+			sound.at("abalo", ground, 0.7, 1.2)
+		7:
+			grand.bolt(ground, tones, 1.6)
+			sound.at("trovao", ground, 0.9, 1.1)
+		10:
+			grand.column(ground, 0.75, 6.5, tones, 0.60)
+			sound.at("chama", ground, 1.0, 1.1)
+		2:
+			grand.black_star(vic.chest(), 2.4, att.shot)
+			sound.at("colapso", ground, 0.6, 1.2)
+		0:
+			grand.black_star(vic.chest(), 1.9, att.shot, 0.18)
+		_:
+			grand.rocks(ground, Powers._around(6, att.yaw), 2.5, tones, {"vida": 1.2, "tamanho": 0.72, "pedra": map.rubble(), "corre": 0.05})
+			sound.at("tabuas" if props.wood() else "pedras", ground, 0.9)
 
 func shake(much: float) -> void:
 	eye.shake(much)
@@ -1086,6 +1126,8 @@ func _knock_out(vic, way: Vector3, blade = null) -> void:
 	vic.take_hit("longe", way * 9.0 + Vector3(0, 6.0, 0), 1.0)
 	shake(0.9)
 	impact(vic.chest(), way, Color("fff0d0"), 2.6, 0.25, blade != null)
+	grand.blow(blade if blade != null else leader(_winner), vic, vic.chest(), tone_of(_winner))
+	eye.slam(1.0)
 	if blade != null:
 		steel.pop(vic, way, blade)
 	else:
@@ -1123,6 +1165,7 @@ func _after_ko() -> void:
 	flora.clear()
 	ninja.clear()
 	steel.clear()
+	grand.clear()
 	props.clear()
 	var f = leader(_winner)
 	f.forget()
@@ -1171,6 +1214,8 @@ func pause(on: bool) -> void:
 	if phase in ["menu", "fim"]:
 		return
 	paused = on
+	if on:
+		grand.rest()
 	hud.show_pause(on)
 
 func quit_match() -> void:

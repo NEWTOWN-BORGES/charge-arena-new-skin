@@ -146,7 +146,8 @@ func fire(f, what: String, n: int) -> void:
 			game.sound.at("canhao", from, 1.0, 1.12)
 			game.shake(0.35)
 		"laser":
-			beams.append({"by": f, "left": 0.92, "bite": 0.0, "tone": tone, "n": 0})
+			var ray: Dictionary = game.grand.ray(from, from + f.aim_way() * 18.0, game.Steel.ramp(f.skin, tone), 0.36, 0.96, 0.62)
+			beams.append({"by": f, "left": 0.92, "bite": 0.0, "tone": tone, "n": 0, "ray": ray, "turn": ray.turn})
 			game.sound.at("feixe", from, 0.8, 1.06)
 		"morteiro":
 			var spot: Vector3 = enemy.position + enemy.vel * Vector3(0.35, 0, 0.35) + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8)) * n
@@ -172,7 +173,7 @@ func fire(f, what: String, n: int) -> void:
 				rocks.append(game.props.put("meteoro%d" % (k % 2), null, 0.01))
 			fields.append({"kind": "gravidade", "at": spot, "by": f, "left": 1.35, "t": 0.0, "radius": 3.0, "held": false, "nodes": rocks})
 			look.gravity_well(spot, 3.0, 1.4, tone)
-			look.mark(spot, 6.4, look.Light.Mark.VORTEX, tone, 1.4, 0.6)
+			game.grand.vortex(spot, 3.3, game.Steel.ramp(f.skin, tone), 1.42)
 			game.sound.at("aspira", spot, 0.7, 1.15)
 		"orbes":
 			var side: Vector3 = flat.cross(Vector3.UP) * (n - 1) * 0.9
@@ -282,8 +283,8 @@ func fire(f, what: String, n: int) -> void:
 			game.sound.at("gira_forte", f.chest(), 1.0, 0.85)
 			game.sound.at("barril", f.chest(), 0.8)
 		"solar":
-			look.pillar(f.position + flat * 1.1, 0.75, 6.0, tone, 0.6)
-			look.tower(f.position + flat * 1.1, 0.4, 2.2, 3.4, tone, 0.5)
+			game.grand.column(f.position * Vector3(1, 0, 1) + flat * 1.35, 0.60, 7.0, game.Steel.ramp(f.skin, tone), 0.70)
+			game.grand.rocks(f.position * Vector3(1, 0, 1) + flat * 1.2, _around(6), 1.7, game.Steel.ramp(f.skin, tone), {"vida": 1.0, "tamanho": 0.55, "corre": 0.03, "pedra": game.map.rubble()})
 			for k in 4:
 				game.fx.fire(f.position + flat * 1.2 + Vector3(0, 0.4 + k * 0.7, 0), tone, 4, 0.8, 0.5, 0.4, 3.0)
 			look.mark(f.position + flat * 1.1, 4.0, look.Light.Mark.BURN, Color("ff9a3a"), 1.8)
@@ -381,7 +382,7 @@ func _through(f, enemy, n: int, flat: Vector3, tone: Color) -> void:
 		f.clip_t = 0.30
 		game.sound.at("trovao", enemy.chest(), 1.1, 1.05)
 		game.sound.duck(5.0)
-		look.lightning(enemy.position * Vector3(1, 0, 1), 1.6, tone)
+		game.grand.bolt(enemy.position * Vector3(1, 0, 1), game.Steel.ramp(f.skin, tone), 1.8)
 		game.strike(f, enemy, blow(34.0, "longe", tone, {"forte": true, "lamina": true, "para": 0.14, "brilho": 1.3}))
 		for a in [0.5, -0.6, 1.5]:
 			game.ninja.slash(enemy.chest(), flat.rotated(Vector3.UP, a), tone, 2.6, 0.26)
@@ -403,8 +404,7 @@ func _through(f, enemy, n: int, flat: Vector3, tone: Color) -> void:
 	f._drag = (was - end).limit_length(1.5)
 	if f.motion.smear != null:
 		f.motion.smear.forget()
-	for k in 2:
-		look.bolts.stroke([was + Vector3(0, 0.8 + 0.4 * k, 0), end + Vector3(0, 0.8 + 0.4 * k, 0)], 0.06, tone, 0.30, 0.35)
+	game.grand.rope(was + Vector3(0, 0.95, 0), end + Vector3(0, 0.95, 0), game.Steel.ramp(f.skin, tone))
 	game.sound.at("some", end, 0.8, 1.0 + 0.12 * n)
 	game.sound.at("raio", end, 1.0, 0.9 + 0.1 * n)
 	if n == 0:
@@ -414,6 +414,10 @@ func _through(f, enemy, n: int, flat: Vector3, tone: Color) -> void:
 	if hits:
 		got = game.strike(f, enemy, blow(13.0, "leve", tone, {"lamina": true, "para": 0.04, "atordoa": 0.62, "brilho": 0.9}), was)
 	f.set_meta("cadeia", got == "acerta")
+
+## `many` direções à roda.
+static func _around(many: int, turn := 0.3) -> Array:
+	return range(many).map(func(k: int) -> Vector3: return Vector3.FORWARD.rotated(Vector3.UP, turn + TAU * k / many))
 
 func _tick_shots(dt: float) -> void:
 	for k in range(shots.size() - 1, -1, -1):
@@ -496,6 +500,7 @@ func _tick_fields(dt: float) -> void:
 						z.held = game.strike(f, enemy, blow(18.0, "medio", Rules.tone("gravidade"), {"para": 0.03, "atordoa": 1.15})) == "acerta"
 				if z.left <= 0.0:
 					game.look.collapse(z.at + Vector3(0, 1.1, 0), 2.6, Rules.tone("gravidade"))
+					game.grand.black_star(z.at + Vector3(0, 1.1, 0), 2.6, Rules.tone("gravidade"))
 					game.sound.at("colapso", z.at, 0.7, 1.15)
 					if Vector2(d.x, d.z).length() < z.radius:
 						game.strike(f, enemy, blow(62.0, "cai", Rules.tone("gravidade"), {"forte": true, "para": 0.12}), z.at)
@@ -595,6 +600,7 @@ func _tick_beams(dt: float) -> void:
 		var f = b.by
 		b.left -= dt
 		if b.left <= 0.0 or not f.state in ["abilidade", "apoio"]:
+			game.grand.cut(b.ray, b.turn)
 			beams.remove_at(k)
 			continue
 		var from: Vector3 = f.mouth()
@@ -607,8 +613,8 @@ func _tick_beams(dt: float) -> void:
 		var hits: bool = near.distance_to(enemy.chest()) < 0.9
 		if hits:
 			to = near
-		game.look.bolts.stroke([from, to], 0.17, b.tone, 0.05)
-		game.look.bolts.stroke([from, to], 0.07, Color("fff0ee"), 0.05)
+		if b.ray.turn == b.turn:
+			game.grand.aim(b.ray, from, to)
 		game.fx.glow(from, b.tone, 0.9, 0.06)
 		if b.bite <= 0.0:
 			b.bite = 0.125

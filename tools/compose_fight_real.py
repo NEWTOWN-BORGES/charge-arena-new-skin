@@ -846,6 +846,24 @@ def _(k):       # o buraco negro puxa tudo
     return sala(abre(mistura((n(aperta(grave * g, 2.6)), 0, 0), (n(vento * g), 0, -3), (n(eq(inverte(fim(tudo("lon", "muffled_distant_explosion"), d)), ("lp", 700, 1))), 0, -6)), 14, .7, k), 1.4, -12.0, 3000.0, seed=3, largo=True)
 
 
+# ================================================================ a imagem que se parte (a ultimate do FAÍSCA)
+@receita("vidro_racha", 2, -13.0, True, .2)
+def _(k):       # os cortes todos num só: o vidro estala de uma vez e fica a zunir, parado
+    zune = n(eq(fim(tom(f("esp", de(["__sword.4", "__sword.7"], k)), 7), 1.6), ("hp", 3200, 1)))
+    return sala(mistura(
+        (x("que", de(["glass_breaking_01", "glass_breaking_03"], k), .7, ("hp", 500, 1)), 0, 0), (x("que", de(["glass_breaking_05", "glass_breaking_02"], k), .9, ("hp", 1600, 1), tons=4), 34, -5),
+        (x("cem", de(["glass_02", "glass_04"], k), .5, ("hp", 2200, 1), tons=-3), 90, -9), (x("tir", "bang_01", .4, ("hp", 300, 1)), 0, -7), (zune, 40, -15), (estrondo(130, 34, .8, 2.6, seed=k), 0, -2)),
+        1.6, -13.0, 7000.0, 9.0, 5 + k, True)
+
+
+@receita("vidro_cai", 2, -14.0, True, .2)
+def _(k):       # e os pedaços caem: um estilhaço grande e a chuva dos pequenos
+    return sala(mistura(
+        (x("que", de(["glass_breaking_06", "glass_breaking_04"], k), 1.0, ("hp", 300, 1), tons=-3), 0, 0), (x("que", de(["glass_falling_02", "glass_falling_03"], k), 1.3, ("hp", 1100, 1)), 110, -4),
+        (x("que", de(["glass_falling_03", "glass_falling_02"], k), 1.2, ("hp", 2000, 1), tons=5), 330, -9), (x("cem", de(["glass_05", "glass_01"], k), .5, ("hp", 2600, 1), tons=3), 560, -12),
+        (x("cem", de(["glass_03", "glass_02"], k), .5, ("hp", 2600, 1), tons=6), 720, -15), (estrondo(96, 30, .7, 2.4, seed=k), 0, -5)), 1.2, -14.0, 8000.0, 9.0, 8 + k, True)
+
+
 # ================================================================ o público, o mar e a tripulação
 def _gente(segundos, seed, tons=(-3, -1, 0, 2, 4)):
     """Muita gente: a mesma multidão várias vezes, cada uma noutro tom, noutro sítio e noutro lado."""

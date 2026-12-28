@@ -8,6 +8,7 @@ const Rules = preload("res://scripts/fight/fight_rules.gd")
 const Clips = preload("res://scripts/fight/fight_clips.gd")
 const Gestures = preload("res://scripts/presentation/robot_clips.gd")
 const Cinema = preload("res://scripts/fight/fight_cinema.gd")
+const Show = preload("res://scripts/fight/fight_show.gd")
 const Brain = preload("res://scripts/fight/fight_brain.gd")
 var failures := 0
 var g
@@ -93,6 +94,7 @@ func run() -> void:
 	await garden()
 	await shadow()
 	await steel()
+	await spectacle()
 	await lens()
 	await blur()
 	await helpers()
@@ -131,7 +133,9 @@ func noise() -> void:
 	for name in ["lamina", "ability_", "tiro_", "voz_ronda_", "_forte"]:
 		asked.erase(name)
 	var bad: Array = asked.keys().filter(func(n): return not sound.has(n) and not ResourceLoader.exists("res://audio/sfx/premium/%s.wav" % n))
-	check(asked.size() > 80 and bad.is_empty(), "The fight only asks for sounds that exist (%d; missing %s)" % [asked.size(), str(bad)])
+	# Num APK os guiões vão compilados e não se podem ler: aí só os dos tiros é que contam.
+	var source := FileAccess.get_file_as_string("res://scripts/fight/fight_match.gd").contains("func strike")
+	check((asked.size() > 80 or not source) and bad.is_empty(), "The fight only asks for sounds that exist (%d; missing %s)" % [asked.size(), str(bad)])
 	for bus in ["Luta", "LutaGolpes", "LutaAr", "LutaMusica"]:
 		check(AudioServer.get_bus_index(bus) > 0, "Channel " + bus)
 	var room := AudioServer.get_bus_effect(AudioServer.get_bus_index("LutaGolpes"), 1) as AudioEffectReverb
@@ -512,6 +516,58 @@ func steel() -> void:
 	check(foe.broken and most.incha > 0.15 and most.branco and foe.swell == 0.0 and g.phase == "ko", "Out of life, the loser swells up and pops (%s)" % str(most))
 
 ## A câmara: dança de um lado para o outro com os golpes, sem saltar, e não perde ninguém.
+## O ecrã está como dantes: a arena à vista, ninguém pintado, nada partido.
+func clean() -> bool:
+	return g.camera.cull_mask == Show.EVERY and not g.grand.paged() and g.grand._plated.is_empty() and g.grand._broke == "" and g.grand._glass == null and g.grand._lens == null \
+		and g.pilots.all(func(f): return f._skins.all(func(m): return m.get_shader_parameter("chapa") in [null, 0.0]))
+
+func layers_of(f) -> Array:
+	return f.find_children("*", "VisualInstance3D", true, false).map(func(n): return n.layers)
+
+func spectacle() -> void:
+	# Cada abilidade com o efeito dela, e nenhum fica no ringue.
+	var lacks := []
+	for case in [[0, "b", "feixe"], [2, "b", "vortice"], [7, "a", "raio"], [10, "a", "coluna"]]:
+		fresh([case[0], 3, 1], [8, 9, 6], 3.4)
+		g.leader(0).press(case[1])
+		if not await until(func(): return g.grand._pool[case[2]].any(func(p): return p.on and p.node.visible and absf(p.node.transform.basis.determinant()) > 0.0001), 2.5):
+			lacks.append(case)
+		await until(func(): return g.grand._pool[case[2]].all(func(p): return not p.on and not p.node.visible), 4.0)
+		if g.grand._pool[case[2]].any(func(p): return p.on):
+			lacks.append([case, "ficou"])
+	check(lacks.is_empty(), "The beam, the vortex, the bolts and the column of fire come and go (%s)" % str(lacks))
+	# Um golpe final: papel, noite, e a arena de volta; e não há outro clarão logo a seguir.
+	fresh([7, 3, 0], [8, 1, 9], 1.6)
+	var me = g.leader(0)
+	var foe = g.leader(1)
+	check(clean() and g.grand.blow(me, foe, foe.chest(), me.shot) and g.camera.cull_mask == Show.STAGE and foe._skins.all(func(m): return m.get_shader_parameter("chapa") == 1.0), "The last blow turns the world into a page")
+	var long := [0]
+	await until(func():
+		long[0] += 1
+		return not g.grand.paged(), 1.0)
+	check(clean() and long[0] in range(4, 8), "For %d frames, and then the ring is back" % long[0])
+	check(not g.grand.blow(me, foe, foe.chest(), me.shot) and clean(), "No second flash right after it")
+	await frames(66)
+	g.grand.hole(0.24, me, foe)
+	check(g.grand.paged() and g.camera.cull_mask == Show.STAGE and foe._skins.all(func(m): return m.get_shader_parameter("chapa") == 1.0), "Before the blow, the two of them alone in the dark")
+	g.pause(true)
+	check(clean(), "A pause never freezes on a page")
+	g.pause(false)
+	# A imagem partida: a fotografia, o vidro por trás de quem cortou, os pedaços a cair, e tudo como estava.
+	var was := [layers_of(me), layers_of(foe)]
+	g.grand.ready_glass()
+	g.grand.crack(me, foe, me.shot)
+	check(g.grand._lens.render_target_update_mode == SubViewport.UPDATE_ONCE and foe._skins.all(func(m): return m.get_shader_parameter("chapa") in [null, 0.0]), "The picture is taken with the rival whole")
+	check(await until(func(): return g.grand._broke == "partida", 1.0) and g.grand._glass.visible and g.camera.cull_mask == Show.STAGE, "The world cracks and stands still")
+	g.grand.shatter()
+	check(g.camera.cull_mask == Show.EVERY and layers_of(me) == was[0] and layers_of(foe) == was[1], "The pieces fall and the ring is behind them")
+	check(await until(func(): return clean(), 1.5), "And nothing is left of the glass")
+	g.grand.ready_glass()
+	g.grand.crack(me, foe, me.shot)
+	await frames(12)
+	g.grand.clear()
+	check(clean() and layers_of(me) == was[0] and layers_of(foe) == was[1], "Cut short, it mends itself")
+
 func lens() -> void:
 	fresh([7, 3, 0], [8, 1, 9], 1.8)
 	await frames(30)
@@ -642,8 +698,11 @@ func ultimates() -> void:
 	g.open_menu()
 	g.change_place("navio")
 	var out := []
+	var plain := []                          # as que não mostraram as imagens de impacto ou o efeito delas
+	var big := {"contas": "feixe", "salva": "rochas", "meteoros": "estrela", "bigorna": "rochas", "singularidade": "lua", "trovoada": "raio", "raio_sol": "coluna", "bazuca": "rochas"}
 	for skin in 12:
 		var foe := 8 if skin != 8 else 3
+		var seen := {}
 		fresh([skin, (skin + 1) % 12, (skin + 2) % 12], [foe, 0, 1], 3.0)
 		var me = g.leader(0)
 		me.position.x += 5.5
@@ -655,12 +714,20 @@ func ultimates() -> void:
 			for f in g.pilots:
 				if f.visible and Vector2(f.position.x, f.position.z).length() > g.map.radius + 0.05 and not out.has(skin):
 					out.append(skin)
+			if g.grand.paged():
+				seen.paginas = true
+			for kind in g.grand._pool:
+				if g.grand._pool[kind].any(func(p): return p.on):
+					seen[kind] = true
 			return g.phase == "luta", 7.0):
 			worked.append(me.kit.ult)
+		if not seen.has("paginas") or (big.has(me.kit.ult) and not seen.has(big[me.kit.ult])) or not await until(func(): return clean(), 0.8):
+			plain.append(me.kit.ult)
 		if not g.sound._last.has(voice[me.kit.ult]) or not g.sound._last.has("cartao") or g.sound._last.has("inspira") != Cinema.HOLD.has(me.kit.ult):
 			mute.append(me.kit.ult)
 		hurts[me.kit.ult] = roundi((Rules.LIFE - g.sides[1].life) / float(me.kit.forca))
 	check(worked.size() == 12, "The twelve ultimates play their scene and give the ring back")
+	check(plain.is_empty(), "With the pages of the last blow and the effect of each, and the ring as it was (%s)" % str(plain))
 	check(mute.is_empty(), "Each has its own sound, and silence before the last blow (%s)" % str(mute))
 	check(out.is_empty(), "Nobody leaves the ring in an ultimate, even at the edge of the ship (%s)" % str(out))
 	print("as doze: ", hurts)
@@ -728,8 +795,18 @@ func matches() -> void:
 			b.setup(g, team, 1 + m % 2)
 			g.sides[team].brain = b
 		var inside := [true]
+		var flashes := []                    # em que passo se abriu cada página clara
+		var bright := [false]
 		var over: bool = await until(func():
+			var now: bool = g.grand.paged() and (g.grand._page_mat.get_shader_parameter("fundo") as Color).get_luminance() > 0.4
+			if now and not bright[0]:
+				flashes.append(_steps)
+			bright[0] = now
 			for f in g.pilots:
 				inside[0] = inside[0] and Vector2(f.position.x, f.position.z).length() < g.map.radius + 0.1 and f.position.y > -0.01 and f.position.y < 14.0
 			return g.phase == "fim", 330.0)
 		check(over and inside[0], "%s against %s, played to the end" % [str(all.slice(0, 3)), str(all.slice(3, 6))])
+		var most := 0                        # ninguém pode apanhar com uma luz a piscar: nunca três clarões num segundo
+		for k in flashes.size():
+			most = maxi(most, flashes.filter(func(s): return s >= flashes[k] and s < flashes[k] + 60).size())
+		check(flashes.size() > 0 and most <= 2, "%d bright pages, never more than two in a second (%d)" % [flashes.size(), most])

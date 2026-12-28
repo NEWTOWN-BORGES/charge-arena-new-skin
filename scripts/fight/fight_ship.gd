@@ -393,6 +393,9 @@ func board(text: String, tone := Color("ffcf48"), seconds := 1.6) -> void:
 	super(text, tone, seconds)
 
 ## A salva: os canhões disparam de ponta a ponta, com o fumo da cor de quem ganhou.
+func rubble() -> Array:
+	return [Color("cf9a5e"), Color("93602f"), Color("4d2c18")]
+
 func salute(tone: Color) -> void:
 	_salute.set_shader_parameter("cor", tone)
 	_salute_t = 0.0

@@ -17,6 +17,8 @@ var fov := 56.0
 
 var _clock := 0.0
 var _shake := 0.0                      # 0 quieto, 1 a sério
+var _jolt := 0.0                       # o pontapé de um golpe final
+var _jolt_t := 9.0
 var _zoom := 0.0                       # graus a mais ou a menos; negativo = mais perto
 var _zoom_v := 0.0
 var _lean := 0.0                       # a inclinação do ecrã
@@ -87,6 +89,12 @@ func tilt(degrees: float) -> void:
 
 func shake(much: float) -> void:
 	_shake = minf(_shake + much, 1.15)
+
+## A pancada de um golpe final: a câmara salta logo para perto, num só fotograma, e leva um pontapé para cima que morre depressa.
+func slam(much: float) -> void:
+	_zoom = minf(_zoom, 0.0) - 5.5 * much
+	_jolt = 0.085 * much
+	_jolt_t = 0.0
 
 ## Uma coisa grande caiu no chão em `at`: treme mais quanto mais perto.
 func quake(at: Vector3, force: float) -> void:
@@ -199,6 +207,9 @@ func _springs(real: float) -> void:
 	_lean = clampf(_lean, -0.17, 0.17)
 	_push = _push.limit_length(0.6)
 	_shake = maxf(_shake - real * 2.3, 0.0)
+	_jolt_t += real
+	if _jolt_t > 0.5:
+		_jolt = 0.0
 
 ## O que se soma à câmara, seja qual for: o empurrão, o tremer (ondas, não saltos ao acaso), a inclinação e o zoom.
 func _layers(cam: Camera3D, much: float) -> void:
@@ -208,6 +219,10 @@ func _layers(cam: Camera3D, much: float) -> void:
 	var y := sin(t * 97.0 + 0.6) * 0.6 + sin(t * 139.0) * 0.4
 	var b := cam.basis
 	cam.position += _push + b.x * (x * k * 0.17 + sin(t * 1.3) * 0.012) + b.y * (y * k * 0.15 + sin(t * 1.7 + 0.9) * 0.010)
+	if _jolt > 0.001:
+		# Em partes da altura do ecrã: 8 % no primeiro instante, e em dois décimos de segundo acabou.
+		var tall := 2.0 * tan(deg_to_rad(cam.fov) * 0.5) * clampf(cam.position.distance_to(aim), 3.0, 9.0)
+		cam.position += b.y * _jolt * tall * exp(-_jolt_t / 0.085) * cos(_jolt_t * TAU * 13.0)
 	cam.position.y = maxf(cam.position.y, 0.22)
 	cam.rotate_object_local(Vector3.FORWARD, _lean + (x * 0.6 + y * 0.4) * k * 0.030)
 	cam.rotate_object_local(Vector3.RIGHT, y * k * 0.010)

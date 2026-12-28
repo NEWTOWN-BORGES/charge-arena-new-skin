@@ -156,6 +156,11 @@ func _still(id: String) -> void:
 	while k < _beats.size() and float(_beats[k][0]) <= from:
 		k += 1
 	_beats.insert(k, [from, func(): game.sound.hush(seconds)])
+	# E, mesmo antes do golpe, um instante em que não há quase nada: só os dois, no escuro.
+	var dark := from + seconds - 0.13
+	while k < _beats.size() and float(_beats[k][0]) <= dark:
+		k += 1
+	_beats.insert(k, [dark, func(): game.grand.hole(0.24, _f, _v)])
 
 # ---- o tempo da cena
 
@@ -230,6 +235,8 @@ func _bite(much: float, big := false, at := Vector3.INF) -> void:
 	game.sound.moan(_v, big)
 	game.mood(_v, 3)
 	if big:
+		game.grand.blow(_f, _v, spot, _tone)
+		game.eye.slam(1.0)
 		game.map.cheer(1.0)
 		game.map.big_hit(game.tone_of(_f.team), 1.0)
 
@@ -300,6 +307,12 @@ func _jab(angle: float, clip: String, high := 0.0, far := 1.5) -> void:
 	game.look.bolts.stroke([was + Vector3(0, 1.0, 0), _f.chest()], 0.06, _tone, 0.22)
 	game.sound.at("lamina" if _f.blade() else "gira", _f.chest(), 1.0, 1.25)
 
+## As imagens de impacto de um disparo enorme: o ecrã claro com os corpos a tinta, e o preto só com a luz do disparo.
+func _fire_pages(light: Color) -> void:
+	game.grand.pages([
+		{"t": 0.034, "fundo": light, "risco": _tone.darkened(0.55), "quantos": 0.45, "perto": 0.22, "corpos": {_f: [game.Show.INK, light], _v: [game.Show.INK, light]}},
+		{"t": 0.050, "fundo": game.Show.NIGHT, "risco": _tone, "quantos": 0.20, "perto": 0.30, "corpos": {_f: [Color("120c22"), _tone], _v: [_tone.darkened(0.35), Color.WHITE]}}], _v.chest())
+
 func _flash(color := Color.WHITE, much := 0.8) -> void:
 	game.hud.flash(color, much)
 
@@ -328,6 +341,10 @@ func _boom(at: Vector3, radius := 4.0) -> void:
 	game.sound.at("explode_grande", at, 1.0, clampf(4.2 / radius, 0.82, 1.15))
 	if at.y < 0.4:
 		game.props.crack(at, radius * 0.52, 3.2)
+
+## O chão rompe em rochas para todos os lados.
+func _eruption(reach: float) -> void:
+	game.grand.rocks(_v.position * Vector3(1, 0, 1), game.Powers._around(7), reach, game.Steel.ramp(_f.skin, _tone), {"pedra": game.map.rubble(), "corre": 0.08})
 
 ## Um míssil do casulo do SALVO: sai do ombro e cai em arco.
 func _missile(to: Vector3, seconds: float) -> void:
@@ -377,13 +394,30 @@ func _contas() -> Array:
 		_loose.append(cell)
 		game.props.run(cell, 0.86, func(n: Node3D, x: float, _d: float) -> void:
 			n.transform = Transform3D(Props.facing(f.aim_way(), x * x * 26.0, 0.3 + 1.9 * smoothstep(0.0, 0.9, x) + 0.10 * sin(x * 70.0) * x), f.mouth() + f.aim_way() * 0.35))],
+	[1.76, func():
+		# A linha de mira, com aros a correr por ela.
+		var f = _f
+		var v = _v
+		var line := Node3D.new()
+		_loose.append(line)
+		game.look.act(line, 0.53, func(_n: Node3D, x: float, _d: float) -> void:
+			var a: Vector3 = f.mouth()
+			game.look.bolts.stroke([a, a + (v.chest() - a).normalized() * 24.0], 0.012 + 0.020 * x, _tone, 0.03))
+		for k in 3:
+			game.look.later(0.12 * k, func() -> void:
+				var a: Vector3 = f.mouth()
+				var way: Vector3 = (v.chest() - a).normalized()
+				var hoop: Node3D = game.look.Light.ring(game.look, a, 1.0, 0.06, _tone.lightened(0.3))
+				game.look.act(hoop, 0.26, func(n: Node3D, x: float, _d: float) -> void:
+					n.transform = Transform3D((Basis.looking_at(way) * Basis(Vector3.RIGHT, PI * 0.5)).scaled(Vector3.ONE * lerpf(0.55, 0.16, x)), a + way * lerpf(0.4, 6.5, x))))],
+	[1.94, func(): game.grand.omen(func() -> Vector3: return _f.mouth() + _f.aim_way() * 0.5, _tone, 1.5, 0.37)],
 	[2.45, func():
-		_flash(Color("dff8ff"), 0.9)
+		_fire_pages(Color("e4fbff"))
 		_shot(_p(6.2, 2.2, 0.6), _p(7.4, 2.6, 0.2), _of(_v, 0.3), _of(_v, 0.3), 0.9, 52.0)
 		game.sound.at("feixe", _f.chest(), 1.1)
 		var from: Vector3 = _f.mouth()
-		var beam: Node3D = game.look.beam(from, from + (_v.chest() - from).normalized() * 26.0, 0.75, _tone, 0.8, 0.5)
-		beam.material_override.set_shader_parameter("heat", 1.0)
+		game.grand.ray(from, from + (_v.chest() - from).normalized() * 26.0, game.Steel.ramp(_f.skin, _tone), 0.80, 0.86)
+		game.eye.slam(0.9)
 		game.shake(0.9)],
 	[2.55, func(): _bite(40.0)], [2.70, func(): _bite(40.0)], [2.88, func():
 		_bite(95.0, true)
@@ -418,9 +452,9 @@ func _salva() -> Array:
 			_v.play(["leva_a", "leva_b", "leva_c"][randi() % 3], 1.0, 0.02)
 			_bite(17.0)])
 	beats.append([2.68, func():
-		_flash(Color("fff0d8"), 0.8)
 		_v.play("voa", 1.0, 0.05)
 		_bite(92.0, true)
+		_eruption(4.0)
 		_boom(_v.position * Vector3(1, 0, 1), 4.6)])
 	return [beats, 3.2]
 
@@ -452,8 +486,9 @@ func _meteoros() -> Array:
 		_slam(0.42)
 		_v.play("voa", 1.0, 0.04)],
 	[2.70, func():
-		_flash(Color("fff0ff"), 0.9)
 		_bite(104.0, true)
+		game.grand.black_star(_v.chest(), 3.4, _tone, 0.34)
+		_eruption(4.4)
 		_boom(_v.position * Vector3(1, 0, 1), 5.0)]])
 	beats.sort_custom(func(a, b): return a[0] < b[0])
 	return [beats, 3.25]
@@ -560,12 +595,12 @@ func _bigorna() -> Array:
 		_f.play("ground", 1.0, 0.04)
 		_shot(_p(8.0, 2.8, 0.4), _p(7.4, 2.2, 0.4), _p(0, 1.6, 0), _p(0, 1.2, 0), 0.5, 54.0)],
 	[2.60, func():
-		_flash(Color("fff0c0"), 0.9)
 		_v.play("chao", 1.0, 0.03)
 		_bite(128.0, true)
 		game.sound.at("bigorna", _v.position, 1.2)
 		game.sound.at("abalo", _v.position, 1.0, 0.9)
 		_boom(_v.position * Vector3(1, 0, 1), 5.4)
+		_eruption(4.8)
 		game.shake(1.0)]], 3.35]
 
 ## A bigorna gigante a cair do céu até ao rival (em `seconds`).
@@ -608,12 +643,14 @@ func _singularidade() -> Array:
 		_f.play("corte_desce", 0.7, 0.05)
 		_shot(_f.position + _way() * 2.4 + _way().cross(Vector3.UP) * 0.8 + Vector3(0, 0.6, 0), _f.position + _way() * 2.9 + _way().cross(Vector3.UP) * 1.0 + Vector3(0, 0.7, 0), _of(_f, 1.3), _of(_f, 1.3), 0.6, 42.0)],
 	[2.38, func():
-		_flash(Color("ff4d5e"), 0.8)
 		_shot(_p(7.0, 2.2, -0.6), _p(7.6, 2.6, -1.0), _of(_v), _of(_v), 0.8, 52.0)
 		_v.play("voa", 1.0, 0.03)
 		game.look.collapse(_v.position * Vector3(1, 0, 1) + Vector3(0, 1.4, 0), 5.0, _tone)
 		game.sound.at("colapso", _v.chest(), 1.0)
-		_bite(104.0, true)]])
+		game.sound.at("abalo", _v.chest(), 0.8, 0.9)
+		_bite(104.0, true)
+		game.grand.black_star(_v.position * Vector3(1, 0, 1) + Vector3(0, 1.4, 0), 4.2, _tone, 0.34)
+		game.grand.waves(_v.position, _f.yaw, game.Steel.ramp(_f.skin, _tone), 5.2, 1.6)]])
 	return [beats, 3.05]
 
 ## ROSCA: seis torres à volta do rival a disparar, e ele próprio a acabar o serviço com a broca.
@@ -688,6 +725,7 @@ func _trovoada() -> Array:
 	var center: Vector3 = (_f.position + _v.position) * 0.5 + _way() * 0.6
 	center.y = 0.0
 	var beats := [[0.0, func():
+		game.grand.ready_glass()
 		_v.play("leva_c", 0.45, 0.04)
 		_v.position = center
 		_f.position = center - _way() * 4.4
@@ -767,12 +805,25 @@ func _trovoada() -> Array:
 		_v.play("leva_c", 0.35, 0.05)
 		var side: Vector3 = _way().cross(Vector3.UP) * _side
 		_shot(_f.position + _way() * 2.3 + side * 0.85 + Vector3(0, 0.85, 0), _f.position + _way() * 2.0 + side * 0.70 + Vector3(0, 1.05, 0), _of(_f, 1.15), _of(_f, 1.2), 0.62, 42.0)
-		game.sound.at("embainha", _f.chest(), 1.6, 0.8)],
+		game.sound.at("embainha", _f.chest(), 1.6, 0.8)
+		# Os cortes todos de uma vez: o mundo racha e fica parado atrás dele.
+		game.sound.at("talho_forte", _v.chest(), 1.0, 0.85)
+		game.sound.here("vidro_racha", 1.0)
+		game.grand.crack(_f, _v, _tone)],
 	[2.44, func():
-		_flash(Color("e0f8ff"), 0.95)
-		for k in 7:
-			game.look.lightning(nails[k], 1.5, _tone)
-		game.look.lightning(center, 2.6, _tone)
+		# O clique da bainha: os pedaços caem, e por trás deles vem a tempestade, em três coroas.
+		game.grand.shatter()
+		game.sound.here("vidro_cai", 1.0)
+		var far: Array = []
+		for k in 5:
+			var a := TAU * k / 5.0 + 0.9
+			far.append(game.map.near(center + Vector3(sin(a), 0, cos(a)) * ring * 2.0))
+		game.grand.storm(center, [{"sitios": nails, "quando": 0.13}, {"sitios": far, "quando": 0.32}], game.Steel.ramp(_f.skin, _tone))
+		game.look.later(0.13, func() -> void: game.sound.at("trovao", center, 1.1, 0.9))
+		game.look.later(0.32, func() -> void:
+			game.sound.at("trovao", center, 1.2, 0.72)
+			game.shake(0.5))
+		game.look.mark(center, ring * 2.8, game.look.Light.Mark.WEB, _tone, 0.8, -1.0, 10.0)
 		for a in [0.4, -0.5, 1.6]:
 			ninja.slash(_v.chest(), _way().rotated(Vector3.UP, a), _tone, 3.4, 0.3)
 		game.sound.at("trovao_grande", _v.chest(), 1.0)
@@ -951,17 +1002,15 @@ func _raio_sol() -> Array:
 		_f.play("corte_desce", 1.0, 0.05)
 		_shot(_p(7.4, 3.6, 0.8), _p(8.4, 3.0, 0.2), _of(_v, 0.8), _of(_v, 0.8), 1.1, 56.0)],
 	[1.78, func():
-		_flash(Color("fff6d0"), 1.0)
+		_fire_pages(Color("fff3c4"))
 		game.sound.at("feixe", _v.chest(), 1.0, 0.8)
 		game.sound.at("chama", _v.chest(), 1.2, 0.8)
 		game.shake(0.9)
-		var v = _v
-		var node: Node3D = game.look.Light.rod(game.look, Vector3.ZERO, 1.1, 1.0, _tone)
-		node.material_override.set_shader_parameter("coil", 0.55)
-		node.material_override.set_shader_parameter("heat", 1.0)
-		game.look.act(node, 0.95, func(n: Node3D, k: float, _d: float) -> void:
-			var girth := minf(k * 9.0, 1.0) * minf((1.0 - k) * 6.0, 1.0) * (1.0 + 0.08 * sin(k * 90.0))
-			n.transform = Transform3D(Basis.IDENTITY.scaled(Vector3(maxf(girth, 0.01), 40.0, maxf(girth, 0.01))), Vector3(v.position.x, 20.0, v.position.z)))]]
+		game.eye.slam(0.9)
+		var under := Vector3(_v.position.x, 0.0, _v.position.z)
+		var fire: Dictionary = game.grand.column(under, 1.30, 17.0, game.Steel.ramp(_f.skin, _tone), 1.02)
+		fire.step = func(p: Dictionary, _k: float, _d: float) -> void: p.mat.set_shader_parameter("silhueta", 1.0 if game.grand.paged() else 0.0)
+		game.grand.rocks(under, game.Powers._around(7), 2.6, game.Steel.ramp(_f.skin, _tone), {"tamanho": 0.7, "corre": 0.04, "pedra": game.map.rubble()})]]
 	for k in 6:
 		beats.append([1.86 + k * 0.10, func():
 			_v.play("voa", 1.0, 0.02)
@@ -1011,9 +1060,9 @@ func _bazuca() -> Array:
 		game.sound.at("transforma", _f.chest(), 1.2, 0.8)
 		game.sound.at("carrega", _f.chest(), 1.0, 0.9)
 		game.look.windup(_f, "", 0.7, _tone)],
+	[1.72, func(): game.grand.omen(func() -> Vector3: return _f.mouth() + _way() * 0.3, _tone, 1.3, 0.38)],
 	[2.25, func():
 		game.sound.at("canhao", _f.chest(), 1.4, 0.75)
-		_flash(Color("fff0d8"), 1.0)
 		game.fx.muzzle(_f.mouth(), _way(), _tone, 0.12, 14, 2.4)
 		for k in junk.size():
 			if is_instance_valid(junk[k]):
@@ -1027,6 +1076,7 @@ func _bazuca() -> Array:
 		_shot(_p(7.8, 2.0, 0.8), _p(8.6, 2.6, 0.4), _of(_v), _of(_v), 0.9, 54.0)
 		_bite(150.0, true)
 		_boom(_v.position * Vector3(1, 0, 1), 5.6)
+		_eruption(4.6)
 		game.shake(1.0)]]
 	return [beats, 3.05]
 
@@ -1111,9 +1161,10 @@ func begin_team(f, v) -> void:
 		var eye := mid + Vector3(sin(base), 0, cos(base)) * 9.2 + Vector3(0, 1.5, 0)
 		_shot(eye, eye + Vector3(sin(base), 0, cos(base)) * 0.9, _of(_v, -0.2), _of(_v, -0.2), 0.85, 46.0)],
 	[3.10, func():
-		_flash(Color.WHITE, 1.0)
+		_fire_pages(Color.WHITE)
+		game.eye.slam(0.8)
 		for g in crew:
-			game.look.beam(g.chest(), _v.chest(), 0.5, g.shot, 0.7, 0.5)
+			game.grand.ray(g.chest(), _v.chest(), game.Steel.ramp(g.skin, g.shot), 0.55, 0.55, 0.6)
 		game.sound.at("solta", mid, 1.0)
 		game.sound.at("feixe", mid, 1.2, 0.9)
 		_bite(60.0)],
