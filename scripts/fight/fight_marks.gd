@@ -219,7 +219,11 @@ func begin(f, seconds: float) -> void:
 func _invite(f, vic) -> void:
 	var way: Vector3 = (vic.position - f.position) * Vector3(1, 0, 1)
 	way = way.normalized() if way.length() > 0.1 else f.ahead()
-	var side: Vector3 = game.eye._film.get("side", way.cross(Vector3.UP))
+	var side: Vector3 = way.cross(Vector3.UP)
+	if game.netted():
+		game.eye._film["side"] = side      # a dois, cada câmara está do seu lado: o sítio deles tem de ser o mesmo nos dois telemóveis
+	else:
+		side = game.eye._film.get("side", side)
 	for m in _on[vic.team]:
 		var g = m.by
 		if g == f or g.team != f.team or g.state != "fora" or _guests.size() >= 2:

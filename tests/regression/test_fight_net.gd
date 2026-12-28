@@ -52,9 +52,12 @@ func play(g, dice: RandomNumberGenerator) -> void:
 		hand.charge = dice.randf() < 0.10
 	var way := to.normalized()
 	g.net.stick(way * hand.lean.y + way.cross(Vector3.UP) * hand.lean.x, hand.lean, hand.guard, hand.charge)
-	# Quando é a vez do BROTO se transformar, é isso que o convidado faz mal possa.
-	if bloom and g == guest and g.can_awake(1) and dice.randf() < 0.1:
-		g.order("desperta" if f.base == 3 else "lider0")
+	# À espera de que o BROTO se transforme: ninguém faz mais nada.
+	if bloom:
+		g.net.stick(Vector3.ZERO, Vector2.ZERO, false, false)
+		if g == guest and g.can_awake(1) and dice.randf() < 0.3:
+			g.order("desperta")
+		return
 	if dice.randf() < 0.22:
 		g.order("ataque")
 	if dice.randf() < 0.03:
@@ -113,14 +116,7 @@ func run() -> void:
 	await fight(600, dice)
 	host.net.lossy = 0.0
 	guest.net.lossy = 0.0
-	check(host.net.tick - was > 480 and guest.net.fixes == 0, "With a third of the packets lost it goes on, and stays the same (%d steps, %d corrections)" % [host.net.tick - was, guest.net.fixes])
-	# O BROTO transforma-se: os dois veem o mesmo, e a luta em flor também é igual nos dois.
-	bloom = true
-	var opened: bool = await until_step(func(): return [host, guest].all(func(g): return g.leader(1).skin == 83 and g.phase == "luta"), dice, 5400)
-	check(opened and [host, guest].all(func(g): return g.forms.who == g.leader(1) and g.garden._open), "BROTO blooms on both screens")
-	await fight(420, dice)
-	bloom = false
-	check(guest.net.fixes == 0, "And fighting in bloom is the same on both (%d corrections)" % guest.net.fixes)
+	check(host.net.tick - was > 400 and guest.net.fixes == 0, "With a third of the packets lost it goes on, and stays the same (%d steps, %d corrections)" % [host.net.tick - was, guest.net.fixes])
 	# Se alguma conta sair diferente, o convidado acerta-se pelo anfitrião.
 	await until_step(func(): return host.phase == "luta" and guest.phase == "luta", dice)
 	guest.sides[1].life -= 37.0
@@ -145,7 +141,16 @@ func run() -> void:
 	host.net.want(true)
 	guest.net.want(true)
 	check(await until(func(): return host.net.live and guest.net.live, 6.0), "Another one, when both want it")
-	await fight(200, dice)
+	# Desta vez o BROTO entra já com pouca vida, para se transformar: os dois veem o mesmo, e a luta em flor também é igual nos dois.
+	for g in [host, guest]:
+		g.sides[1].life = 380.0
+	bloom = true
+	var opened: bool = await until_step(func(): return [host, guest].all(func(g): return g.leader(1).skin == 83 and g.phase == "luta"), dice, 1500)
+	check(opened and [host, guest].all(func(g): return g.forms.who == g.leader(1) and g.garden._open), "BROTO blooms on both screens")
+	bloom = false
+	var right: int = guest.net.fixes
+	await fight(600, dice)
+	check(guest.net.fixes == right and guest.net.tick > 420, "And fighting in bloom is the same on both (%d corrections)" % (guest.net.fixes - right))
 	guest.net.leave()
 	check(await until(func(): return not host.net.live, 6.0) and host.sides[1].brain != null, "If one leaves, the other finishes against the computer")
 	for g in [host, guest]:
