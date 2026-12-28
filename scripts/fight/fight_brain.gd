@@ -109,6 +109,8 @@ func think(dt: float) -> void:
 		else:
 			f.go = (-way + way.cross(Vector3.UP) * _around * 0.6).normalized()
 		return
+	if f.ninja() and _shadow(f, enemy, side, gap, way, dt):
+		return
 	match _plan:
 		"aproxima":
 			f.go = (way * (1.0 if not f.gardener() or gap > float(f.kit.distancia) else -0.25) + way.cross(Vector3.UP) * _around * 0.35).normalized()
@@ -124,6 +126,8 @@ func think(dt: float) -> void:
 			if f.gardener():
 				_plan = "aproxima"
 			elif side.energy > 12.0:
+				if f.ninja():
+					f.lean = Vector2.ZERO            # a direito; de lado são os passos de sombra
 				f.press("investida")
 				f.press("ataque")
 			_plan_t = 0.0
@@ -152,9 +156,25 @@ func think(dt: float) -> void:
 	if side.lead_wait <= 0.0 and _luck(dt * 0.05 * (1 + level)) and gap > 3.0:
 		_change(side)
 
+## O que só o FAÍSCA faz: atira kunais enquanto corre para o rival, e a quem se fecha na guarda aparece-lhe nas costas.
+func _shadow(f, enemy, side: Dictionary, gap: float, _way: Vector3, dt: float) -> bool:
+	if enemy.state == "guarda" and gap < 5.0 and side.energy > 14.0 and _luck(dt * (1.0 + 1.6 * level)):
+		f.lean = Vector2(1.0 if _luck(0.5) else -1.0, 0)
+		f.press("investida")
+		f.press("ataque")
+		return true
+	if _plan == "aproxima" and gap > 3.8 and gap < 10.0 and _luck(dt * (0.7 + 0.5 * level)):
+		f.press("disparo")
+		return true
+	return false
+
 func _choose(side: Dictionary, gap: float) -> void:
 	_around = 1.0 if _luck(0.5) else -1.0
 	var worth := {"aproxima": 2.2, "investe": 1.2 if gap > 4.0 else 0.0, "rodeia": 1.0, "carrega": 0.0, "abilidade": 0.0, "foge": 0.25}
+	if game.leader(team).ninja():
+		worth.investe = 2.4 if gap > 3.6 else 0.0      # a força dele é estar em cima do rival
+		worth.rodeia = 0.7
+		worth.foge = 0.15
 	if side.energy < 45.0 and gap > 5.0:
 		worth.carrega = 2.4
 	elif side.energy < Rules.ULT_COST and gap > 8.0:

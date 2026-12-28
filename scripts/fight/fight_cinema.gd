@@ -42,7 +42,7 @@ func ult(f) -> void:
 	var id: String = f.kit.ult
 	var tone := Rules.tone(id)
 	f.face(f.foe().position)
-	f.play("abre" if not f.blade() else "ergue", 1.0, 0.06)
+	f.play("abre" if not f.blade() else ("ergue" if not f.ninja() else "nin_prepara"), 1.0, 0.06)
 	game.look.windup(f, "", 0.45, tone)
 	game.sound.at("carrega", f.chest(), 0.9, 1.3)
 	game.hud.ult_card(f.team, id, f.skin)
@@ -73,7 +73,9 @@ func _rush(f, id: String, tone: Color, _n: int) -> void:
 		f.vel = to.normalized() * 30.0
 		state.puff -= d
 		if state.puff <= 0.0:
-			state.puff = 0.02
+			state.puff = 0.02 if not f.ninja() else 0.05
+			if f.ninja():
+				game.ninja.shade(f, 0.22, 0.9)
 			game.fx.emit("glow", f.chest(), Vector3.ZERO, tone, 1.5, 0.2, 0.3)
 			game.look.bolts.stroke([f.chest() - f.vel * 0.05, f.chest()], 0.10, tone, 0.18)
 		if Vector2(to.x, to.z).length() < 1.9 and absf(to.y) < 2.2:
@@ -118,7 +120,7 @@ func begin(f, v, id: String) -> void:
 	way = way.normalized() if way.length() > 0.05 else f.ahead()
 	var mid: Vector3 = (f.position + v.position) * 0.5
 	mid.y = 0.0
-	mid = Vector3(mid.x, 0, mid.z).limit_length(9.0)
+	mid = Vector3(mid.x, 0, mid.z).limit_length(game.map.radius * 0.52)
 	f.position = mid - way * 1.1
 	v.position = mid + way * 1.1
 	f.face(v.position)
@@ -619,48 +621,105 @@ func _sentinelas() -> Array:
 	beats.sort_custom(func(a, b): return a[0] < b[0])
 	return [beats, 3.15]
 
-## FAÍSCA: embainha a katana, desaparece, e os raios cortam por ele.
+## FAÍSCA: três selos com as mãos, sete kunais à volta do rival, e ele a saltar de uma para outra a cortar pelo meio. Pára de costas,
+## embainha a katana devagar; quando ela estala na bainha caem os raios todos.
 func _trovoada() -> Array:
+	var ninja = game.ninja
+	var nails: Array = []                  # onde ficam as kunais
+	var ring := 3.3
+	var center: Vector3 = (_f.position + _v.position) * 0.5 + _way() * 0.6
+	center.y = 0.0
 	var beats := [[0.0, func():
-		_v.play("leva_c", 0.6, 0.04)
-		_f.position = _p(0.0, 0.0, 3.6)
-		_f.face(_v.position)
-		_f.play("estocada", 0.12, 0.10)
-		game.hud.night(1.9)
-		_shot(_f.position + _way() * 1.7 + _way().cross(Vector3.UP) * 0.7 + Vector3(0, 0.7, 0), _f.position + _way() * 1.4 + _way().cross(Vector3.UP) * 0.5 + Vector3(0, 0.9, 0), _of(_f, 1.2), _of(_f, 1.3), 0.62, 38.0)
+		_v.play("leva_c", 0.45, 0.04)
+		_v.position = center
+		_f.position = center - _way() * 4.4
+		_f.face(center)
+		_f.sheathed = true
+		_f._hush = 0.22
+		_f.play("nin_selos", 2.6, 0.08)
+		game.hud.night(2.75)
+		var side: Vector3 = _way().cross(Vector3.UP) * _side
+		_shot(_f.position + _way() * 1.75 + side * 0.55 + Vector3(0, 1.15, 0), _f.position + _way() * 1.35 + side * 0.30 + Vector3(0, 1.30, 0), _of(_f, 1.25), _of(_f, 1.30), 0.62, 40.0)
 		game.look.windup(_f, "", 0.55, _tone)
-		game.sound.at("carrega", _f.chest(), 0.9, 1.5)],
-	[0.62, func():
-		_flash(Color("e0f8ff"), 1.0)
+		game.sound.at("carrega", _f.chest(), 0.9, 1.5)]]
+	for k in 3:
+		beats.append([0.06 + 0.17 * k, func():
+			game.sound.at("embainha", _f.chest(), 0.35, 1.7 + 0.2 * k)
+			game.look.ring(_f.chest() + _way() * 0.4, 0.1, 0.55 + 0.15 * k, 0.05, _tone, 0.22).basis = Basis.looking_at(_way()) * Basis(Vector3.RIGHT, PI * 0.5)])
+	beats.append([0.58, func():
+		# As kunais caem em volta, todas ao mesmo tempo, e ficam ligadas por raios.
+		_shot(_p(0.0, 5.6, 5.4), _p(0.0, 4.4, 5.8), center + Vector3(0, 0.5, 0), center + Vector3(0, 0.7, 0), 0.75, 50.0)
+		ninja.shade(_f, 0.4, 1.0)
 		_f.visible = false
-		game.sound.at("trovao", _v.chest(), 1.0, 1.2)
-		_shot(_p(5.4, 1.5, 0.6), _p(5.0, 1.9, -0.8), _of(_v), _of(_v), 1.2, 48.0)]]
-	for k in 12:
-		var n: int = k
-		beats.append([0.70 + k * 0.085, func():
-			var a := n * 2.39996
-			var out := Vector3(cos(a), randf_range(-0.3, 0.6), sin(a)) * 5.0
-			game.look.bolts.stroke([_v.chest() - out, _v.chest() + out], 0.08, _tone, 0.26, 0.30)
-			game.look.bolts.stroke([_v.chest() - out, _v.chest() + out], 0.03, Color("f2fbff"), 0.20, 0.2)
-			_v.play(["leva_a", "leva_b", "leva_c"][n % 3], 1.0, 0.01)
-			game.sound.at("corta", _v.chest(), 0.7, randf_range(1.1, 1.5))
-			_bite(11.0)])
-	beats.append_array([[1.78, func():
+		game.sound.at("some", _f.chest(), 1.0)
+		game.sound.at("kunai", center, 1.0, 0.8)
+		for k in 7:
+			var a := TAU * k / 7.0 + 0.4
+			var spot := center + Vector3(sin(a), 0, cos(a)) * ring
+			nails.append(spot)
+			var node: Node3D = game.Ninja.make(2.6)
+			ninja.add_child(node)
+			_loose.append(node)
+			var lean: Basis = ninja._along(Vector3(-sin(a) * 0.35, -1.0, -cos(a) * 0.35)).scaled(Vector3.ONE * 2.6)
+			game.look.act(Node3D.new(), 0.12 + 0.015 * k, func(_n: Node3D, x: float, _d: float) -> void:
+				if is_instance_valid(node):
+					node.transform = Transform3D(lean, spot + Vector3(0, lerpf(5.0, 0.48, x * x), 0)))
+			game.look.later(0.12 + 0.015 * k, func() -> void:
+				game.sound.at("crava", spot, 0.7, 0.9 + 0.05 * k)
+				game.fx.sparks(spot + Vector3(0, 0.1, 0), _tone, 6, 5.0, 0.07, 0.3)
+				game.look.mark(spot, 1.5, game.look.Light.Mark.SEAL, _tone, 1.6))])
+	beats.append([0.80, func():
+		for k in 7:
+			game.look.bolts.stroke([nails[k] + Vector3(0, 0.45, 0), nails[(k + 1) % 7] + Vector3(0, 0.45, 0)], 0.045, _tone, 1.0, 0.25)
+		game.look.mark(center, ring * 2.3, game.look.Light.Mark.WEB, _tone, 1.5, 0.6)
+		game.sound.at("trovao", center, 0.6, 1.5)])
+	# De kunai em kunai, sempre pelo meio dele: uma estrela de sete pontas.
+	for k in 9:
+		beats.append([0.96 + k * 0.098, func():
+			var a: Vector3 = nails[k * 3 % 7]
+			var b: Vector3 = nails[(k * 3 + 3) % 7]
+			var way := (b - a).normalized()
+			_f.visible = true
+			_f.position = b - way * 0.9
+			_f.yaw = atan2(-way.x, -way.z)
+			_f.play(["nin_rasto", "nin_volta", "nin_x", "nin_atras"][k % 4], 1.5, 0.01)
+			_f.clip_t = 0.09
+			_f._drag = -way * 1.4
+			if _f.motion.smear != null:
+				_f.motion.smear.forget()
+			ninja.shade(_f, 0.26, 1.1, a, b - way * 1.6)
+			game.look.bolts.stroke([a + Vector3(0, 0.9, 0), _v.chest(), b + Vector3(0, 0.9, 0)], 0.085, _tone, 0.24, 0.22)
+			ninja.slash(_v.chest(), way.rotated(Vector3.UP, 0.4), _tone, 1.9, 0.16)
+			_v.play(["leva_a", "leva_b", "leva_c"][k % 3], 1.0, 0.01)
+			game.sound.at("talho", _v.chest(), 0.9, randf_range(0.95, 1.3))
+			if k == 0:
+				_shot(_p(4.4, 1.5, 2.2), _p(5.4, 2.0, -1.6), _of(_v), _of(_v), 0.95, 50.0)
+			_bite(13.0)])
+	beats.append_array([[1.90, func():
+		# De costas para o rival, a guardar a katana.
 		_f.visible = true
-		_f.position = _v.position * Vector3(1, 0, 1) + _way() * 3.2
+		_f.position = center + _way() * 3.4
 		_f.yaw = atan2(-_way().x, -_way().z)
-		_f.play("ergue", 0.8, 0.02)
-		_shot(_f.position + _way() * 2.2 + _way().cross(Vector3.UP) * 0.9 + Vector3(0, 0.7, 0), _f.position + _way() * 2.5 + _way().cross(Vector3.UP) * 1.0 + Vector3(0, 0.8, 0), _of(_f, 1.2), _of(_f, 1.2), 0.6, 44.0)],
-	[2.35, func():
-		_flash(Color("e0f8ff"), 0.9)
-		for k in 5:
-			game.look.lightning(_v.position * Vector3(1, 0, 1) + Vector3(randf_range(-1.4, 1.4), 0, randf_range(-1.4, 1.4)), 2.0, _tone)
+		_f._hush = 0.12
+		_f.play("nin_embainha", 1.0, 0.02)
+		_f.sheathed = true
+		_v.play("leva_c", 0.35, 0.05)
+		var side: Vector3 = _way().cross(Vector3.UP) * _side
+		_shot(_f.position + _way() * 2.3 + side * 0.85 + Vector3(0, 0.85, 0), _f.position + _way() * 2.0 + side * 0.70 + Vector3(0, 1.05, 0), _of(_f, 1.15), _of(_f, 1.2), 0.62, 42.0)
+		game.sound.at("embainha", _f.chest(), 1.0, 0.8)],
+	[2.44, func():
+		_flash(Color("e0f8ff"), 0.95)
+		for k in 7:
+			game.look.lightning(nails[k], 1.5, _tone)
+		game.look.lightning(center, 2.6, _tone)
+		for a in [0.4, -0.5, 1.6]:
+			ninja.slash(_v.chest(), _way().rotated(Vector3.UP, a), _tone, 3.4, 0.3)
 		game.sound.at("trovao", _v.chest(), 1.0, 0.8)
 		_v.play("voa", 1.0, 0.03)
-		_shot(_p(7.2, 2.6, 0.0), _p(7.8, 3.0, 0.0), _of(_v), _of(_v), 0.8, 54.0)
-		_bite(112.0, true)
-		_boom(_v.position * Vector3(1, 0, 1), 3.6)]])
-	return [beats, 3.0]
+		_shot(_p(7.4, 2.4, 0.6), _p(8.2, 3.0, 0.6), _of(_v), _of(_v), 0.8, 54.0)
+		_bite(118.0, true)
+		_boom(center, 3.6)]])
+	return [beats, 3.1]
 
 ## BATIDA: prende o pulso ao rival e dá-lhe a descarga: um, dois, três.
 func _sobrecarga() -> Array:

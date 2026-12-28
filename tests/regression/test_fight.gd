@@ -89,6 +89,7 @@ func run() -> void:
 	await blows()
 	await tricks()
 	await garden()
+	await shadow()
 	await blur()
 	await helpers()
 	await powers()
@@ -255,6 +256,88 @@ func garden() -> void:
 		await step()
 		far += g.leader(0).position.distance_to(g.leader(1).position) / 480.0
 	check(far > 3.6 and g.sides[1].life < Rules.LIFE, "Played by the game, it keeps its distance (%.1f m on average)" % far)
+
+## O FAÍSCA: a sequência passa para as costas do rival, a alavanca escolhe o fim, a investida dá três coisas, e as kunais.
+func shadow() -> void:
+	fresh([7, 3, 10], [0, 1, 5], 2.4)
+	var me = g.leader(0)
+	var foe = g.leader(1)
+	var side := {"tras": false}
+	await until(func():
+		me.press("ataque")
+		if (me.position - foe.position).normalized().z < -0.8:
+			side.tras = true
+		return foe.state == "voa", 5.0)
+	check(side.tras and g.sides[0].combo >= 8, "FAÍSCA vanishes mid-combo and cuts from behind (%d hits)" % g.sides[0].combo)
+	var ends := {}
+	for route in [["cima", Vector2(0, 1)], ["baixo", Vector2(0, -1)], ["lado", Vector2(1, 0)]]:
+		fresh([7, 3, 10], [0, 1, 5], 2.0)
+		me = g.leader(0)
+		foe = g.leader(1)
+		me.lean = route[1]
+		await until(func():
+			me.press("ataque")
+			return me.route == route[0] and me.connected, 5.0)
+		me.lean = Vector2.ZERO
+		var what := {"rival": 0.0, "dele": me.position.y, "roda": absf((foe.position - me.position).normalized().x)}
+		for k in 40:
+			await step()
+			what.rival = maxf(what.rival, foe.position.y)
+		ends[route[0]] = what
+	check(ends.cima.rival > 1.9 and ends.baixo.rival < 1.2 and ends.lado.roda > 0.5, "The stick picks the ending: rising kick, from above or from the side (%s)" % str(ends))
+	# A investida: a direito, passa por ele; para trás, um mortal que larga kunais; de lado, aparece-lhe nas costas.
+	fresh([7, 3, 10], [0, 1, 5], 8.0)
+	me = g.leader(0)
+	foe = g.leader(1)
+	me.press("investida")
+	me.press("ataque")
+	await until(func(): return g.sides[1].life < Rules.LIFE, 1.2)
+	await frames(6)
+	check(g.sides[1].life < Rules.LIFE and me.position.z < foe.position.z, "The dash cuts through the rival")
+	fresh([7, 3, 10], [0, 1, 5], 2.4)
+	me = g.leader(0)
+	foe = g.leader(1)
+	me.lean = Vector2(0, -1)
+	me.press("investida")
+	await frames(14)
+	check(g.ninja.flying.size() + g.ninja.stuck.size() >= 3, "The backflip lets three kunais go")
+	await frames(30)
+	check(me.position.distance_to(foe.position) > 5.0 and me.grounded(), "The backflip lands far away (%.1f m)" % me.position.distance_to(foe.position))
+	fresh([7, 3, 10], [0, 1, 5], 4.0)
+	me = g.leader(0)
+	foe = g.leader(1)
+	foe.guarding = true
+	await frames(12)
+	me.lean = Vector2(1, 0)
+	me.press("investida")
+	me.press("ataque")
+	await until(func(): return g.sides[1].life < Rules.LIFE, 1.0)
+	check(foe.state == "atingido" and me.position.z < foe.position.z, "Stick to the side, it gets round a guard")
+	# As kunais: vão a direito, espetam-se, e a do trovão leva-o até ao rival.
+	fresh([7, 3, 10], [0, 1, 5], 8.0)
+	me = g.leader(0)
+	foe = g.leader(1)
+	me.press("disparo")
+	await until(func(): return g.sides[1].life < Rules.LIFE, 1.0)
+	check(g.sides[1].life < Rules.LIFE and g.ninja.stuck.size() == 1 and me.position.distance_to(foe.position) > 6.0, "A kunai sticks in the rival")
+	fresh([7, 3, 10], [0, 1, 5], 8.0)
+	me = g.leader(0)
+	foe = g.leader(1)
+	me.press("b")
+	await until(func(): return foe.state == "voa", 1.5)
+	check(me.position.distance_to(foe.position) < 3.6, "The thunder kunai takes him to where it struck (%.1f m)" % me.position.distance_to(foe.position))
+	await frames(260)
+	check(g.ninja.flying.is_empty() and g.ninja.stuck.is_empty() and g.ninja._shades.is_empty(), "No kunai or shadow is left behind")
+	# O robô a mandar nele está sempre em cima do rival.
+	fresh([7, 3, 10], [0, 1, 5], 9.0)
+	var b = Brain.new()
+	b.setup(g, 0, 2)
+	g.sides[0].brain = b
+	var far := 0.0
+	for k in 480:
+		await step()
+		far += g.leader(0).position.distance_to(g.leader(1).position) / 480.0
+	check(far < 4.6 and g.sides[1].life < Rules.LIFE * 0.9, "Played by the game, it is all over the rival (%.1f m on average)" % far)
 
 ## O estalo da corrida, nas lutas.
 func blur() -> void:

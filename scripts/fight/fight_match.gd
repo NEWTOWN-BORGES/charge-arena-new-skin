@@ -9,6 +9,7 @@ const Fighter = preload("res://scripts/fight/fight_robot.gd")
 const Arena = preload("res://scripts/fight/fight_arena.gd")
 const Powers = preload("res://scripts/fight/fight_powers.gd")
 const Flora = preload("res://scripts/fight/fight_flora.gd")
+const Ninja = preload("res://scripts/fight/fight_ninja.gd")
 const Cinema = preload("res://scripts/fight/fight_cinema.gd")
 const Brain = preload("res://scripts/fight/fight_brain.gd")
 const Sound = preload("res://scripts/fight/fight_sound.gd")
@@ -41,6 +42,7 @@ var sound
 var hud
 var powers
 var flora                              # as plantas do BROTO
+var ninja                              # as kunais e as sombras do FAÍSCA
 var cinema
 var pilots: Array = []                 # os seis, por esta ordem: três da equipa 0, três da 1
 var models: Array = []                 # a tua equipa em pose, por trás do menu
@@ -105,6 +107,10 @@ func _ready() -> void:
 	flora.name = "Plantas"
 	flora.game = self
 	add_child(flora)
+	ninja = Ninja.new()
+	ninja.name = "Ninja"
+	ninja.game = self
+	add_child(ninja)
 	cinema = Cinema.new()
 	cinema.game = self
 	add_child(cinema)
@@ -225,7 +231,7 @@ func show_team() -> void:
 			var spot: Vector3 = [Vector3(0, 0, 0.9), Vector3(-1.45, 0, -0.5), Vector3(1.45, 0, -0.5)][k]
 			f.place(spot, spot + Vector3(-spot.x * 0.12, 0, 5))
 			f.enter("vence")
-			f.play(["heroi", "cruza", "cruza"][k] if not f.blade() else "heroi", 1.0, 0.15)
+			f.play(["heroi", "cruza", "cruza"][k] if not f.blade() or f.ninja() else "heroi", 1.0, 0.15)
 
 ## Começa: a tua equipa contra três dos outros robôs.
 func start(mine: Array, p_level: int, theirs: Array = []) -> void:
@@ -262,6 +268,7 @@ func start(mine: Array, p_level: int, theirs: Array = []) -> void:
 func _drop() -> void:
 	powers.clear()
 	flora.clear()
+	ninja.clear()
 	look.clear()
 	cinema.stop()
 	for f in pilots + models:
@@ -282,6 +289,7 @@ func next_round() -> void:
 	round_no += 1
 	powers.clear()
 	flora.clear()
+	ninja.clear()
 	look.clear()
 	if wreck != null and wreck.get_parent() != null:
 		# O que caiu na ronda anterior volta a montar-se por inteiro.
@@ -314,7 +322,7 @@ func next_round() -> void:
 			var f = pilots[sides[team].crew[slot]]
 			f.place(Vector3([0.0, -2.2, 2.2][slot], 0, way * (5.2 + (1.5 if slot > 0 else 0.0))), Vector3([0.0, -2.2, 2.2][slot], 0, 0))
 			f.enter("entra")
-			f.play("cruza" if slot > 0 else "energia", 1.0, 0.2)
+			f.play("cruza" if slot > 0 else ("energia" if not f.ninja() else "nin_selos"), 1.0, 0.2)
 	me = leader(my_team)
 	_axis = 0.0
 	phase = "entra"
@@ -400,6 +408,7 @@ func _process(real: float) -> void:
 	for f in pilots:
 		f.tick(dt)
 	flora.tick(dt)
+	ninja.tick(dt)
 	_part_them()
 	for f in pilots:
 		f.draw_body(dt)
@@ -468,7 +477,7 @@ func _part_them() -> void:
 		b.position += Vector3(way.x, 0, way.y) * push
 		# À beira do ringue o empurrão não tira ninguém para fora.
 		for f in [a, b]:
-			var flat := Vector2(f.position.x, f.position.z).limit_length(Rules.RADIUS)
+			var flat := Vector2(f.position.x, f.position.z).limit_length(map.radius)
 			f.position = Vector3(flat.x, f.position.y, flat.y)
 
 # ---- o que um golpe faz
@@ -497,6 +506,8 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 			impact(at, -way, Color("fff2b8"), 1.1, 0.10)
 			if vic.gardener():
 				flora.petals(at, 14, -way * 4.0, 3.0, vic.awake)
+			elif vic.ninja():
+				ninja.slash(at, way.cross(Vector3.UP), Color("fff2b8"), 1.8, 0.22)
 			look.ring(at, 0.3, 2.4, 0.06, Color("fff2b8"), 0.35)
 			sound.at("perfeita", at, 1.0)
 			hud.flash_word(vic.team, tr("DEFESA PERFEITA"))
@@ -517,7 +528,12 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 		impact(at, way, Color("bfe4ff"), 0.6, 0.03)
 		if vic.gardener():
 			flora.bud_hit(vic, at, way)
-		sound.at("defende", at, 0.8)
+		if vic.ninja():
+			# A lâmina desvia: faíscas para o lado.
+			fx.sparks(at, Color("ffe2a0"), 12, 9.0, 0.07, 0.35, way.cross(Vector3.UP) * (1.0 if randf() < 0.5 else -1.0) + Vector3(0, 0.4, 0), 40.0, -9.0)
+			sound.at("aco", at, 0.8)
+		else:
+			sound.at("defende", at, 0.8)
 		return "defende"
 	if phase != "luta":
 		return "nada"
@@ -543,7 +559,12 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 	impact(at, way, tone, (1.5 if big else 0.85) * float(h.get("brilho", 1.0)), float(h.get("para", 0.05)))
 	if h.has("som"):
 		sound.at(String(h.som) + ("_forte" if big else ""), at, 1.0, randf_range(0.94, 1.06))
-		flora.hit(at, way, big, att.awake)
+		if att.gardener():
+			flora.hit(at, way, big, att.awake)
+	elif att.ninja() and h.get("lamina", false):
+		sound.at("talho_forte" if big else "talho", at, 1.0, randf_range(0.96, 1.08))
+		if not big:
+			ninja.slash(at, way.cross(Vector3.UP), tone, 0.95, 0.10)
 	else:
 		sound.at(("corta_forte" if big else "corta") if h.get("lamina", false) else ("soco_forte" if big else "soco"), at, 1.0)
 	if att == me or vic == me:
@@ -675,6 +696,8 @@ func charge_starts(f) -> void:
 		f._garden = flora.grow("canteiro", f.position, randf() * TAU, 0.75, 0.05, 0.35, 1.0, f.awake)
 		f._garden.stay = true
 		sound.at("flor_abre", f.position, 0.6, 0.85)
+	if f.ninja():
+		ninja.seals(f, true)
 	sound.at("carrega", f.chest(), 0.7)
 	look.mark(f.position, 3.0, look.Light.Mark.SEAL, f.shot, 0.7)
 
@@ -699,6 +722,8 @@ func jumped(f, twice: bool) -> void:
 	sound.at("salto", f.position, 0.5, 1.2 if twice else 1.0)
 	if twice:
 		look.ring(f.position, 0.2, 1.3, 0.08, f.shot, 0.3)
+		if f.ninja():
+			ninja.shade(f, 0.22, 0.8)
 	else:
 		fx.smoke(f.position + Vector3(0, 0.1, 0), Color("e6dfd2"), 4, 0.6, 0.45, 0.4, 0.2)
 
@@ -721,11 +746,23 @@ func swung(f, h: Dictionary) -> void:
 	if h.has("planta"):
 		sound.at("gira", f.chest(), 0.28, 1.3)
 		return
+	if f.ninja():
+		sound.at("lamina" if h.get("lamina", false) else "gira", f.chest(), 0.42, 1.25)
+		return
 	sound.at("lamina" if h.get("lamina", false) else ("gira_forte" if h.get("forte", false) else "gira"), f.chest(), 0.5, f.pace())
 
 func dashed(f) -> void:
 	if f.gardener():
 		flora.ride(f, true, -f.ahead() if f._away else f.ahead())
+		return
+	if f.ninja():
+		ninja.shade(f, 0.30, 0.9)
+		sound.at("some", f.chest(), 0.8, 0.9)
+		if f._away:
+			fx.smoke(f.position + Vector3(0, 0.3, 0), Ninja.PUFF, 12, 1.0, 0.7, 0.6, 0.3)
+			sound.at("fumo", f.position, 0.5, 1.1)
+		elif f._side == 0.0:
+			look.burst_of_speed(f.position, f.aim_way(), f.shot)
 		return
 	sound.at("investida", f.chest(), 0.8)
 	look.burst_of_speed(f.position, f.aim_way(), f.shot)
@@ -736,6 +773,8 @@ func chased(f) -> void:
 		# Uma raiz em mola leva-o para cima atrás do rival.
 		flora.grow("mola", f.position * Vector3(1, 0, 1), f.yaw, 0.12, 0.30, 0.30, 0.95, f.awake)
 		flora.dirt(f.position * Vector3(1, 0, 1), 1.0)
+	if f.ninja():
+		ninja.shade(f, 0.28, 0.9)
 	sound.at("salto", f.position, 0.7, 1.3)
 	look.ring(f.position + Vector3(0, 0.1, 0), 0.3, 2.0, 0.08, f.shot, 0.35)
 
@@ -758,7 +797,7 @@ func shoot(f) -> void:
 	powers.bolt(f)
 	if f.gardener():
 		sound.at("folhas", f.mouth(), 0.55, randf_range(1.25, 1.45))
-	else:
+	elif not f.ninja():
 		sound.at("disparo", f.mouth(), 0.7, randf_range(0.95, 1.1))
 
 ## Contra a borda do ringue: uma barreira de luz devolve quem lá bate com força.
@@ -788,6 +827,8 @@ func swap(f) -> bool:
 	var was: Vector3 = f.position
 	if f.gardener():
 		flora.log_at(f)
+	elif f.ninja():
+		ninja.dummy(f)
 	else:
 		powers.decoy(f)
 	var behind: Vector3 = enemy.position - enemy.ahead() * 2.0
@@ -844,6 +885,9 @@ func support_done(f) -> void:
 	_leave(f)
 
 func _leave(f) -> void:
+	if f.ninja():
+		ninja.shade(f, 0.32, 1.0)
+		fx.smoke(f.position + Vector3(0, 0.8, 0), Ninja.PUFF, 9, 1.0, 0.5, 0.6, 0.3)
 	look.tower(f.position, 0.9, 0.2, 2.3, f.shot, 0.3)
 	fx.sparks(f.chest(), f.shot, 8, 5.0, 0.07, 0.35)
 	f.enter("fora")
@@ -956,11 +1000,14 @@ func _time_over() -> void:
 func _after_ko() -> void:
 	powers.clear()
 	flora.clear()
+	ninja.clear()
 	var f = leader(_winner)
 	f.forget()
 	f.vel = Vector3.ZERO
 	f.enter("vence")
-	f.play(["festejar", "heroi", "provocar"][randi() % 3], 1.0, 0.2)
+	f.play(["festejar", "heroi", "provocar"][randi() % 3] if not f.ninja() else ["nin_embainha", "nin_vence"][randi() % 2], 1.0, 0.2)
+	if f.ninja():
+		sound.at("embainha", f.chest(), 0.9, 0.85)
 	if sides[_winner].wins >= Rules.TO_WIN:
 		phase = "fim"
 		_phase_t = 0.0
@@ -1043,7 +1090,12 @@ func _camera(real: float) -> void:
 		var one := line + swing
 		var two := line - swing
 		var pick := one if absf(angle_difference(_axis, one)) <= absf(angle_difference(_axis, two)) else two
-		_axis = lerp_angle(_axis, pick, minf(real * lerpf(4.6, 2.0, close), 1.0))
+		# Quando o FAÍSCA salta de um lado para o outro do rival, a câmara não anda à roda atrás dele: espera que ele pare.
+		var calm := 1.0
+		for f in [a, b]:
+			if f.ninja() and (f.state in ["ataque", "abilidade"] or f._side != 0.0 and f.state == "investida"):
+				calm = 0.3
+		_axis = lerp_angle(_axis, pick, minf(real * lerpf(4.6, 2.0, close) * calm, 1.0))
 	var ahead := Basis(Vector3.UP, _axis) * Vector3.FORWARD
 	var high := maxf(a.position.y, b.position.y)
 	var root: Vector3 = a.position.lerp(b.position, 0.5 * close)

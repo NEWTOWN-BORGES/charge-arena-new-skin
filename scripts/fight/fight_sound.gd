@@ -7,6 +7,9 @@ const P := "res://audio/sfx/premium/%s.wav"
 const KIT := {
 	"soco": [F % "soco_%d", 3], "soco_forte": [F % "soco_forte_%d", 2], "corta": [F % "corta_%d", 3], "corta_forte": [F % "corta_forte_%d", 2], "gira": [F % "gira_%d", 3], "gira_forte": [F % "gira_forte_%d", 2], "lamina": [F % "lamina_%d", 3],
 	"defende": [F % "defende", 1], "perfeita": [F % "perfeita", 1], "quebra": [F % "quebra", 1], "investida": [F % "investida", 1], "troca": [F % "troca", 1], "cai": [F % "cai", 1], "barreira": [F % "barreira", 1], "embate": [F % "embate", 1],
+	# o ninja (FAÍSCA): cortes finos, kunais, o ar a fechar-se onde ele estava
+	"talho": [F % "talho_%d", 3], "talho_forte": [F % "talho_forte_%d", 2], "kunai": [F % "kunai_%d", 2], "crava": [F % "crava_%d", 2], "crava_forte": [F % "crava_0", 1], "some": [F % "some_%d", 2],
+	"fumo": [F % "fumo", 1], "aco": [F % "aco_%d", 2], "embainha": [F % "embainha", 1],
 	# as plantas do BROTO
 	"madeira": [F % "madeira_%d", 3], "madeira_forte": [F % "madeira_forte_%d", 2], "raiz": [F % "raiz_%d", 3], "tronco": [F % "tronco_%d", 2], "arvore": [F % "arvore", 1], "folha": [F % "folha_%d", 3], "folha_forte": [F % "folha_forte_%d", 2],
 	"folhas": [F % "folhas_%d", 2], "chicote": [F % "chicote_%d", 2], "flor_abre": [F % "flor_abre", 1], "botao": [F % "botao", 1], "surfa": [F % "surfa", 1], "tora": [F % "tora", 1],

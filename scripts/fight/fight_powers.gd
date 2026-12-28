@@ -42,6 +42,9 @@ func _near(f, reach: float, high := 2.2) -> bool:
 
 ## O disparo de longe: a bola de cada robô; quem tem lâmina atira o corte.
 func bolt(f) -> void:
+	if f.ninja():
+		game.ninja.throw(f, f._shots)
+		return
 	var way: Vector3 = f.aim_way()
 	var from: Vector3 = f.mouth() if not f.blade() else f.chest() + way * 0.8
 	var node: Node3D
@@ -233,26 +236,9 @@ func fire(f, what: String, n: int) -> void:
 			turrets.append(set)
 			game.sound.at("sentinelas", spot, 0.7)
 		"relampago":
-			var was: Vector3 = f.position
-			var reach := clampf(f.far() + 2.6, 3.0, 13.5)
-			var end: Vector3 = game.map.near(f.position + flat * reach)
-			var line := Geometry3D.get_closest_point_to_segment(enemy.position * Vector3(1, 0, 1), was * Vector3(1, 0, 1), end)
-			var hits: bool = line.distance_to(enemy.position * Vector3(1, 0, 1)) < 1.5 and enemy.position.y < 2.4
-			f.position = end
-			f.vel = flat * 3.0
-			f.safe = 0.16
-			for k in 3:
-				look.bolts.stroke([was + Vector3(0, 0.7 + 0.4 * k, 0), end + Vector3(0, 0.7 + 0.4 * k, 0)], 0.07, tone, 0.34, 0.35)
-			look.mark(was.lerp(end, 0.5), 5.0, look.Light.Mark.WEB, tone, 0.6)
-			look.burst_of_speed(was, flat, tone)
-			game.sound.at("trovao", end, 0.8, 1.3)
-			if hits:
-				game.strike(f, enemy, blow(80.0, "medio", tone, {"forte": true, "lamina": true, "para": 0.13, "atordoa": 0.95, "brilho": 1.3}), was)
-		"choque":
-			look.shock(f.position, 4.8, tone)
-			game.sound.at("ability_stun", f.position, 1.0)
-			if _near(f, 5.0, 3.0):
-				game.strike(f, enemy, blow(42.0, "medio", tone, {"forte": true, "para": 0.10, "atordoa": 1.25}))
+			_through(f, enemy, n, flat, tone)
+		"kunai":
+			game.ninja.mark(f)
 		"dreno":
 			if _near(f, 9.5, 3.5):
 				look.drain(enemy, f, tone)
@@ -368,6 +354,50 @@ func tick(dt: float) -> void:
 	_tick_beams(dt)
 	_tick_turrets(dt)
 
+## O RELÂMPAGO do FAÍSCA: passa pelo rival quatro vezes, cada vez por um lado, e pára de costas para ele. O corte grande só chega aí.
+func _through(f, enemy, n: int, flat: Vector3, tone: Color) -> void:
+	var look = game.look
+	if n == 0:
+		f.set_meta("cadeia", true)
+	if not f.get_meta("cadeia", false):
+		return
+	if n == 4:
+		f.play("nin_fim", 1.0, 0.03)
+		f.clip_t = 0.30
+		game.sound.at("trovao", enemy.chest(), 0.9, 1.1)
+		look.lightning(enemy.position * Vector3(1, 0, 1), 1.6, tone)
+		game.strike(f, enemy, blow(34.0, "longe", tone, {"forte": true, "lamina": true, "para": 0.14, "brilho": 1.3}))
+		for a in [0.5, -0.6, 1.5]:
+			game.ninja.slash(enemy.chest(), flat.rotated(Vector3.UP, a), tone, 2.6, 0.26)
+		return
+	var was: Vector3 = f.position
+	var way := flat.rotated(Vector3.UP, [0.0, 0.75, -0.75, 0.0][n])
+	var end: Vector3 = enemy.position * Vector3(1, 0, 1) + way * 2.4
+	if n == 0:
+		end = f.position * Vector3(1, 0, 1) + flat * clampf(f.far() + 2.4, 3.0, 13.5)
+	end = game.map.near(end)
+	var line := Geometry3D.get_closest_point_to_segment(enemy.position * Vector3(1, 0, 1), was * Vector3(1, 0, 1), end)
+	var hits: bool = line.distance_to(enemy.position * Vector3(1, 0, 1)) < 1.5 and enemy.position.y < 2.4
+	game.ninja.shade(f, 0.30, 1.0)
+	f.play("nin_rasto" if n % 2 == 0 else "nin_volta", 1.6, 0.02)
+	f.position = end
+	f.yaw = atan2(-(end - was).x, -(end - was).z)
+	f.vel = Vector3.ZERO
+	f.safe = 0.14
+	f._drag = (was - end).limit_length(1.5)
+	if f.motion.smear != null:
+		f.motion.smear.forget()
+	for k in 2:
+		look.bolts.stroke([was + Vector3(0, 0.8 + 0.4 * k, 0), end + Vector3(0, 0.8 + 0.4 * k, 0)], 0.06, tone, 0.30, 0.35)
+	game.sound.at("some", end, 0.7, 1.0 + 0.12 * n)
+	if n == 0:
+		look.mark(was.lerp(end, 0.5), 5.0, look.Light.Mark.WEB, tone, 0.6)
+		game.sound.at("trovao", end, 0.5, 1.6)
+	var got := "nada"
+	if hits:
+		got = game.strike(f, enemy, blow(13.0, "leve", tone, {"lamina": true, "para": 0.04, "atordoa": 0.62, "brilho": 0.9}), was)
+	f.set_meta("cadeia", got == "acerta")
+
 func _tick_shots(dt: float) -> void:
 	for k in range(shots.size() - 1, -1, -1):
 		if k >= shots.size():
@@ -392,7 +422,7 @@ func _tick_shots(dt: float) -> void:
 		if s.kind == "gancho":
 			game.look.bolts.stroke([s.by.mouth(), s.at], 0.03, s.tone, 0.05)
 			node.basis = Basis.looking_at(s.vel).scaled(Vector3.ONE * 0.9)
-		var done: bool = s.life <= 0.0 or s.at.y < 0.02 or Vector2(s.at.x, s.at.z).length() > Rules.RADIUS + 1.2
+		var done: bool = s.life <= 0.0 or s.at.y < 0.02 or Vector2(s.at.x, s.at.z).length() > game.map.radius + 1.2
 		if (s.at as Vector3).distance_to(enemy.chest()) < s.size + 0.62:
 			var got: String = game.strike(s.by, enemy, s.h, s.at - (s.vel as Vector3).normalized())
 			if got != "nada":
@@ -436,7 +466,7 @@ func _tick_fields(dt: float) -> void:
 				while z.t > z.n * 0.055 and z.n < 11:
 					z.n += 1
 					var spot: Vector3 = z.at + z.way * z.n * 0.95
-					if Vector2(spot.x, spot.z).length() > Rules.RADIUS:
+					if Vector2(spot.x, spot.z).length() > game.map.radius:
 						break
 					_thorn(spot, z.n)
 					if not z.hit and Vector2(enemy.position.x - spot.x, enemy.position.z - spot.z).length() < 1.15 and enemy.position.y < 1.4:

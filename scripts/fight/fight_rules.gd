@@ -87,6 +87,26 @@ const HITS := {
 	"ar_vinha_d": {"clip": "rege_ar_d", "planta": "chicote_d", "dano": 15.0, "tipo": "ar", "alcance": 9.0, "cresce": 0.10, "raio": 1.5, "para": 0.045, "tom": SEIVA, "som": "folha", "de_longe": true, "alto": 9.0},
 	"ar_vinha_e": {"clip": "rege_ar_e", "planta": "chicote_e", "dano": 15.0, "tipo": "ar", "alcance": 9.0, "cresce": 0.10, "raio": 1.5, "para": 0.045, "tom": SEIVA, "som": "folha", "de_longe": true, "alto": 9.0},
 	"ar_folhas": {"clip": "rege_gira", "planta": "folhas", "dano": 6.0, "vezes": 4, "tipo": "ar", "alcance": 9.0, "cresce": 0.20, "raio": 1.7, "para": 0.02, "tom": SEIVA, "som": "folha", "de_longe": true, "alto": 9.0},
+	# O FAÍSCA, ninja. some = de que lado reaparece antes de bater; vezes e cada = cortes seguidos no mesmo gesto; passa = atravessa o
+	# rival e fica do outro lado; fim = o golpe que só se sente um instante depois; clones = as sombras cortam com ele; mortal = voltas
+	# do corpo no ar (entre os dois instantes).
+	"nin_saca": {"clip": "nin_saca", "dano": 13.0, "tipo": "leve", "alcance": 2.6, "avanca": 9.0, "para": 0.03, "lamina": true},
+	"nin_volta": {"clip": "nin_volta", "dano": 13.0, "tipo": "leve", "alcance": 2.6, "avanca": 8.0, "para": 0.03, "lamina": true},
+	"nin_pe": {"clip": "nin_pe", "dano": 17.0, "tipo": "leve", "alcance": 2.3, "avanca": 7.0, "para": 0.05},
+	"nin_x": {"clip": "nin_x", "dano": 9.0, "vezes": 2, "cada": 0.06, "tipo": "leve", "alcance": 2.5, "avanca": 8.0, "para": 0.025, "lamina": true},
+	"nin_atras": {"clip": "nin_atras", "dano": 18.0, "tipo": "leve", "alcance": 2.6, "avanca": 6.0, "para": 0.05, "lamina": true, "some": "atras"},
+	"nin_giro": {"clip": "nin_giro", "dano": 8.0, "vezes": 3, "cada": 0.075, "tipo": "leve", "alcance": 2.6, "avanca": 7.0, "para": 0.02, "lamina": true},
+	"nin_fim": {"clip": "nin_fim", "dano": 10.0, "tipo": "medio", "alcance": 3.0, "avanca": 4.0, "para": 0.04, "lamina": true, "passa": 2.5, "atordoa": 0.75, "fim": {"espera": 0.34, "dano": 34.0, "tipo": "longe", "para": 0.14}},
+	"nin_sobe": {"clip": "nin_sobe", "dano": 28.0, "tipo": "lanca", "alcance": 2.2, "avanca": 7.0, "para": 0.09, "forte": true, "mortal": [1.0, 0.09, 0.44]},
+	"nin_desce": {"clip": "nin_desce", "dano": 38.0, "tipo": "cai", "alcance": 2.5, "avanca": 4.0, "para": 0.12, "forte": true, "lamina": true, "some": "cima", "mortal": [-1.0, 0.05, 0.19]},
+	"nin_sombra": {"clip": "nin_sombra", "dano": 11.0, "vezes": 2, "cada": 0.07, "tipo": "leve", "alcance": 2.8, "avanca": 6.0, "para": 0.03, "lamina": true, "some": "lado", "clones": true, "fim": {"espera": 0.16, "dano": 26.0, "tipo": "longe", "para": 0.11, "lado": true}},
+	"nin_ar_d": {"clip": "nin_ar_d", "dano": 11.0, "tipo": "ar", "alcance": 2.6, "avanca": 5.0, "para": 0.03, "lamina": true},
+	"nin_ar_e": {"clip": "nin_ar_e", "dano": 11.0, "tipo": "ar", "alcance": 2.6, "avanca": 5.0, "para": 0.03, "lamina": true},
+	"nin_ar_volta": {"clip": "nin_ar_d", "dano": 12.0, "tipo": "ar", "alcance": 2.6, "avanca": 5.0, "para": 0.035, "lamina": true, "some": "atras"},
+	"nin_ar_giro": {"clip": "nin_ar_giro", "dano": 7.0, "vezes": 3, "cada": 0.085, "tipo": "ar", "alcance": 2.6, "avanca": 5.0, "para": 0.02, "lamina": true, "mortal": [-2.0, 0.05, 0.38]},
+	"nin_ar_cai": {"clip": "nin_desce", "dano": 36.0, "tipo": "cai", "alcance": 2.6, "avanca": 3.0, "para": 0.13, "forte": true, "lamina": true, "some": "cima", "mortal": [-1.0, 0.05, 0.19]},
+	"nin_rasto": {"clip": "nin_rasto", "dano": 24.0, "tipo": "medio", "alcance": 3.3, "avanca": 16.0, "para": 0.07, "lamina": true, "passa": 1.9, "atordoa": 0.70},
+	"nin_raio": {"clip": "nin_raio", "dano": 44.0, "tipo": "lanca", "alcance": 2.7, "avanca": 6.0, "para": 0.12, "forte": true, "lamina": true},
 	"vagem": {"clip": "rege_ar_cai", "planta": "vagem", "dano": 42.0, "tipo": "cai", "alcance": 9.0, "cresce": 0.17, "raio": 1.7, "para": 0.15, "forte": true, "tom": PETALA, "som": "madeira", "de_longe": true, "alto": 9.0},
 }
 
@@ -107,8 +127,9 @@ const POWERS := {
 	"piscar": {"nome": "PISCAR", "icone": "piscar", "tom": "b45cff", "custo": 28.0, "clip": "corte_e", "len": 0.60, "at": [0.02, 0.16], "longe": 14.0},
 	"broca": {"nome": "BROCA", "icone": "pierce", "tom": "ff9b54", "custo": 30.0, "clip": "estocada", "len": 1.0, "at": [0.18], "longe": 9.0, "arma": true},
 	"torre": {"nome": "MINI-TORRE", "icone": "torre", "tom": "ffb36b", "custo": 34.0, "clip": "ground", "len": 0.75, "at": [0.28], "longe": 99.0},
-	"relampago": {"nome": "RELÂMPAGO", "icone": "thunder", "tom": "7fe6ff", "custo": 30.0, "clip": "corte_d", "len": 0.70, "at": [0.16], "longe": 12.0},
-	"choque": {"nome": "PULSO DE CHOQUE", "icone": "stun", "tom": "b9e6ff", "custo": 32.0, "clip": "abre", "len": 0.80, "at": [0.24], "longe": 4.6},
+	# O FAÍSCA: atravessa o rival quatro vezes, e a última só se sente quando ele pára. A kunai do trovão leva-o até onde acertar.
+	"relampago": {"nome": "RELÂMPAGO", "icone": "thunder", "tom": "7fe6ff", "custo": 30.0, "clip": "nin_prepara", "len": 1.02, "at": [0.15, 0.24, 0.33, 0.42, 0.74], "longe": 12.0},
+	"kunai": {"nome": "KUNAI DO TROVÃO", "icone": "kunai", "tom": "b9e6ff", "custo": 28.0, "clip": "nin_kunai_b", "len": 0.62, "at": [0.08], "longe": 13.0, "perto": 2.0},
 	"dreno": {"nome": "DRENO", "icone": "drain", "tom": "ff5cc0", "custo": 28.0, "clip": "aponta", "len": 0.95, "at": [0.22, 0.36, 0.50, 0.64], "longe": 9.0, "arma": true},
 	"onda": {"nome": "ONDA CARDÍACA", "icone": "surge", "tom": "ff8ad4", "custo": 26.0, "clip": "abre", "len": 0.70, "at": [0.20], "longe": 4.8},
 	"arpeu": {"nome": "ARPÉU", "icone": "arpeu", "tom": "ffcf5a", "custo": 26.0, "clip": "aponta", "len": 0.90, "at": [0.22], "longe": 13.0, "arma": true},
@@ -147,8 +168,9 @@ const KITS := [
 		"choque": "estocada", "a": "lunar", "b": "piscar", "ult": "singularidade", "apoio": "lunar", "desperta": 16},                                # ECLIPSE
 	{"escola": "pesado", "vel": 7.7, "ritmo": 1.04, "forca": 0.96, "base": ["marreta_e", "marreta_d", "marreta_e", "rodopio"], "cima": ["upper"], "baixo": ["pisada", "martelo"], "lado": ["ombrada"], "ar": ["ar_marreta_d", "ar_marreta_e", "ar_esmaga"],
 		"choque": "cabecada", "a": "broca", "b": "torre", "ult": "sentinelas", "apoio": "torre", "desperta": 17},                                   # ROSCA
-	{"escola": "lamina", "vel": 9.6, "ritmo": 1.26, "forca": 0.96, "base": ["corte_d", "corte_e", "corte_d", "corte_e", "estocada", "corte_giro"], "cima": ["corte_sobe"], "baixo": ["corte_e", "corte_desce"], "lado": ["corte_giro"], "ar": ["ar_corte_e", "ar_corte_d", "ar_corte_e", "ar_corte_giro", "corte_desce"],
-		"choque": "estocada", "a": "relampago", "b": "choque", "ult": "trovoada", "apoio": "relampago", "desperta": 18},                             # FAÍSCA
+	# O FAÍSCA é ninja: só luta em cima do rival. Corta, desaparece e aparece-lhe nas costas; as kunais são para lá chegar.
+	{"escola": "ninja", "vel": 10.6, "ritmo": 1.22, "forca": 0.96, "base": ["nin_saca", "nin_volta", "nin_pe", "nin_x", "nin_atras", "nin_giro", "nin_fim"], "cima": ["nin_sobe"], "baixo": ["nin_desce"], "lado": ["nin_sombra"], "costas": ["nin_atras"], "raio": ["nin_raio"],
+		"ar": ["nin_ar_d", "nin_ar_e", "nin_ar_volta", "nin_ar_e", "nin_ar_giro", "nin_ar_cai"], "choque": "nin_rasto", "a": "relampago", "b": "kunai", "ult": "trovoada", "apoio": "relampago", "desperta": 18},          # FAÍSCA
 	{"escola": "punhos", "vel": 8.8, "ritmo": 1.14, "forca": 1.06, "base": ["jab", "direto", "joelho", "gancho_e", "pontape", "giro"], "cima": ["joelho", "upper"], "baixo": ["rasteira", "martelo"], "lado": ["palma"], "ar": ["ar_direto", "ar_gancho", "ar_pontape", "pisao"],
 		"choque": "voadora", "a": "dreno", "b": "onda", "ult": "sobrecarga", "apoio": "dreno", "desperta": 19},                                     # BATIDA
 	{"escola": "punhos", "vel": 8.2, "ritmo": 1.0, "forca": 1.04, "base": ["direto", "gancho_e", "marreta_d", "pontape", "ombrada"], "cima": ["upper"], "baixo": ["rasteira", "esmaga"], "lado": ["rodopio"], "ar": ["ar_gancho", "ar_marreta_d", "pisao"],

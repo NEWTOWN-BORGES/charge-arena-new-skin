@@ -16,7 +16,7 @@ const SUN := Color("ffcf48")
 const SHEET := preload("res://art/ui/icones/taticos.png")
 const CELL := 160.0
 const CELLS := ["visor", "salto", "molotov", "fumo", "orbital", "gravidade", "muro_vivo", "cura", "muro_ferro", "couraca", "piscar", "armadilha", "torre", "clarao", "arpeu", "barril", "abalo", "contas",
-	"soco", "pontape", "guarda", "troca", "corrida", "aura", "suporte", "mudar", "pulo", "poder", "cadeia", "coroa"]
+	"soco", "pontape", "guarda", "troca", "corrida", "aura", "suporte", "mudar", "pulo", "poder", "cadeia", "coroa", "kunai"]
 const HOLD_LEAD := 0.42                # segundos a carregar num suporte para ele passar a líder
 
 var game
@@ -609,7 +609,7 @@ func _draw_keys(u: float) -> void:
 				draw_circle(at, r, fill)
 				draw_arc(at, r, 0, TAU, 36, Color(PALE, 0.55), 0.4 * u, true)
 				var ink := Color("120d08") if on else PALE
-				icon(self, {"ataque": "soco" if not f.blade() else "pierce", "salto": "pulo", "investida": "corrida", "disparo": "poder", "guarda": "guarda", "energia": "aura"}[name_], at, ink, r * 1.3)
+				icon(self, {"ataque": "soco" if not f.blade() else "pierce", "salto": "pulo", "investida": "corrida", "disparo": "poder" if not f.ninja() else "kunai", "guarda": "guarda", "energia": "aura"}[name_], at, ink, r * 1.3)
 
 # ---- menus
 

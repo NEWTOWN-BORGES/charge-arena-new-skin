@@ -2,6 +2,7 @@
 
     python3 tools/compose_fight_sfx.py            -> audio/sfx/fight/*.wav (mono, 44,1 kHz, 16 bits)
     python3 tools/compose_fight_sfx.py plantas    -> só os sons do BROTO: madeira, raízes, folhas e flores
+    python3 tools/compose_fight_sfx.py ninja      -> só os do FAÍSCA: aço, kunais, desaparecer e fumo
 
 Cada pancada tem três camadas: o estalo (ruído curto e agudo), o corpo (um seno que cai de tom) e o metal (parciais que não são
 harmónicas umas das outras: são robôs)."""
@@ -196,6 +197,47 @@ def plants():
     print("plantas feitas")
 
 
+def ninja():
+    """O FAÍSCA: aço fino e depressa, kunais que assobiam e se cravam, e o ar a fechar-se onde ele estava."""
+    for k in range(3):
+        t = t_of(0.24)
+        rip = band(noise(len(t)), 4200, 15000) * np.exp(-t * 70)
+        sing = metal(t, 2650 + 260 * k, 20, (1.0, 1.47, 2.11)) * 0.34
+        save("talho_%d" % k, room(crush(rip + sweep(t, 420, 130, 60) * np.exp(-t * 40) * 0.8 + sing, 1.5), 0.12, 0.10), 0.84)
+    for k in range(2):
+        t = t_of(0.60)
+        rip = band(noise(len(t)), 2600, 14000) * np.exp(-t * 26)
+        sing = metal(t, 1650 + 220 * k, 6.5, (1.0, 1.50, 2.02, 2.74)) * 0.42
+        save("talho_forte_%d" % k, room(crush(rip * 1.1 + sweep(t, 300, 55, 26) * np.exp(-t * 14) * 1.2 + sing, 1.6), 0.26, 0.18), 0.94)
+        t = t_of(0.26)
+        air = whoosh(0.15, 2300 + 500 * k, 11000, 1.3)
+        flick = metal(t, 3300 + 420 * k, 24, (1.0, 1.52)) * np.minimum(t * 200, 1) * 0.30
+        save("kunai_%d" % k, later(air, 0.0, 0.26)[: len(t)] + flick, 0.66)
+        t = t_of(0.28)
+        thunk = sweep(t, 480 + 70 * k, 130, 60) * np.exp(-t * 34) * 1.1 + band(noise(len(t)), 1200, 6500) * np.exp(-t * 110)
+        buzz = metal(t, 720 + 80 * k, 18, (1.0, 1.7, 2.9)) * (1 + 0.6 * np.sin(2 * np.pi * 46 * t)) * 0.32
+        save("crava_%d" % k, room(crush(thunk + buzz, 1.4), 0.10, 0.08), 0.82)
+        # desaparecer: o ar é puxado e estala
+        total = 0.30
+        t = t_of(total)
+        suck = band(noise(len(t)), 700, 6500) * np.interp(t, [0, 0.075, 0.09, total], [0.05, 1.0, 0.0, 0.0]) ** 1.6
+        pop = later(sweep(t_of(0.16), 760 + 120 * k, 120, 46) * np.exp(-t_of(0.16) * 34) + band(noise(int(RATE * 0.16)), 2500, 12000) * np.exp(-t_of(0.16) * 80) * 0.7, 0.085, total)
+        zap = later(band(noise(int(RATE * 0.12)) * (rng.random(int(RATE * 0.12)) > 0.93), 1800, 9000) * np.exp(-t_of(0.12) * 24) * 2.2, 0.095, total)
+        save("some_%d" % k, crush(suck * 0.7 + pop + zap, 1.4), 0.80)
+        t = t_of(0.44)
+        clang = metal(t, 1240 + 190 * k, 10, (1.0, 1.41, 2.24, 3.17, 4.35)) + band(noise(len(t)), 3000, 13000) * np.exp(-t * 60) * 0.8
+        save("aco_%d" % k, room(crush(clang + sweep(t, 260, 120, 50) * np.exp(-t * 34) * 0.6, 1.3), 0.18, 0.14), 0.78)
+    t = t_of(0.62)
+    puff = band(noise(len(t)), 90, 1500) * np.minimum(t * 70, 1) * np.exp(-t * 9.5) * 1.3
+    save("fumo", room(crush(puff + sweep(t, 190, 60, 24) * np.exp(-t * 18) + band(noise(len(t)), 2500, 8000) * np.exp(-t * 26) * 0.35, 1.4), 0.2, 0.14), 0.84)
+    total = 0.50
+    t = t_of(total)
+    slide = band(noise(len(t)), 3200, 9500) * np.interp(t, [0, 0.05, 0.26, 0.28, total], [0, 0.6, 1.0, 0.0, 0.0]) * 0.5
+    click = later(metal(t_of(0.2), 1500, 30, (1.0, 1.62, 2.4)) + sweep(t_of(0.2), 620, 200, 60) * np.exp(-t_of(0.2) * 50), 0.28, total)
+    save("embainha", room(crush(slide + click * 1.2, 1.2), 0.16, 0.12), 0.76)
+    print("ninja feito")
+
+
 def main():
     for k in range(3):
         save("soco_%d" % k, punch(k))
@@ -272,7 +314,12 @@ def save_loop(name, x):
 
 
 if __name__ == "__main__":
-    if "plantas" not in sys.argv[1:]:
+    only = sys.argv[1:]
+    if not only:
         main()
-    rng = np.random.default_rng(303)
-    plants()
+    if not only or "plantas" in only:
+        rng = np.random.default_rng(303)
+        plants()
+    if not only or "ninja" in only:
+        rng = np.random.default_rng(707)
+        ninja()

@@ -1,7 +1,7 @@
 extends Node3D
 ## O ringue da LUTA 1 contra 1: redondo, no meio do Estádio de Voltara. O estádio vem do Blender em duas fatias (tools/blender/
 ## estadio_taca.py), repetidas à volta; o chão é um desenho polido (tools/fight/chao_taca.py) e a torcida, as fitas de luz, os
-## ecrãs, a barreira e o céu são feitos aqui. Quem manda em até onde se vai é Rules.RADIUS.
+## ecrãs, a barreira e o céu são feitos aqui. `radius` é até onde se vai.
 
 const Rules = preload("res://scripts/fight/fight_rules.gd")
 const Screen = preload("res://scripts/fight/fight_screen.gd")
@@ -13,6 +13,7 @@ const WALL := 17.9                     # onde está a barreira de luz
 const MIRROR := 1 << 19                # a camada do que o chão reflete (os lutadores)
 
 var game
+var radius := Rules.RADIUS
 var smokes: Array = []                 # os efeitos do TÁTICO perguntam pelas nuvens; aqui não há
 var hype := 0.15                       # a torcida: 0 calma, 1 ao rubro
 var _moody: Array = []                 # os materiais que escurecem nas cenas e se acendem nos golpes
@@ -342,7 +343,7 @@ func clear(_from: Vector3, _to: Vector3) -> bool:
 	return true
 
 func near(at: Vector3) -> Vector3:
-	var flat := Vector2(at.x, at.z).limit_length(Rules.RADIUS)
+	var flat := Vector2(at.x, at.z).limit_length(radius)
 	return Vector3(flat.x, 0, flat.y)
 
 ## A barreira acende-se onde alguém lhe bate.
