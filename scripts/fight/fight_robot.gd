@@ -95,7 +95,11 @@ var _form_v := 0.0
 var _kick := Vector3.ZERO              # o corpo fora do sítio: empurrado por um golpe, ou a ressaltar do que deu
 var _kick_v := Vector3.ZERO
 var _was_white := -1.0
-var _both := 0.0                       # quanto a mão esquerda do RUBRO ampara a foice
+var _both := 0.0                       # quanto a mão esquerda ampara a arma
+var hang := 0.7                        # preso nas mãos de outro: quanto está deitado para trás
+var _acts := 0                         # quantas vezes a arte deste golpe já saiu
+var _miss := 99.0                      # quando acaba um agarrão que falhou
+var blows := 0                          # quantos golpes já começou: diz a que golpe pertence o que ele traz na mão
 
 func setup(p_game, p_id: int, p_team: int, p_slot: int, p_skin: int) -> void:
 	game = p_game
@@ -328,7 +332,7 @@ func _blur(dt: float) -> void:
 		motion.smear.trail(motion, dt, 0.085, 3 if _cutting() else -1)      # o braço da espada já deixa o crescente
 
 func blade() -> bool:
-	return kit.escola in ["lamina", "ninja", "foice"]
+	return kit.escola in ["lamina", "ninja", "foice", "vazio", "cavaleiro", "lanceiro"]
 
 ## O ECLIPSE RUBRO: a foice é larga, apanha de longe e puxa (fight_reaper.gd).
 func scythe() -> bool:
@@ -344,7 +348,7 @@ func gardener() -> bool:
 
 ## De quão longe este começa a bater.
 func reach() -> float:
-	return 9.4 if gardener() else (3.4 if ninja() or scythe() else 2.6)
+	return float(kit.get("alcance", 9.4 if gardener() else (3.4 if ninja() or scythe() else 2.6)))
 
 # ---- perguntas
 
@@ -385,6 +389,10 @@ func busy() -> bool:
 func down() -> bool:
 	return state in ["voa", "chao", "levanta", "atingido", "quebrada", "preso"]
 
+## Nas mãos de quem o agarrou.
+func held() -> bool:
+	return state == "preso" and game.arts.held(self)
+
 func pace() -> float:
 	return float(kit.ritmo) * (1.12 if awake else 1.0)
 
@@ -392,7 +400,7 @@ func pace() -> float:
 
 func press(what: String) -> void:
 	_buf[what] = BUFFER
-	if what == "guarda" and state in ["atingido", "voa"] and hurt_age < Rules.SWAP_WINDOW:
+	if what == "guarda" and (state in ["atingido", "voa"] or held()) and hurt_age < Rules.SWAP_WINDOW:
 		game.swap(self)
 
 func take(what: String) -> bool:
@@ -754,6 +762,9 @@ func start_attack(p_route: String, p_idx: int) -> void:
 	_sown = false
 	_gone = false
 	_bites = 0
+	_acts = 0
+	_miss = 99.0
+	blows += 1
 	face(foe().position)
 	play(hit.clip, pace() * (1.0 if not hit.get("forte", false) else 0.94), 0.045)
 	if hit.clip == "foi_sentenca":
@@ -764,6 +775,8 @@ func start_attack(p_route: String, p_idx: int) -> void:
 		game.grand.glint(func() -> Vector3: return limb_ends("r")[1], shot.lightened(0.15))
 	if route == "ar":
 		floaty = 0.5
+	if hit.has("prepara"):
+		game.arts.act(hit.prepara, [self, hit, hit_at() / rate])
 	game.swung(self, hit)
 
 func hit_at() -> float:
@@ -788,6 +801,12 @@ func _attacking(dt: float) -> void:
 			connected = true
 			game.reaper.throw(self, hit)
 		_follow_up(at + 0.42)
+		return
+	if _miss < 99.0:
+		# Agarrou o ar: fica um instante desequilibrado.
+		_slow(dt, 9.0)
+		if t > _miss:
+			loose()
 		return
 	if hit.has("some") and not _gone and clip_t >= at - (0.155 if hit.some == "cima" else 0.09):
 		_gone = true
@@ -814,27 +833,65 @@ func _attacking(dt: float) -> void:
 				vel.y = clampf(to.y / left, -9.0, 9.0) if route == "ar" else vel.y
 	else:
 		_slow(dt, 11.0)
+	var mine: Dictionary = hit                   # se um golpe acabar a ronda, `hit` já é outro
 	if not _struck and clip_t >= at:
 		# A janela em que o golpe fere.
-		if gap < float(hit.alcance) + 0.35 and absf(to.y) < 1.8:
+		if _touches(enemy, 0.35, 1.8):
 			_struck = true
-			var mine: Dictionary = hit               # se este golpe acabar a ronda, `hit` já é outro
-			var got: String = game.strike(self, enemy, hit)
+			var got: String = game.strike(self, enemy, mine)
 			connected = got in ["acerta", "defende"]
-			if (ninja() or scythe()) and got != "nada":
-				_ninja_struck(enemy, way, got)
+			_art(mine, 0, enemy, way, got)
+			if got != "nada":
+				_after_hit(enemy, way, got, mine)
 			if scythe():
 				if mine.has("puxa") and got == "acerta":
 					game.reaper.pulled(self, enemy)
 				elif mine.clip in ["foi_lua", "foi_crava", "foi_ar_cai"] and position.y < 1.2:
 					game.reaper.planted(self, 1.2 if mine.clip == "foi_crava" else 0.8)
-		elif clip_t > at + 0.07:
-			_struck = true
-	if _bites > 0 and clip_t >= at + float(hit.cada) * (int(hit.vezes) - _bites):
+		else:
+			_art(mine, 0, enemy, way, "")
+			if clip_t > at + 0.07:
+				_struck = true
+				if mine.has("arte"):
+					_bites = int(mine.get("vezes", 1)) - 1      # uma rajada que falha sai na mesma
+				if mine.has("agarra"):
+					# De mãos vazias: não faz a cena toda sozinho.
+					_miss = t + 0.34
+					play("", 1.0, 0.24)
+					return
+	elif _bites > 0 and clip_t >= at + float(mine.cada) * (int(mine.vezes) - _bites):
 		_bites -= 1
-		if gap < float(hit.alcance) + 0.5 and absf(to.y) < 2.0:
-			game.strike(self, enemy, hit)
-	_follow_up(at + float(hit.get("cada", 0.0)) * (int(hit.get("vezes", 1)) - 1))
+		var one: Dictionary = mine.merged(mine.ultimo, true) if _bites == 0 and mine.has("ultimo") else mine
+		var got: String = game.strike(self, enemy, one) if _touches(enemy, 0.5, 2.0) else ""
+		if got == "acerta":
+			connected = true
+		elif got in ["perfeita", "quebra"]:
+			_bites = 0
+		_art(one, int(mine.vezes) - 1 - _bites, enemy, way, got)
+	if state != "ataque" or hit != mine:
+		return
+	if mine.has("agarra"):
+		if clip_t >= float(mine.agarra) and not game.arts.holding(self).is_empty():
+			connected = game.arts.finish(self) == "acerta"
+		_follow_up(float(mine.agarra) if connected else at)
+		return
+	_follow_up(at + float(mine.get("cada", 0.0)) * (int(mine.get("vezes", 1)) - 1))
+
+## O golpe chega ao rival? Com `raio`, conta a distância ao sítio onde cai (aim), não a quem o deu.
+func _touches(enemy, more: float, high: float) -> bool:
+	if hit.has("raio"):
+		return Vector2(enemy.position.x - aim.x, enemy.position.z - aim.z).length() < float(hit.raio) and enemy.position.y < high
+	return far() < float(hit.alcance) + more and absf(enemy.position.y - position.y) < high
+
+## O que o golpe faz para lá do murro, uma vez por pancada.
+func _art(h: Dictionary, n: int, enemy, way: Vector3, got: String) -> void:
+	if _acts > n:
+		return
+	_acts = n + 1
+	if h.has("coice"):
+		vel -= way * float(h.coice)
+	if h.has("arte") and not h.has("agarra"):
+		game.arts.act(h.arte, [self, enemy, way, got if got != "nada" else "", h, n])
 
 ## O FAÍSCA já não está ali: aparece nas costas do rival, ao lado dele ou por cima.
 func _out_of_nowhere(enemy, way: Vector3, at: float) -> void:
@@ -858,31 +915,42 @@ func _out_of_nowhere(enemy, way: Vector3, at: float) -> void:
 	elif spot.y > 0.3:
 		floaty = 0.5
 
-## O que um golpe de ninja faz depois de tocar: os cortes que faltam, os clones, atravessar o rival e o corte que só se sente depois.
-func _ninja_struck(enemy, way: Vector3, got: String) -> void:
-	_bites = int(hit.get("vezes", 1)) - 1
+## Depois de tocar: as pancadas que faltam, os clones, agarrar, atravessar o rival e o golpe que só se sente depois.
+func _after_hit(enemy, way: Vector3, got: String, mine: Dictionary) -> void:
+	_bites = int(mine.get("vezes", 1)) - 1
 	if got in ["perfeita", "quebra"]:
 		_bites = 0
 		return
-	if hit.get("clones", false):
+	if mine.get("clones", false):
 		game.ninja.clones(self, enemy)
 	if got != "acerta":
 		return
-	if hit.has("passa"):
+	if mine.has("agarra"):
+		if enemy.state in ["atingido", "voa"]:          # quem tem a couraça não se deixa agarrar
+			game.arts.grab(self, enemy, mine)
+		return
+	if mine.has("passa"):
 		var was: Vector3 = position
-		position = game.map.near(enemy.position + way * float(hit.passa)) + Vector3(0, position.y, 0)
+		position = game.map.near(enemy.position + way * float(mine.passa)) + Vector3(0, position.y, 0)
 		_drag = (was - position).limit_length(1.4)
 		if motion.smear != null:
 			motion.smear.forget()
-		game.ninja.shade(self, 0.22, 0.9)
-		game.look.bolts.stroke([was + Vector3(0, 1.0, 0), position + Vector3(0, 1.0, 0)], 0.06, shot, 0.22, 0.12)
-		game.ninja.slash(enemy.chest(), way.rotated(Vector3.UP, 0.5), shot, 1.5, 0.16)
-	if hit.has("fim"):
-		var last: Dictionary = {"tom": shot, "forte": true, "lamina": true}
-		last.merge(hit.fim, true)
-		game.ninja.later(float(last.espera), func() -> void:
+		if blade():
+			game.ninja.shade(self, 0.22, 0.9)
+			game.look.bolts.stroke([was + Vector3(0, 1.0, 0), position + Vector3(0, 1.0, 0)], 0.06, shot, 0.22, 0.12)
+			game.ninja.slash(enemy.chest(), way.rotated(Vector3.UP, 0.5), shot, 1.5, 0.16)
+		else:
+			face(enemy.position)
+			game.fx.smoke(was.lerp(position, 0.5) + Vector3(0, 0.15, 0), Color("e6dfd2"), 10, 0.8, 0.6, 1.0, 0.2)
+	if mine.has("fim"):
+		var last: Dictionary = {"tom": shot, "forte": true, "lamina": blade()}
+		last.merge(mine.fim, true)
+		game.arts.later(float(last.espera), func() -> void:
 			if enemy == game.leader(enemy.team) and self == game.leader(team) and enemy.state in ["atingido", "voa"]:
-				if game.strike(self, enemy, last) == "acerta":
+				var done: String = game.strike(self, enemy, last)
+				if last.has("arte"):
+					game.arts.act(last.arte, [self, enemy, ahead(), done, last, 0])
+				elif done == "acerta" and blade():
 					var over: Vector3 = (enemy.position - position) * Vector3(1, 0, 1)
 					for a in [0.35, -0.8]:
 						game.ninja.slash(enemy.chest(), over.normalized().rotated(Vector3.UP, 1.4 + a), shot, 2.6, 0.24))
@@ -1150,7 +1218,7 @@ func _land(fall: float) -> void:
 func draw_body(dt: float) -> void:
 	if state == "fora" or broken:
 		return
-	var armed: bool = not sheathed and (blade() or state in ["abilidade", "apoio", "disparo", "ult"] and (state == "disparo" or power == "" or bool(Rules.POWERS.get(power, {}).get("arma", false))))
+	var armed: bool = not sheathed and (blade() or kit.get("armado", false) or state == "ataque" and hit.get("arma", false) or state in ["abilidade", "apoio", "disparo", "ult"] and (state == "disparo" or power == "" or bool(Rules.POWERS.get(power, {}).get("arma", false))))
 	_deploy = move_toward(_deploy, 1.0 if armed else 0.0, dt * (9.0 if armed else 4.0))
 	robot.set_meta("deploy", _deploy)
 	rotation.y = yaw
@@ -1162,11 +1230,11 @@ func draw_body(dt: float) -> void:
 	elif state == "chao":
 		want = PI * 0.5
 	elif state == "preso" and clip == "voa":
-		want = 0.7
+		want = hang
 	if state == "voa":
 		_tilt = want
 	else:
-		_tilt = lerp_angle(_tilt, want, minf(dt * (16.0 if state == "chao" else 11.0), 1.0))
+		_tilt = lerp_angle(_tilt, want, minf(dt * (16.0 if state == "chao" else (26.0 if held() else 11.0)), 1.0))
 	var mid := Vector3(0, 0.95 * big, 0)
 	var low := lerpf(0.0, 0.23 - 0.95 * big, sin(clampf(absf(wrapf(_tilt, -PI, PI)), 0.0, PI * 0.5))) if state in ["chao", "levanta"] else 0.0
 	_lift = move_toward(_lift, 0.40 if gardener() and state == "investida" else 0.0, dt * 4.5)
@@ -1185,8 +1253,7 @@ func draw_body(dt: float) -> void:
 	if scythe():
 		motion.loose = 1.0
 	motion.update(dt, Basis(Vector3.UP, yaw).inverse() * flat, position.y < 0.05 or state in ["ataque", "abilidade", "apoio", "disparo", "preso", "voa", "investida", "ult"], 0.0, false, 0.0)
-	if scythe():
-		_scythe_hands(dt)
+	_two_hands(dt)
 	_blur(dt)
 	if motion.steps != _steps:
 		_steps = motion.steps
@@ -1196,8 +1263,8 @@ func draw_body(dt: float) -> void:
 		Robots.set_mood(robot, 0)
 	_leave_trail(dt)
 
-## A foice: a roda gira no pulso, e nos golpes pesados a outra mão ampara.
-func _scythe_hands(dt: float) -> void:
+## A outra mão ampara a arma nos instantes que o golpe disser (`duas`); a roda da foice gira no pulso.
+func _two_hands(dt: float) -> void:
 	var gun: Node3D = robot.get_node_or_null("Gun")
 	if gun == null:
 		return
@@ -1211,7 +1278,11 @@ func _scythe_hands(dt: float) -> void:
 		want = 1.0 if clip_t >= float(from[0]) and clip_t <= float(from[1]) else 0.0
 	_both = move_toward(_both, want, dt * 9.0)
 	if _both > 0.01:
-		motion._reach(0, gun.global_transform * Vector3(0, -0.05, 0.03), smoothstep(0.0, 1.0, _both))
+		var grip: Vector3 = gun.global_transform * Vector3(0, -0.05, 0.03)
+		if not blade():
+			var fore := limb_ends("r")                # por baixo do antebraço que dispara
+			grip = (fore[0] as Vector3).lerp(fore[1], 0.42) + Vector3(0, -0.10 * big, 0)
+		motion._reach(0, grip, smoothstep(0.0, 1.0, _both))
 
 ## Quanto vai o corpo à roda sobre si: um salto mortal, para trás se for positivo.
 func _somersault() -> float:
@@ -1229,7 +1300,7 @@ func _leave_trail(dt: float) -> void:
 		_trail.tick(dt)
 		return
 	_edge.show_arcs()
-	if state == "ataque" and Fight.CLIPS.has(clip):
+	if state == "ataque" and Fight.CLIPS.has(clip) and not hit.has("mao"):
 		var at := hit_at()
 		if clip_t > at * 0.35 and clip_t < at + 0.12:
 			for limb in {"both": ["r", "l"], "body": []}.get(String(Fight.CLIPS[clip].get("arm", "r")), [String(Fight.CLIPS[clip].get("arm", "r"))]):

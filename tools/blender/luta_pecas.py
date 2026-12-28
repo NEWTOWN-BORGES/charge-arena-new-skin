@@ -1280,6 +1280,123 @@ def parafuso():
     return p
 
 
+def chave():
+    """A chave do ROSCA, do tamanho de um braço: o cabo em viga com fitas da cor dele, a boca aberta à frente e o anel atrás."""
+    p = Piece("chave", 131, 1.0, sharp=36)
+    m = NOSE
+    ys = np.linspace(-0.40, 0.33, 12)
+    drag(p, "steel", [tuple(at(m, 0, y, 0)) for y in ys], rect(0.112, 0.054, 0.016), np.interp(ys, [-0.40, 0.33], [0.90, 1.22]))
+    for s in (-1, 1):
+        drag(p, "trim", [tuple(at(m, 0, y, s * 0.0265)) for y in (-0.300, -0.285, 0.205, 0.220)], rect(0.054, 0.014, 0.005), np.array([0.6, 1, 1, 0.6]))
+        for y in (-0.255, 0.175):
+            rivet(p, "bright", at(m, 0, y, s * 0.0335), at(m, 0, 0, s) - at(m), 0.013, 8)
+    for y, k in ((-0.345, 0.93), (0.275, 1.18)):        # as cintas gastas
+        drag(p, "hazard", [tuple(at(m, 0, y + d, 0)) for d in (-0.026, -0.020, 0.020, 0.026)], rect(0.124, 0.066, 0.02), np.array([0.9, 1, 1, 0.9]) * k)
+    turn, R, w = math.radians(16), 0.185, 0.082        # a boca, virada de lado como nas chaves a sério
+    a = np.linspace(math.asin(w / R), TAU - math.asin(w / R), 30)
+    poly = [(math.sin(q) * R, math.cos(q) * R * 1.02) for q in a] + [(-w, 0.02), (-w * 0.55, -0.058), (w * 0.55, -0.058), (w, 0.02)]
+    c, z = math.cos(turn), math.sin(turn)
+    head = [(x * c + y * z, 0.455 - x * z + y * c) for x, y in poly]
+    prism(p, "steel", m, head[::-1], 0.092, 0.012)
+    for s in (-1, 1):
+        lathe(p, "dark", frame(at(m, 0, 0.300, s * 0.046), at(m, 0, 0, s) - at(m)), [(0.040, -0.01), (0.040, 0.004), (0.034, 0.008), (0.0, 0.008)], 20)
+    n = 48                                               # o anel de doze cantos
+    t = np.arange(n) / n * TAU
+    deep = 0.070 + 0.010 * (np.abs(((t / TAU * 12) % 1) - 0.5) * 2)
+    rows = [np.c_[np.cos(t) * r, np.full(n, y), np.sin(t) * r] for r, y in ((deep, -0.030), (deep, 0.030), (deep + 0.010, 0.040), (np.full(n, 0.128), 0.040), (np.full(n, 0.138), 0.030), (np.full(n, 0.138), -0.030), (np.full(n, 0.128), -0.040), (deep + 0.010, -0.040))]
+    V, F = np.array(rows).reshape(-1, 3), quads(8, n, True, True)
+    if (np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]) * V[F].mean(1)).sum() < 0:
+        F = F[:, ::-1]
+    p.solid("steel", V, F, T(*at(m, 0, -0.500, 0)), sharp=34)
+    return p
+
+
+def porca():
+    """A porca gigante: sextavada, com a rosca por dentro, ferrugem nos cantos e uma risca da cor dele."""
+    p = Piece("porca", 132, 1.2, sharp=34)
+    n, R, r_in, h, c = 72, 0.56, 0.300, 0.46, 0.045
+    t = np.arange(n) / n * TAU
+    hexa = R * math.cos(math.pi / 6) / np.cos((t % (TAU / 6)) - math.pi / 6)
+    soft = np.minimum(hexa, R * 0.945)
+    rows = [np.c_[np.cos(t) * r, np.full(n, y), np.sin(t) * r] for r, y in ((np.full(n, r_in), -h / 2 + c), (np.full(n, r_in), h / 2 - c), (np.full(n, r_in + c), h / 2), (soft - 0.030, h / 2), (hexa, h / 2 - 0.060), (hexa, -h / 2 + 0.060), (soft - 0.030, -h / 2), (np.full(n, r_in + c), -h / 2))]
+    V, F = np.array(rows).reshape(-1, 3), quads(8, n, True, True)
+    if (np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]) * (V[F].mean(1) * [1, 0.4, 1])).sum() < 0:
+        F = F[:, ::-1]
+    ferrugem(p, "steel", V, F, None, cut=0, sharp=30, share=0.30, freq=3.2)
+    w = np.linspace(0, 6.0 * TAU, 6 * 36)                # a rosca
+    drag(p, "dark", np.stack([np.cos(w) * r_in, -h / 2 + 0.05 + (h - 0.10) * w / w[-1], np.sin(w) * r_in], 1), np.array([(-0.014, -0.020), (0.020, 0.0), (-0.014, 0.020)]), front=(-1, 0, 0), sharp=30)
+    for s in (-1, 1):
+        mring(p, "trim", T(0, s * (h / 2 + 0.001), 0), 0.415, 0.012, 54, 6)
+    for k in range(6):
+        a = (k + 0.5) / 6 * TAU
+        letra(p, "label", (math.cos(a) * R * 0.868, 0, math.sin(a) * R * 0.868), (math.cos(a), 0, math.sin(a)), (0, 1, 0), "10", 0.17, 0.010)
+    return p
+
+
+def punho(name="punho_d", side=1, seed=141):
+    """O punho do MAGNUS, feito do que ele apanhou no chão: vigas, um tubo, uma mola e um parafuso por dedos, uma roda dentada nas costas e o íman no meio.
+    Aponta para -Z; o da esquerda é o mesmo visto ao espelho."""
+    p = Piece(name, seed, 1.0, sharp=38, metal="steel", dark="iron")
+    p.put = Matrix.Diagonal((side, 1, 1, 1))
+    q = Velho(p, 0.46, 5.0, 0)
+    # A mão: três chapas grossas mal encaixadas umas nas outras, com os parafusos à vista.
+    mbox(q, "iron2", sub(I, 0.0, 0.055, 0.02, rot=(4, 0, 0)), (0.62, 0.22, 0.52), 0.03, 1)
+    mbox(q, "steel", sub(I, -0.05, -0.085, 0.08, rot=(-5, 5, 2)), (0.52, 0.18, 0.40), 0.03, 1)
+    mbox(q, "hazard", sub(I, 0.14, 0.165, 0.05, rot=(6, -9, -4)), (0.30, 0.06, 0.36), 0.015, 1)
+    mbox(q, "iron2", sub(I, -0.20, 0.155, 0.11, rot=(3, 12, 5)), (0.24, 0.07, 0.30), 0.015, 1)
+    for u, w in ((0.05, -0.08), (0.24, -0.06), (0.05, 0.18), (0.23, 0.20), (-0.27, 0.02), (-0.13, 0.21)):
+        rivet(p, "bright", (u, 0.190, w), (0, 1, 0), 0.026, 6)
+    # As costas: a roda dentada e o íman aceso.
+    roda(p, "steel", sub(I, -0.02, 0.215, 0.06, rot=(6, 8, 0)), 0.120, 0.170, 0.212, 13, 0.070, 0.010, (4,), share=0.35, freq=6)
+    mring(p, "hot", sub(I, -0.02, 0.245, 0.06, rot=(6, 8, 0)), 0.098, 0.020, 26, 6)
+    lathe(p, "dark", sub(I, -0.02, 0.215, 0.06, rot=(6, 8, 0)), [(0.0, 0.052), (0.045, 0.050), (0.062, 0.036), (0.066, -0.02)], 22)
+    # Os nós: um veio comprido com quatro rolamentos.
+    xs = (-0.235, -0.080, 0.078, 0.232)
+    mtube(p, "bright", sub(I, 0, 0.065, -0.285, rot=(0, 0, 90)), 0.034, 0.70, 8)
+    for x, r in zip(xs, (0.088, 0.100, 0.098, 0.084)):
+        mtube(q, "steel", sub(I, x, 0.065, -0.285, rot=(0, 0, 90)), r, 0.128, 14, bevel=0.014)
+        mring(p, "dark", sub(I, x, 0.065, -0.285, rot=(0, 0, 90)), r + 0.002, 0.012, 16, 4)
+    for s in (-1, 1):
+        nut(p, "bright", (s * 0.345, 0.065, -0.285), (s, 0, 0), 0.050)
+    # Os dedos, cada um da sua coisa: viga em I, tubo com flange, amortecedor de mola, parafuso.
+    x = xs[0]
+    for w in (-0.052, 0.052):
+        mbox(q, "iron2", sub(I, x, -0.105, -0.390 + w, rot=(3, 0, 0)), (0.130, 0.270, 0.026), 0.006, 1)
+    mbox(q, "iron2", sub(I, x, -0.105, -0.390, rot=(3, 0, 0)), (0.030, 0.270, 0.100), 0.004, 1)
+    x = xs[1]
+    lathe(q, "steel", sub(I, x, -0.105, -0.400, rot=(4, 0, 0)), [(0.0, -0.150), (0.062, -0.150), (0.062, -0.118), (0.052, -0.110), (0.052, 0.085), (0.074, 0.092), (0.074, 0.120), (0.052, 0.126), (0.050, 0.150)], 12)
+    x = xs[2]
+    mtube(p, "bright", sub(I, x, -0.105, -0.400, rot=(4, 0, 0)), 0.030, 0.30, 8)
+    w = np.linspace(0, 5.5 * TAU, 5 * 11)
+    drag(p, "hazard", [tuple(at(sub(I, x, -0.105, -0.400, rot=(4, 0, 0)), math.cos(a) * 0.054, -0.130 + 0.250 * a / w[-1], math.sin(a) * 0.054)) for a in w], circle(5, 0.0145))
+    x = xs[3]
+    mtube(q, "steel", sub(I, x, -0.080, -0.385, rot=(3, 0, 0)), 0.046, 0.260, 12)
+    for k in range(6):
+        mring(p, "steel", sub(I, x, -0.178 + 0.033 * k, -0.388, rot=(3, 0, 0)), 0.047, 0.010, 12, 4)
+    # As falanges dobradas para dentro e as rótulas da frente.
+    for x, r in zip(xs, (0.068, 0.076, 0.074, 0.064)):
+        mtube(q, "iron2", sub(I, x, -0.250, -0.385, rot=(0, 0, 90)), r, 0.120, 12, bevel=0.012)
+        rivet(p, "bright", (x, -0.250, -0.385 - r * 0.98), (0, -0.15, -1), 0.022, 6)
+        mbox(q, "steel", sub(I, x, -0.262, -0.230, rot=(-6, 0, 0)), (0.110, 0.100, 0.260), 0.018, 1)
+        mbox(p, "dark", sub(I, x, -0.205, -0.115, rot=(-6, 0, 0)), (0.090, 0.060, 0.070), 0.012, 1)
+    # O polegar, atravessado à frente: um cotovelo de tubo e um dente de escavadora.
+    drag(p, "rust1", curve([(0.300, -0.060, 0.120), (0.430, -0.090, -0.020), (0.445, -0.150, -0.250), (0.330, -0.170, -0.470)], 9), circle(9, 0.066), np.linspace(1.10, 0.88, 9))
+    for x, y, z, d in ((0.435, -0.112, -0.120, (0.02, -0.2, -1)), (0.330, -0.170, -0.470, (-0.8, -0.1, -0.6))):
+        mring(p, "steel", frame((x, y, z), d), 0.070, 0.016, 14, 5)
+    mbox(q, "iron2", sub(I, 0.180, -0.180, -0.505, rot=(0, 14, 0)), (0.300, 0.112, 0.090), 0.022, 1, (0.86, 0.80))
+    # O pulso: um cano rasgado com os cabos a sair.
+    lathe(q, "iron2", frame((0, -0.02, 0.24), (0, 0, 1)), [(0.205, 0.0), (0.215, 0.030), (0.215, 0.075), (0.190, 0.090), (0.190, 0.210), (0.214, 0.222), (0.214, 0.262), (0.176, 0.268), (0.168, 0.110)], 20)
+    lathe(p, "black", frame((0, -0.02, 0.30), (0, 0, 1)), [(0.170, 0.0), (0.0, 0.0)], 16)
+    for k in range(8):
+        a = k / 8 * TAU + 0.2
+        rivet(p, "bright", (math.cos(a) * 0.200, -0.02 + math.sin(a) * 0.200, 0.504), (0, 0, 1), 0.016, 5)
+    for k, (role, r) in enumerate((("trim", 0.026), ("dark", 0.030), ("hot", 0.016), ("dark", 0.022))):
+        a = k * 1.7 + 0.5
+        c, z = math.cos(a) * 0.10, math.sin(a) * 0.10
+        drag(p, role, curve([(c, -0.02 + z, 0.36), (c * 1.1, -0.02 + z * 1.1, 0.56), (c * 1.7, -0.07 + z * 1.3, 0.66), (c * 2.4 + 0.02, -0.20 + z, 0.74 - 0.03 * k)], 7), circle(6, r))
+    return p
+
+
 def seringa():
     """O disparo da BATIDA: a ampola com o líquido aceso, a agulha e as aletas."""
     p = Piece("seringa", 122, 0.45)
@@ -1297,6 +1414,39 @@ def seringa():
     lathe(p, "shell", NOSE, [(0.0, -0.110), (0.018, -0.110), (0.034, -0.076), (0.034, -0.058), (0.030, -0.055), (0.0, -0.055)], 18)
     mtube(p, "metal", sub(NOSE, 0, -0.124, 0), 0.008, 0.034, 10)
     mtube(p, "trim", sub(NOSE, 0, -0.144, 0), 0.024, 0.010, 16, bevel=0.003)
+    return p
+
+
+def anel():
+    """O anel da ÓRBITA, como o de Saturno: quatro faixas de gelo e pó, e as pedras que andam nelas."""
+    p = Piece("anel", 151, 2.0, sharp=30)
+    for r0, r1, h, role in ((0.600, 0.668, 0.016, "moon3"), (0.684, 0.800, 0.026, "moon1"), (0.812, 0.838, 0.020, "volt"), (0.852, 0.944, 0.022, "moon2"), (0.958, 1.000, 0.012, "trim")):
+        lathe(p, role, I, [(r0, -h / 2), (r1, -h / 2), (r1, h / 2), (r0, h / 2), (r0, -h / 2)], 72)
+    for k in range(34):
+        a, r = k * 2.39996, float(p.dice.uniform(0.63, 0.97))
+        crag(p, "moon%d" % p.dice.integers(1, 4), (math.cos(a) * r, float(p.dice.uniform(-0.03, 0.03)), math.sin(a) * r), float(p.dice.uniform(0.018, 0.058)), cuts=8, level=1)
+    return p
+
+
+def pa():
+    """Uma pá do desfibrilhador da BATIDA: a chapa que dá o choque, o corpo com a pega, o botão aceso e o fio enrolado. A chapa olha para -Z."""
+    p = Piece("pa", 152, 0.6)
+    lathe(p, "metal", NOSE, [(0.0, 0.112), (0.150, 0.112), (0.162, 0.100), (0.162, 0.078), (0.0, 0.078)], 34)
+    for r in (0.052, 0.098, 0.140):
+        mring(p, "glow", sub(NOSE, 0, 0.114, 0), r, 0.0055, 34, 6)
+    lathe(p, "shell", NOSE, [(0.0, 0.080), (0.178, 0.080), (0.186, 0.066), (0.180, 0.020), (0.128, -0.022), (0.066, -0.034), (0.0, -0.034)], 34)
+    mring(p, "trim", sub(NOSE, 0, 0.056, 0), 0.185, 0.010, 38, 6)
+    for s in (-1, 1):
+        drag(p, "dark", curve([(s * 0.100, 0.0, 0.000), (s * 0.108, 0.0, 0.080), (s * 0.090, 0.0, 0.145), (0.0, 0.0, 0.152)], 9), circle(10, 0.024))
+    mtube(p, "rubber", sub(I, 0, 0, 0.152, rot=(0, 0, 90)), 0.031, 0.150, 14, bevel=0.006)
+    for k in range(5):
+        mring(p, "dark", sub(I, -0.050 + 0.025 * k, 0, 0.152, rot=(0, 0, 90)), 0.031, 0.004, 14, 5)
+    mtube(p, "glow", sub(I, 0.092, 0.018, 0.150), 0.014, 0.024, 12, bevel=0.003)
+    for d, w in (((0, 1), 0.10), ((0, -1), 0.10)):          # a cruz, dos dois lados do corpo
+        mbox(p, "trim", sub(I, 0, d[1] * 0.146, -0.010, rot=(-d[1] * 38, 0, 0)), (0.070, 0.014, 0.022), 0.003, 1)
+        mbox(p, "trim", sub(I, 0, d[1] * 0.146, -0.010, rot=(-d[1] * 38, 0, 0)), (0.022, 0.014, 0.070), 0.003, 1)
+    w = np.linspace(0, 6 * TAU, 6 * 10)
+    drag(p, "dark", [(math.cos(a) * 0.026 - 0.112, math.sin(a) * 0.026 - 0.02, 0.10 + 0.21 * a / w[-1]) for a in w], circle(5, 0.0085))
     return p
 
 
@@ -1398,7 +1548,7 @@ TODAS = {"barril": barril, "corda": corda, "elo": elo, "arpeu": arpeu, "ancora":
          "meteoro0": lambda: meteoro(0), "meteoro1": lambda: meteoro(1), "lua0": lambda: lua(0), "lua1": lambda: lua(1), "lua2": lambda: lua(2), "kunai": kunai, "celula": celula, "sol": sol, "coracao": coracao,
          "broca": broca, "iman": iman, "racha_pedra": racha_pedra, "racha_madeira": racha_madeira, "cunha_pedra0": lambda: cunha_pedra(0), "cunha_pedra1": lambda: cunha_pedra(1),
          "cunha_madeira0": lambda: cunha_madeira(0), "cunha_madeira1": lambda: cunha_madeira(1), "pedaco0": lambda: pedaco(0), "pedaco1": lambda: pedaco(1), "pedaco2": lambda: pedaco(2),
-         "parafuso": parafuso, "seringa": seringa, "bola": bola, "peso": peso, "boneco0": boneco0, "boneco1": boneco1, "boneco2": boneco2}
+         "parafuso": parafuso, "chave": chave, "porca": porca, "anel": anel, "pa": pa, "punho_d": punho, "punho_e": lambda: punho("punho_e", -1, 142), "seringa": seringa, "bola": bola, "peso": peso, "boneco0": boneco0, "boneco1": boneco1, "boneco2": boneco2}
 
 
 def main():

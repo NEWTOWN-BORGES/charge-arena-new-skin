@@ -12,6 +12,7 @@ const Powers = preload("res://scripts/fight/fight_powers.gd")
 const Flora = preload("res://scripts/fight/fight_flora.gd")
 const Ninja = preload("res://scripts/fight/fight_ninja.gd")
 const Reaper = preload("res://scripts/fight/fight_reaper.gd")
+const Arts = preload("res://scripts/fight/fight_arts.gd")
 const Eye = preload("res://scripts/fight/fight_eye.gd")
 const Steel = preload("res://scripts/fight/fight_steel.gd")
 const Show = preload("res://scripts/fight/fight_show.gd")
@@ -53,6 +54,7 @@ var flora                              # as plantas do BROTO
 var props                              # os objetos: barris, âncoras, mísseis, sucata, o chão partido
 var ninja                              # as kunais e as sombras do FAÍSCA
 var reaper
+var arts                              # o que os golpes próprios de cada robô fazem (fight_arts.gd)
 var steel                              # o peso dos golpes de lâmina
 var grand                              # os efeitos grandes (fight_show.gd)
 var cinema
@@ -124,6 +126,8 @@ func _ready() -> void:
 	add_child(flora)
 	reaper = Reaper.new(self)
 	add_child(reaper)
+	arts = Arts.new(self)
+	add_child(arts)
 	ninja = Ninja.new()
 	ninja.name = "Ninja"
 	ninja.game = self
@@ -319,6 +323,7 @@ func _drop() -> void:
 	flora.clear()
 	ninja.clear()
 	reaper.clear()
+	arts.clear()
 	steel.clear()
 	grand.clear()
 	props.clear()
@@ -344,6 +349,7 @@ func next_round() -> void:
 	flora.clear()
 	ninja.clear()
 	reaper.clear()
+	arts.clear()
 	steel.clear()
 	grand.clear()
 	props.clear()
@@ -478,6 +484,7 @@ func _process(real: float) -> void:
 	props.tick(dt)
 	ninja.tick(dt)
 	reaper.tick(dt)
+	arts.tick(dt)
 	steel.tick(dt, real)
 	grand.tick(dt, real)
 	_part_them()
@@ -485,6 +492,7 @@ func _process(real: float) -> void:
 		_keep_in()
 	for f in pilots:
 		f.draw_body(dt)
+	arts.carry(dt)
 	for side in sides:
 		side.shown = move_toward(side.shown, side.life, real * (90.0 if side.combo_t <= 0.0 else 0.0))
 	me = leader(my_team)
@@ -982,6 +990,7 @@ func swap(f) -> bool:
 	if phase != "luta" or side.swaps < 1.0 or f != leader(f.team):
 		return false
 	side.swaps -= 1.0
+	arts.slipped(f)
 	var enemy = f.foe()
 	var was: Vector3 = f.position
 	if f.gardener():
@@ -1177,6 +1186,7 @@ func _after_ko() -> void:
 	flora.clear()
 	ninja.clear()
 	reaper.clear()
+	arts.clear()
 	steel.clear()
 	grand.clear()
 	props.clear()

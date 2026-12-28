@@ -2,6 +2,8 @@ extends RefCounted
 ## A LUTA 1 contra 1 (scripts/fight/fight_match.gd): só um de cada equipa está a lutar, os outros dois são suportes. Todos os
 ## números e o que cada robô sabe fazer. Metros, segundos, pontos de vida.
 
+const Moves = preload("res://scripts/fight/fight_moves.gd")
+
 const LIFE := 1250.0
 const TO_WIN := 2                     # rondas
 const ROUND_TIME := 99.0
@@ -34,7 +36,9 @@ const PETALA := Color("ffa6cc")
 
 # Os golpes. tipo: leve, medio (cambaleia), lanca (para cima), varre (tira os pés do chão), cai (contra o chão), longe (voa para
 # trás), ar (mantém no ar). alcance em metros, avanca = a corridinha até ao rival, para = quanto o mundo pára no impacto.
-const HITS := {
+# Os golpes próprios de cada robô estão em fight_moves.gd.
+static var HITS: Dictionary = FIRST_HITS.merged(Moves.HITS)
+const FIRST_HITS := {
 	"jab": {"clip": "jab", "dano": 15.0, "tipo": "leve", "alcance": 1.75, "avanca": 5.0, "para": 0.045},
 	"direto": {"clip": "direto", "dano": 17.0, "tipo": "leve", "alcance": 1.85, "avanca": 5.0, "para": 0.05},
 	"gancho_e": {"clip": "gancho_e", "dano": 19.0, "tipo": "leve", "alcance": 1.75, "avanca": 5.0, "para": 0.055},
@@ -170,32 +174,38 @@ const ULTS := {
 # ar: os golpes no ar. choque: o golpe no fim de uma investida. tiro: de longe. apoio: o que faz como suporte. desperta: a forma
 # em que se transforma quando desperta (as versões de elite).
 const KITS := [
-	{"escola": "punhos", "vel": 8.9, "ritmo": 1.12, "forca": 1.06, "base": ["jab", "direto", "gancho_e", "joelho", "pontape", "palma"], "cima": ["joelho", "upper"], "baixo": ["rasteira", "martelo"], "lado": ["pontape", "giro"], "ar": ["ar_direto", "ar_gancho", "ar_pontape", "pisao"],
-		"choque": "voadora", "a": "explosao", "b": "laser", "ult": "contas", "apoio": "explosao", "desperta": 22},                                  # BIT
-	{"escola": "pesado", "vel": 7.6, "ritmo": 1.0, "forca": 0.97, "base": ["marreta_e", "marreta_d", "cabecada", "ombrada"], "cima": ["upper"], "baixo": ["pisada", "esmaga"], "lado": ["rodopio"], "ar": ["ar_marreta_e", "ar_marreta_d", "ar_esmaga"],
-		"choque": "ombrada", "a": "morteiro", "b": "metralhadora", "ult": "salva", "apoio": "morteiro", "desperta": 12},                            # SALVO
+	# O BIT boxeia e acaba com o canhão encostado ao rival.
+	{"escola": "boxe", "vel": 8.9, "ritmo": 1.12, "forca": 1.0, "base": ["bit_um", "bit_dois", "bit_joelho", "bit_cano", "bit_mortal", "bit_mega"], "cima": ["bit_foguete"], "baixo": ["bit_bomba"], "lado": ["bit_desliza"], "ar": ["bit_ar_um", "bit_ar_dois", "bit_ar_giro", "bit_ar_cano"],
+		"choque": "bit_voa", "a": "explosao", "b": "laser", "ult": "contas", "apoio": "explosao", "desperta": 22},                                  # BIT
+	# O SALVO luta como num assalto: coronhada, cotovelo, rajada, bota e uma granada colada ao peito.
+	{"escola": "trincheira", "vel": 7.6, "ritmo": 1.0, "forca": 0.97, "alcance": 2.8, "base": ["sal_coronha", "sal_cotovelo", "sal_rajada", "sal_bota", "sal_granada"], "cima": ["sal_mina"], "baixo": ["sal_bombardeio"], "lado": ["sal_varre"], "ar": ["sal_ar_coronha", "sal_ar_rajada", "sal_ar_botas"],
+		"choque": "sal_carga", "a": "morteiro", "b": "metralhadora", "ult": "salva", "apoio": "morteiro", "desperta": 12},                            # SALVO
 	{"escola": "punhos", "vel": 8.2, "ritmo": 1.0, "forca": 1.10, "base": ["direto", "gancho_e", "gancho_d", "giro"], "cima": ["upper"], "baixo": ["martelo"], "lado": ["palma"], "ar": ["ar_gancho", "ar_direto", "ar_pontape", "pisao"],
 		"choque": "palma", "a": "orbes", "b": "gravidade", "ult": "meteoros", "apoio": "gravidade", "desperta": 13},                                # ÓRBITA
 	# O BROTO é pequeno: luta de longe e são as plantas que batem. distancia = de onde gosta de lutar; perto = afasta quem lhe chega.
 	{"escola": "jardim", "vel": 7.8, "ritmo": 1.04, "forca": 0.99, "distancia": 7.0, "base": ["raiz", "raiz_cruz", "folhas", "tronco", "arvore"], "cima": ["raiz_mola"], "baixo": ["tronco_martelo"], "lado": ["laca"], "perto": ["sopro"], "ar": ["ar_vinha_d", "ar_vinha_e", "ar_folhas", "vagem"],
 		"choque": "onda_raiz", "a": "raizes", "b": "cura", "ult": "florescer", "apoio": "cura", "desperta": 14},                                    # BROTO
-	{"escola": "pesado", "vel": 7.2, "ritmo": 0.95, "forca": 1.04, "base": ["marreta_d", "marreta_e", "cabecada", "esmaga"], "cima": ["upper"], "baixo": ["pisada", "esmaga"], "lado": ["rodopio"], "ar": ["ar_marreta_d", "ar_marreta_e", "ar_esmaga"],
-		"choque": "ombrada", "a": "abalo", "b": "couraca", "ult": "bigorna", "apoio": "abalo", "desperta": 15},                                     # BIGORNA
+	# O BIGORNA faz luta livre: agarra, levanta e deita ao chão.
+	{"escola": "luta", "vel": 7.2, "ritmo": 0.95, "forca": 1.04, "base": ["big_d", "big_e", "big_barriga", "big_agarra"], "cima": ["big_ergue"], "baixo": ["big_punhos"], "lado": ["big_roda"], "ar": ["big_ar_d", "big_ar_e", "big_pilao"],
+		"choque": "big_touro", "a": "abalo", "b": "couraca", "ult": "bigorna", "apoio": "abalo", "desperta": 15},                                     # BIGORNA
 	{"escola": "lamina", "vel": 8.0, "ritmo": 0.96, "forca": 1.12, "base": ["corte_d", "corte_e", "estocada", "corte_d", "corte_desce"], "cima": ["corte_sobe"], "baixo": ["corte_e", "corte_desce"], "lado": ["corte_giro"], "ar": ["ar_corte_d", "ar_corte_e", "ar_corte_giro", "corte_desce"],
 		"choque": "estocada", "a": "lunar", "b": "piscar", "ult": "singularidade", "apoio": "lunar", "desperta": 16},                                # ECLIPSE
-	{"escola": "pesado", "vel": 7.7, "ritmo": 1.04, "forca": 0.96, "base": ["marreta_e", "marreta_d", "marreta_e", "rodopio"], "cima": ["upper"], "baixo": ["pisada", "martelo"], "lado": ["ombrada"], "ar": ["ar_marreta_d", "ar_marreta_e", "ar_esmaga"],
-		"choque": "cabecada", "a": "broca", "b": "torre", "ult": "sentinelas", "apoio": "torre", "desperta": 17},                                   # ROSCA
+	# O ROSCA conserta à pancada: a chave, a testa, a broca, e aperta o rival como um parafuso.
+	{"escola": "oficina", "vel": 7.7, "ritmo": 1.04, "forca": 0.96, "base": ["ros_d", "ros_e", "ros_testa", "ros_broca", "ros_aperta"], "cima": ["ros_parafuso"], "baixo": ["ros_porca"], "lado": ["ros_helice"], "ar": ["ros_ar_d", "ros_ar_e", "ros_ar_broca"],
+		"choque": "ros_fura", "a": "broca", "b": "torre", "ult": "sentinelas", "apoio": "torre", "desperta": 17},                                   # ROSCA
 	# O FAÍSCA é ninja: só luta em cima do rival. Corta, desaparece e aparece-lhe nas costas; as kunais são para lá chegar.
 	{"escola": "ninja", "vel": 10.6, "ritmo": 1.22, "forca": 0.96, "base": ["nin_saca", "nin_volta", "nin_pe", "nin_x", "nin_atras", "nin_giro", "nin_fim"], "cima": ["nin_sobe"], "baixo": ["nin_desce"], "lado": ["nin_sombra"], "costas": ["nin_atras"], "raio": ["nin_raio"],
 		"ar": ["nin_ar_d", "nin_ar_e", "nin_ar_volta", "nin_ar_e", "nin_ar_giro", "nin_ar_cai"], "choque": "nin_rasto", "a": "relampago", "b": "kunai", "ult": "trovoada", "apoio": "relampago", "desperta": 18},          # FAÍSCA
 	{"escola": "punhos", "vel": 8.8, "ritmo": 1.14, "forca": 1.06, "base": ["jab", "direto", "joelho", "gancho_e", "pontape", "giro"], "cima": ["joelho", "upper"], "baixo": ["rasteira", "martelo"], "lado": ["palma"], "ar": ["ar_direto", "ar_gancho", "ar_pontape", "pisao"],
 		"choque": "voadora", "a": "dreno", "b": "onda", "ult": "sobrecarga", "apoio": "dreno", "desperta": 19},                                     # BATIDA
-	{"escola": "punhos", "vel": 8.2, "ritmo": 1.0, "forca": 1.04, "base": ["direto", "gancho_e", "marreta_d", "pontape", "ombrada"], "cima": ["upper"], "baixo": ["rasteira", "esmaga"], "lado": ["rodopio"], "ar": ["ar_gancho", "ar_marreta_d", "pisao"],
-		"choque": "voadora", "a": "arpeu", "b": "barril", "ult": "saque", "apoio": "arpeu", "desperta": 20},                                        # GANCHO
+	# O GANCHO luta a meia distância: roda a âncora na corrente, puxa com o arpéu e acaba à canhonada.
+	{"escola": "corrente", "vel": 8.2, "ritmo": 1.0, "forca": 1.04, "alcance": 3.4, "base": ["gan_d", "gan_e", "gan_arpeu", "gan_bota", "gan_roda", "gan_salva"], "cima": ["gan_ica"], "baixo": ["gan_ancora"], "lado": ["gan_barril"], "ar": ["gan_ar_d", "gan_ar_e", "gan_ar_cai"],
+		"choque": "gan_aborda", "a": "arpeu", "b": "barril", "ult": "saque", "apoio": "arpeu", "desperta": 20},                                        # GANCHO
 	{"escola": "lamina", "vel": 8.4, "ritmo": 1.04, "forca": 1.06, "base": ["corte_d", "corte_e", "corte_d", "estocada", "corte_giro"], "cima": ["corte_sobe"], "baixo": ["corte_desce"], "lado": ["corte_giro"], "ar": ["ar_corte_d", "ar_corte_e", "ar_corte_giro", "corte_desce"],
 		"choque": "estocada", "a": "solar", "b": "clarao", "ult": "raio_sol", "apoio": "solar", "desperta": 21},                                    # HÉLIO
-	{"escola": "pesado", "vel": 7.4, "ritmo": 0.97, "forca": 0.97, "base": ["marreta_d", "marreta_e", "ombrada"], "cima": ["cabecada", "upper"], "baixo": ["esmaga"], "lado": ["rodopio"], "ar": ["ar_marreta_e", "ar_marreta_d", "ar_esmaga"],
-		"choque": "ombrada", "a": "iman", "b": "sucata", "ult": "bazuca", "apoio": "iman", "desperta": 23},                                         # MAGNUS
+	# O MAGNUS não toca no rival: a sucata faz de punho, de prensa e de bloco, e o íman puxa-o e atira-o.
+	{"escola": "iman", "vel": 7.4, "ritmo": 0.97, "forca": 0.97, "alcance": 3.9, "base": ["mag_d", "mag_e", "mag_puxa", "mag_esmaga", "mag_repele"], "cima": ["mag_ergue"], "baixo": ["mag_bloco"], "lado": ["mag_anel"], "ar": ["mag_ar_d", "mag_ar_e", "mag_ar_bloco"],
+		"choque": "mag_carga", "a": "iman", "b": "sucata", "ult": "bazuca", "apoio": "iman", "desperta": 23},                                         # MAGNUS
 ]
 
 # Quem desperta e passa a lutar de outra maneira: o que muda no kit, por skin.

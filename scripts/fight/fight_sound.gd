@@ -20,8 +20,8 @@ const MUSIC_DB := -6.5
 ## Quem cala quem quando as vozes se acabam: 0 é o que ninguém dá por falta, 3 o que nunca pode faltar. Sem estar aqui, 1.
 const RANK := {
 	"passo": 0, "passo_madeira": 0, "servo": 0, "capsula": 0, "salto": 0, "folhas": 0, "range": 0, "gaivota": 0, "gira": 0, "lamina": 0, "sol_tique": 0, "laser_tique": 0,
-	"soco": 2, "corta": 2, "talho": 2, "defende": 2, "aco": 2, "madeira": 2, "folha": 2, "raiz": 2, "tronco": 2, "zas": 2, "kunai": 2, "explode": 2, "trovao": 2, "meteoro": 2, "abilidade": 2, "troca": 2, "suporte": 2, "barreira": 2,
-	"soco_forte": 3, "corta_forte": 3, "talho_forte": 3, "zas_forte": 3, "madeira_forte": 3, "folha_forte": 3, "perfeita": 3, "quebra": 3, "embate": 3, "explode_grande": 3, "trovao_grande": 3, "feixe": 3, "colapso": 3, "aspira": 3, "abalo": 3,
+	"soco": 2, "corta": 2, "talho": 2, "defende": 2, "aco": 2, "ferro": 2, "madeira": 2, "folha": 2, "raiz": 2, "tronco": 2, "zas": 2, "kunai": 2, "explode": 2, "trovao": 2, "meteoro": 2, "abilidade": 2, "troca": 2, "suporte": 2, "barreira": 2,
+	"soco_forte": 3, "ferro_forte": 3, "corta_forte": 3, "talho_forte": 3, "zas_forte": 3, "madeira_forte": 3, "folha_forte": 3, "perfeita": 3, "quebra": 3, "embate": 3, "explode_grande": 3, "trovao_grande": 3, "feixe": 3, "colapso": 3, "aspira": 3, "abalo": 3,
 	"bigorna": 3, "ancora": 3, "arvore": 3, "canhao": 3, "sol": 3, "chama": 3, "solta": 3, "carrega": 3, "desperta": 3, "cartao": 3, "vs": 3, "ko": 3, "estoira": 3, "inspira": 3, "lider": 3, "vitoria": 3, "derrota": 3, "salva_navio": 3,
 }
 ## Quantas vezes o mesmo som pode estar a tocar ao mesmo tempo (sem estar aqui, 4).

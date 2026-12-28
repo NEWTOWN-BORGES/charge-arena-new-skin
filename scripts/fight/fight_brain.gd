@@ -43,7 +43,7 @@ func think(dt: float) -> void:
 	f.charging = false
 	f.guarding = _guard_for > 0.0
 	# A levar: troca, se tiver com quê e se for capaz.
-	if f.state in ["atingido", "voa"]:
+	if f.state in ["atingido", "voa"] or f.held():
 		if f.hurt_age < 0.05 and not _swap_try:
 			_swap_try = true
 			var worth: float = float(_n.troca) * (1.4 if game.sides[1 - team].combo > 3 else 0.7)

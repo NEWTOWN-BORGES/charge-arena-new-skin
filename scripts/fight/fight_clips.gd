@@ -7,9 +7,11 @@ extends RefCounted
 ## (r, l, leg_r, leg_l, both, body), para o rasto. As pistas levam só o que muda; o resto vem da guarda do robô (STANCES).
 
 const V0 := Vector3.ZERO
+const Moves = preload("res://scripts/fight/fight_moves.gd")
 
-# A guarda de cada escola: o que o corpo faz quando não está a fazer mais nada.
-const STANCES := {
+# A guarda de cada escola: o que o corpo faz quando não está a fazer mais nada (com as de fight_moves.gd).
+static var STANCES: Dictionary = FIRST_STANCES.merged(Moves.guards())
+const FIRST_STANCES := {
 	"punhos": {"at": Vector3(0, -0.10, 0), "hips": Vector3(0, -0.42, 0), "chest": Vector3(-0.10, -0.34, 0), "head": Vector3(-0.02, 0, 0), "arm_l": Vector3(1.12, 0.10, 0.16), "bend_l": 1.62, "arm_r": Vector3(0.62, 0.34, 0.22), "bend_r": 1.92,
 		"foot_l": Vector3(-0.05, 0, -0.26), "foot_r": Vector3(0.07, 0, 0.24), "sole_r": Vector3(0, 0.55, 0), "sole_l": Vector3(0, 0.05, 0)},
 	"lamina": {"at": Vector3(0, -0.13, 0), "hips": Vector3(0, 0.40, 0), "chest": Vector3(-0.12, 0.36, 0), "head": Vector3(0, 0, 0), "arm_r": Vector3(0.78, -0.10, 0.42), "bend_r": 0.95, "arm_l": Vector3(0.55, 0.55, 0.22), "bend_l": 1.30,
@@ -29,7 +31,9 @@ const STANCES := {
 # Quem luta de foice faz os golpes de espada das abilidades e das cenas à maneira dela.
 const AS_SCYTHE := {"corte_d": "foi_ceifa", "corte_e": "foi_volta", "corte_sobe": "foi_colhe", "corte_desce": "foi_crava", "corte_giro": "foi_rasa", "estocada": "foi_puxa"}
 
-const CLIPS := {
+# Todos: estes e os próprios de cada robô (fight_moves.gd).
+static var CLIPS: Dictionary = FIRST_CLIPS.merged(Moves.clips())
+const FIRST_CLIPS := {
 	# ---- o BROTO rege: a batuta são as mãos, quem bate são as plantas (fight_flora.gd)
 	"rege_sobe": {"len": 0.42, "hit": 0.18, "arm": "r", "tracks": {
 		"at": [[0.0, Vector3(0, -0.07, 0)], [0.08, Vector3(0, -0.26, 0.04)], [0.18, Vector3(0, 0.03, -0.05)], [0.28, Vector3(0, 0.02, -0.04)], [0.42, Vector3(0, -0.07, 0)]],

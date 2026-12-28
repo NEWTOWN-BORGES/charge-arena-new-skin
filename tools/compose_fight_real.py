@@ -256,6 +256,25 @@ def _(k):
         (x("wom", de(["metal1", "metal2", "metal9", "metal5", "metal6"], k), .2, ("hp", 600, 1)), 0, -13)), .5, -19.0, 8000.0, seed=k)
 
 
+@receita("ferro", 5, -14.5)
+def _(k):       # ferramenta e sucata a bater em blindagem
+    return cola(mistura(
+        (x("soc", de(["hit23", "hit12", "hit31", "hit11", "hit10"], k), .24, ("hp", 60, 2)), 0, -3),
+        (x("ce2" if k % 2 else "cem", de(["metal_08", "metal_hit_01", "metal_09", "metal_hit_01", "metal_08"], k), .34, ("hp", 200, 1), tons=de([2, 0, 1, -2, 4], k)), 0, -1),
+        (x("wom", de(["metal2", "metal5", "metal1", "metal9", "metal6"], k), .28, ("hp", 420, 1), tons=de([-3, -5, -2, -4, -6], k)), 2, -4),
+        (x("que", de(["metal_hit_04", "metal_hit_06", "metal_hit_02", "metal_hit_05", "metal_hit_03"], k), .22, ("hp", 180, 1)), 0, -5),
+        (estrondo(150 + 8 * k, 58, .14, 3.0, seed=k), 0, -6)), 1.9, 4.5, -21.0, .4)
+
+
+@receita("ferro_forte", 3, -10.0)
+def _(k):       # e com toda a força: a chapa canta
+    return cola(mistura(
+        (x("soc", de(["hit24", "hit36", "hit21"], k), .40, ("hp", 42, 2)), 0, -2), (x("cem", de(["slam_02", "slam_04", "slam_06"], k), .34, ("hp", 70, 1)), 0, -2),
+        (x("met", "bing1", .8, ("hp", 200, 1), tons=de([-6, -9, -4], k)), 0, -7), (x("cem", "metal_11", .5, ("hp", 160, 1), tons=de([-4, -2, -6], k)), 0, -3),
+        (x("wom", de(["metal9", "metal6", "metal2"], k), .4, ("hp", 300, 1), tons=-7), 3, -5), (x("que", de(["metal_falling_02", "metal_falling_01", "metal_falling_04"], k), .5, ("hp", 800, 1)), 90, -17),
+        (estrondo(118, 38, .45, 2.6, seed=k), 0, -2)), 2.4, 5.0, -15.0, .9, 4400.0, 5 + k)
+
+
 @receita("embate", 2, -9.5)
 def _(k):
     return cola(mistura(
