@@ -88,7 +88,7 @@ runnable=true
 dedicated_server=false
 custom_features="{features}"
 export_filter="all_resources"
-include_filter="art/story/comic/paginas/*.page"
+include_filter="art/story/comic/paginas/*.page,art/voltara/mapa.json,art/fps/*.json,art/fight/*.json"
 exclude_filter="{left_out},art/story/comic/T1-*,hosting/*,server/*,store/*"
 export_path="{out}"
 

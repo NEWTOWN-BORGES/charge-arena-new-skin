@@ -441,6 +441,8 @@ func _process(real: float) -> void:
 	ninja.tick(dt)
 	steel.tick(dt, real)
 	_part_them()
+	if phase == "cena":
+		_keep_in()
 	for f in pilots:
 		f.draw_body(dt)
 	for side in sides:
@@ -509,6 +511,13 @@ func _part_them() -> void:
 		# À beira do ringue o empurrão não tira ninguém para fora.
 		for f in [a, b]:
 			var flat := Vector2(f.position.x, f.position.z).limit_length(map.radius)
+			f.position = Vector3(flat.x, f.position.y, flat.y)
+
+## Nas cenas das ultimates ninguém sai do ringue, por mais pequeno que seja o campo.
+func _keep_in() -> void:
+	for f in pilots:
+		if f.state in ["preso", "ult"]:
+			var flat := Vector2(f.position.x, f.position.z).limit_length(map.radius - 0.25)
 			f.position = Vector3(flat.x, f.position.y, flat.y)
 
 # ---- o que um golpe faz

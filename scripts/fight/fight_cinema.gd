@@ -124,7 +124,7 @@ func begin(f, v, id: String) -> void:
 	way = way.normalized() if way.length() > 0.05 else f.ahead()
 	var mid: Vector3 = (f.position + v.position) * 0.5
 	mid.y = 0.0
-	mid = Vector3(mid.x, 0, mid.z).limit_length(game.map.radius * 0.52)
+	mid = Vector3(mid.x, 0, mid.z).limit_length(minf(game.map.radius * 0.52, game.map.radius - 5.6))
 	f.position = mid - way * 1.1
 	v.position = mid + way * 1.1
 	f.face(v.position)
@@ -946,7 +946,7 @@ func begin_team(f, v) -> void:
 	f.enter("ult")
 	f.vel = Vector3.ZERO
 	v.seize("leva_b")
-	var mid: Vector3 = Vector3(v.position.x, 0, v.position.z).limit_length(8.0)
+	var mid: Vector3 = Vector3(v.position.x, 0, v.position.z).limit_length(minf(8.0, game.map.radius - 4.2))
 	v.position = mid
 	f.position = mid + (f.position - mid).normalized() * 3.2 * Vector3(1, 0, 1)
 	f.position.y = 0.0

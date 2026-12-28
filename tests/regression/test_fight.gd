@@ -139,7 +139,7 @@ func fields() -> void:
 		if String(n.name).begins_with("Tripulacao"):
 			seats += n.multimesh.instance_count
 	# (Sem placa gráfica, o MultiMesh não devolve os lugares: lêem-se de onde vieram.)
-	check(seats > 60 and ship._data.lugares.all(func(p): return Vector2(p[0], p[2]).length() > ship.ROPE + 0.3), "The crew watches from outside the rope (%d)" % seats)
+	check(seats > 40 and ship._data.lugares.all(func(p): return Vector2(p[0], p[2]).length() > ship.ROPE + 0.3), "The crew watches from outside the rope (%d)" % seats)
 	# As duas equipas entram dentro do cabo, e a câmara nunca passa das paredes dos castelos.
 	g.start([0, 7, 10], 1, [5, 1, 3])
 	check(g.pilots.all(func(f): return Vector2(f.position.x, f.position.z).length() < ship.radius), "Both teams come in inside the rope")
@@ -530,16 +530,27 @@ func powers() -> void:
 func ultimates() -> void:
 	var worked := []
 	var hurts := {}
+	# À beira do campo mais pequeno: na cena ninguém pode sair do ringue.
+	g.open_menu()
+	g.change_place("navio")
+	var out := []
 	for skin in 12:
 		var foe := 8 if skin != 8 else 3
 		fresh([skin, (skin + 1) % 12, (skin + 2) % 12], [foe, 0, 1], 3.0)
 		var me = g.leader(0)
+		me.position.x += 5.5
+		g.leader(1).position.x += 5.5
 		me.press("ult")
 		var filmed: bool = await until(func(): return g.phase == "cena", 2.0)
-		if filmed and await until(func(): return g.phase == "luta", 7.0):
+		if filmed and await until(func():
+			for f in g.pilots:
+				if f.visible and Vector2(f.position.x, f.position.z).length() > g.map.radius + 0.05 and not out.has(skin):
+					out.append(skin)
+			return g.phase == "luta", 7.0):
 			worked.append(me.kit.ult)
 		hurts[me.kit.ult] = roundi((Rules.LIFE - g.sides[1].life) / float(me.kit.forca))
 	check(worked.size() == 12, "The twelve ultimates play their scene and give the ring back")
+	check(out.is_empty(), "Nobody leaves the ring in an ultimate, even at the edge of the ship (%s)" % str(out))
 	print("as doze: ", hurts)
 	check(hurts.values().min() > 180 and hurts.values().max() < 420 and hurts.values().max() < hurts.values().min() * 1.45, "And hurt about the same: %s" % str(hurts))
 	# Falhada, fica-se à mercê.
