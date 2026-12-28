@@ -71,6 +71,8 @@ var _deploy := 0.0
 var _shots := 0
 var _shot_in := 0.0
 var aim := Vector3.ZERO                # onde nasce a planta de um golpe do BROTO
+var _links: Array = []                  # os golpes que faltam a um assistente que veio continuar um combo
+var _turned := {}                      # as direções (e a perseguição) já gastas neste combo
 var _sown := false
 var _away := false                     # a investida para trás (BROTO e FAÍSCA)
 var _lift := 0.0                       # quanto vai acima do chão, em cima da raiz
@@ -784,6 +786,8 @@ func _shadow_dash(dt: float, enemy, to: Vector3, gap: float, way: Vector3) -> vo
 # ---- os golpes
 
 func start_attack(p_route: String, p_idx: int) -> void:
+	if game.sides[team].combo == 0:
+		_turned = {}
 	route = p_route
 	idx = p_idx
 	if route == "base" and idx == 0 and kit.has("perto") and far() < 2.7 and foe().position.y < 1.6:
@@ -813,6 +817,38 @@ func start_attack(p_route: String, p_idx: int) -> void:
 		game.arts.act(hit.prepara, [self, hit, hit_at() / rate])
 	game.swung(self, hit)
 
+## O rival foi pelos ares: corre atrás dele e apanha-o antes de cair, uma vez por combo.
+func _chase() -> bool:
+	var enemy = foe()
+	if _turned.has("corre") or enemy.state != "voa" or enemy.safe > 0.0 or not dash():
+		return false
+	_turned["corre"] = true
+	_away = false
+	_side = 0.0
+	_buf["ataque"] = 1.0
+	enemy.floaty = maxf(enemy.floaty, 0.42)
+	enemy.vel.y = maxf(enemy.vel.y, 4.6)
+	game.chased(self)
+	return true
+
+## O REMATE: vira as costas ao rival e faz o seu sinal (fight_marks.gd).
+func finisher() -> bool:
+	if not game.marks.ready(self):
+		return false
+	enter("ataque")
+	route = "remate"
+	idx = 0
+	hit = {"clip": game.marks.SIGN[kit.escola], "tipo": "medio", "dano": 0.0, "alcance": 99.0, "avanca": 0.0, "remate": true}
+	connected = false
+	_struck = false
+	_bites = 0
+	blows += 1
+	_buf = {}
+	face(foe().position)
+	play(hit.clip, 1.0, 0.07)
+	game.marks.begin(self, hit_at())
+	return true
+
 func hit_at() -> float:
 	return float(Fight.CLIPS[clip].get("hit", 0.1)) if Fight.CLIPS.has(clip) else 0.1
 
@@ -823,6 +859,18 @@ func _attacking(dt: float) -> void:
 	var gap := Vector2(to.x, to.z).length()
 	var way := Vector3(to.x, 0, to.z).normalized()
 	floaty = maxf(floaty - dt, 0.0)
+	if hit.has("remate"):
+		_slow(dt, 14.0)
+		if position.y > 0.1:
+			floaty = 0.3
+			vel.y = maxf(vel.y, -1.5)
+		if not _struck and clip_t >= at:
+			_struck = true
+			sheathed = ninja()
+			connected = game.marks.fire(self)
+		if clip_t >= float(Fight.CLIPS[clip].len):
+			loose()
+		return
 	if hit.has("planta"):
 		_sowing(dt, enemy, at)
 		return
@@ -1022,6 +1070,8 @@ func _follow_up(at: float) -> void:
 			# Depois de acertar, um golpe pode passar a uma abilidade, à ultimate, a uma investida ou a um salto.
 			if take("ult") and game.start_ult(self):
 				return
+			if take("remate") and finisher():
+				return
 			if take("a") and game.start_power(self, kit.a):
 				return
 			if take("b") and game.start_power(self, kit.b):
@@ -1057,7 +1107,8 @@ func _next() -> bool:
 		game.chased(self)
 		return true
 	var list: Array = kit[route] if route != "choque" else []
-	if route == "base" and idx >= 1:
+	if route == "base" and idx >= 1 or route in ["baixo", "lado"]:
+		# Cada direção vale uma vez por combo; depois de uma, o ATAQUE volta à sequência.
 		var turn := ""
 		if lean.y > 0.55:
 			turn = "cima"
@@ -1065,11 +1116,19 @@ func _next() -> bool:
 			turn = "baixo"
 		elif absf(lean.x) > 0.55:
 			turn = "lado"
-		if turn != "":
+		if turn != "" and not _turned.has(turn):
 			start_attack(turn, 0)
+			_turned[turn] = true
 			return true
 	if idx + 1 < list.size():
 		start_attack(route, idx + 1)
+		return true
+	if not connected:
+		return false
+	if hit.tipo == "longe" and _chase():
+		return true
+	if route in ["baixo", "lado"]:
+		start_attack("base", mini(2, kit.base.size() - 1))
 		return true
 	return false
 
@@ -1125,7 +1184,64 @@ func begin_power(what: String, helping := false) -> void:
 	face(foe().position)
 	play(Rules.POWERS[what].clip, 1.0, 0.06)
 
+## Um assistente chamado a meio de um combo: cai do outro lado do rival e continua-o com dois golpes dele.
+func begin_link() -> void:
+	power = ""
+	enter("apoio")
+	_links = []
+	for key in kit.base:
+		var h: Dictionary = Rules.HITS[key]
+		if not h.has("agarra") and not h.has("some") and h.tipo != "longe":
+			_links.append(key)
+	_links = _links.slice(-2)
+	_link()
+
+func _link() -> void:
+	hit = Rules.HITS[_links.pop_front()]
+	_struck = false
+	_sown = false
+	blows += 1
+	face(foe().position)
+	play(hit.clip, pace() * 1.1, 0.045)
+	if hit.has("prepara"):
+		game.arts.act(hit.prepara, [self, hit, hit_at() / rate])
+	game.swung(self, hit)
+
+func _linking(dt: float) -> void:
+	var enemy = foe()
+	var at := hit_at()
+	var to: Vector3 = enemy.position - position
+	var gap := Vector2(to.x, to.z).length()
+	var way := Vector3(to.x, 0, to.z).normalized() if gap > 0.05 else ahead()
+	face(enemy.position, dt, 22.0)
+	if clip_t < at:
+		var left := maxf((at - clip_t) / rate, 0.02)
+		var want := clampf((gap - minf(float(hit.alcance) * 0.62, 2.0)) / left * Flow.lunge(clip_t / at), -2.0, 24.0) if not gardener() else 0.0
+		vel = Vector3(way.x * want, clampf(to.y / left, -14.0, 14.0) if absf(to.y) > 0.4 else vel.y, way.z * want)
+		floaty = 0.2
+		if hit.has("planta") and not _sown and clip_t >= at - float(hit.cresce) * rate:
+			_sown = true
+			game.flora.cast(self, hit.planta, enemy.position, way)
+	else:
+		_slow(dt, 14.0)
+	if not _struck and clip_t >= at:
+		_struck = true
+		if enemy.trapped() and gap < float(hit.alcance) + 1.4:
+			var last: bool = _links.is_empty()
+			var got: String = game.strike(self, enemy, hit.merged({"tipo": "medio", "forte": last, "vezes": 1, "atordoa": 0.85, "empurra": 0.35, "dano": minf(float(hit.dano) * maxi(int(hit.get("vezes", 1)), 1), 26.0)}, true))
+			if hit.has("arte"):
+				game.arts.act(hit.arte, [self, enemy, way, got, hit, 0])
+	if state != "apoio":
+		return
+	if not _links.is_empty() and clip_t >= at + 0.13:
+		_link()
+	elif _links.is_empty() and clip_t >= maxf(at + 0.30, float(Fight.CLIPS[clip].len) * 0.85):
+		game.support_done(self)
+
 func _powering(dt: float) -> void:
+	if power == "":
+		_linking(dt)
+		return
 	var data: Dictionary = Rules.POWERS[power]
 	if fired < 1:
 		face(foe().position, dt, 14.0)

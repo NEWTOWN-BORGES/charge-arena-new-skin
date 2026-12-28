@@ -235,13 +235,17 @@ func _combo(f, _enemy, side: Dictionary) -> void:
 	if f.clip_t < f.hit_at() + 0.03:
 		return
 	_hits += 1
+	var marks: int = game.marks.many(f.foe())
+	if marks >= 3 and _luck([0.05, 0.16, 0.34][level]) or marks == 2 and _hits > 9 and _luck(0.03 * level):
+		f.press("remate")
+		return
 	if side.energy >= Rules.ULT_COST and _hits > 4 and _luck(0.10 + 0.10 * level):
 		f.press("ult")
 		return
 	if side.energy >= 34.0 and _hits > 6 and _luck(0.05 + 0.05 * level):
 		_use_power(f, side, f.far())
 		return
-	if _hits > 8 and _luck(0.02 * level):
+	if _hits > 3 and _luck(0.012 + 0.022 * level):
 		_call(side)
 	if _luck([0.35, 0.72, 0.92][level]):
 		f.press("ataque")

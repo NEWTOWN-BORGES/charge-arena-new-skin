@@ -323,6 +323,7 @@ func tricks() -> void:
 	me.press("guarda")
 	check(g.sides[0].swaps < Rules.SWAPS and me.state != "atingido" and (me.position - foe.position).dot(foe.ahead()) < 0.0, "A swap: out of the combo and behind the rival")
 	await escapes()
+	await marks()
 	# A energia e a investida.
 	fresh([0, 7, 10], [5, 1, 3], 12.0)
 	me = g.leader(0)
@@ -347,6 +348,152 @@ func tricks() -> void:
 	check(await until(func(): return g.map._wall.visible and foe.vel.z > 0.0, 1.5) and Vector2(foe.position.x, foe.position.z).length() <= g.map.radius + 0.01, "The barrier throws back whoever is hurled at it")
 
 ## Fugir de um combo: em qualquer altura dele, um instante antes de levar, com energia, com um assistente e no ar.
+## As marcas que um combo deixa, o REMATE que as rebenta, e as rotas novas do combo.
+func marks() -> void:
+	fresh([0, 7, 10], [5, 1, 3])
+	var me = g.leader(0)
+	var foe = g.leader(1)
+	me.press("remate")
+	await frames(20)
+	check(me.state != "ataque" and g.marks.many(foe) == 0, "Holding ATTACK with nothing on the rival does nothing")
+	await until(func():
+		me.press("ataque")
+		return g.sides[0].weary >= 3.0, 3.0)
+	check(g.marks.many(foe) >= 1, "The third blow of a combo leaves a mark")
+	while g.marks.many(foe) < 3:
+		g.marks._wait[1] = 0.0
+		g.marks.leave(me, foe)
+	await frames(2)
+	var near: bool = g.marks._on[1].all(func(m): return m.node.global_position.distance_to(foe.chest()) < 1.4)
+	check(near and not g.marks.leave(me, foe), "Three at most, and they stay on his body")
+	# O REMATE: vira-lhe as costas e rebentam por ordem, e a última atira-o para longe.
+	await until(func():
+		me.press("ataque")
+		return me.state == "ataque" and me.connected, 2.0)
+	var life: float = g.sides[1].life
+	var seen := {}
+	var got: bool = await until(func():
+		me.press("remate")
+		return me.route == "remate", 1.0)
+	var film: bool = g.eye.filming()
+	await until(func():
+		seen[g.marks.many(foe)] = true
+		return g.marks.many(foe) == 0, 2.0)
+	check(got and film and seen.has(3) and seen.has(2) and seen.has(1), "Holding ATTACK after a hit: the finisher, and they burst one by one")
+	await frames(3)
+	check(g.sides[1].life < life - 60.0 and foe.state == "voa" and Vector2(foe.vel.x, foe.vel.z).length() > 8.0, "It hurts and throws him far (%d)" % int(life - g.sides[1].life))
+	check(await until(func(): return me.state == "livre", 2.0), "And whoever did it turns back to the fight")
+	# Quem foge leva-as do corpo.
+	fresh([0, 7, 10], [5, 1, 3])
+	me = g.leader(0)
+	foe = g.leader(1)
+	me.press("ataque")
+	await until(func(): return foe.state == "atingido", 1.0)
+	for k in 3:
+		g.marks._wait[1] = 0.0
+		g.marks.leave(me, foe)
+	await until(func():
+		me.press("remate")
+		return me.route == "remate", 1.0)
+	foe.press("guarda")
+	await frames(2)
+	life = g.sides[1].life
+	await frames(70)
+	check(g.marks.many(foe) == 0 and g.sides[1].life == life, "Escaping in time gets rid of them, and the finisher finds nobody")
+	# Os catorze têm a sua marca, o seu sinal e a sua maneira de rebentar.
+	var all := true
+	var worst := ""
+	for skin in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 21]:
+		fresh([skin, 0 if skin != 0 else 1, 10 if skin != 10 else 4], [5 if skin != 5 else 2, 1 if skin != 1 else 6, 3 if skin != 3 else 8], 2.2)
+		me = g.leader(0)
+		foe = g.leader(1)
+		foe.take_hit("medio", Vector3(0, 0, -1), 1.0)
+		for k in 3:
+			g.marks._wait[1] = 0.0
+			g.marks.leave(me, foe)
+		life = g.sides[1].life
+		var ok: bool = g.marks.many(foe) == 3 and me.finisher() and Clips.CLIPS.has(me.clip)
+		await until(func(): return g.marks.many(foe) == 0, 2.0)
+		await frames(4)
+		ok = ok and g.sides[1].life < life - 60.0
+		if not ok:
+			all = false
+			worst += " %d" % skin
+		await frames(24)
+	check(all, "All fourteen leave marks of their own and have their own finisher%s" % worst)
+	# De três robôs diferentes doem mais.
+	var one := [0.0, 0.0]
+	for turn in 2:
+		fresh([0, 7, 10], [5, 1, 3], 2.2)
+		me = g.leader(0)
+		foe = g.leader(1)
+		foe.take_hit("medio", Vector3(0, 0, -1), 1.0)
+		for k in 3:
+			g.marks._wait[1] = 0.0
+			g.marks.leave(g.pilots[g.sides[0].crew[k if turn == 1 else 0]], foe)
+		life = g.sides[1].life
+		me.finisher()
+		await until(func(): return g.marks.many(foe) == 0, 2.0)
+		await frames(3)
+		one[turn] = life - g.sides[1].life
+	check(one[1] > one[0] + 15.0, "Marks from three robots hurt more than three from one (%d against %d)" % [one[1], one[0]])
+	# Um assistente chamado a meio de um combo continua-o do outro lado, deixa a marca dele e vai-se embora.
+	var links := true
+	worst = ""
+	for skin in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]:
+		var boss := 10 if skin != 10 else 0
+		fresh([boss, skin, 4 if skin != 4 else 6], [5 if skin != 5 else 2, 1 if skin != 1 else 7, 3 if skin != 3 else 8])
+		me = g.leader(0)
+		foe = g.leader(1)
+		me.press("ataque")
+		await until(func(): return foe.state == "atingido", 1.0)
+		var help = g.pilots[g.sides[0].crew[1]]
+		var before: int = g.sides[0].combo
+		var came: bool = g.call_support(0, 1) and help.state == "apoio" and help.power == ""
+		await until(func(): return help.state == "fora", 3.0)
+		var fine: bool = came and g.sides[0].combo >= before + 2 and g.marks._on[1].any(func(m): return m.of == skin) and help.state == "fora" and g.leader(0) == me
+		if not fine:
+			links = false
+			worst += " %d(%d)" % [skin, g.sides[0].combo - before]
+	check(links, "A support called in the middle of a combo carries it on with blows of its own and leaves its mark%s" % worst)
+	# E quem deixou marcas vem assinar o REMATE.
+	fresh([0, 7, 10], [5, 1, 3], 2.2)
+	me = g.leader(0)
+	foe = g.leader(1)
+	foe.take_hit("medio", Vector3(0, 0, -1), 1.0)
+	for k in 3:
+		g.marks._wait[1] = 0.0
+		g.marks.leave(g.pilots[g.sides[0].crew[k]], foe)
+	me.finisher()
+	await frames(5)
+	var signed: bool = [1, 2].all(func(k): return g.pilots[g.sides[0].crew[k]].state == "ult" and g.pilots[g.sides[0].crew[k]].clip.ends_with("_remate"))
+	await frames(110)
+	check(signed and [1, 2].all(func(k): return g.pilots[g.sides[0].crew[k]].state == "fora"), "The ones who left a mark come to sign the finisher, and leave")
+	# Uma direção já não acaba o combo: o ATAQUE volta à sequência, e cada uma só vale uma vez.
+	fresh([0, 7, 10], [5, 1, 3])
+	me = g.leader(0)
+	foe = g.leader(1)
+	me.lean = Vector2(0, -1)
+	var routes: Array = []
+	await until(func():
+		me.press("ataque")
+		if me.state == "ataque" and (routes.is_empty() or routes[-1] != me.route):
+			routes.append(me.route)
+		return routes.size() >= 3 or me.state == "livre" and g.sides[0].combo == 0 and routes.size() > 1, 5.0)
+	check(routes.slice(0, 3) == ["base", "baixo", "base"], "After a stick blow the string goes on (%s)" % str(routes))
+	# E quem é atirado para longe é apanhado no ar, uma vez.
+	fresh([0, 7, 10], [5, 1, 3])
+	me = g.leader(0)
+	foe = g.leader(1)
+	var dashes := [0, ""]
+	await until(func():
+		me.press("ataque")
+		if me.state == "investida" and dashes[1] != "investida":
+			dashes[0] += 1
+		dashes[1] = me.state
+		return dashes[0] >= 1 and me.route == "choque" and me.connected, 5.0)
+	check(dashes[0] == 1 and me.route == "choque" and me.connected, "Thrown far, he is run down before he lands")
+
 func escapes() -> void:
 	# Tarde num golpe ainda dá, e quem batia fica à procura: o contra-ataque entra.
 	fresh([0, 7, 10], [5, 1, 3])
@@ -450,9 +597,11 @@ func garden() -> void:
 		foe = g.leader(1)
 		me.lean = route[1]
 		await until(func():
-			me.press("ataque")
+			if me.route != route[0]:
+				me.press("ataque")
 			return me.route == route[0] and me.connected, 5.0)
 		me.lean = Vector2.ZERO
+		me.forget()
 		var what := {"alto": 0.0, "chao": 9.0, "lado": 0.0}
 		for k in 50:
 			await step()

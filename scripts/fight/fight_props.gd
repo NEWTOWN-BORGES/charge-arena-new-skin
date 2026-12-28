@@ -14,8 +14,8 @@ const SHOTS := {
 const SCRAP := ["sucata0", "sucata1", "sucata2", "sucata3", "sucata4", "sucata5", "sucata6"]
 const SCRAP_SIZE := [0.62, 0.50, 0.70, 0.66, 0.92, 0.72, 0.72]       # para ficarem todas do mesmo porte
 # O que cada robô há de usar nos golpes: pinta-se durante a entrada, uma peça por imagem, para nada engasgar a meio de um combo.
-const NEEDS := {0: ["celula"], 1: ["morteiro", "bala", "missil"], 2: ["lua0", "lua1", "lua2", "anel"], 4: ["peso", "bigorna"], 5: ["espinho0", "espinho1"], 6: ["chave", "broca", "porca", "parafuso"],
-	8: ["pa", "seringa", "coracao"], 9: ["ancora", "arpeu", "barril", "bola"], 10: ["dardo"], 11: ["punho_d", "punho_e", "iman"]}
+const NEEDS := {0: ["celula"], 1: ["morteiro", "bala", "missil"], 2: ["lua0", "lua1", "lua2", "anel"], 4: ["peso", "bigorna"], 5: ["espinho0", "espinho1"], 7: ["kunai"], 6: ["chave", "broca", "porca", "parafuso"],
+	8: ["pa", "seringa", "coracao"], 9: ["ancora", "arpeu", "barril", "bola"], 10: ["dardo", "sol"], 11: ["punho_d", "punho_e", "iman"]}
 const LINKS := {"corda": [0.16, 1.7], "elo": [0.133, 1.15]}         # quanto mede cada volta e quanto cresce
 
 static var _shapes := {}                       # nome -> malha

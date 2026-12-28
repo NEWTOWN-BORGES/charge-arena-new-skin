@@ -14,6 +14,7 @@ const Flora = preload("res://scripts/fight/fight_flora.gd")
 const Ninja = preload("res://scripts/fight/fight_ninja.gd")
 const Reaper = preload("res://scripts/fight/fight_reaper.gd")
 const Arts = preload("res://scripts/fight/fight_arts.gd")
+const Marks = preload("res://scripts/fight/fight_marks.gd")
 const Eye = preload("res://scripts/fight/fight_eye.gd")
 const Steel = preload("res://scripts/fight/fight_steel.gd")
 const Show = preload("res://scripts/fight/fight_show.gd")
@@ -56,6 +57,7 @@ var flora                              # as plantas do BROTO
 var props                              # os objetos: barris, âncoras, mísseis, sucata, o chão partido
 var ninja                              # as kunais e as sombras do FAÍSCA
 var reaper
+var marks                             # o que um combo deixa no rival, e o REMATE que o faz rebentar (fight_marks.gd)
 var arts                              # o que os golpes próprios de cada robô fazem (fight_arts.gd)
 var steel                              # o peso dos golpes de lâmina
 var grand                              # os efeitos grandes (fight_show.gd)
@@ -135,6 +137,8 @@ func _ready() -> void:
 	add_child(reaper)
 	arts = Arts.new(self)
 	add_child(arts)
+	marks = Marks.new(self)
+	add_child(marks)
 	ninja = Ninja.new()
 	ninja.name = "Ninja"
 	ninja.game = self
@@ -343,6 +347,7 @@ func _drop() -> void:
 	ninja.clear()
 	reaper.clear()
 	arts.clear()
+	marks.clear()
 	steel.clear()
 	grand.clear()
 	props.clear()
@@ -369,6 +374,7 @@ func next_round() -> void:
 	ninja.clear()
 	reaper.clear()
 	arts.clear()
+	marks.clear()
 	steel.clear()
 	grand.clear()
 	props.clear()
@@ -530,6 +536,7 @@ func _process(real: float) -> void:
 	ninja.tick(dt)
 	reaper.tick(dt)
 	arts.tick(dt)
+	marks.tick(dt)
 	steel.tick(dt, real)
 	grand.tick(dt, real)
 	_part_them()
@@ -538,6 +545,7 @@ func _process(real: float) -> void:
 	for f in pilots:
 		f.draw_body(dt)
 	arts.carry(dt)
+	marks.carry(dt)
 	for side in sides:
 		side.shown = move_toward(side.shown, side.life, real * (90.0 if side.combo_t <= 0.0 else 0.0))
 	me = leader(my_team)
@@ -735,6 +743,7 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 		return "nada"
 	own.combo += 1
 	var share := maxf(1.0 / float(h.get("vezes", 1)), 0.2)    # uma rajada cansa (e rende) como um golpe, não como um por bala
+	marks.struck(att, vic, h, own.weary, own.weary + share)
 	own.weary += share
 	own.combo_t = Rules.COMBO_GAP + (0.6 if kind in ["lanca", "longe"] else 0.0)
 	var hurt := float(h.dano) * float(att.kit.forca) * maxf(1.0 - 0.055 * maxf(own.weary - 3.0, 0.0), 0.34)
@@ -1111,6 +1120,7 @@ func swap(f) -> bool:
 		return false
 	side.swaps -= 1.0
 	arts.slipped(f)
+	marks.drop(f)
 	var enemy = f.foe()
 	var was: Vector3 = f.position
 	if f.gardener():
@@ -1152,6 +1162,7 @@ func break_free(f) -> bool:
 		return false
 	side.free_wait = Rules.FREE_WAIT
 	arts.slipped(f)
+	marks.drop(f)
 	f.burst_out()
 	var enemy = f.foe()
 	var out: Vector3 = (enemy.position - f.position) * Vector3(1, 0, 1)
@@ -1200,6 +1211,7 @@ func rescue(team: int, slot: int) -> bool:
 	if f.state != "fora":
 		return false
 	arts.slipped(old)
+	marks.drop(old)
 	var enemy = old.foe()
 	var way: Vector3 = (old.position - enemy.position) * Vector3(1, 0, 1)
 	way = way.normalized() if way.length() > 0.1 else (enemy.ahead() as Vector3)
@@ -1257,6 +1269,17 @@ func call_support(team: int, slot: int) -> bool:
 	way.y = 0.0
 	way = way.normalized() if way.length() > 0.1 else boss.ahead()
 	var across := way.cross(Vector3.UP) * (1.6 if slot == 1 else -1.6)
+	if side.combo_t > 0.0 and enemy.trapped():
+		# A meio de um combo: entra do outro lado dele e continua-o à sua maneira, com a marca dele.
+		f.place(map.near(enemy.position + way * 1.9 + across * 0.35), enemy.position)
+		f.position.y = maxf(enemy.position.y, 0.0)
+		side.combo_t = maxf(side.combo_t, 0.9)
+		f.begin_link()
+		look.blink(boss.position, f.position, f.shot)
+		eye.whip(across.normalized() * 0.5)
+		sound.at("suporte", f.chest(), 1.0)
+		hud.helped(team, slot)
+		return true
 	# Quem bate ao perto aparece ao pé do rival; quem ajuda de longe, ao lado do líder.
 	var at: Vector3 = boss.position + across + way * 0.4
 	if float(Rules.POWERS[what].longe) < 12.5:
@@ -1293,6 +1316,7 @@ func change_leader(team: int, slot: int) -> bool:
 	if f.state != "fora" or old.state in ["preso", "ult", "quebrada", "voa", "chao", "levanta", "atingido"]:
 		return false
 	var hitting: bool = old.state == "ataque" and old.connected
+	marks.drop(old)
 	side.lead_wait = Rules.LEAD_WAIT
 	var enemy = old.foe()
 	var at: Vector3 = old.position
@@ -1362,6 +1386,7 @@ func _knock_out(vic, way: Vector3, blade = null) -> void:
 	sound.quiet()
 	sound.duck(22.0)
 	_winner = 1 - vic.team
+	marks.clear()
 	sides[_winner].wins += 1
 	sides[_winner].best = maxi(sides[_winner].best, sides[_winner].combo)
 	vic.alive = false
@@ -1408,6 +1433,7 @@ func _after_ko() -> void:
 	ninja.clear()
 	reaper.clear()
 	arts.clear()
+	marks.clear()
 	steel.clear()
 	grand.clear()
 	props.clear()

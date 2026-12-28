@@ -47,6 +47,8 @@ var _night := 0.0
 var _pulse := 0.0
 var _pulse_tone := Color.WHITE
 var _bars := 0.0                       # as barras de cinema
+var _mark_kick := 0.0
+var _hold := -1.0                      # há quanto tempo se mantém o ATAQUE (-1: não)
 var _film := 0.0                       # e as finas, de um plano a meio da luta: segundos que faltam
 var _in_scene := false
 var _help_t := [0.0, 0.0, 0.0]
@@ -194,6 +196,8 @@ func _do(key: String, on: bool) -> void:
 		"":
 			pass
 		_:
+			if key == "ataque":
+				_hold = 0.0 if on else -1.0
 			if on:
 				f.press(key)
 				if OS.has_feature("android"):
@@ -227,8 +231,26 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and game != null and game.phase == "luta" and OS.has_feature("mobile"):
 		game.pause(true)
 
+## A última marca que cabia já lá está.
+func marked(_team: int) -> void:
+	_mark_kick = 1.0
+
+func finisher(team: int, many: int, kinds: int) -> void:
+	_hold = -1.0
+	_word(team, tr("REMATE") if kinds < 2 else (tr("REMATE A DOIS") if kinds == 2 else tr("REMATE A TRÊS")))
+	_combo_kick = 0.4 + 0.2 * many
+
+func _word(team: int, text: String) -> void:
+	flash_word(team, text)
+
 func _process(dt: float) -> void:
 	_clock += dt
+	_mark_kick = maxf(_mark_kick - dt * 2.0, 0.0)
+	if _hold >= 0.0 and game != null and not game.pilots.is_empty():
+		# Manter o ATAQUE: o próximo golpe que entrar dá passagem ao REMATE.
+		_hold += dt
+		if _hold > game.marks.HOLD and game.marks.many(game.leader(1 - game.my_team)) > 0:
+			game.leader(game.my_team).press("remate")
 	_said_t -= dt
 	_round_t -= dt
 	_poor_t -= dt
@@ -540,6 +562,21 @@ func _draw_clock(u: float) -> void:
 	draw_rect(Rect2(mid - 6.4 * u, safe.y + 1.6 * u, 12.8 * u, 9.0 * u), INK)
 	words(str(secs), Vector2(mid, safe.y + 6.0 * u), 7.4 * u, RED if secs <= 10 else PALE, true)
 
+## As marcas que o rival tem, à volta do ATAQUE: três arcos. Cheios, batem: é manter.
+func _draw_marks(at: Vector2, r: float, u: float) -> void:
+	var n: int = game.marks.many(game.leader(1 - game.my_team))
+	if n == 0:
+		return
+	var tone: Color = game.leader(game.my_team).shot.lightened(0.25)
+	var beat := 0.5 + 0.5 * sin(_clock * 11.0) if n == game.marks.MOST else 0.0
+	if n == game.marks.MOST:
+		draw_circle(at, r * (1.26 + 0.05 * beat), Color(tone, 0.20 + 0.16 * beat))
+	for k in 3:
+		var from := -PI * 0.5 + TAU * k / 3.0 + 0.10
+		draw_arc(at, r * 1.20, from, from + TAU / 3.0 - 0.20, 14, tone if k < n else Color(PALE, 0.18), (1.1 + 0.5 * beat + 1.2 * _mark_kick) * u if k < n else 0.5 * u, true)
+	if _hold > 0.02:
+		draw_arc(at, r * 1.38, -PI * 0.5, -PI * 0.5 + TAU * minf(_hold / game.marks.HOLD, 1.0), 32, Color.WHITE, 0.9 * u, true)
+
 func _draw_combo(u: float) -> void:
 	var s: Dictionary = game.sides[game.my_team]
 	if s.combo >= 2:
@@ -551,6 +588,9 @@ func _draw_combo(u: float) -> void:
 		words(str(s.combo), at, px, tone, true)
 		words(tr("GOLPES"), at + Vector2(0, 7.2 * u), 3.2 * u, PALE, true)
 		words(str(int(s.combo_hurt)), at + Vector2(0, 10.8 * u), 2.8 * u, Color(PALE, 0.8))
+		if not touch:
+			for k in game.marks.many(game.leader(1 - game.my_team)):
+				draw_circle(at + Vector2((k - 1) * 3.2 * u, 14.6 * u), (1.0 + 0.5 * _mark_kick) * u, game.leader(game.my_team).shot.lightened(0.25))
 	var his: Dictionary = game.sides[1 - game.my_team]
 	if his.combo >= 3 and not _in_scene:
 		words("%d" % his.combo, Vector2(size.x * 0.5, size.y * 0.30), 6.0 * u, Color(RED, 0.9), true)
@@ -746,6 +786,8 @@ func _draw_keys(u: float) -> void:
 					fill = Color(0.20, 0.55, 0.9, 0.55 + 0.2 * sin(_clock * 6.0))
 				draw_circle(at, r, fill)
 				draw_arc(at, r, 0, TAU, 36, Color(PALE, 0.55), 0.4 * u, true)
+				if name_ == "ataque":
+					_draw_marks(at, r, u)
 				var ink := Color("120d08") if on else PALE
 				icon(self, {"ataque": "soco" if not f.blade() else "pierce", "salto": "pulo", "investida": "corrida", "disparo": "poder" if not f.ninja() else "kunai", "guarda": "guarda", "energia": "aura"}[name_], at, ink, r * 1.3)
 

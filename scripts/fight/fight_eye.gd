@@ -99,6 +99,13 @@ func _shoot(cam: Camera3D, real: float) -> void:
 	var wide := 40.0
 	var roll := 0.05
 	match _film.kind:
+		"sinal":
+			# À frente de quem virou as costas, com o rival e as marcas dele lá atrás.
+			var high: float = _film.att.big * (1.34 if int(_film.att.base) in [5, 10, 11] else 1.0) * float(_film.get("wide", 1.0))
+			at = a - way * lerpf(2.15, 1.85, k) * more * high + side * lerpf(1.75, 1.95, k) * more * high + Vector3(0, lerpf(0.62, 0.85, k), 0)
+			to = a.lerp(b, 0.36) + Vector3(0, 0.98 * lerpf(1.0, high, 0.8), 0)
+			wide = 50.0
+			roll = lerpf(0.06, 0.02, k)
 		"longe":
 			at = a - way * lerpf(2.0, 1.45, k) * more + side * lerpf(1.05, 1.35, k) * more + Vector3(0, lerpf(1.05, 0.70, k), 0)
 			to = a.lerp(b, 0.6) + Vector3(0, 1.0, 0)

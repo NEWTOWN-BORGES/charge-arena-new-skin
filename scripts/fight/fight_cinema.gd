@@ -6,6 +6,7 @@ extends Node
 const Rules = preload("res://scripts/fight/fight_rules.gd")
 const Props = preload("res://scripts/fight/fight_props.gd")
 const Robots = preload("res://scripts/presentation/robots.gd")
+const Fight = preload("res://scripts/fight/fight_clips.gd")
 
 var game
 var _f                                  # quem a faz
@@ -26,7 +27,7 @@ var _side := 1.0
 
 ## O vazio antes do golpe que decide cada cena: [quando começa, quando acaba]. Cala-se tudo, e o golpe cai no silêncio.
 const HOLD := {"contas": [2.14, 2.45], "salva": [2.50, 2.68], "meteoros": [2.40, 2.70], "florescer": [2.64, 2.96], "bigorna": [2.30, 2.60], "singularidade": [2.06, 2.38], "trovoada": [2.10, 2.44], "sobrecarga": [2.10, 2.42],
-	"saque": [2.30, 2.62], "raio_sol": [1.48, 1.78], "bazuca": [1.93, 2.25], "equipa": [2.78, 3.10]}
+	"saque": [2.30, 2.62], "raio_sol": [1.48, 1.78], "bazuca": [1.93, 2.25], "equipa": [2.92, 3.20]}
 
 func films() -> bool:
 	return _kind != ""
@@ -1093,6 +1094,44 @@ func team_ult(f) -> void:
 		return
 	begin_team(f, v)
 
+## Um golpe do próprio robô, a bater no instante `when` da cena, com o que ele traz (o objeto, a planta, a lua).
+func _own(g, key: String, when: float, then: Callable, speed := 1.1) -> Array:
+	var h: Dictionary = Rules.HITS[key]
+	var lead: float = float(Fight.CLIPS[h.clip].hit) / speed
+	var list := [[when - lead, func():
+		g.go = Vector3.ZERO
+		g.vel = Vector3.ZERO
+		g.enter("ult")
+		g.hit = h
+		g.blows += 1
+		g.face(_v.position)
+		g.play(h.clip, speed, 0.05)
+		_tone = g.shot
+		game.swung(g, h)
+		if h.clip == "foi_sentenca":
+			game.reaper.moonrise(g)
+		if h.has("prepara"):
+			game.arts.act(h.prepara, [g, h, lead])],
+	[when, func():
+		var way: Vector3 = (_v.position - g.position) * Vector3(1, 0, 1)
+		way = way.normalized() if way.length() > 0.05 else g.ahead()
+		if h.has("arte") and not h.has("agarra"):
+			game.arts.act(h.arte, [g, _v, way, "acerta", h, 0])
+		then.call()]]
+	if h.has("planta"):
+		list.append([when - float(h.cresce), func(): game.flora.cast(g, h.planta, _v.position, g.ahead())])
+	return list
+
+func _slide(who, to: Vector3, seconds: float) -> void:
+	var from: Vector3 = who.position
+	var node := Node3D.new()
+	add_child(node)
+	game.look.act(node, seconds, func(_n: Node3D, k: float, _d: float) -> void:
+		if is_instance_valid(who) and _kind != "":
+			who.position = from.lerp(to, 1.0 - pow(1.0 - k, 3.0)))
+
+## A jogada dos três: correm lado a lado, o primeiro lança-o ao ar, o segundo devolve-o ao chão, o líder acerta-lhe em cheio, e
+## os três viram as costas enquanto as marcas de cada um rebentam.
 func begin_team(f, v) -> void:
 	_f = f
 	_v = v
@@ -1103,15 +1142,17 @@ func begin_team(f, v) -> void:
 	_side = 1.0
 	game.phase = "cena"
 	game._stop = 0.0
-	f.enter("ult")
-	f.vel = Vector3.ZERO
 	v.seize("leva_b")
-	var mid: Vector3 = Vector3(v.position.x, 0, v.position.z).limit_length(minf(8.0, game.map.radius - 4.2))
+	game.marks.drop(v)
+	var ring: float = game.map.radius
+	var mid: Vector3 = Vector3(v.position.x, 0, v.position.z).limit_length(minf(5.0, ring - 5.6))
+	var way: Vector3 = (mid - f.position) * Vector3(1, 0, 1)
+	way = way.normalized() if way.length() > 0.1 else f.ahead()
+	if (mid - way * 6.0).length() > ring - 0.8 and (mid + way * 6.0).length() < (mid - way * 6.0).length():
+		way = -way
+	var side := way.cross(Vector3.UP)
 	v.position = mid
-	f.position = mid + (f.position - mid).normalized() * 3.2 * Vector3(1, 0, 1)
-	f.position.y = 0.0
-	f.face(v.position)
-	v.face(f.position)
+	v.face(mid - way)
 	game.hud.scene(true)
 	game.hud.ult_card(f.team, "equipa", f.skin)
 	game.map.night(true)
@@ -1119,73 +1160,106 @@ func begin_team(f, v) -> void:
 	game.sound.here("cartao", 1.0)
 	game.sound.duck(12.0)
 	var crew: Array = game.sides[f.team].crew.map(func(id): return game.pilots[id])
-	var base: float = atan2(f.position.x - mid.x, f.position.z - mid.z)
+	crew.erase(f)
+	crew.append(f)                                   # o líder é sempre o último a bater
+	var up := Vector3.UP
 	var beats := [[0.0, func():
-		_flash(Color.WHITE, 0.8)
+		_flash(Color.WHITE, 0.7)
 		for k in 3:
 			var g = crew[k]
-			var a := base + TAU * k / 3.0
-			if g != _f:
-				g.place(mid + Vector3(sin(a), 0, cos(a)) * 3.4, mid)
-			g.enter("ult")
-			g.face(mid)
-			g.play(["energia", "cruza", "abre"][k], 1.0, 0.10)
-			game.look.tower(g.position, 0.3, 1.6, 3.0, g.shot, 0.5)
+			g.forget()
+			g.place((mid - way * [5.4, 5.4, 6.3][k] + side * [-1.75, 1.75, 0.0][k]).limit_length(ring - 0.5), mid)
+			g.enter("livre")
+			g.go = way
+			g.vel = way * 7.0
+			game.look.tower(g.position, 0.3, 1.5, 2.6, g.shot, 0.4)
+			game.look.burst_of_speed(g.position, way, g.shot)
 		game.sound.at("lider", mid, 1.0)
-		_shot(mid + Vector3(sin(base + 0.8), 0, cos(base + 0.8)) * 6.4 + Vector3(0, 1.0, 0), mid + Vector3(sin(base + 1.5), 0, cos(base + 1.5)) * 6.0 + Vector3(0, 1.5, 0), mid + Vector3(0, 1.2, 0), mid + Vector3(0, 1.2, 0), 1.0, 52.0)]]
-	for k in 12:
-		var n: int = k
-		beats.append([0.95 + k * 0.105, func():
-			var g = crew[n % 3]
-			var a := base + n * 2.2
-			var was: Vector3 = g.position
-			g.position = _v.position + Vector3(sin(a), 0, cos(a)) * 1.6
-			g.position.y = 0.0
-			g.face(_v.position)
-			var list: Array = g.kit.base
-			g.play(Rules.HITS[list[n % list.size()]].clip, 1.6, 0.02)
-			game.look.bolts.stroke([was + Vector3(0, 1, 0), g.chest()], 0.07, g.shot, 0.24)
-			_tone = g.shot
-			_v.play(["leva_a", "leva_b", "leva_c"][n % 3], 1.0, 0.01)
-			_bite(15.0)])
-	beats.append_array([[1.10, func(): _shot(_p(4.6, 1.2, 0.6), _p(4.0, 1.7, -1.4), _of(_v), _of(_v), 1.2, 48.0)],
-	[2.35, func():
+		game.sound.at("investida", mid, 1.0, 0.9)
+		_shot(mid - way * 1.7 + side * 1.3 + up * 0.55, mid + way * 0.9 + side * 1.7 + up * 0.75, func(): return crew[2].position + up * 1.0, func(): return crew[2].position + up * 1.05, 0.80, 54.0)]]
+	# 1: ao ar.
+	beats.append([0.70, func():
+		var g = crew[0]
+		var was: Vector3 = g.chest()
+		g.position = mid - way * 1.5
+		game.look.bolts.stroke([was, g.chest()], 0.08, g.shot, 0.24)
+		_shot(mid - way * 1.5 + side * 2.7 + up * 0.35, mid - way * 0.7 + side * 2.4 + up * 0.55, _of(_v, 0.8), _of(_v, 0.4), 0.72, 56.0)])
+	beats.append_array(_own(crew[0], crew[0].kit.cima[0], 1.02, func():
+		_bite(50.0)
+		_mark(crew[0])
 		_v.play("voa", 1.0, 0.04)
-		_lift(3.2, 0.4)
+		_lift(3.1, 0.34)))
+	# 2: do ar para o chão.
+	beats.append([1.34, func():
+		var g = crew[1]
+		var was: Vector3 = g.chest()
+		g.go = Vector3.ZERO
+		g.position = _v.position - way * 0.9 + side * 1.0 + up * 0.9
+		game.look.bolts.stroke([was, g.chest()], 0.08, g.shot, 0.24)
+		_shot(mid + side * 3.6 - way * 1.0 + up * 3.4, mid + side * 3.0 + way * 0.4 + up * 2.5, _of(_v, 0.8), _of(_v, 0.9), 0.52, 52.0)])
+	beats.append_array(_own(crew[1], crew[1].kit.ar[-1], 1.64, func():
+		_bite(50.0)
+		_mark(crew[1])
+		_slam(0.16), 1.25))
+	beats.append([1.80, func():
+		var ground: Vector3 = _v.position * Vector3(1, 0, 1)
+		_v.play("leva_c", 0.9, 0.04)
+		_slide(crew[1], mid + side * 2.2 - way * 0.6, 0.30)
+		game.quake(ground, 0.7)
+		game.props.crack(ground, 1.8, 3.0)
+		game.fx.smoke(ground + up * 0.2, Color("e6dfd2"), 12, 1.1, 0.8, 1.6, 0.3)
+		game.sound.at("abalo", ground, 0.9, 1.1)])
+	# 3: o líder, em cheio.
+	beats.append([1.88, func():
+		var g = crew[2]
+		var was: Vector3 = g.chest()
+		g.position = mid - way * 2.0
+		game.look.bolts.stroke([was, g.chest()], 0.09, g.shot, 0.26)
+		_shot(mid - way * 4.2 + side * 1.5 + up * 1.25, mid - way * 3.5 + side * 1.75 + up * 0.85, mid + up * 1.0, _of(_v, 1.0), 0.70, 50.0)])
+	beats.append_array(_own(crew[2], crew[2].kit.base[-1], 2.34, func():
+		_bite(70.0)
+		_mark(crew[2])
+		game.eye.slam(0.7)
+		_v.play("leva_a", 0.8, 0.03)
+		_slide(_v, mid + way * 2.3, 0.34), 1.3))
+	# 4: de costas para ele, os três sinais ao mesmo tempo.
+	beats.append([2.74, func():
 		for k in 3:
 			var g = crew[k]
-			g.position = _v.position * Vector3(1, 0, 1) + Vector3(sin(base + (k - 1) * 0.55), 0, cos(base + (k - 1) * 0.55)) * 5.4
+			g.go = Vector3.ZERO
+			g.vel = Vector3.ZERO
+			g.position = mid - way * [1.3, 1.3, 1.9][k] + side * [-1.8, 1.8, 0.0][k]
+			g.enter("ult")
 			g.face(_v.position)
-			g.power = ""
-			g.play("aponta" if not g.blade() else "ergue", 1.0, 0.06)
-			game.look.windup(g, "", 0.65, g.shot)
-		game.sound.at("carrega", mid, 1.1)
-		game.sound.at("transforma", mid, 1.0)
-		var eye := mid + Vector3(sin(base), 0, cos(base)) * 9.2 + Vector3(0, 1.5, 0)
-		_shot(eye, eye + Vector3(sin(base), 0, cos(base)) * 0.9, _of(_v, -0.2), _of(_v, -0.2), 0.85, 46.0)],
-	[3.10, func():
-		_fire_pages(Color.WHITE)
-		game.eye.slam(0.8)
+			g.play(game.marks.SIGN[g.kit.escola], 1.0, 0.05)
+		_tone = _f.shot
+		_v.play("leva_c", 0.5, 0.10)
+		game.sound.at("inspira", mid, 1.0)
+		_shot(mid - way * 5.5 + side * 1.7 + up * 0.60, mid - way * 4.9 + side * 0.9 + up * 0.85, mid - way * 0.2 + up * 1.30, mid + up * 1.35, 2.0, 46.0)])
+	for k in 3:
+		var n: int = k
+		beats.append([3.20 + 0.17 * k, func():
+			_tone = crew[n].shot
+			game.marks.pop(_v, n, n == 2)
+			_v.play(["leva_a", "leva_b", "voa"][n], 1.0, 0.02)
+			_bite(40.0)])
+	beats.append([3.72, func():
+		_tone = _f.shot
+		_bite(100.0, true)
+		var ground: Vector3 = _v.position * Vector3(1, 0, 1)
+		_boom(ground, 5.0)
 		for g in crew:
-			game.grand.ray(g.chest(), _v.chest(), game.Steel.ramp(g.skin, g.shot), 0.55, 0.55, 0.6)
-		game.sound.at("solta", mid, 1.0)
-		game.sound.at("feixe", mid, 1.2, 0.9)
-		_bite(60.0)],
-	[3.42, func():
-		_bite(150.0, true)
-		_boom(_v.position * Vector3(1, 0, 1), 6.0)
-		for g in crew:
-			game.fx.smoke(mid + Vector3(randf_range(-1, 1), 1.0, randf_range(-1, 1)), g.shot, 14, 2.2, 1.6, 1.8, 1.2)
-			g.play(["heroi", "festejar", "cruza"][g.slot], 1.0, 0.12)],
-	[3.60, func():
-		var eye := mid + Vector3(sin(base + 0.25), 0, cos(base + 0.25)) * 11.0 + Vector3(0, 0.8, 0)
-		for k in 3:
-			crew[k].yaw = atan2(-(eye - crew[k].position).x, -(eye - crew[k].position).z)
-		_shot(eye, eye * Vector3(0.94, 1, 0.94), mid + Vector3(0, 1.3, 0), mid + Vector3(0, 1.3, 0), 1.1, 40.0)]])
+			game.grand.ray(ground + up * 0.2, ground + up * 9.0 + side * (g.slot - 1) * 2.2, game.Steel.ramp(g.skin, g.shot), 0.5, 0.7, 0.4)
+			game.fx.smoke(ground + Vector3(randf_range(-1, 1), 1.0, randf_range(-1, 1)), g.shot, 9, 2.0, 1.4, 1.8, 1.2)
+		game.slow_motion(0.45, 0.6)])
 	beats.sort_custom(func(a, b): return a[0] < b[0])
 	_beats = beats
-	_end = 4.7
+	_end = 4.65
 	_still("equipa")
+
+func _mark(g) -> void:
+	game.marks._wait[_v.team] = 0.0
+	game.marks.leave(g, _v)
 
 # ---- o despertar
 
