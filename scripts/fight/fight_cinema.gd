@@ -24,6 +24,7 @@ var _tone := Color.WHITE
 var _loose: Array = []                 # nós que só vivem durante a cena
 var _hurt := 0.0
 var _side := 1.0
+var _fell := false                     # já caiu, no epílogo
 
 ## O vazio antes do golpe que decide cada cena: [quando começa, quando acaba]. Cala-se tudo, e o golpe cai no silêncio.
 const HOLD := {"contas": [2.14, 2.45], "salva": [2.50, 2.68], "meteoros": [2.40, 2.70], "florescer": [2.64, 2.96], "bigorna": [2.30, 2.60], "singularidade": [2.06, 2.38], "trovoada": [2.10, 2.44], "sobrecarga": [2.10, 2.42],
@@ -119,6 +120,7 @@ func begin(f, v, id: String) -> void:
 	_f = f
 	_v = v
 	_kind = "ult"
+	_fell = false
 	_t = 0.0
 	_next = 0
 	_tone = Rules.tone(id)
@@ -147,7 +149,83 @@ func begin(f, v, id: String) -> void:
 	var made: Array = call("_" + id)
 	_beats = made[0]
 	_end = made[1]
+	_cuts(id)
 	_still(id)
+	_frame()
+
+## Cortes a meio dos planos compridos: [quando, de onde, até onde (como em _p), a que altura do rival olha, segundos, abertura].
+const CUTS := {
+	"contas": [[0.52, Vector3(-2.9, 0.6, 1.0), Vector3(-2.3, 0.7, 0.2), 1.0, 0.50, 44.0], [1.04, Vector3(1.8, 4.2, 0.5), Vector3(1.0, 3.6, -0.1), 0.6, 0.55, 50.0]],
+	"salva": [[2.06, Vector3(2.7, 0.45, -1.5), Vector3(2.3, 0.55, -0.9), 1.0, 0.60, 54.0]],
+	"meteoros": [[1.46, Vector3(-4.7, 0.9, -0.6), Vector3(-4.0, 1.3, 0.4), 1.2, 0.84, 52.0]],
+	"singularidade": [[0.62, Vector3(-3.0, 0.7, 1.2), Vector3(-2.5, 0.9, 0.5), 1.1, 0.56, 44.0], [1.20, Vector3(3.0, 3.8, -0.6), Vector3(2.2, 3.1, -0.2), 0.7, 0.58, 50.0]],
+	"sentinelas": [[0.70, Vector3(-2.3, 1.1, -2.6), Vector3(-2.9, 1.3, -1.7), 1.0, 0.58, 54.0]],
+	"saque": [[1.12, Vector3(-2.7, 0.5, 1.7), Vector3(-2.1, 0.6, 1.0), 0.9, 0.60, 58.0]],
+	"raio_sol": [[2.08, Vector3(2.7, 0.45, -1.8), Vector3(2.3, 0.55, -1.2), 1.0, 0.44, 50.0]],
+}
+
+func _cuts(id: String) -> void:
+	for c in CUTS.get(id, []):
+		var at: int = 0
+		while at < _beats.size() and float(_beats[at][0]) <= float(c[0]):
+			at += 1
+		_beats.insert(at, [c[0], func(): _shot(_p(c[1].x, c[1].y, c[1].z), _p(c[2].x, c[2].y, c[2].z), _of(_v, c[3]), _of(_v, c[3]), c[4], c[5])])
+
+const BEFORE := 0.40                   # a cara de quem levou o primeiro golpe
+const AFTER := 1.05                    # e quem ganhou a cena de costas para ele
+
+## O que todas têm antes e depois: o rival percebe o que aí vem; no fim, quem atacou já lhe virou as costas e faz o seu sinal
+## enquanto ele cai lá atrás.
+func _frame() -> void:
+	for b in _beats:
+		b[0] = float(b[0]) + BEFORE
+	var last := _end + BEFORE
+	_beats.push_front([0.0, func():
+		game.grand.pages([{"t": 0.050, "fundo": game.Show.NIGHT, "risco": _tone, "quantos": 0.40, "perto": 0.16, "corpos": {_v: [_tone.darkened(0.2), Color.WHITE], _f: [Color("120c22"), _tone]}}], _v.chest(), true)
+		game.mood(_v, 3)
+		game.sound.at("zas", _v.chest(), 0.8, 0.8)
+		var face: Vector3 = _v.eye()
+		_shot(face - _way() * 2.1 + _way().cross(Vector3.UP) * 0.75 * _side - Vector3(0, 0.35, 0), face - _way() * 1.45 + _way().cross(Vector3.UP) * 0.45 * _side - Vector3(0, 0.15, 0), face, face, BEFORE, 40.0)])
+	_beats.append([last, _after])
+	_end = last + AFTER
+
+func _after() -> void:
+	if game.sides[_v.team].life <= 0.0:
+		_t = _end                                    # acabou a ronda: a cena é outra
+		return
+	var way := _way()
+	var side := way.cross(Vector3.UP) * _side
+	var ring: float = game.map.radius - 0.6
+	var ground: Vector3 = _v.position * Vector3(1, 0, 1)
+	var from: Vector3 = _v.position
+	var to: Vector3 = (ground + way * 1.8).limit_length(ring)
+	_f.position = (ground - way * 2.9).limit_length(ring)
+	_f.visible = true
+	_f.face(ground)
+	_f.play(game.marks.SIGN[_f.kit.escola], 1.05, 0.05)
+	_v.play("voa", 1.0, 0.05)
+	_fell = true
+	var v = _v
+	var node := Node3D.new()
+	add_child(node)
+	game.look.act(node, 0.60, func(_n: Node3D, k: float, _d: float) -> void:
+		if is_instance_valid(v) and v.state == "preso":
+			v.position = from.lerp(to, k)
+			v.position.y = maxf(from.y * (1.0 - k) + sin(PI * k) * 2.1, 0.0))
+	game.look.later(0.60, func() -> void:
+		if _kind == "" or not is_instance_valid(v):
+			return
+		v.play("chao", 1.0, 0.04)
+		game.fx.smoke(v.position + Vector3(0, 0.2, 0), Color("e6dfd2"), 10, 1.0, 0.8, 1.4, 0.3)
+		game.sound.at("abalo", v.position, 0.6, 1.25)
+		game.shake(0.25)
+		if _f != null and is_instance_valid(_f):
+			var eyes = _f
+			game.grand.glint(func() -> Vector3: return eyes.eye(), _tone.lightened(0.3), 0.8, 0.22))
+	game.slow_motion(0.62, 0.55)
+	var high: float = _f.big * (1.30 if int(_f.base) in [5, 10, 11] else 1.0)
+	_shot(_f.position - way * 2.9 * high + side * 2.2 * high + Vector3(0, 0.50, 0), _f.position - way * 2.45 * high + side * 1.7 * high + Vector3(0, 0.78, 0),
+		_f.position + way * 1.0 + Vector3(0, 1.0 * high, 0), _f.position + way * 0.9 + Vector3(0, 1.08 * high, 0), AFTER, 46.0)
 
 ## Mete na cena o vazio antes do golpe final.
 func _still(id: String) -> void:
@@ -205,6 +283,14 @@ func _finish() -> void:
 				game._leave(g)
 	if game.sides[_v.team].life <= 0.0:
 		game._knock_out(_v, way, _f if _f.blade() else null)
+		return
+	if _fell:
+		_fell = false
+		_v.position.y = 0.0
+		_v.enter("chao")
+		_v.play("chao", 1.0, 0.06)
+		_v.vel = Vector3.ZERO
+		_v.safe = 0.5
 		return
 	_v.enter("voa")
 	_v.position.y = maxf(_v.position.y, 0.1)
@@ -1204,7 +1290,8 @@ func begin_team(f, v) -> void:
 	beats.append([1.80, func():
 		var ground: Vector3 = _v.position * Vector3(1, 0, 1)
 		_v.play("leva_c", 0.9, 0.04)
-		_slide(crew[1], mid + side * 2.2 - way * 0.6, 0.30)
+		_slide(crew[1], mid - side * 3.0 - way * 0.2, 0.30)
+		_slide(crew[0], mid - side * 2.3 + way * 1.3, 0.26)
 		game.quake(ground, 0.7)
 		game.props.crack(ground, 1.8, 3.0)
 		game.fx.smoke(ground + up * 0.2, Color("e6dfd2"), 12, 1.1, 0.8, 1.6, 0.3)
