@@ -14,6 +14,8 @@ const Flora = preload("res://scripts/fight/fight_flora.gd")
 const Ninja = preload("res://scripts/fight/fight_ninja.gd")
 const Reaper = preload("res://scripts/fight/fight_reaper.gd")
 const Arts = preload("res://scripts/fight/fight_arts.gd")
+const Net = preload("res://scripts/fight/fight_net.gd")
+const Lock = preload("res://scripts/fight/fight_lock.gd")
 const Marks = preload("res://scripts/fight/fight_marks.gd")
 const Eye = preload("res://scripts/fight/fight_eye.gd")
 const Steel = preload("res://scripts/fight/fight_steel.gd")
@@ -68,6 +70,9 @@ var info: Array = []
 var sides: Array = []                  # o que é de cada equipa
 var me                                 # o teu líder
 var my_team := 0
+var lock                               # o braço de ferro (fight_lock.gd)
+var net                                # a dois, na mesma Wi-Fi (fight_net.gd)
+var dice := RandomNumberGenerator.new() # o acaso que conta para a luta (a dois, sai igual nos dois telemóveis)
 var phase := "menu"                    # menu, entra, luta, cena, ko, ronda, fim
 var time := 0.0                        # o tempo do combate: pára nos impactos e abranda nas cenas
 var clock := Rules.ROUND_TIME
@@ -139,6 +144,8 @@ func _ready() -> void:
 	add_child(arts)
 	marks = Marks.new(self)
 	add_child(marks)
+	lock = Lock.new(self)
+	add_child(lock)
 	ninja = Ninja.new()
 	ninja.name = "Ninja"
 	ninja.game = self
@@ -171,6 +178,12 @@ func _ready() -> void:
 	layer.layer = 5
 	add_child(layer)
 	layer.add_child(hud)
+	net = Net.new()
+	net.name = "Rede"
+	net.game = self
+	add_child(net)
+	net.changed.connect(hud.room_changed)
+	net.closed.connect(hud.room_closed)
 	turn_screen(upright)
 	open_menu()
 
@@ -269,6 +282,9 @@ func sphere(parent: Node3D, pos: Vector3, scale_value: Vector3, color: Color, lu
 
 func open_menu() -> void:
 	phase = "menu"
+	my_team = 0
+	if net != null:
+		net.live = false
 	sound.quiet()
 	sound.rest()
 	sound.say("voz_escolhe", 0.7, 45.0)
@@ -276,6 +292,8 @@ func open_menu() -> void:
 	map.clean()
 	map.board("")
 	show_team()
+	if net != null:
+		net.invite()
 	hud.open_menu()
 
 ## A equipa escolhida posa no ringue enquanto se escolhe: o líder à frente, os suportes ao lado.
@@ -348,6 +366,7 @@ func _drop() -> void:
 	reaper.clear()
 	arts.clear()
 	marks.clear()
+	lock.clear()
 	steel.clear()
 	grand.clear()
 	props.clear()
@@ -375,6 +394,7 @@ func next_round() -> void:
 	reaper.clear()
 	arts.clear()
 	marks.clear()
+	lock.clear()
 	steel.clear()
 	grand.clear()
 	props.clear()
@@ -407,7 +427,7 @@ func next_round() -> void:
 	_drag = 1.0
 	_drag_left = 0.0
 	for team in 2:
-		var way := 1.0 if team == my_team else -1.0
+		var way := 1.0 if team == 0 else -1.0
 		for slot in 3:
 			var f = pilots[sides[team].crew[slot]]
 			f.place(Vector3([0.0, -2.2, 2.2][slot], 0, way * (apart() + (1.5 if slot > 0 else 0.0))), Vector3([0.0, -2.2, 2.2][slot], 0, 0))
@@ -465,6 +485,13 @@ func floor_under(_at: Vector3) -> float:
 	return 0.0
 
 func _process(real: float) -> void:
+	if net != null and net.live:
+		net.run(minf(real, 0.05))
+	else:
+		step(real)
+
+## Um passo da luta.
+func step(real: float) -> void:
 	real = minf(real, 0.05)
 	if paused:
 		return
@@ -537,6 +564,7 @@ func _process(real: float) -> void:
 	reaper.tick(dt)
 	arts.tick(dt)
 	marks.tick(dt)
+	lock.tick(dt)
 	steel.tick(dt, real)
 	grand.tick(dt, real)
 	_part_them()
@@ -682,6 +710,9 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 	var origin: Vector3 = att.position if from == Vector3.INF else from
 	var way := Vector3(vic.position.x - origin.x, 0, vic.position.z - origin.z)
 	way = way.normalized() if way.length() > 0.05 else att.ahead()
+	if from == Vector3.INF and att.state == "ataque" and vic.state == "ataque" and own.combo == 0 and his.combo == 0 and h.tipo != "agarra" and not vic._struck \
+			and vic.hit_at() - vic.clip_t < 0.16 * vic.rate and att.position.distance_to(vic.position) < 2.7 and lock.meet(att, vic):
+		return "nada"                            # bateram um no outro ao mesmo tempo
 	var big: bool = h.get("forte", false)
 	var tone: Color = h.get("tom", att.shot)
 	var at: Vector3 = vic.chest() - way * 0.35 + Vector3(randf_range(-0.15, 0.15), randf_range(-0.2, 0.3), 0)
@@ -1387,6 +1418,7 @@ func _knock_out(vic, way: Vector3, blade = null) -> void:
 	sound.duck(22.0)
 	_winner = 1 - vic.team
 	marks.clear()
+	lock.clear()
 	sides[_winner].wins += 1
 	sides[_winner].best = maxi(sides[_winner].best, sides[_winner].combo)
 	vic.alive = false
@@ -1434,6 +1466,7 @@ func _after_ko() -> void:
 	reaper.clear()
 	arts.clear()
 	marks.clear()
+	lock.clear()
 	steel.clear()
 	grand.clear()
 	props.clear()
@@ -1478,13 +1511,37 @@ func stick_world(stick: Vector2) -> Vector3:
 	var side := ahead.cross(Vector3.UP)
 	return ahead * stick.y + side * stick.x
 
+# ---- os teus comandos
+
+func netted() -> bool:
+	return net != null and net.live
+
+## Um comando teu: entra já; a dois, segue para os dois telemóveis e entra no mesmo passo nos dois.
+func order(what: String) -> void:
+	if netted():
+		net.press(what)
+	else:
+		obey(my_team, what)
+
+func obey(team: int, what: String) -> void:
+	if what == "desperta":
+		awaken(team)
+	elif what.begins_with("apoio"):
+		call_support(team, int(what.right(1)))
+	elif what.begins_with("lider"):
+		change_leader(team, int(what.right(1)))
+	elif what.begins_with("resgate"):
+		rescue(team, int(what.right(1)))
+	else:
+		leader(team).press(what)
+
 # ---- pausa e saída
 
 func pause(on: bool) -> void:
 	if phase in ["menu", "fim"]:
 		return
-	paused = on
-	if on:
+	paused = on and not netted()             # a dois não se pára: o outro continua a jogar
+	if paused:
 		grand.rest()
 	hud.show_pause(on)
 

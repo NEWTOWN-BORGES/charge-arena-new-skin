@@ -403,6 +403,8 @@ func pace() -> float:
 
 func press(what: String) -> void:
 	_buf[what] = BUFFER
+	if what == "ataque" and game.lock.on():
+		game.lock.tap(team)
 	if trapped():
 		_escape(what)
 
@@ -716,7 +718,8 @@ func _dashing(dt: float) -> void:
 	if gap < 1.9 and absf(to.y) < 1.6:
 		vel = way * 5.0
 		if enemy.state == "investida":
-			game.clash(self, enemy)
+			if not game.lock.meet(self, enemy):
+				game.clash(self, enemy)
 		elif wants("ataque") or game.brain_of(team) == null:
 			# O golpe da investida sai sozinho: quem investe quer bater.
 			take("ataque")
@@ -774,7 +777,8 @@ func _shadow_dash(dt: float, enemy, to: Vector3, gap: float, way: Vector3) -> vo
 	if gap < 3.0 and absf(to.y) < 1.6:
 		vel = way * 5.0
 		if enemy.state == "investida" and not enemy._away:
-			game.clash(self, enemy)
+			if not game.lock.meet(self, enemy):
+				game.clash(self, enemy)
 		elif wants("ataque") or game.brain_of(team) == null:
 			take("ataque")
 			start_attack("choque", 0)
@@ -1274,7 +1278,7 @@ func take_hit(kind: String, push: Vector3, seconds: float) -> void:
 	if kind in ["leve", "medio"] and ground:
 		enter("atingido")
 		stun = seconds
-		play(["leva_a", "leva_b", "leva_c"][randi() % 3] if kind == "leve" else ["leva_b", "leva_c"][randi() % 2], 1.0, 0.03)
+		play(["leva_a", "leva_b", "leva_c"][game.dice.randi() % 3] if kind == "leve" else ["leva_b", "leva_c"][game.dice.randi() % 2], 1.0, 0.03)
 	else:
 		enter("voa")
 		juggled += 1

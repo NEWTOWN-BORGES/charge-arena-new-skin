@@ -75,6 +75,11 @@ func film(att, vic, kind: String, seconds: float) -> void:
 	_film = {"t": 0.0, "long": seconds, "kind": kind, "att": att, "vic": vic, "way": way, "side": side}
 	game.hud.film(seconds)
 
+## Acaba mais cedo, sem saltos.
+func film_ends(seconds: float) -> void:
+	if not _film.is_empty():
+		_film.long = minf(_film.long, _film.t + seconds)
+
 func filming() -> bool:
 	return not _film.is_empty()
 
@@ -106,6 +111,12 @@ func _shoot(cam: Camera3D, real: float) -> void:
 			to = a.lerp(b, 0.36) + Vector3(0, 0.98 * lerpf(1.0, high, 0.8), 0)
 			wide = 50.0
 			roll = lerpf(0.06, 0.02, k)
+		"forca":
+			# Colados a empurrar: de lado, baixo, cada vez mais perto e a baloiçar com eles.
+			at = mid + side * lerpf(2.9, 1.9, k) * more + way * 0.55 * sin(_film.t * 1.3) + Vector3(0, lerpf(0.55, 0.85, k), 0)
+			to = mid + Vector3(0, 1.02, 0)
+			wide = lerpf(54.0, 44.0, k)
+			roll = 0.07 * sin(_film.t * 2.6)
 		"longe":
 			at = a - way * lerpf(2.0, 1.45, k) * more + side * lerpf(1.05, 1.35, k) * more + Vector3(0, lerpf(1.05, 0.70, k), 0)
 			to = a.lerp(b, 0.6) + Vector3(0, 1.0, 0)

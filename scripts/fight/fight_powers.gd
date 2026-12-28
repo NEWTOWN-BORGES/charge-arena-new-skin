@@ -150,7 +150,7 @@ func fire(f, what: String, n: int) -> void:
 			beams.append({"by": f, "left": 0.92, "bite": 0.0, "tone": tone, "n": 0, "ray": ray, "turn": ray.turn})
 			game.sound.at("feixe", from, 0.8, 1.06)
 		"morteiro":
-			var spot: Vector3 = enemy.position + enemy.vel * Vector3(0.35, 0, 0.35) + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8)) * n
+			var spot: Vector3 = enemy.position + enemy.vel * Vector3(0.35, 0, 0.35) + Vector3(game.dice.randf_range(-0.8, 0.8), 0, game.dice.randf_range(-0.8, 0.8)) * n
 			spot = game.map.near(spot)
 			var node: Node3D = game.props.put("morteiro", f, 1.05)
 			look.fly(node, from + Vector3(0, 0.4, 0), spot, 0.85, 5.0, tone)
@@ -159,7 +159,7 @@ func fire(f, what: String, n: int) -> void:
 			game.sound.at("morteiro", from, 1.0, 1.0 + 0.04 * n)
 			_after(0.85, func() -> void: _burst(f, spot, 2.3, blow(40.0, "varre", tone, {"forte": n == 2, "para": 0.07})))
 		"metralhadora":
-			var wide := Vector3(randf_range(-0.05, 0.05), randf_range(-0.03, 0.04), randf_range(-0.05, 0.05))
+			var wide := Vector3(game.dice.randf_range(-0.05, 0.05), game.dice.randf_range(-0.03, 0.04), game.dice.randf_range(-0.05, 0.05))
 			_object(f, "bala", 2.4, from, (way + wide).normalized() * 34.0, 0.42, blow(9.5, "leve", tone, {"para": 0.012, "brilho": 0.55, "atordoa": 0.28}), 0.5, 0.0, 4.0, true)
 			game.props.shell_out(from, way)
 			game.fx.muzzle(from, way, tone, 0.04, 2, 0.6)

@@ -137,7 +137,7 @@ func key_at(at: Vector2) -> String:
 # ---- os dedos e as teclas
 
 func _input(event: InputEvent) -> void:
-	if game == null or game.paused or game.phase in ["menu", "fim"] or game.pilots.is_empty():
+	if game == null or game.paused or game.phase in ["menu", "fim"] or game.pilots.is_empty() or (_menu != null and game.netted()):
 		return
 	if event is InputEventScreenTouch and touch:
 		if event.pressed:
@@ -166,20 +166,23 @@ func _do(key: String, on: bool) -> void:
 			if not on:
 				_push = Vector2.ZERO
 		"guarda":
-			f.guarding = on
+			if not game.netted():
+				f.guarding = on
 			if on:
-				f.press("guarda")
+				game.order("guarda")
 		"energia":
-			f.charging = on
+			if not game.netted():
+				f.charging = on
 			if on:
-				f.press("energia")
+				game.order("energia")
 		"pausa":
 			if on:
 				_roles.clear()
+				_push = Vector2.ZERO
 				game.pause(true)
 		"desperta":
 			if on:
-				game.awaken(game.my_team)
+				game.order("desperta")
 		"equipa":
 			if on and game.drill:
 				game.crown()
@@ -188,18 +191,21 @@ func _do(key: String, on: bool) -> void:
 				game.teach(game.habit + 1)
 		"s0", "s1", "s2":
 			if on:
-				if not game.rescue(game.my_team, int(key.right(1))):      # a levar, um toque basta: ele vem buscar-te
+				# A levar, um toque basta: ele vem buscar-te.
+				if game.netted() and f.trapped():
+					game.order("resgate" + key.right(1))
+				elif game.netted() or not game.rescue(game.my_team, int(key.right(1))):
 					_press_t[int(key.right(1))] = 0.0
 			elif _press_t.has(int(key.right(1))):
 				_press_t.erase(int(key.right(1)))
-				game.call_support(game.my_team, int(key.right(1)))
+				game.order("apoio" + key.right(1))
 		"":
 			pass
 		_:
 			if key == "ataque":
 				_hold = 0.0 if on else -1.0
 			if on:
-				f.press(key)
+				game.order(key)
 				if OS.has_feature("android"):
 					Input.vibrate_handheld(8, 0.2)
 
@@ -215,21 +221,45 @@ func _key(event: InputEventKey) -> void:
 				var free: Array = [0, 1, 2].filter(func(k): return k != game.sides[game.my_team].lead)
 				var slot: int = free[0 if event.physical_keycode == KEY_Q else 1]
 				if event.shift_pressed:
-					game.change_leader(game.my_team, slot)
+					game.order("lider%d" % slot)
 				else:
-					game.call_support(game.my_team, slot)
+					game.order("apoio%d" % slot)
 		KEY_ESCAPE, KEY_BACK:
 			if on:
 				game.pause(true)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and game != null:
-		if game.phase in ["menu", "fim"]:
+		if game.phase == "menu" and game.net.role != "":
+			_leave_room()
+		elif game.phase in ["menu", "fim"]:
 			game.quit_match()
 		else:
-			game.pause(not game.paused)
+			game.pause(_menu == null)
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and game != null and game.phase == "luta" and OS.has_feature("mobile"):
 		game.pause(true)
+
+# ---- o braço de ferro
+
+func lock_starts() -> void:
+	_mark_kick = 1.0
+
+## Quem está a ganhar, e o ATAQUE a pedir dedos.
+func _draw_lock(u: float) -> void:
+	var lean: float = game.lock.lean * (1.0 if game.my_team == 0 else -1.0)
+	var w := (62.0 if not tall() else 74.0) * u
+	var h := 4.6 * u
+	var at := Vector2(size.x * 0.5 - w * 0.5, size.y * (0.76 if not touch else 0.25))
+	var beat := 1.0 + 0.10 * sin(_clock * 26.0)
+	_slab(at.x - 0.8 * u, at.y - 0.8 * u, w + 1.6 * u, h + 1.6 * u, h * 0.4, Color(0.03, 0.04, 0.08, 0.85))
+	var cut := w * (0.5 + 0.5 * lean)
+	_slab(at.x, at.y, cut, h, h * 0.35, BLUE)
+	_slab(at.x + cut, at.y, w - cut, h, h * 0.35, RED)
+	draw_circle(at + Vector2(cut, h * 0.5), h * 0.72 * beat, Color.WHITE)
+	words(tr("CARREGA NO ATAQUE!"), at + Vector2(w * 0.5, -4.2 * u), 5.4 * u * beat, SUN, true)
+	if touch and keys.has("ataque"):
+		var spot: Array = keys["ataque"]
+		draw_arc(spot[0], float(spot[1]) * (1.12 + 0.12 * absf(sin(_clock * 13.0))), 0.0, TAU, 40, SUN, 0.9 * u, true)
 
 ## A última marca que cabia já lá está.
 func marked(_team: int) -> void:
@@ -250,7 +280,7 @@ func _process(dt: float) -> void:
 		# Manter o ATAQUE: o próximo golpe que entrar dá passagem ao REMATE.
 		_hold += dt
 		if _hold > game.marks.HOLD and game.marks.many(game.leader(1 - game.my_team)) > 0:
-			game.leader(game.my_team).press("remate")
+			game.order("remate")
 	_said_t -= dt
 	_round_t -= dt
 	_poor_t -= dt
@@ -278,7 +308,9 @@ func _process(dt: float) -> void:
 		var f = game.leader(game.my_team)
 		if not touch:
 			_push = Vector2(int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A)), int(Input.is_physical_key_pressed(KEY_W)) - int(Input.is_physical_key_pressed(KEY_S))).limit_length(1.0)
-		if game.brain_of(game.my_team) == null:
+		if game.netted():
+			game.net.stick(game.stick_world(_push), _push, _roles.values().has("guarda") or Input.is_physical_key_pressed(KEY_H), _roles.values().has("energia") or Input.is_physical_key_pressed(KEY_N))
+		elif game.brain_of(game.my_team) == null:
 			f.go = game.stick_world(_push)
 			f.lean = _push
 			f.guarding = _roles.values().has("guarda") or Input.is_physical_key_pressed(KEY_H)
@@ -287,7 +319,7 @@ func _process(dt: float) -> void:
 			_press_t[slot] += dt
 			if _press_t[slot] > HOLD_LEAD:
 				_press_t.erase(slot)
-				game.change_leader(game.my_team, slot)
+				game.order("lider%d" % slot)
 	queue_redraw()
 
 ## As saídas que tens à mão enquanto levas: botão -> ícone.
@@ -435,9 +467,13 @@ func _draw() -> void:
 	else:
 		_draw_combo(u)
 	_draw_words(u)
+	if game.lock.on():
+		_draw_lock(u)
 	_draw_card(u)
 	if _round_t > 0.0:
 		_draw_round(u)
+	if game.netted() and game.net.stall > 0.8:
+		words(tr("À ESPERA DO RIVAL…"), Vector2(mid.x, size.y * 0.30), 5.0 * u, PALE, true)
 	if _said_t > 0.0:
 		var k := clampf(_said_t / 0.2, 0.0, 1.0)
 		words(_said, Vector2(mid.x, size.y * 0.42), (17.0 if not tall() else 15.0) * u * (1.0 + 0.4 * (1.0 - k)), Color(SUN, k), true)
@@ -878,7 +914,7 @@ func _tile(skin: int, side: float, ring: Color, act: Callable, mark := "") -> Bu
 ## Um campo de batalha: a imagem dele com o nome por baixo; o escolhido tem a moldura acesa.
 func _field(id: String, side: float) -> Button:
 	var b := Button.new()
-	var on: bool = id == game.place
+	var on: bool = id == (game.net.there if _guest() else game.place)
 	var tall_ := side * 0.50
 	b.name = "campo_" + id
 	b.focus_mode = Control.FOCUS_NONE
@@ -900,7 +936,10 @@ func _field(id: String, side: float) -> Button:
 		b.draw_rect(Rect2(edge, tall_ - edge - px * 1.25, side - edge * 2.0, px * 1.25), Color(0.04, 0.04, 0.07, 0.72))
 		b.draw_string(font, Vector2((side - wide_) * 0.5, tall_ - edge - px * 0.30), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, SUN if on else PALE))
 	b.pressed.connect(func():
+		if _guest():
+			return                               # o campo é de quem criou a sala
 		game.change_place(id)
+		game.net.field(id)
 		open_menu())
 	return b
 
@@ -938,13 +977,82 @@ func _half_sheet() -> VBoxContainer:
 	column.set_meta("fundo", back)
 	return column
 
+# ---- a dois, na mesma Wi-Fi
+
+var _rooms := false                      # a folha das salas está aberta
+
+func _guest() -> bool:
+	return game.net != null and game.net.role == "client"
+
+## As salas que há por perto. Quem cria uma volta ao menu da equipa e espera lá.
+func show_rooms() -> void:
+	_drop(_menu)
+	_rooms = true
+	_menu = _sheet(0.82)
+	_menu.add_child(_line(tr("2 JOGADORES"), 8.0 * unit, PALE, true))
+	_menu.add_child(_line(tr("Todos na mesma Wi-Fi, ou no ponto de acesso de um dos telemóveis"), 2.6 * unit, SUN))
+	if game.net.finder.matches.is_empty():
+		_menu.add_child(_line(tr("À procura de salas…"), 3.4 * unit, Color(PALE, 0.75)))
+	for room in game.net.finder.matches:
+		var row := _row()
+		row.add_child(_tile(clampi(int(room.skin), 0, 11), 12.0 * unit, BLUE, _enter.bind(room)))
+		row.add_child(_plate(String(room.phone), true, _enter.bind(room), 4.4 * unit))
+		_menu.add_child(row)
+	var last := _row()
+	last.add_child(_plate(tr("VOLTAR"), false, _leave_room, 3.8 * unit))
+	last.add_child(_plate(tr("CRIAR SALA"), true, func():
+		_rooms = false
+		if not game.net.host():
+			_rooms = true
+			return
+		open_menu(), 4.8 * unit))
+	_menu.add_child(last)
+
+func _enter(room: Dictionary) -> void:
+	_rooms = false
+	game.net.join(String(room.ip), int(room.port))
+	open_menu()
+
+func _leave_room() -> void:
+	_rooms = false
+	game.net.leave()
+	open_menu()
+
+func room_changed() -> void:
+	if game.phase == "menu":
+		if _rooms:
+			show_rooms()
+		else:
+			open_menu()
+	elif game.phase == "fim" and _menu != null:
+		show_result(game._winner == game.my_team)
+
+func room_closed(why: String) -> void:
+	if game.phase == "menu":
+		_rooms = false
+		open_menu()
+		shout_menu(why)
+	elif game.phase == "fim":
+		show_result(game._winner == game.my_team)
+
+## Uma frase por baixo do título do menu, por uns segundos.
+func shout_menu(text: String) -> void:
+	var line := _line(text, 3.0 * unit, RED)
+	_menu.add_child(line)
+	_menu.move_child(line, 1)
+
 ## Escolher a equipa: três lugares em cima (o primeiro entra a lutar) e os doze robôs em baixo.
 func open_menu() -> void:
 	_drop(_menu)
 	_menu = _half_sheet()
 	var wide := not tall()
 	_menu.add_child(_line(tr("LUTA 1v1"), (6.0 if wide else 7.2) * unit, PALE, true))
-	_menu.add_child(_line(tr("SALA DE TREINO") if game.place == "treino" else tr("1 CONTRA 1 · COM 2 ASSISTENTES"), 2.6 * unit, SUN))
+	var net = game.net
+	var duo: bool = net != null and net.role != ""
+	var about := tr("SALA DE TREINO") if game.place == "treino" else tr("1 CONTRA 1 · COM 2 ASSISTENTES")
+	if duo:
+		about = "%s · %s" % [tr("SALA"), net.rival] if net.inside else (tr("À ESPERA DE UM RIVAL…") if net.role == "host" else tr("A ENTRAR NA SALA…"))
+	_menu.add_child(_line(about, 2.6 * unit, SUN))
 	var team := _row()
 	for k in 3:
 		var column := VBoxContainer.new()
@@ -968,6 +1076,8 @@ func open_menu() -> void:
 				# Já lá está: trocam de lugar.
 				game.picks[where] = game.picks[_slot]
 			game.picks[_slot] = skin
+			if net != null and net.ready_here:
+				net.want(false)                    # mudaste de equipa: já não estás pronto
 			_slot = (_slot + 1) % 3
 			game.save_choices()
 			game.show_team()
@@ -987,7 +1097,10 @@ func open_menu() -> void:
 	_menu.add_child(knows)
 	var row := _row()
 	var drill: bool = game.place == "treino"
-	if drill:
+	if duo:
+		var both: String = tr("O RIVAL ESTÁ PRONTO") if net.ready_there else (tr("O RIVAL ESTÁ A ESCOLHER") if net.inside else " ")
+		row.add_child(_line(both, 2.9 * unit, SUN if net.ready_there else Color(PALE, 0.8)))
+	elif drill:
 		_habits(row, open_menu, 2.7 * unit)
 	else:
 		for k in 3:
@@ -998,12 +1111,24 @@ func open_menu() -> void:
 	_menu.add_child(row)
 	var fields := _row()
 	for id in game.PLACES:
-		fields.add_child(_field(id, (18.0 if wide else 25.0) * unit))
+		if not duo or id != "treino":
+			fields.add_child(_field(id, (18.0 if wide else 25.0) * unit))
 	_menu.add_child(fields)
 	var last := _row()
-	last.add_child(_plate(tr("SAIR"), false, func(): game.quit_match(), 3.2 * unit))
-	if touch:
+	last.add_child(_plate(tr("SAIR"), false, func():
+		if duo:
+			_leave_room()
+		else:
+			game.quit_match(), 3.2 * unit))
+	if touch and not duo:
 		last.add_child(_plate(tr("DEITADO") if tall() else tr("AO ALTO"), false, func(): game.turn_screen(not game.upright), 3.2 * unit))
+	if duo:
+		last.add_child(_plate(tr("PRONTO"), net.ready_here, func(): net.want(not net.ready_here), 4.6 * unit))
+		_menu.add_child(last)
+		return
+	last.add_child(_plate(tr("2 JOGADORES"), false, func():
+		game.net.seek()
+		show_rooms(), 3.2 * unit))
 	last.add_child(_plate(tr("TREINAR") if drill else tr("LUTAR"), true, func():
 		_drop(_menu)
 		_menu = null
@@ -1030,7 +1155,7 @@ func show_pause(on: bool, help := false) -> void:
 		_drill_pause()
 		return
 	_menu = _sheet(0.76)
-	_menu.add_child(_line(tr("PAUSA"), 8.0 * unit, PALE, true))
+	_menu.add_child(_line(tr("PAUSA") if not game.netted() else tr("AJUDA"), 8.0 * unit, PALE, true))
 	var how := GridContainer.new()
 	how.columns = 2
 	how.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -1059,6 +1184,8 @@ func show_pause(on: bool, help := false) -> void:
 
 func _leave_match() -> void:
 	game.paused = false
+	if game.netted():
+		game.net.leave()
 	close_menu()
 	game.open_menu()
 
@@ -1100,6 +1227,13 @@ func show_result(won: bool) -> void:
 	last.add_child(_plate(tr("EQUIPA"), false, func():
 		close_menu()
 		game.open_menu(), 4.0 * unit))
+	if game.net.inside:
+		# A dois: começa quando os dois quiserem.
+		var wait: bool = game.net.ready_here
+		_menu.add_child(_line(tr("À ESPERA DO RIVAL…") if wait else (tr("O RIVAL QUER OUTRA") if game.net.ready_there else " "), 3.0 * unit, SUN))
+		last.add_child(_plate(tr("OUTRA VEZ"), not wait, func(): game.net.want(not wait), 5.4 * unit))
+		_menu.add_child(last)
+		return
 	last.add_child(_plate(tr("OUTRA VEZ"), true, func():
 		close_menu()
 		game.start(game.picks, game.level), 5.4 * unit))

@@ -469,6 +469,31 @@ func marks() -> void:
 	var signed: bool = [1, 2].all(func(k): return g.pilots[g.sides[0].crew[k]].state == "ult" and g.pilots[g.sides[0].crew[k]].clip.ends_with("_remate"))
 	await frames(110)
 	check(signed and [1, 2].all(func(k): return g.pilots[g.sides[0].crew[k]].state == "fora"), "The ones who left a mark come to sign the finisher, and leave")
+	# O braço de ferro: dois golpes ao mesmo tempo, e ganha quem carregar mais depressa.
+	for quick in [0, 1]:
+		fresh([0, 1, 2], [10, 5, 6], 2.0)
+		g.lock._wait = 0.0
+		me = g.leader(0)
+		foe = g.leader(1)
+		me.press("ataque")
+		foe.press("ataque")
+		var met: bool = await until(func(): return g.lock.on(), 1.0)
+		var full: float = g.sides[1 - quick].life
+		var k := [0]
+		var over: bool = await until(func():
+			k[0] += 1
+			if k[0] % 8 == 0:
+				g.leader(quick).press("ataque")
+			if k[0] % 20 == 0:
+				g.leader(1 - quick).press("ataque")
+			return not g.lock.on(), 3.2)
+		check(met and over and g.sides[1 - quick].life < full and g.leader(1 - quick).state == "atingido" and g.sides[quick].life == Rules.LIFE,
+			"Two blows at the same time lock together, and team %d wins by tapping faster" % quick)
+	fresh([0, 1, 2], [10, 5, 6], 6.0)
+	g.lock._wait = 0.0
+	g.leader(0).press("investida")
+	g.leader(1).press("investida")
+	check(await until(func(): return g.lock.on(), 1.5) and await until(func(): return not g.lock.on(), 3.2) and g.sides.all(func(s): return s.life == Rules.LIFE), "Two dashes do too, and a draw throws both back unhurt")
 	# Uma direção já não acaba o combo: o ATAQUE volta à sequência, e cada uma só vale uma vez.
 	fresh([0, 7, 10], [5, 1, 3])
 	me = g.leader(0)
@@ -718,6 +743,7 @@ func shadow() -> void:
 	for fight in 10:
 		fresh([7, 3, 10], [0, 1, 5], 9.0)
 		seed(fight + 1)
+		g.dice.seed = fight + 1
 		var b = Brain.new()
 		b.setup(g, 0, 2)
 		g.sides[0].brain = b
