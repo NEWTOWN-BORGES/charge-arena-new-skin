@@ -6,7 +6,7 @@ const Net = preload("res://scripts/fight/fight_net.gd")
 var failures := 0
 var host
 var guest
-var bloom := false                       # é a vez do BROTO se transformar
+var bloom := false                       # é a vez de se transformarem
 var hands := {}                         # quem -> os comandos ao acaso que está a dar
 
 func check(ok: bool, description: String) -> void:
@@ -52,10 +52,10 @@ func play(g, dice: RandomNumberGenerator) -> void:
 		hand.charge = dice.randf() < 0.10
 	var way := to.normalized()
 	g.net.stick(way * hand.lean.y + way.cross(Vector3.UP) * hand.lean.x, hand.lean, hand.guard, hand.charge)
-	# À espera de que o BROTO se transforme: ninguém faz mais nada.
+	# À espera de que os dois se transformem: ninguém faz mais nada.
 	if bloom:
 		g.net.stick(Vector3.ZERO, Vector2.ZERO, false, false)
-		if g == guest and g.can_awake(1) and dice.randf() < 0.3:
+		if g.can_awake(g.my_team) and dice.randf() < 0.3:
 			g.order("desperta")
 		return
 	if dice.randf() < 0.22:
@@ -86,7 +86,7 @@ func run() -> void:
 	await process_frame
 	host.change_place("navio")
 	guest.change_place("treino")
-	host.picks = [0, 7, 10]
+	host.picks = [7, 0, 10]
 	guest.picks = [3, 5, 9]
 	check(host.net.host(), "One player opens a room")
 	host.hud.open_menu()
@@ -101,7 +101,7 @@ func run() -> void:
 	guest.net.want(true)
 	check(await until(func(): return host.net.live and guest.net.live, 8.0), "Both ready: it starts")
 	check(guest.place == "navio" and host.my_team == 0 and guest.my_team == 1 and host.sides.all(func(s): return s.brain == null) and guest.sides.all(func(s): return s.brain == null)
-		and range(6).all(func(k): return host.pilots[k].skin == guest.pilots[k].skin) and guest.leader(1).skin == 3 and guest.leader(0).skin == 0, "Same ring, same six robots, each player with their own team and no computer")
+		and range(6).all(func(k): return host.pilots[k].skin == guest.pilots[k].skin) and guest.leader(1).skin == 3 and guest.leader(0).skin == 7, "Same ring, same six robots, each player with their own team and no computer")
 	# A mesma luta nos dois, com o convidado a desenhar mais devagar.
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 11
@@ -141,16 +141,17 @@ func run() -> void:
 	host.net.want(true)
 	guest.net.want(true)
 	check(await until(func(): return host.net.live and guest.net.live, 6.0), "Another one, when both want it")
-	# Desta vez o BROTO entra já com pouca vida, para se transformar: os dois veem o mesmo, e a luta em flor também é igual nos dois.
+	# Desta vez entram os dois já com pouca vida, para se transformarem: o campo parte-se em dois mundos, igual nos dois ecrãs.
 	for g in [host, guest]:
+		g.sides[0].life = 380.0
 		g.sides[1].life = 380.0
 	bloom = true
-	var opened: bool = await until_step(func(): return [host, guest].all(func(g): return g.leader(1).skin == 83 and g.phase == "luta"), dice, 1500)
-	check(opened and [host, guest].all(func(g): return g.forms.who == g.leader(1) and g.garden._open), "BROTO blooms on both screens")
+	var opened: bool = await until_step(func(): return [host, guest].all(func(g): return g.leader(0).skin == 87 and g.leader(1).skin == 83 and g.phase == "luta"), dice, 2400)
+	check(opened and [host, guest].all(func(g): return g.forms.who != null and g.garden._open and g.forms.world.on(7)), "BROTO blooms and FAÍSCA becomes the thunder god, on both screens")
 	bloom = false
 	var right: int = guest.net.fixes
-	await fight(600, dice)
-	check(guest.net.fixes == right and guest.net.tick > 420, "And fighting in bloom is the same on both (%d corrections)" % (guest.net.fixes - right))
+	await fight(900, dice)
+	check(guest.net.fixes == right and guest.net.tick > 420, "And fighting between two worlds is the same on both (%d corrections)" % (guest.net.fixes - right))
 	guest.net.leave()
 	check(await until(func(): return not host.net.live, 6.0) and host.sides[1].brain != null, "If one leaves, the other finishes against the computer")
 	for g in [host, guest]:
