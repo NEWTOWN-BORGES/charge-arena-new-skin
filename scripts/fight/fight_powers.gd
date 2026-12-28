@@ -5,6 +5,7 @@ extends Node3D
 
 const Rules = preload("res://scripts/fight/fight_rules.gd")
 const Robots = preload("res://scripts/presentation/robots.gd")
+const Props = preload("res://scripts/fight/fight_props.gd")
 
 var game
 var shots: Array = []          # {node, at, vel, by, life, size, h, home, tone, kind, puff}
@@ -18,11 +19,20 @@ func clear() -> void:
 		for item in list:
 			if item.get("node") != null and is_instance_valid(item.node):
 				item.node.queue_free()
+			_drop(item)
+	for z in fields:
+		_drop(z)
 	shots = []
 	fields = []
 	beams = []
 	turrets = []
 	_wait = []
+
+## Os objetos que um disparo ou um campo ainda tenha no ringue.
+func _drop(item: Dictionary) -> void:
+	for node in item.get("nodes", []) + [item.get("cord")]:
+		if node != null and is_instance_valid(node):
+			node.queue_free()
 
 func _after(seconds: float, call: Callable) -> void:
 	_wait.append([seconds, call])
@@ -57,10 +67,24 @@ func bolt(f) -> void:
 	if f.blade():
 		node = _crescent(1.5, f.shot)
 		node.basis = Basis.looking_at(way, Vector3.UP) * Basis(Vector3.BACK, randf_range(-0.7, 0.7))
-	else:
-		node = game.look.Light.ball(self, from, 0.16, f.shot)
-		game.fx.muzzle(from, way, f.shot, 0.05, 2, 0.5)
-	_launch(f, node, from, way * 27.0, 0.42, blow(10.0, "leve", f.shot, {"para": 0.02, "brilho": 0.6, "atordoa": 0.30, "lamina": f.blade()}), 0.9, 0.0)
+	var h := blow(10.0, "leve", f.shot, {"para": 0.02, "brilho": 0.6, "atordoa": 0.30, "lamina": f.blade()})
+	if f.blade():
+		_launch(f, node, from, way * 27.0, 0.42, h, 0.9, 0.0)
+		return
+	# Cada um dispara uma coisa dele: a carga de plasma, a bala, a lua, o peso, o parafuso, a seringa, a bala de canhão, a roda dentada.
+	var form: Array = Props.SHOTS.get(String(f.kit.a), Props.SHOTS.explosao)
+	game.fx.muzzle(from, way, f.shot, 0.05, 2, 0.5)
+	_object(f, form[0], form[1], from, way * 27.0, 0.42, h, 0.9, 0.0, form[2], form[3])
+
+## Dispara um objeto: `turns` voltas por segundo, sobre o eixo do voo (`ahead`) ou às cambalhotas.
+func _object(f, what: String, big: float, at: Vector3, vel: Vector3, size: float, h: Dictionary, life: float, home: float, turns: float, ahead: bool, kind := "") -> Dictionary:
+	var node: Node3D = game.props.put(what, f, big)
+	if what == "bala":
+		node.add_child(game.Ninja._tail(h.tom, 0.62, 0.030))
+	var one := _launch(f, node, at, vel, size, h, life, home, kind)
+	one.merge({"roll": turns * TAU, "turned": randf() * TAU, "ahead": ahead, "big": big})
+	node.basis = Props.facing(vel, 0.0, big)
+	return one
 
 func _launch(f, node: Node3D, at: Vector3, vel: Vector3, size: float, h: Dictionary, life: float, home: float, kind := "") -> Dictionary:
 	node.position = at
@@ -93,38 +117,13 @@ func _crescent(size: float, tone: Color) -> Node3D:
 	add_child(node)
 	return node
 
-func _piece(f, part: String, scale_: float) -> Node3D:
-	var node := Node3D.new()
-	add_child(node)
-	game.look.piece(node, part, game.look.paint_of(f))
-	node.scale = Vector3.ONE * scale_
-	return node
-
-## A sucata que fica no lugar de quem trocou: a forma do robô em peças, que caem.
+## A sucata que fica no lugar de quem trocou: peças dele, com as cores dele, que caem.
 func decoy(f) -> void:
 	var tone: Color = game.tone_of(f.team)
-	var body: Color = Color(String(Robots.colors(f.skin, tone).get("shell", tone).to_html(false))) if Robots.colors(f.skin, tone).has("shell") else tone
-	for k in 12:
-		var box := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(randf_range(0.10, 0.26), randf_range(0.10, 0.24), randf_range(0.10, 0.22))
-		box.mesh = mesh
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = [body, tone, Color("55585f")][k % 3]
-		mat.metallic = 0.3
-		mat.roughness = 0.5
-		box.material_override = mat
-		box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		game.look.add_child(box)
-		var from: Vector3 = f.position + Vector3(randf_range(-0.35, 0.35), 0.2 + k * 0.15, randf_range(-0.3, 0.3))
-		var out := Vector3(randf_range(-1.7, 1.7), randf_range(0.5, 3.4), randf_range(-1.7, 1.7))
-		var turn := Vector3(randf_range(-7, 7), randf_range(-7, 7), randf_range(-7, 7))
-		game.look.act(box, 1.1, func(n: Node3D, x: float, _d: float) -> void:
-			var t := x * 1.1
-			n.position = from + out * t + Vector3(0, -8.5 * t * t, 0)
-			n.position.y = maxf(n.position.y, 0.1)
-			n.rotation = turn * minf(t, 0.6)
-			n.scale = Vector3.ONE * minf((1.0 - x) * 4.0, 1.0))
+	for k in 9:
+		var from: Vector3 = f.position + Vector3(randf_range(-0.35, 0.35), 0.25 + k * 0.17, randf_range(-0.3, 0.3))
+		var out := Vector3(randf_range(-1.9, 1.9), randf_range(0.8, 3.8), randf_range(-1.9, 1.9))
+		game.props.toss(game.props.put("peca%d" % (k % 4), f, randf_range(0.9, 1.15)), from, out, 1.3)
 	game.fx.smoke(f.chest(), Color("f4efe6"), 14, 1.1, 0.6, 0.8, 0.3)
 	game.fx.sparks(f.chest(), tone, 12, 6.0, 0.08, 0.4)
 
@@ -140,8 +139,8 @@ func fire(f, what: String, n: int) -> void:
 	var from: Vector3 = f.mouth()
 	match what:
 		"explosao":
-			var node: Node3D = look.Light.ball(self, from, 0.42, tone)
-			_launch(f, node, from, way * 21.0, 0.8, blow(92.0, "longe", tone, {"forte": true, "para": 0.12, "brilho": 1.5}), 1.4, 1.6, "rebenta")
+			var shot := _object(f, "celula", 1.35, from, way * 21.0, 0.8, blow(92.0, "longe", tone, {"forte": true, "para": 0.12, "brilho": 1.5}), 1.4, 1.6, 1.3, true, "rebenta")
+			look.Light.ball(shot.node, Vector3.ZERO, 0.24, tone)
 			game.fx.muzzle(from, way, tone, 0.08, 6, 1.2)
 			look.ring(from, 0.3, 1.5, 0.08, tone, 0.3).basis = Basis.looking_at(way) * Basis(Vector3.RIGHT, PI * 0.5)
 			game.sound.at("explode", from, 0.7, 1.25)
@@ -152,7 +151,7 @@ func fire(f, what: String, n: int) -> void:
 		"morteiro":
 			var spot: Vector3 = enemy.position + enemy.vel * Vector3(0.35, 0, 0.35) + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8)) * n
 			spot = game.map.near(spot)
-			var node := _piece(f, "fx_missile", 1.25)
+			var node: Node3D = game.props.put("morteiro", f, 1.05)
 			look.fly(node, from + Vector3(0, 0.4, 0), spot, 0.85, 5.0, tone)
 			look.landing(spot, 2.0, 0.85, tone)
 			game.fx.muzzle(from, Vector3.UP, tone, 0.08, 4, 0.8)
@@ -160,22 +159,24 @@ func fire(f, what: String, n: int) -> void:
 			_after(0.85, func() -> void: _burst(f, spot, 2.3, blow(40.0, "varre", tone, {"forte": n == 2, "para": 0.07})))
 		"metralhadora":
 			var wide := Vector3(randf_range(-0.05, 0.05), randf_range(-0.03, 0.04), randf_range(-0.05, 0.05))
-			var node: Node3D = look.Light.ball(self, from, 0.10, tone)
-			_launch(f, node, from, (way + wide).normalized() * 34.0, 0.42, blow(9.5, "leve", tone, {"para": 0.012, "brilho": 0.55, "atordoa": 0.28}), 0.5, 0.0)
+			_object(f, "bala", 2.4, from, (way + wide).normalized() * 34.0, 0.42, blow(9.5, "leve", tone, {"para": 0.012, "brilho": 0.55, "atordoa": 0.28}), 0.5, 0.0, 4.0, true)
+			game.props.shell_out(from, way)
 			game.fx.muzzle(from, way, tone, 0.04, 2, 0.6)
 			game.sound.at("disparo", from, 0.45, 1.25)
 			f.vel -= flat * 0.7
 		"gravidade":
 			var spot: Vector3 = enemy.position
 			spot.y = 0.0
-			fields.append({"kind": "gravidade", "at": spot, "by": f, "left": 1.35, "t": 0.0, "radius": 3.0, "held": false})
+			var rocks := []
+			for k in 7:
+				rocks.append(game.props.put("meteoro%d" % (k % 2), null, 0.01))
+			fields.append({"kind": "gravidade", "at": spot, "by": f, "left": 1.35, "t": 0.0, "radius": 3.0, "held": false, "nodes": rocks})
 			look.gravity_well(spot, 3.0, 1.4, tone)
 			look.mark(spot, 6.4, look.Light.Mark.VORTEX, tone, 1.4, 0.6)
 			game.sound.at("ability_slow", spot, 0.9)
 		"orbes":
 			var side: Vector3 = flat.cross(Vector3.UP) * (n - 1) * 0.9
-			var node: Node3D = look.Light.ball(self, f.chest(), 0.30, tone)
-			_launch(f, node, f.chest() + side + Vector3(0, 1.0, 0), (side * 3.0 + Vector3(0, 3.0, 0) + flat * 5.0), 0.62, blow(33.0, "medio", tone, {"para": 0.05}), 2.6, 9.0)
+			_object(f, "lua%d" % n, 1.05, f.chest() + side + Vector3(0, 1.0, 0), (side * 3.0 + Vector3(0, 3.0, 0) + flat * 5.0), 0.62, blow(33.0, "medio", tone, {"para": 0.05}), 2.6, 9.0, 0.7, false)
 			game.sound.at("ability_magnet", f.chest(), 0.5, 1.2 + 0.1 * n)
 		"raizes":
 			fields.append({"kind": "raizes", "at": f.position + flat * 1.4, "way": flat, "by": f, "left": 0.75, "t": 0.0, "n": 0, "hit": false})
@@ -196,9 +197,10 @@ func fire(f, what: String, n: int) -> void:
 			game.shake(0.7)
 			game.sound.at("cai", f.position, 1.0, 0.8)
 			game.sound.at("explode", f.position, 0.6, 0.8)
-			fields.append({"kind": "abalo", "at": f.position, "way": flat, "by": f, "left": 0.45, "t": 0.0, "hit": false})
+			fields.append({"kind": "abalo", "at": f.position, "way": flat, "by": f, "left": 0.45, "t": 0.0, "n": 0, "hit": false})
 		"couraca":
 			f.armor = 7.0
+			game.props.plate(f)
 			look.aura(f.id, "couraca", tone, 7.0, 1.2)
 			look.ring(f.position + Vector3(0, 0.8, 0), 2.2, 0.5, 0.07, tone, 0.4)
 			game.sound.at("cristal", f.chest(), 0.9)
@@ -223,7 +225,7 @@ func fire(f, what: String, n: int) -> void:
 			elif _near(f, 2.9):
 				game.strike(f, enemy, blow(64.0, "medio", tone, {"forte": true, "lamina": true, "para": 0.10, "atordoa": 0.8, "de_longe": false}))
 		"broca":
-			fields.append({"kind": "broca", "at": f.position, "way": flat, "by": f, "left": 0.62, "t": 0.0, "bite": 0.0, "n": 0})
+			fields.append({"kind": "broca", "at": f.position, "way": flat, "by": f, "left": 0.62, "t": 0.0, "bite": 0.0, "n": 0, "nodes": [game.props.put("broca", f, 1.15)]})
 			f.vel = flat * 15.0
 			game.sound.at("ability_pierce", f.chest(), 0.9)
 		"torre":
@@ -254,16 +256,18 @@ func fire(f, what: String, n: int) -> void:
 			look.tower(f.position, 0.4, 4.9, 2.2, tone, 0.5)
 			look.mark(f.position, 9.6, look.Light.Mark.BLOSSOM, tone, 0.7)
 			look.ring(f.chest(), 0.4, 4.9, 0.05, tone, 0.45)
+			_heart(f)
 			game.sound.at("desperta", f.chest(), 0.8, 1.2)
 			game.shake(0.35)
 			if _near(f, 5.2, 3.0):
 				game.strike(f, enemy, blow(58.0, "longe", tone, {"forte": true, "para": 0.10}))
 		"arpeu":
-			var node := _piece(f, "fx_missile", 0.9)
-			_launch(f, node, from, way * 30.0, 0.8, blow(30.0, "agarra", tone, {"para": 0.08, "atordoa": 1.0}), 0.62, 2.0, "gancho")
+			var shot := _object(f, "arpeu", 1.2, from, way * 30.0, 0.8, blow(30.0, "agarra", tone, {"para": 0.08, "atordoa": 1.0}), 0.62, 2.0, 1.5, true, "gancho")
+			shot.cord = game.props.cord("corda")
 			game.sound.at("saque", from, 0.7, 1.3)
 		"barril":
-			var node: Node3D = _barrel()
+			var node: Node3D = game.props.put("barril", f)
+			look.Light.ball(node, Vector3(0.0, 0.53, 0.0), 0.06, Color("ffc06a"))
 			var spot: Vector3 = game.map.near(enemy.position + enemy.vel * Vector3(0.3, 0, 0.3))
 			var seconds := clampf(f.far() / 17.0, 0.30, 0.95)
 			look.fly(node, f.chest() + flat * 0.5, spot + Vector3(0, 0.3, 0), seconds, 2.2, tone, 9.0, false)
@@ -283,6 +287,7 @@ func fire(f, what: String, n: int) -> void:
 				game.strike(f, enemy, blow(84.0, "lanca", tone, {"forte": true, "lamina": true, "para": 0.13, "brilho": 1.4}))
 		"clarao":
 			look.flare(f.chest() + flat * 1.2 + Vector3(0, 1.2, 0))
+			_sun(f.chest() + flat * 1.2 + Vector3(0, 1.2, 0), flat)
 			game.sound.at("ability_blast", f.chest(), 0.9, 1.3)
 			if f.far() < 7.5 and f.ahead().dot((enemy.position - f.position).normalized()) > 0.2:
 				if enemy.state == "guarda":
@@ -293,6 +298,9 @@ func fire(f, what: String, n: int) -> void:
 					game.hud.dazzle(0.8)
 		"iman":
 			game.sound.at("ability_magnet", from, 0.9)
+			game.props.run(game.props.put("iman", f, 1.0), 0.62, func(n: Node3D, x: float, _d: float) -> void:
+				var open := minf(x * 7.0, 1.0) * minf((1.0 - x) * 7.0, 1.0)
+				n.transform = Transform3D(Props.facing(f.aim_way(), 0.10 * sin(x * 60.0) * (1.0 - x), maxf(1.15 * open, 0.01)), f.mouth() + f.aim_way() * 0.25))
 			for k in 5:
 				_after(k * 0.05, func() -> void: look.bolts.stroke([from, enemy.chest()], 0.05, tone, 0.2, 0.3))
 			if f.far() < 14.5 and game.strike(f, enemy, blow(22.0, "agarra", tone, {"para": 0.05, "atordoa": 0.95})) == "acerta":
@@ -303,36 +311,33 @@ func fire(f, what: String, n: int) -> void:
 		_:
 			game.sound.at("ability_" + icon, f.chest(), 0.7)
 
-func _barrel() -> Node3D:
-	var root := Node3D.new()
-	for part in [[0.27, 0.68, 0.0, Color("8a5a34")], [0.285, 0.06, 0.19, Color("ffcf5a")], [0.285, 0.06, -0.19, Color("ffcf5a")]]:
-		var node := MeshInstance3D.new()
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = part[0]
-		mesh.bottom_radius = part[0]
-		mesh.height = part[1]
-		mesh.radial_segments = 14
-		node.mesh = mesh
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = part[3]
-		node.material_override = mat
-		node.position.y = part[2]
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(node)
-	return root
+## Cinco peças de sucata, todas diferentes.
+func _scraps(_f) -> Array:
+	var first := randi() % 7
+	return range(5).map(func(k: int) -> Node3D: return game.props.scrap(first + k, randf_range(0.85, 1.05)))
 
-func _scraps(f) -> Array:
-	var out := []
-	for k in 5:
-		var node := _piece(f, "fx_wall_block", randf_range(0.34, 0.5))
-		out.append(node)
-	return out
+## O coração da BATIDA: aparece por cima dela, bate duas vezes e desfaz-se.
+func _heart(f) -> void:
+	game.props.run(game.props.put("coracao", f, 0.01), 0.80, func(n: Node3D, x: float, _d: float) -> void:
+		var t := x * 0.80
+		var beat := exp(-pow((t - 0.10) * 13.0, 2.0)) + 0.8 * exp(-pow((t - 0.34) * 13.0, 2.0))
+		var size := (0.85 + 0.40 * beat) * minf(t * 14.0, 1.0) * minf((0.80 - t) * 7.0, 1.0)
+		var at: Vector3 = f.chest() + Vector3(0, 1.45 + 0.35 * x, 0)
+		n.transform = Transform3D(Props.facing((game.camera.global_position - at) * Vector3(1, 0.4, 1), 0.10 * sin(t * 9.0), maxf(size, 0.01)), at))
+
+## O sol do HÉLIO: o aro de ouro abre-se, roda e desaparece na luz.
+func _sun(at: Vector3, way: Vector3, size := 0.85, seconds := 0.55) -> void:
+	game.props.run(game.props.put("sol", null, 0.01), seconds, func(n: Node3D, x: float, _d: float) -> void:
+		var open := 1.0 - pow(1.0 - minf(x * 3.0, 1.0), 3.0)
+		n.transform = Transform3D(Props.facing(way, x * 3.4, maxf(size * open * (1.0 + 0.5 * x) * minf((1.0 - x) * 6.0, 1.0), 0.01)), at))
 
 ## Um rebentamento no chão: fere quem estiver a menos de `radius`.
 func _burst(f, at: Vector3, radius: float, h: Dictionary, big := false) -> void:
 	if game.phase != "luta" and game.phase != "cena":
 		return
 	game.look.explosion(at, radius, h.tom, big)
+	if big:
+		game.props.crack(at, radius * 0.48, 2.2)
 	game.sound.at("explode", at, 0.8, randf_range(0.9, 1.15))
 	var enemy = f.foe()
 	if Vector2(enemy.position.x - at.x, enemy.position.z - at.z).length() < radius + 0.4 and enemy.position.y < radius + 0.6:
@@ -419,22 +424,31 @@ func _tick_shots(dt: float) -> void:
 				game.fx.emit("spark", s.at, -(s.vel as Vector3) * 0.15, (s.tone as Color).lightened(0.3), 0.10, 0.03, 0.3)
 		if s.kind == "folha":
 			node.basis = Basis.looking_at(s.vel) * Basis(Vector3.BACK, s.life * 24.0)
+		if s.has("roll"):
+			s.turned += s.roll * dt
+			node.basis = Props.facing(s.vel, s.turned, s.big) if s.ahead else Basis(Vector3(0.36, 0.80, 0.48), s.turned).scaled(Vector3.ONE * s.big)
 		if s.kind == "gancho":
-			game.look.bolts.stroke([s.by.mouth(), s.at], 0.03, s.tone, 0.05)
-			node.basis = Basis.looking_at(s.vel).scaled(Vector3.ONE * 0.9)
+			game.props.stretch(s.cord, s.by.mouth(), s.at - (s.vel as Vector3).normalized() * 0.42, 0.10, 0.17, s.life)
 		var done: bool = s.life <= 0.0 or s.at.y < 0.02 or Vector2(s.at.x, s.at.z).length() > game.map.radius + 1.2
 		if (s.at as Vector3).distance_to(enemy.chest()) < s.size + 0.62:
 			var got: String = game.strike(s.by, enemy, s.h, s.at - (s.vel as Vector3).normalized())
 			if got != "nada":
 				done = true
 				if s.kind == "gancho" and got == "acerta":
-					fields.append({"kind": "puxa", "by": s.by, "left": 0.34, "t": 0.0, "end": ""})
+					fields.append({"kind": "puxa", "by": s.by, "left": 0.34, "t": 0.0, "end": "", "nodes": [node], "cord": s.cord})
+					shots.remove_at(k)
+					continue
 			elif enemy.state == "investida":
 				done = s.size < 0.7
 		if done:
 			if s.kind == "rebenta":
 				game.look.explosion(Vector3(s.at.x, maxf(s.at.y - 0.6, 0.0), s.at.z), 2.0, s.tone, true)
 				game.sound.at("explode", s.at, 0.8)
+			if s.kind == "gancho":
+				# Falhou: a corda traz o arpéu de volta.
+				fields.append({"kind": "recolhe", "by": s.by, "left": 0.26, "t": 0.0, "at": s.at, "nodes": [node], "cord": s.cord})
+				shots.remove_at(k)
+				continue
 			node.queue_free()
 			shots.remove_at(k)
 
@@ -454,6 +468,13 @@ func _tick_fields(dt: float) -> void:
 					# Puxa para o meio e não deixa sair; no fim esmaga.
 					enemy.position += Vector3(d.x, 0, d.z) * minf(dt * 3.2, 1.0)
 					enemy.vel *= Vector3(0.80, 1.0, 0.80)
+				# As pedras andam à roda do poço, cada vez mais perto e mais depressa.
+				for i in z.nodes.size():
+					var deep := clampf(z.t / 1.35, 0.0, 1.0)
+					var a: float = TAU * i / 7.0 + z.t * (3.0 + 9.0 * deep) + i
+					var far: float = lerpf(2.7, 0.25, deep * deep) * (0.8 + 0.1 * (i % 3))
+					var size: float = (0.20 + 0.07 * (i % 3)) * minf(z.t * 6.0, 1.0) * (1.0 - 0.6 * deep * deep)
+					z.nodes[i].transform = Transform3D(Basis(Vector3(0.6, 0.64, 0.48), z.t * 5.0 + i).scaled(Vector3.ONE * maxf(size, 0.01)), z.at + Vector3(cos(a) * far, lerpf(0.25 + 0.28 * (i % 4), 1.1, deep), sin(a) * far))
 					if z.t > 0.25 and not z.held:
 						z.held = game.strike(f, enemy, blow(18.0, "medio", Rules.tone("gravidade"), {"para": 0.03, "atordoa": 1.15})) == "acerta"
 				if z.left <= 0.0:
@@ -477,6 +498,10 @@ func _tick_fields(dt: float) -> void:
 							game.sound.at("raiz", enemy.position, 1.0, 0.8)
 			"abalo":
 				var front: float = z.t / 0.42 * 9.5
+				# O chão rompe por onde a onda passa, cada vez mais alto.
+				while z.n < 7 and front > 1.3 + z.n * 1.22:
+					game.props.wedge(z.at + z.way * (1.3 + z.n * 1.22) + z.way.cross(Vector3.UP) * randf_range(-0.25, 0.25), z.way, 0.80 + 0.09 * z.n, 1.0 + 0.04 * z.n)
+					z.n += 1
 				var d: Vector3 = enemy.position - z.at
 				var along: float = d.dot(z.way)
 				var off: float = (d - z.way * along).length()
@@ -484,6 +509,7 @@ func _tick_fields(dt: float) -> void:
 					z.hit = game.strike(f, enemy, blow(82.0, "varre", Rules.tone("abalo"), {"forte": true, "para": 0.12}), z.at) != "nada"
 			"broca":
 				if f.state in ["abilidade", "apoio"]:
+					z.nodes[0].transform = Transform3D(Props.facing(z.way, z.t * 46.0, 1.15 * minf(z.t * 12.0, 1.0) + 0.01), f.mouth() + z.way * 0.30)
 					f.vel = z.way * 14.0
 					z.bite -= dt
 					if z.bite <= 0.0 and _near(f, 2.3, 1.8):
@@ -499,7 +525,17 @@ func _tick_fields(dt: float) -> void:
 						game.strike(f, enemy, blow(30.0, "longe", Rules.tone("broca"), {"forte": true, "para": 0.12}))
 				else:
 					z.left = 0.0
+			"recolhe":
+				var back := clampf(z.t / 0.26, 0.0, 1.0)
+				var tip: Vector3 = (z.at as Vector3).lerp(f.mouth(), back * back)
+				var line: Vector3 = (z.at as Vector3) - f.mouth()
+				z.nodes[0].transform = Transform3D(Props.facing(line, 0.0, 1.2), tip)
+				game.props.stretch(z.cord, f.mouth(), tip - line.normalized() * 0.42, 0.25 * (1.0 - back), 0.10, z.t)
 			"puxa":
+				if z.has("cord"):
+					var line: Vector3 = enemy.chest() - f.mouth()
+					z.nodes[0].transform = Transform3D(Props.facing(line, 0.0, 1.2), enemy.chest() - line.normalized() * 0.30)
+					game.props.stretch(z.cord, f.mouth(), enemy.chest() - line.normalized() * 0.72, 0.0, 0.03, z.t)
 				if enemy.state in ["atingido", "voa"]:
 					var to: Vector3 = f.position + f.ahead() * 1.5 - enemy.position
 					enemy.position += to * minf(dt * 13.0, 1.0)
@@ -521,11 +557,8 @@ func _tick_fields(dt: float) -> void:
 					z.n += 1
 					_launch(f, node, node.position, (enemy.chest() - node.position).normalized() * 25.0, 0.6, blow(24.0, "medio", Rules.tone("sucata"), {"para": 0.05}), 1.1, 2.5)
 					game.sound.at("gira", node.position, 0.7)
-				if z.left <= 0.0:
-					for node in z.nodes:
-						if node != null and is_instance_valid(node):
-							node.queue_free()
 		if z.left <= 0.0:
+			_drop(z)
 			fields.remove_at(k)
 
 ## Uma raiz que rompe o ringue; cada quarta é das grandes.

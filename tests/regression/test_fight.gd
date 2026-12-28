@@ -513,6 +513,7 @@ func helpers() -> void:
 
 func powers() -> void:
 	var worked := []
+	var held := []
 	for skin in 12:
 		for key in ["a", "b"]:
 			var foe := 8 if skin != 8 else 3
@@ -521,11 +522,44 @@ func powers() -> void:
 			var what: String = me.kit[key]
 			var life: float = g.sides[1].life
 			g.sides[0].life = 500.0
+			await process_frame                  # os objetos da luta anterior saem de vez
+			var things: int = g.props.get_child_count()
 			me.press(key)
-			if await until(func(): return g.sides[1].life < life or g.sides[0].life > 501.0 or me.armor > 0.0 or g.powers.fields.size() + g.powers.turrets.size() > 0, 2.4) and me.power == what:
+			if await until(func():
+				if g.props.get_child_count() > things and not held.has(what):
+					held.append(what)
+				return g.sides[1].life < life or g.sides[0].life > 501.0 or me.armor > 0.0 or g.powers.fields.size() + g.powers.turrets.size() > 0, 2.4) and me.power == what:
 				worked.append(what)
-			await frames(70)
+			for k in 70:
+				if g.props.get_child_count() > things and not held.has(what):
+					held.append(what)
+				await step()
 	check(worked.size() == 24, "The twenty-four abilities do something: missing %s" % str(Rules.POWERS.keys().filter(func(k): return not worked.has(k))))
+	# Os objetos (art/fight/pecas.glb): cada um dispara o seu, as abilidades mostram o que usam, e nada fica esquecido no ringue.
+	var lacks := ["explosao", "morteiro", "metralhadora", "gravidade", "orbes", "abalo", "couraca", "broca", "onda", "arpeu", "barril", "clarao", "iman", "sucata"].filter(func(k): return not held.has(k))
+	check(lacks.is_empty(), "Barrels, moons, plates, harpoons, scrap: the abilities use real objects (missing %s)" % str(lacks))
+	var bare := []
+	for skin in 12:
+		fresh([skin, (skin + 1) % 12, (skin + 2) % 12], [8 if skin != 8 else 3, 0, 1], 7.0)
+		var me = g.leader(0)
+		if me.blade() or me.gardener():
+			continue
+		me.press("disparo")
+		await until(func(): return not g.powers.shots.is_empty(), 1.0)
+		if g.powers.shots.is_empty() or not (g.powers.shots[0].node as MeshInstance3D).mesh is ArrayMesh or not g.powers.shots[0].has("roll"):
+			bare.append(skin)
+	check(bare.is_empty(), "And each one shoots something of their own (%s)" % str(bare))
+	fresh([9, 4, 11], [8, 0, 1], 8.0)
+	g.leader(0).press("a")
+	await frames(20)
+	g.props.crack(Vector3.ZERO, 1.5)
+	g.props.wedge(Vector3(1, 0, 1), Vector3.FORWARD, 1.0)
+	g.props.plate(g.leader(1))
+	check(g.props.get_child_count() >= 9, "A harpoon on its rope, the broken floor and six plates in the ring")
+	fresh([9, 4, 11], [8, 0, 1], 8.0)
+	await process_frame
+	await process_frame
+	check(g.props.get_child_count() == 0, "And a new round finds it clean (%d left)" % g.props.get_child_count())
 
 func ultimates() -> void:
 	var worked := []

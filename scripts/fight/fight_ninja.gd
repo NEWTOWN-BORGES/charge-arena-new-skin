@@ -4,6 +4,8 @@ extends Node3D
 ## da substituição. Quem decide o que um golpe tira é a partida (fight_match.gd, strike).
 
 const Rules = preload("res://scripts/fight/fight_rules.gd")
+const Robots = preload("res://scripts/presentation/robots.gd")
+const Props = preload("res://scripts/fight/fight_props.gd")
 const SPEED := 31.0                    # das kunais, em metros por segundo
 const REACH := 0.36                    # segundos a direito; depois caem
 const MOST := 22                       # kunais espetadas ao mesmo tempo
@@ -37,6 +39,7 @@ static var _blade: ArrayMesh
 static var _line: ArrayMesh
 static var _card: ArrayMesh
 static var _shade: Shader
+static var _paint: Material            # o acabamento dos robôs (fight_match.gd dá-lho)
 static var _steel: StandardMaterial3D
 
 func clear() -> void:
@@ -72,62 +75,24 @@ func tick(dt: float) -> void:
 
 # ---- a kunai
 
-## A folha em losango, o punho enrolado e a argola; a ponta para -Z.
+## A dele (tools/blender/luta_pecas.py): folha de quatro faces, sulco aceso, punho de fita, argola e o pano; a ponta para -Z.
 static func shape() -> ArrayMesh:
-	if _blade != null:
-		return _blade
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var tri := func(a: Vector3, b: Vector3, c: Vector3, tone: Color) -> void:
-		var n := (c - a).cross(b - a).normalized()
-		for p in [a, b, c]:
-			st.set_color(tone)
-			st.set_normal(n)
-			st.add_vertex(p)
-	# a folha: quatro faces, a ponta comprida e os ombros junto ao punho
-	var tip := Vector3(0, 0, -0.30)
-	var back := Vector3(0, 0, 0.0)
-	var ring := [Vector3(0.062, 0, -0.055), Vector3(0, 0.020, -0.055), Vector3(-0.062, 0, -0.055), Vector3(0, -0.020, -0.055)]
-	for k in 4:
-		var tone: Color = STEEL if k % 2 == 0 else Color("a9b7c4")
-		tri.call(tip, ring[k], ring[(k + 1) % 4], tone)
-		tri.call(back, ring[(k + 1) % 4], ring[k], tone.darkened(0.18))
-	# o punho, com a fita
-	var tube := func(z0: float, z1: float, r: float, tone: Color) -> void:
-		for k in 6:
-			var a := TAU * k / 6.0
-			var b := TAU * (k + 1) / 6.0
-			var p := Vector3(cos(a) * r, sin(a) * r, 0)
-			var q := Vector3(cos(b) * r, sin(b) * r, 0)
-			tri.call(p + Vector3(0, 0, z0), q + Vector3(0, 0, z1), q + Vector3(0, 0, z0), tone)
-			tri.call(p + Vector3(0, 0, z0), p + Vector3(0, 0, z1), q + Vector3(0, 0, z1), tone)
-	for k in 5:
-		tube.call(-0.012 + 0.024 * k, 0.012 + 0.024 * k, 0.0145 if k % 2 == 0 else 0.0115, Color("2b3558") if k % 2 == 0 else Color("e9b44c"))
-	# a argola
-	for k in 10:
-		var a := TAU * k / 10.0
-		var b := TAU * (k + 1) / 10.0
-		var c := Vector3(0, 0, 0.142)
-		var u := Vector3(cos(a), 0, sin(a))
-		var v := Vector3(cos(b), 0, sin(b))
-		for s in [1.0, -1.0]:
-			var up := Vector3(0, 0.009 * s, 0)
-			tri.call(c + u * 0.020 + up, c + (u if s > 0 else v) * 0.036 + up * 0.4, c + (v if s > 0 else u) * 0.036 + up * 0.4, STEEL)
-			tri.call(c + (u if s > 0 else v) * 0.020 + up, c + v * 0.036 + up * 0.4, c + (v if s > 0 else u) * 0.020 + up, STEEL.darkened(0.1))
-	_blade = st.commit()
-	_steel = StandardMaterial3D.new()
-	_steel.vertex_color_use_as_albedo = true
-	_steel.vertex_color_is_srgb = true
-	_steel.metallic = 0.15
-	_steel.roughness = 0.35
-	_steel.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if _steel == null:
+		_steel = StandardMaterial3D.new()
+		_steel.vertex_color_use_as_albedo = true
+		_steel.vertex_color_is_srgb = true
+		_steel.metallic = 0.15
+		_steel.roughness = 0.35
+		_steel.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if _blade == null:
+		_blade = Props.dressed("kunai", Robots.colors(7, Color("38c8ff")))
 	return _blade
 
 ## Uma kunai nova. `size`: exagerada, para se ver num telemóvel.
 static func make(size := 1.0) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.mesh = shape()
-	node.material_override = _steel
+	node.material_override = _paint
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.scale = Vector3.ONE * size
 	return node
@@ -514,54 +479,16 @@ func _seal(dt: float) -> void:
 func dummy(f) -> void:
 	var at: Vector3 = f.position
 	var wood := [Color("b98a55"), Color("a5763f"), Color("d3a870")]
-	var parts := [["poste", 0.42, 0.34, Vector3(0, 0.24, 0)], ["poste", 0.42, 0.36, Vector3(0, 0.72, 0)], ["cabeca", 0.34, 0.20, Vector3(0, 1.34, 0)], ["braco", 0.16, 0.78, Vector3(0, 1.02, 0)]]
-	for k in parts.size():
-		var node := MeshInstance3D.new()
-		if parts[k][0] == "cabeca":
-			var m := SphereMesh.new()
-			m.radius = 0.19
-			m.height = 0.40
-			m.radial_segments = 12
-			m.rings = 6
-			node.mesh = m
-		else:
-			var m := CylinderMesh.new()
-			m.top_radius = 0.17 if parts[k][0] == "poste" else 0.055
-			m.bottom_radius = m.top_radius
-			m.height = 0.46 if parts[k][0] == "poste" else 0.80
-			m.radial_segments = 10
-			m.rings = 1
-			node.mesh = m
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = wood[k % 3]
-		mat.roughness = 0.85
-		node.material_override = mat
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if parts[k][0] == "cabeca":
-			# o lenço, na cor da equipa
-			var band := MeshInstance3D.new()
-			var bm := CylinderMesh.new()
-			bm.top_radius = 0.20
-			bm.bottom_radius = 0.20
-			bm.height = 0.09
-			bm.radial_segments = 12
-			bm.rings = 1
-			band.mesh = bm
-			var bmat := StandardMaterial3D.new()
-			bmat.albedo_color = game.tone_of(f.team)
-			band.material_override = bmat
-			band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			node.add_child(band)
-		var from: Vector3 = at + (parts[k][3] as Vector3)
-		var stand := Basis(Vector3.BACK, PI * 0.5) if parts[k][0] == "braco" else Basis()
-		var out := Vector3(randf_range(-1.8, 1.8), 1.2 + 1.1 * k, randf_range(-1.8, 1.8))
-		var spin := Vector3(randf_range(-5, 5), randf_range(-3, 3), randf_range(-5, 5))
-		game.look.add_child(node)
-		game.look.act(node, 1.25, func(n: Node3D, x: float, _d: float) -> void:
-			var t := maxf(x * 1.25 - 0.13, 0.0)
-			n.position = from + out * t + Vector3(0, -8.5 * t * t, 0)
-			n.position.y = maxf(n.position.y, 0.14)
-			n.basis = (Basis.from_euler(spin * minf(t, 0.55)) * stand).scaled(Vector3.ONE * minf((1.0 - x) * 5.0, 1.0)))
+	var paint: Dictionary = Props.paint_of(game, f).duplicate()
+	paint.trim = game.tone_of(f.team)           # o lenço, na cor da equipa
+	var turn := Basis(Vector3.UP, f.yaw)
+	for part in [["boneco0", 0.23, Basis()], ["boneco0", 0.70, Basis(Vector3.UP, 1.9)], ["boneco2", 1.02, Basis(Vector3.BACK, PI * 0.5)], ["boneco1", 1.32, Basis()]]:
+		var node: Node3D = game.props.put(part[0], f, 1.0, paint)
+		node.transform = Transform3D(turn * (part[2] as Basis), at + Vector3(0, part[1], 0))
+		var high: float = part[1]
+		game.look.later(0.13, func() -> void:
+			if is_instance_valid(node):
+				game.props.toss(node, node.position, Vector3(randf_range(-2.2, 2.2), 1.4 + 1.9 * high, randf_range(-2.2, 2.2)), 1.25, Vector3.ZERO, 0.15))
 	game.fx.smoke(at + Vector3(0, 0.9, 0), PUFF, 16, 1.2, 0.6, 0.9, 0.35)
 	game.look.ring(at + Vector3(0, 0.1, 0), 0.3, 1.8, 0.07, Color("fff6e0"), 0.3)
 	game.sound.at("fumo", at, 0.9)

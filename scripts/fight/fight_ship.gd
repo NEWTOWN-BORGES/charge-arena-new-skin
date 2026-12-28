@@ -159,6 +159,7 @@ func _make_world() -> void:
 	dome.radial_segments = 32
 	dome.rings = 16
 	var sky := _shader("fight_ceu_mar")
+	sky.render_priority = -100           # antes de todas as luzes: senão tapa as que estiverem à frente do céu
 	sky.set_shader_parameter("sol", SUN)
 	if ResourceLoader.exists(DIR + "navio_nuvens.png"):
 		sky.set_shader_parameter("nuvens", load(DIR + "navio_nuvens.png"))

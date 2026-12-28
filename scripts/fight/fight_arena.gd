@@ -260,6 +260,7 @@ func _make_sky() -> void:
 	dome.radial_segments = 32
 	dome.rings = 16
 	var mat := _shader("fight_ceu")
+	mat.render_priority = -100           # antes de todas as luzes: senão tapa as que estiverem à frente do céu
 	mat.set_shader_parameter("ruido", load("res://art/fps/ruido.png"))
 	_moody.append(mat)
 	_show("Ceu", dome, mat)

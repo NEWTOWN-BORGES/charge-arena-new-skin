@@ -13,6 +13,7 @@ const Flora = preload("res://scripts/fight/fight_flora.gd")
 const Ninja = preload("res://scripts/fight/fight_ninja.gd")
 const Eye = preload("res://scripts/fight/fight_eye.gd")
 const Steel = preload("res://scripts/fight/fight_steel.gd")
+const Props = preload("res://scripts/fight/fight_props.gd")
 const Cinema = preload("res://scripts/fight/fight_cinema.gd")
 const Brain = preload("res://scripts/fight/fight_brain.gd")
 const Sound = preload("res://scripts/fight/fight_sound.gd")
@@ -47,6 +48,7 @@ var sound
 var hud
 var powers
 var flora                              # as plantas do BROTO
+var props                              # os objetos: barris, âncoras, mísseis, sucata, o chão partido
 var ninja                              # as kunais e as sombras do FAÍSCA
 var steel                              # o peso dos golpes de lâmina
 var cinema
@@ -103,6 +105,11 @@ func _ready() -> void:
 	look.name = "Efeitos"
 	add_child(look)
 	look.setup(self)
+	props = Props.new()
+	props.name = "Objetos"
+	props.game = self
+	add_child(props)
+	props.setup()
 	powers = Powers.new()
 	powers.game = self
 	add_child(powers)
@@ -113,6 +120,7 @@ func _ready() -> void:
 	ninja = Ninja.new()
 	ninja.name = "Ninja"
 	ninja.game = self
+	Ninja._paint = Robots.paint_material(self, 0.25)
 	add_child(ninja)
 	steel = Steel.new()
 	steel.game = self
@@ -189,6 +197,7 @@ func change_place(to: String) -> void:
 	map.queue_free()
 	_make_map()
 	sound.settle(place)
+	props.setup()
 
 func _make_air() -> void:
 	key_light = DirectionalLight3D.new()
@@ -294,6 +303,7 @@ func _drop() -> void:
 	flora.clear()
 	ninja.clear()
 	steel.clear()
+	props.clear()
 	look.clear()
 	cinema.stop()
 	for f in pilots + models:
@@ -316,6 +326,7 @@ func next_round() -> void:
 	flora.clear()
 	ninja.clear()
 	steel.clear()
+	props.clear()
 	look.clear()
 	if wreck != null and wreck.get_parent() != null:
 		# O que caiu na ronda anterior volta a montar-se por inteiro.
@@ -438,6 +449,7 @@ func _process(real: float) -> void:
 	for f in pilots:
 		f.tick(dt)
 	flora.tick(dt)
+	props.tick(dt)
 	ninja.tick(dt)
 	steel.tick(dt, real)
 	_part_them()
@@ -1072,6 +1084,7 @@ func _after_ko() -> void:
 	flora.clear()
 	ninja.clear()
 	steel.clear()
+	props.clear()
 	var f = leader(_winner)
 	f.forget()
 	f.vel = Vector3.ZERO

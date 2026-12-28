@@ -4,6 +4,8 @@ extends Node
 ## mercê. Cada cena é uma lista de momentos: [segundo, o que acontece].
 
 const Rules = preload("res://scripts/fight/fight_rules.gd")
+const Props = preload("res://scripts/fight/fight_props.gd")
+const Robots = preload("res://scripts/presentation/robots.gd")
 
 var game
 var _f                                  # quem a faz
@@ -301,6 +303,22 @@ func _boom(at: Vector3, radius := 4.0) -> void:
 	game.look.mark(at, radius * 2.8, game.look.Light.Mark.SHOCK, _tone.lightened(0.2), 0.7)
 	game.sound.at("explode", at, 1.0, 0.8)
 	game.sound.at("ko", at, 0.5, 1.2)
+	if at.y < 0.4:
+		game.props.crack(at, radius * 0.52, 3.2)
+
+## Um míssil do casulo do SALVO: sai do ombro e cai em arco.
+func _missile(to: Vector3, seconds: float) -> void:
+	var body: Node3D = _f.robot
+	Robots.open_pod(body)
+	var from: Vector3 = body.global_transform * (body.get_meta("pod_mouth", Vector3(0.5, 1.55, -0.3)) as Vector3)
+	game.look.fly(game.props.put("missil", _f, 1.25), from, to + Vector3(0, 0.2, 0), seconds, 5.5 + randf() * 1.5, _tone)
+	game.fx.star(from, Color("fff0c8"), 1.6, 0.2)
+	game.fx.fire(from, _tone, 4, 0.5, 0.4, 0.2, 2.0)
+	game.fx.smoke(from, Color("8a8580"), 4, 0.7, 1.0, 0.3, 0.5)
+
+## Um meteoro da ÓRBITA, a arder desde o céu.
+func _meteor(at: Vector3, seconds: float, color: Color, size: float) -> void:
+	game.look.fly(game.props.put("meteoro%d" % (randi() % 2), null, size), at + Vector3(randf_range(3.0, 5.0), 13.0, randf_range(-4.0, -2.0)), at, seconds, 0.0, color, 9.0)
 
 # ---- as doze ultimates: [momentos, fim]
 
@@ -324,9 +342,15 @@ func _contas() -> Array:
 		_f.face(_v.position)
 		_f.power = ""
 		_f.play("aponta", 1.0, 0.06)
-		_shot(_f.position - _way() * 1.7 + _way().cross(Vector3.UP) * 1.0 + Vector3(0, 0.9, 0), _f.position - _way() * 2.6 + _way().cross(Vector3.UP) * 1.4 + Vector3(0, 0.8, 0), _of(_v, 0.8), _of(_v, 0.9), 0.95, 42.0)
+		_shot(_f.position - _way() * 0.5 + _way().cross(Vector3.UP) * 2.1 + Vector3(0, 0.75, 0), _f.position - _way() * 1.3 + _way().cross(Vector3.UP) * 2.7 + Vector3(0, 0.6, 0), _of(_v, 0.1), _of(_v, 0.2), 0.95, 56.0)
 		game.sound.at("carrega", _f.chest(), 1.0, 1.2)
-		game.look.windup(_f, "", 0.7, _tone)],
+		game.look.windup(_f, "", 0.7, _tone)
+		# A carga cresce à boca do canhão, com os aros a rodar.
+		var f = _f
+		var cell: Node3D = game.props.put("celula", _f, 0.01)
+		_loose.append(cell)
+		game.props.run(cell, 0.86, func(n: Node3D, x: float, _d: float) -> void:
+			n.transform = Transform3D(Props.facing(f.aim_way(), x * x * 26.0, 0.3 + 1.9 * smoothstep(0.0, 0.9, x) + 0.10 * sin(x * 70.0) * x), f.mouth() + f.aim_way() * 0.35))],
 	[2.45, func():
 		_flash(Color("dff8ff"), 0.9)
 		_shot(_p(6.2, 2.2, 0.6), _p(7.4, 2.6, 0.2), _of(_v, 0.3), _of(_v, 0.3), 0.9, 52.0)
@@ -356,7 +380,7 @@ func _salva() -> Array:
 	for k in 9:
 		beats.append([0.62 + k * 0.075, func():
 			var a := randf() * TAU
-			game.look.missile(_f, _v.position + Vector3(cos(a), 0, sin(a)) * randf_range(0.0, 1.8), 1.15, _tone)
+			_missile(_v.position + Vector3(cos(a), 0, sin(a)) * randf_range(0.0, 1.8), 1.15)
 			game.shake(0.10)])
 	beats.append([1.42, func(): _shot(_p(5.5, 5.4, -1.0), _p(6.4, 3.4, -1.6), _of(_v, 2.6), _of(_v, 0.9), 0.9, 54.0)])
 	for k in 9:
@@ -387,7 +411,7 @@ func _meteoros() -> Array:
 		_shot(_p(2.4, 0.5, 4.6), _p(1.6, 0.8, 5.4), _of(_v, 1.8), _of(_v, 1.0), 0.9, 58.0)]]
 	for k in 8:
 		beats.append([1.15 + k * 0.13, func():
-			game.look.meteor(_v.position + Vector3(randf_range(-0.6, 0.6), 0.4, randf_range(-0.6, 0.6)), 0.34, Color("ffa04a"))])
+			_meteor(_v.position + Vector3(randf_range(-0.6, 0.6), 0.4, randf_range(-0.6, 0.6)), 0.34, Color("ffa04a"), randf_range(0.65, 1.0))])
 		beats.append([1.49 + k * 0.13, func():
 			_v.play(["leva_a", "leva_c", "voa"][randi() % 3], 1.0, 0.02)
 			game.fx.blast(_v.chest(), Color("ffa04a"), 1.3)
@@ -396,7 +420,7 @@ func _meteoros() -> Array:
 	beats.append_array([[2.30, func():
 		_f.play("ground", 1.0, 0.05)
 		_shot(_p(7.4, 3.2, -0.4), _p(6.4, 1.4, -0.2), _of(_v, 0.6), _of(_v, 0.4), 0.5, 52.0)
-		game.look.meteor(_v.position, 0.42, Color("ff8a3a"))
+		_meteor(_v.position, 0.42, Color("ff8a3a"), 2.1)
 		_slam(0.42)
 		_v.play("voa", 1.0, 0.04)],
 	[2.70, func():
@@ -515,37 +539,8 @@ func _bigorna() -> Array:
 
 ## A bigorna gigante a cair do céu até ao rival (em `seconds`).
 func _anvil(seconds: float) -> void:
-	var root := Node3D.new()
-	game.look.add_child(root)
+	var root: Node3D = game.props.put("bigorna", _f)
 	_loose.append(root)
-	var steel := StandardMaterial3D.new()
-	steel.albedo_color = Color("5c6470")
-	steel.metallic = 0.75
-	steel.roughness = 0.38
-	var gold := StandardMaterial3D.new()
-	gold.albedo_color = Color("ffc61a")
-	gold.emission_enabled = true
-	gold.emission = Color("ff9a1a")
-	gold.emission_energy_multiplier = 0.5
-	for part in [[Vector3(4.6, 1.1, 2.0), Vector3(0, 2.6, 0), steel], [Vector3(1.9, 1.3, 1.3), Vector3(0, 1.5, 0), steel], [Vector3(3.2, 0.9, 2.2), Vector3(0, 0.45, 0), steel], [Vector3(4.7, 0.16, 2.06), Vector3(0, 3.05, 0), gold], [Vector3(3.26, 0.14, 2.26), Vector3(0, 0.80, 0), gold]]:
-		var box := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = part[0]
-		box.mesh = mesh
-		box.position = part[1]
-		box.material_override = part[2]
-		root.add_child(box)
-	var horn := MeshInstance3D.new()
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.05
-	cone.bottom_radius = 0.62
-	cone.height = 2.0
-	cone.radial_segments = 18
-	horn.mesh = cone
-	horn.material_override = steel
-	horn.rotation = Vector3(0, 0, PI * 0.5)
-	horn.position = Vector3(-3.2, 2.65, 0)
-	root.add_child(horn)
 	var v = _v
 	root.rotation.y = atan2(_way().x, _way().z) + 0.5
 	game.look.act(root, seconds + 1.0, func(n: Node3D, k: float, _d: float) -> void:
@@ -628,6 +623,11 @@ func _sentinelas() -> Array:
 		add_child(node)
 		var from: Vector3 = _f.position
 		var f = _f
+		var line := _way()
+		var drill: Node3D = game.props.put("broca", _f, 0.01)
+		_loose.append(drill)
+		game.props.run(drill, 0.60, func(n: Node3D, x: float, _d: float) -> void:
+			n.transform = Transform3D(Props.facing(line, x * 34.0, 1.35 * minf(x * 6.0, 1.0) + 0.01), f.mouth() + line * 0.32))
 		var to: Vector3 = _v.position * Vector3(1, 0, 1) - _way() * 1.3
 		game.look.act(node, 0.28, func(_n: Node3D, x: float, _d: float) -> void: f.position = from.lerp(to, x * x))],
 	[2.30, func(): _bite(24.0)], [2.38, func(): _bite(24.0)], [2.46, func(): _bite(24.0)],
@@ -745,7 +745,21 @@ func _sobrecarga() -> Array:
 		_f.play("palma", 0.9, 0.04)
 		_v.play("leva_b", 0.6, 0.04)
 		_shot(_p(3.2, 1.2, 0.8), _p(3.0, 1.3, 0.2), _of(_v), _of(_v), 0.7, 44.0)
-		game.sound.at("poder", _v.chest(), 0.9)]]
+		game.sound.at("poder", _v.chest(), 0.9)],
+	[0.40, func():
+		# O coração mecânico do rival sai-lhe do peito: cada descarga é um batimento, e no fim rebenta.
+		var v = _v
+		var heart: Node3D = game.props.put("coracao", _f, 0.01)
+		_loose.append(heart)
+		game.props.run(heart, 2.02, func(n: Node3D, x: float, _d: float) -> void:
+			var t := x * 2.02 + 0.40
+			var beat := 0.0
+			for k in 3:
+				beat += exp(-pow((t - 0.57 - k * 0.42) * 11.0, 2.0))
+			var swell := smoothstep(1.80, 2.42, t)
+			var out: Vector3 = (game.camera.global_position - v.chest()).normalized()
+			var size := minf((t - 0.40) * 9.0, 1.0) * (0.52 + 0.24 * beat + 0.42 * swell + 0.06 * swell * sin(t * 75.0))
+			n.transform = Transform3D(Props.facing(out, 0.12 * sin(t * 2.6), maxf(size, 0.01)), v.chest() + out * (0.60 + 0.25 * swell) + Vector3(0, 0.05, 0)))]]
 	for k in 3:
 		var n: int = k
 		beats.append([0.55 + k * 0.42, func():
@@ -783,7 +797,7 @@ func _saque() -> Array:
 		_f.position = _p(0.0, 0.0, 2.2)
 		_f.face(_v.position)
 		_f.play("aponta", 1.0, 0.05)
-		game.look.anchor(_f, _v.chest(), 0.18, 0.4, _tone)
+		_anchor(0.18, 1.96, 2.24)
 		game.sound.at("saque", _f.chest(), 1.0)
 		_shot(_p(4.0, 1.4, 2.4), _p(4.6, 1.8, 1.6), _of(_f), _of(_v), 0.5, 48.0)],
 	[0.22, func(): _v.play("voa", 1.0, 0.03); _bite(28.0)],
@@ -803,7 +817,6 @@ func _saque() -> Array:
 			v.position = f.position + Vector3(sin(a), 0, cos(a)) * lerpf(2.4, 4.4, k) + Vector3(0, 0.9 + 1.6 * k, 0)
 			v.face(f.position)
 			f.yaw = atan2(-sin(a), -cos(a))
-			game.look.bolts.stroke([f.chest() + f.ahead() * 0.5, v.chest()], 0.05, _tone, 0.05)
 			if fmod(k, 0.05) < 0.02:
 				game.fx.smoke(v.position * Vector3(1, 0, 1), Color("e6dfd2"), 1, 0.7, 0.5, 0.3, 0.2))],
 	[0.75, func(): game.sound.at("gira_forte", _v.chest(), 1.0, 0.8); _bite(20.0)],
@@ -817,6 +830,7 @@ func _saque() -> Array:
 		_v.play("chao", 1.0, 0.03)
 		_bite(52.0)
 		game.look.explosion(_v.position * Vector3(1, 0, 1), 2.6, _tone, true)
+		game.props.crack(_v.position, 1.5, 3.0)
 		game.sound.at("cai", _v.position, 1.0, 0.7)
 		game.shake(0.9)],
 	[2.25, func():
@@ -829,6 +843,28 @@ func _saque() -> Array:
 		game.fx.muzzle(_f.mouth(), _way(), _tone, 0.1, 10, 1.8)
 		_bite(98.0, true)
 		_boom(_v.position * Vector3(1, 0, 1), 4.2)]], 3.2]
+
+## A âncora sai do braço, crava-se no rival aos `out` segundos, anda à roda com ele e volta pela corrente a partir dos `back`.
+func _anchor(out: float, back: float, ends: float) -> void:
+	var f = _f
+	var v = _v
+	var node: Node3D = game.props.put("ancora", _f, 1.0)
+	var chain: Node3D = game.props.cord("elo", 14.0)
+	_loose.append_array([node, chain])
+	var from: Vector3 = _f.mouth()
+	game.props.run(node, ends, func(n: Node3D, k: float, _d: float) -> void:
+		var t := k * ends
+		var hand: Vector3 = f.mouth() if t < 0.42 or t > back else f.chest() + f.ahead() * 0.45
+		var on: Vector3 = v.chest()
+		var line := (on - hand).normalized()
+		var at: Vector3 = on - line * 0.55
+		if t < out:
+			at = from.lerp(at, t / out)
+		elif t > back:
+			at = at.lerp(hand + line * 0.8, smoothstep(back, ends, t))
+		n.transform = Transform3D(Props.facing(line, t * 7.0 if t < out else 0.0, 1.0), at)
+		chain.visible = k < 0.98
+		game.props.stretch(chain, hand, at - line * 0.80, 0.16 if t < 0.42 or t > back else 0.0, 0.05 if t < 0.42 else 0.012, t))
 
 ## HÉLIO: ergue a espada, o sol desce por cima dela e cai sobre o rival.
 func _raio_sol() -> Array:
@@ -847,9 +883,21 @@ func _raio_sol() -> Array:
 		game.sound.at("sol", _f.chest(), 1.0)
 		game.look.pillar(_f.position, 0.6, 11.0, _tone, 1.4)
 		game.look.mark(_f.position, 6.0, game.look.Light.Mark.SEAL, _tone, 1.4)
-		_shot(_f.position + _way() * 2.6 + Vector3(0, 0.4, 0), _f.position + _way() * 3.4 + Vector3(0, 0.5, 0), _of(_f, 1.7), _of(_f, 2.4), 0.95, 50.0)
+		_shot(_f.position + _way() * 2.7 + Vector3(0, 0.4, 0), _f.position + _way() * 5.4 + Vector3(0, 0.35, 0), _of(_f, 1.6), _of(_f, 3.0), 0.95, 62.0)
 		var orb: Node3D = game.look.ball(_f.position + Vector3(0, 5.6, 0), 0.8, _tone, 1.5, 1.9)
-		_loose.append(orb)],
+		_loose.append(orb)
+		# O aro de ouro à volta do sol: abre-se, roda, e depois deita-se por cima do rival para o raio lhe passar pelo meio.
+		var v = _v
+		var top: Vector3 = _f.position + Vector3(0, 5.6, 0)
+		var side := _way()
+		var rim: Node3D = game.props.put("sol", null, 0.01)
+		_loose.append(rim)
+		game.props.run(rim, 2.10, func(n: Node3D, k: float, _d: float) -> void:
+			var t := k * 2.10
+			var go := smoothstep(0.86, 1.16, t)
+			var look_to := side.lerp(Vector3.DOWN, go).normalized()
+			var size := (1.0 - pow(1.0 - minf(t / 0.5, 1.0), 3.0)) * lerpf(1.35, 1.75, go) * minf((2.10 - t) * 5.0, 1.0)
+			n.transform = Transform3D(Props.facing(look_to, t * 2.4 + 9.0 * maxf(t - 1.1, 0.0), maxf(size, 0.01)), top.lerp(Vector3(v.position.x, 6.6, v.position.z), go)))],
 	[1.60, func():
 		_f.play("corte_desce", 1.0, 0.05)
 		_shot(_p(7.4, 3.6, 0.8), _p(8.4, 3.0, 0.2), _of(_v, 0.8), _of(_v, 0.8), 1.1, 56.0)],
@@ -890,7 +938,7 @@ func _bazuca() -> Array:
 		_shot(_p(4.8, 2.4, 1.4), _p(4.4, 2.0, 0.6), _of(_v), _of(_v), 1.1, 50.0)
 		var v = _v
 		for k in 12:
-			var node: Node3D = game.powers._piece(_f, "fx_wall_block", randf_range(0.45, 0.75))
+			var node: Node3D = game.props.scrap(k, randf_range(0.85, 1.20))
 			junk.append(node)
 			_loose.append(node)
 			var a := TAU * k / 12.0
@@ -912,9 +960,13 @@ func _bazuca() -> Array:
 	[2.25, func():
 		_flash(Color("fff0d8"), 1.0)
 		game.fx.muzzle(_f.mouth(), _way(), _tone, 0.12, 14, 2.4)
-		for n in junk:
-			if is_instance_valid(n):
-				n.queue_free()
+		for k in junk.size():
+			if is_instance_valid(junk[k]):
+				# A sucata voa toda para fora com o tiro.
+				var piece: Node3D = game.props.scrap(k, 1.0)
+				var out: Vector3 = ((junk[k].position - _v.chest()) * Vector3(1, 0.4, 1)).normalized()
+				game.props.toss(piece, junk[k].position, out * randf_range(5.0, 9.0) + Vector3(0, randf_range(3.0, 7.5), 0) + _way() * 3.0, 1.7, Vector3.ZERO, 0.16)
+				junk[k].queue_free()
 		game.fx.debris(_v.chest(), [Color("6b7078"), Color("a0643c"), Color("cfc6ba")], 40, 14.0, 0.26, 1.6)
 		_v.play("voa", 1.0, 0.03)
 		_shot(_p(7.8, 2.0, 0.8), _p(8.6, 2.6, 0.4), _of(_v), _of(_v), 0.9, 54.0)
