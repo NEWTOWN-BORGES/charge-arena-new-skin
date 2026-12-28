@@ -124,7 +124,7 @@ func _ready() -> void:
 	camera.name = "Camara"
 	camera.fov = 56.0
 	camera.near = 0.08
-	camera.far = 400.0
+	camera.far = 460.0
 	add_child(camera)
 	camera.make_current()
 	eye = Eye.new()

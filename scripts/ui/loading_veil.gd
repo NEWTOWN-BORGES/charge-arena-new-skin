@@ -31,7 +31,7 @@ func _draw() -> void:
 	var s := size
 	draw_rect(Rect2(Vector2.ZERO, s), UiKit.NIGHT)
 	if picture != null:
-		UiKit.cover(self, picture, Rect2(Vector2.ZERO, s), 0.5, Color.WHITE, 1.0 + 0.012 * minf(clock, 8.0))
+		UiKit.cover(self, picture, Rect2(Vector2.ZERO, s), LoadingArt.focus(picture, s), Color.WHITE, 1.0 + 0.012 * minf(clock, 8.0))
 	var k := clampf(minf(s.x / 720.0, s.y / 1100.0), 0.6, 1.6)
 	var safe := UiKit.safe_margins(s)
 	var wide := minf(s.x - 48.0 * k, 660.0 * k)

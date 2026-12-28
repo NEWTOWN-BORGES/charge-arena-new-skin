@@ -5,6 +5,7 @@ const Combos = preload("res://scripts/gameplay/combos.gd")
 const Mark = preload("res://scripts/ui/combo_mark.gd")
 const UiKit = preload("res://scripts/ui/ui_kit.gd")
 const PICTURES := ["res://art/ui/entrada/entrada_1.jpg", "res://art/ui/entrada/entrada_2.jpg", "res://art/ui/entrada/entrada_3.jpg", "res://art/ui/entrada/entrada_4.jpg"]
+const FACES := [0.44, 0.22, 0.36, 0.22]          # a que altura estão as caras em cada imagem
 const CARD := 4.6                                 # quanto tempo fica cada combo
 const SWAP := 0.35
 
@@ -12,6 +13,11 @@ var order: Array = Combos.LIST.duplicate()
 
 func _init() -> void:
 	order.shuffle()
+
+## Num ecrã deitado (PC) só cabe uma faixa destas imagens ao alto: é a das caras. Ao alto, fica ao meio.
+static func focus(picture: Texture2D, s: Vector2) -> float:
+	var i: int = PICTURES.find(picture.resource_path) if picture != null else -1
+	return float(FACES[i]) if i >= 0 and s.x > s.y else 0.5
 
 ## Só o que é preciso para se lerem as letras: um pouco de escuro em cima e o pé do ecrã.
 static func shade(on: CanvasItem, s: Vector2, from: float) -> void:

@@ -154,10 +154,10 @@ func _slides(s: Vector2) -> void:
 	var n: int = _tex.size()
 	var i: int = int(_clock / SLIDE) % n
 	var t: float = fmod(_clock, SLIDE)
-	UiKit.cover(panel, _tex[i], Rect2(Vector2.ZERO, s), 0.5, Color.WHITE, 1.0 + 0.07 * (t / SLIDE))
+	UiKit.cover(panel, _tex[i], Rect2(Vector2.ZERO, s), LoadingArt.focus(_tex[i], s), Color.WHITE, 1.0 + 0.07 * (t / SLIDE))
 	if t > SLIDE - FADE:
 		var a: float = (t - (SLIDE - FADE)) / FADE
-		UiKit.cover(panel, _tex[(i + 1) % n], Rect2(Vector2.ZERO, s), 0.5, Color(1, 1, 1, a), 1.0)
+		UiKit.cover(panel, _tex[(i + 1) % n], Rect2(Vector2.ZERO, s), LoadingArt.focus(_tex[(i + 1) % n], s), Color(1, 1, 1, a), 1.0)
 
 ## O logótipo numa linha só, para a imagem ficar à vista, com o traço da cor da ação e o lema por baixo.
 func _logo(c: Vector2, k: float, a: float) -> void:
