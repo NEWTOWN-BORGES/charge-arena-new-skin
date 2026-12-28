@@ -2,7 +2,6 @@ shader_type spatial;
 // A salva dos canhões: o clarão e o fumo branco a sair pelas portinholas. Em INSTANCE_CUSTOM: atraso, tamanho, voltas, 1 = clarão. A normal da
 // instância (o eixo x dela) é para onde o canhão aponta.
 render_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
-uniform sampler2D grao : filter_linear_mipmap, repeat_enable;
 uniform float idade = 99.0;
 uniform vec3 cor : source_color = vec3(1.0);
 varying float vida;
@@ -32,17 +31,18 @@ void vertex() {
 
 void fragment() {
 	float d = length(UV - 0.5) * 2.0;
-	float n = texture(grao, UV * 0.28 + muda).r * 0.65 + texture(grao, UV * 0.75 - muda).g * 0.35;
+	vec2 w = lado * 9.0 + muda * 11.0;
+	float n = 0.5 + 0.26 * sin(w.x + 1.7 * sin(w.y * 0.8 + muda.x * 3.0)) * cos(w.y + 1.3 * sin(w.x * 0.7)) + 0.11 * sin(w.x * 2.3 + w.y * 1.9);
 	if (clarao > 0.5) {
 		float raios = 0.6 + 0.4 * sin(atan(UV.y - 0.5, UV.x - 0.5) * 7.0 + muda.x * 9.0);
 		float a = smoothstep(1.0, 0.1, d / raios) * (1.0 - vida);
 		ALBEDO = mix(vec3(1.0, 0.62, 0.18), vec3(1.25, 1.15, 0.95), smoothstep(0.7, 0.1, d));
 		ALPHA = clamp(a, 0.0, 1.0);
 	} else {
-		float corpo = d + (n - 0.5) * 1.15 + vida * 0.35;
+		float corpo = d + (n - 0.5) * 0.85 + vida * 0.35;
 		float a = smoothstep(1.0, 0.42, corpo) * (1.0 - vida * vida) * 0.94;
 		// Fumo branco com volume: o sol dá-lhe de cima e do lado, o resto fica na sombra azulada.
-		float sol = clamp(0.52 + lado.y * 1.05 + lado.x * 0.45 + (n - 0.5) * 1.5, 0.0, 1.0);
+		float sol = clamp(0.52 + lado.y * 1.05 + lado.x * 0.45 + (n - 0.5) * 1.1, 0.0, 1.0);
 		vec3 c = mix(vec3(0.60, 0.62, 0.74), vec3(1.06, 1.01, 0.94), smoothstep(0.12, 0.88, sol));
 		// Mal sai do cano, o clarão pinta-o por dentro; e nas bordas fica um resto da cor de quem ganhou.
 		c = mix(c, vec3(1.25, 0.66, 0.26), smoothstep(0.13, 0.0, vida) * smoothstep(1.0, 0.2, d) * 0.85);

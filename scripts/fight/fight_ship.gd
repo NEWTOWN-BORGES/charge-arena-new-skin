@@ -337,7 +337,6 @@ func _make_salute() -> void:
 			many.set_instance_custom_data(n, Color(late + (0.0 if k == puffs else dice.randf() * 0.10), dice.randf(), dice.randf(), 1.0 if k == puffs else 0.0))
 			n += 1
 	_salute = _shader("fight_salva")
-	_salute.set_shader_parameter("grao", load("res://art/fps/ruido.png"))
 	_smoke = _many("Salva", many, _salute)
 	_smoke.custom_aabb = AABB(Vector3(-20, -3, -14), Vector3(40, 9, 28))
 	_smoke.visible = false
