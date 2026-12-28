@@ -322,6 +322,7 @@ func tricks() -> void:
 	await until(func(): return me.state == "atingido", 1.0)
 	me.press("guarda")
 	check(g.sides[0].swaps < Rules.SWAPS and me.state != "atingido" and (me.position - foe.position).dot(foe.ahead()) < 0.0, "A swap: out of the combo and behind the rival")
+	await escapes()
 	# A energia e a investida.
 	fresh([0, 7, 10], [5, 1, 3], 12.0)
 	me = g.leader(0)
@@ -344,6 +345,91 @@ func tricks() -> void:
 	foe.position = Vector3(0, 0.6, -(g.map.radius - 1.0))
 	foe.take_hit("longe", Vector3(0, 5, -17), 0.5)
 	check(await until(func(): return g.map._wall.visible and foe.vel.z > 0.0, 1.5) and Vector2(foe.position.x, foe.position.z).length() <= g.map.radius + 0.01, "The barrier throws back whoever is hurled at it")
+
+## Fugir de um combo: em qualquer altura dele, um instante antes de levar, com energia, com um assistente e no ar.
+func escapes() -> void:
+	# Tarde num golpe ainda dá, e quem batia fica à procura: o contra-ataque entra.
+	fresh([0, 7, 10], [5, 1, 3])
+	var me = g.leader(0)
+	var foe = g.leader(1)
+	foe.press("ataque")
+	await until(func(): return me.state == "atingido" and me.hurt_age > 0.24, 1.0)
+	me.press("guarda")
+	check(g.sides[0].swaps < Rules.SWAPS and foe.state == "perdido", "The swap works at any moment of the stagger, and leaves the attacker looking around")
+	var life: float = g.sides[1].life
+	me.press("ataque")
+	check(await until(func(): return g.sides[1].life < life, 0.42) and g.sides[0].combo == 1, "Time enough to strike back")
+	# Um instante antes do golpe.
+	fresh([0, 7, 10], [5, 1, 3])
+	me = g.leader(0)
+	foe = g.leader(1)
+	foe.press("ataque")
+	await until(func(): return foe.state == "ataque" and foe.clip_t > foe.hit_at() - 0.06, 1.0)
+	me.press("guarda")
+	check(await until(func(): return g.sides[0].swaps < Rules.SWAPS, 0.4) and not me.trapped(), "Pressed a moment too soon, it still counts")
+	# A libertação.
+	fresh([0, 7, 10], [5, 1, 3])
+	me = g.leader(0)
+	foe = g.leader(1)
+	for k in 3:
+		foe.press("ataque")
+		await until(func(): return me.state == "atingido" and me.hurt_age < 0.05, 0.6)
+	var energy: float = g.sides[0].energy
+	me.press("energia")
+	check(me.state == "solta" and foe.state == "voa" and g.sides[0].energy < energy - 40.0 and not foe.trapped(), "Energy sets you free and hurls the rival away")
+	await until(func(): return foe.far() > 5.0, 1.0)
+	check(foe.far() > 4.0 and g.sides[1].combo == 0, "The combo is over (%.1f m)" % foe.far())
+	await until(func(): return me.state == "livre" and foe.state == "livre", 3.0)
+	me.take_hit("leve", Vector3.ZERO, 0.5)
+	check(not g.break_free(me), "But not twice in a row")
+	# Quem a adivinha guarda-se.
+	fresh([0, 7, 10], [5, 1, 3])
+	me = g.leader(0)
+	foe = g.leader(1)
+	foe.guarding = true
+	await frames(6)
+	me.take_hit("leve", Vector3.ZERO, 0.5)
+	me.press("energia")
+	check(me.state == "solta" and foe.state == "guarda", "A guard holds against it")
+	# O resgate.
+	fresh([0, 7, 10], [5, 1, 3])
+	me = g.leader(0)
+	foe = g.leader(1)
+	foe.press("ataque")
+	await until(func(): return me.state == "atingido", 1.0)
+	life = g.sides[1].life
+	check(g.call_support(0, 1) and g.leader(0) == g.pilots[1] and me.state == "fora" and g.sides[0].wait[2] > 10.0 and g.sides[0].wait[0] > 10.0, "Calling a helper while being hit brings them in to take over")
+	check(await until(func(): return g.sides[1].life < life, 1.0), "And they arrive swinging")
+	# No ar.
+	fresh([0, 7, 10], [5, 1, 3])
+	me = g.leader(0)
+	me.take_hit("lanca", Vector3(0, 12.2, 0), 0.5)
+	await frames(6)
+	me.press("salto")
+	await frames(2)
+	check(me.state == "voa", "In the air, not right after a hit")
+	await until(func(): return me.hurt_age > Rules.AIR_BACK, 1.0)
+	me.press("salto")
+	await frames(2)
+	check(me.state == "salto" and me.safe > 0.0, "But a moment later a jump puts you upright")
+	# Nenhum combo é para sempre.
+	fresh([0, 7, 10], [5, 1, 3])
+	me = g.leader(0)
+	foe = g.leader(1)
+	g.sides[1].weary = Rules.WEARY_MOST + 1.0
+	foe.press("ataque")
+	await until(func(): return me.state != "livre", 1.0)
+	check(me.state == "voa" and me.safe > 0.5, "And no combo lasts for ever: the last blow sets you free")
+	# Os botões mostram a saída.
+	fresh([0, 7, 10], [5, 1, 3])
+	me = g.leader(0)
+	check(g.hud.ways_out().is_empty(), "Nothing to flee from, nothing shown")
+	me.take_hit("leve", Vector3.ZERO, 0.5)
+	check(g.hud.ways_out().size() == 4, "Being hit, the buttons show the four ways out")
+	g.sides[0].swaps = 0.4
+	g.sides[0].energy = 10.0
+	g.sides[0].wait = [0.0, 5.0, 5.0]
+	check(g.hud.ways_out().is_empty(), "Only the ones you can pay for")
 
 ## O BROTO: as raízes, os troncos e as folhas chegam onde os braços não chegam.
 func garden() -> void:

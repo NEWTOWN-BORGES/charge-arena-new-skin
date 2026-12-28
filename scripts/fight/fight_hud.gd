@@ -168,6 +168,8 @@ func _do(key: String, on: bool) -> void:
 				f.press("guarda")
 		"energia":
 			f.charging = on
+			if on:
+				f.press("energia")
 		"pausa":
 			if on:
 				_roles.clear()
@@ -183,7 +185,8 @@ func _do(key: String, on: bool) -> void:
 				game.teach(game.habit + 1)
 		"s0", "s1", "s2":
 			if on:
-				_press_t[int(key.right(1))] = 0.0
+				if not game.rescue(game.my_team, int(key.right(1))):      # a levar, um toque basta: ele vem buscar-te
+					_press_t[int(key.right(1))] = 0.0
 			elif _press_t.has(int(key.right(1))):
 				_press_t.erase(int(key.right(1)))
 				game.call_support(game.my_team, int(key.right(1)))
@@ -262,6 +265,22 @@ func _process(dt: float) -> void:
 				_press_t.erase(slot)
 				game.change_leader(game.my_team, slot)
 	queue_redraw()
+
+## As saídas que tens à mão enquanto levas: botão -> ícone.
+func ways_out() -> Dictionary:
+	var out := {}
+	var f = game.leader(game.my_team)
+	var s: Dictionary = game.sides[game.my_team]
+	if game.phase != "luta" or not f.trapped() or game.brain_of(game.my_team) != null:
+		return out
+	if s.swaps >= 1.0:
+		out["guarda"] = "troca"
+	if s.free_wait <= 0.0 and s.energy >= Rules.FREE_COST:
+		out["energia"] = "orbital"
+	for slot in 3:
+		if slot != s.lead and s.wait[slot] <= 0.0 and game.pilots[s.crew[slot]].state == "fora":
+			out["s%d" % slot] = "suporte"
+	return out
 
 # ---- o que a partida diz
 
@@ -382,6 +401,8 @@ func _draw() -> void:
 			_draw_clock(u)
 		if touch and game.phase in ["luta", "entra", "ronda", "ko"]:
 			_draw_keys(u)
+		elif not touch:
+			_draw_ways(u)
 	if game.drill:
 		_draw_tally(u)
 	else:
@@ -630,8 +651,26 @@ func _draw_round(u: float) -> void:
 			var names := " · ".join(game.sides[team].crew.map(func(id): return game.called(game.pilots[id].skin)))
 			words(names, Vector2(size.x * 0.5, size.y * (0.90 if not tall() else 0.78)), 4.4 * u, BLUE if mine else RED, true)
 
+## No PC: as teclas com que podes fugir do combo que estás a levar.
+func _draw_ways(u: float) -> void:
+	var ways := ways_out()
+	var free: Array = [0, 1, 2].filter(func(k): return k != game.sides[game.my_team].lead)
+	var letters := {"guarda": "H", "energia": "N", "s%d" % free[0]: "Q", "s%d" % free[1]: "E"}
+	var n := 0
+	for name_ in ways:
+		var at := Vector2(size.x * 0.5 + (n - (ways.size() - 1) * 0.5) * 15.0 * u, size.y - 13.0 * u)
+		var beat := 1.0 + 0.08 * sin(_clock * 16.0)
+		draw_circle(at, 5.0 * u * beat, _way_tone(name_))
+		icon(self, ways[name_], at, Color("1a1206"), 6.6 * u)
+		words(letters[name_], at + Vector2(0, 8.0 * u), 3.4 * u, PALE, true)
+		n += 1
+
+func _way_tone(name_: String) -> Color:
+	return {"guarda": Color("ffb84a"), "energia": Color("8fe9ff")}.get(name_, SUN)
+
 func _draw_keys(u: float) -> void:
 	var held := _roles.values()
+	var ways := ways_out()
 	var f = game.leader(game.my_team)
 	var s: Dictionary = game.sides[game.my_team]
 	var base := _stick_at if held.has("alavanca") else stick
@@ -641,6 +680,15 @@ func _draw_keys(u: float) -> void:
 		var at: Vector2 = keys[name_][0]
 		var r: float = keys[name_][1]
 		var on: bool = held.has(name_)
+		if ways.has(name_):
+			# Estás a levar e este botão tira-te dali: salta à vista, com o ícone do que vai fazer.
+			var beat := 1.0 + 0.10 * sin(_clock * 16.0)
+			draw_circle(at, r * 1.36 * beat, Color(_way_tone(name_), 0.38))
+			if not String(name_).begins_with("s"):
+				draw_circle(at, r * 1.08, _way_tone(name_))
+				draw_arc(at, r * 1.08, 0, TAU, 36, Color.WHITE, 0.7 * u, true)
+				icon(self, ways[name_], at, Color("1a1206"), r * 1.45)
+				continue
 		match name_:
 			"s0", "s1", "s2":
 				_draw_helper(game.my_team, int(name_.right(1)), at, r, u)
@@ -942,7 +990,8 @@ func show_pause(on: bool, help := false) -> void:
 	how.add_theme_constant_override("h_separation", int(3.0 * unit))
 	how.add_theme_constant_override("v_separation", int(0.7 * unit))
 	for pair in [[tr("ATAQUE"), tr("Carrega seguido; ao terceiro golpe, a alavanca muda o fim: para o rival lança-o ao ar, para trás espeta-o no chão, para o lado atira-o longe.")],
-			[tr("GUARDA"), tr("Defende. Carregada mesmo quando levas um golpe, trocas de sítio e apareces atrás dele (gasta um losango).")],
+			[tr("GUARDA"), tr("Defende.")],
+			[tr("FUGIR DE UM COMBO"), tr("GUARDA: apareces atrás dele (um losango). ENERGIA: afasta-o (45). Assistente: vem buscar-te. SALTO: no ar, endireita-te.")],
 			[tr("INVESTIDA"), tr("Corre para o rival, por cima dos disparos.")], [tr("ENERGIA"), tr("Mantém para carregar: paga as abilidades, a investida e a ultimate.")],
 			[tr("ASSISTENTES"), tr("Toca para os chamar. Mantém para trocar de líder, mesmo a meio de um combo.")], [tr("DESPERTAR"), tr("Sempre que quiseres. Outro toque desfaz.") if game.drill else tr("Com pouca vida, uma vez por ronda: a forma de elite.")]]:
 		how.add_child(_line(pair[0], 2.8 * unit, SUN, true))

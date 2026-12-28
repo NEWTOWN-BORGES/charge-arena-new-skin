@@ -18,7 +18,8 @@ var _seen := ""
 var _around := 1.0
 var _hits := 0
 var _route := Vector2.ZERO
-var _swap_try := false
+var _taken := 0                        # os golpes que já levou deste combo
+var _flee_at := 99                     # ao fim de quantos foge
 var _dice := RandomNumberGenerator.new()
 
 func setup(p_game, p_team: int, p_level: int) -> void:
@@ -42,20 +43,13 @@ func think(dt: float) -> void:
 	f.lean = _route
 	f.charging = false
 	f.guarding = _guard_for > 0.0
-	# A levar: troca, se tiver com quê e se for capaz.
-	if f.state in ["atingido", "voa"] or f.held():
-		if f.hurt_age < 0.05 and not _swap_try:
-			_swap_try = true
-			var worth: float = float(_n.troca) * (1.4 if game.sides[1 - team].combo > 3 else 0.7)
-			if side.swaps >= 1.0 and _luck(worth * 0.5):
-				f.press("guarda")
-				_swap_try = false
-				return
-		elif f.hurt_age > 0.08:
-			_swap_try = false
-		if f.state == "voa" and f.position.y < 0.7 and f.vel.y < 0.0 and _luck(float(_n.defende) * 0.2):
+	# A levar: foge, se tiver com quê e se for capaz.
+	if f.trapped():
+		_flee(f, side)
+		if f.state == "voa" and _luck(float(_n.defende) * (0.2 if f.position.y < 0.7 and f.vel.y < 0.0 else 0.06)):
 			f.press("salto")
 		return
+	_taken = 0
 	if game.can_awake(team) and _luck(dt * (0.8 + level)):
 		game.awaken(team)
 		return
@@ -155,6 +149,27 @@ func think(dt: float) -> void:
 		_call(side)
 	if side.lead_wait <= 0.0 and _luck(dt * 0.05 * (1 + level)) and gap > 3.0:
 		_change(side)
+
+## Decide uma vez por combo se foge e ao fim de quantos golpes; se ele se arrasta, volta a pensar nisso. Com trocas troca, senão
+## gasta a energia, senão chama um assistente.
+func _flee(f, side: Dictionary) -> void:
+	var blows: int = game.sides[1 - team].combo
+	if blows != _taken:
+		if _taken == 0 or blows < _taken or blows % 9 == 0:
+			_flee_at = blows + _dice.randi_range(0, 4) if _luck(float(_n.troca)) else 99
+		_taken = blows
+	if blows < _flee_at or f.hurt_age < float(_n.reage) * 0.4:
+		return
+	_flee_at = 99
+	if side.swaps >= 1.0 and _luck(0.85):
+		f.press("guarda")
+	elif side.free_wait <= 0.0 and side.energy >= Rules.FREE_COST:
+		f.press("energia")
+	else:
+		for slot in 3:
+			if game.rescue(team, slot):
+				return
+		f.press("guarda")
 
 ## O que só o FAÍSCA faz: atira kunais enquanto corre para o rival, e a quem se fecha na guarda aparece-lhe nas costas.
 func _shadow(f, enemy, side: Dictionary, gap: float, _way: Vector3, dt: float) -> bool:

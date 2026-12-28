@@ -401,8 +401,19 @@ func pace() -> float:
 
 func press(what: String) -> void:
 	_buf[what] = BUFFER
-	if what == "guarda" and (state in ["atingido", "voa"] or held()) and hurt_age < Rules.SWAP_WINDOW:
-		game.swap(self)
+	if trapped():
+		_escape(what)
+
+## A levar, ou nas mãos de quem o agarrou: é quando pode fugir.
+func trapped() -> bool:
+	return held() or state in ["atingido", "voa"] and hurt_age < 1.4
+
+## GUARDA troca de sítio, ENERGIA rebenta e atira o rival para longe. Devolve se fugiu.
+func _escape(what: String) -> bool:
+	if what == "guarda" and game.swap(self) or what == "energia" and game.break_free(self):
+		_buf[what] = 0.0
+		return true
+	return false
 
 func take(what: String) -> bool:
 	if float(_buf.get(what, 0.0)) > 0.0:
@@ -509,6 +520,11 @@ func tick(dt: float) -> void:
 		_buf[key] = maxf(float(_buf[key]) - dt, 0.0)
 	if clip != "":
 		clip_t += dt * rate
+	if hurt_age < Rules.REFLEX and trapped():
+		# Quem carregou um instante antes de levar também foge.
+		for what in ["guarda", "energia"]:
+			if float(_buf.get(what, 0.0)) > BUFFER - Rules.REFLEX and _escape(what):
+				break
 	match state:
 		"livre", "salto":
 			_free_move(dt)
@@ -534,7 +550,16 @@ func tick(dt: float) -> void:
 			if t >= stun:
 				loose()
 		"voa":
-			pass
+			if hurt_age > Rules.AIR_BACK and position.y > 0.5 and take("salto"):
+				_upright()
+		"perdido":
+			_slow(dt, 8.0)
+			if t >= stun:
+				loose()
+		"solta":
+			_slow(dt, 6.0)
+			if t > 0.36:
+				loose()
 		"chao":
 			_slow(dt, 7.0)
 			if t > 0.38 and (t > 0.75 or go.length() > 0.2 or wants("salto") or game.leader(team) != self):
@@ -1133,6 +1158,40 @@ func take_hit(kind: String, push: Vector3, seconds: float) -> void:
 			floaty = 0.55
 		spin = {"longe": 9.0, "lanca": 1.5, "varre": 6.0, "cai": 0.0, "ar": 0.6}.get(kind, 1.0)
 
+## Perdeu o rival de vista: fica um instante à procura dele, sem poder fazer mais nada.
+func lose_sight(seconds: float) -> void:
+	enter("perdido")
+	stun = seconds
+	power = ""
+	play("procura", 1.0, 0.07)
+
+## A libertação: abre os braços e a energia sai de dentro dele.
+func burst_out() -> void:
+	enter("solta")
+	power = ""
+	vel = Vector3(0, 3.2 if position.y > 0.3 else 0.0, 0)
+	floaty = 0.4
+	safe = 0.55
+	_calm_down()
+	play("solta", 1.0, 0.04)
+
+## No ar, ao fim de um instante sem levar: uma cambalhota e fica de pé.
+func _upright() -> void:
+	enter("salto")
+	jumps = 1
+	vel = go.limit_length(1.0) * float(kit.vel) * 0.8 + Vector3(0, 6.0, 0)
+	safe = 0.28
+	_calm_down()
+	_flip = [-1.0, 0.0, 0.36]
+	stop_clip(0.08)
+	game.recovered(self)
+
+## Já não anda aos trambolhões.
+func _calm_down() -> void:
+	juggled = 0
+	spin = 0.0
+	_tilt = 0.0
+
 func break_guard(seconds: float) -> void:
 	enter("quebrada")
 	stun = seconds
@@ -1354,7 +1413,7 @@ func limb_ends(limb: String) -> Array:
 func _stage(p, dt: float, _m) -> void:
 	var speed := Vector2(vel.x, vel.z).length()
 	var calm := 0.0
-	if state in ["livre", "guarda", "ataque", "disparo", "abilidade", "apoio", "energia", "ult", "atingido", "quebrada"]:
+	if state in ["livre", "guarda", "ataque", "disparo", "abilidade", "apoio", "energia", "ult", "atingido", "quebrada", "perdido", "solta"]:
 		calm = 1.0 - smoothstep(0.6, 3.0, speed) if state == "livre" else 1.0
 	var stance: Dictionary = Fight.STANCES[kit.escola]
 	for field in stance:

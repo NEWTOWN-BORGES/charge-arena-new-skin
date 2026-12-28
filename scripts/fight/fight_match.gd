@@ -310,7 +310,7 @@ func start(mine: Array, p_level: int, theirs: Array = []) -> void:
 	_crown = 0.0
 	_calm = 0.0
 	for team in 2:
-		sides.append({"team": team, "crew": [], "lead": 0, "life": Rules.LIFE, "shown": Rules.LIFE, "energy": Rules.ENERGY_START, "guard": Rules.GUARD, "guard_wait": 0.0, "swaps": float(Rules.SWAPS), "bar": 0.0,
+		sides.append({"team": team, "crew": [], "lead": 0, "life": Rules.LIFE, "shown": Rules.LIFE, "energy": Rules.ENERGY_START, "guard": Rules.GUARD, "guard_wait": 0.0, "swaps": float(Rules.SWAPS), "free_wait": 0.0, "bar": 0.0,
 			"wait": [0.0, 0.0, 0.0], "lead_wait": 0.0, "wins": 0, "combo": 0, "weary": 0.0, "combo_hurt": 0.0, "combo_t": 0.0, "best": 0, "awake_t": 0.0, "awoke": false, "brain": null})
 	for team in 2:
 		for slot in 3:
@@ -387,6 +387,7 @@ func next_round() -> void:
 		side.energy = Rules.ENERGY_START if round_no == 1 else maxf(side.energy, Rules.ENERGY_START)
 		side.guard = Rules.GUARD
 		side.swaps = float(Rules.SWAPS)
+		side.free_wait = 0.0
 		side.wait = [0.0, 0.0, 0.0]
 		side.lead_wait = 0.0
 		side.combo = 0
@@ -567,6 +568,7 @@ func _pace(dt: float) -> void:
 func _run_sides(dt: float) -> void:
 	for side in sides:
 		side.swaps = minf(side.swaps + dt / Rules.SWAP_BACK, float(Rules.SWAPS))
+		side.free_wait = maxf(side.free_wait - dt, 0.0)
 		side.guard_wait = maxf(side.guard_wait - dt, 0.0)
 		if side.guard_wait <= 0.0:
 			side.guard = minf(side.guard + Rules.GUARD_BACK * dt, Rules.GUARD)
@@ -593,6 +595,7 @@ func _refill(dt: float) -> void:
 	for side in sides:
 		side.energy = minf(side.energy + 170.0 * dt, Rules.ENERGY)
 		side.swaps = minf(side.swaps + 2.0 * dt, float(Rules.SWAPS))
+		side.free_wait = maxf(side.free_wait - dt * 6.0, 0.0)
 		side.bar = Rules.TEAM_COST
 		side.lead_wait = maxf(side.lead_wait - dt * 6.0, 0.0)
 		for k in 3:
@@ -799,6 +802,9 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 		kind = "ar"
 	if vic.juggled >= 9 and kind in ["ar", "lanca", "varre"]:
 		kind = "cai"                                # no ar não se fica para sempre
+	var enough: bool = own.weary > Rules.WEARY_MOST and kind != "agarra"
+	if enough:
+		kind = "longe"                              # nem num combo: este golpe já o livra
 	var push := way
 	var seconds := 0.44
 	match kind:
@@ -821,12 +827,16 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 			push = way * 0.5
 			seconds = 0.9
 			kind = "medio"
-	if h.has("puxa"):
+	if h.has("puxa") and not enough:
 		# A lâmina apanhou-o por trás: vem de rastos até ficar a esta distância de quem bateu.
 		var room := Vector2(vic.position.x - att.position.x, vic.position.z - att.position.z).length() - float(h.puxa)
 		push = (att.position - vic.position) * Vector3(1, 0, 1)
 		push = push.normalized() * clampf(room, 0.0, 6.0) * 6.2 + Vector3(0, 2.0 if up else 0.0, 0)
-	vic.take_hit(kind, push * float(h.get("empurra", 1.0)), float(h.get("atordoa", seconds)))
+	# Quanto mais comprido vai o combo, menos cada golpe o segura.
+	var hold := clampf(1.0 - 0.035 * (own.weary - 5.0), 0.72, 1.0)
+	vic.take_hit(kind, push * float(h.get("empurra", 1.0)), float(h.get("atordoa", seconds)) * hold)
+	if enough:
+		vic.safe = 0.9
 	return "acerta"
 
 ## Um golpe de planta que chega: pode bater várias vezes seguidas, e o laço atira para o lado.
@@ -1076,9 +1086,9 @@ func at_edge(f, out: Vector3, speed: float) -> void:
 	elif speed > 5.0:
 		map.ring_hit(f.chest() + out * 0.4, 0.35)
 
-# ---- a troca: fugir a meio de um golpe
+# ---- fugir a meio de um combo
 
-## Fica um boneco de sucata no sítio, e o robô aparece atrás de quem o estava a bater.
+## A troca. Fica um boneco de sucata no sítio, e o robô aparece atrás de quem o estava a bater.
 func swap(f) -> bool:
 	var side: Dictionary = sides[f.team]
 	if phase != "luta" or side.swaps < 1.0 or f != leader(f.team):
@@ -1104,6 +1114,8 @@ func swap(f) -> bool:
 	f.loose()
 	f.face(enemy.position)
 	look.blink(was, f.position, f.shot)
+	if enemy.state in ["ataque", "investida", "disparo", "abilidade"]:
+		enemy.lose_sight(Rules.LOST)
 	if f.motion.smear != null:
 		f.motion.smear.forget()
 	f._drag = (was - f.position).limit_length(1.4)          # chega ainda a esticar do sítio de onde veio
@@ -1116,6 +1128,97 @@ func swap(f) -> bool:
 	hud.flash_word(f.team, tr("TROCA!"))
 	return true
 
+## A libertação: paga-se com energia e o rival é atirado para longe. De guarda posta, ele aguenta-se: quem a adivinha castiga-a.
+func break_free(f) -> bool:
+	var side: Dictionary = sides[f.team]
+	if phase != "luta" or side.free_wait > 0.0 or f != leader(f.team) or not f.trapped() or not spend(f.team, Rules.FREE_COST):
+		return false
+	side.free_wait = Rules.FREE_WAIT
+	arts.slipped(f)
+	f.burst_out()
+	var enemy = f.foe()
+	var out: Vector3 = (enemy.position - f.position) * Vector3(1, 0, 1)
+	var near: bool = out.length() < 6.0 and absf(enemy.position.y - f.position.y) < 4.0
+	out = out.normalized() if out.length() > 0.1 else -f.ahead()
+	if near and enemy.state == "guarda":
+		enemy.vel = out * 7.0
+	elif near and enemy.safe <= 0.0 and not enemy.state in ["fora", "entra", "sai", "preso", "ult"]:
+		enemy.take_hit("longe", out * 13.0 + Vector3(0, 5.0, 0), 0.5)
+		enemy.juggled = 0
+		enemy.hurt_age = 1.5                         # isto não é um combo: não tem de que fugir
+	sides[enemy.team].combo_t = minf(sides[enemy.team].combo_t, 0.01)
+	var at: Vector3 = f.chest()
+	var ground: Vector3 = f.position * Vector3(1, 0, 1)
+	var tones: Array = Steel.ramp(f.skin, f.shot)
+	impact(at, out, f.shot.lightened(0.3), 2.0, 0.12)
+	look.ring(at, 0.4, 5.6, 0.10, f.shot, 0.42)
+	look.ring(ground + Vector3(0, 0.1, 0), 0.5, 6.4, 0.09, Color("fff6dc"), 0.5)
+	look.mark(ground, 6.4, look.Light.Mark.SHOCK, f.shot.lightened(0.4), 0.55)
+	grand.column(ground, 1.15, 5.6, tones, 0.5)
+	grand.star(at, 2.4, Color.WHITE, f.shot, 0.20)
+	if f.gardener():
+		flora.petals(at, 22, Vector3(0, 2.0, 0), 6.0, f.awake)
+	elif f.ninja():
+		grand.bolt(ground, tones, 1.5)
+	elif f.position.y < 1.0:
+		grand.rocks(ground, Powers._around(8, f.yaw), 2.4, tones, {"vida": 1.0, "tamanho": 0.60, "pedra": map.rubble(), "corre": 0.04})
+	slow_motion(0.40, 0.20)
+	eye.slam(0.55)
+	eye.pop(9.0)
+	sound.at("solta", at, 1.1)
+	sound.at("embate", at, 0.8, 1.15)
+	sound.duck(8.0)
+	hud.flash(f.shot.lightened(0.6), 0.35)
+	hud.flash_word(f.team, tr("LIVRE!"))
+	_buzz(45, 0.7)
+	return true
+
+## O resgate: um assistente salta para o meio, afasta quem batia e fica ele a lutar. Gasta os dois assistentes.
+func rescue(team: int, slot: int) -> bool:
+	var side: Dictionary = sides[team]
+	var old = leader(team)
+	if phase != "luta" or slot == side.lead or side.wait[slot] > 0.0 or not old.trapped():
+		return false
+	var f = pilots[side.crew[slot]]
+	if f.state != "fora":
+		return false
+	arts.slipped(old)
+	var enemy = old.foe()
+	var way: Vector3 = (old.position - enemy.position) * Vector3(1, 0, 1)
+	way = way.normalized() if way.length() > 0.1 else (enemy.ahead() as Vector3)
+	var high: float = maxf(enemy.position.y, 0.0)
+	side.lead = slot
+	side.lead_wait = Rules.LEAD_WAIT
+	for k in 3:
+		side.wait[k] = maxf(side.wait[k], Rules.RESCUE_WAIT)
+	if side.awake_t > 0.0:
+		_sleep(side)
+	f.place(map.near(enemy.position + way.rotated(Vector3.UP, 1.15) * 2.0), enemy.position)
+	f.position.y = high
+	f.safe = 0.60
+	look.blink(old.position, f.position, f.shot)
+	_leave(old)
+	me = leader(my_team)
+	sides[enemy.team].combo_t = minf(sides[enemy.team].combo_t, 0.01)
+	if enemy.state in ["ataque", "investida", "disparo", "abilidade", "livre", "salto"]:
+		enemy.lose_sight(0.40)
+	f.start_attack("choque", 0)
+	look.tower(f.position, 0.4, 2.2, 2.8, f.shot, 0.4)
+	eye.pop(8.0)
+	eye.tilt(-6.0)
+	sound.at("lider", f.chest(), 1.0)
+	sound.at("suporte", f.chest(), 1.0)
+	hud.new_leader(team)
+	hud.flash_word(team, tr("RESGATE!"))
+	return true
+
+## Endireitou-se no ar: o combo acabou.
+func recovered(f) -> void:
+	var his: Dictionary = sides[1 - f.team]
+	his.combo_t = minf(his.combo_t, 0.01)
+	look.ring(f.chest(), 0.3, 1.8, 0.07, f.shot, 0.3)
+	sound.at("salto", f.position, 1.0, 1.25)
+
 # ---- os suportes e a mudança de líder
 
 ## Um suporte entra, faz o que sabe e sai. Devolve se veio.
@@ -1125,6 +1228,8 @@ func call_support(team: int, slot: int) -> bool:
 		return false
 	var f = pilots[side.crew[slot]]
 	var boss = leader(team)
+	if boss.trapped():
+		return rescue(team, slot)
 	if f.state != "fora" or boss.state in ["preso", "ult"]:
 		return false
 	side.wait[slot] = Rules.SUPPORT_WAIT

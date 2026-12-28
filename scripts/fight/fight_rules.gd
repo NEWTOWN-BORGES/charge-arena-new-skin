@@ -19,9 +19,16 @@ const CHARGE := 36.0                  # por segundo, a carregar
 const GAIN_HIT := 3.2                 # energia por golpe dado
 const GAIN_HURT := 1.8
 const ULT_COST := 85.0
-const SWAPS := 4                      # trocas (a substituição): fugir a meio de um golpe
-const SWAP_BACK := 7.5                # segundos para voltar cada uma
-const SWAP_WINDOW := 0.30             # quanto tempo depois do golpe ainda dá
+# As quatro saídas de um combo: a troca (gasta um losango), a libertação (energia), o resgate (os assistentes) e, no ar, o salto.
+const SWAPS := 4
+const SWAP_BACK := 8.0                # segundos para voltar cada troca
+const REFLEX := 0.14                  # carregar este tempo antes do golpe ainda conta como fuga
+const LOST := 0.42                    # quem te estava a bater fica este tempo à tua procura
+const FREE_COST := 45.0               # a libertação: a energia rebenta à tua volta e atira-o para longe
+const FREE_WAIT := 9.0                # segundos até se poder outra vez
+const RESCUE_WAIT := 16.0             # o resgate gasta os dois assistentes
+const AIR_BACK := 0.50                # no ar, sem levar durante isto, um salto endireita-te
+const WEARY_MOST := 14.0              # um combo não passa disto: o golpe seguinte atira o rival para longe e livra-o
 const GUARD := 100.0
 const GUARD_BACK := 22.0              # por segundo, sem levar
 const PERFECT := 0.15                 # defender mesmo em cima do golpe atira o rival para trás
@@ -225,11 +232,11 @@ const OWN := {
 }
 
 const LEVELS := ["RECRUTA", "VETERANO", "ELITE"]
-# O rival por nível: reação (s), defende, troca, castiga o erro, quanto pensa entre decisões, dano que faz.
+# O rival por nível: reação (s), defende, foge de um combo, castiga o erro, quanto pensa entre decisões, dano que faz.
 const BRAINS := [
-	{"reage": 0.42, "defende": 0.22, "troca": 0.12, "castiga": 0.35, "pausa": 0.75, "dano": 0.75},
-	{"reage": 0.26, "defende": 0.45, "troca": 0.34, "castiga": 0.65, "pausa": 0.38, "dano": 1.0},
-	{"reage": 0.13, "defende": 0.70, "troca": 0.66, "castiga": 0.95, "pausa": 0.12, "dano": 1.12},
+	{"reage": 0.42, "defende": 0.22, "troca": 0.16, "castiga": 0.35, "pausa": 0.75, "dano": 0.75},
+	{"reage": 0.26, "defende": 0.45, "troca": 0.46, "castiga": 0.65, "pausa": 0.38, "dano": 1.0},
+	{"reage": 0.13, "defende": 0.70, "troca": 0.78, "castiga": 0.95, "pausa": 0.12, "dano": 1.12},
 ]
 
 static func tone(id: String) -> Color:

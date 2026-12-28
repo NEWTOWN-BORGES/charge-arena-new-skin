@@ -37,6 +37,24 @@ const AS_SCYTHE := {"corte_d": "foi_ceifa", "corte_e": "foi_volta", "corte_sobe"
 # Todos: estes e os próprios de cada robô (fight_moves.gd).
 static var CLIPS: Dictionary = FIRST_CLIPS.merged(Moves.clips())
 const FIRST_CLIPS := {
+	# Perdeu o rival de vista: vira-se para um lado e para o outro.
+	"procura": {"len": 0.46, "tracks": {
+		"chest": [[0.0, Vector3(-0.10, 0.2, 0)], [0.12, Vector3(0.05, 0.85, 0.05)], [0.30, Vector3(0.02, -0.75, -0.05)], [0.46, Vector3(-0.08, 0.2, 0)]],
+		"head": [[0.0, Vector3(0, 0.2, 0)], [0.10, Vector3(0.05, 0.85, 0)], [0.28, Vector3(0.05, -0.85, 0)], [0.46, Vector3(0, 0.0, 0)]],
+		"arm_r": [[0.0, Vector3(0.6, 0, 0.4)], [0.12, Vector3(0.5, 0, 0.85)], [0.30, Vector3(0.4, 0, 0.75)], [0.46, Vector3(0.5, 0, 0.35)]],
+		"arm_l": [[0.0, Vector3(0.6, 0, 0.4)], [0.12, Vector3(0.4, 0, 0.75)], [0.30, Vector3(0.5, 0, 0.85)], [0.46, Vector3(0.6, 0, 0.35)]],
+		"at": [[0.0, Vector3(0, -0.10, 0)], [0.14, Vector3(0.05, 0.02, 0.06)], [0.30, Vector3(-0.05, 0.02, 0.06)], [0.46, Vector3(0, -0.08, 0)]]}},
+	# A libertação: encolhe-se e abre-se de repente, de braços e peito para fora.
+	"solta": {"len": 0.60, "tracks": {
+		"chest": [[0.0, Vector3(-0.75, 0, 0)], [0.05, Vector3(-0.85, 0, 0)], [0.12, Vector3(0.50, 0, 0)], [0.34, Vector3(0.42, 0, 0)], [0.60, Vector3(-0.08, 0.2, 0)]],
+		"head": [[0.0, Vector3(-0.4, 0, 0)], [0.12, Vector3(0.48, 0, 0)], [0.34, Vector3(0.40, 0, 0)], [0.60, Vector3(0, 0, 0)]],
+		"arm_r": [[0.0, Vector3(1.2, -0.7, 0.1)], [0.05, Vector3(1.3, -0.8, 0.1)], [0.12, Vector3(0.1, 0.2, 1.75)], [0.34, Vector3(0.1, 0.2, 1.60)], [0.60, Vector3(0.6, 0, 0.3)]],
+		"arm_l": [[0.0, Vector3(1.2, 0.7, 0.1)], [0.05, Vector3(1.3, 0.8, 0.1)], [0.12, Vector3(0.1, -0.2, 1.75)], [0.34, Vector3(0.1, -0.2, 1.60)], [0.60, Vector3(0.6, 0, 0.3)]],
+		"bend_r": [[0.0, 2.1], [0.05, 2.2], [0.12, 0.25], [0.34, 0.35], [0.60, 1.7]],
+		"bend_l": [[0.0, 2.1], [0.05, 2.2], [0.12, 0.25], [0.34, 0.35], [0.60, 1.7]],
+		"at": [[0.0, Vector3(0, -0.26, 0)], [0.05, Vector3(0, -0.32, 0)], [0.12, Vector3(0, 0.05, 0)], [0.34, Vector3(0, 0.0, 0)], [0.60, Vector3(0, -0.08, 0)]],
+		"foot_r": [[0.0, Vector3(0.06, 0, 0)], [0.12, Vector3(0.24, 0, 0.12)], [0.60, Vector3(0.06, 0, 0.1)]],
+		"foot_l": [[0.0, Vector3(-0.06, 0, 0)], [0.12, Vector3(-0.24, 0, -0.12)], [0.60, Vector3(-0.06, 0, -0.1)]]}},
 	# ---- o BROTO rege: a batuta são as mãos, quem bate são as plantas (fight_flora.gd)
 	"rege_sobe": {"len": 0.42, "hit": 0.18, "arm": "r", "tracks": {
 		"at": [[0.0, Vector3(0, -0.07, 0)], [0.08, Vector3(0, -0.26, 0.04)], [0.18, Vector3(0, 0.03, -0.05)], [0.28, Vector3(0, 0.02, -0.04)], [0.42, Vector3(0, -0.07, 0)]],
