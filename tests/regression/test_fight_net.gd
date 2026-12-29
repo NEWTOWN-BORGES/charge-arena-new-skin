@@ -131,18 +131,21 @@ func run() -> void:
 	host.pause(true)
 	check(not host.paused and host.hud._menu != null, "Pausing does not stop the other player")
 	host.pause(false)
-	# Uma ronda até ao fim: cai nos dois, e a festa é a mesma.
-	host.sides[0].wins = 1
-	guest.sides[0].wins = 1
+	# Ronda decisiva para os dois. Mesmo se a equipa com um ponto de vida
+	# escapar ao golpe e contra-atacar, a vitória tem de fechar a partida.
 	await until_step(func(): return host.phase == "luta" and guest.phase == "luta", dice)
-	host.sides[1].life = 1.0
-	guest.sides[1].life = 1.0
-	check(await until_step(func(): return host.phase == "fim" and guest.phase == "fim", dice, 3600), "A match ends on both")
+	for g in [host, guest]:
+		for side in g.sides:
+			side.wins = Match.Rules.TO_WIN - 1
+		g.sides[1].life = 1.0
+		g.clock = 12.0
+	var ended := await until_step(func(): return host.phase == "fim" and guest.phase == "fim" and not host.net.live and not guest.net.live, dice, 3600)
+	check(ended, "A match ends on both")
 	check(host._winner == guest._winner and host.hud._menu != null and guest.hud._menu != null, "With the same winner (%d)" % host._winner)
 	# Outra vez, se os dois quiserem.
 	host.net.want(true)
 	guest.net.want(true)
-	check(await until(func(): return host.net.live and guest.net.live, 6.0), "Another one, when both want it")
+	check(ended and await until(func(): return host.net.live and guest.net.live and host.net.tick == 0 and guest.net.tick == 0, 6.0), "Another one, when both want it")
 	# Desta vez entram os dois já com pouca vida, para se transformarem: o campo parte-se em dois mundos, igual nos dois ecrãs.
 	for g in [host, guest]:
 		g.sides[0].life = 380.0

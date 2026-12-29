@@ -170,6 +170,7 @@ const STRETCH := """
 uniform vec3 arrasto = vec3(0.0);       // para trás de quem corre, no mundo: até onde esticam os fiapos
 uniform float clarao = 0.0;             // 1 = todo branco, no instante em que uma lâmina acerta
 uniform vec3 orla : source_color = vec3(0.6, 0.95, 1.0);      // a borda do branco, na cor de quem bateu
+uniform vec3 luz_borda : source_color = vec3(0.6, 0.82, 1.0);
 uniform float chapa = 0.0;              // 1 = duas cores lisas, nas imagens de impacto (fight_show.gd)
 uniform vec3 chapa_a : source_color = vec3(0.05, 0.04, 0.09);
 uniform vec3 chapa_b : source_color = vec3(1.0, 0.95, 0.84);
@@ -189,10 +190,13 @@ void vertex() {
 """
 # No fim do sombreador: todo branco, com uma ponta de sombra para se ler o corpo.
 const WHITE := """
+	float de_frente = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	float borda = 1.0 - de_frente;
+	EMISSION += luz_borda * (0.25 * borda * borda * smoothstep(-0.45, 0.65, NORMAL.y));
 	if (clarao > 0.001) {
-		float de_frente = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
-		ALBEDO = mix(ALBEDO, vec3(0.0), clarao);
-		EMISSION = mix(EMISSION, mix(orla, vec3(1.25), smoothstep(0.18, 0.52, de_frente)), clarao);
+		// Deixa ler as placas no clarão, com a cor da lâmina nos lados.
+		ALBEDO *= 1.0 - 0.72 * clarao;
+		EMISSION = mix(EMISSION, mix(orla * 0.55, vec3(0.94), smoothstep(0.14, 0.90, de_frente)), clarao);
 		METALLIC *= 1.0 - clarao;
 		SPECULAR *= 1.0 - clarao;
 	}
@@ -210,10 +214,13 @@ const WHITE_FLAT := """
 static var _stretch_shaders := {}
 var _skins: Array = []
 var _drag := Vector3.ZERO
+var _sent_drag := Vector3.ZERO
 
 func _stretchy() -> void:
 	_skins = []
 	_drag = Vector3.ZERO
+	_sent_drag = Vector3.ZERO
+	_was_white = -1.0
 	var own := {}
 	for node in robot.find_children("*", "GeometryInstance3D", true, false):
 		var mat: Material = node.material_override
@@ -231,6 +238,7 @@ func _stretchy() -> void:
 				_stretch_shaders[key] = made
 			var copy: ShaderMaterial = mat.duplicate()
 			copy.shader = _stretch_shaders[key]
+			copy.set_shader_parameter("luz_borda", shot.lerp(Color("bfe4ff"), 0.55))
 			own[mat] = copy
 			_skins.append(copy)
 		node.material_override = own[mat]
@@ -314,15 +322,20 @@ func _blur(dt: float) -> void:
 		"livre":
 			much = lerpf(0.012, 0.022, flow.rush) * smoothstep(5.0, 8.0, speed)
 	var want := (-vel * much).limit_length(0.70)
-	_drag = _drag.lerp(want, minf(dt * (30.0 if want.length() > _drag.length() else 12.0), 1.0))
+	var rate := 41.6 if want.length_squared() > _drag.length_squared() else 13.4
+	_drag = _drag.lerp(want, 1.0 - exp(-dt * rate))
 	if game.frozen():
 		_drag *= exp(-game.beat * 26.0)            # parados no choque, os corpos ficam nítidos: os riscos são os do ar
-	var lit := 1.0 if white > 0.012 else 0.0
-	for mat in _skins:
-		mat.set_shader_parameter("arrasto", _drag if _drag.length() > 0.03 else Vector3.ZERO)
-		if lit != _was_white:
-			mat.set_shader_parameter("clarao", lit)
-	_was_white = lit
+	var lit := smoothstep(0.0, 0.036, white)
+	var drag := _drag if _drag.length_squared() > 0.0009 else Vector3.ZERO
+	if drag != _sent_drag or lit != _was_white:
+		for mat in _skins:
+			if drag != _sent_drag:
+				mat.set_shader_parameter("arrasto", drag)
+			if lit != _was_white:
+				mat.set_shader_parameter("clarao", lit)
+		_sent_drag = drag
+		_was_white = lit
 	# O que os membros varrem fica no ar um instante: a correr, um pouco mais, que é a passada que se quer ver.
 	if motion.smear == null:
 		motion.smear = Smear.new()

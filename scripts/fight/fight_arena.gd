@@ -385,7 +385,8 @@ func follow(eye: Camera3D) -> void:
 	var view := get_viewport()
 	var wanted := Vector2i(view.get_visible_rect().size * 0.42)
 	if view.get_window() != null:
-		wanted = Vector2i(Vector2(view.get_window().size) * 0.34)
+		var scale_factor := 0.24 if game.fx.quality == 0 else 0.34
+		wanted = Vector2i(Vector2(view.get_window().size) * scale_factor)
 	wanted = Vector2i(maxi(wanted.x, 64), maxi(wanted.y, 64))
 	if _mirror.size != wanted:
 		_mirror.size = wanted

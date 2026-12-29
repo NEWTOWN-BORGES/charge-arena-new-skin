@@ -1520,6 +1520,31 @@ func layers_of(f) -> Array:
 	return f.find_children("*", "VisualInstance3D", true, false).map(func(n): return n.layers)
 
 func spectacle() -> void:
+	fresh([0, 7, 3], [8, 1, 9])
+	var scale_before: float = root.scaling_3d_scale
+	var quality_before: int = g.fx.quality
+	g.fx.quality = 1
+	g._pace(0.3, 10.0)
+	check(g.fx.quality == 1, "A momentary hitch keeps the visual quality")
+	g._pace(2.5, 10.0)
+	g._pace(4.0, 60.0)
+	check(g.fx.quality == 0 and root.scaling_3d_scale == scale_before, "Sustained load reduces particles without shrinking the arena")
+	g._pace(4.0, 60.0)
+	check(g.fx.quality == 1 and root.scaling_3d_scale == scale_before, "Stable frames bring the effects back")
+	g.fx.quality = quality_before
+	g.grand.clear()
+	var contacts: Array = g.grand._pool["impacto"]
+	var capacity := 3 if g.quality_level < 2 else 5
+	g.impact(Vector3.UP, Vector3.RIGHT, Color.CYAN, 1.0, 0.0)
+	check(contacts.any(func(p): return p.on and p.node.visible and p.mat.get_shader_parameter("chao") > 0.0), "A low hit lights the floor")
+	for i in capacity * 2:
+		g.impact(Vector3.UP * 4.0, Vector3.RIGHT, Color.ORANGE, 1.2, 0.0, i % 2 == 0)
+	check(contacts.size() == capacity and contacts.all(func(p): return p.on and p.mat.get_shader_parameter("chao") == 0.0), "An aerial combo reuses the meshes without leaving light on the floor")
+	await frames(36)
+	check(contacts.all(func(p): return not p.on and not p.node.visible), "The impact arcs and the light fade together")
+	g.impact(Vector3.UP, Vector3.RIGHT, Color.CYAN, 1.0, 0.0)
+	g.grand.clear()
+	check(contacts.all(func(p): return not p.on and not p.node.visible), "No impact survives an interrupted round")
 	# Cada abilidade com o efeito dela, e nenhum fica no ringue.
 	var lacks := []
 	for case in [[0, "b", "feixe"], [2, "b", "vortice"], [7, "a", "raio"], [10, "a", "coluna"]]:

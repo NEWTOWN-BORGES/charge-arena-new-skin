@@ -101,7 +101,6 @@ var _phase_t := 0.0
 var eye                                # a câmara (fight_eye.gd)
 var _slow_wait := 0.0                  # segundos até um golpe grande poder voltar a abrandar o tempo
 var _winner := -1
-var _scale_was := 1.0
 var _models_were: Array = []
 
 func _ready() -> void:
@@ -111,12 +110,9 @@ func _ready() -> void:
 	if not Robots.use_new("bit_novo"):
 		Robots.force_new = Robots.NEW_ROBOTS.values()
 	get_tree().quit_on_go_back = false
-	_scale_was = get_viewport().scaling_3d_scale
 	load_choices()
 	if Video.is_a15_build():
-		# O A15 começa mais leve e só sobe até onde se aguenta liso.
 		quality_level = 1
-		get_viewport().scaling_3d_scale = minf(_scale_was, 0.85)
 	_make_air()
 	_make_map()
 	fx = Fx.new()
@@ -199,7 +195,6 @@ func _ready() -> void:
 	open_menu()
 
 func _exit_tree() -> void:
-	get_viewport().scaling_3d_scale = _scale_was
 	Robots.force_new = _models_were
 	if wreck != null and is_instance_valid(wreck) and wreck.get_parent() == null:
 		wreck.free()
@@ -630,27 +625,28 @@ func step(real: float) -> void:
 	eye.tick(real)
 	map.follow(camera)
 	forms.tick(real)
-	_pace(real)
+	if OS.has_feature("mobile"):
+		_pace(real, Engine.get_frames_per_second())
 
 var _slow_for := 0.0
 var _fast_for := 0.0
 
-## A nitidez, como no TÁTICO: o 3D desenha-se à definição do ecrã e só desce se o telemóvel não aguentar mesmo, e pouco.
-func _pace(dt: float) -> void:
-	if not OS.has_feature("mobile"):
+## No Android com GL Compatibility, reduzir a escala do ecrã pode encolher o ringue.
+## Ajustar só partículas e reflexos, dando mais tempo à recuperação para evitar oscilações.
+func _pace(dt: float, fps: float) -> void:
+	if fps <= 0.0:
 		return
-	var view := get_viewport()
-	var fps := Engine.get_frames_per_second()
-	var weak: bool = Video.is_a15_build()
-	_slow_for = maxf(_slow_for + (dt if fps < (54.0 if weak else 48.0) else -dt), 0.0)
-	_fast_for = _fast_for + dt if fps > (58.0 if weak else 56.0) else 0.0
-	var least := 0.70 if weak else 0.85
-	if _slow_for > 3.0 and view.scaling_3d_scale > least + 0.01:
-		view.scaling_3d_scale = maxf(view.scaling_3d_scale - 0.06, least)
-		_slow_for = 0.0
-	elif _fast_for > (8.0 if weak else 4.0) and view.scaling_3d_scale < 0.99:
-		view.scaling_3d_scale = minf(view.scaling_3d_scale + 0.05, 1.0)
-		_fast_for = 0.0
+	var target := minf(Engine.max_fps, 60.0) if Engine.max_fps > 0 else 60.0
+	if fx.quality > 0:
+		_slow_for = maxf(_slow_for + (dt if fps < target * 0.86 else -dt), 0.0)
+		if _slow_for >= 2.5:
+			fx.quality = 0
+			_slow_for = 0.0
+	else:
+		_fast_for = _fast_for + dt if fps >= target * 0.96 else 0.0
+		if _fast_for >= 8.0:
+			fx.quality = 1
+			_fast_for = 0.0
 
 func _run_sides(dt: float) -> void:
 	for side in sides:
@@ -991,24 +987,19 @@ func sown(att, vic, h: Dictionary) -> String:
 ## O que se vê e se sente num impacto: faíscas, uma estrela, a onda, a câmara a abanar e o mundo parado um instante.
 func impact(at: Vector3, way: Vector3, tone: Color, size: float, stop: float, edge := false) -> void:
 	_stop = maxf(_stop, stop)
+	grand.contact(at, way, tone, size, edge)
 	if edge:
 		# Uma lâmina: o branco é o do rival e as faíscas são as lascas (fight_steel.gd); aqui só a câmara.
 		fx.glow(at, tone, 1.1 * size, 0.14, 1.4)
 		eye.blow(way, size, size > 1.2)
 		return
-	fx.star(at, tone.lightened(0.45), 1.5 * size, 0.13)
-	fx.glow(at, tone, 1.3 * size, 0.16, 1.5)
-	fx.sparks(at, tone.lightened(0.35), int(9 * size), 9.0, 0.09, 0.35, way + Vector3(0, 0.25, 0), 50.0, -9.0)
-	var flat := look.Light.ring(look, at, 1.0, 0.07, tone.lightened(0.3)) as Node3D
-	flat.basis = Basis.looking_at(way if absf(way.y) < 0.9 else Vector3.FORWARD, Vector3.UP) * Basis(Vector3.RIGHT, PI * 0.5)
-	look.act(flat, 0.22, func(n: Node3D, k: float, _d: float) -> void:
-		var b := n.basis.orthonormalized()
-		n.basis = b.scaled(Vector3.ONE * lerpf(0.2, 1.5 * size, 1.0 - pow(1.0 - k, 2.0)))
-		look.dim(n, (1.0 - k) * 0.9))
-	if size > 1.0:
-		for k in 5:
-			var side: Vector3 = fx.cone_direction(way, 70.0)
-			look.bolts.stroke([at, at + side * randf_range(1.2, 2.4) * size], 0.03, tone.lightened(0.4), 0.16)
+	# A cor do ataque continua visível depois do núcleo branco ter desaparecido.
+	fx.star(at, tone.lightened(0.38), 1.18 * size, 0.10)
+	fx.glow(at, tone, 1.04 * size, 0.16, 1.4)
+	var count := int((6.0 if quality_level < 2 else 9.0) * size)
+	fx.sparks(at, tone.lightened(0.18), count, 8.0, 0.08, 0.32, way + Vector3(0, 0.25, 0), 54.0, -9.0)
+	if size > 1.0 and quality_level >= 2 and fx.quality > 0:
+		fx.embers(at, tone, 6, 4.0, 0.13, 0.42, way + Vector3.UP, 68.0)
 	eye.blow(way, size, size > 1.2)
 
 ## O remate de um combo comprido: cada um tem o seu.

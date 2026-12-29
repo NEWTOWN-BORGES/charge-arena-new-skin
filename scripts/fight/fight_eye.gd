@@ -47,6 +47,7 @@ var _ko_t := 0.0
 var _face_t := 0.0                     # quanto falta do grande plano de quem lança a ultimate
 # Anda à volta de um ponto, a uma distância e a uma altura: assim nunca passa pelo meio dos dois quando trocam de lado.
 var _held := false
+var _shoulder := 0.0                   # lado escolhido para o enquadramento, independente dos passos do combo
 var _yaw := INF                        # para onde está virada; INF = continua de onde a outra câmara a deixou
 var _root := Vector3.ZERO
 var _reach := 5.0
@@ -156,6 +157,10 @@ static func _glide(now, speed, to, quick: float, dt: float) -> Array:
 	var carry = (speed + gap * quick) * dt
 	return [to + (gap + carry) * fall, (speed - carry * quick) * fall]
 
+## A mesma resposta por segundo a 30, 60 ou 120 imagens, mesmo quando o intervalo entre elas varia.
+static func _ease(rate: float, dt: float) -> float:
+	return 1.0 - exp(-rate * dt)
+
 # ---- o que o combate lhe faz
 
 ## Uma pancada: `way` = para onde vai, `much` = quanto pesa (1 = um golpe normal), `big` = das que fecham uma sequência.
@@ -217,6 +222,9 @@ func clock() -> float:
 
 func reset() -> void:
 	axis = 0.0
+	_shoulder = 0.0
+	_yaw = INF
+	front = Vector3.ZERO
 	_shake = 0.0
 	_jolt = 0.0
 	_tip = 0.0
@@ -269,7 +277,9 @@ func tick(real: float) -> void:
 			return
 		_dance(cam, game.cinema.focus())
 		spot = cam.position
-		aim = cam.position - cam.basis.z * 5.0
+		# O seguimento continua da lente e do plano de foco da cena que acaba de passar.
+		aim = spot - cam.basis.z * spot.distance_to(game.cinema.focus())
+		fov = cam.fov
 		_held = false
 		_yaw = INF
 		_layers(cam, 1.0)
@@ -285,7 +295,11 @@ func tick(real: float) -> void:
 			_layers(cam, 1.0)
 		_:
 			_follow(cam, real)
+			# Mesmo no grande plano de frente a alavanca continua a seguir a luta por trás.
 			front = (-cam.global_basis.z * Vector3(1, 0, 1)).normalized()
+			if _face_t > 0.0:
+				_face_t = maxf(_face_t - real, 0.0)
+				_face(cam, game.leader(game.my_team), game.hud.tall())
 			_shoot(cam, real)
 			_layers(cam, 1.0)
 
@@ -311,11 +325,11 @@ func _springs(real: float) -> void:
 	_beat_t += real
 	_tempo = maxf(_tempo - real * 1.2, 0.0)
 	# Sem golpes, os passos morrem num embalo lento.
-	var rest := smoothstep(0.35, 1.1, _beat_t)
-	_want_turn = lerpf(_want_turn, 0.05 * sin(_clock * 0.9), minf(real * 5.0 * rest, 1.0))
-	_want_bob = lerpf(_want_bob, 0.05 * sin(_clock * 1.35), minf(real * 5.0 * rest, 1.0))
+	var rest := _ease(5.0 * smoothstep(0.35, 1.1, _beat_t), real)
+	_want_turn = lerpf(_want_turn, 0.05 * sin(_clock * 0.9), rest)
+	_want_bob = lerpf(_want_bob, 0.05 * sin(_clock * 1.35), rest)
 	_near = clampf(_near, -0.06, 0.11)
-	_bank = lerpf(_bank, clampf(-_turn_v * 0.026, -0.045, 0.045), minf(real * 12.0, 1.0))
+	_bank = lerpf(_bank, clampf(-_turn_v * 0.026, -0.045, 0.045), _ease(12.0, real))
 	_zoom = clampf(_zoom, -8.0, 8.0)
 	_lean = clampf(_lean, -0.085, 0.085)
 	_push = _push.limit_length(0.32)
@@ -387,7 +401,8 @@ func _entrance(cam: Camera3D) -> void:
 		cam.look_at_from_position(from, Vector3(0, 1.2, stand).lerp(Vector3(0, 1.1, 0), y * y), Vector3.UP)
 	else:
 		cam.look_at_from_position(from, Vector3(0, 1.15, side * 6.0), Vector3.UP)
-	cam.fov = 52.0
+	fov = 52.0
+	cam.fov = fov
 	spot = cam.position
 	aim = Vector3(0, 1.1, 0)
 	_yaw = INF
@@ -399,10 +414,10 @@ func _winner(cam: Camera3D, real: float) -> void:
 	var to: Vector3 = w.position + Vector3(sin(axis) * 4.6, 1.5, cos(axis) * 4.6)
 	if game.phase == "fim":
 		to = w.position + w.ahead().rotated(Vector3.UP, 0.45 * sin(game._phase_t * 0.35)) * 5.6 + Vector3(0, 1.2, 0)
-	spot = spot.lerp(to, minf(real * 3.0, 1.0))
-	aim = aim.lerp(w.position + Vector3(0, 1.15, 0), minf(real * 5.0, 1.0))
+	spot = spot.lerp(to, _ease(3.0, real))
+	aim = aim.lerp(w.position + Vector3(0, 1.15, 0), _ease(5.0, real))
 	_look(cam, real)
-	cam.fov = lerpf(cam.fov, 50.0, minf(real * 3.0, 1.0))
+	cam.fov = lerpf(cam.fov, 50.0, _ease(3.0, real))
 
 ## O K.O.: tudo devagar, a câmara desce para junto de quem cai e anda à volta dele.
 func _knocked(cam: Camera3D, real: float) -> void:
@@ -420,14 +435,15 @@ func _knocked(cam: Camera3D, real: float) -> void:
 		_root = flat
 		_way = 1.0 if angle_difference(back, axis) >= 0.0 else -1.0
 	# Vai à roda deles, e não a direito, para nunca passar pelas costas de um: primeiro de perfil, depois para a frente de quem ganhou.
-	_root = _root.lerp(flat, minf(real * 9.0, 1.0))
-	axis += clampf(angle_difference(axis, back + _way * lerpf(1.40, 2.10, smoothstep(0.35, 2.3, _ko_t))) * 7.5, -10.0, 10.0) * real
-	_reach = lerpf(_reach, lerpf(4.7, 4.1, smoothstep(0.4, 1.8, _ko_t)) * (1.0 if not game.hud.tall() else 1.25), minf(real * 6.0, 1.0))
-	_rise = lerpf(_rise, 0.72 + v.position.y * 0.25, minf(real * 6.0, 1.0))
+	_root = _root.lerp(flat, _ease(9.0, real))
+	var orbit_to := back + _way * lerpf(1.40, 2.10, smoothstep(0.35, 2.3, _ko_t))
+	axis += clampf(angle_difference(axis, orbit_to) * _ease(6.0, real), -SPIN * real, SPIN * real)
+	_reach = lerpf(_reach, lerpf(4.7, 4.1, smoothstep(0.4, 1.8, _ko_t)) * (1.0 if not game.hud.tall() else 1.25), _ease(6.0, real))
+	_rise = lerpf(_rise, 0.72 + v.position.y * 0.25, _ease(6.0, real))
 	spot = Vector3(_root.x + sin(axis) * _reach, _rise, _root.z + cos(axis) * _reach)
-	aim = aim.lerp(mid + Vector3(0, 1.0 + v.position.y * 0.5, 0), minf(real * 9.0, 1.0))
+	aim = aim.lerp(mid + Vector3(0, 1.0 + v.position.y * 0.5, 0), _ease(9.0, real))
 	_look(cam, real)
-	fov = lerpf(fov, 44.0 if not game.hud.tall() else 56.0, minf(real * 3.5, 1.0))
+	fov = lerpf(fov, 44.0 if not game.hud.tall() else 56.0, _ease(3.5, real))
 	cam.fov = fov
 	cam.rotate_object_local(Vector3.FORWARD, _way * 0.075 * smoothstep(0.0, 0.25, _ko_t))
 
@@ -454,6 +470,7 @@ func _follow(cam: Camera3D, real: float) -> void:
 	var root: Vector3 = a.position.lerp(b.position, 0.5 * close)
 	if not _held:
 		_held = true
+		_shoulder = 0.0
 		_fresh = 0.6
 		_root_v = Vector3.ZERO
 		_aim_v = Vector3.ZERO
@@ -468,16 +485,19 @@ func _follow(cam: Camera3D, real: float) -> void:
 	if gap > 0.6:
 		var line := atan2(-d.x, -d.z)
 		var swing := lerpf(0.20, 1.02 if not tall else 0.60, close)
-		var one := line + swing
-		var two := line - swing
-		var pick := one if absf(angle_difference(axis - _orbit, one)) <= absf(angle_difference(axis - _orbit, two)) else two
+		# Quase de frente, pequenos desvios não devem trocar a câmara de ombro a cada imagem.
+		var left := absf(angle_difference(axis - _orbit, line + swing))
+		var right := absf(angle_difference(axis - _orbit, line - swing))
+		if _shoulder == 0.0 or absf(left - right) > 0.14:
+			_shoulder = 1.0 if left <= right else -1.0
+		var pick := line + swing * _shoulder
 		# Quando o FAÍSCA salta de um lado para o outro do rival, a câmara não anda à roda atrás dele: espera que ele pare.
 		var calm := 1.0
 		for f in [a, b]:
 			if f.ninja() and (f.state in ["ataque", "abilidade"] or f._side != 0.0 and f.state == "investida"):
 				calm = 0.3
 		var rate := lerpf(4.6, 2.0, close) * calm * (1.0 + 1.6 * minf(_fresh * 2.0, 1.0))
-		axis += clampf(angle_difference(axis, pick + _orbit) * rate, -SPIN, SPIN) * real
+		axis += clampf(angle_difference(axis, pick + _orbit) * _ease(rate, real), -SPIN * real, SPIN * real)
 	var apart := absf(a.position.y - b.position.y)
 	# Com o ecrã ao alto os lados são estreitos: mais longe, e os passos da dança mais curtos.
 	var back := lerpf(4.3 if not tall else 6.4, 3.70 if not tall else 6.4, close) + gap * (0.16 if not tall else 0.40) + high * 0.12 + apart * 0.42
@@ -516,6 +536,10 @@ func _follow(cam: Camera3D, real: float) -> void:
 		wide += 7.0 * fast
 		point = point.lerp(gone.position + Vector3(0, 0.9, 0), 0.30 * fast)
 		haste += 3.0 * fast
+	# Nos lançamentos verticais, incluir os pés de quem ficou em baixo e a cabeça de quem sobe.
+	if apart > 1.0:
+		var half := apart * 0.5 + 1.35
+		wide = maxf(wide, minf(74.0, 2.0 * rad_to_deg(atan2(half, back))))
 	var step := _glide(_root, _root_v, root, haste * 2.0, real)
 	_root = step[0]
 	_root_v = step[1]
@@ -540,25 +564,19 @@ func _follow(cam: Camera3D, real: float) -> void:
 	step = _glide(fov, _fov_v, wide, 12.0, real)
 	fov = step[0]
 	_fov_v = step[1]
-	if _face_t > 0.0:
-		_face_t -= real
-		_face(cam, a, tall)
-		if _face_t <= 0.0:
-			pop(9.0)                               # e volta para trás dele de repente
-		return
 	_look(cam, real)
 	cam.fov = fov
 	# Deita-se para o lado para onde vai, e com quem investe de lado.
 	var slide := clampf(cam.global_basis.x.dot(a.vel) / 24.0, -1.0, 1.0) * (0.075 if a.state in ["investida", "voa"] else 0.02)
-	_tip = lerpf(_tip, slide, minf(real * 8.0, 1.0))
+	_tip = lerpf(_tip, slide, _ease(8.0, real))
 	cam.rotate_object_local(Vector3.FORWARD, _bank + _tip)
 
 ## O grande plano de quem vai lançar a ultimate: um corte à cara dele, a chegar-se, com o ecrã de lado.
 func _face(cam: Camera3D, f, tall: bool) -> void:
-	var k := 1.0 - clampf(_face_t / FACE, 0.0, 1.0)
+	var k := 1.0 - smoothstep(0.0, FACE, _face_t)
 	var ahead: Vector3 = f.ahead()
 	var side := ahead.cross(Vector3.UP) * _way
 	var at: Vector3 = f.position + ahead * lerpf(2.7, 2.05, k) + side * lerpf(1.25, 0.85, k) + Vector3(0, 0.86 * f.big, 0)
 	cam.look_at_from_position(at, f.position + Vector3(0, 1.30 * f.big, 0), Vector3.UP)
-	cam.rotate_object_local(Vector3.FORWARD, _way * lerpf(0.11, 0.05, k))
-	cam.fov = lerpf(46.0, 38.0, k) + (10.0 if tall else 0.0)
+	cam.rotate_object_local(Vector3.FORWARD, _way * lerpf(0.07, 0.02, k))
+	cam.fov = lerpf(46.0, 42.0, k) + (10.0 if tall else 0.0)

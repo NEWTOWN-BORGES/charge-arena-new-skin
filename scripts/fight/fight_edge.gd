@@ -6,6 +6,7 @@ extends Node3D
 ## Aqui só se guardam os sítios por onde a lâmina passou; quem os transforma num arco é o shader (fight_crescente.gdshader).
 
 const SHADER := preload("res://shaders/fight_crescente.gdshader")
+const Video = preload("res://scripts/settings/video_settings.gd")
 const LIFE := 0.135                    # segundos que cada sítio fica no ar
 const MOST := 14                       # sítios por arco (o mesmo número está no shader)
 const SLOTS := 3                       # arcos ao mesmo tempo
@@ -20,7 +21,7 @@ var _nodes: Array = []
 func _init() -> void:
 	top_level = true
 	if _grid == null:
-		_grid = _make_grid(48)
+		_grid = _make_grid(36 if Video.is_a15_build() else 48)
 	for k in SLOTS:
 		var node := MeshInstance3D.new()
 		var mat := ShaderMaterial.new()
@@ -65,9 +66,10 @@ func add(heart: Vector3, inner: Vector3, outer: Vector3) -> void:
 		var dots: Array = _arcs.back().dots
 		var last: Array = dots.back()
 		var step: Vector3 = outer - last[2]
-		if step.length() < 0.03:
+		var travel := step.length_squared()
+		if travel < 0.03 * 0.03:
 			return
-		if step.length() < 2.8:
+		if travel < 2.8 * 2.8 and last[3] < 0.09:
 			var turned: bool = dots.size() > 1 and step.normalized().dot((last[2] - dots[dots.size() - 2][2]).normalized()) < -0.30
 			if turned:
 				dots = [[last[0], last[1], last[2], 0.0, last[4]]]      # voltou para trás: é outro corte
@@ -123,7 +125,7 @@ func tick(dt: float, real: float) -> void:
 	var alive: Array = []
 	for arc in _arcs:
 		var dots: Array = arc.dots
-		var step := dt if arc == _arcs.back() else maxf(dt, real)
+		var step := dt if is_same(arc, _arcs.back()) else maxf(dt, real)
 		for d in dots:
 			d[3] += step
 		while dots.size() > 1 and float(dots[1][3]) > LIFE:
@@ -135,9 +137,11 @@ func tick(dt: float, real: float) -> void:
 				arc.dots = dots.slice(k)
 				dots = arc.dots
 				break
+		if swept > 1.9:
+			arc.set = true
 		if dots.size() > 1 or float(dots[0][3]) <= LIFE:
 			alive.append(arc)
-	_arcs = alive.slice(-SLOTS)
+	_arcs = alive if alive.size() <= SLOTS else alive.slice(-SLOTS)
 
 ## Põe os arcos no shader: depois de a lâmina estar no sítio desta imagem.
 func show_arcs() -> void:
@@ -155,6 +159,10 @@ func _feed(mat: ShaderMaterial, arc: Dictionary) -> void:
 	var hearts := PackedVector4Array()
 	var arms := PackedVector4Array()
 	var blades := PackedVector4Array()
+	# Os uniformes são fixos, mas o shader só lê os pontos até "quantos".
+	hearts.resize(MOST)
+	arms.resize(MOST)
+	blades.resize(MOST)
 	var long := 0.0
 	var gone := PackedFloat32Array()
 	for k in n:
@@ -162,17 +170,17 @@ func _feed(mat: ShaderMaterial, arc: Dictionary) -> void:
 			long += (dots[k][2] as Vector3).distance_to(dots[k - 1][2])
 		gone.append(long)
 	var sheet := Vector3.ZERO              # a perpendicular ao plano do corte
-	for k in MOST:
-		var d: Array = dots[mini(k, n - 1)]
+	for k in n:
+		var d: Array = dots[k]
 		var heart: Vector3 = d[0]
 		var arm: Vector3 = (d[2] as Vector3) - heart
 		var far := arm.length()
 		arm = arm / maxf(far, 0.001)
-		hearts.append(Vector4(heart.x, heart.y, heart.z, gone[mini(k, n - 1)] / maxf(long, 0.001)))
-		arms.append(Vector4(arm.x, arm.y, arm.z, far))
+		hearts[k] = Vector4(heart.x, heart.y, heart.z, gone[k] / maxf(long, 0.001))
+		arms[k] = Vector4(arm.x, arm.y, arm.z, far)
 		var b: Vector3 = d[1]
-		blades.append(Vector4(b.x, b.y, b.z, 0))
-		if k > 0 and k < n:
+		blades[k] = Vector4(b.x, b.y, b.z, 0)
+		if k > 0 and not arc.set:
 			sheet += ((dots[k][2] as Vector3) - (dots[k - 1][2] as Vector3)).cross(arm)
 	var first := 0.0
 	if float(dots[0][3]) > LIFE:
@@ -182,14 +190,16 @@ func _feed(mat: ShaderMaterial, arc: Dictionary) -> void:
 	mat.set_shader_parameter("gume", blades)
 	mat.set_shader_parameter("quantos", n)
 	mat.set_shader_parameter("cauda", first)
-	mat.set_shader_parameter("largura", width * clampf(long / 1.5, 0.12, 1.0))
+	# Afina a lâmina e o halo juntos. Usa só a parte do arco que ainda se vê
+	# para não saltar de largura ao retirar o ponto mais antigo.
+	var visible_length := maxf(long - first * gone[1], 0.0)
+	var fade := 1.0 - smoothstep(LIFE * 0.15, LIFE, float(dots.back()[3]))
+	var open := smoothstep(0.0, 1.55, visible_length) * fade
+	mat.set_shader_parameter("largura", width * open)
+	mat.set_shader_parameter("halo", 0.24 * open)
 	# A inclinação acerta-se enquanto o corte abre e depois fica: o crescente não anda a rodar sozinho.
 	if not arc.set:
 		arc.turn = _lay(arc, sheet, dots[n - 1])
-		var swept := 0.0
-		for k in range(1, n):
-			swept += ((dots[k][2] as Vector3) - (dots[k][0] as Vector3)).angle_to((dots[k - 1][2] as Vector3) - (dots[k - 1][0] as Vector3))
-		arc.set = swept > 1.9
 	mat.set_shader_parameter("deita", arc.turn)
 
 ## Visto de perfil, um corte era só uma linha. Roda-o à volta da lâmina, que assim fica no sítio, até se ver o crescente; e se ela

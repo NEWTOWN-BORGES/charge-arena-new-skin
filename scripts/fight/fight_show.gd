@@ -5,10 +5,11 @@ extends Node3D
 ##  - o crescente dos golpes pesados, com a cabeça a correr e a faixa escura por dentro; as quatro ondas em X com as rochas em brasa;
 ##  - o feixe de bandas duras com o aviso, a elipse e a fita à volta; a coluna de fogo; a imagem que se parte como vidro;
 ##  - o vórtice que é engolido braço a braço e rebenta com uma estrela preta.
-## Tudo opaco, de borda dura e com contorno escuro, para se ler de dia e custar pouco no telemóvel. Uma malha e um desenho por efeito.
+## O impacto usa luz aditiva. Os grandes efeitos mantêm o contorno de banda desenhada. Uma malha por efeito.
 
 const Steel = preload("res://scripts/fight/fight_steel.gd")
 const SHADERS := {
+	"impacto": preload("res://shaders/fight_impacto.gdshader"),
 	"raio": preload("res://shaders/fight_raio.gdshader"), "lua": preload("res://shaders/fight_lua.gdshader"),
 	"feixe": preload("res://shaders/fight_feixe.gdshader"), "coluna": preload("res://shaders/fight_coluna.gdshader"),
 	"rochas": preload("res://shaders/fight_rochas.gdshader"), "estrela": preload("res://shaders/fight_estrela.gdshader"),
@@ -16,7 +17,7 @@ const SHADERS := {
 }
 const PAGE := preload("res://shaders/fight_pagina.gdshader")
 const GLASS := preload("res://shaders/fight_vidro.gdshader")
-const POOL := {"raio": 5, "lua": 8, "feixe": 3, "coluna": 2, "rochas": 2, "estrela": 5, "vortice": 2}
+const POOL := {"impacto": 5, "raio": 5, "lua": 8, "feixe": 3, "coluna": 2, "rochas": 2, "estrela": 5, "vortice": 2}
 const STAGE := 1 << 18                 # a camada do que se vê nas imagens de impacto: os lutadores e estes efeitos
 const EVERY := 0xFFFFF
 const BOLTS := 14                      # raios por conjunto
@@ -57,7 +58,8 @@ func _ready() -> void:
 	for kind: String in POOL:
 		_pool[kind] = []
 		_next[kind] = 0
-		for k in int(POOL[kind]):
+		var slots := 3 if kind == "impacto" and game.quality_level < 2 else int(POOL[kind])
+		for k in slots:
 			_pool[kind].append(_piece(kind))
 	_page = MeshInstance3D.new()
 	_page.name = "Pagina"
@@ -85,11 +87,11 @@ func _piece(kind: String) -> Dictionary:
 		node.multimesh = mm
 	else:
 		node = MeshInstance3D.new()
-		node.mesh = _mesh(kind)
+		node.mesh = _mesh("impacto_leve" if kind == "impacto" and game.quality_level < 2 else kind)
 	node.material_override = mat
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.custom_aabb = AABB(Vector3(-60, -60, -60), Vector3(120, 120, 120))
-	node.layers = 1 | STAGE
+	node.layers = 1 if kind == "impacto" else 1 | STAGE
 	if kind == "estrela":
 		mat.render_priority = 6
 	node.visible = false
@@ -100,6 +102,7 @@ func _piece(kind: String) -> Dictionary:
 func warm() -> void:
 	var tones := [Color.WHITE, Color("9df1ff"), Color("2bb4ff"), Color("4148ff")]
 	var at := Vector3(0, 0.4, -1.0)
+	contact(at, Vector3.FORWARD, Color.WHITE, 0.01, false)
 	thunder([at], tones, 0.01, 0.05)
 	moon(at, Vector3.RIGHT, Vector3.FORWARD, 0.01, tones, {"vida": 0.05})
 	column(at, 0.01, 0.02, tones, 0.05)
@@ -186,6 +189,19 @@ func tick(dt: float, real: float) -> void:
 	if _broke != "":
 		_breaking(real)
 
+## Faíscas e reflexo partilham a batida. A lâmina já traz o seu próprio crescente.
+func contact(at: Vector3, way: Vector3, tone: Color, size: float, blade: bool) -> void:
+	var p := _take("impacto", 0.30 if size > 1.0 else 0.22)
+	p.node.position = at
+	var strength := clampf(size, 0.0, 1.6)
+	var colour := tone.lerp(Color.WHITE, 0.12)
+	p.mat.set_shader_parameter("tom", colour)
+	p.mat.set_shader_parameter("tamanho", minf(size, 1.6) * (0.75 if blade else 1.0))
+	p.mat.set_shader_parameter("energia", strength * (0.52 if blade else 0.96))
+	p.mat.set_shader_parameter("rumo", way)
+	p.mat.set_shader_parameter("fase", _dice.randf_range(-1.0, 1.0))
+	p.mat.set_shader_parameter("chao", (1.0 - smoothstep(0.45, 2.8, at.y)) * minf(strength, 1.0))
+
 # ---- as malhas
 
 static func _mesh(kind: String) -> ArrayMesh:
@@ -193,6 +209,12 @@ static func _mesh(kind: String) -> ArrayMesh:
 		return _meshes[kind]
 	var b := {"v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array(), "uv2": PackedVector2Array(), "c": PackedColorArray(), "i": PackedInt32Array()}
 	match kind:
+		"impacto", "impacto_leve":
+			_quad(b, Vector2.ZERO)
+			for k in 2:
+				_strip(b, 12 if kind == "impacto_leve" else 21, Vector2(k + 1, 0), false)
+			for k in (5 if kind == "impacto_leve" else 10):
+				_strip(b, 2, Vector2(3, k), false)
 		"raio":
 			_strip(b, 14, Vector2(0, 14), true)
 			for k in 3:
