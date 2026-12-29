@@ -13,6 +13,7 @@ const Trail = preload("res://scripts/fight/fight_trail.gd")
 const Edge = preload("res://scripts/fight/fight_edge.gd")
 const Steel = preload("res://scripts/fight/fight_steel.gd")
 const Stature = preload("res://scripts/presentation/robot_stature.gd")
+const Smear = preload("res://scripts/presentation/robot_smear.gd")
 const Wake = preload("res://scripts/fight/fight_wake.gd")
 const Flow = preload("res://scripts/fight/fight_flow.gd")
 const TALL := 1.95                     # o BIT; os outros à proporção (robot_stature.gd)
@@ -68,6 +69,7 @@ var _buf := {}
 var _struck := false
 var _tilt := 0.0
 var _trail                            # objetos dos golpes, em fight_arts.gd
+var _smear: Smear                     # arcos cor da armadura, no espaço do corpo
 var _wake                             # trajetórias do próprio lutador
 var flow                               # como se mexe: liga as poses umas às outras (fight_flow.gd)
 var _deploy := 0.0
@@ -150,6 +152,11 @@ func dress(p_skin: int) -> void:
 	robot.set_meta("deploy", _deploy)
 	var own: String = String(Rules.FORMS[skin].tom) if Rules.FORMS.has(skin) else (String(game.Skins.CATALOG[skin].shot) if skin != Rules.DUMMY else "ffc42a")
 	shot = Color(own) if own != "" else Color("5fe6ff")
+	_smear = Smear.new()
+	if gardener():
+		_smear.tone = Color("ff9ccb", 0.75) if awake else Color("a6d64f", 0.66)
+	elif ninja():
+		_smear.tone = Color(shot.darkened(0.12), 0.68)
 	_wake.paint(shot)
 	_trail.paint(shot.lightened(0.15))
 	_trail.width = 0.62 if blade() else 0.5
@@ -294,6 +301,8 @@ func _bounce(dt: float) -> void:
 ## Uma mudança instantânea nunca deve ligar duas posições do lutador.
 func clear_trails() -> void:
 	_drag = Vector3.ZERO
+	if _smear != null:
+		_smear.forget()
 	_wake.clear()
 	_edge.clear()
 	_trail.clear()
@@ -1531,6 +1540,13 @@ func _leave_trail(dt: float) -> void:
 		var last := at + float(hit.get("cada", 0.0)) * (int(hit.get("vezes", 1)) - 1)
 		if clip_t > at * 0.28 and clip_t < last + 0.12:
 			arm = String(Fight.CLIPS[clip].get("arm", "r"))
+	# O arco acompanha a pose final, já com a segunda mão na arma. Não usa
+	# motion.smear, que trata dos estalos da corrida fora da luta.
+	var stride := state == "livre" and vel.length_squared() > 2.25
+	if stride or state in ["ataque", "investida", "esquiva", "salto", "abilidade", "apoio", "ult"]:
+		_smear.trail(motion, dt, 0.086 if stride else 0.074, 3 if cutting else -1)
+	else:
+		_smear.forget()
 	_wake.trace(self, maxf(dt, game.beat * 0.5), arm, cutting)
 
 ## Para onde vai a lâmina.

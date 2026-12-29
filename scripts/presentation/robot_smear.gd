@@ -7,12 +7,13 @@ extends RefCounted
 ## cada membro partiu e onde está, e o resto é conta do shader.
 
 const SHADER := preload("res://shaders/robot_smear.gdshader")
+const FIGHT := preload("res://shaders/fight_smear.gdshader")
 const RINGS := 12             # ao longo do membro
 const STEPS := 14             # ao longo do arco
 const BANDS := [0.42, 0.64, 0.84, 1.0]      # as tiras viradas para fora do arco, para se ver também de frente
 const LEAST := 0.45           # rad: abaixo disto o membro mal mexeu e não se desfaz
 
-var mover                     # só durante follow(): guardado, os dois segurar-se-iam um ao outro e nunca saíam da memória
+var mover                     # só durante follow() ou trail(): guardado, os dois segurar-se-iam um ao outro e nunca saíam da memória
 var node: MeshInstance3D
 var hidden := [false, false, false, false]
 var tone := Color(0, 0, 0, 0)  # puxa as cores dos arcos para esta, tanto quanto o alfa dela
@@ -64,45 +65,77 @@ func _follow(at: float, fresh: bool, much: float) -> void:
 		_mat.set_shader_parameter("now_at", _now)
 		_mat.set_shader_parameter("limb", state)
 
-var _past: Array = []         # as poses dos últimos instantes: [há quanto tempo, as juntas]
+var _past: Array = []         # idade, juntas no espaço do pivô, posição do lutador
 
-## Nas lutas (scripts/fight): qualquer membro que passe depressa deixa o arco do que varreu nos últimos `window` segundos, seja um
-## soco, um pontapé ou um gesto. Com o mundo parado num impacto (dt = 0) o arco fica no ar.
-## `quiet`: um membro que não deixa arco (o braço de uma espada, que tem o rasto da lâmina).
+## Amostra a mesma fração da passada mesmo a taxas de imagem diferentes.
+## Só parte do avanço do corpo entra na cauda, para o arco ficar junto do membro.
+func _sample(age: float, pivot: Transform3D) -> PackedVector3Array:
+	var i := _past.size() - 1
+	while i > 0 and _past[i - 1][0] <= age:
+		i -= 1
+	var a: Array = _past[i]
+	var b: Array = _past[maxi(0, i - 1)]
+	var t := clampf((age - a[0]) / maxf(b[0] - a[0], 0.00001), 0.0, 1.0)
+	var offset := (a[2] as Vector3).lerp(b[2], t) - pivot.origin
+	offset = pivot.basis.inverse() * (offset * 0.24).limit_length(0.38)
+	var pose := PackedVector3Array()
+	pose.resize(16)
+	for j in 16:
+		pose[j] = (a[1][j] as Vector3).lerp(b[1][j], t) + offset
+	return pose
+
+## Em luta, o rasto usa a pose a meio do gesto para seguir o cotovelo ou o joelho
+## mesmo quando o punho ou o pé inverte a direção. A armadura continua intacta.
 func trail(p_mover, dt: float, window := 0.085, quiet := -1) -> void:
+	if dt <= 0.0:
+		return
+	var pivot: Transform3D = p_mover.body.get_parent().global_transform
+	if dt > window or (not _past.is_empty() and pivot.origin.distance_squared_to(_past.back()[2]) > 2.25):
+		forget()
 	mover = p_mover
 	_joints()
 	for p in _past:
 		p[0] += dt
-	while _past.size() > 1 and float(_past[1][0]) >= window:
+	_past.append([0.0, _now.duplicate(), pivot.origin])
+	while _past.size() > 2 and (_past[1][0] >= window or _past.size() > 24):
 		_past.pop_front()
-	_past.append([0.0, _now.duplicate()])
-	if node == null:
-		_make()
-	node.transform = mover.body.transform.affine_inverse()
-	_from = _past[0][1]
+	if _past.size() == 1:
+		mover = null
+		return
+	var span_t := minf(_past.front()[0], window)
+	_from = _sample(span_t, pivot)
+	var mid := _sample(span_t * 0.5, pivot)
 	var state := PackedVector4Array()
 	var any := false
 	for k in 4:
-		var a: Vector3 = (_from[k * 4 + 2] - _from[k * 4]).normalized()
-		var b: Vector3 = (_now[k * 4 + 2] - _now[k * 4]).normalized()
-		var swept: float = a.angle_to(b)
-		var seen: float = smoothstep(LEAST * 1.3, LEAST * 2.3, swept) if k != quiet else 0.0
+		var j := k * 4
+		var span := maxf(_now[j].distance_to(_now[j + 1]) + _now[j + 1].distance_to(_now[j + 2]), 0.1)
+		var swept := 0.0
+		for i in range(j + 1, j + 4):
+			var dist := _from[i].distance_to(mid[i]) + mid[i].distance_to(_now[i])
+			swept = maxf(swept, dist / span)
+		# O braço da lâmina já desenha o seu crescente.
+		var seen := smoothstep(0.16, 0.81, swept) if k != quiet else 0.0
 		any = any or seen > 0.02
-		state.append(Vector4(0.0, seen, fposmod(_seed + k * 0.37, 1.0), float(_wide[k])))
-		_hide(k, swept > 1.75 and k != quiet)   # tão depressa que só se vê o arco
-	if any and not node.visible:
-		_seed = randf()
-	node.visible = any
+		state.append(Vector4(0.0, seen, float(k) * 0.37, 0.0))
 	if any:
+		if node == null:
+			_make(FIGHT)
+		node.transform = mover.body.transform.affine_inverse()
+		for k in 4:
+			state[k].w = float(_wide[k])
 		_mat.set_shader_parameter("from_at", _from)
+		_mat.set_shader_parameter("mid_at", mid)
 		_mat.set_shader_parameter("now_at", _now)
 		_mat.set_shader_parameter("limb", state)
+	if node != null:
+		node.visible = any
 	mover = null
 
-## Esquece as poses (o robô mudou de sítio ou de corpo).
 func forget() -> void:
 	_past.clear()
+	if node != null:
+		node.visible = false
 
 func _show(on: bool) -> void:
 	if node != null:
@@ -156,7 +189,7 @@ func _joints() -> void:
 		_now[15] = _now[13]
 
 # ---- a malha ----
-func _make() -> void:
+func _make(shader: Shader = SHADER) -> void:
 	var at := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var who := PackedVector2Array()
@@ -194,7 +227,7 @@ func _make() -> void:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	_mat = ShaderMaterial.new()
-	_mat.shader = SHADER
+	_mat.shader = shader
 	node = MeshInstance3D.new()
 	node.name = "Smear"
 	node.mesh = mesh
