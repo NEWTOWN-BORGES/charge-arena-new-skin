@@ -136,6 +136,13 @@ func key_at(at: Vector2) -> String:
 
 # ---- os dedos e as teclas
 
+## Uma mudança de ecrã pode consumir o evento de largar o dedo.
+func release_inputs() -> void:
+	_roles.clear()
+	_press_t.clear()
+	_hold = -1.0
+	_push = Vector2.ZERO
+
 func _input(event: InputEvent) -> void:
 	if game == null or game.paused or game.phase in ["menu", "fim"] or game.pilots.is_empty() or (_menu != null and game.netted()):
 		return
@@ -177,8 +184,6 @@ func _do(key: String, on: bool) -> void:
 				game.order("energia")
 		"pausa":
 			if on:
-				_roles.clear()
-				_push = Vector2.ZERO
 				game.pause(true)
 		"desperta":
 			if on:
@@ -276,7 +281,7 @@ func _word(team: int, text: String) -> void:
 func _process(dt: float) -> void:
 	_clock += dt
 	_mark_kick = maxf(_mark_kick - dt * 2.0, 0.0)
-	if _hold >= 0.0 and game != null and not game.pilots.is_empty():
+	if _hold >= 0.0 and game != null and not game.paused and game.phase == "luta" and not game.pilots.is_empty():
 		# Manter o ATAQUE: o próximo golpe que entrar dá passagem ao REMATE.
 		_hold += dt
 		if _hold > game.marks.HOLD and game.marks.many(game.leader(1 - game.my_team)) > 0:
@@ -381,8 +386,7 @@ func ult_card(team: int, id: String, skin: int) -> void:
 func scene(on: bool) -> void:
 	_in_scene = on
 	if on:
-		_roles.clear()
-		_push = Vector2.ZERO
+		release_inputs()
 
 func film(seconds: float) -> void:
 	_film = seconds
@@ -517,6 +521,12 @@ func _draw_side(team: int, side: int, u: float) -> void:
 	if face != null:
 		var part := face.get_size()
 		draw_texture_rect_region(face, Rect2(fx, top, face_w, face_w * 1.12), Rect2(part.x * 0.12, 0, part.x * 0.76, part.x * 0.85), Color.WHITE)
+	# As marcas do remate ficam no retrato em vez de taparem quem luta.
+	var count: int = game.marks.many(f)
+	for k in count:
+		var dot := Vector2(fx + face_w * 0.5 + (k - (count - 1) * 0.5) * 2.8 * u, top + face_w * 1.12 - 1.65 * u)
+		draw_circle(dot, 1.32 * u, Color("101629"), true, -1.0, true)
+		draw_circle(dot, 0.94 * u, game.marks.colour(f, k), true, -1.0, true)
 	if f.awake:
 		# A moldura acesa é o tempo que a forma ainda dura; no fim pisca.
 		var left: float = float(s.awake_t) / Rules.AWAKE_TIME

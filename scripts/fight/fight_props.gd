@@ -251,7 +251,7 @@ func plate(f) -> void:
 	_plates[f] = {"nodes": list, "t": 0.0, "hit": 0.0}
 	for k in 3:                                     # encaixam duas a duas
 		game.look.later(0.10 + 0.085 * k, func() -> void:
-			if is_instance_valid(f):
+			if is_instance_valid(f) and _plates.has(f) and is_same(_plates[f].nodes, list):
 				game.sound.at("poe_placa", f.chest(), 1.0, 0.92 + 0.09 * k))
 
 func plate_hit(f) -> void:
@@ -261,6 +261,14 @@ func plate_hit(f) -> void:
 func _unplate(f, falling := true) -> void:
 	if not _plates.has(f):
 		return
+	# A aura vive nos efeitos, fora da árvore do robô. Ao trocar de líder
+	# tem de sair com as placas para não ficar no sítio onde ele estava.
+	if not falling and is_instance_valid(f):
+		var key := "%d/couraca" % f.id
+		var aura = game.look._auras.get(key)
+		if is_instance_valid(aura):
+			aura.queue_free()
+		game.look._auras.erase(key)
 	for node in _plates[f].nodes:
 		if is_instance_valid(node):
 			if falling:
@@ -274,8 +282,8 @@ func _unplate(f, falling := true) -> void:
 func _tick_plates(dt: float) -> void:
 	for f in _plates.keys():
 		var p: Dictionary = _plates[f]
-		if not is_instance_valid(f):
-			_plates.erase(f)
+		if not is_instance_valid(f) or f.state == "fora" or f.broken:
+			_unplate(f, false)
 			continue
 		if f.armor <= 0.0:
 			_unplate(f)

@@ -1,12 +1,11 @@
 extends Node3D
-## As marcas e o REMATE. Um combo vai deixando no rival coisas de quem lhe bate (células, kunais, luas, sementes…), até três: uma
+## As marcas e o REMATE. Um combo vai deixando no rival marcas de quem lhe bate, por baixo do retrato, até três: uma
 ## por cada três golpes ou por cada golpe forte. Manter o ATAQUE depois de um golpe que entrou é o REMATE: quem bate vira-lhe as
 ## costas, faz o seu sinal (fight_moves.gd, `*_remate`) e elas rebentam uma a uma. Cada marca rebenta à maneira de quem a deixou,
 ## e três de robôs diferentes doem mais. Quem foge a tempo leva-as para fora do corpo.
 
 const Rules = preload("res://scripts/fight/fight_rules.gd")
 const Steel = preload("res://scripts/fight/fight_steel.gd")
-const Flora = preload("res://scripts/fight/fight_flora.gd")
 const Powers = preload("res://scripts/fight/fight_powers.gd")
 
 const MOST := 3
@@ -22,9 +21,8 @@ const MIX := 15.0                        # e por cada robô diferente a seguir a
 const SIGN := {"boxe": "bit_remate", "trincheira": "sal_remate", "astros": "orb_remate", "jardim": "bro_remate", "florido": "bro_remate", "luta": "big_remate", "vazio": "ecl_remate", "oficina": "ros_remate", "ninja": "nin_remate", "trovao": "tro_remate", "mare": "mar_remate",
 	"ritmo": "bat_remate", "corrente": "gan_remate", "cavaleiro": "hel_remate", "iman": "mag_remate", "lanceiro": "poe_remate", "foice": "foi_remate"}
 
-## O que cada um deixa: o objeto (fight_props.gd), o tamanho, e se fica espetado ou a andar à roda.
-const THING := {0: ["celula", 1.0, "crava"], 1: ["missil", 0.8, "crava"], 2: ["lua", 0.42, "roda"], 3: ["botao", 1.0, "crava"], 4: ["peso", 0.55, "crava"], 5: ["espinho0", 0.34, "crava"], 6: ["parafuso", 1.0, "crava"],
-	7: ["kunai", 1.1, "crava"], 8: ["coracao", 0.7, "roda"], 9: ["arpeu", 0.55, "crava"], 10: ["sol", 0.32, "roda"], 11: ["sucata", 0.62, "crava"], 21: ["dardo", 0.62, "crava"], 16: ["lua_rubra", 0.36, "roda"]}
+## Os doze robôs e as duas variantes com uma detonação própria.
+const SOURCES := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 21]
 
 ## Onde ficam: à altura do peito, da anca e do ombro, à volta do corpo.
 const SPOTS := [Vector3(0.30, 0.22, -0.26), Vector3(-0.32, -0.18, -0.22), Vector3(0.10, 0.42, 0.30)]
@@ -41,9 +39,10 @@ func _init(p_game) -> void:
 	_dice.randomize()
 
 func clear() -> void:
+	_wait.fill(0.0)
 	for list in _on:
 		for m in list:
-			_free(m)
+			m.gone = true
 		list.clear()
 	for g in _guests:
 		if is_instance_valid(g[0]) and g[0].state == "ult" and game.leader(g[0].team) != g[0]:
@@ -61,7 +60,7 @@ func kinds(vic) -> int:
 	return seen.size()
 
 static func of(f) -> int:
-	return f.skin if THING.has(f.skin) and f.skin > 11 else f.base
+	return f.skin if SOURCES.has(f.skin) and f.skin > 11 else f.base
 
 # ---- colar
 
@@ -77,23 +76,22 @@ func struck(att, vic, h: Dictionary, before: float, now: float) -> void:
 func leave(att, vic) -> bool:
 	var list: Array = _on[vic.team]
 	var what := of(att)
-	if list.size() >= MOST and _wait[vic.team] <= 0.0 and THING.has(what) and not list.any(func(m): return m.of == what):
+	if list.size() >= MOST and _wait[vic.team] <= 0.0 and SOURCES.has(what) and not list.any(func(m): return m.of == what):
 		# Chega outro robô e já não há lugar: a dele fica com o de uma repetida.
 		for m in list:
 			if list.filter(func(o): return o.of == m.of).size() > 1:
-				_free(m)
+				m.gone = true
 				list.erase(m)
 				break
-	if list.size() >= MOST or _wait[vic.team] > 0.0 or not THING.has(what):
+	if list.size() >= MOST or _wait[vic.team] > 0.0 or not SOURCES.has(what):
 		return false
 	_wait[vic.team] = APART
 	var slot := 0
 	while list.any(func(m): return m.slot == slot):
 		slot += 1
-	var m := {"of": what, "by": att, "slot": slot, "age": 0.0, "born": 0.0, "node": _make(what, att), "tone": att.shot, "tones": Steel.ramp(att.skin, att.shot), "spin": _dice.randf() * TAU}
+	var m := {"of": what, "by": att, "slot": slot, "age": 0.0, "tone": att.shot, "tones": Steel.ramp(att.skin, att.shot)}
 	list.append(m)
-	_place(m, vic)
-	var at: Vector3 = m.node.global_position
+	var at: Vector3 = contact(m, vic)
 	game.fx.star(at, att.shot.lightened(0.4), 0.7, 0.12)
 	game.look.ring(at, 0.1, 0.7, 0.04, att.shot, 0.2)
 	game.sound.at("laser_tique" if list.size() < MOST else "sol_tique", at, 1.3, 0.9 + 0.22 * list.size())
@@ -101,69 +99,21 @@ func leave(att, vic) -> bool:
 		game.hud.marked(vic.team)
 	return true
 
-func _make(what: int, f) -> Node3D:
-	var thing: Array = THING[what]
-	var node: MeshInstance3D
-	match String(thing[0]):
-		"botao":
-			# A semente do BROTO: um botão de flor, fechado.
-			var bud := Node3D.new()
-			var skin: ShaderMaterial = game.flora._skin(f.awake)
-			skin.set_shader_parameter("petala_a", Vector3(1.0, 0.45, 0.66) if not f.awake else Vector3(1.0, 0.86, 0.52))
-			for k in 5:
-				var leaf := MeshInstance3D.new()
-				leaf.mesh = Flora.shape("botao_petala" if k < 3 else "botao_sepala")
-				leaf.material_override = skin
-				leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				leaf.basis = Basis(Vector3.UP, TAU * k / 3.0) * Basis(Vector3.RIGHT, 0.12)
-				leaf.scale = Vector3.ONE * (0.20 if k < 3 else 0.17)
-				bud.add_child(leaf)
-			add_child(bud)
-			return bud
-		"lua":
-			node = game.props.make(game, "lua%d" % _dice.randi_range(0, 2), game.props.paint_of(game, f))
-		"lua_rubra":
-			node = game.props.make(game, "lua1", {"shell": Color("c81e34"), "trim": Color("4a0a16"), "dark": Color("2a060e"), "metal": Color("7a1424"), "glow": Color("ff4d5e")})
-		"sucata":
-			node = game.props.make(game, "sucata%d" % _dice.randi_range(0, 4))
-		_:
-			node = game.props.make(game, thing[0], game.props.paint_of(game, f))
-	add_child(node)
-	return node
+## O ponto de contacto só é preciso no impacto e na detonação. Entre os
+## dois, guardar a marca como dados, sem pendurar uma arma no corpo.
+static func contact(m: Dictionary, vic) -> Vector3:
+	return vic.pivot.global_transform.orthonormalized() * ((Vector3.UP * 1.15 + SPOTS[m.slot]) * vic.big)
 
-## O sítio de uma marca neste instante: presa ao corpo dele, caia ele como cair, ou à roda dele.
-func _place(m: Dictionary, vic) -> void:
-	var thing: Array = THING[m.of]
-	var pop := 1.0 + 1.1 * maxf(0.0, 1.0 - m.born / 0.16) - 0.25 * maxf(0.0, 1.0 - absf(m.born - 0.20) / 0.06)
-	var size: float = float(thing[1]) * pop
-	var body: Transform3D = vic.pivot.global_transform.orthonormalized()
-	var heart: Vector3 = body * Vector3(0, 1.15 * vic.big, 0)
-	if thing[2] == "roda":
-		var turn: float = game.time * 3.4 + TAU * m.slot / 3.0
-		var out := Vector3(cos(turn), 0.28 * sin(turn * 1.0 + m.slot), sin(turn))
-		var beat := 1.0 + (0.16 * maxf(sin(game.time * 9.0), 0.0) if m.of == 8 else 0.0)
-		m.node.global_transform = Transform3D(Basis(Vector3.UP, -turn).scaled(Vector3.ONE * maxf(size * beat, 0.03)), heart + out * 0.72 * vic.big)
-	else:
-		var spot: Vector3 = SPOTS[m.slot] * vic.big
-		var out: Vector3 = (body.basis * Vector3(spot.x, spot.y * 0.35, spot.z)).normalized()
-		var shiver := sin(game.time * 60.0) * 0.02 if m.has("hot") else 0.0
-		m.node.global_transform = Transform3D(game.props.facing(-out if m.of != 3 else out, m.spin, maxf(size, 0.03)) * (Basis(Vector3.RIGHT, -PI * 0.5) if m.of == 3 else Basis.IDENTITY), heart + body.basis * spot + out * (0.10 + shiver))
+func colour(vic, slot: int) -> Color:
+	var m: Dictionary = _on[vic.team][slot]
+	return Color.WHITE if m.has("hot") else (m.tone as Color).lightened(0.28)
 
-# ---- largar
-
-func _free(m: Dictionary) -> void:
-	m.gone = true
-	if is_instance_valid(m.node):
-		m.node.queue_free()
-
-## Fugiu, trocou ou ficou limpo: as que tinha soltam-se e caem ali.
 func drop(vic) -> void:
 	for m in _on[vic.team]:
-		if is_instance_valid(m.node):
-			var at: Vector3 = m.node.global_position
-			game.fx.sparks(at, m.tone, 5, 4.0, 0.06, 0.3)
-			game.fx.glow(at, m.tone, 0.6, 0.18)
-		_free(m)
+		var at := contact(m, vic)
+		game.fx.sparks(at, m.tone, 5, 4.0, 0.06, 0.3)
+		game.fx.glow(at, m.tone, 0.6, 0.18)
+		m.gone = true
 	_on[vic.team].clear()
 
 func tick(dt: float) -> void:
@@ -179,16 +129,11 @@ func tick(dt: float) -> void:
 			continue
 		for m in _on[team]:
 			m.age += dt
-		if _on[team][0].age > LAST or vic == null or not vic.visible:
+		if vic == null:
+			clear()
+			return
+		if _on[team][0].age > LAST or not vic.visible:
 			drop(vic)
-
-## Já com o corpo desenhado.
-func carry(dt: float) -> void:
-	for team in 2:
-		for m in _on[team]:
-			m.born += dt
-			if is_instance_valid(m.node):
-				_place(m, game.leader(team))
 
 # ---- o REMATE
 
@@ -242,8 +187,8 @@ func pop(vic, k: int, end: bool) -> void:
 	if _on[vic.team].is_empty():
 		return
 	var m: Dictionary = _on[vic.team].pop_front()
-	var at: Vector3 = m.node.global_position
-	_free(m)
+	var at: Vector3 = contact(m, vic)
+	m.gone = true
 	call("_as_%d" % m.of, m, at, vic.position * Vector3(1, 0, 1), vic, k, end)
 
 ## O sinal: rebentam por ordem.
@@ -263,9 +208,9 @@ func fire(f) -> bool:
 func _burst(f, vic, m: Dictionary, k: int, end: bool, all: int, mixed: int) -> void:
 	if m.has("gone") or not is_instance_valid(vic) or vic != game.leader(vic.team) or game.phase != "luta":
 		return
-	var at: Vector3 = m.node.global_position
+	var at: Vector3 = contact(m, vic)
 	_on[vic.team].erase(m)
-	_free(m)
+	m.gone = true
 	var hurt := HURT + (EXTRA * all + MIX * (mixed - 1) if end else 0.0)
 	var up: bool = vic.position.y > 0.3
 	var ground: Vector3 = vic.position * Vector3(1, 0, 1)
@@ -291,7 +236,7 @@ func _as_0(m: Dictionary, at: Vector3, _g: Vector3, _v, k: int, _end: bool) -> v
 	game.sound.at("explode", at, 1.0, 1.1 + 0.08 * k)
 
 func _as_1(m: Dictionary, at: Vector3, g: Vector3, _v, k: int, end: bool) -> void:
-	# SALVO: o míssil colado acaba a viagem.
+	# SALVO: detona a carga assinalada pela mira.
 	game.look.explosion(at, 1.3, m.tone, end)
 	game.fx.smoke(at, Color("6a625a"), 8, 0.9, 0.9, 0.5, 0.8)
 	for n in 2:

@@ -409,8 +409,8 @@ func marks() -> void:
 		g.marks._wait[1] = 0.0
 		g.marks.leave(me, foe)
 	await frames(2)
-	var near: bool = g.marks._on[1].all(func(m): return m.node.global_position.distance_to(foe.chest()) < 1.4)
-	check(near and not g.marks.leave(me, foe), "Three at most, and they stay on his body")
+	var near: bool = g.marks._on[1].all(func(m): return g.marks.contact(m, foe).distance_to(foe.chest()) < 1.4)
+	check(near and not g.marks.leave(me, foe) and g.marks.get_child_count() == 0, "Three marks at most, with no objects stuck on the body")
 	# O REMATE: vira-lhe as costas e rebentam por ordem, e a última atira-o para longe.
 	await until(func():
 		me.press("ataque")
@@ -457,7 +457,7 @@ func marks() -> void:
 			g.marks._wait[1] = 0.0
 			g.marks.leave(me, foe)
 		life = g.sides[1].life
-		var ok: bool = g.marks.many(foe) == 3 and me.finisher() and Clips.CLIPS.has(me.clip)
+		var ok: bool = g.marks.many(foe) == 3 and g.marks.get_child_count() == 0 and me.finisher() and Clips.CLIPS.has(me.clip)
 		await until(func(): return g.marks.many(foe) == 0, 2.0)
 		await frames(4)
 		ok = ok and g.sides[1].life < life - 60.0

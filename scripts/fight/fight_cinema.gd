@@ -448,7 +448,9 @@ func _missile(to: Vector3, seconds: float) -> void:
 	var body: Node3D = _f.robot
 	Robots.open_pod(body)
 	var from: Vector3 = body.global_transform * (body.get_meta("pod_mouth", Vector3(0.5, 1.55, -0.3)) as Vector3)
-	game.look.fly(game.props.put("missil", _f, 1.25), from, to + Vector3(0, 0.2, 0), seconds, 5.5 + randf() * 1.5, _tone)
+	var missile := game.props.put("missil", _f, 1.25) as Node3D
+	_loose.append(missile)
+	game.look.fly(missile, from, to + Vector3(0, 0.2, 0), seconds, 5.5 + randf() * 1.5, _tone)
 	game.fx.star(from, Color("fff0c8"), 1.6, 0.2)
 	game.sound.at("missil", from, 0.9, randf_range(0.92, 1.12))
 	game.fx.fire(from, _tone, 4, 0.5, 0.4, 0.2, 2.0)
@@ -535,16 +537,21 @@ func _salva() -> Array:
 		_shot(_f.position + _way() * 2.6 + Vector3(0, 0.5, 0), _f.position + _way() * 3.2 + Vector3(0, 0.7, 0), _of(_f, 1.4), _of(_f, 1.8), 0.9, 48.0)
 		game.sound.at("transforma", _f.chest(), 1.2, 0.9)
 		game.sound.at("salva", _f.chest(), 0.4)]]
+	# Cada míssil e a respetiva explosão partilham o alvo e o instante de chegada.
+	var targets := []
 	for k in 9:
-		beats.append([0.62 + k * 0.075, func():
+		var launch := 0.62 + k * 0.075
+		var flight := 1.78 + k * 0.085 - launch
+		beats.append([launch, func():
 			var a := randf() * TAU
-			_missile(_v.position + Vector3(cos(a), 0, sin(a)) * randf_range(0.0, 1.8), 1.15)
+			var spot: Vector3 = game.map.near(_v.position + Vector3(cos(a), 0, sin(a)) * randf_range(0.2, 1.7))
+			targets.append(spot)
+			_missile(spot, flight)
 			game.shake(0.10)])
 	beats.append([1.42, func(): _shot(_p(5.5, 5.4, -1.0), _p(6.4, 3.4, -1.6), _of(_v, 2.6), _of(_v, 0.9), 0.9, 54.0)])
 	for k in 9:
 		beats.append([1.78 + k * 0.085, func():
-			var a := randf() * TAU
-			game.look.explosion(_v.position * Vector3(1, 0, 1) + Vector3(cos(a), 0, sin(a)) * randf_range(0.2, 1.7), 1.5, _tone)
+			game.look.explosion(targets[k], 1.5, _tone)
 			game.sound.at("explode", _v.chest(), 0.8, randf_range(0.9, 1.25))
 			_v.play(["leva_a", "leva_b", "leva_c"][randi() % 3], 1.0, 0.02)
 			_bite(17.0)])

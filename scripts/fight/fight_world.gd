@@ -83,6 +83,12 @@ func warm(base: int) -> void:
 	if not WORLDS.has(base):
 		return
 	var w := _build(base)
+	# A malha é reutilizada na desforra. A placa gráfica ainda pode ter os tamanhos da ronda anterior.
+	for g in w.things:
+		g.k = 0.0
+		g.was = 0.0
+		g.beat = 0.0
+		(g.mm as MultiMesh).set_instance_custom_data(int(g.n), Color(1.3, g.tone.x, g.tone.y, 0.0))
 	w.node.visible = true
 	_peek = 0.4
 
@@ -199,20 +205,20 @@ func bloom(lays: Dictionary, night: float, dt: float) -> void:
 		_hits.pop_front()
 	for base in _made:
 		var w: Dictionary = _made[base]
-		if not w.node.visible or w.of != game.map:
+		if w.of != game.map:
+			w.node.visible = false
+			continue
+		if not w.node.visible:
 			continue
 		w.rest = maxf(float(w.rest) - dt, 0.0)
-		if not w.open and float(w.rest) <= 0.0 and _peek <= 0.0:
-			w.node.visible = false
+		if not w.open and float(w.rest) <= 0.0:
+			w.node.visible = _peek > 0.0
 			continue
 		_grow(w, lays.get(base, {}), night, dt)
 
 func _grow(w: Dictionary, lay: Dictionary, night: float, dt: float) -> void:
 	var _open: bool = w.open
-	var feet: Array = []
-	for f in game.pilots:
-		if f.visible and feet.size() < 2 and f.state != "fora":
-			feet.append(f.position)
+	var feet: Array = game.forms.fighters()
 	for mat in w.mats:
 		mat.set_shader_parameter("noite", night)
 		mat.set_shader_parameter("pe_a", feet[0] if feet.size() > 0 else Vector3.ONE * 99.0)
@@ -237,11 +243,9 @@ func _grow(w: Dictionary, lay: Dictionary, night: float, dt: float) -> void:
 		var free := true
 		if not g.chao:
 			# As que ficarem entre a câmara e a luta encolhem-se.
-			var to: Vector3 = here - eye
-			var along := clampf(to.dot(line) / (far * far), 0.0, 1.0)
-			free = (to - line * along).length() > 1.15 * float(g.size) + 0.4 and to.length() > 1.9 * float(g.size)
+			free = game.forms.unobstructed(eye, here, feet, 1.15 * float(g.size) + 0.4, 1.9 * float(g.size))
 		var want: float = 1.0 if _open and free and game.forms.holds(lay, here) else 0.0
-		g.k = move_toward(float(g.k), want, dt * (1.6 if want > 0.5 else 3.4))
+		g.k = move_toward(float(g.k), want, dt * (1.6 if want > 0.5 else (3.4 if free else 12.0)))
 		var lit := 0.0
 		if g.bate:
 			lit = beat
@@ -283,8 +287,8 @@ func _far_bolt(ahead: Vector3, tone: Color) -> void:
 
 func clear() -> void:
 	_hits.clear()
+	_peek = 0.0
 	for base in _made:
 		_made[base].open = false
 		_made[base].rest = 0.0
-		if _peek <= 0.0 or _made[base].of != game.map:
-			_made[base].node.visible = false
+		_made[base].node.visible = false

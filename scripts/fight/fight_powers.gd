@@ -15,18 +15,43 @@ var turrets: Array = []        # {node, gun, rotor, at, by, left, cool}
 var _wait: Array = []
 
 func clear() -> void:
-	for list in [shots, turrets]:
-		for item in list:
-			if item.get("node") != null and is_instance_valid(item.node):
-				item.node.queue_free()
-			_drop(item)
+	clear_shots()
+	for item in turrets:
+		if is_instance_valid(item.node):
+			item.node.queue_free()
+		_drop(item)
 	for z in fields:
 		_drop(z)
-	shots = []
 	fields = []
 	beams = []
 	turrets = []
-	_wait = []
+
+## A simulação dos disparos pára durante as cenas e o K.O. Nenhum projétil
+## deve ficar suspenso na imagem nem voltar a acertar depois da cena.
+func clear_shots() -> void:
+	for s in shots:
+		if is_instance_valid(s.node):
+			s.node.queue_free()
+		_drop(s)
+	shots.clear()
+	for w in _wait:
+		for node in w[2]:
+			if is_instance_valid(node):
+				node.queue_free()
+	_wait.clear()
+	# A broca, o íman e o arpéu continuam presos à mão mesmo depois de acertar.
+	# A sucata ainda por lançar também acompanha o piloto.
+	for k in range(fields.size() - 1, -1, -1):
+		if fields[k].kind in ["puxa", "recolhe", "broca", "sucata"]:
+			_drop(fields[k])
+			fields.remove_at(k)
+	for beam in beams:
+		game.grand.cut(beam.ray, beam.turn)
+	beams.clear()
+
+## Quem ainda pode segurar um objeto. Um disparo já solto segue sozinho.
+func _holding(f) -> bool:
+	return is_instance_valid(f) and f.visible and not f.broken and not f.down() and f.state not in ["fora", "sai", "ult", "perdido"]
 
 ## Os objetos que um disparo ou um campo ainda tenha no ringue.
 func _drop(item: Dictionary) -> void:
@@ -34,8 +59,8 @@ func _drop(item: Dictionary) -> void:
 		if node != null and is_instance_valid(node):
 			node.queue_free()
 
-func _after(seconds: float, call: Callable) -> void:
-	_wait.append([seconds, call])
+func _after(seconds: float, call: Callable, nodes := []) -> void:
+	_wait.append([seconds, call, nodes])
 
 ## Um golpe que não vem de um punho: `dano`, `tipo` e o resto como em Rules.HITS.
 static func blow(dano: float, tipo: String, tone: Color, more := {}) -> Dictionary:
@@ -154,10 +179,10 @@ func fire(f, what: String, n: int) -> void:
 			spot = game.map.near(spot)
 			var node: Node3D = game.props.put("morteiro", f, 1.05)
 			look.fly(node, from + Vector3(0, 0.4, 0), spot, 0.85, 5.0, tone)
-			look.landing(spot, 2.0, 0.85, tone)
+			var mark: Node3D = look.landing(spot, 2.0, 0.85, tone)
 			game.fx.muzzle(from, Vector3.UP, tone, 0.08, 4, 0.8)
 			game.sound.at("morteiro", from, 1.0, 1.0 + 0.04 * n)
-			_after(0.85, func() -> void: _burst(f, spot, 2.3, blow(40.0, "varre", tone, {"forte": n == 2, "para": 0.07})))
+			_after(0.85, func() -> void: _burst(f, spot, 2.3, blow(40.0, "varre", tone, {"forte": n == 2, "para": 0.07})), [node, mark])
 		"metralhadora":
 			var wide := Vector3(game.dice.randf_range(-0.05, 0.05), game.dice.randf_range(-0.03, 0.04), game.dice.randf_range(-0.05, 0.05))
 			_object(f, "bala", 2.4, from, (way + wide).normalized() * 34.0, 0.42, blow(9.5, "leve", tone, {"para": 0.012, "brilho": 0.55, "atordoa": 0.28}), 0.5, 0.0, 4.0, true)
@@ -278,8 +303,8 @@ func fire(f, what: String, n: int) -> void:
 			var spot: Vector3 = game.map.near(enemy.position + enemy.vel * Vector3(0.3, 0, 0.3))
 			var seconds := clampf(f.far() / 17.0, 0.30, 0.95)
 			look.fly(node, f.chest() + flat * 0.5, spot + Vector3(0, 0.3, 0), seconds, 2.2, tone, 9.0, false)
-			look.landing(spot, 2.6, seconds, tone)
-			_after(seconds, func() -> void: _burst(f, spot, 2.9, blow(88.0, "longe", tone, {"forte": true, "para": 0.12}), true))
+			var mark: Node3D = look.landing(spot, 2.6, seconds, tone)
+			_after(seconds, func() -> void: _burst(f, spot, 2.9, blow(88.0, "longe", tone, {"forte": true, "para": 0.12}), true), [node, mark])
 			game.sound.at("gira_forte", f.chest(), 1.0, 0.85)
 			game.sound.at("barril", f.chest(), 0.8)
 		"solar":
@@ -308,12 +333,15 @@ func fire(f, what: String, n: int) -> void:
 		"iman":
 			game.sound.at("iman", from, 1.1)
 			game.props.run(game.props.put("iman", f, 1.0), 0.62, func(n: Node3D, x: float, _d: float) -> void:
+				if not _holding(f) or f.power != "iman":
+					n.queue_free()
+					return
 				var open := minf(x * 7.0, 1.0) * minf((1.0 - x) * 7.0, 1.0)
 				n.transform = Transform3D(Props.facing(f.aim_way(), 0.10 * sin(x * 60.0) * (1.0 - x), maxf(1.15 * open, 0.01)), f.mouth() + f.aim_way() * 0.25))
 			for k in 5:
 				_after(k * 0.05, func() -> void: look.bolts.stroke([from, enemy.chest()], 0.05, tone, 0.2, 0.3))
 			if f.far() < 14.5 and game.strike(f, enemy, blow(22.0, "agarra", tone, {"para": 0.05, "atordoa": 0.95})) == "acerta":
-				fields.append({"kind": "puxa", "by": f, "left": 0.32, "t": 0.0, "end": "cabecada"})
+				fields.append({"kind": "puxa", "by": f, "target": enemy, "left": 0.32, "t": 0.0, "end": "cabecada"})
 		"sucata":
 			fields.append({"kind": "sucata", "by": f, "left": 2.1, "t": 0.0, "n": 0, "nodes": _scraps(f)})
 			game.sound.at("iman", f.chest(), 0.9, 1.2)
@@ -329,6 +357,9 @@ func _scraps(_f) -> Array:
 ## O coração da BATIDA: aparece por cima dela, bate duas vezes e desfaz-se.
 func _heart(f) -> void:
 	game.props.run(game.props.put("coracao", f, 0.01), 0.80, func(n: Node3D, x: float, _d: float) -> void:
+		if not is_instance_valid(f) or not f.visible or f.broken:
+			n.queue_free()
+			return
 		var t := x * 0.80
 		var beat := exp(-pow((t - 0.10) * 13.0, 2.0)) + 0.8 * exp(-pow((t - 0.34) * 13.0, 2.0))
 		var size := (0.85 + 0.40 * beat) * minf(t * 14.0, 1.0) * minf((0.80 - t) * 7.0, 1.0)
@@ -357,6 +388,8 @@ func _burst(f, at: Vector3, radius: float, h: Dictionary, big := false) -> void:
 # ---- o tempo
 
 func tick(dt: float) -> void:
+	if game.phase != "luta":
+		return
 	for k in range(_wait.size() - 1, -1, -1):
 		_wait[k][0] -= dt
 		if _wait[k][0] <= 0.0:
@@ -424,6 +457,11 @@ func _tick_shots(dt: float) -> void:
 		if k >= shots.size():
 			continue
 		var s: Dictionary = shots[k]
+		if s.kind == "gancho" and not _holding(s.by):
+			_drop(s)
+			s.node.queue_free()
+			shots.remove_at(k)
+			continue
 		var enemy = s.by.foe()
 		s.life -= dt
 		if s.home > 0.0:
@@ -454,7 +492,7 @@ func _tick_shots(dt: float) -> void:
 					game.sound.at("crava", s.at, 1.0, 0.8)
 				if s.kind == "gancho" and got == "acerta":
 					game.sound.at("corda", s.at, 1.0, 0.8)
-					fields.append({"kind": "puxa", "by": s.by, "left": 0.34, "t": 0.0, "end": "", "nodes": [node], "cord": s.cord})
+					fields.append({"kind": "puxa", "by": s.by, "target": enemy, "left": 0.34, "t": 0.0, "end": "", "nodes": [node], "cord": s.cord})
 					shots.remove_at(k)
 					continue
 			elif enemy.state == "investida":
@@ -479,6 +517,10 @@ func _tick_fields(dt: float) -> void:
 			continue
 		var z: Dictionary = fields[k]
 		var f = z.by
+		if z.kind in ["puxa", "recolhe", "broca", "sucata"] and (not _holding(f) or (z.has("target") and z.target != f.foe())):
+			_drop(z)
+			fields.remove_at(k)
+			continue
 		var enemy = f.foe()
 		z.t += dt
 		z.left -= dt

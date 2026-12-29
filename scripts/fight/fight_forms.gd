@@ -171,6 +171,8 @@ func _build() -> void:
 ## Prepara tudo na entrada, para nada engasgar quando alguém se transformar. `forms` são as skins das formas que podem aparecer.
 func warm(bases: Array) -> void:
 	_build()
+	_floors[0].material_override.set_shader_parameter("onda", -4.0)
+	_air.set_shader_parameter("quanto", 0.0)
 	_floors[0].visible = true              # um instante, já sem onda: é só para o telemóvel compilar os sombreadores
 	_motes.visible = true
 	_busy = 0.6                            # mais do que o jardim e os mundos precisam para se mostrarem e se esconderem outra vez
@@ -298,23 +300,50 @@ func _tones() -> void:
 
 ## Entre rondas e à saída: tudo como o campo é, de uma vez.
 func clear() -> void:
-	_mounts.clear()
+	finish_mounts()
 	who = null
 	other = null
+	place = {}
 	much = 0.0
+	_busy = 0.0
+	_spark = 0.0
 	game.garden.shut(true)
-	world.shut()
 	world.clear()
 	for base in _mods:
 		_mods[base].clear()
+	_lays.clear()
+	# A preparação pode ser interrompida antes de se criar sequer uma camada.
+	for floor_ in _floors:
+		floor_.visible = false
+		floor_.material_override.set_shader_parameter("onda", -4.0)
+		floor_.material_override.set_shader_parameter("corte", Vector4.ZERO)
+	if _motes != null:
+		_motes.visible = false
+		_air.set_shader_parameter("quanto", 0.0)
 	if _floors.is_empty() or _of != game.map:
 		return
-	for lay in _lays.duplicate():
-		_drop(lay)
+	for sky in _skies:
+		sky.set_shader_parameter("corte", Vector4.ZERO)
 	_now = _base.duplicate()
-	_busy = 0.0
 	_spread()
-	_motes.visible = false
+
+## A decoração da borda deixa livre a linha de visão para cada líder, mesmo durante uma assistência.
+func fighters() -> Array:
+	var feet := []
+	for team in 2:
+		var f = game.leader(team)
+		if f.visible and f.state != "fora":
+			feet.append(f.position)
+	return feet
+
+static func unobstructed(eye: Vector3, at: Vector3, feet: Array, radius: float, near: float) -> bool:
+	if eye.distance_squared_to(at) <= near * near:
+		return false
+	for foot: Vector3 in feet:
+		foot.y = 0.0
+		if at.distance_squared_to(Geometry3D.get_closest_point_to_segment(at, eye, foot)) <= radius * radius:
+			return false
+	return true
 
 ## Se o chão da transformação ainda se vê.
 func seen() -> bool:

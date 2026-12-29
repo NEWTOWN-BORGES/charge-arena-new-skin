@@ -335,6 +335,14 @@ func warm() -> void:
 	for what in ["escudo_a", "petala", "flor", "gigante0"]:
 		Flora.shape(what)
 	_build()
+	# O jardim de uma desforra reutiliza as mesmas malhas e materiais.
+	for mat in _meadow:
+		mat.set_shader_parameter("onda", 0.0)
+	_rain.set_shader_parameter("quanto", 0.0)
+	for g in _giants:
+		g.k = 0.0
+		g.is = 0.0
+		(g.mm as MultiMesh).set_instance_custom_data(int(g.n), g.tone)
 	_peek = 0.25
 	_place.visible = true
 	storm(3, Vector3(0, 0.4, -1.0), Vector3.FORWARD, 30, 0.02, 0.02, 0.4, 0.01)
@@ -424,7 +432,8 @@ func open(at: Vector3) -> void:
 ## `now`: já não se vê nada dele (o mundo do outro passou-lhe por cima, ou a ronda acabou).
 func shut(now := false) -> void:
 	_open = false
-	if now and _place != null and _place.visible and _peek <= 0.0:
+	if now and _place != null:
+		_peek = 0.0
 		_place.visible = false
 
 ## Chamado por fight_forms.gd em cada imagem: a camada do jardim (até onde a onda chegou e, se houver outro mundo, por onde passa a
@@ -433,13 +442,10 @@ func bloom(lay: Dictionary, much: float, night: float, dt: float) -> void:
 	if _place == null or not _place.visible:
 		return
 	_peek -= dt
-	if not _open and much <= 0.0 and _peek <= 0.0:
-		_place.visible = false
+	if not _open and (lay.is_empty() or much <= 0.0):
+		_place.visible = _peek > 0.0 and _place_of == game.map
 		return
-	var feet: Array = []
-	for f in game.pilots:
-		if f.visible and feet.size() < 2 and f.state != "fora":
-			feet.append(f.position)
+	var feet: Array = game.forms.fighters()
 	for mat in _meadow:
 		mat.set_shader_parameter("onda", float(lay.get("reach", 0.0)) * much)
 		mat.set_shader_parameter("corte", lay.get("cut", Vector4.ZERO))
@@ -451,15 +457,10 @@ func bloom(lay: Dictionary, much: float, night: float, dt: float) -> void:
 	_rain.set_shader_parameter("corte", lay.get("cut", Vector4.ZERO))
 	# As da borda crescem quando a onda lhes toca, e encolhem-se se ficarem entre a câmara e a luta.
 	var eye: Vector3 = game.camera.global_position * Vector3(1, 0, 1)
-	var look: Vector3 = (feet[0] if feet.size() > 0 else Vector3.ZERO) * Vector3(1, 0, 1)
-	var line := look - eye
-	var far := maxf(line.length(), 0.01)
 	for g in _giants:
-		var to: Vector3 = g.at - eye
-		var along := clampf(to.dot(line) / (far * far), 0.0, 1.0)
-		var clear := (to - line * along).length() > 1.5 * float(g.size) + 0.4 and to.length() > 2.4 * float(g.size)
+		var clear: bool = game.forms.unobstructed(eye, g.at, feet, 1.5 * float(g.size) + 0.4, 2.4 * float(g.size))
 		var want: float = 1.0 if _open and clear and game.forms.holds(lay, g.at) else 0.0
-		g.k = move_toward(float(g.k), want, dt * (1.5 if want > 0.5 else 3.6))
+		g.k = move_toward(float(g.k), want, dt * (1.5 if want > 0.5 else (3.6 if clear else 12.0)))
 		if absf(float(g.k) - float(g.is)) > 0.002:
 			g.is = g.k
 			var tone: Color = g.tone

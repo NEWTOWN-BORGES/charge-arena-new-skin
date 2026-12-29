@@ -7,7 +7,7 @@ extends Node
 const LanFinder = preload("res://scripts/network/lan_finder.gd")
 const Rules = preload("res://scripts/fight/fight_rules.gd")
 const Brain = preload("res://scripts/fight/fight_brain.gd")
-const VERSION := 2                     # ritmo, defesa e encadeamento têm de coincidir nos dois telemóveis
+const VERSION := 3                     # ritmo, defesa e encadeamento têm de coincidir nos dois telemóveis
 const PORT := 27960
 const STEP := 1.0 / 60.0
 const LATE := 4                        # passos entre carregares e acontecer: o tempo de chegar ao outro telemóvel

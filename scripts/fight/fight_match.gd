@@ -367,11 +367,12 @@ func start(mine: Array, p_level: int, theirs: Array = []) -> void:
 	props.expect(pilots)
 	if pilots.any(func(f): return f.base == 3):
 		flora.warm()
-	forms.warm(pilots.map(func(f): return f.base))
 	round_no = 0
 	next_round()
+	forms.warm(pilots.map(func(f): return f.base))
 
 func _drop() -> void:
+	hud.release_inputs()
 	powers.clear()
 	flora.clear()
 	garden.clear()
@@ -401,6 +402,7 @@ func _drop() -> void:
 	me = null
 
 func next_round() -> void:
+	hud.release_inputs()
 	round_no += 1
 	powers.clear()
 	flora.clear()
@@ -428,17 +430,20 @@ func next_round() -> void:
 		side.shown = Rules.LIFE
 		side.energy = Rules.ENERGY_START if round_no == 1 else maxf(side.energy, Rules.ENERGY_START)
 		side.guard = Rules.GUARD
+		side.guard_wait = 0.0
 		side.swaps = float(Rules.SWAPS)
 		side.free_wait = 0.0
 		side.wait = [0.0, 0.0, 0.0]
 		side.lead_wait = 0.0
 		side.combo = 0
+		side.combo_hurt = 0.0
 		side.weary = 0.0
 		side.combo_t = 0.0
 		if side.awake_t > 0.0:
 			_sleep(side)
 		side.awoke = false
 	clock = Rules.ROUND_TIME
+	_slow_wait = 0.0
 	_stop = 0.0
 	_drag = 1.0
 	_drag_left = 0.0
@@ -582,7 +587,7 @@ func step(real: float) -> void:
 				clock = maxf(clock - dt, 0.0)
 			_run_sides(dt)
 			powers.tick(dt)
-			if clock <= 0.0:
+			if clock <= 0.0 and phase == "luta":
 				_time_over()
 		"cena":
 			cinema.tick(dt)
@@ -599,6 +604,8 @@ func step(real: float) -> void:
 		brain_of(my_team).think(dt)
 	for f in pilots:
 		f.tick(dt)
+	if phase != "luta":
+		powers.clear_shots()
 	flora.tick(dt)
 	garden.tick(dt)
 	forms.step(dt)
@@ -617,7 +624,6 @@ func step(real: float) -> void:
 		f.draw_body(dt)
 	arts.carry(dt)
 	forms.carry(dt)
-	marks.carry(dt)
 	for side in sides:
 		side.shown = move_toward(side.shown, side.life, real * (90.0 if side.combo_t <= 0.0 else 0.0))
 	me = leader(my_team)
@@ -1560,8 +1566,11 @@ func _time_over() -> void:
 	sound.say("voz_tempo")
 
 func _after_ko() -> void:
+	hud.release_inputs()
 	powers.clear()
 	flora.clear()
+	garden.clear()
+	forms.clear()
 	ninja.clear()
 	reaper.clear()
 	arts.clear()
@@ -1640,6 +1649,8 @@ func obey(team: int, what: String) -> void:
 func pause(on: bool) -> void:
 	if phase in ["menu", "fim"]:
 		return
+	if on:
+		hud.release_inputs()
 	paused = on and not netted()             # a dois não se pára: o outro continua a jogar
 	if paused:
 		grand.rest()

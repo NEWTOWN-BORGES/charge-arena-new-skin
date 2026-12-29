@@ -56,12 +56,15 @@ func carry(dt: float) -> void:
 	for g in _held.duplicate():
 		_carry(g, dt)
 	for s in _stuck.duplicate():
-		if not is_instance_valid(s.node) or not is_instance_valid(s.on):
+		if not is_instance_valid(s.node) or not is_instance_valid(s.on) or not s.on.visible or s.on.broken:
+			if is_instance_valid(s.node):
+				s.node.queue_free()
 			_stuck.erase(s)
 		elif not s.loose:
 			s.node.global_position = s.on.chest() + Basis(Vector3.UP, s.on.yaw) * s.at
 	for w in _worn.duplicate():
-		if is_instance_valid(w.f) and w.f.state == "ataque" and w.f.blows == w.n:
+		# Um assistente também usa os seus golpes durante o combo da equipa.
+		if is_instance_valid(w.f) and w.f.visible and not w.f.broken and w.f.blows == w.n and (w.f.state == "ataque" or (w.f.state == "apoio" and w.f.power == "")):
 			w.step.call(w.f.clip_t, dt)
 			continue
 		_worn.erase(w)
@@ -383,6 +386,7 @@ func _estoira(att, vic, _way: Vector3, _got: String, h: Dictionary, n: int) -> v
 ## Os três obuses que ele pediu caem do céu, um atrás do outro.
 func _obuses(att, h: Dictionary, seconds: float) -> void:
 	var vic = att.foe()
+	var blow: int = att.blows
 	att.aim = vic.position * Vector3(1, 0, 1)
 	game.sound.at("servo", att.chest(), 1.0, 1.5)
 	game.look.mark(ground(att.aim), 3.4, Light.Mark.SEAL, Color("ff6a3a"), seconds + 0.5)
@@ -390,7 +394,7 @@ func _obuses(att, h: Dictionary, seconds: float) -> void:
 		var when: float = seconds + float(h.cada) * n / maxf(att.rate, 0.1)
 		var fall := 0.20
 		later(maxf(when - fall, 0.0), func() -> void:
-			if game.phase != "luta" or not is_instance_valid(att) or not att.hit.has("prepara"):
+			if game.phase != "luta" or not is_instance_valid(att) or att.blows != blow or att.hit.get("prepara", "") != "obuses":
 				return
 			if n == 0:
 				att.aim = vic.position * Vector3(1, 0, 1)
@@ -399,6 +403,9 @@ func _obuses(att, h: Dictionary, seconds: float) -> void:
 			var shell: MeshInstance3D = game.props.put("morteiro", att, 1.5)
 			game.sound.at("missil", to, 0.6, 1.3)
 			game.props.run(shell, fall, func(node: Node3D, k: float, _d: float) -> void:
+				if game.phase != "luta" or not is_instance_valid(att) or att.blows != blow or att.state != "ataque":
+					node.queue_free()
+					return
 				node.transform = Transform3D(Props.facing(to - from, k * 5.0, 1.5), from.lerp(to, k))))
 
 ## A mina à frente da bota.
@@ -468,6 +475,10 @@ func _arpao(att, h: Dictionary, _seconds: float) -> void:
 	var lands: float = att.hit_at()
 	game.sound.at("arpeu", att.chest(), 1.0, 1.1)
 	wear(att, [line, hook], func(t: float, _dt: float) -> void:
+		if att.foe() != vic:
+			line.visible = false
+			hook.visible = false
+			return
 		var hand: Vector3 = att.limb_ends("l")[1]
 		var goal: Vector3 = vic.chest()
 		if hand.distance_to(goal) > float(h.alcance) + 0.6:

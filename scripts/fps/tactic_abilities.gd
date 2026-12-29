@@ -323,7 +323,8 @@ func _do(id: int, who, skill: String, point: Variant) -> bool:
 				spot.y = game.floor_under(spot + Vector3(0, 0.6, 0))
 				_strike(spot, 1.25 + k * 0.12, 2.8, 75.0, team, id, "missile")
 				look.later(k * 0.12, func() -> void:
-					if is_instance_valid(who) and who.alive:
+					# Depois da largada, os cinco impactos já estão marcados, mesmo que o SALVO caia.
+					if is_instance_valid(who) and is_instance_valid(who.robot):
 						look.missile(who, spot, 1.25, tone))
 			sound.at("salva", feet, 1.0, 34.0)
 		"meteoros":

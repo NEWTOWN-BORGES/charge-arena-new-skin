@@ -513,6 +513,11 @@ func place(at: Vector3, look: Vector3) -> void:
 	face(look)
 	spin = 0.0
 	juggled = 0
+	jumps = 0
+	blind = 0.0
+	_shot_in = 0.0
+	_struck = false
+	connected = false
 	safe = 0.0
 	armor = 0.0
 	floaty = 0.0
@@ -636,7 +641,9 @@ func _free_move(dt: float) -> void:
 	if take("ataque"):
 		start_attack("base" if ground else "ar", 0)
 		return
-	if take("disparo") and _shot_in <= 0.0:
+	if _shot_in <= 0.0 and take("disparo"):
+		# Um golpe anterior pode ter acertado ou sido interrompido. O tiro é novo.
+		_struck = false
 		_shots = 0
 		enter("disparo")
 		play(_shot_clip(), 1.25 * pace(), 0.05)
@@ -1092,7 +1099,8 @@ func _sowing(dt: float, enemy, at: float) -> void:
 		var gap := Vector2(enemy.position.x - aim.x, enemy.position.z - aim.z).length()
 		if gap < float(hit.raio) and enemy.position.y < float(hit.get("alto", 2.4)):
 			connected = game.sown(self, enemy, hit) in ["acerta", "defende"]
-	_follow_up(at)
+	if state == "ataque":
+		_follow_up(at)
 
 ## Depois do golpe: se acertou, o que vem a seguir; se não, a recuperação.
 func _follow_up(at: float) -> void:
@@ -1110,8 +1118,7 @@ func _follow_up(at: float) -> void:
 				return
 			if take("investida") and dash():
 				return
-			if take("salto"):
-				jump()
+			if take("salto") and jump():
 				return
 		if wants("ataque") and _next():
 			return
