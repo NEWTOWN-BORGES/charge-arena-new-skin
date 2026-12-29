@@ -13,7 +13,7 @@ const Trail = preload("res://scripts/fight/fight_trail.gd")
 const Edge = preload("res://scripts/fight/fight_edge.gd")
 const Steel = preload("res://scripts/fight/fight_steel.gd")
 const Stature = preload("res://scripts/presentation/robot_stature.gd")
-const Smear = preload("res://scripts/presentation/robot_smear.gd")
+const Wake = preload("res://scripts/fight/fight_wake.gd")
 const Flow = preload("res://scripts/fight/fight_flow.gd")
 const TALL := 1.95                     # o BIT; os outros à proporção (robot_stature.gd)
 const CEILING := 10.0                  # mais alto do que isto não se sobe, por muito que se leve
@@ -67,7 +67,8 @@ var juggled := 0
 var _buf := {}
 var _struck := false
 var _tilt := 0.0
-var _trail
+var _trail                            # objetos dos golpes, em fight_arts.gd
+var _wake                             # trajetórias do próprio lutador
 var flow                               # como se mexe: liga as poses umas às outras (fight_flow.gd)
 var _deploy := 0.0
 var _shots := 0
@@ -112,6 +113,8 @@ func setup(p_game, p_id: int, p_team: int, p_slot: int, p_skin: int) -> void:
 	pivot = Node3D.new()
 	pivot.name = "Eixo"
 	add_child(pivot)
+	_wake = Wake.new()
+	add_child(_wake)
 	_trail = Trail.new()
 	add_child(_trail)
 	_edge = Edge.new()
@@ -122,6 +125,7 @@ func setup(p_game, p_id: int, p_team: int, p_slot: int, p_skin: int) -> void:
 
 ## Veste-se de uma skin (e muda de forma quando desperta).
 func dress(p_skin: int) -> void:
+	clear_trails()
 	skin = p_skin
 	broken = false
 	if robot != null:
@@ -146,6 +150,7 @@ func dress(p_skin: int) -> void:
 	robot.set_meta("deploy", _deploy)
 	var own: String = String(Rules.FORMS[skin].tom) if Rules.FORMS.has(skin) else (String(game.Skins.CATALOG[skin].shot) if skin != Rules.DUMMY else "ffc42a")
 	shot = Color(own) if own != "" else Color("5fe6ff")
+	_wake.paint(shot)
 	_trail.paint(shot.lightened(0.15))
 	_trail.width = 0.62 if blade() else 0.5
 	if blade():
@@ -159,34 +164,18 @@ func dress(p_skin: int) -> void:
 		motion._hand_l.add_child(_kunai)
 		# Agarrada ao contrário, com a lâmina a sair do lado do dedo mindinho.
 		_kunai.transform = Transform3D((Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, 0.15)).scaled(Vector3.ONE * 1.25), Vector3(0.0, -0.095, -0.01))
-	_stretchy()
+	_light_armor()
 	game.map.reflect(robot)
 	game.Show.stage(self)
 
-# ---- o estalo: o corpo que estica e se desfaz em fiapos quando vai depressa, como na corrida
-
-## Junta-se aos sombreadores do robô: a parte de trás do corpo fica para trás, rasgada em fiapos ao comprido.
-const STRETCH := """
-uniform vec3 arrasto = vec3(0.0);       // para trás de quem corre, no mundo: até onde esticam os fiapos
+# ---- a luz da armadura. O rasto é independente da malha do robô.
+const LIGHTS := """
 uniform float clarao = 0.0;             // 1 = todo branco, no instante em que uma lâmina acerta
 uniform vec3 orla : source_color = vec3(0.6, 0.95, 1.0);      // a borda do branco, na cor de quem bateu
 uniform vec3 luz_borda : source_color = vec3(0.6, 0.82, 1.0);
 uniform float chapa = 0.0;              // 1 = duas cores lisas, nas imagens de impacto (fight_show.gd)
 uniform vec3 chapa_a : source_color = vec3(0.05, 0.04, 0.09);
 uniform vec3 chapa_b : source_color = vec3(1.0, 0.95, 0.84);
-float fiapo(vec3 p) {
-	return fract(sin(dot(floor(p), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-}
-void vertex() {
-	{
-		float forte = length(arrasto);
-		if (forte > 0.02) {
-			vec3 n = normalize(mat3(MODEL_MATRIX) * NORMAL);
-			float atras = smoothstep(-0.05, 0.75, dot(n, arrasto / forte));
-			float fio = fiapo(VERTEX * 17.0 + floor(TIME * 24.0));
-			VERTEX += inverse(mat3(MODEL_MATRIX)) * (arrasto * atras * (0.12 + 0.88 * fio * fio));
-		}
-	}
 """
 # No fim do sombreador: todo branco, com uma ponta de sombra para se ler o corpo.
 const WHITE := """
@@ -211,15 +200,13 @@ const WHITE := """
 const WHITE_FLAT := """
 	ALBEDO = mix(mix(ALBEDO, vec3(1.0), clarao), chapa_b, step(0.5, chapa));
 """
-static var _stretch_shaders := {}
+static var _armor_shaders := {}
 var _skins: Array = []
 var _drag := Vector3.ZERO
-var _sent_drag := Vector3.ZERO
 
-func _stretchy() -> void:
+func _light_armor() -> void:
 	_skins = []
 	_drag = Vector3.ZERO
-	_sent_drag = Vector3.ZERO
 	_was_white = -1.0
 	var own := {}
 	for node in robot.find_children("*", "GeometryInstance3D", true, false):
@@ -228,16 +215,14 @@ func _stretchy() -> void:
 			continue
 		if not own.has(mat):
 			var key: int = mat.shader.get_instance_id()
-			if not _stretch_shaders.has(key):
+			if not _armor_shaders.has(key):
 				var code: String = mat.shader.code
-				if not code.contains("void vertex() {"):
-					code = code.replace("void fragment() {", "void vertex() {\n}\n\nvoid fragment() {")
 				var made := Shader.new()
 				var flat := RegEx.create_from_string("render_mode[^;]*unshaded").search(code) != null
-				made.code = _append(code, "void fragment()", WHITE_FLAT if flat else WHITE).replace("void vertex() {", STRETCH)
-				_stretch_shaders[key] = made
+				made.code = _append(code, "void fragment()", WHITE_FLAT if flat else WHITE).replace("void fragment() {", LIGHTS + "void fragment() {")
+				_armor_shaders[key] = made
 			var copy: ShaderMaterial = mat.duplicate()
-			copy.shader = _stretch_shaders[key]
+			copy.shader = _armor_shaders[key]
 			copy.set_shader_parameter("luz_borda", shot.lerp(Color("bfe4ff"), 0.55))
 			own[mat] = copy
 			_skins.append(copy)
@@ -306,7 +291,14 @@ func _bounce(dt: float) -> void:
 	_form = clampf(_form, -0.24, 0.24)
 	_kick = _kick.limit_length(0.6)
 
-## Quanto o corpo estica agora, e os arcos dos membros.
+## Uma mudança instantânea nunca deve ligar duas posições do lutador.
+func clear_trails() -> void:
+	_drag = Vector3.ZERO
+	_wake.clear()
+	_edge.clear()
+	_trail.clear()
+
+## Quanto ar desloca o corpo, sem esticar as juntas da armadura.
 func _blur(dt: float) -> void:
 	var speed := vel.length()
 	var much := 0.0
@@ -327,27 +319,10 @@ func _blur(dt: float) -> void:
 	if game.frozen():
 		_drag *= exp(-game.beat * 26.0)            # parados no choque, os corpos ficam nítidos: os riscos são os do ar
 	var lit := smoothstep(0.0, 0.036, white)
-	var drag := _drag if _drag.length_squared() > 0.0009 else Vector3.ZERO
-	if drag != _sent_drag or lit != _was_white:
+	if lit != _was_white:
 		for mat in _skins:
-			if drag != _sent_drag:
-				mat.set_shader_parameter("arrasto", drag)
-			if lit != _was_white:
-				mat.set_shader_parameter("clarao", lit)
-		_sent_drag = drag
+			mat.set_shader_parameter("clarao", lit)
 		_was_white = lit
-	# O que os membros varrem fica no ar um instante: a correr, um pouco mais, que é a passada que se quer ver.
-	if motion.smear == null:
-		motion.smear = Smear.new()
-		if gardener():
-			motion.smear.tone = Color("ff9ccb", 0.80) if awake else Color("a6d64f", 0.72)
-		elif ninja():
-			motion.smear.tone = Color(shot.darkened(0.12), 0.80)
-	_hush = maxf(_hush - dt, 0.0)
-	if _hush > 0.0:
-		motion.smear.forget()
-	else:
-		motion.smear.trail(motion, dt, 0.090 if state == "livre" and speed > 5.0 else 0.070, 3 if _cutting() else -1)      # o braço da espada já deixa o crescente
 
 func blade() -> bool:
 	return kit.escola in ["lamina", "ninja", "trovao", "foice", "vazio", "cavaleiro", "lanceiro", "mare"]
@@ -457,6 +432,8 @@ func forget() -> void:
 # ---- os estados
 
 func enter(what: String) -> void:
+	if what in ["fora", "chao", "preso", "atingido", "voa", "quebrada", "vence", "entra"]:
+		clear_trails()
 	# Se o próximo golpe ou uma pancada interrompe o mortal, a pose nova
 	# parte da inclinação que já se via, em vez de saltar para a vertical.
 	if (state == "ataque" and hit.has("mortal")) or (ninja() and what in ["voa", "chao", "preso", "quebrada"]):
@@ -488,6 +465,8 @@ func _leave_plants(next: String) -> void:
 		_garden = null
 
 func play(name_: String, speed := 1.0, fade := 0.06) -> void:
+	if state == "ataque":
+		_trail.clear()
 	clip = String(Fight.AS_SCYTHE.get(name_, name_)) if scythe() else name_
 	clip_t = 0.0
 	rate = speed
@@ -509,10 +488,8 @@ func face(point: Vector3, dt := 1.0, quick := 60.0) -> void:
 		yaw = lerp_angle(yaw, atan2(-to.x, -to.z), minf(quick * dt, 1.0))
 
 func place(at: Vector3, look: Vector3) -> void:
-	if motion != null and motion.smear != null:
-		motion.smear.forget()
-	_drag = Vector3.ZERO
-	_edge.clear()
+	clear_trails()
+	_hush = 0.0
 	white = 0.0
 	swell = 0.0
 	_form = 0.0
@@ -1068,9 +1045,7 @@ func _after_hit(enemy, way: Vector3, got: String, mine: Dictionary) -> void:
 	if mine.has("passa"):
 		var was: Vector3 = position
 		position = game.map.near(enemy.position + way * float(mine.passa)) + Vector3(0, position.y, 0)
-		_drag = (was - position).limit_length(1.4)
-		if motion.smear != null:
-			motion.smear.forget()
+		clear_trails()
 		if blade() and not polearm():
 			game.ninja.shade(self, 0.22, 0.9)
 			game.look.bolts.stroke([was + Vector3(0, 1.0, 0), position + Vector3(0, 1.0, 0)], 0.06, shot, 0.22, 0.12)
@@ -1538,23 +1513,25 @@ func _somersault() -> float:
 	return _flip[0] * TAU * smoothstep(0.0, 1.0, _flip[1] / _flip[2]) if _flip[1] < _flip[2] else 0.0
 
 func _leave_trail(dt: float) -> void:
-	_edge.tick(dt, game.beat)
-	if _cutting():
-		var ends := limb_ends("r")
-		# A roda da foice desenha-se à volta do pulso; os cortes, à volta do ombro.
-		_edge.add(chest() if not hit.has("roda") or state != "ataque" else (robot.get_node("Gun") as Node3D).global_position, ends[0], ends[1])
-		_edge.show_arcs()
-		_trail.tick(dt)
+	if _hush > 0.0:
+		_hush = maxf(_hush - dt, 0.0)
+		clear_trails()
 		return
+	var cutting := _cutting()
+	_edge.tick(dt, game.beat)
+	if cutting:
+		var ends := limb_ends("r")
+		# A roda da foice desenha-se à volta do pulso, os cortes à volta do ombro.
+		_edge.add(chest() if not hit.has("roda") or state != "ataque" else (robot.get_node("Gun") as Node3D).global_position, ends[0], ends[1])
 	_edge.show_arcs()
-	if state == "ataque" and Fight.CLIPS.has(clip) and not hit.has("mao"):
+	# As ferramentas e os punhos magnéticos têm o seu próprio caminho, em carry().
+	var arm := ""
+	if state == "ataque" and Fight.CLIPS.has(clip) and not cutting and not hit.has("mao") and not hit.has("fio") and kit.escola not in ["iman", "astros"]:
 		var at := hit_at()
-		if clip_t > at * 0.35 and clip_t < at + 0.12:
-			for limb in {"both": ["r", "l"], "body": []}.get(String(Fight.CLIPS[clip].get("arm", "r")), [String(Fight.CLIPS[clip].get("arm", "r"))]):
-				var ends := limb_ends(limb)
-				_trail.add(ends[0], ends[1])
-				break
-	_trail.tick(dt)
+		var last := at + float(hit.get("cada", 0.0)) * (int(hit.get("vezes", 1)) - 1)
+		if clip_t > at * 0.28 and clip_t < last + 0.12:
+			arm = String(Fight.CLIPS[clip].get("arm", "r"))
+	_wake.trace(self, maxf(dt, game.beat * 0.5), arm, cutting)
 
 ## Para onde vai a lâmina.
 func edge_way() -> Vector3:

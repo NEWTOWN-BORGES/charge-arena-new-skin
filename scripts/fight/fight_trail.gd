@@ -13,12 +13,13 @@ void fragment() {
 	float rim = smoothstep(0.61, 0.88, edge) * (1.0 - smoothstep(0.88, 1.0, edge));
 	float fade = smoothstep(0.0, 0.94, tail) * smoothstep(0.9, 2.2, -VERTEX.z);
 	ALBEDO = mix(tint.rgb, vec3(1.0), rim * hot * tail);
-	ALPHA = (body * 0.30 + rim * 0.52) * fade * tint.a;
+	ALPHA = (body * 0.24 + rim * 0.38) * fade * tint.a;
 }"
 static var _shader: Shader
 
 var _dots: Array = []                  # [dentro, fora, idade]
 var _mesh := ImmediateMesh.new()
+var _new_tip := false
 var width := 1.0
 
 func _init(color := Color.WHITE) -> void:
@@ -37,16 +38,33 @@ func _init(color := Color.WHITE) -> void:
 func paint(color: Color) -> void:
 	(material_override as ShaderMaterial).set_shader_parameter("tint", color)
 
+func clear() -> void:
+	_dots.clear()
+	_new_tip = false
+	if _mesh.get_surface_count() > 0:
+		_mesh.clear_surfaces()
+
 func add(inner: Vector3, outer: Vector3) -> void:
+	var axis := outer - inner
+	if not axis.is_finite() or axis.length_squared() < 0.0001:
+		clear()
+		return
 	if not _dots.is_empty():
 		var last: Array = _dots.back()
-		# Não ligar dois golpes distintos nem riscar a arena durante um teletransporte.
+		# Uma inversão dos bordos retorceria a fita; não ligar as duas poses.
 		var travel := maxf(outer.distance_squared_to(last[1]), inner.distance_squared_to(last[0]))
-		if last[2] > 0.09 or travel > 6.25:
-			_dots.clear()
+		if last[2] > 0.075 or travel > 6.25 or axis.dot(last[1] - last[0]) <= 0.0:
+			clear()
 		elif travel < 0.0004:
 			return
+		elif _dots.size() > 1:
+			var went: Vector3 = last[1] - _dots[-2][1]
+			var next: Vector3 = outer - last[1]
+			if went.normalized().dot(next.normalized()) < -0.5:
+				# A mão voltou atrás. O gesto de regresso parte do mesmo ponto.
+				_dots = [last]
 	_dots.append([inner, outer, 0.0])
+	_new_tip = true
 	if _dots.size() > 40:
 		_dots.pop_front()
 
@@ -55,6 +73,10 @@ func tick(dt: float) -> void:
 		return
 	for d in _dots:
 		d[2] += dt
+	# A ponta está na imagem de agora, a qualquer taxa de atualização.
+	if _new_tip:
+		_dots.back()[2] = 0.0
+		_new_tip = false
 	# Conserva um ponto transparente atrás da cauda, mesmo a 30 imagens/s.
 	while _dots.size() > 1 and _dots[1][2] > LIFE:
 		_dots.pop_front()
@@ -73,11 +95,19 @@ func tick(dt: float) -> void:
 		var c: Array = _dots[k + 1]
 		var d: Array = _dots[mini(k + 2, n - 1)]
 		# Nos gestos lentos bastam os próprios pontos. Só os arcos rápidos precisam de subdivisão.
-		var parts := clampi(ceili((b[1] as Vector3).distance_to(c[1]) * 6.0), 1, 4)
+		var span := (b[1] as Vector3).distance_to(c[1])
+		var parts := clampi(ceili(span * 6.0), 1, 4)
 		_put(b[0], b[1], b[2])
+		if parts == 1:
+			continue
+		# Ao travar, limita as tangentes para a curva não ultrapassar o punho.
+		var before := (b[1] as Vector3) + (a[1] - b[1] as Vector3).limit_length(span * 1.5)
+		var after := (c[1] as Vector3) + (d[1] - c[1] as Vector3).limit_length(span * 1.5)
 		for s in range(1, parts):
 			var x := float(s) / parts
-			_put((b[0] as Vector3).cubic_interpolate(c[0], a[0], d[0], x), (b[1] as Vector3).cubic_interpolate(c[1], a[1], d[1], x), lerpf(b[2], c[2], x))
+			var tip := (b[1] as Vector3).cubic_interpolate(c[1], before, after, x)
+			var across: Vector3 = (b[0] - b[1]).lerp(c[0] - c[1], x)
+			_put(tip + across, tip, lerpf(b[2], c[2], x))
 	var last: Array = _dots[n - 1]
 	_put(last[0], last[1], last[2])
 	_mesh.surface_end()

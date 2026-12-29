@@ -618,6 +618,9 @@ func step(real: float) -> void:
 	for f in pilots:
 		f.draw_body(dt)
 	arts.carry(dt)
+	# O rasto termina na posição do objeto nesta imagem, mesmo a 30 FPS.
+	for f in pilots:
+		f._trail.tick(dt)
 	forms.carry(dt)
 	for side in sides:
 		side.shown = move_toward(side.shown, side.life, real * (90.0 if side.combo_t <= 0.0 else 0.0))
@@ -1157,6 +1160,11 @@ func swung(f, h: Dictionary) -> void:
 	if randf() < 0.45:
 		sound.at("servo", f.chest(), 0.9, 1.1 * f.pace())
 
+## O impulso fica nos pés. Um anel vertical atravessava a câmara ao arrancar.
+func _dash_start(f) -> void:
+	look.ring(f.position + Vector3.UP * 0.08, 0.22, 0.88, 0.046, f.shot, 0.19)
+	fx.sparks(f.position + Vector3.UP * 0.24, f.shot, 6, 4.5, 0.06, 0.18, -f.ahead() + Vector3.UP * 0.24, 35.0, -6.0)
+
 func dashed(f) -> void:
 	if f.gardener():
 		flora.ride(f, true, -f.ahead() if f._away else f.ahead())
@@ -1168,10 +1176,10 @@ func dashed(f) -> void:
 			fx.smoke(f.position + Vector3(0, 0.3, 0), Ninja.PUFF, 12, 1.0, 0.7, 0.6, 0.3)
 			sound.at("fumo", f.position, 0.8, 1.1)
 		elif f._side == 0.0:
-			look.burst_of_speed(f.position, f.aim_way(), f.shot)
+			_dash_start(f)
 		return
 	sound.at("investida", f.chest(), 1.0, clampf(1.0 / f.big, 0.8, 1.2))
-	look.burst_of_speed(f.position, f.aim_way(), f.shot)
+	_dash_start(f)
 	fx.smoke(f.position + Vector3(0, 0.15, 0), Color("e6dfd2"), 7, 0.8, 0.5, 0.5, 0.2)
 
 func chased(f) -> void:
@@ -1259,9 +1267,7 @@ func swap(f) -> bool:
 	look.blink(was, f.position, f.shot)
 	if enemy.state in ["ataque", "investida", "disparo", "abilidade"]:
 		enemy.lose_sight(Rules.LOST)
-	if f.motion.smear != null:
-		f.motion.smear.forget()
-	f._drag = (was - f.position).limit_length(1.4)          # chega ainda a esticar do sítio de onde veio
+	f.clear_trails()
 	eye.pop(8.0)
 	eye.whip((f.position - was).normalized())
 	eye.tilt(5.0 if randf() < 0.5 else -5.0)
@@ -1543,6 +1549,7 @@ func _knock_out(vic, way: Vector3, blade = null) -> void:
 ## O corpo de quem perdeu desfaz-se em peças.
 func burst_robot(vic, way: Vector3) -> void:
 	if is_instance_valid(vic) and phase == "ko" and is_instance_valid(wreck) and wreck.get_parent() != null:
+		vic.clear_trails()
 		vic.broken = true
 		wreck.break_apart(vic.position - way * 2.0, 0.0)
 

@@ -1,7 +1,7 @@
 extends SceneTree
 ## A LUTA 1 contra 1 (scripts/fight): os golpes e os combos, a guarda, a troca, a energia, os suportes, a mudança de líder, as 24
 ## abilidades, as 12 ultimates, a dos três, o despertar, a barreira, o K.O. e a partida inteira robô contra robô. O BROTO luta de
-## longe, com as plantas; e o corpo de quem vai depressa estica e desfaz-se, como na corrida.
+## longe, com as plantas; e os rastos acompanham a corrida e os golpes.
 
 const Match = preload("res://scripts/fight/fight_match.gd")
 const Rules = preload("res://scripts/fight/fight_rules.gd")
@@ -1632,14 +1632,14 @@ func blur() -> void:
 	await until(func():
 		most[0] = maxf(most[0], me._drag.dot(me.ahead() * -1.0))
 		return me.state != "investida" and most[0] > 0.1, 1.5)
-	check(most[0] > 0.45, "Dashing, the body stretches behind (%.2f m)" % most[0])
+	check(most[0] > 0.45, "Dashing, the wake follows the body (%.2f m)" % most[0])
 	fresh([0, 7, 10], [5, 1, 3])
 	me = g.leader(0)
 	var seen := [0, 0]
 	await until(func():
 		me.press("ataque")
 		seen[0] += 1
-		seen[1] += int(me.motion.smear != null and me.motion.smear.node != null and me.motion.smear.node.visible)
+		seen[1] += int(me._wake.visible)
 		return me.route != "" and seen[0] > 110, 3.0)
 	check(seen[1] > 8 and seen[1] < seen[0], "The blows leave their arcs in the air (%d of %d frames)" % [seen[1], seen[0]])
 

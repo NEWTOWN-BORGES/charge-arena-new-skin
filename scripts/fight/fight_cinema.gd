@@ -895,9 +895,7 @@ func _trovoada() -> Array:
 			_f.yaw = atan2(-way.x, -way.z)
 			_f.play(["nin_rasto", "nin_volta", "nin_x", "nin_atras"][k % 4], 1.5, 0.01)
 			_f.clip_t = 0.09
-			_f._drag = -way * 1.4
-			if _f.motion.smear != null:
-				_f.motion.smear.forget()
+			_f.clear_trails()
 			ninja.shade(_f, 0.26, 1.1, a, b - way * 1.6)
 			game.look.bolts.stroke([a + Vector3(0, 0.9, 0), _v.chest(), b + Vector3(0, 0.9, 0)], 0.085, _tone, 0.24, 0.22)
 			ninja.slash(_v.chest(), way.rotated(Vector3.UP, 0.4), _tone, 1.9, 0.16)

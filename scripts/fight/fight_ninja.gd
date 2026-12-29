@@ -337,9 +337,7 @@ func vanish(f, to: Vector3, look_at: Vector3, much := 1.0) -> void:
 	f.position = game.map.near(to) + Vector3(0, maxf(to.y, 0.0), 0)
 	f.face(look_at)
 	f.vel = Vector3.ZERO
-	f._drag = (was - f.position).limit_length(1.3)
-	if f.motion.smear != null:
-		f.motion.smear.forget()
+	f.clear_trails()
 	var half := Vector3(0, 0.95, 0)
 	game.look.bolts.stroke([was + half, f.position + half], 0.055 * much, f.shot, 0.20, 0.30)
 	for k in 4:

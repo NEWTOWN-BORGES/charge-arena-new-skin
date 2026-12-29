@@ -10,13 +10,14 @@ const Video = preload("res://scripts/settings/video_settings.gd")
 const LIFE := 0.135                    # segundos que cada sítio fica no ar
 const MOST := 14                       # sítios por arco (o mesmo número está no shader)
 const SLOTS := 3                       # arcos ao mesmo tempo
-const FACING := 0.66                   # quanto um corte se vira para a câmara, pelo menos (0 = de perfil, 1 = de frente)
+const FACING := 0.42                   # um corte de perfil abre ligeiramente para a câmara
 const SWEEP := 3.5                     # radianos de arco, no máximo: mais do que isto fecha-se em anel e já não se vê para onde vai
 static var _grid: ArrayMesh
 
 var width := 0.62
-var _arcs: Array = []                  # cada arco: {dots: [[ombro, para onde aponta a lâmina, ponta, idade, mão]], side, turn, set}
+var _arcs: Array = []                  # cada arco: {dots: [[ombro, para onde aponta a lâmina, ponta, idade, mão]], side, tilt, set}
 var _nodes: Array = []
+var _dt := 0.0
 
 func _init() -> void:
 	top_level = true
@@ -61,15 +62,23 @@ func paint(tones: Array) -> void:
 
 ## A lâmina passou por aqui: do ombro (à volta do qual roda) à base e à ponta.
 func add(heart: Vector3, inner: Vector3, outer: Vector3) -> void:
+	# O shader normaliza ambos os eixos. Nunca lhe passar uma pose degenerada.
+	if not heart.is_finite() or not inner.is_finite() or not outer.is_finite() or outer.distance_squared_to(inner) < 0.0001 or outer.distance_squared_to(heart) < 0.0001:
+		clear()
+		return
 	var dot := [heart, (outer - inner).normalized(), outer, 0.0, (inner - heart).normalized()]
 	if not _arcs.is_empty():
 		var dots: Array = _arcs.back().dots
 		var last: Array = dots.back()
+		if heart.distance_squared_to(last[0]) > 1.5 * 1.5:
+			clear()
+			_arcs.append(_arc([dot]))
+			return
 		var step: Vector3 = outer - last[2]
 		var travel := step.length_squared()
 		if travel < 0.03 * 0.03:
 			return
-		if travel < 2.8 * 2.8 and last[3] < 0.09:
+		if travel < 2.8 * 2.8 and last[3] < 0.09 and (dot[1] as Vector3).dot(last[1]) > -0.75:
 			var turned: bool = dots.size() > 1 and step.normalized().dot((last[2] - dots[dots.size() - 2][2]).normalized()) < -0.30
 			if turned:
 				dots = [[last[0], last[1], last[2], 0.0, last[4]]]      # voltou para trás: é outro corte
@@ -82,7 +91,7 @@ func add(heart: Vector3, inner: Vector3, outer: Vector3) -> void:
 	_arcs.append(_arc([dot]))
 
 func _arc(dots: Array) -> Dictionary:
-	return {"dots": dots, "side": 0.0, "turn": Basis.IDENTITY, "set": false}
+	return {"dots": dots, "side": 0.0, "tilt": 0.0, "set": false}
 
 ## Entre duas imagens a lâmina pode dar meia volta: metem-se os sítios do meio, pelo lado por onde a mão passou.
 func _bridge(dots: Array, dot: Array) -> void:
@@ -120,6 +129,7 @@ func way() -> Vector3:
 
 ## `real`: o tempo a sério. Um corte antigo não espera pelo mundo parado: sai para deixar ver o novo.
 func tick(dt: float, real: float) -> void:
+	_dt = dt
 	if _arcs.is_empty():
 		return
 	var alive: Array = []
@@ -196,36 +206,28 @@ func _feed(mat: ShaderMaterial, arc: Dictionary) -> void:
 	var fade := 1.0 - smoothstep(LIFE * 0.15, LIFE, float(dots.back()[3]))
 	var open := smoothstep(0.0, 1.55, visible_length) * fade
 	mat.set_shader_parameter("largura", width * open)
-	mat.set_shader_parameter("halo", 0.24 * open)
-	# A inclinação acerta-se enquanto o corte abre e depois fica: o crescente não anda a rodar sozinho.
-	if not arc.set:
-		arc.turn = _lay(arc, sheet, dots[n - 1])
-	mat.set_shader_parameter("deita", arc.turn)
+	mat.set_shader_parameter("halo", 0.18 * open)
+	# Só se inclina à volta do eixo ATUAL da ponta. Guardar a rotação antiga
+	# deslocava a fita para longe da arma enquanto ela continuava a rodar.
+	var axis := ((dots[-1][2] as Vector3) - (dots[-1][0] as Vector3)).normalized()
+	if not arc.set and dots[-1][3] == 0.0:
+		arc.tilt = move_toward(arc.tilt, _lay(arc, sheet, axis, dots[-1][0]), 6.0 * _dt)
+	mat.set_shader_parameter("deita", Basis(axis, arc.tilt))
 
-## Visto de perfil, um corte era só uma linha. Roda-o à volta da lâmina, que assim fica no sítio, até se ver o crescente; e se ela
-## aponta para o fundo do ecrã, em que rodar à volta dela nada abre, inclina-se o resto pelo caminho mais curto.
-func _lay(arc: Dictionary, sheet: Vector3, head: Array) -> Basis:
+## Abre só os cortes vistos de perfil, com um pequeno desvio progressivo.
+func _lay(arc: Dictionary, sheet: Vector3, axis: Vector3, heart: Vector3) -> float:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or sheet.length() < 0.01:
-		return Basis.IDENTITY
-	var axis: Vector3 = ((head[2] as Vector3) - (head[0] as Vector3)).normalized()
+		return 0.0
 	var normal := sheet.normalized()
-	var view: Vector3 = (cam.global_position - (head[0] as Vector3)).normalized()
+	var view := (cam.global_position - heart).normalized()
 	if arc.side == 0.0:
 		arc.side = -1.0 if normal.dot(view) < -0.15 else 1.0
 	view *= float(arc.side)
-	var out := Basis.IDENTITY
 	var across := normal - axis * normal.dot(axis)
 	var seen := view - axis * view.dot(axis)
 	var room := seen.length()
-	if across.length() > 0.05 and room > 0.12:
-		out = _toward(across.normalized(), seen / room, minf(FACING / room, 0.97), 1.4)
-	return _toward(out * normal, view, 0.50, 0.55) * out
-
-## A rotação que leva `from` a fazer com `to` um cosseno de pelo menos `least`, sem passar de `most` radianos.
-static func _toward(from: Vector3, to: Vector3, least: float, most: float) -> Basis:
-	var now := from.dot(to)
-	var hinge := from.cross(to)
-	if now >= least or hinge.length() < 0.001:
-		return Basis.IDENTITY
-	return Basis(hinge.normalized(), minf(acos(clampf(now, -1.0, 1.0)) - acos(least), most))
+	if across.length() < 0.05 or room < 0.12:
+		return 0.0
+	var angle := across.signed_angle_to(seen, axis)
+	return signf(angle) * clampf(absf(angle) - acos(minf(FACING / room, 0.97)), 0.0, 0.28)

@@ -434,9 +434,7 @@ func _through(f, enemy, n: int, flat: Vector3, tone: Color) -> void:
 	f.yaw = atan2(-(end - was).x, -(end - was).z)
 	f.vel = Vector3.ZERO
 	f.safe = 0.14
-	f._drag = (was - end).limit_length(1.5)
-	if f.motion.smear != null:
-		f.motion.smear.forget()
+	f.clear_trails()
 	game.grand.rope(was + Vector3(0, 0.95, 0), end + Vector3(0, 0.95, 0), game.Steel.ramp(f.skin, tone))
 	game.sound.at("some", end, 0.8, 1.0 + 0.12 * n)
 	game.sound.at("raio", end, 1.0, 0.9 + 0.1 * n)

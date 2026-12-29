@@ -496,12 +496,17 @@ func _draw() -> void:
 		words(_said, Vector2(mid.x, size.y * 0.42), (17.0 if not tall() else 15.0) * u * (1.0 + 0.4 * (1.0 - k)), Color(SUN, k), true)
 
 func _speed_lines(u: float) -> void:
+	# Direções estáveis. Cada risco atravessa a margem e desaparece antes de voltar.
 	var mid := size * 0.5
-	for k in 22:
-		var a := TAU * k / 22.0 + randf() * 0.2
-		var way := Vector2(cos(a), sin(a))
-		var from := mid + way * size.length() * randf_range(0.34, 0.42)
-		draw_line(from, from + way * size.length() * 0.3, Color(1, 1, 1, 0.20), randf_range(0.2, 0.7) * u, true)
+	var power := smoothstep(0.0, 0.075, game.me.t)
+	for k in 18:
+		var angle := TAU * (k + 0.24 * sin(k * 13.1)) / 18.0
+		var ray := Vector2(cos(angle), sin(angle))
+		var edge := minf(mid.x / maxf(absf(ray.x), 0.001), mid.y / maxf(absf(ray.y), 0.001))
+		var phase := fposmod(game.me.t * 4.2 + k * 0.618, 1.0)
+		var distance := edge * lerpf(0.77, 1.0, phase)
+		var alpha := 0.16 * power * sin(PI * phase)
+		draw_line(mid + ray * distance, mid + ray * edge, Color(1, 1, 1, alpha), (0.25 + 0.10 * cos(k * 3.8)) * u, true)
 
 ## Uma equipa: o líder, a vida (com o que acabou de perder a branco), a energia, as trocas e a barra da equipa.
 func _draw_side(team: int, side: int, u: float) -> void:
