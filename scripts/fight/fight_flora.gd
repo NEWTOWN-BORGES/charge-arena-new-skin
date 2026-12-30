@@ -245,11 +245,11 @@ static func hand(f, which: String) -> Vector3:
 
 ## Chamado um instante antes de o golpe bater: a planta tem de crescer. `spot` é onde o rival vai estar.
 func cast(f, what: String, spot: Vector3, way: Vector3) -> void:
-	# O apoio também usa estes golpes, mas não muda a rota. Os dois
-	# remates são do tipo "cai" mesmo quando já se chegou ao chão.
-	var air_combo: bool = what in ["vagem", "sol_cai"] or (f.hit.get("planta") == what and f.hit.get("tipo") == "ar")
-	if not air_combo and what != "lotus_abre" and (f.position.y > 0.10 or spot.y > 0.10):
-		_volley(f, what, spot)
+	# O apoio não muda de rota e um golpe aéreo pode concluir-se já no chão.
+	# O lótus já aberto e os dois remates têm a sua própria animação.
+	var air_combo: bool = f.hit.get("planta") == what and f.hit.get("tipo") == "ar"
+	if what not in ["lotus_abre", "vagem", "sol_cai"] and (air_combo or not f.grounded() or spot.y > 0.02):
+		_air_vines(f, what)
 		return
 	var wild: bool = f.awake
 	way = Vector3(way.x, 0.0, way.z).normalized()
@@ -335,13 +335,31 @@ func cast(f, what: String, spot: Vector3, way: Vector3) -> void:
 
 # ---- a videira: um chicote que sai da mão
 
-## Em flor é um ramo de roseira: o da mão direita com espinhos, o da esquerda só com folhas, os dois com rosas.
-func whip(f, lean: float, secs: float, coil := false) -> void:
+## As duas mãos alternam. No golpe múltiplo as videiras cruzam-se e
+## enrolam-se no alvo até ao último impacto, mesmo quando é um apoio.
+func _air_vines(f, what: String) -> void:
+	var lead := clampf(float(f.hit.get("cresce", 0.10)), 0.08, 0.30)
+	var hits := int(f.hit.get("vezes", 1))
+	var hold := (hits - 1) * float(f.hit.get("cada", 0.055))
+	var left := what in ["chicote_e", "corte_e", "cruz", "rosas"]
+	if hits > 1:
+		whip(f, 1.0, lead + hold + 0.14, true, lead)
+		whip(f, -1.0, lead + hold + 0.14, true, lead)
+	else:
+		whip(f, -1.0 if left else 1.0, lead + 0.14, what == "laca", lead)
+	game.sound.at("chicote", f.chest(), 0.9, 0.90 if hits > 1 else _dice.randf_range(1.0, 1.15))
+
+func vine(wild: bool) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.mesh = ArrayMesh.new()
-	node.material_override = _skin(f.awake)
+	node.material_override = _skin(wild)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
+	return node
+
+## Em flor é um ramo de roseira: o da mão direita com espinhos, o da esquerda só com folhas, os dois com rosas.
+func whip(f, lean: float, secs: float, coil := false, lead := 0.0) -> void:
+	var node := vine(f.awake)
 	var list: Array = []
 	for k in 14:
 		_bit(list, Vector3.ZERO, Vector3.UP, 1.0, -0.2)
@@ -351,7 +369,7 @@ func whip(f, lean: float, secs: float, coil := false) -> void:
 	leaves.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	leaves.custom_aabb = AABB(Vector3(-25, -3, -25), Vector3(50, 20, 50))
 	node.add_child(leaves)
-	var w := {"node": node, "f": f, "lean": lean, "t": 0.0, "secs": secs, "coil": coil, "leaves": leaves.multimesh, "rose": f.awake}
+	var w := {"node": node, "f": f, "lean": lean, "t": 0.0, "secs": secs, "lead": lead, "coil": coil, "leaves": leaves.multimesh, "rose": f.awake}
 	if f.awake:
 		for one in ([["espinhos", "espinho", 16], ["rosas", "flor", 4]] if lean > 0.0 else [["rosas", "flor", 6]]):
 			list = []
@@ -370,6 +388,9 @@ func _lash(w: Dictionary) -> void:
 	var f = w.f
 	var enemy = f.foe()
 	var q: float = float(w.t) / float(w.secs)
+	if w.lead > 0.0:
+		# A ponta chega na batida, independentemente da duração do gesto.
+		q = 0.42 * w.t / w.lead if w.t < w.lead else lerpf(0.42, 1.0, (w.t - w.lead) / (w.secs - w.lead))
 	var a: Vector3 = hand(f, "r" if w.lean > 0.0 else "l")
 	var b: Vector3 = enemy.chest()
 	var way: Vector3 = (b - a).normalized()
@@ -383,15 +404,14 @@ func _lash(w: Dictionary) -> void:
 	var path: Array = []
 	for k in 17:
 		path.append(a.bezier_interpolate(c1, c2, tip, k / 16.0))
-	var fat := _fat([0.075, 0.065, 0.05, 0.035, 0.012], 17)
+	var fat := _fat([0.085, 0.075, 0.06, 0.045, 0.018] if w.lead > 0.0 else [0.075, 0.065, 0.05, 0.035, 0.012], 17)
 	if w.coil and reach > 0.85:
 		# Dá a volta ao rival.
 		for k in 14:
-			var turn := TAU * 1.6 * k / 13.0
+			var turn: float = TAU * 1.6 * k / 13.0 * w.lean
 			path.append(enemy.position + (-way * cos(turn) + side * sin(turn)) * 0.46 + Vector3(0, 1.25 - 0.045 * k, 0))
 			fat.append(lerpf(0.05, 0.015, k / 13.0))
-	var weave := Weave.new()
-	weave.tube(path, fat, 7, Color(0.17, 0.42, 0.07, 0.4) if w.rose else Color(0.20, 0.30, 0.05, 1.0))
+	_draw_vine(w.node, path, fat, w.rose)
 	# As folhas vão agarradas à videira, um lado de cada vez, a apontar para a ponta.
 	var leaves: MultiMesh = w.leaves
 	for k in leaves.instance_count:
@@ -419,7 +439,25 @@ func _lash(w: Dictionary) -> void:
 			var x := y.cross(Vector3(0.3, 0.8, 0.1)).normalized()
 			var size: float = (0.85 if k == 0 else 0.42) if rose else 0.15
 			some.set_instance_transform(k, Transform3D(Basis(x, y, x.cross(y)).scaled(Vector3.ONE * maxf(size * small_, 0.01)), spot + (Vector3.ZERO if rose else out * 0.03)))
-	var mesh: ArrayMesh = w.node.mesh
+
+## O disparo no ar conserva a velocidade e a colisão do projétil.
+## A ponta é a origem local da malha. Se o piloto sair, a ponta segue sozinha.
+func stretch_vine(node: MeshInstance3D, grip: Vector3, velocity: Vector3, wild: bool) -> void:
+	var start := (grip - node.position).limit_length(10.0)
+	if start.length_squared() < 0.001:
+		start = -velocity.normalized() * 0.10
+	var bend := start.cross(Vector3.UP).normalized() * 0.4 + Vector3.UP * 0.32
+	bend *= minf(1.0, start.length() * 0.45)
+	var path: Array = []
+	for k in 13:
+		var t := k / 12.0
+		path.append(start * (1.0 - t) + bend * sin(t * TAU))
+	_draw_vine(node, path, _fat([0.055, 0.065, 0.05, 0.09, 0.012], 13), wild)
+
+func _draw_vine(node: MeshInstance3D, path: Array, fat: Array, wild: bool) -> void:
+	var weave := Weave.new()
+	weave.tube(path, fat, 7, Color(0.17, 0.42, 0.07, 0.4) if wild else Color(0.20, 0.30, 0.05, 1.0))
+	var mesh: ArrayMesh = node.mesh
 	mesh.clear_surfaces()
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -433,33 +471,16 @@ func _lash(w: Dictionary) -> void:
 
 # ---- as folhas que cortam
 
-## Se um golpe de chão apanha o rival no ar, evita criar raízes suspensas.
-func _volley(f, what: String, spot: Vector3) -> void:
-	var drop := what == "martelo"
-	var right := what in ["chicote_d", "corte_d"]
-	var left := what in ["chicote_e", "corte_e"]
-	var palms := [hand(f, "r"), hand(f, "l")]
-	if right or left:
-		palms = [palms[0 if right else 1]]
-	var many := 7 if right or left else 14
-	var size := 0.68 if drop else 0.45
-	var lead := clampf(float(f.hit.get("cresce", 0.12)), 0.08, 0.30)
-	var enemy = f.foe()
-	spot.y = enemy.chest().y
-	swarm(palms, spot, many, lead / 0.85, size, f.awake, enemy, drop)
-	game.sound.at("gira_forte" if drop else "folhas", f.chest(), 0.9, 0.85 if drop else 1.1)
-
-func swarm(from: Array, to: Vector3, many: int, secs: float, size := 0.46, wild := false, enemy = null, drop := false) -> void:
+func swarm(from: Array, to: Vector3, many: int, secs: float, size := 0.46, wild := false) -> void:
 	var node := MultiMeshInstance3D.new()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.use_custom_data = true
-	var petals_ := wild and enemy != null
-	mm.mesh = shape("petala" if petals_ else "folha")
+	mm.mesh = shape("folha")
 	mm.instance_count = many
 	node.multimesh = mm
-	node.material_override = _skin(wild, true, "petala" if petals_ else "")
+	node.material_override = _skin(wild, true)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.custom_aabb = AABB(Vector3(-25, -3, -25), Vector3(50, 20, 50))
 	add_child(node)
@@ -468,16 +489,12 @@ func swarm(from: Array, to: Vector3, many: int, secs: float, size := 0.46, wild 
 		mm.set_instance_color(k, Color.WHITE)
 		mm.set_instance_custom_data(k, Color(-0.2, _dice.randf(), _dice.randf(), 1))
 		var spread := (1.0 if k % 2 == 0 else -1.0) * _dice.randf_range(0.5, 2.1)
-		var height := _dice.randf_range(1.3, 2.3) if drop else _dice.randf_range(-0.2, 1.3)
-		each.append([0.30 * k / many, spread if enemy == null else spread * 0.60, height, _dice.randf_range(-9, 9), size * _dice.randf_range(0.75, 1.25), k % from.size()])
-	_swarms.append({"node": node, "mm": mm, "each": each, "from": from, "to": to, "t": 0.0, "secs": secs,
-		"enemy": enemy, "petals": petals_})
+		var height := _dice.randf_range(-0.2, 1.3)
+		each.append([0.30 * k / many, spread, height, _dice.randf_range(-9, 9), size * _dice.randf_range(0.75, 1.25), k % from.size()])
+	_swarms.append({"node": node, "mm": mm, "each": each, "from": from, "to": to, "t": 0.0, "secs": secs})
 	_fly_leaves(_swarms[-1])
 
 func _fly_leaves(s: Dictionary) -> void:
-	# Segue apenas a altura até ao choque. O adversário pode desviar-se de lado.
-	if is_instance_valid(s.enemy) and s.t <= s.secs * 0.85:
-		s.to.y = s.enemy.chest().y
 	var way: Vector3 = s.to - s.from[0]
 	var side := way.normalized().cross(Vector3.UP).normalized()
 	if side.is_zero_approx():
@@ -493,8 +510,6 @@ func _fly_leaves(s: Dictionary) -> void:
 			dir = Vector3.DOWN
 		var x := dir.cross(Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT).normalized()
 		var turn := Basis(x, dir, x.cross(dir)) * Basis(Vector3.UP, e[3] * q)
-		if s.petals:
-			turn *= Basis(Vector3.RIGHT, -PI * 0.5)  # a pétala aponta em +Z e a folha em +Y
 		var small := smoothstep(0.0, 0.08, q) * (1.0 - smoothstep(1.12, 1.42, q))
 		small *= smoothstep(0.05, 0.36, at.y)
 		s.mm.set_instance_transform(k, Transform3D(turn.scaled(Vector3.ONE * e[4] * small), at))
@@ -677,7 +692,7 @@ func tick(dt: float) -> void:
 	for k in range(_whips.size() - 1, -1, -1):
 		var w: Dictionary = _whips[k]
 		w.t += dt
-		if w.t >= w.secs or w.f.broken:
+		if w.t >= w.secs or w.f.broken or not w.f.visible or w.f.state in ["fora", "sai"]:
 			w.node.queue_free()
 			_whips.remove_at(k)
 		else:

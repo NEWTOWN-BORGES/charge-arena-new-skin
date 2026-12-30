@@ -1240,7 +1240,7 @@ func clash(a, b) -> void:
 func shoot(f) -> void:
 	powers.bolt(f)
 	if f.gardener():
-		sound.at("folha", f.mouth(), 0.8, randf_range(1.2, 1.4))
+		sound.at("folha" if f.grounded() and f.foe().grounded() else "chicote", f.mouth(), 0.8, randf_range(1.2, 1.4))
 	elif f.blade():
 		if not f.ninja():                           # o corte que voa
 			sound.at("lamina", f.mouth(), 1.5, 0.9)

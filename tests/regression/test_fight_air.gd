@@ -84,19 +84,12 @@ func garden_combo(wild: bool) -> void:
 		f.start_attack("ar", k)
 		g.flora.cast(f, f.hit.planta, f.foe().position, f.ahead())
 		var effect := false
+		var whips: Array = g.flora._whips
 		match moves[k]:
-			"chicote_d", "chicote_e", "corte_d":
-				var whips: Array = g.flora._whips
+			"chicote_d", "chicote_e", "corte_d", "corte_e":
 				effect = whips.size() == 1 and whips[0].rose == wild and whips[0].lean == (1.0 if k == 0 else -1.0)
-			"corte_e":
-				var blades: Array = g.garden._fliers
-				effect = blades.size() == 2 and blades[0].lean == -blades[1].lean
-			"folhas":
-				var leaves: Array = g.flora._swarms
-				effect = leaves.size() == 1 and leaves[0].mm.instance_count == 18 and leaves[0].mm.mesh == g.flora.shape("folha")
-			"remoinho":
-				var storms: Array = g.garden._storms
-				effect = storms.size() == 1 and storms[0].node.position.is_equal_approx(f.foe().position) and g.garden._rings.size() == 1
+			"folhas", "remoinho":
+				effect = whips.size() == 2 and whips[0].lean == -whips[1].lean and whips[0].coil and whips[1].coil
 			"vagem", "sol_cai":
 				var plants: Array = g.flora._live
 				var shape := "gigante1" if wild else "vagem0"
@@ -104,7 +97,12 @@ func garden_combo(wild: bool) -> void:
 					var start: float = plants[0].node.position.y
 					g.flora.tick(0.18)
 					effect = plants[0].node.position.y < start
-		check(f.hit.planta == moves[k] and effect, "Broto aerial effect: " + moves[k])
+		if k < 3:
+			g.flora.tick(f.hit.cresce)
+			for vine in whips:
+				effect = effect and vine.node.mesh.get_surface_count() == 1 and vine.rose == wild
+		check(f.hit.planta == moves[k] and effect and g.flora._swarms.is_empty() and g.garden._fliers.is_empty()
+			and g.garden._rings.is_empty(), "Broto aerial effect without flying leaves: " + moves[k])
 		g.flora.tick(1.0)
 		g.garden.tick(1.0)
 	g.flora.log_at(f)
@@ -115,8 +113,31 @@ func garden_combo(wild: bool) -> void:
 	f.foe().position.y = 2.4
 	f.start_attack("base", 0)
 	g.flora.cast(f, f.hit.planta, f.foe().position, f.ahead())
-	check(g.flora._live.is_empty() and g.flora._swarms.size() == 1, "Broto's ground attack avoids suspended roots")
+	check(g.flora._live.is_empty() and g.flora._swarms.is_empty() and not g.flora._whips.is_empty(),
+		"Broto reaches a jumping rival with a vine")
 	g.flora.tick(1.0)
+	again(4.0, 2.4)
+	f.route = "base"
+	f.begin_link()
+	for i in 90:
+		f.tick(Rules.FIGHT_SPEED / 60.0)
+		if f._sown:
+			break
+	check(g.flora._whips.size() == 2 and g.flora._swarms.is_empty() and g.garden._rings.is_empty(),
+		"Broto's aerial assist uses both vines even with a ground route")
+	g.flora.tick(1.0)
+	for heights in [[2.4, 0.0], [0.0, 2.4], [0.0, 0.0]]:
+		again(6.0)
+		f.position.y = heights[0]
+		f.foe().position.y = heights[1]
+		g.shoot(f)
+		g.powers.tick(0.025)
+		var shot: Dictionary = g.powers.shots[0]
+		var air: bool = heights[0] + heights[1] > 0.0
+		check(shot.kind == ("vinha" if air else "folha") and (not air or shot.node.mesh.get_surface_count() == 1),
+			"Broto projectile at heights %s (wild=%s)" % [heights, wild])
+		g.powers.clear_shots()
+		check(shot.node.is_queued_for_deletion(), "Broto releases the projectile with its vine")
 	var bad: Array = await missed(f, "ar", 4.7)
 	check(bad.is_empty(), "Broto connects the entire aerial combo (wild=%s, missed=%s)" % [wild, bad])
 

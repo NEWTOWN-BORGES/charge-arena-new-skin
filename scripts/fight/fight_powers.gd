@@ -79,9 +79,13 @@ func bolt(f) -> void:
 	var from: Vector3 = f.mouth() if not f.blade() else f.chest() + way * 0.8
 	var node: Node3D
 	if f.gardener():
-		# O disparo dele é uma folha, que corta e larga pétalas.
-		node = game.flora.blade(0.62, f.awake)
-		_launch(f, node, from, way * 24.0, 0.44, blow(11.0, "leve", Rules.SEIVA, {"para": 0.02, "brilho": 0.6, "atordoa": 0.30, "som": "folha"}), 0.95, 1.6, "folha")
+		# No ar a vinha acompanha a colisão real, até quando falha o alvo.
+		var air: bool = not f.grounded() or not f.foe().grounded()
+		node = game.flora.vine(f.awake) if air else game.flora.blade(0.62, f.awake)
+		var shot := _launch(f, node, from, way * 24.0, 0.44, blow(11.0, "leve", Rules.SEIVA, {"para": 0.02, "brilho": 0.6, "atordoa": 0.30, "som": "folha"}), 0.95, 1.6, "vinha" if air else "folha")
+		if air:
+			shot.rose = f.awake
+			game.flora.stretch_vine(node, game.flora.hand(f, "r"), shot.vel, shot.rose)
 		game.fx.embers(from, Rules.SEIVA, 3, 2.0, 0.08, 0.3)
 		return
 	if f.blade():
@@ -481,6 +485,9 @@ func _tick_shots(dt: float) -> void:
 				game.fx.emit("spark", s.at, -(s.vel as Vector3) * 0.15, (s.tone as Color).lightened(0.3), 0.10, 0.03, 0.3)
 		if s.kind == "folha":
 			node.basis = Basis.looking_at(s.vel) * Basis(Vector3.BACK, s.life * 24.0)
+		elif s.kind == "vinha":
+			var grip: Vector3 = game.flora.hand(s.by, "r") if _holding(s.by) else s.at - (s.vel as Vector3).normalized()
+			game.flora.stretch_vine(node, grip, s.vel, s.rose)
 		if s.has("roll"):
 			s.turned += s.roll * dt
 			node.basis = Props.facing(s.vel, s.turned, s.big) if s.ahead else Basis(Vector3(0.36, 0.80, 0.48), s.turned).scaled(Vector3.ONE * s.big)
