@@ -195,7 +195,7 @@ func dirt(at: Vector3, size: float, wild := false) -> void:
 
 ## O que salta de um golpe de planta: lascas, folhas e pétalas.
 func hit(at: Vector3, way: Vector3, big: bool, wild := false) -> void:
-	game.fx.debris(at, LEAFY if wild or at.y > 1.50 else CHIPS, 11 if big else 5, 7.0 if big else 5.0, 0.12 if big else 0.08, 0.7, way * 0.7)
+	game.fx.debris(at, LEAFY if wild else CHIPS, 11 if big else 5, 7.0 if big else 5.0, 0.12 if big else 0.08, 0.7, way * 0.7)
 	petals(at, 18 if big else 7, way * (3.2 if big else 2.0), 3.6 if big else 2.2, wild)
 
 func petals(at: Vector3, many: int, push: Vector3, speed: float, wild := false, size := 0.15) -> void:
@@ -245,10 +245,10 @@ static func hand(f, which: String) -> Vector3:
 
 ## Chamado um instante antes de o golpe bater: a planta tem de crescer. `spot` é onde o rival vai estar.
 func cast(f, what: String, spot: Vector3, way: Vector3) -> void:
-	# A rota aérea pode acabar já no chão. O fecho de um lótus que existe
-	# deve, por sua vez, chegar ao fim mesmo se o rival já foi lançado.
-	var airborne: bool = (f.state == "ataque" and f.route == "ar") or f.position.y > 0.10 or spot.y > 0.10
-	if what in ["vagem", "sol_cai"] or (airborne and what != "lotus_abre"):
+	# O apoio também usa estes golpes, mas não muda a rota. Os dois
+	# remates são do tipo "cai" mesmo quando já se chegou ao chão.
+	var air_combo: bool = what in ["vagem", "sol_cai"] or (f.hit.get("planta") == what and f.hit.get("tipo") == "ar")
+	if not air_combo and what != "lotus_abre" and (f.position.y > 0.10 or spot.y > 0.10):
 		_volley(f, what, spot)
 		return
 	var wild: bool = f.awake
@@ -322,6 +322,14 @@ func cast(f, what: String, spot: Vector3, way: Vector3) -> void:
 		"chicote_e", "chicote_d":
 			whip(f, 1.0 if what == "chicote_d" else -1.0, 0.24)
 			game.sound.at("chicote", f.chest(), 0.8, _dice.randf_range(1.0, 1.15))
+		"vagem":
+			var enemy = f.foe()
+			grow("vagem", spot + Vector3(0, 4.4, 0), _dice.randf() * TAU, 0.05, 0.45, 0.14, 1.0, wild, func(n: Node3D, t: float, _d: float) -> void:
+				var fall := smoothstep(0.0, 0.16, t)
+				var over: Vector3 = enemy.position + Vector3(0, 1.75, 0)
+				n.position = Vector3(over.x, lerpf(over.y + 3.0, over.y, fall * fall), over.z)
+				n.rotation.x = 0.6 * (1.0 - fall))
+			game.sound.at("gira_forte", spot, 0.8, 0.8)
 		_:
 			game.garden.cast(f, what, spot, way)
 
@@ -425,10 +433,9 @@ func _lash(w: Dictionary) -> void:
 
 # ---- as folhas que cortam
 
-## No ar, o primeiro leque sai da mão direita e o segundo da esquerda.
-## Para rematar, as duas mãos lançam um arco que cai de cima sobre o rival.
+## Se um golpe de chão apanha o rival no ar, evita criar raízes suspensas.
 func _volley(f, what: String, spot: Vector3) -> void:
-	var drop := what in ["vagem", "sol_cai", "martelo"]
+	var drop := what == "martelo"
 	var right := what in ["chicote_d", "corte_d"]
 	var left := what in ["chicote_e", "corte_e"]
 	var palms := [hand(f, "r"), hand(f, "l")]

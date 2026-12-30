@@ -1104,8 +1104,7 @@ func _sowing(dt: float, enemy, at: float) -> void:
 	if not _struck and clip_t >= at:
 		_struck = true
 		var gap := Vector2(enemy.position.x - aim.x, enemy.position.z - aim.z).length()
-		var reaches: bool = absf(enemy.position.y - aim.y) < 2.2 if route == "ar" else enemy.position.y < float(hit.get("alto", 2.4))
-		if gap < float(hit.raio) and reaches:
+		if gap < float(hit.raio) and enemy.position.y < float(hit.get("alto", 2.4)):
 			var got: String = game.sown(self, enemy, hit)
 			connected = got in ["acerta", "defende"]
 			if got == "acerta":

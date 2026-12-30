@@ -88,9 +88,10 @@ func cast(f, what: String, spot: Vector3, way: Vector3) -> void:
 			storm(1, ground, way, 40, 1.0, 1.9, 0.45, 0.15, enemy)
 			game.sound.at("folhas", spot, 1.0, 1.1)
 		"remoinho":
-			storm(1, ground, way, 100, 1.25, 3.2, 0.66, 0.17, enemy)
-			_ring(ground + Vector3(0, 0.9, 0), 10, 1.15, 0.60, 1.0, enemy)
-			game.look.ring(ground + Vector3(0, 0.08, 0), 0.4, 2.3, 0.08, PINK[2], 0.5)
+			var low: Vector3 = ground if spot.y < 0.6 else spot
+			storm(1, low, way, 100, 1.25, 3.2, 0.66, 0.17, enemy)
+			_ring(low + Vector3(0, 0.9, 0), 10, 1.15, 0.60, 1.0, enemy)
+			game.look.ring(low + Vector3(0, 0.08, 0), 0.4, 2.3, 0.08, PINK[2], 0.5)
 			game.sound.at("folhas", spot, 1.0, 0.95)
 		"girassol":
 			_sunflower(f, way)
@@ -121,6 +122,8 @@ func cast(f, what: String, spot: Vector3, way: Vector3) -> void:
 			storm(3, f.position * Vector3(1, 0, 1) + way * 1.2, way, 40, 1.9, 1.0, 0.5)
 			game.sound.at("flor_abre", f.position, 1.0, 1.15)
 			game.shake(0.12)
+		"sol_cai":
+			_fall(enemy, way)
 
 ## Uma folha do tamanho dele, a rodar deitada: sai da mão, bate no rival ao fim de `when` e segue.
 func _fly(f, from: String, to: Vector3, when: float, lean: float) -> void:
@@ -252,6 +255,26 @@ func _free_lotus(id: int) -> void:
 	if _lotus.has(id):
 		_lotus[id].node.queue_free()
 		_lotus.erase(id)
+
+## O girassol que cai do céu de cara para baixo e leva o rival ao chão.
+func _fall(enemy, way: Vector3) -> void:
+	var size := 1.30
+	var down := Basis(Vector3.UP, Flora.yaw_of(way)) * Basis(Vector3.RIGHT, deg_to_rad(112.8))
+	var head := down * (Vector3(0.02, 3.0, 0.24) * size)
+	var step_ := func(n: Node3D, t: float, _d: float) -> void:
+		var fall := pow(clampf(t / 0.18, 0.0, 1.0), 2.0)
+		var over: Vector3 = enemy.position
+		n.basis = down.scaled(Vector3.ONE * size)
+		n.position = Vector3(over.x, lerpf(over.y + 5.0, maxf(over.y + 1.0, 0.45), fall), over.z) - head
+	var flower: Dictionary = game.flora.grow("gigante1", enemy.position, 0.0, 0.03, 0.42, 0.30, size, true, step_)
+	step_.call(flower.node, 0.0, 0.0)
+	game.sound.at("gira_forte", enemy.position, 0.9, 0.8)
+	game.flora.later(0.18, func() -> void:
+		var at: Vector3 = enemy.position * Vector3(1, 0, 1)
+		storm(3, at, way, 70, 2.8, 1.5, 0.7, 0.18)
+		game.look.ring(at + Vector3(0, 0.1, 0), 0.5, 3.8, 0.10, GOLD[2], 0.45)
+		game.sound.at("flor_abre", at, 1.0, 0.8)
+		game.shake(0.3))
 
 # ---- a defesa: uma flor aberta à frente dele, em três rodas que giram ao contrário umas das outras, com uma borda de espinhos
 

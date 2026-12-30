@@ -154,7 +154,7 @@ const FIRST_HITS := {
 	"foi_ar_e": {"clip": "foi_ar_e", "dano": 14.0, "tipo": "ar", "alcance": 3.3, "avanca": 4.0, "para": 0.045, "lamina": true},
 	"foi_ar_roda": {"clip": "foi_ar_roda", "dano": 6.0, "vezes": 4, "cada": 0.075, "tipo": "ar", "alcance": 3.3, "avanca": 4.0, "para": 0.02, "lamina": true, "roda": [-2.5, 0.03, 0.42]},
 	"foi_ar_cai": {"clip": "foi_ar_cai", "dano": 40.0, "tipo": "cai", "alcance": 3.3, "avanca": 3.0, "para": 0.14, "forte": true, "lamina": true, "mortal": [-1.0, 0.04, 0.24]},
-	"vagem": {"clip": "rege_ar_cai", "planta": "vagem", "dano": 42.0, "tipo": "cai", "alcance": 9.0, "cresce": 0.17, "raio": 1.7, "para": 0.15, "forte": true, "tom": PETALA, "som": "folha", "de_longe": true, "alto": 9.0},
+	"vagem": {"clip": "rege_ar_cai", "planta": "vagem", "dano": 42.0, "tipo": "cai", "alcance": 9.0, "cresce": 0.17, "raio": 1.7, "para": 0.15, "forte": true, "tom": PETALA, "som": "madeira", "de_longe": true, "alto": 9.0},
 }
 
 # As abilidades: duas por robô, pagas com energia. at = os instantes em que acontece alguma coisa (fight_powers.gd, fire).

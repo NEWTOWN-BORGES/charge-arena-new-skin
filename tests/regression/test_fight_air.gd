@@ -71,28 +71,54 @@ func airborne_combo(f, other, tag: String) -> void:
 	check(index >= 1 and combo >= 2, "%s chains airborne attacks (%d moves, %d hits)" % [tag, index + 1, combo])
 	check(landed <= 3.2, "%s and the opponent come down after the combo (%.2f s)" % [tag, landed])
 
-## Com e sem transformação, as folhas saem das mãos. Nem o remate nem
-## uma troca de lugar podem deixar madeira no ar.
+## Cada golpe aéreo do Broto tem um efeito próprio, mesmo nos remates.
 func garden_combo(wild: bool) -> void:
 	fresh([3, 5, 6], [0, 1, 2], 4.0)
 	var f = g.leader(0)
 	if wild:
 		g.awoken(f)
-	var shape: String = "petala" if wild else "folha"
-	var clean := true
-	for k in f.kit.ar.size():
+	var moves := ["corte_d", "corte_e", "remoinho", "sol_cai"] if wild else ["chicote_d", "chicote_e", "folhas", "vagem"]
+	check(f.kit.ar.size() == moves.size(), "Broto has four aerial moves")
+	for k in moves.size():
 		again(4.0, 2.4)
 		f.start_attack("ar", k)
 		g.flora.cast(f, f.hit.planta, f.foe().position, f.ahead())
-		clean = clean and g.flora._live.is_empty() and g.flora._swarms.size() == 1
-		if not g.flora._swarms.is_empty():
-			var fans: Dictionary = g.flora._swarms[0]
-			clean = clean and fans.mm.mesh == g.flora.shape(shape) and fans.from.all(func(point):
-				return point.is_equal_approx(g.flora.hand(f, "l")) or point.is_equal_approx(g.flora.hand(f, "r")))
-		g.flora.tick(0.65)
-		clean = clean and g.flora._swarms.is_empty()
+		var effect := false
+		match moves[k]:
+			"chicote_d", "chicote_e", "corte_d":
+				var whips: Array = g.flora._whips
+				effect = whips.size() == 1 and whips[0].rose == wild and whips[0].lean == (1.0 if k == 0 else -1.0)
+			"corte_e":
+				var blades: Array = g.garden._fliers
+				effect = blades.size() == 2 and blades[0].lean == -blades[1].lean
+			"folhas":
+				var leaves: Array = g.flora._swarms
+				effect = leaves.size() == 1 and leaves[0].mm.instance_count == 18 and leaves[0].mm.mesh == g.flora.shape("folha")
+			"remoinho":
+				var storms: Array = g.garden._storms
+				effect = storms.size() == 1 and storms[0].node.position.is_equal_approx(f.foe().position) and g.garden._rings.size() == 1
+			"vagem", "sol_cai":
+				var plants: Array = g.flora._live
+				var shape := "gigante1" if wild else "vagem0"
+				if plants.size() == 1 and plants[0].node.get_child(0).mesh == g.flora.shape(shape):
+					var start: float = plants[0].node.position.y
+					g.flora.tick(0.18)
+					effect = plants[0].node.position.y < start
+		check(f.hit.planta == moves[k] and effect, "Broto aerial effect: " + moves[k])
+		g.flora.tick(1.0)
+		g.garden.tick(1.0)
 	g.flora.log_at(f)
-	check(clean and g.flora._live.is_empty(), "%s volleys leave the hands without airborne trunks" % shape)
+	check(g.flora._live.is_empty() and g.flora._whips.is_empty() and g.flora._swarms.is_empty()
+		and g.garden._storms.is_empty() and g.garden._rings.is_empty() and g.garden._fliers.is_empty(),
+		"Broto clears aerial effects and leaves no suspended log on swap")
+	again(4.0)
+	f.foe().position.y = 2.4
+	f.start_attack("base", 0)
+	g.flora.cast(f, f.hit.planta, f.foe().position, f.ahead())
+	check(g.flora._live.is_empty() and g.flora._swarms.size() == 1, "Broto's ground attack avoids suspended roots")
+	g.flora.tick(1.0)
+	var bad: Array = await missed(f, "ar", 4.7)
+	check(bad.is_empty(), "Broto connects the entire aerial combo (wild=%s, missed=%s)" % [wild, bad])
 
 func powers_in_air() -> void:
 	for move in ["raizes", "abalo", "broca", "solar", "relampago", "gravidade"]:
@@ -141,8 +167,8 @@ func run() -> void:
 		slam(f, tag)
 		airborne_combo(f, g.leader(1), tag)
 		await process_frame
-	garden_combo(false)
-	garden_combo(true)
+	await garden_combo(false)
+	await garden_combo(true)
 	powers_in_air()
 	g.open_menu()
 	await frames(3)
