@@ -69,7 +69,11 @@ func airborne_combo(f, other, tag: String) -> void:
 			landed = float(i + 1) / 60.0
 			break
 	check(index >= 1 and combo >= 2, "%s chains airborne attacks (%d moves, %d hits)" % [tag, index + 1, combo])
-	check(landed <= 3.2, "%s and the opponent come down after the combo (%.2f s)" % [tag, landed])
+	if f.gardener():
+		# Medido com estes mesmos comandos na 0.35.6, a 60 Hz.
+		check(is_equal_approx(landed, 193.0 / 60.0) and combo == 7, "Broto lands on step 193 after seven hits")
+	else:
+		check(landed <= 3.2, "%s and the opponent come down after the combo (%.2f s)" % [tag, landed])
 
 ## Cada golpe aéreo do Broto tem um efeito próprio, mesmo nos remates.
 func garden_combo(wild: bool) -> void:
@@ -84,12 +88,20 @@ func garden_combo(wild: bool) -> void:
 		f.start_attack("ar", k)
 		g.flora.cast(f, f.hit.planta, f.foe().position, f.ahead())
 		var effect := false
-		var whips: Array = g.flora._whips
 		match moves[k]:
-			"chicote_d", "chicote_e", "corte_d", "corte_e":
-				effect = whips.size() == 1 and whips[0].rose == wild and whips[0].lean == (1.0 if k == 0 else -1.0)
-			"folhas", "remoinho":
-				effect = whips.size() == 2 and whips[0].lean == -whips[1].lean and whips[0].coil and whips[1].coil
+			"chicote_d", "chicote_e", "corte_d":
+				var whips: Array = g.flora._whips
+				effect = whips.size() == 1 and whips[0].rose == wild and whips[0].lean == (1.0 if k == 0 else -1.0) \
+					and not whips[0].coil and whips[0].secs == (0.27 if wild else 0.24)
+			"corte_e":
+				var blades: Array = g.garden._fliers
+				effect = blades.size() == 2 and blades[0].lean == -blades[1].lean
+			"folhas":
+				var leaves: Array = g.flora._swarms
+				effect = leaves.size() == 1 and leaves[0].mm.instance_count == 18 and leaves[0].mm.mesh == g.flora.shape("folha")
+			"remoinho":
+				var storms: Array = g.garden._storms
+				effect = storms.size() == 1 and storms[0].node.position.is_equal_approx(f.foe().position) and g.garden._rings.size() == 1
 			"vagem", "sol_cai":
 				var plants: Array = g.flora._live
 				var shape := "gigante1" if wild else "vagem0"
@@ -97,49 +109,42 @@ func garden_combo(wild: bool) -> void:
 					var start: float = plants[0].node.position.y
 					g.flora.tick(0.18)
 					effect = plants[0].node.position.y < start
-		if k < 3:
-			g.flora.tick(f.hit.cresce)
-			for vine in whips:
-				effect = effect and vine.node.mesh.get_surface_count() == 1 and vine.rose == wild
-		check(f.hit.planta == moves[k] and effect and g.flora._swarms.is_empty() and g.garden._fliers.is_empty()
-			and g.garden._rings.is_empty(), "Broto aerial effect without flying leaves: " + moves[k])
+		check(f.hit.planta == moves[k] and effect, "Broto aerial effect: " + moves[k])
 		g.flora.tick(1.0)
 		g.garden.tick(1.0)
-	g.flora.log_at(f)
 	check(g.flora._live.is_empty() and g.flora._whips.is_empty() and g.flora._swarms.is_empty()
 		and g.garden._storms.is_empty() and g.garden._rings.is_empty() and g.garden._fliers.is_empty(),
-		"Broto clears aerial effects and leaves no suspended log on swap")
-	again(4.0)
-	f.foe().position.y = 2.4
-	f.start_attack("base", 0)
-	g.flora.cast(f, f.hit.planta, f.foe().position, f.ahead())
-	check(g.flora._live.is_empty() and g.flora._swarms.is_empty() and not g.flora._whips.is_empty(),
-		"Broto reaches a jumping rival with a vine")
-	g.flora.tick(1.0)
+		"Broto clears all aerial effects")
 	again(4.0, 2.4)
-	f.route = "base"
-	f.begin_link()
-	for i in 90:
-		f.tick(Rules.FIGHT_SPEED / 60.0)
-		if f._sown:
-			break
-	check(g.flora._whips.size() == 2 and g.flora._swarms.is_empty() and g.garden._rings.is_empty(),
-		"Broto's aerial assist uses both vines even with a ground route")
-	g.flora.tick(1.0)
-	for heights in [[2.4, 0.0], [0.0, 2.4], [0.0, 0.0]]:
-		again(6.0)
-		f.position.y = heights[0]
-		f.foe().position.y = heights[1]
-		g.shoot(f)
-		g.powers.tick(0.025)
-		var shot: Dictionary = g.powers.shots[0]
-		var air: bool = heights[0] + heights[1] > 0.0
-		check(shot.kind == ("vinha" if air else "folha") and (not air or shot.node.mesh.get_surface_count() == 1),
-			"Broto projectile at heights %s (wild=%s)" % [heights, wild])
-		g.powers.clear_shots()
-		check(shot.node.is_queued_for_deletion(), "Broto releases the projectile with its vine")
+	g.shoot(f)
+	check(g.powers.shots.size() == 1 and g.powers.shots[0].kind == "folha", "Broto's separate shot uses the original projectile")
+	g.powers.clear_shots()
+	if not wild:
+		f.start_attack("lado", 0)
+		g.flora.cast(f, f.hit.planta, f.foe().position, f.ahead())
+		check(g.flora._whips.size() == 1 and g.flora._whips[0].coil and g.flora._whips[0].secs == 0.42,
+			"The side branch is the original coiling vine")
+		g.flora.tick(0.5)
 	var bad: Array = await missed(f, "ar", 4.7)
 	check(bad.is_empty(), "Broto connects the entire aerial combo (wild=%s, missed=%s)" % [wild, bad])
+
+## A posição e o número de impactos ao meio da sequência distinguem os
+## movimentos da 0.35.6 de uma troca só dos efeitos das plantas.
+func garden_flight(wild: bool) -> void:
+	fresh([3, 5, 6], [0, 1, 2], 4.7)
+	var f = g.leader(0)
+	if wild:
+		g.awoken(f)
+	f.press("salto")
+	for i in 131:
+		if i >= 7 and i <= 85 and not f.grounded():
+			f.press("ataque")
+		g.step(1.0 / 60.0)
+		if i == 80:
+			check(absf(f.position.y - (5.582 if wild else 5.587)) < 0.01
+				and absf(f.foe().position.y - (2.166 if wild else 1.863)) < 0.01
+				and g.sides[0].combo == (6 if wild else 4), "Broto follows the 0.35.6 arc and timing (wild=%s)" % wild)
+	check(g.sides[0].combo == 7, "Broto reaches seven hits (wild=%s)" % wild)
 
 func powers_in_air() -> void:
 	for move in ["raizes", "abalo", "broca", "solar", "relampago", "gravidade"]:
@@ -180,7 +185,7 @@ func run() -> void:
 			var jump := flight(f, "jump", fps)
 			var launch := flight(f, "launch", fps)
 			var air := flight(f, "air", fps)
-			check(jump >= 0.60 and jump <= 1.01 and launch >= 0.70 and launch <= 1.22 and air >= 0.35 and air <= 1.05,
+			check((absf(jump - 1.06) <= 0.04 if f.gardener() else jump >= 0.60 and jump <= 1.01) and launch >= 0.70 and launch <= 1.22 and air >= 0.35 and air <= 1.05,
 				"%s at %d FPS, jump %.2f s, launch %.2f s, air hit %.2f s" % [tag, fps, jump, launch, air])
 		var stand := recovery(f, false)
 		var quick := recovery(f, true)
@@ -188,6 +193,8 @@ func run() -> void:
 		slam(f, tag)
 		airborne_combo(f, g.leader(1), tag)
 		await process_frame
+	garden_flight(false)
+	garden_flight(true)
 	await garden_combo(false)
 	await garden_combo(true)
 	powers_in_air()

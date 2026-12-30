@@ -935,6 +935,7 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 	var enough: bool = own.weary > Rules.WEARY_MOST and kind != "agarra"
 	if enough:
 		kind = "longe"                              # nem num combo: este golpe já o livra
+	var plant: bool = h.has("planta") or h.get("fim_planta", false)
 	var push := way
 	var seconds := 0.44
 	match kind:
@@ -948,12 +949,13 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 		"varre":
 			push = way * 3.0 + Vector3(0, 6.4, 0)
 		"cai":
-			push = way * 2.5 + Vector3(0, -24.0 if up else 5.0, 0)
+			var slam: bool = vic.position.y > 0.6 if plant else up
+			push = way * 2.5 + Vector3(0, -24.0 if slam else 5.0, 0)
 		"longe":
 			push = way * 17.5 + Vector3(0, 5.6, 0)
 		"ar":
 			# Só o contacto volta a dar impulso. As últimas pancadas sustentam cada vez menos.
-			var lift := lerpf(4.85, 3.5, smoothstep(2.0, 8.0, float(vic.juggled)))
+			var lift := 3.4 if plant else lerpf(4.85, 3.5, smoothstep(2.0, 8.0, float(vic.juggled)))
 			push = way * 1.8 + Vector3.UP * lift
 		"agarra":
 			push = way * 0.5
@@ -966,7 +968,7 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 		push = push.normalized() * clampf(room, 0.0, 6.0) * 6.2 + Vector3(0, 2.0 if up else 0.0, 0)
 	# Quanto mais comprido vai o combo, menos cada golpe o segura.
 	var hold := clampf(1.0 - 0.035 * (own.weary - 5.0), 0.72, 1.0)
-	vic.take_hit(kind, push * float(h.get("empurra", 1.0)), float(h.get("atordoa", seconds)) * hold)
+	vic.take_hit(kind, push * float(h.get("empurra", 1.0)), float(h.get("atordoa", seconds)) * hold, plant)
 	if enough:
 		vic.safe = 0.9
 	return "acerta"
@@ -1005,7 +1007,7 @@ func sown(att, vic, h: Dictionary) -> String:
 				if vic == leader(vic.team) and att == leader(att.team):
 					strike(att, vic, h, from))
 	if got == "acerta" and h.has("fim"):
-		var last: Dictionary = {"de_longe": true, "tom": att.shot}
+		var last: Dictionary = {"de_longe": true, "tom": att.shot, "fim_planta": true}
 		last.merge(h.fim, true)
 		flora.later(float(last.espera), func() -> void:
 			var still: bool = vic == leader(vic.team) and att == leader(att.team) and vic.state in ["atingido", "voa"]
@@ -1240,7 +1242,7 @@ func clash(a, b) -> void:
 func shoot(f) -> void:
 	powers.bolt(f)
 	if f.gardener():
-		sound.at("folha" if f.grounded() and f.foe().grounded() else "chicote", f.mouth(), 0.8, randf_range(1.2, 1.4))
+		sound.at("folha", f.mouth(), 0.8, randf_range(1.2, 1.4))
 	elif f.blade():
 		if not f.ninja():                           # o corte que voa
 			sound.at("lamina", f.mouth(), 1.5, 0.9)
