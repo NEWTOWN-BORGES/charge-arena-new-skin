@@ -1007,11 +1007,12 @@ func forms() -> void:
 	await until(func(): return g.forms.much <= 0.0 and not g.garden._place.visible, 4.0)
 	await frames(130)
 	check(not g.garden._place.visible and not g.forms.seen() and g.forms._now.clima.a < 0.02, "And so does the arena (%s, %s, %s)" % [g.garden._place.visible, g.forms.seen(), g.forms._now.clima.a])
-	# Uma ronda nova começa sem nada disto.
+	# Uma forma ainda ativa passa à ronda seguinte sem renovar o tempo.
 	g.awoken(me)
 	await frames(30)
+	var left: float = g.sides[0].awake_t
 	g.next_round()
-	check(g.forms.who == null and g.forms._now.clima.a == 0.0 and not g.forms.seen() and not g.leader(0).awake, "A new round starts clean")
+	check(g.forms.who == me and g.forms._lays.size() == 1 and g.garden._open and me.awake and g.sides[0].awake_t == left, "Only the active garden returns for the next round")
 	# E os outros têm, por agora, o seu campo de energia.
 	var plainly := []
 	for base in range(12):
@@ -1091,7 +1092,7 @@ func form_of(base: int, called: String, school: String, song: String, parts: Arr
 	await frames(30)
 	g.next_round()
 	await frames(2)
-	check(g.forms.who == null and not g.forms.seen() and not g.leader(0).awake, "A new round starts clean")
+	check(g.forms.who == me and g.forms._lays.size() == 1 and g.forms._lays[0].base == base and me.awake and g.forms._mounts.is_empty(), "The active form continues without replaying its entrance")
 	fresh([base, mates[0], mates[1]], [0, 1, 5], 2.4)
 	g.awoken(g.leader(0))
 
@@ -1317,7 +1318,7 @@ func worlds() -> void:
 	g._sleep(g.sides[1])
 	check(F.who == g.leader(0) and g.garden._open and F.seen(), "Which stays while one of them does")
 	g.next_round()
-	check(not F.seen() and F._lays.is_empty() and not g.garden._place.visible, "A new round starts clean")
+	check(F.seen() and F._lays.size() == 1 and F.who == g.leader(0) and F.other == null and g.garden._open, "Only the unexpired form brings its world to the next round")
 
 ## Uma luta com o BROTO já em flor, sem ver a cena.
 func fresh_blooming(gap: float) -> void:
@@ -1663,6 +1664,10 @@ func helpers() -> void:
 	# O despertar.
 	fresh([0, 7, 10], [5, 1, 3], 5.0)
 	check(not g.can_awake(0), "No awakening at full health")
+	g.sides[0].life = Rules.LIFE * 0.60 + 1.0
+	check(not g.can_awake(0), "The form stays locked above 60 percent")
+	g.sides[0].life -= 1.0
+	check(g.can_awake(0), "The form unlocks at 60 percent")
 	g.sides[0].life = 200.0
 	check(g.awaken(0) and g.phase == "cena", "At low health, it awakens")
 	check(await until(func(): return g.phase == "luta", 4.0) and g.leader(0).awake and g.leader(0).skin == Rules.KITS[0].desperta, "Into its elite form")

@@ -721,6 +721,25 @@ func _goal(att, h: Dictionary) -> Vector3:
 	var to: Vector3 = vic.chest() - att.chest()
 	return att.chest() + to.limit_length(float(h.alcance) + 0.4)
 
+## As versões aéreas dos punhos e da lua atingem o peito. O choque no chão fica
+## a cargo da aterragem. A peça solta-se do rival assim que o golpe entra.
+func _air_slam(att, h: Dictionary, moon: bool) -> void:
+	var lands: float = att.hit_at()
+	var start := lands - (0.09 if moon else 0.07)
+	var contact := {}
+	_order(att, func(k: int, t: float) -> Array:
+		if (moon and k != 2) or t > lands + 0.07:
+			return []
+		var target: Vector3 = contact.at if contact.has("at") else _goal(att, h)
+		if t >= lands:
+			contact.at = target
+		var fall := smoothstep(start, lands, t)
+		if moon:
+			var size := lerpf(1.0, 3.7, smoothstep(0.0, start, t))
+			return [target + Vector3.UP * lerpf(2.8, 0.28, fall), 24.0 if t < start else 200.0, size]
+		var side: Vector3 = att.ahead().cross(Vector3.UP) * k * 0.36
+		return [target + side + Vector3.UP * lerpf(2.5, 0.12, fall), Vector3.DOWN, 30.0 if t < start else 200.0, 1.45])
+
 func _punch(att, h: Dictionary, which: int) -> void:
 	var lands: float = att.hit_at()
 	var start := {"at": null}
@@ -843,11 +862,14 @@ func _levita(att, h: Dictionary, seconds: float) -> void:
 
 ## De mãos dadas lá em cima, e caem-lhe os dois na cabeça.
 func _bloco(att, h: Dictionary, seconds: float) -> void:
+	game.sound.at("iman", att.chest(), 0.9, 0.9)
+	if not h.has("raio"):
+		_air_slam(att, h, false)
+		return
 	var lands: float = att.hit_at()
 	var n: int = att.blows
 	var vic = att.foe()
 	att.aim = vic.position * Vector3(1, 0, 1)
-	game.sound.at("iman", att.chest(), 0.9, 0.9)
 	later(maxf(seconds - 0.08, 0.0), func() -> void:
 		if is_instance_valid(att) and att.state == "ataque" and att.blows == n:
 			att.aim = ((vic.position - att.position) * Vector3(1, 0, 1)).limit_length(float(h.alcance)) + att.position * Vector3(1, 0, 1))
@@ -863,6 +885,12 @@ func _bloco(att, h: Dictionary, seconds: float) -> void:
 		return [])
 
 func _bloco_cai(att, vic, _way: Vector3, got: String, h: Dictionary, _n: int) -> void:
+	if not h.has("raio") and (got == "" or vic.position.y > 0.2):
+		if got != "":
+			game.fx.sparks(vic.chest(), att.shot, 12, 8.0, 0.08, 0.32, Vector3.DOWN, 65.0, -8.0)
+			game.look.ring(vic.chest(), 0.25, 1.6, 0.08, att.shot, 0.22)
+			game.sound.at("bigorna", vic.chest(), 0.8, 1.0)
+		return
 	var at := ground(att.aim if h.has("raio") or got == "" else vic.position)
 	game.props.crack(at, 1.45, 2.3)
 	for k in 5:
@@ -1116,11 +1144,14 @@ func _sem_peso(att, h: Dictionary, seconds: float) -> void:
 
 ## Uma das luas cresce lá em cima até tapar o rival, e cai.
 func _lua_cai(att, h: Dictionary, seconds: float) -> void:
+	game.sound.at("carrega", att.chest(), 0.8, 0.85)
+	if not h.has("raio"):
+		_air_slam(att, h, true)
+		return
 	var lands: float = att.hit_at()
 	var vic = att.foe()
 	var drop := 0.09
 	game.look.mark(ground(vic.position), 3.4, Light.Mark.SEAL, att.shot, seconds + 0.12)
-	game.sound.at("carrega", att.chest(), 0.8, 0.85)
 	_lock(att, h, seconds, drop)
 	_order(att, func(k: int, t: float) -> Array:
 		if k != 2:
@@ -1132,7 +1163,12 @@ func _lua_cai(att, h: Dictionary, seconds: float) -> void:
 			return [att.aim * Vector3(1, 0, 1) + Vector3(0, lerpf(high, 0.62, clampf((t - lands + drop) / drop, 0.0, 1.0)), 0), 200.0, 3.7]
 		return [])
 
-func _lua_pisa(att, vic, _way: Vector3, got: String, h: Dictionary, _n: int) -> void:
+func _lua_pisa(att, vic, way: Vector3, got: String, h: Dictionary, n: int) -> void:
+	if not h.has("raio") and (got == "" or vic.position.y > 0.2):
+		_lua_toca(att, vic, way, got, h, n)
+		if got != "":
+			game.sound.at("lua_forte", vic.chest(), 0.9, 0.9)
+		return
 	var at := ground(att.aim if h.has("raio") or got == "" else vic.position)
 	game.props.crack(at, 1.6, 2.3)
 	game.look.ring(at + Vector3(0, 0.1, 0), 0.8, 3.8, 0.11, att.shot, 0.4)

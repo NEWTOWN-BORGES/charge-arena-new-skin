@@ -12,7 +12,11 @@ const FIGHT_SPEED := 0.72             # tempo da luta por segundo real, igual no
 const OPENING := 0.18                 # pelo menos 250 ms reais para ler o primeiro golpe no chão
 const LINK_DELAY := 0.115             # deixa ver o fim do golpe antes de o encadear
 const RADIUS := 17.2                  # o ringue é redondo: até onde se pode ir
-const GRAVITY := 27.0
+const GRAVITY := 31.5                 # subida
+const FALL_GRAVITY := 43.0           # queda, sem mudar o tempo dos golpes
+const DOWN_TIME := 0.235
+const QUICK_RISE := 0.105
+const RISE_TIME := 0.255
 const JUMP := 10.4
 const DASH := 25.0                    # a investida corre para o rival
 const DASH_COST := 7.0
@@ -30,15 +34,15 @@ const LOST := 0.42                    # quem te estava a bater fica este tempo �
 const FREE_COST := 45.0               # a libertação: a energia rebenta à tua volta e atira-o para longe
 const FREE_WAIT := 9.0                # segundos até se poder outra vez
 const RESCUE_WAIT := 16.0             # o resgate gasta os dois assistentes
-const AIR_BACK := 0.50                # no ar, sem levar durante isto, um salto endireita-te
+const AIR_BACK := 0.42                # no ar, sem levar durante isto, um salto endireita-te
 const WEARY_MOST := 14.0              # um combo não passa disto: o golpe seguinte atira o rival para longe e livra-o
 const GUARD := 100.0
 const GUARD_BACK := 22.0              # por segundo, sem levar
 const PERFECT := 0.15                 # defender mesmo em cima do golpe atira o rival para trás
 const SUPPORT_WAIT := 10.0
 const LEAD_WAIT := 6.0                # entre mudanças de líder
-const AWAKE_AT := 0.38                # com menos vida do que isto pode-se despertar
-const AWAKE_TIME := 20.0
+const AWAKE_AT := 0.60                # com esta fração da vida ou menos já se pode despertar
+const AWAKE_TIME := 35.0             # segundos do relógio da luta, mesmo entre rondas
 const AWAKE_FORCE := 1.25              # quanto mais bate quem se transformou
 const PRICKS := 3.0                    # quantos golpes aparados fartam o escudo do BROTO EM FLOR
 const PRICK := 14.0                    # e quanto pica quem lhe bate
@@ -142,7 +146,7 @@ const FIRST_HITS := {
 	"foi_lua": {"clip": "foi_lua", "dano": 24.0, "tipo": "medio", "alcance": 3.3, "avanca": 6.0, "para": 0.10, "forte": true, "lamina": true, "atordoa": 0.80, "mortal": [-1.0, 0.07, 0.33]},
 	"foi_sentenca": {"clip": "foi_sentenca", "dano": 46.0, "tipo": "longe", "alcance": 3.8, "avanca": 5.0, "para": 0.17, "forte": true, "lamina": true},
 	"foi_colhe": {"clip": "foi_colhe", "dano": 28.0, "tipo": "lanca", "alcance": 3.4, "avanca": 5.0, "para": 0.10, "forte": true, "lamina": true},
-	"foi_rasa": {"clip": "foi_rasa", "dano": 20.0, "tipo": "varre", "alcance": 3.6, "avanca": 4.0, "para": 0.08, "lamina": true},
+	"foi_rasa": {"clip": "foi_rasa", "dano": 20.0, "tipo": "varre", "alcance": 3.6, "avanca": 4.0, "para": 0.08, "lamina": true, "empurra": 1.2},
 	"foi_crava": {"clip": "foi_crava", "dano": 36.0, "tipo": "cai", "alcance": 3.4, "avanca": 4.0, "para": 0.14, "forte": true, "lamina": true},
 	"foi_lanca": {"clip": "foi_lanca", "dano": 8.0, "tipo": "leve", "alcance": 9.0, "avanca": 0.0, "para": 0.03, "lamina": true, "lanca": true, "de_longe": true},
 	"foi_passa": {"clip": "foi_passa", "dano": 12.0, "tipo": "medio", "alcance": 3.6, "avanca": 14.0, "para": 0.06, "lamina": true, "passa": 2.3, "atordoa": 0.80, "fim": {"espera": 0.24, "dano": 18.0, "tipo": "medio", "para": 0.10}},
@@ -150,7 +154,7 @@ const FIRST_HITS := {
 	"foi_ar_e": {"clip": "foi_ar_e", "dano": 14.0, "tipo": "ar", "alcance": 3.3, "avanca": 4.0, "para": 0.045, "lamina": true},
 	"foi_ar_roda": {"clip": "foi_ar_roda", "dano": 6.0, "vezes": 4, "cada": 0.075, "tipo": "ar", "alcance": 3.3, "avanca": 4.0, "para": 0.02, "lamina": true, "roda": [-2.5, 0.03, 0.42]},
 	"foi_ar_cai": {"clip": "foi_ar_cai", "dano": 40.0, "tipo": "cai", "alcance": 3.3, "avanca": 3.0, "para": 0.14, "forte": true, "lamina": true, "mortal": [-1.0, 0.04, 0.24]},
-	"vagem": {"clip": "rege_ar_cai", "planta": "vagem", "dano": 42.0, "tipo": "cai", "alcance": 9.0, "cresce": 0.17, "raio": 1.7, "para": 0.15, "forte": true, "tom": PETALA, "som": "madeira", "de_longe": true, "alto": 9.0},
+	"vagem": {"clip": "rege_ar_cai", "planta": "vagem", "dano": 42.0, "tipo": "cai", "alcance": 9.0, "cresce": 0.17, "raio": 1.7, "para": 0.15, "forte": true, "tom": PETALA, "som": "folha", "de_longe": true, "alto": 9.0},
 }
 
 # As abilidades: duas por robô, pagas com energia. at = os instantes em que acontece alguma coisa (fight_powers.gd, fire).

@@ -434,8 +434,8 @@ func next_round() -> void:
 		side.combo_hurt = 0.0
 		side.weary = 0.0
 		side.combo_t = 0.0
-		if side.awake_t > 0.0:
-			_sleep(side)
+		# A forma pertence ao líder. O tempo só corre em _run_sides, durante
+		# a luta. A ativação da nova ronda fica disponível depois de expirar.
 		side.awoke = false
 	clock = Rules.ROUND_TIME
 	_slow_wait = 0.0
@@ -454,7 +454,7 @@ func next_round() -> void:
 	phase = "entra"
 	_phase_t = 0.0
 	map.clean()
-	play_tune()
+	_resume_forms()
 	if drill:
 		# O boneco está na marca, a meio do ringue, e começa-se logo: nem ronda, nem apresentações.
 		var dummy = leader(1 - my_team)
@@ -474,6 +474,22 @@ func next_round() -> void:
 	sound.say("voz_ultima" if last else "voz_ronda_%d" % mini(round_no, 2), 0.75)
 	if hud.touch:
 		hud.place_keys()
+
+## O K.O. limpa toda a arena. Reconstrói só os mundos ainda ativos, do mais
+## antigo para o mais recente. Não repete a cena nem volta a encher a energia.
+func _resume_forms() -> void:
+	var active := []
+	for side in sides:
+		var f = leader(side.team)
+		if side.awake_t > 0.0 and f.awake:
+			active.append(f)
+	if active.is_empty():
+		play_tune()
+		return
+	if active.size() == 2 and sides[0].awake_t > sides[1].awake_t:
+		active.reverse()
+	for f in active:
+		forms.begin(f, f == active.back(), false)
 
 ## A música de agora: a do campo, ou a da ronda que decide. Quem se transforma traz a sua (fight_forms.gd).
 func play_tune() -> void:
@@ -922,16 +938,18 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 		"varre":
 			push = way * 3.0 + Vector3(0, 6.4, 0)
 		"cai":
-			push = way * 2.5 + Vector3(0, -24.0 if vic.position.y > 0.6 else 5.0, 0)
+			push = way * 2.5 + Vector3(0, -24.0 if up else 5.0, 0)
 		"longe":
 			push = way * 17.5 + Vector3(0, 5.6, 0)
 		"ar":
-			push = way * 1.8 + Vector3(0, 3.4, 0)
+			# Só o contacto volta a dar impulso. As últimas pancadas sustentam cada vez menos.
+			var lift := lerpf(4.85, 3.5, smoothstep(2.0, 8.0, float(vic.juggled)))
+			push = way * 1.8 + Vector3.UP * lift
 		"agarra":
 			push = way * 0.5
 			seconds = 0.9
 			kind = "medio"
-	if h.has("puxa") and not enough:
+	if h.has("puxa") and not enough and kind != "cai":
 		# A lâmina apanhou-o por trás: vem de rastos até ficar a esta distância de quem bateu.
 		var room := Vector2(vic.position.x - att.position.x, vic.position.z - att.position.z).length() - float(h.puxa)
 		push = (att.position - vic.position) * Vector3(1, 0, 1)
@@ -1472,7 +1490,7 @@ func can_awake(team: int) -> bool:
 	var side: Dictionary = sides[team]
 	if drill:
 		return phase == "luta" and team == my_team and leader(team).state in ["livre", "salto", "guarda", "energia"]
-	return phase == "luta" and not side.awoke and side.life > 0.0 and side.life <= Rules.LIFE * Rules.AWAKE_AT and leader(team).state in ["livre", "salto", "guarda", "energia"]
+	return phase == "luta" and side.awake_t <= 0.0 and not side.awoke and side.life > 0.0 and side.life <= Rules.LIFE * Rules.AWAKE_AT and leader(team).state in ["livre", "salto", "guarda", "energia"]
 
 func awaken(team: int) -> bool:
 	if not can_awake(team):
@@ -1489,8 +1507,8 @@ func awoken(f) -> void:
 	var side: Dictionary = sides[f.team]
 	side.awake_t = Rules.AWAKE_TIME
 	side.energy = Rules.ENERGY
-	f.dress(int(f.kit.desperta))
 	f.awake = true
+	f.dress(int(f.kit.desperta))
 	forms.begin(f)
 
 func _sleep(side: Dictionary) -> void:

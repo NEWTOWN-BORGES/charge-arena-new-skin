@@ -194,13 +194,14 @@ static func _vec(c: Color) -> Vector3:
 
 ## `f` acabou de se transformar: o mundo passa a ser o dele, ou metade dele se o outro também já o estiver. `music` fica de fora quando é a
 ## própria cena que a põe a tocar.
-func begin(f, music := true) -> void:
+func begin(f, music := true, assemble_body := true) -> void:
 	_build()
 	var before = who
 	who = f
 	place = place_of(f)
 	_busy = 2.5
-	assemble(f)
+	if assemble_body:
+		assemble(f)
 	if mod(f) != null:
 		mod(f).begin(f)
 	if music:

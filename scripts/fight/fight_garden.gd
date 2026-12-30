@@ -67,7 +67,6 @@ func cast(f, what: String, spot: Vector3, way: Vector3) -> void:
 	var flora = game.flora
 	var side := way.cross(Vector3.UP)
 	var ground := Vector3(spot.x, 0, spot.z)
-	var low: Vector3 = ground if spot.y < 0.6 else spot
 	var enemy = f.foe()
 	match what:
 		"corte_d":
@@ -83,15 +82,15 @@ func cast(f, what: String, spot: Vector3, way: Vector3) -> void:
 		"rosas":
 			# Um ramo de cada lado, um com espinhos e outro sem, a fecharem-se nele como duas mãos.
 			for s in 2:
-				var base: Vector3 = low + side * (1.52 if s == 0 else -1.52) - way * 0.12
-				flora.grow("ramo%d" % s, base, Flora.yaw_of(low - base), 0.10, 0.20, 0.26, 1.0, true)
+				var base: Vector3 = ground + side * (1.52 if s == 0 else -1.52) - way * 0.12
+				flora.grow("ramo%d" % s, base, Flora.yaw_of(ground - base), 0.10, 0.20, 0.26, 1.0, true)
 				flora.dirt(base, 0.7, true)
-			storm(1, low, way, 40, 1.0, 1.9, 0.45, 0.15, enemy)
+			storm(1, ground, way, 40, 1.0, 1.9, 0.45, 0.15, enemy)
 			game.sound.at("folhas", spot, 1.0, 1.1)
 		"remoinho":
-			storm(1, low, way, 100, 1.25, 3.2, 0.66, 0.17, enemy)
-			_ring(low + Vector3(0, 0.9, 0), 10, 1.15, 0.60, 1.0, enemy)
-			game.look.ring(low + Vector3(0, 0.08, 0), 0.4, 2.3, 0.08, PINK[2], 0.5)
+			storm(1, ground, way, 100, 1.25, 3.2, 0.66, 0.17, enemy)
+			_ring(ground + Vector3(0, 0.9, 0), 10, 1.15, 0.60, 1.0, enemy)
+			game.look.ring(ground + Vector3(0, 0.08, 0), 0.4, 2.3, 0.08, PINK[2], 0.5)
 			game.sound.at("folhas", spot, 1.0, 0.95)
 		"girassol":
 			_sunflower(f, way)
@@ -100,10 +99,10 @@ func cast(f, what: String, spot: Vector3, way: Vector3) -> void:
 		"lotus_abre":
 			_burst(f, spot)
 		"rosa":
-			flora.grow("rosa0", low, _dice.randf() * TAU, 0.11, 0.30, 0.30, 0.80, true)
-			storm(3, low, way, 44, 1.9, 1.1, 0.60)
+			flora.grow("rosa0", ground, _dice.randf() * TAU, 0.11, 0.30, 0.30, 0.80, true)
+			storm(3, ground, way, 44, 1.9, 1.1, 0.60)
 			game.look.mark(ground, 4.6, game.look.Light.Mark.BLOSSOM, PINK[2], 0.8)
-			flora.petals(low + Vector3(0, 0.6, 0), 12, Vector3.UP * 6.0, 2.0, true)
+			flora.petals(ground + Vector3(0, 0.6, 0), 12, Vector3.UP * 6.0, 2.0, true)
 			game.sound.at("flor_abre", spot, 1.0, 1.0)
 		"vento":
 			storm(2, Vector3(spot.x, maxf(spot.y - 0.3, 0.0), spot.z), way, 130, 1.7, 2.6, 0.66, 0.18)
@@ -122,8 +121,6 @@ func cast(f, what: String, spot: Vector3, way: Vector3) -> void:
 			storm(3, f.position * Vector3(1, 0, 1) + way * 1.2, way, 40, 1.9, 1.0, 0.5)
 			game.sound.at("flor_abre", f.position, 1.0, 1.15)
 			game.shake(0.12)
-		"sol_cai":
-			_fall(enemy, way)
 
 ## Uma folha do tamanho dele, a rodar deitada: sai da mão, bate no rival ao fim de `when` e segue.
 func _fly(f, from: String, to: Vector3, when: float, lean: float) -> void:
@@ -255,26 +252,6 @@ func _free_lotus(id: int) -> void:
 	if _lotus.has(id):
 		_lotus[id].node.queue_free()
 		_lotus.erase(id)
-
-## O girassol que cai do céu de cara para baixo e leva o rival ao chão.
-func _fall(enemy, way: Vector3) -> void:
-	var size := 1.30
-	var down := Basis(Vector3.UP, Flora.yaw_of(way)) * Basis(Vector3.RIGHT, deg_to_rad(112.8))
-	var head := down * (Vector3(0.02, 3.0, 0.24) * size)
-	var step_ := func(n: Node3D, t: float, _d: float) -> void:
-		var fall := pow(clampf(t / 0.18, 0.0, 1.0), 2.0)
-		var over: Vector3 = enemy.position
-		n.basis = down.scaled(Vector3.ONE * size)
-		n.position = Vector3(over.x, lerpf(over.y + 5.0, maxf(over.y + 1.0, 0.45), fall), over.z) - head
-	game.flora.grow("gigante1", enemy.position, 0.0, 0.03, 0.42, 0.30, size, true, step_)
-	step_.call(game.flora._live[-1].node, 0.0, 0.0)
-	game.sound.at("gira_forte", enemy.position, 0.9, 0.8)
-	game.flora.later(0.18, func() -> void:
-		var at: Vector3 = enemy.position * Vector3(1, 0, 1)
-		storm(3, at, way, 70, 2.8, 1.5, 0.7, 0.18)
-		game.look.ring(at + Vector3(0, 0.1, 0), 0.5, 3.8, 0.10, GOLD[2], 0.45)
-		game.sound.at("flor_abre", at, 1.0, 0.8)
-		game.shake(0.3))
 
 # ---- a defesa: uma flor aberta à frente dele, em três rodas que giram ao contrário umas das outras, com uma borda de espinhos
 

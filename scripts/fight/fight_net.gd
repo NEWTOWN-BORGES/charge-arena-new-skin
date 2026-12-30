@@ -7,7 +7,7 @@ extends Node
 const LanFinder = preload("res://scripts/network/lan_finder.gd")
 const Rules = preload("res://scripts/fight/fight_rules.gd")
 const Brain = preload("res://scripts/fight/fight_brain.gd")
-const VERSION := 3                     # ritmo, defesa e encadeamento têm de coincidir nos dois telemóveis
+const VERSION := 4                     # ritmo, defesa e encadeamento têm de coincidir nos dois telemóveis
 const PORT := 27960
 const STEP := 1.0 / 60.0
 const LATE := 4                        # passos entre carregares e acontecer: o tempo de chegar ao outro telemóvel
@@ -395,16 +395,19 @@ func cmds(first: int, ack: int, his_spare: int, data: PackedInt32Array) -> void:
 
 # ---- conferir
 
+const SIDE_FIELDS := 13
+const ROUND_FIELDS := 7
+
 func pack() -> PackedFloat32Array:
 	var out := PackedFloat32Array([PHASES.find(game.phase), game.round_no, game.clock])
 	for side in game.sides:
 		var f = game.leader(side.team)
-		out.append_array(PackedFloat32Array([side.lead, side.wins, side.life, side.energy, side.guard, side.swaps, side.bar, float(hash(f.state) & 0xfff), f.position.x, f.position.y, f.position.z]))
+		out.append_array(PackedFloat32Array([side.lead, side.wins, side.life, side.energy, side.guard, side.swaps, side.bar, float(hash(f.state) & 0xfff), f.position.x, f.position.y, f.position.z, side.awake_t, float(side.awoke)]))
 	return out
 
 @rpc("authority", "unreliable")
 func check(at: int, data: PackedFloat32Array) -> void:
-	if not live or data.size() != 25:
+	if not live or data.size() != 3 + 2 * SIDE_FIELDS:
 		return
 	_due[at] = data
 	if _seen.has(at):
@@ -417,10 +420,10 @@ func _compare(at: int) -> void:
 	_seen.erase(at)
 	var same := his[0] == own[0] and his[1] == own[1]
 	for team in 2:
-		var o := 3 + team * 11
+		var o := 3 + team * SIDE_FIELDS
 		if absf(his[o] - own[o]) > 0.5 or absf(his[o + 7] - own[o + 7]) > 0.5:
 			same = false
-		for k in [2, 3, 4, 5, 6, 8, 9, 10]:
+		for k in [2, 3, 4, 5, 6, 8, 9, 10, 11, 12]:
 			if absf(his[o + k] - own[o + k]) > 0.02:
 				same = false
 	if same:
@@ -431,7 +434,7 @@ func _compare(at: int) -> void:
 	if his[0] == own[0] and his[1] == own[1]:
 		# Pouca coisa: encosta-se ao que o anfitrião diz, e o resto acerta-se sozinho.
 		for team in 2:
-			var o := 3 + team * 11
+			var o := 3 + team * SIDE_FIELDS
 			var side: Dictionary = game.sides[team]
 			side.life = clampf(side.life + his[o + 2] - own[o + 2], 0.0, Rules.LIFE)
 			side.energy = clampf(side.energy + his[o + 3] - own[o + 3], 0.0, Rules.ENERGY)
@@ -457,24 +460,39 @@ func again(at: int) -> void:
 
 @rpc("authority", "reliable")
 func again_with(data: Array) -> void:
-	_again_with = data
+	if data.size() == 2 + 2 * ROUND_FIELDS:
+		_again_with = data
 
 func _remake() -> void:
 	if role == "host":
 		_again_with = [game.round_no, game.clock]
 		for side in game.sides:
-			_again_with.append_array([side.wins, side.life, side.energy, side.bar])
+			_again_with.append_array([side.wins, side.life, side.energy, side.bar, side.lead, side.awake_t, side.awoke])
 		again_with.rpc_id(_peer, _again_with)
 	var d := _again_with
 	game.round_no = int(d[0]) - 1
+	# Ressincronizar a mesma ronda também repõe o líder e o relógio de cada forma.
 	for team in 2:
-		game.sides[team].wins = int(d[2 + team * 4])
+		var offset := 2 + team * ROUND_FIELDS
+		var side: Dictionary = game.sides[team]
+		side.wins = int(d[offset])
+		side.lead = clampi(int(d[offset + 4]), 0, 2)
+		side.awake_t = clampf(float(d[offset + 5]), 0.0, Rules.AWAKE_TIME)
+		for id in side.crew:
+			var f = game.pilots[id]
+			var active: bool = f.slot == side.lead and side.awake_t > 0.0
+			if f.awake != active:
+				f.awake = active
+				f.dress(int(Rules.KITS[f.base].desperta) if active else f.base)
 	game.next_round()
 	game.clock = float(d[1])
 	for team in 2:
-		game.sides[team].life = maxf(float(d[3 + team * 4]), 1.0)
-		game.sides[team].energy = float(d[4 + team * 4])
-		game.sides[team].bar = float(d[5 + team * 4])
+		var offset := 2 + team * ROUND_FIELDS
+		var side: Dictionary = game.sides[team]
+		side.life = maxf(float(d[offset + 1]), 1.0)
+		side.energy = float(d[offset + 2])
+		side.bar = float(d[offset + 3])
+		side.awoke = bool(d[offset + 6])
 	_bad = 0
 	_due = {}
 	_seen = {}

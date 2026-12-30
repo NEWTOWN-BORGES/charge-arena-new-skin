@@ -35,6 +35,8 @@ func run() -> void:
 	g._time_over()
 	await step()
 	check(g.powers.shots.is_empty(), "No frozen rounds after the bell")
+	g.open_menu()
+	await frames(3)
 	g.queue_free()
-	await process_frame
+	await create_timer(1.0).timeout
 	quit(1 if failures > 0 else 0)

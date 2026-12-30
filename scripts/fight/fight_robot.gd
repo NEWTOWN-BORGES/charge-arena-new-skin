@@ -50,7 +50,7 @@ var hurt_age := 99.0
 var safe := 0.0                        # segundos em que não leva
 var armor := 0.0                       # COURAÇA: não cambaleia e leva menos
 var awake := false
-var floaty := 0.0                      # a meio de um combo no ar cai devagar
+var floaty := 0.0                      # suspensão temporária num remate ou perseguição
 var hit := {}
 var route := ""
 var idx := 0
@@ -405,7 +405,11 @@ func pace() -> float:
 # ---- os botões
 
 func press(what: String) -> void:
-	_buf[what] = BUFFER
+	# Um toque novo ao levantar fica guardado até ao primeiro instante livre.
+	if state in ["chao", "levanta"] and what in ["salto", "ataque"]:
+		_buf[what] = Rules.QUICK_RISE + Rules.RISE_TIME + 0.10
+	else:
+		_buf[what] = BUFFER
 	if what == "ataque" and game.lock.on():
 		game.lock.tap(team)
 	if trapped():
@@ -586,14 +590,15 @@ func tick(dt: float) -> void:
 				loose()
 		"chao":
 			_slow(dt, 7.0)
-			if t > 0.38 and (t > 0.75 or go.length() > 0.2 or wants("salto") or game.leader(team) != self):
+			var quick: bool = go.length() > 0.2 or guarding or wants("salto") or wants("ataque") or game.leader(team) != self
+			if t >= (Rules.QUICK_RISE if quick else Rules.DOWN_TIME):
 				enter("levanta")
-				play("levanta", 1.15, 0.10)
-				safe = 0.75
+				play("levanta", float(Fight.CLIPS.levanta.len) / Rules.RISE_TIME, 0.055)
+				safe = Rules.RISE_TIME + 0.14
 		"levanta":
 			_slow(dt, 9.0)
-			if t > 0.46:
-				juggled = 0
+			if t >= Rules.RISE_TIME:
+				_calm_down()
 				loose()
 		"esquiva":
 			if t > 0.30:
@@ -723,7 +728,7 @@ func _dashing(dt: float) -> void:
 		if edge.length() > game.map.radius - 3.0:
 			var round := Vector3(-edge.y, 0, edge.x).normalized()
 			out = (out + round * (3.0 if round.dot(out) >= 0.0 else -3.0)).normalized()
-		vel = out * 16.0
+		vel = out * 16.0 + Vector3.UP * vel.y
 		if take("salto"):
 			jump()
 		elif t > 0.18 and wants("ataque") or t > 0.34 or gap > 10.5:
@@ -763,7 +768,6 @@ func _dashing(dt: float) -> void:
 func _backflip(out: Vector3, dt: float) -> void:
 	vel.x = out.x * 13.0
 	vel.z = out.z * 13.0
-	vel.y -= Rules.GRAVITY * dt if position.y > 0.0 or vel.y > 0.0 else 0.0
 	if _hops == 0 and t > 0.15:
 		_hops = 1
 		game.ninja.scatter(self)
@@ -849,8 +853,6 @@ func start_attack(p_route: String, p_idx: int) -> void:
 		game.reaper.recall(self)
 	if blade() and hit.get("forte", false) and hit_at() > 0.16:
 		game.grand.glint(func() -> Vector3: return limb_ends("r")[1], shot.lightened(0.15))
-	if route == "ar":
-		floaty = 0.5
 	if hit.has("prepara"):
 		game.arts.act(hit.prepara, [self, hit, hit_at() / rate])
 	game.swung(self, hit)
@@ -864,8 +866,8 @@ func _chase() -> bool:
 	_away = false
 	_side = 0.0
 	_buf["ataque"] = 1.0
-	enemy.floaty = maxf(enemy.floaty, 0.42)
-	enemy.vel.y = maxf(enemy.vel.y, 4.6)
+	enemy.floaty = maxf(enemy.floaty, 0.14)
+	enemy.vel.y = maxf(enemy.vel.y, 5.3)
 	game.chased(self)
 	return true
 
@@ -896,12 +898,8 @@ func _attacking(dt: float) -> void:
 	var to: Vector3 = enemy.position - position
 	var gap := Vector2(to.x, to.z).length()
 	var way := Vector3(to.x, 0, to.z).normalized()
-	floaty = maxf(floaty - dt, 0.0)
 	if hit.has("remate"):
 		_slow(dt, 14.0)
-		if position.y > 0.1:
-			floaty = 0.3
-			vel.y = maxf(vel.y, -1.5)
 		if not _struck and clip_t >= at:
 			_struck = true
 			sheathed = ninja()
@@ -947,11 +945,15 @@ func _attacking(dt: float) -> void:
 			want = float(hit.avanca)
 		vel.x = way.x * want
 		vel.z = way.z * want
-		if not grounded() and absf(to.y) < 3.0:
-			if route == "ar" and hit.get("some", "") == "cima":
-				vel.y = clampf((to.y + 0.7) / left, -22.0, 9.0)
-			else:
-				vel.y = clampf(to.y / left, -9.0, 9.0) if route == "ar" else vel.y
+		if route == "ar" and not grounded() and gap < 5.2:
+			if hit.get("some", "") == "cima" and _gone:
+				vel.y = clampf((to.y + 0.7) / left, -22.0, 0.0)
+			elif absf(to.y) < 3.0 and not enemy.grounded():
+				# Acompanhar o arco do adversário sem o fixar à altura do golpe.
+				var target := clampf(enemy.vel.y + to.y * 6.0, -14.0, 10.0)
+				vel.y = move_toward(vel.y, target, 48.0 * dt)
+			elif enemy.grounded() and to.y < -0.5:
+				vel.y = move_toward(vel.y, minf(vel.y, maxf(-11.0, (to.y + 0.5) / left)), 36.0 * dt)
 	else:
 		_slow(dt, 15.0 if grounded() else 11.0)
 	var mine: Dictionary = hit                   # se um golpe acabar a ronda, `hit` já é outro
@@ -986,6 +988,7 @@ func _attacking(dt: float) -> void:
 		var got: String = game.strike(self, enemy, one) if _touches(enemy, 0.5, 2.0) else ""
 		if got == "acerta":
 			connected = true
+			_air_impact(enemy, one)
 		elif got in ["perfeita", "quebra"]:
 			_bites = 0
 		_art(one, int(mine.vezes) - 1 - _bites, enemy, way, got)
@@ -1032,10 +1035,15 @@ func _out_of_nowhere(enemy, way: Vector3, at: float) -> void:
 	if hit.some == "cima":
 		var left := maxf((at - clip_t) / rate, 0.04)
 		vel.y = -(2.5 if enemy.position.y < 0.6 else 1.8) / left
-		if route != "ar":
-			floaty = 0.0
-	elif spot.y > 0.3:
-		floaty = 0.5
+
+## O impulso pertence ao contacto, não ao botão. Um golpe falhado continua a cair.
+func _air_impact(enemy, blow: Dictionary) -> void:
+	if route != "ar" or grounded() or enemy.state != "voa":
+		return
+	if blow.tipo == "ar" and enemy.vel.y > 0.0:
+		vel.y = clampf(enemy.vel.y + (enemy.position.y - position.y) * 2.5, 0.0, 5.4)
+	elif blow.tipo == "cai":
+		vel.y = minf(vel.y, -6.5)
 
 ## Depois de tocar: as pancadas que faltam, os clones, agarrar, atravessar o rival e o golpe que só se sente depois.
 func _after_hit(enemy, way: Vector3, got: String, mine: Dictionary) -> void:
@@ -1047,6 +1055,7 @@ func _after_hit(enemy, way: Vector3, got: String, mine: Dictionary) -> void:
 		game.ninja.clones(self, enemy)
 	if got != "acerta":
 		return
+	_air_impact(enemy, mine)
 	if mine.has("agarra"):
 		if enemy.state in ["atingido", "voa"]:          # quem tem a couraça não se deixa agarrar
 			game.arts.grab(self, enemy, mine)
@@ -1078,9 +1087,6 @@ func _after_hit(enemy, way: Vector3, got: String, mine: Dictionary) -> void:
 ## Um golpe do BROTO: não sai do sítio. Rege, e a planta nasce onde o rival vai estar; se ele sair dali a tempo, falha.
 func _sowing(dt: float, enemy, at: float) -> void:
 	_slow(dt, 9.0)
-	if route == "ar":
-		floaty = 0.25                            # paira enquanto rege
-		vel.y = maxf(vel.y, -1.2)
 	var to: Vector3 = enemy.position - position
 	var way := Vector3(to.x, 0, to.z).normalized() if Vector2(to.x, to.z).length() > 0.05 else ahead()
 	if not _sown:
@@ -1094,8 +1100,12 @@ func _sowing(dt: float, enemy, at: float) -> void:
 	if not _struck and clip_t >= at:
 		_struck = true
 		var gap := Vector2(enemy.position.x - aim.x, enemy.position.z - aim.z).length()
-		if gap < float(hit.raio) and enemy.position.y < float(hit.get("alto", 2.4)):
-			connected = game.sown(self, enemy, hit) in ["acerta", "defende"]
+		var reaches: bool = absf(enemy.position.y - aim.y) < 2.2 if route == "ar" else enemy.position.y < float(hit.get("alto", 2.4))
+		if gap < float(hit.raio) and reaches:
+			var got: String = game.sown(self, enemy, hit)
+			connected = got in ["acerta", "defende"]
+			if got == "acerta":
+				_air_impact(enemy, hit)
 	if state == "ataque":
 		_follow_up(at)
 
@@ -1132,10 +1142,10 @@ func _next() -> bool:
 	if route in ["perto", "costas"]:
 		start_attack("base", 0)
 		return true
-	if hit.tipo == "lanca" and connected:
+	if hit.tipo == "lanca" and connected and foe().state == "voa" and foe().vel.y > 0.0:
 		# Lançado para o ar: salta atrás dele.
 		var enemy = foe()
-		vel.y = 9.5
+		vel.y = 10.7
 		position.y = maxf(position.y, 0.05)
 		jumps = 2
 		face(enemy.position)
@@ -1171,7 +1181,6 @@ func _next() -> bool:
 func _shooting(dt: float) -> void:
 	face(foe().position, dt, 25.0)
 	_slow(dt, 6.0 if grounded() else 1.0)
-	floaty = 0.1
 	if not _struck and clip_t >= hit_at():
 		_struck = true
 		_shots += 1
@@ -1225,7 +1234,7 @@ func begin_link() -> void:
 	power = ""
 	enter("apoio")
 	_links = []
-	for key in kit.base:
+	for key in (kit.base if grounded() else kit.ar):
 		var h: Dictionary = Rules.HITS[key]
 		if not h.has("agarra") and not h.has("some") and h.tipo != "longe":
 			_links.append(key)
@@ -1254,7 +1263,6 @@ func _linking(dt: float) -> void:
 		var left := maxf((at - clip_t) / rate, 0.02)
 		var want := clampf((gap - minf(float(hit.alcance) * 0.62, 2.0)) / left * Flow.lunge(clip_t / at), -2.0, 24.0) if not gardener() else 0.0
 		vel = Vector3(way.x * want, clampf(to.y / left, -14.0, 14.0) if absf(to.y) > 0.4 else vel.y, way.z * want)
-		floaty = 0.2
 		if hit.has("planta") and not _sown and clip_t >= at - float(hit.cresce) * rate:
 			_sown = true
 			game.flora.cast(self, hit.planta, enemy.position, way)
@@ -1262,7 +1270,7 @@ func _linking(dt: float) -> void:
 		_slow(dt, 14.0)
 	if not _struck and clip_t >= at:
 		_struck = true
-		if enemy.trapped() and gap < float(hit.alcance) + 1.4:
+		if enemy.trapped() and gap < float(hit.alcance) + 1.4 and absf(to.y) < 2.2:
 			var last: bool = _links.is_empty()
 			var got: String = game.strike(self, enemy, hit.merged({"tipo": "medio", "forte": last, "vezes": 1, "atordoa": 0.85, "empurra": 0.35, "dano": minf(float(hit.dano) * maxi(int(hit.get("vezes", 1)), 1), 26.0)}, true))
 			if hit.has("arte"):
@@ -1282,7 +1290,6 @@ func _powering(dt: float) -> void:
 	if fired < 1:
 		face(foe().position, dt, 14.0)
 	_slow(dt, 8.0 if grounded() else 2.0)
-	floaty = 0.2
 	while fired < data.at.size() and t >= float(data.at[fired]):
 		fired += 1
 		game.powers.fire(self, power, fired - 1)
@@ -1317,8 +1324,6 @@ func take_hit(kind: String, push: Vector3, seconds: float) -> void:
 		position.y = maxf(position.y, 0.05)
 		if clip != "voa":
 			play("voa", 1.0, 0.05)
-		if kind == "ar":
-			floaty = 0.55
 		spin = {"longe": 9.0, "lanca": 1.5, "varre": 6.0, "cai": 0.0, "ar": 0.6}.get(kind, 1.0)
 
 ## Perdeu o rival de vista: fica um instante à procura dele, sem poder fazer mais nada.
@@ -1333,7 +1338,7 @@ func burst_out() -> void:
 	enter("solta")
 	power = ""
 	vel = Vector3(0, 3.2 if position.y > 0.3 else 0.0, 0)
-	floaty = 0.4
+	floaty = 0.0
 	safe = 0.55
 	_calm_down()
 	play("solta", 1.0, 0.04)
@@ -1371,17 +1376,24 @@ func seize(pose := "voa") -> void:
 func _travel(dt: float) -> void:
 	if state in ["preso", "fora"]:
 		return
-	if position.y > 0.0 or vel.y > 0.0:
-		var pull := Rules.GRAVITY
-		if floaty > 0.0:
-			pull *= 0.22
-			vel.y = maxf(vel.y, -2.2) if state != "voa" or spin > 0.0 else vel.y
-		if gardener() and state == "salto" and jumps >= 2 and vel.y < 0.0:
-			pull *= 0.36                          # as folhas da cabeça a rodar
-		if state != "investida":
-			vel.y -= pull * dt
-		floaty = maxf(floaty - dt, 0.0) if state == "voa" else floaty
-	position += vel * dt
+	# A investida para a frente tem direção própria. A fuga e o mortal
+	# continuam sujeitos à gravidade, tal como os disparos e as habilidades.
+	var step := vel * dt
+	if (position.y > 0.0 or vel.y > 0.0) and (state != "investida" or _away):
+		var weight := 0.25 if floaty > 0.0 else 1.0
+		var up := Rules.GRAVITY * weight
+		var down := Rules.FALL_GRAVITY * weight
+		if gardener() and state == "salto" and jumps >= 2:
+			down *= 0.82  # o segundo salto ainda plana um pouco
+		# Separar a subida da descida no vértice da parábola, mesmo a 30 FPS.
+		var rising := clampf(vel.y / up, 0.0, dt)
+		var falling := dt - rising
+		step.y = (vel.y - 0.5 * up * rising) * rising
+		vel.y -= up * rising
+		step.y += (vel.y - 0.5 * down * falling) * falling
+		vel.y -= down * falling
+	floaty = maxf(floaty - dt, 0.0)
+	position += step
 	if position.y > CEILING:
 		position.y = CEILING
 		vel.y = minf(vel.y, 0.0)
@@ -1404,6 +1416,8 @@ func _travel(dt: float) -> void:
 			game.at_edge(self, Vector3(out.x, 0, out.y), speed)
 
 func _land(fall: float) -> void:
+	floaty = 0.0
+	jumps = 0
 	match state:
 		"voa":
 			if take("salto") and juggled < 9:
@@ -1416,10 +1430,10 @@ func _land(fall: float) -> void:
 				game.landed(self, 3.0)
 				return
 			game.landed(self, fall)
-			if fall > 15.0:
-				# Contra o chão com força: ainda salta uma vez.
-				vel.y = 5.2
-				position.y = 0.05
+			if fall > 17.0:
+				# Um ressalto baixo, proporcional à pancada.
+				vel.y = minf(2.65, fall * 0.10)
+				position.y = 0.025
 				vel.x *= 0.4
 				vel.z *= 0.4
 				spin = 2.0
@@ -1428,12 +1442,9 @@ func _land(fall: float) -> void:
 			play("chao", 1.0, 0.08)
 			spin = 0.0
 		"salto", "livre":
-			jumps = 0
 			motion.land(clampf(fall / 14.0, 0.2, 1.0))
 			if fall > 4.0:
 				game.landed(self, fall)
-		_:
-			jumps = 0
 
 # ---- o que se vê
 

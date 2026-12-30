@@ -160,6 +160,8 @@ func fire(f, what: String, n: int) -> void:
 	var tone: Color = Rules.tone(what)
 	var way: Vector3 = f.aim_way()
 	var flat: Vector3 = Vector3(way.x, 0, way.z).normalized() if Vector2(way.x, way.z).length() > 0.05 else f.ahead()
+	# Os campos que percorrem o chão e as suas marcas ficam na arena mesmo num salto.
+	var ground: Vector3 = f.position * Vector3(1, 0, 1)
 	var icon: String = Rules.POWERS[what].icone
 	var from: Vector3 = f.mouth()
 	match what:
@@ -205,7 +207,7 @@ func fire(f, what: String, n: int) -> void:
 			_object(f, "lua%d" % n, 1.05, f.chest() + side + Vector3(0, 1.0, 0), (side * 3.0 + Vector3(0, 3.0, 0) + flat * 5.0), 0.62, blow(33.0, "medio", tone, {"para": 0.05}), 2.6, 9.0, 0.7, false)
 			game.sound.at("tiro_orbes", f.chest(), 1.0, 0.95 + 0.1 * n)
 		"raizes":
-			fields.append({"kind": "raizes", "at": f.position + flat * 1.4, "way": flat, "by": f, "left": 0.75, "t": 0.0, "n": 0, "hit": false})
+			fields.append({"kind": "raizes", "at": ground + flat * 1.4, "way": flat, "by": f, "left": 0.75, "t": 0.0, "n": 0, "hit": false})
 			game.sound.at(game.flora.rustle("raiz", f.awake), f.position, 1.0, 0.8)
 			game.sound.at("folhas", f.position, 1.0, 1.1)
 		"cura":
@@ -220,12 +222,12 @@ func fire(f, what: String, n: int) -> void:
 			game.sound.at("flor_abre", boss.chest(), 1.0, 1.0 + 0.1 * n)
 			game.sound.at("ability_weld", boss.chest(), 0.35, 1.0 + 0.1 * n)
 		"abalo":
-			look.quake_line(f.position, flat, tone)
-			look.mark(f.position, 5.6, look.Light.Mark.SHOCK, tone, 0.6)
+			look.quake_line(ground, flat, tone)
+			look.mark(ground, 5.6, look.Light.Mark.SHOCK, tone, 0.6)
 			game.shake(0.7)
-			game.sound.at("abalo", f.position, 1.0)
+			game.sound.at("abalo", ground, 1.0)
 			game.sound.duck(5.0)
-			fields.append({"kind": "abalo", "at": f.position, "way": flat, "by": f, "left": 0.45, "t": 0.0, "n": 0, "hit": false})
+			fields.append({"kind": "abalo", "at": ground, "way": flat, "by": f, "left": 0.45, "t": 0.0, "n": 0, "hit": false})
 		"couraca":
 			f.armor = 7.0
 			game.props.plate(f)
@@ -255,7 +257,7 @@ func fire(f, what: String, n: int) -> void:
 				game.strike(f, enemy, blow(64.0, "medio", tone, {"forte": true, "lamina": true, "para": 0.10, "atordoa": 0.8, "de_longe": false}))
 		"broca":
 			fields.append({"kind": "broca", "at": f.position, "way": flat, "by": f, "left": 0.62, "t": 0.0, "bite": 0.0, "n": 0, "nodes": [game.props.put("broca", f, 1.15)]})
-			f.vel = flat * 15.0
+			f.vel = flat * 15.0 + Vector3.UP * f.vel.y
 			game.sound.at("broca", f.chest(), 1.2)
 		"torre":
 			for k in range(turrets.size() - 1, -1, -1):
@@ -284,7 +286,7 @@ func fire(f, what: String, n: int) -> void:
 				game.sound.at("tiro_dreno", f.chest(), 1.0, 0.9 + 0.08 * n)
 		"onda":
 			look.tower(f.position, 0.4, 4.9, 2.2, tone, 0.5)
-			look.mark(f.position, 9.6, look.Light.Mark.BLOSSOM, tone, 0.7)
+			look.mark(ground, 9.6, look.Light.Mark.BLOSSOM, tone, 0.7)
 			look.ring(f.chest(), 0.4, 4.9, 0.05, tone, 0.45)
 			_heart(f)
 			game.sound.at("coracao", f.chest(), 1.4, 1.1)
@@ -308,14 +310,14 @@ func fire(f, what: String, n: int) -> void:
 			game.sound.at("gira_forte", f.chest(), 1.0, 0.85)
 			game.sound.at("barril", f.chest(), 0.8)
 		"solar":
-			game.grand.column(f.position * Vector3(1, 0, 1) + flat * 1.35, 0.60, 7.0, game.Steel.ramp(f.skin, tone), 0.70)
-			game.grand.rocks(f.position * Vector3(1, 0, 1) + flat * 1.2, _around(6), 1.7, game.Steel.ramp(f.skin, tone), {"vida": 1.0, "tamanho": 0.55, "corre": 0.03, "pedra": game.map.rubble()})
+			game.grand.column(ground + flat * 1.35, 0.60, 7.0, game.Steel.ramp(f.skin, tone), 0.70)
+			game.grand.rocks(ground + flat * 1.2, _around(6), 1.7, game.Steel.ramp(f.skin, tone), {"vida": 1.0, "tamanho": 0.55, "corre": 0.03, "pedra": game.map.rubble()})
 			for k in 4:
 				game.fx.fire(f.position + flat * 1.2 + Vector3(0, 0.4 + k * 0.7, 0), tone, 4, 0.8, 0.5, 0.4, 3.0)
-			look.mark(f.position + flat * 1.1, 4.0, look.Light.Mark.BURN, Color("ff9a3a"), 1.8)
+			look.mark(ground + flat * 1.1, 4.0, look.Light.Mark.BURN, Color("ff9a3a"), 1.8)
 			game.sound.at("chama", f.chest(), 1.0)
 			f.vel = flat * 5.0 + Vector3(0, 6.5, 0)
-			f.position.y = 0.05
+			f.position.y = maxf(f.position.y, 0.05)
 			if _near(f, 3.6, 4.0):
 				game.strike(f, enemy, blow(84.0, "lanca", tone, {"forte": true, "lamina": true, "para": 0.13, "brilho": 1.4}))
 		"clarao":
@@ -426,20 +428,24 @@ func _through(f, enemy, n: int, flat: Vector3, tone: Color) -> void:
 	if n == 0:
 		end = f.position * Vector3(1, 0, 1) + flat * clampf(f.far() + 2.4, 3.0, 13.5)
 	end = game.map.near(end)
-	var line := Geometry3D.get_closest_point_to_segment(enemy.position * Vector3(1, 0, 1), was * Vector3(1, 0, 1), end)
-	var hits: bool = line.distance_to(enemy.position * Vector3(1, 0, 1)) < 1.5 and enemy.position.y < 2.4
+	# As passagens são horizontais, à altura em que o FAÍSCA vai na queda.
+	end.y = was.y
+	var line := Geometry3D.get_closest_point_to_segment(enemy.position, was, end)
+	var delta: Vector3 = enemy.position - line
+	var hits := Vector2(delta.x, delta.z).length() < 1.5 and absf(delta.y) < 2.4
 	game.ninja.shade(f, 0.30, 1.0)
 	f.play("nin_rasto" if n % 2 == 0 else "nin_volta", 1.6, 0.02)
 	f.position = end
 	f.yaw = atan2(-(end - was).x, -(end - was).z)
-	f.vel = Vector3.ZERO
+	f.vel.x = 0.0
+	f.vel.z = 0.0
 	f.safe = 0.14
 	f.clear_trails()
 	game.grand.rope(was + Vector3(0, 0.95, 0), end + Vector3(0, 0.95, 0), game.Steel.ramp(f.skin, tone))
 	game.sound.at("some", end, 0.8, 1.0 + 0.12 * n)
 	game.sound.at("raio", end, 1.0, 0.9 + 0.1 * n)
 	if n == 0:
-		look.mark(was.lerp(end, 0.5), 5.0, look.Light.Mark.WEB, tone, 0.6)
+		look.mark(was.lerp(end, 0.5) * Vector3(1, 0, 1), 5.0, look.Light.Mark.WEB, tone, 0.6)
 		game.sound.at("trovao", end, 0.6, 1.5)
 	var got := "nada"
 	if hits:
@@ -525,10 +531,14 @@ func _tick_fields(dt: float) -> void:
 		match String(z.kind):
 			"gravidade":
 				var d: Vector3 = z.at - enemy.position
-				if Vector2(d.x, d.z).length() < z.radius and enemy.safe <= 0.0 and enemy.state != "preso":
+				var inside: bool = Vector2(d.x, d.z).length() < z.radius
+				if inside and enemy.safe <= 0.0 and enemy.state != "preso":
 					# Puxa para o meio e não deixa sair; no fim esmaga.
 					enemy.position += Vector3(d.x, 0, d.z) * minf(dt * 3.2, 1.0)
 					enemy.vel *= Vector3(0.80, 1.0, 0.80)
+					# O poço prende uma vez, mesmo que o rival defenda. As pedras são só visuais.
+					if z.t > 0.25 and z.left > 0.0 and not z.held:
+						z.held = game.strike(f, enemy, blow(18.0, "medio", Rules.tone("gravidade"), {"para": 0.03, "atordoa": 1.15})) != "nada"
 				# As pedras andam à roda do poço, cada vez mais perto e mais depressa.
 				for i in z.nodes.size():
 					var deep := clampf(z.t / 1.35, 0.0, 1.0)
@@ -536,13 +546,11 @@ func _tick_fields(dt: float) -> void:
 					var far: float = lerpf(2.7, 0.25, deep * deep) * (0.8 + 0.1 * (i % 3))
 					var size: float = (0.20 + 0.07 * (i % 3)) * minf(z.t * 6.0, 1.0) * (1.0 - 0.6 * deep * deep)
 					z.nodes[i].transform = Transform3D(Basis(Vector3(0.6, 0.64, 0.48), z.t * 5.0 + i).scaled(Vector3.ONE * maxf(size, 0.01)), z.at + Vector3(cos(a) * far, lerpf(0.25 + 0.28 * (i % 4), 1.1, deep), sin(a) * far))
-					if z.t > 0.25 and not z.held:
-						z.held = game.strike(f, enemy, blow(18.0, "medio", Rules.tone("gravidade"), {"para": 0.03, "atordoa": 1.15})) == "acerta"
 				if z.left <= 0.0:
 					game.look.collapse(z.at + Vector3(0, 1.1, 0), 2.6, Rules.tone("gravidade"))
 					game.grand.black_star(z.at + Vector3(0, 1.1, 0), 2.6, Rules.tone("gravidade"))
 					game.sound.at("colapso", z.at, 0.7, 1.15)
-					if Vector2(d.x, d.z).length() < z.radius:
+					if inside:
 						game.strike(f, enemy, blow(62.0, "cai", Rules.tone("gravidade"), {"forte": true, "para": 0.12}), z.at)
 			"raizes":
 				# Os espinhos correm pelo chão até ao rival e atiram-no ao ar.
@@ -574,12 +582,12 @@ func _tick_fields(dt: float) -> void:
 			"broca":
 				if f.state in ["abilidade", "apoio"]:
 					z.nodes[0].transform = Transform3D(Props.facing(z.way, z.t * 46.0, 1.15 * minf(z.t * 12.0, 1.0) + 0.01), f.mouth() + z.way * 0.30)
-					f.vel = z.way * 14.0
+					f.vel = z.way * 14.0 + Vector3.UP * f.vel.y
 					z.bite -= dt
 					if z.bite <= 0.0 and _near(f, 2.3, 1.8):
 						z.bite = 0.085
 						z.n += 1
-						f.vel = z.way * 5.0
+						f.vel = z.way * 5.0 + Vector3.UP * f.vel.y
 						game.strike(f, enemy, blow(13.0, "leve", Rules.tone("broca"), {"para": 0.02, "atordoa": 0.34}))
 						game.fx.sparks(enemy.chest(), Color("ffd28a"), 8, 9.0, 0.08, 0.3, -z.way, 60.0)
 						game.sound.at("aco", enemy.chest(), 0.6, randf_range(1.1, 1.3))

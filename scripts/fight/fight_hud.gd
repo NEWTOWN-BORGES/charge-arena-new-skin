@@ -549,10 +549,13 @@ func _draw_side(team: int, side: int, u: float) -> void:
 	var life: float = s.life / Rules.LIFE
 	bar.call(top, h, life, (Color("6fe37a") if life > 0.5 else (Color("ffc93a") if life > 0.25 else RED)), wide)
 	bar.call(top, h * 0.36, life, Color(1, 1, 1, 0.26), wide)
-	if not s.awoke and life > 0.0 and not game.drill:
+	if not s.awoke and not f.awake and life > 0.0 and not game.drill:
 		var ax: float = x0 + dir * wide * Rules.AWAKE_AT
 		draw_line(Vector2(ax, top - 0.4 * u), Vector2(ax - 1.2 * u * dir * 0.5, top + h + 0.4 * u), Color(SUN, 0.8), 0.35 * u)
-	words(game.called(f.skin), Vector2(x0 + dir * 0.6 * u, top + h + 2.2 * u), 2.7 * u, PALE, true, true, 1 if side == 0 else 2)
+	var label: String = game.called(f.skin)
+	if f.awake and not game.drill:
+		label += "  ·  %d s" % ceili(s.awake_t)
+	words(label, Vector2(x0 + dir * 0.6 * u, top + h + 2.2 * u), 2.7 * u, PALE, true, true, 1 if side == 0 else 2)
 	if game.drill and side == 1:
 		return                                    # o boneco só tem vida
 	# A energia, com a marca do que a ultimate custa.
