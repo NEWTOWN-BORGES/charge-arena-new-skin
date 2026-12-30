@@ -75,10 +75,18 @@ func _ready() -> void:
 	_fit()
 
 func _fit() -> void:
+	if size != get_viewport_rect().size and not _roles.is_empty():
+		release_inputs()
 	size = get_viewport_rect().size
 	place_keys()
-	if game != null and game.phase == "menu" and _menu != null:
-		open_menu()
+	if game == null or _menu == null:
+		return
+	if game.phase == "menu":
+		room_changed()
+	elif game.phase == "fim":
+		show_result(game._winner == game.my_team)
+	elif game.paused or game.netted():
+		show_pause(true, _menu.has_meta("ajuda"))
 
 func tall() -> bool:
 	return size.y > size.x
@@ -107,7 +115,7 @@ func place_keys() -> void:
 			"a": [Vector2(r - 58 * u, b - 22 * u), 7.2 * u], "b": [Vector2(r - 57 * u, b - 41 * u), 7.2 * u], "ult": [Vector2(r - 44 * u, b - 55 * u), 8.6 * u],
 			"desperta": [Vector2(l + 50 * u, b - 14 * u), 9.0 * u],
 		}
-	keys["pausa"] = [Vector2(size.x * 0.5, safe.y + (17.5 if tall() else 17.0) * u), 4.2 * u]
+	keys["pausa"] = [Vector2(size.x * 0.5, safe.y + 20.0 * u), 4.2 * u]
 	if game != null and game.drill:
 		# Sem relógio, a pausa sobe para o lugar dele; o despertar e a ultimate dos três estão sempre à mão.
 		keys["pausa"][0].y = safe.y + 6.4 * u
@@ -123,6 +131,10 @@ func place_keys() -> void:
 	queue_redraw()
 
 func key_at(at: Vector2) -> String:
+	if keys.has("habito"):
+		var distance := (at - _habit_spot(unit)).abs()
+		if distance.x <= 10.0 * unit and distance.y <= 3.2 * unit:
+			return "habito"
 	var best := ""
 	var near := 1.18
 	for name_ in keys:
@@ -142,22 +154,72 @@ func release_inputs() -> void:
 	_press_t.clear()
 	_hold = -1.0
 	_push = Vector2.ZERO
+	if game == null or game.pilots.is_empty():
+		return
+	if game.netted():
+		game.net.stick(Vector3.ZERO, Vector2.ZERO, false, false)
+	elif game.brain_of(game.my_team) == null:
+		var f = game.leader(game.my_team)
+		f.go = Vector3.ZERO
+		f.lean = Vector2.ZERO
+		f.guarding = false
+		f.charging = false
+
+## Os avisos e as imagens do golpe pertencem à ronda anterior, mesmo que se
+## tenha saído a meio da animação. Os relógios das formas vivem na equipa.
+func reset_round() -> void:
+	release_inputs()
+	_hurts.clear()
+	_card.clear()
+	_round_t = 0.0
+	_said_t = 0.0
+	_poor_t = 0.0
+	_flash.a = 0.0
+	_night = 0.0
+	_dazzle = 0.0
+	_pulse = 0.0
+	_mark_kick = 0.0
+	_combo_kick = 0.0
+	_film = 0.0
+	_bars = 0.0
+	_in_scene = false
+	_help_t.fill(0.0)
+	for team in 2:
+		_words[team][1] = 0.0
+		_names[team][1] = 0.0
 
 func _input(event: InputEvent) -> void:
-	if game == null or game.paused or game.phase in ["menu", "fim"] or game.pilots.is_empty() or (_menu != null and game.netted()):
+	if game == null or game.phase in ["menu", "fim"] or game.pilots.is_empty():
+		return
+	if game.paused or (_menu != null and game.netted()):
+		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_ESCAPE, KEY_BACK]:
+			game.pause(false)
+			get_viewport().set_input_as_handled()
+		return
+	if _in_scene:
+		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_ESCAPE, KEY_BACK]:
+			game.pause(true)
+			get_viewport().set_input_as_handled()
 		return
 	if event is InputEventScreenTouch and touch:
-		if event.pressed:
+		if event.pressed and not event.canceled:
 			var key := key_at(event.position)
-			if key == "" and event.position.x < size.x * 0.48 and event.position.y > size.y * 0.36:
+			# Um segundo toque ao lado do polegar não pode roubar a alavanca.
+			if key == "" and not _roles.values().has("alavanca") and event.position.x < size.x * 0.48 and event.position.y > size.y * 0.36:
 				key = "alavanca"
 				_stick_at = event.position if event.position.distance_to(stick) < stick_r * 2.4 else stick
+			var held := _roles.values().has(key)
 			_roles[event.index] = key
-			_do(key, true)
+			if not held or key not in ["s0", "s1", "s2", "guarda", "energia"]:
+				_do(key, true)
 		else:
 			var key: String = _roles.get(event.index, "")
 			_roles.erase(event.index)
-			_do(key, false)
+			if not _roles.values().has(key):
+				if event.canceled and key in ["s0", "s1", "s2"]:
+					_press_t.erase(int(key.right(1)))
+				else:
+					_do(key, false)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag and touch:
 		if _roles.get(event.index, "") == "alavanca":
@@ -235,14 +297,16 @@ func _key(event: InputEventKey) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and game != null:
-		if game.phase == "menu" and game.net.role != "":
+		if game.phase == "menu" and (_rooms or game.net.role != ""):
 			_leave_room()
 		elif game.phase in ["menu", "fim"]:
 			game.quit_match()
 		else:
 			game.pause(_menu == null)
-	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and game != null and game.phase == "luta" and OS.has_feature("mobile"):
-		game.pause(true)
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and game != null and not game.pilots.is_empty():
+		release_inputs()
+		if game.phase in ["luta", "cena", "entra"] and OS.has_feature("mobile") and _menu == null:
+			game.pause(true)
 
 # ---- o braço de ferro
 
@@ -255,6 +319,8 @@ func _draw_lock(u: float) -> void:
 	var w := (62.0 if not tall() else 74.0) * u
 	var h := 4.6 * u
 	var at := Vector2(size.x * 0.5 - w * 0.5, size.y * (0.76 if not touch else 0.25))
+	if touch and keys.has("pausa"):
+		at.y = maxf(at.y, keys.pausa[0].y + 13.0 * u)
 	var beat := 1.0 + 0.10 * sin(_clock * 26.0)
 	_slab(at.x - 0.8 * u, at.y - 0.8 * u, w + 1.6 * u, h + 1.6 * u, h * 0.4, Color(0.03, 0.04, 0.08, 0.85))
 	var cut := w * (0.5 + 0.5 * lean)
@@ -279,6 +345,8 @@ func _word(team: int, text: String) -> void:
 	flash_word(team, text)
 
 func _process(dt: float) -> void:
+	if game != null and game.paused:
+		return
 	_clock += dt
 	_mark_kick = maxf(_mark_kick - dt * 2.0, 0.0)
 	if _hold >= 0.0 and game != null and not game.paused and game.phase == "luta" and not game.pilots.is_empty():
@@ -309,7 +377,7 @@ func _process(dt: float) -> void:
 		_card.t += dt
 		if _card.t > 1.6:
 			_card = {}
-	if game != null and not game.paused and not game.pilots.is_empty():
+	if game != null and not _in_scene and _menu == null and not game.pilots.is_empty():
 		var f = game.leader(game.my_team)
 		if not touch:
 			_push = Vector2(int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A)), int(Input.is_physical_key_pressed(KEY_W)) - int(Input.is_physical_key_pressed(KEY_S))).limit_length(1.0)
@@ -427,7 +495,20 @@ func _face(skin: int) -> Texture2D:
 		var path := "res://art/robots/portraits/cast_%d.png" % skin
 		if Rules.FORMS.has(skin) and not ResourceLoader.exists(path):
 			path = "res://art/robots/portraits/cast_%d.png" % Rules.base_of(skin)
-		_faces[skin] = load(path) if ResourceLoader.exists(path) else null
+		var face: Texture2D = load(path) if ResourceLoader.exists(path) else null
+		# Alguns retratos do Faísca têm o topo quase todo transparente. Mede
+		# uma só vez, sem recortar as antenas do modelo antigo.
+		if face != null and skin in [7, 87]:
+			var image := face.get_image()
+			if image != null and (not image.is_compressed() or image.decompress() == OK):
+				var used := image.get_used_rect()
+				if used.position.y > image.get_height() * 0.24:
+					var edge := image.get_height() - used.position.y + image.get_height() * 0.05
+					var portrait := AtlasTexture.new()
+					portrait.atlas = face
+					portrait.region = Rect2((image.get_width() - edge) * 0.5, image.get_height() - edge, edge, edge)
+					face = portrait
+		_faces[skin] = face
 	return _faces[skin]
 
 ## Uma moldura que se vai gastando à volta de um retângulo, a partir do meio de cima.
@@ -475,7 +556,7 @@ func _draw() -> void:
 			_draw_habit(u)
 		else:
 			_draw_clock(u)
-		if touch and game.phase in ["luta", "entra", "ronda", "ko"]:
+		if touch and _menu == null and game.phase in ["luta", "entra", "ronda", "ko"]:
 			_draw_keys(u)
 		elif not touch:
 			_draw_ways(u)
@@ -551,11 +632,20 @@ func _draw_side(team: int, side: int, u: float) -> void:
 	bar.call(top, h * 0.36, life, Color(1, 1, 1, 0.26), wide)
 	if not s.awoke and not f.awake and life > 0.0 and not game.drill:
 		var ax: float = x0 + dir * wide * Rules.AWAKE_AT
-		draw_line(Vector2(ax, top - 0.4 * u), Vector2(ax - 1.2 * u * dir * 0.5, top + h + 0.4 * u), Color(SUN, 0.8), 0.35 * u)
+		var peak := Vector2(ax + 1.2 * u * dir, top)
+		var foot := Vector2(ax, top + h)
+		draw_line(peak, foot, INK, 0.85 * u, true)
+		draw_line(peak, foot, SUN, 0.44 * u, true)
 	var label: String = game.called(f.skin)
 	if f.awake and not game.drill:
 		label += "  ·  %d s" % ceili(s.awake_t)
-	words(label, Vector2(x0 + dir * 0.6 * u, top + h + 2.2 * u), 2.7 * u, PALE, true, true, 1 if side == 0 else 2)
+	var label_px := 2.7 * u
+	var available := wide - 1.2 * u
+	var measured := UiKit.title_font().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, int(label_px)).x
+	label_px *= minf(1.0, available / maxf(measured, 1.0))
+	var strip := minf(wide, measured + 2.2 * u)
+	_slab(x0 if side == 0 else x0 - strip, top + h, strip, 4.1 * u, 0.7 * u * dir, INK)
+	words(label, Vector2(x0 + dir * 0.9 * u, top + h + 2.0 * u), label_px, PALE, true, true, 1 if side == 0 else 2)
 	if game.drill and side == 1:
 		return                                    # o boneco só tem vida
 	# A energia, com a marca do que a ultimate custa.
@@ -594,7 +684,7 @@ func _draw_side(team: int, side: int, u: float) -> void:
 		for slot in 3:
 			if slot == s.lead:
 				continue
-			var c := Vector2(edge - (4.0 + n * 8.0) * u, top + face_w * 1.12 + 5.0 * u)
+			var c := Vector2(edge - (4.0 + n * 8.0) * u, top + 18.5 * u)
 			_draw_helper(team, slot, c, 3.4 * u, u)
 			n += 1
 	elif not touch:
@@ -611,7 +701,7 @@ func _draw_helper(team: int, slot: int, at: Vector2, r: float, u: float) -> void
 	var s: Dictionary = game.sides[team]
 	var f = game.pilots[s.crew[slot]]
 	var tone: Color = BLUE if team == game.my_team else RED
-	var ready: bool = s.wait[slot] <= 0.0
+	var ready: bool = s.wait[slot] <= 0.0 and f.state == "fora"
 	var kick: float = 1.0 + 0.25 * _help_t[slot] / 0.35 if team == game.my_team else 1.0
 	draw_circle(at, r * kick, Color(tone, 0.85) if ready else INK)
 	var face := _face(f.skin)
@@ -620,9 +710,17 @@ func _draw_helper(team: int, slot: int, at: Vector2, r: float, u: float) -> void
 		var w := r * 1.42 * kick
 		draw_texture_rect_region(face, Rect2(at - Vector2(w, w) * 0.5, Vector2(w, w)), Rect2(part.x * 0.16, part.x * 0.04, part.x * 0.68, part.x * 0.68), Color.WHITE if ready else Color(0.42, 0.42, 0.48))
 	draw_arc(at, r * kick, 0, TAU, 32, Color(PALE, 0.35), 0.4 * u, true)
-	var share: float = 1.0 - float(s.wait[slot]) / Rules.SUPPORT_WAIT
-	draw_arc(at, r * kick, -PI * 0.5, -PI * 0.5 + TAU * share, 32, SUN if ready else tone, 0.6 * u, true)
-	icon(self, String(Rules.POWERS[f.kit.apoio].icone), at + Vector2(r, r) * 0.72, Rules.tone(f.kit.apoio), r * 0.95)
+	var share := support_progress(s, slot)
+	if share > 0.0:
+		draw_arc(at, r * kick, -PI * 0.5, -PI * 0.5 + TAU * share, 32, SUN if ready else tone, 0.6 * u, true)
+	if s.wait[slot] > 0.0 and not game.drill:
+		words(str(ceili(s.wait[slot])), at, r * 1.1, PALE, true)
+	var badge := at + Vector2(r, r) * 0.75
+	draw_circle(badge, r * 0.44, Color("101629"))
+	icon(self, String(Rules.POWERS[f.kit.apoio].icone), badge, Rules.tone(f.kit.apoio), r * 0.78)
+
+func support_progress(side: Dictionary, slot: int) -> float:
+	return clampf(1.0 - float(side.wait[slot]) / float(side.wait_total[slot]), 0.0, 1.0)
 
 func _draw_clock(u: float) -> void:
 	var safe: Vector4 = UiKit.safe_margins(size)
@@ -1016,7 +1114,7 @@ func _half_sheet() -> VBoxContainer:
 	back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	back.stretch_mode = TextureRect.STRETCH_SCALE
 	back.anchor_right = 1.0 if tall() else 0.60
-	back.anchor_top = 0.42 if tall() else 0.0
+	back.anchor_top = minf(0.42, maxf(0.0, 1.0 - (122.0 * unit + UiKit.safe_margins(size).w) / size.y)) if tall() else 0.0
 	back.anchor_bottom = 1.0
 	add_child(back)
 	var safe: Vector4 = UiKit.safe_margins(size)
@@ -1211,7 +1309,9 @@ func show_pause(on: bool, help := false) -> void:
 	if game.drill and not help:
 		_drill_pause()
 		return
-	_menu = _sheet(0.76)
+	_menu = _sheet(0.88)
+	if help:
+		_menu.set_meta("ajuda", true)
 	_menu.add_child(_line(tr("PAUSA") if not game.netted() else tr("AJUDA"), 8.0 * unit, PALE, true))
 	var how := GridContainer.new()
 	how.columns = 2
@@ -1222,8 +1322,8 @@ func show_pause(on: bool, help := false) -> void:
 			[tr("REMATE"), tr("Os golpes deixam marcas no rival (os arcos à volta do ATAQUE). Acerta e MANTÉM o ATAQUE: viras-lhe as costas e elas rebentam. Marcas de robôs diferentes doem mais.")],
 			[tr("GUARDA"), tr("Defende.")],
 			[tr("FUGIR DE UM COMBO"), tr("GUARDA: apareces atrás dele (um losango). ENERGIA: afasta-o (45). Assistente: vem buscar-te. SALTO: no ar, endireita-te.")],
-			[tr("INVESTIDA"), tr("Corre para o rival, por cima dos disparos.")], [tr("ENERGIA"), tr("Mantém para carregar: paga as abilidades, a investida e a ultimate.")],
-			[tr("ASSISTENTES"), tr("Toca para os chamar: a meio de um combo, continuam-no com golpes deles. Mantém para trocar de líder.")], [tr("DESPERTAR"), tr("Sempre que quiseres. Outro toque desfaz.") if game.drill else tr("Com pouca vida, uma vez por ronda: a forma de elite.")]]:
+			[tr("INVESTIDA"), tr("Corre para o rival, por cima dos disparos.")], [tr("ENERGIA"), tr("Mantém para carregar. Usa energia nas habilidades, na investida e na ultimate.")],
+			[tr("ASSISTENTES"), tr("Toca para os chamar: a meio de um combo, continuam-no com golpes deles. Mantém para trocar de líder.")], [tr("DESPERTAR"), tr("Sempre que quiseres. Outro toque desfaz.") if game.drill else tr("Com %d%% de vida ou menos, transforma-te uma vez por ronda. Dos %d s de combate, o que sobrar passa para a ronda seguinte.") % [roundi(Rules.AWAKE_AT * 100.0), int(Rules.AWAKE_TIME)]]]:
 		how.add_child(_line(pair[0], 2.8 * unit, SUN, true))
 		var l := _line(pair[1], 2.3 * unit, PALE)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT

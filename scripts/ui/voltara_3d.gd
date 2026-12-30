@@ -547,8 +547,7 @@ var pictures_coming: Array[String] = []
 func show_rival_pictures(scene: String, skin: int) -> void:
 	rival_wanted = [scene, RivalStage.ART % skin]
 	for path in rival_wanted:
-		if ResourceLoader.exists(path) and not pictures_coming.has(path):
-			ResourceLoader.load_threaded_request(path)
+		if ResourceLoader.exists(path) and not pictures_coming.has(path) and ResourceLoader.load_threaded_request(path) == OK:
 			pictures_coming.append(path)
 	if not ResourceLoader.exists(rival_wanted[1]) and hud != null:
 		rival_stage.fighter_ready(hud.robot_art.get(skin))
@@ -563,6 +562,12 @@ func receive_pictures() -> void:
 			rival_stage.scene_ready(picture)
 		elif path == rival_wanted[1]:
 			rival_stage.fighter_ready(picture)
+
+func _exit_tree() -> void:
+	# O mapa pode ser substituído enquanto a imagem de um rival ainda vem do disco.
+	for path in pictures_coming:
+		ResourceLoader.load_threaded_get(path)
+	pictures_coming.clear()
 
 func close_spot() -> void:
 	spot_open = {}
@@ -731,19 +736,18 @@ func build_world() -> void:
 				arena_nodes[name] = mi
 	build_outer_world()
 	build_courts()
-	# As miniaturas antigas só servem a quem ainda não tem a nova: um APK só com robôs novos não as leva.
-	var old_minis := ResourceLoader.exists(DIR + "robos.glb")
-	if old_minis:
+	# Na versão compacta este ficheiro só contém os amigos da cidade.
+	if ResourceLoader.exists(DIR + "robos.glb"):
 		var tmp: Node = (load(DIR + "robos.glb") as PackedScene).instantiate()
 		for node in tmp.find_children("robo_*", "MeshInstance3D", true, false):
 			robot_meshes[int(String(node.name).trim_prefix("robo_"))] = (node as MeshInstance3D).mesh
 		tmp.free()
 	# No S23 e no PC, quem está redesenhado no jogo também o está no mapa.
-	if (level >= 2 or not old_minis) and ResourceLoader.exists(DIR + "robos_novos.glb"):
+	if (level >= 2 or not robot_meshes.has(0)) and ResourceLoader.exists(DIR + "robos_novos.glb"):
 		var fresh: Node = (load(DIR + "robos_novos.glb") as PackedScene).instantiate()
 		for node in fresh.find_children("robo_*", "MeshInstance3D", true, false):
 			var skin := int(String(node.name).get_slice("_", 1))
-			if Robots.use_new(String(Robots.NEW_ROBOTS.get(skin, ""))):
+			if not robot_meshes.has(skin) or Robots.use_new(String(Robots.NEW_ROBOTS.get(skin, ""))):
 				robot_meshes[skin] = (node as MeshInstance3D).mesh
 		fresh.free()
 	build_instances()
@@ -1222,10 +1226,10 @@ func focus_step(step: int) -> void:
 		sync()
 
 func _process(delta: float) -> void:
-	if not is_visible_in_tree():
-		return
 	if not pictures_coming.is_empty():
 		receive_pictures()
+	if not is_visible_in_tree():
+		return
 	for group in drifting:
 		var mm: MultiMesh = group[0]
 		var items: Array = group[1]

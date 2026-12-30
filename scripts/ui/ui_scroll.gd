@@ -118,9 +118,19 @@ func cancel() -> void:
 	dragging = false
 	velocity = Vector2.ZERO
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		cancel()
+
 func _process(dt: float) -> void:
-	if not is_instance_valid(target): return
-	if not target.is_visible_in_tree() or not surface.call().is_ancestor_of(target):
+	# Uma página reconstruída ou fechada a meio de um gesto já não vai
+	# receber o levantar do dedo. Liberta-o para a próxima página.
+	if not is_instance_valid(target):
+		if finger != -2 or dragging:
+			cancel()
+		return
+	var page = surface.call() if surface.is_valid() else null
+	if not is_instance_valid(page) or not target.is_visible_in_tree() or not page.is_ancestor_of(target):
 		cancel()
 		return
 	if finger != -2 or velocity.length() < 10: return

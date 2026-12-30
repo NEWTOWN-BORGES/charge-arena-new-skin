@@ -28,6 +28,7 @@ var body: Control
 var shine: Control
 var over: Control
 var sparks: Array = []
+var _pending := {}
 
 static func parts_of(index: int) -> Array:
 	if _parts.is_empty():
@@ -73,17 +74,22 @@ func path_of(index: int) -> String:
 
 ## Começa a ler as peças de um escalão sem parar o jogo.
 func prepare(index: int) -> void:
-	if index >= 0 and not sheets.has(index) and ResourceLoader.exists(path_of(index)):
-		ResourceLoader.load_threaded_request(path_of(index))
+	if index >= 0 and not sheets.has(index) and not _pending.has(index) and ResourceLoader.exists(path_of(index)):
+		if ResourceLoader.load_threaded_request(path_of(index)) == OK:
+			_pending[index] = true
 
 func sheet_of(index: int) -> Texture2D:
 	if index < 0:
 		return null
 	if not sheets.has(index):
 		var path := path_of(index)
-		var state := ResourceLoader.load_threaded_get_status(path)
-		sheets[index] = ResourceLoader.load_threaded_get(path) if state in [ResourceLoader.THREAD_LOAD_LOADED, ResourceLoader.THREAD_LOAD_IN_PROGRESS] else load(path)
+		sheets[index] = ResourceLoader.load_threaded_get(path) if _pending.erase(index) else load(path)
 	return sheets[index]
+
+func _exit_tree() -> void:
+	for index in _pending:
+		ResourceLoader.load_threaded_get(path_of(index))
+	_pending.clear()
 
 func forget_others() -> void:
 	# Só ficam na memória o que se vê e aquele em que se transforma.
@@ -129,6 +135,11 @@ func refresh() -> void:
 
 func _process(dt: float) -> void:
 	if tier < 0 or not is_visible_in_tree():
+		if not _pending.is_empty():
+			for index in _pending.keys():
+				if ResourceLoader.load_threaded_get_status(path_of(index)) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+					ResourceLoader.load_threaded_get(path_of(index))
+					_pending.erase(index)
 		return
 	clock += dt
 	if t >= 0.0:

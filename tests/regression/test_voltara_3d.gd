@@ -32,7 +32,13 @@ func run():
 	var map = hud.city_map
 	check(map.get_script() == Map3D, "o HUD usa o mapa 3D no PC")
 	check(map.arena_nodes.size() >= 19 and map.arena_nodes.keys().any(func(n): return String(n).ends_with("_noite")), "arenas e arenas da noite")
-	check(map.robot_meshes.size() >= 70, "rivais em miniatura")
+	# As versões compactas não incluem os pilotos retirados. Cada pedestal
+	# que continua no mapa tem de ter a miniatura certa nas duas temporadas.
+	for skin in Map3D.Skins.in_game:
+		check(map.robot_meshes.has(skin), "miniatura do lutador %d" % skin)
+	for period in ["dia", "noite"]:
+		for key in map.data.amigos[period]:
+			check(map.robot_meshes.has(int(key)), "miniatura do amigo %s de %s" % [key, period])
 	check(map.ROAD.size() == Story.ORDER.size(), "um sítio por passo")
 	for at in map.ROAD:
 		check(at != Vector3.ZERO, "o passo tem sítio")
@@ -88,4 +94,6 @@ func run():
 	check(absf(map.focus.x) <= 600.0 and absf(map.focus.y) <= 600.0, "arrasto pára no limite")
 	if not failed:
 		print("VOLTARA_3D_PASS ", map.ROAD.size(), " passos, ", map.rival_at.size(), " rivais, ", map.arena_nodes.size(), " arenas")
+	game.queue_free()
+	await process_frame
 	quit(1 if failed else 0)

@@ -44,6 +44,7 @@ var tone := Color.CYAN
 var spot := Vector2.ZERO             # o meio da faixa, no ecrã
 var turns: Dictionary = {}           # a vez de cada robô na lista das frases
 var pictures: Dictionary = {}        # as imagens desta partida, já carregadas
+var _pending := {}
 var warming := 0
 var blank: ImageTexture
 
@@ -97,8 +98,8 @@ func prepare(skins: Array) -> void:
 		var key := int(one)
 		if pictures.has(key):
 			kept[key] = pictures[key]
-		elif ResourceLoader.exists(ART % key):
-			ResourceLoader.load_threaded_request(ART % key)
+		elif _pending.has(key) or (ResourceLoader.exists(ART % key) and ResourceLoader.load_threaded_request(ART % key) == OK):
+			_pending[key] = true
 			kept[key] = null
 	pictures = kept
 	if age >= STAY + LEAVE and not skins.is_empty():
@@ -117,9 +118,22 @@ func prepare(skins: Array) -> void:
 
 func picture(key: int) -> Texture2D:
 	if pictures.get(key) == null and ResourceLoader.exists(ART % key):
-		var asked := ResourceLoader.load_threaded_get_status(ART % key) in [ResourceLoader.THREAD_LOAD_IN_PROGRESS, ResourceLoader.THREAD_LOAD_LOADED]
-		pictures[key] = ResourceLoader.load_threaded_get(ART % key) if asked else load(ART % key)
+		pictures[key] = ResourceLoader.load_threaded_get(ART % key) if _pending.erase(key) else load(ART % key)
 	return pictures.get(key)
+
+## Cada cartão recolhe os pedidos que fez, mesmo que a partida acabe
+## sem uma ultimate ou a equipa mude antes de chegar o desenho.
+func _collect(wait := false) -> void:
+	for key in _pending.keys():
+		var path := ART % key
+		if wait or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			var texture := ResourceLoader.load_threaded_get(path)
+			_pending.erase(key)
+			if pictures.has(key):
+				pictures[key] = texture
+
+func _exit_tree() -> void:
+	_collect(true)
 
 ## A cor do poder de cada um.
 static func hue(key: int, power: String) -> Color:
@@ -170,12 +184,14 @@ func quiet() -> void:
 	age = 10.0
 	warming = 0
 	hide()
-	set_process(false)
+	set_process(not _pending.is_empty())
 
 func busy() -> bool:
 	return visible and age < STAY + LEAVE
 
 func _process(dt: float) -> void:
+	if not _pending.is_empty():
+		_collect()
 	if warming > 0:
 		# Fora de vista: só para a placa gráfica preparar os três desenhos.
 		warming -= 1

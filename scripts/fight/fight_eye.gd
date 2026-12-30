@@ -376,9 +376,12 @@ func _menu(cam: Camera3D, real: float) -> void:
 	axis += real * 0.35
 	var tall: bool = game.hud.tall()
 	var at := Vector3(0.35 * sin(axis), (1.35 if not tall else 2.5) + 0.08 * sin(axis * 0.7), 7.4 if not tall else 9.2)
+	# Nos ecrãs verticais mais curtos, abrir o plano antes de o título tapar os pés.
+	var compact := 1.0 - smoothstep(1.76, 2.10, game.hud.size.y / maxf(game.hud.size.x, 1.0)) if tall else 0.0
+	at.z += compact * 1.2
 	cam.fov = 40.0 if not tall else 46.0
 	# A equipa fica do lado que o menu deixa livre: à direita, ou em cima.
-	cam.look_at_from_position(at, Vector3(0, 1.12 if not tall else -1.05, 0), Vector3.UP)
+	cam.look_at_from_position(at, Vector3(0, 1.12 if not tall else -1.05 - compact * 0.95, 0), Vector3.UP)
 	cam.h_offset = -1.75 if not tall else 0.0
 	for k in game.models.size():
 		game.models[k].position.x = move_toward(game.models[k].position.x, [0.0, -1.0, 1.0][k] * (1.45 if not tall else 1.15), real * 3.0)

@@ -3795,8 +3795,46 @@ func refresh_menu_level() -> void:
 	show_level_strip()
 	queue_redraw()
 
+## As páginas mudam de ordem quando se abrem. O botão Voltar e os gestos
+## de deslocação têm de atingir a mesma página, mesmo sobre o mapa ou a pausa.
+func front_page() -> Control:
+	var front: Control = null
+	for page in [powers_overlay, pause_overlay, video_overlay, bosses_overlay, skins_overlay,
+			levels_overlay, pvp_overlay, credits_overlay, ranked_screen, privacy_overlay, duel_room]:
+		if is_instance_valid(page) and page.visible and (front == null or page.get_index() > front.get_index()):
+			front = page
+	return front if front != null else menu
+
+func close_front_page() -> bool:
+	var page := front_page()
+	if page == credits_overlay:
+		credits_overlay.hide()
+	elif page == video_overlay:
+		close_video()
+	elif page == powers_overlay:
+		if power_sheet.visible:
+			close_power_sheet()
+		else:
+			close_powers()
+	elif page == ranked_screen:
+		ranked_screen.close()
+	elif page == skins_overlay:
+		if not hangar_back():
+			close_skins()
+	elif page == levels_overlay:
+		close_levels()
+	elif page == pvp_overlay:
+		close_pvp()
+	elif page == bosses_overlay:
+		leave_map()
+	elif page == menu and lobby.sheet.visible:
+		lobby.close_sheet()
+	else:
+		return false
+	return true
+
 func menu_overlay_open() -> bool:
-	return video_overlay.visible or skins_overlay.visible or pvp_overlay.visible or levels_overlay.visible or powers_overlay.visible or lobby.sheet.visible
+	return front_page() != menu or lobby.sheet.visible
 
 func lobby_stage() -> Rect2:
 	# Where the lobby shows your pilot: the whole band over the keys on a phone, the room right of them on a wide screen.

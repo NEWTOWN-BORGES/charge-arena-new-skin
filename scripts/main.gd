@@ -142,7 +142,11 @@ func configure_test_access(enabled: bool) -> void:
 	campaign.unlock_all = true
 	cosmetics.unlock_all = true
 
+var _previous_quit_on_back := true
+
 func _ready() -> void:
+	_previous_quit_on_back = get_tree().quit_on_go_back
+	get_tree().quit_on_go_back = false
 	PcLook.start(get_viewport())
 	# The look is chosen before anything is built (the comic look on trial, from Options).
 	VideoSettings.early_look()
@@ -334,11 +338,7 @@ func _ready() -> void:
 	var scroll_gestures = preload("res://scripts/ui/ui_scroll.gd").new()
 	scroll_gestures.name = "ScrollGestures"
 	scroll_gestures.surface = func():
-		# Topmost first: the shop can open over the story, both over the lobby. The
-		# quick-play map strip was missing, so its list would not drag.
-		for overlay in [hud.powers_overlay, hud.pause_overlay, hud.video_overlay, hud.bosses_overlay, hud.skins_overlay, hud.levels_overlay, hud.pvp_overlay]:
-			if is_instance_valid(overlay) and overlay.visible: return overlay
-		return hud.menu
+		return feel_panel if is_instance_valid(feel_panel) and feel_panel.visible else hud.front_page()
 	hud.add_child(scroll_gestures)
 	arena.show()
 	for arg in OS.get_cmdline_user_args():
@@ -1435,24 +1435,22 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
 		save_skins()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		# The VS screen lasts under two seconds: back waits for the match it announces.
-		if match_intro != null:
-			return
-		# Back during a tutorial skips it, like its own SALTAR.
-		if hud.tutorial_running():
-			hud.tutorial.close(true)
-			return
-		# Back during a story conversation skips it too.
-		if hud.story_talk_running():
-			hud.story_talk.close(true)
-			return
-		# On the map, back goes one step too: what is open over it (the drawer, a list, a place's card), then the home.
-		if hud.bosses_overlay.visible:
-			hud.leave_map()
-			return
-		# In the hangar, back goes one step: the workshop, then the pilot's page, then the collection.
-		if hud.skins_overlay.visible and hud.hangar_back():
-			return
+		_go_back()
+
+func _go_back() -> void:
+	if not is_instance_valid(hud) or match_intro != null or hud.map_loading or hud.privacy_prompt_open():
+		return
+	if is_instance_valid(feel_panel) and feel_panel.visible:
+		feel_panel.hide()
+	elif hud.tutorial_running():
+		hud.tutorial.close(true)
+	elif hud.story_talk_running():
+		hud.story_talk.close(true)
+	elif hud.close_front_page():
+		return
+	elif pve_paused:
+		resume_pve()
+	elif mode != "menu" or hud.in_room():
 		request_menu()
 
 ## Who announces this match on the Wi-Fi, or looks for the others' (lan_finder.gd).
@@ -1878,23 +1876,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if slot >= 0:
 			hud.request_power(slot)
 			return
-	if event.is_pressed() and event is InputEventKey and event.keycode == KEY_ESCAPE:
-		if hud.video_overlay.visible:
-			hud.close_video()
-		elif hud.skins_overlay.visible:
-			# A pilot's page goes back to the collection first.
-			if not hud.hangar_back():
-				hud.close_skins()
-		elif hud.levels_overlay.visible:
-			hud.close_levels()
-		elif hud.powers_overlay.visible:
-			hud.close_powers()
-		elif hud.pvp_overlay.visible:
-			hud.close_pvp()
-		elif pve_paused:
-			resume_pve()
-		else:
-			request_menu()
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		_go_back()
 
 func dress_pilots(team: int) -> void:
 	# The local pilot wears the chosen skin and its OFICINA looks; the rival stays default
@@ -2422,6 +2405,7 @@ func change_feedback(camera: int, haptics: bool, automatic: bool, volume: float)
 ## The music and the arena have just been stopped (each player does it as it leaves): the sound's own thread gets the moment it
 ## needs to let go of them, or the engine closes with their files still open.
 func _exit_tree() -> void:
+	get_tree().quit_on_go_back = _previous_quit_on_back
 	OS.delay_msec(45)
 
 func change_place_volume(volume: float) -> void:

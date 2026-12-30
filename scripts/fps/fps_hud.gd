@@ -165,7 +165,7 @@ func _press(key: String, on: bool, wish) -> void:
 				wish.move = Vector2.ZERO
 				wish.run = false
 		"fire", "fire2":
-			wish.fire = on
+			wish.fire = on or auto_on or _roles.values().has("fire") or _roles.values().has("fire2")
 		"aim":
 			if on:
 				_aim_on = not _aim_on
@@ -192,15 +192,13 @@ func _press(key: String, on: bool, wish) -> void:
 			wish.lean = (-1.0 if key == "leanl" else 1.0) if on else 0.0
 		"pause":
 			if on:
-				_roles.clear()
 				duel.pause(true)
 		"view":
 			if on:
 				duel.change_view()
 		"turn":
 			if on:
-				_roles.clear()
-				wish.clear()
+				_release_inputs()
 				duel.turn_screen(not duel.upright)
 
 func _key(event: InputEventKey, wish) -> void:
@@ -242,6 +240,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and duel != null:
 		if duel.phase == "menu":
 			duel.quit_match()
+		elif duel.phase == "fim":
+			_back_to_menu()
 		elif duel.paused:
 			duel.pause(false)
 		else:
@@ -263,7 +263,7 @@ func _process(dt: float) -> void:
 		walk += Vector2(int(Input.is_physical_key_pressed(KEY_RIGHT)) - int(Input.is_physical_key_pressed(KEY_LEFT)), int(Input.is_physical_key_pressed(KEY_UP)) - int(Input.is_physical_key_pressed(KEY_DOWN)))
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			duel.me.wish.move = walk.limit_length(1.0)
-	if duel != null and duel.me != null and duel.auto_fire and touch and duel.phase == "joga":
+	if duel != null and duel.me != null and not duel.paused and duel.auto_fire and touch and duel.phase == "joga":
 		# Tiro automático: dispara com a mira em cima do rival.
 		if duel.over_target:
 			duel.me.wish.fire = true
@@ -526,11 +526,22 @@ func open_menu() -> void:
 		duel.start(duel.skin, duel.level), 6.5 * unit))
 	_menu.add_child(last)
 
+## Os toques largados durante uma pausa já não chegam ao campo.
+func _release_inputs() -> void:
+	_roles.clear()
+	auto_on = false
+	_aim_on = false
+	_low = false
+	if duel != null and duel.me != null:
+		duel.me.wish.clear()
+		duel.me.wish.low = false
+
 func show_pause(on: bool) -> void:
 	_drop(_pause)
 	_pause = null
 	if not on:
 		return
+	_release_inputs()
 	_pause = _sheet(0.72)
 	_pause.add_child(_line(tr("PAUSA"), 10 * unit, PALE, true))
 	var feel := _row()
@@ -555,6 +566,7 @@ func show_pause(on: bool) -> void:
 	_pause.add_child(last)
 
 func show_result() -> void:
+	_release_inputs()
 	_drop(_pause)
 	_pause = _sheet(0.66)
 	var won: bool = duel.score[0] > duel.score[1]

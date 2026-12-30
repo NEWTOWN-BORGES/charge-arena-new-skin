@@ -20,10 +20,6 @@ func clear() -> void:
 		if is_instance_valid(item.node):
 			item.node.queue_free()
 		_drop(item)
-	for z in fields:
-		_drop(z)
-	fields = []
-	beams = []
 	turrets = []
 
 ## A simulação dos disparos pára durante as cenas e o K.O. Nenhum projétil
@@ -39,12 +35,11 @@ func clear_shots() -> void:
 			if is_instance_valid(node):
 				node.queue_free()
 	_wait.clear()
-	# A broca, o íman e o arpéu continuam presos à mão mesmo depois de acertar.
-	# A sucata ainda por lançar também acompanha o piloto.
-	for k in range(fields.size() - 1, -1, -1):
-		if fields[k].kind in ["puxa", "recolhe", "broca", "sucata"]:
-			_drop(fields[k])
-			fields.remove_at(k)
+	# Os avisos no chão acabam durante a cena. Nem as pedras do poço
+	# ficam suspensas nem a onda retoma sem aviso quando a luta volta.
+	for z in fields:
+		_drop(z)
+	fields.clear()
 	for beam in beams:
 		game.grand.cut(beam.ray, beam.turn)
 	beams.clear()
@@ -155,6 +150,9 @@ func decoy(f) -> void:
 # ---- o que cada abilidade faz no seu instante `n`
 
 func fire(f, what: String, n: int) -> void:
+	# A pose de um assistente pode acabar durante uma cena ou depois do sino.
+	if game.phase != "luta":
+		return
 	var enemy = f.foe()
 	var look = game.look
 	var tone: Color = Rules.tone(what)
@@ -325,12 +323,12 @@ func fire(f, what: String, n: int) -> void:
 			_sun(f.chest() + flat * 1.2 + Vector3(0, 1.2, 0), flat)
 			game.sound.at("chama", f.chest(), 0.8, 1.3)
 			game.sound.at("solta", f.chest(), 0.7, 1.5)
-			if f.far() < 7.5 and f.ahead().dot((enemy.position - f.position).normalized()) > 0.2:
+			if enemy.safe <= 0.0 and f.far() < 7.5 and f.ahead().dot((enemy.position - f.position).normalized()) > 0.2:
 				if enemy.state == "guarda":
 					enemy.guarding = false
 					enemy.loose()                # de olhos fechados não se defende
-				game.strike(f, enemy, blow(24.0, "medio", tone, {"forte": true, "para": 0.08, "atordoa": 1.35}))
-				if enemy.team == game.my_team:
+				var got: String = game.strike(f, enemy, blow(24.0, "medio", tone, {"forte": true, "para": 0.08, "atordoa": 1.35}))
+				if got == "acerta" and enemy.team == game.my_team:
 					game.hud.dazzle(0.8)
 		"iman":
 			game.sound.at("iman", from, 1.1)
@@ -471,6 +469,7 @@ func _tick_shots(dt: float) -> void:
 		if s.home > 0.0:
 			var want: Vector3 = (enemy.chest() - s.at).normalized() * maxf((s.vel as Vector3).length(), 15.0)
 			s.vel = (s.vel as Vector3).lerp(want, minf(s.home * dt, 1.0))
+		var before: Vector3 = s.at
 		s.at += s.vel * dt
 		var node: Node3D = s.node
 		node.position = s.at
@@ -488,9 +487,15 @@ func _tick_shots(dt: float) -> void:
 		if s.kind == "gancho":
 			game.props.stretch(s.cord, s.by.mouth(), s.at - (s.vel as Vector3).normalized() * 0.42, 0.10, 0.17, s.life)
 		var done: bool = s.life <= 0.0 or s.at.y < 0.02 or Vector2(s.at.x, s.at.z).length() > game.map.radius + 1.2
-		if (s.at as Vector3).distance_to(enemy.chest()) < s.size + 0.62:
-			var got: String = game.strike(s.by, enemy, s.h, s.at - (s.vel as Vector3).normalized())
+		# A 30 FPS a bala pode atravessar o ombro entre duas imagens. Testar
+		# todo o trajeto também conserva o lado certo da guarda à queima-roupa.
+		var chest: Vector3 = enemy.chest()
+		var contact := Geometry3D.get_closest_point_to_segment(chest, before, s.at)
+		if contact.distance_to(chest) < s.size + 0.62:
+			var got: String = game.strike(s.by, enemy, s.h, contact - (s.vel as Vector3).normalized())
 			if got != "nada":
+				s.at = contact
+				node.position = contact
 				done = true
 				if s.kind == "gancho":
 					game.sound.at("crava", s.at, 1.0, 0.8)
@@ -521,7 +526,8 @@ func _tick_fields(dt: float) -> void:
 			continue
 		var z: Dictionary = fields[k]
 		var f = z.by
-		if z.kind in ["puxa", "recolhe", "broca", "sucata"] and (not _holding(f) or (z.has("target") and z.target != f.foe())):
+		var escaped: bool = z.has("target") and (z.target != f.foe() or not z.target.trapped())
+		if escaped or (z.kind in ["puxa", "recolhe", "broca", "sucata"] and not _holding(f)):
 			_drop(z)
 			fields.remove_at(k)
 			continue
@@ -583,9 +589,11 @@ func _tick_fields(dt: float) -> void:
 				if f.state in ["abilidade", "apoio"]:
 					z.nodes[0].transform = Transform3D(Props.facing(z.way, z.t * 46.0, 1.15 * minf(z.t * 12.0, 1.0) + 0.01), f.mouth() + z.way * 0.30)
 					f.vel = z.way * 14.0 + Vector3.UP * f.vel.y
-					z.bite -= dt
+					# Preservar a fração do passo que sobrou, sem acumular golpes
+					# durante a aproximação se a broca ainda não chegou ao rival.
+					z.bite = maxf(z.bite, 0.0) - dt
 					if z.bite <= 0.0 and _near(f, 2.3, 1.8):
-						z.bite = 0.085
+						z.bite += 0.085
 						z.n += 1
 						f.vel = z.way * 5.0 + Vector3.UP * f.vel.y
 						game.strike(f, enemy, blow(13.0, "leve", Rules.tone("broca"), {"para": 0.02, "atordoa": 0.34}))
@@ -665,7 +673,7 @@ func _tick_beams(dt: float) -> void:
 			game.grand.aim(b.ray, from, to)
 		game.fx.glow(from, b.tone, 0.9, 0.06)
 		if b.bite <= 0.0:
-			b.bite = 0.125
+			b.bite += 0.125  # conservar a cadência também a 30 FPS
 			b.n += 1
 			game.sound.at("laser_tique", from, 0.25)
 			if hits:
@@ -677,7 +685,7 @@ func _tick_turrets(dt: float) -> void:
 		var t: Dictionary = turrets[k]
 		var enemy = t.by.foe()
 		t.left -= dt
-		t.cool -= dt
+		t.cool = maxf(t.cool, 0.0) - dt
 		if t.left <= 0.0:
 			game.look.explosion(t.at, 1.1, Color("ffb05a"))
 			game.sound.at("explode", t.at, 0.5, 1.35)
@@ -689,7 +697,7 @@ func _tick_turrets(dt: float) -> void:
 		t.gun.rotation.y = lerp_angle(t.gun.rotation.y, atan2(to.x, to.z), minf(dt * 9.0, 1.0))
 		t.rotor.rotate_object_local(Vector3.BACK, 24.0 * dt)
 		if t.cool <= 0.0 and to.length() < 15.0:
-			t.cool = 0.42
+			t.cool += 0.42
 			var node: Node3D = game.look.Light.ball(self, muzzle, 0.11, Rules.tone("torre"))
 			_launch(t.by, node, muzzle, to.normalized() * 24.0, 0.42, blow(11.0, "leve", Rules.tone("torre"), {"para": 0.015, "brilho": 0.6, "atordoa": 0.26}), 0.8, 0.0)
 			game.fx.muzzle(muzzle, to.normalized(), Rules.tone("torre"), 0.04, 1, 0.4)

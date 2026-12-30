@@ -260,5 +260,8 @@ func run() -> void:
 	# Todos os aparelhos têm o mapa 3D (o A15 e o 15C numa versão leve).
 	check(Map3D.wanted(["mobile"]) and Map3D.wanted(["mobile", "s23"]), "O mapa 3D vai para todos os telemóveis")
 	await check_guard(game)
+	game.queue_free()
+	await process_frame
+	await create_timer(0.5).timeout
 	print("WORLD_HUB failures=", failures)
 	quit(failures)

@@ -816,13 +816,18 @@ func _tile(skill: String, data: Dictionary, side: float) -> Button:
 		open_buy())
 	return b
 
+func _release_inputs() -> void:
+	super._release_inputs()
+	board = false
+	if duel != null and duel.my_id >= 0 and duel.my_id < duel.info.size():
+		duel.info[duel.my_id].using = false
+
 func open_buy() -> void:
 	close_buy()
 	if duel.phase != "conta":
 		return
 	var data: Dictionary = duel.info[duel.my_id]
-	_roles.clear()
-	duel.me.wish.clear()
+	_release_inputs()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_shop = _sheet(0.62)
 	_shop.add_theme_constant_override("separation", int(1.5 * unit))
@@ -890,10 +895,15 @@ func close_buy() -> void:
 	if duel != null and duel.phase in ["joga", "conta"] and not duel.paused:
 		duel._mouse()
 
+func _back_to_menu() -> void:
+	_drop(_pause)
+	_pause = null
+	duel.back_to_menu()
+
 func show_result() -> void:
+	_release_inputs()
 	_drop(_pause)
 	close_buy()
-	board = false
 	_pause = _sheet(0.7)
 	var mine: int = duel.score[duel.my_team]
 	var theirs: int = duel.score[1 - duel.my_team]
@@ -903,10 +913,7 @@ func show_result() -> void:
 	var g = duel.me.gun
 	_pause.add_child(_line(tr("Abates %d · baixas %d · na cabeça %d") % [d.kills, d.deaths, g.heads], 3.6 * unit, PALE))
 	var last := _row()
-	last.add_child(_plate(tr("MENU"), false, func():
-		_drop(_pause)
-		_pause = null
-		duel.back_to_menu()))
+	last.add_child(_plate(tr("MENU"), false, _back_to_menu))
 	if duel.net.role == "client":
 		_pause.add_child(_line(tr("O anfitrião pode começar outra"), 3.2 * unit, SUN))
 	else:

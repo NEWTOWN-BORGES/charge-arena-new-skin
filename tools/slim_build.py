@@ -134,6 +134,27 @@ def wanted_parts(root: Path, names: set[str]) -> set[str]:
     return keep | {n for n in names if n.startswith("lo_") and n[3:] in keep}
 
 
+def keep_map_friends(root: Path) -> None:
+    # O elenco redesenhado só tem os lutadores. Os amigos do mapa vivem
+    # no ficheiro antigo, mesmo quando nenhum dos pilotos antigos vai no APK.
+    folder = root / "art/voltara"
+    old, fresh = folder / "robos.glb", folder / "robos_novos.glb"
+    if not (old.exists() and fresh.exists()):
+        return
+    friends = json.loads((folder / "mapa.json").read_text())["amigos"]
+    roster = {node["name"].split("_")[1] for node in read_glb(fresh)[0]["nodes"]
+              if node.get("name", "").startswith("robo_")}
+    keep = {f"robo_{key}" for season in friends.values() for key in season if key not in roster}
+    if keep:
+        strip(old, keep)
+        actual = {node.get("name") for node in read_glb(old)[0]["nodes"]}
+        if not keep.issubset(actual):
+            raise ValueError(f"Faltam miniaturas no mapa: {keep - actual}")
+    else:
+        old.unlink()
+        old.with_suffix(".glb.import").unlink(missing_ok=True)
+
+
 def main() -> None:
     root = Path(sys.argv[1]).resolve()
     assert not (root / ".git").exists(), "só na cópia de exportação"
@@ -155,9 +176,7 @@ def main() -> None:
                 if re.match(rf"^{name}(_[a-z]+)?\.png(\.import)?$", picture.name):
                     gone += picture.stat().st_size
                     picture.unlink()
-    for name in ("art/voltara/robos.glb", "art/voltara/robos.glb.import"):
-        if (root / "art/voltara/robos_novos.glb").exists():
-            (root / name).unlink(missing_ok=True)
+    keep_map_friends(root)
     for name in GONE_ARENAS:
         for picture in (root / name, root / f"{name}.import"):
             picture.unlink(missing_ok=True)

@@ -367,7 +367,7 @@ func start(mine: Array, p_level: int, theirs: Array = []) -> void:
 	forms.warm(pilots.map(func(f): return f.base))
 
 func _drop() -> void:
-	hud.release_inputs()
+	hud.reset_round()
 	powers.clear()
 	flora.clear()
 	garden.clear()
@@ -397,7 +397,7 @@ func _drop() -> void:
 	me = null
 
 func next_round() -> void:
-	hud.release_inputs()
+	hud.reset_round()
 	round_no += 1
 	powers.clear()
 	flora.clear()
@@ -429,6 +429,7 @@ func next_round() -> void:
 		side.swaps = float(Rules.SWAPS)
 		side.free_wait = 0.0
 		side.wait = [0.0, 0.0, 0.0]
+		side.wait_total = [Rules.SUPPORT_WAIT, Rules.SUPPORT_WAIT, Rules.SUPPORT_WAIT]
 		side.lead_wait = 0.0
 		side.combo = 0
 		side.combo_hurt = 0.0
@@ -639,7 +640,9 @@ func step(real: float) -> void:
 		f._trail.tick(dt)
 	forms.carry(dt)
 	for side in sides:
-		side.shown = move_toward(side.shown, side.life, real * (90.0 if side.combo_t <= 0.0 else 0.0))
+		# A faixa branca acumula os danos que esta equipa recebeu no combo do rival.
+		if phase != "luta" or sides[1 - side.team].combo_t <= 0.0:
+			side.shown = move_toward(side.shown, side.life, real * 90.0)
 	me = leader(my_team)
 	eye.tick(real)
 	map.follow(camera)
@@ -748,15 +751,20 @@ func _part_them() -> void:
 		return
 	var d := Vector2(b.position.x - a.position.x, b.position.z - a.position.z)
 	var far := d.length()
-	if far < 0.95:
-		var way := d / far if far > 0.01 else Vector2(0, 1)
-		var push := (0.95 - far) * 0.5
-		a.position -= Vector3(way.x, 0, way.y) * push
-		b.position += Vector3(way.x, 0, way.y) * push
-		# À beira do ringue o empurrão não tira ninguém para fora.
-		for f in [a, b]:
-			var flat := Vector2(f.position.x, f.position.z).limit_length(map.radius)
-			f.position = Vector3(flat.x, f.position.y, flat.y)
+	const HALF_GAP := 0.475
+	if far < HALF_GAP * 2.0:
+		var way := d / far if far > 0.0001 else Vector2(0, 1)
+		# Conservar a distância mesmo junto à barreira. O ponto médio tem de
+		# deixar espaço para os dois corpos ao longo desta corda do ringue.
+		var mid := Vector2(a.position.x, a.position.z) + d * 0.5
+		var square: float = map.radius * map.radius
+		var along := mid.dot(way)
+		var across := (mid - way * along).limit_length(sqrt(square - HALF_GAP * HALF_GAP))
+		var room := maxf(0.0, sqrt(maxf(0.0, square - across.length_squared())) - HALF_GAP)
+		mid = across + way * clampf(along, -room, room)
+		var offset := way * HALF_GAP
+		a.position = Vector3(mid.x - offset.x, a.position.y, mid.y - offset.y)
+		b.position = Vector3(mid.x + offset.x, b.position.y, mid.y + offset.y)
 
 ## Nas cenas das ultimates ninguém sai do ringue, por mais pequeno que seja o campo.
 func _keep_in() -> void:
@@ -785,11 +793,13 @@ func strike(att, vic, h: Dictionary, from := Vector3.INF) -> String:
 	var kind: String = h.tipo
 	if vic.state == "guarda" and vic.ahead().dot(way) < 0.2 and kind != "agarra":
 		if vic.t < Rules.PERFECT and from == Vector3.INF and vic.skin != Rules.DUMMY:
-			# Mesmo em cima do golpe: quem bateu é que cambaleia.
-			att.vel = -way * 8.0
-			att.enter("atingido")
-			att.stun = 0.75
-			att.play("leva_a", 1.0, 0.03)
+			# Um efeito retardado ainda pode ser aparado, mas não traz de volta
+			# um assistente que já saiu da arena.
+			if att.state != "fora":
+				att.vel = -way * 8.0
+				att.enter("atingido")
+				att.stun = 0.75
+				att.play("leva_a", 1.0, 0.03)
 			his.energy = minf(his.energy + 10.0, Rules.ENERGY)
 			impact(at, -way, Color("fff2b8"), 1.1, 0.10)
 			slow_motion(0.35, 0.22)
@@ -1361,6 +1371,7 @@ func rescue(team: int, slot: int) -> bool:
 	side.lead_wait = Rules.LEAD_WAIT
 	for k in 3:
 		side.wait[k] = maxf(side.wait[k], Rules.RESCUE_WAIT)
+		side.wait_total[k] = Rules.RESCUE_WAIT
 	if side.awake_t > 0.0:
 		_sleep(side)
 	f.place(map.near(enemy.position + way.rotated(Vector3.UP, 1.15) * 2.0), enemy.position)
@@ -1403,6 +1414,7 @@ func call_support(team: int, slot: int) -> bool:
 	if f.state != "fora" or boss.state in ["preso", "ult"]:
 		return false
 	side.wait[slot] = Rules.SUPPORT_WAIT
+	side.wait_total[slot] = Rules.SUPPORT_WAIT
 	side.bar = minf(side.bar + 6.0, Rules.TEAM_COST)
 	var enemy = boss.foe()
 	var what: String = f.kit.apoio

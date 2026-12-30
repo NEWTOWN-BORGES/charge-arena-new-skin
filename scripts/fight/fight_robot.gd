@@ -536,6 +536,7 @@ func tick(dt: float) -> void:
 		return
 	t += dt
 	hurt_age += dt
+	blind = maxf(blind - dt, 0.0)
 	safe = maxf(safe - dt, 0.0)
 	armor = maxf(armor - dt, 0.0)
 	_shot_in = maxf(_shot_in - dt, 0.0)
@@ -571,7 +572,11 @@ func tick(dt: float) -> void:
 		"atingido":
 			_slow(dt, 5.5)
 			if t >= stun:
-				loose()
+				# Uma defesa perfeita interrompe o apoio antes da saída habitual.
+				if game.leader(team) == self:
+					loose()
+				else:
+					game.support_done(self)
 		"quebrada":
 			_slow(dt, 6.0)
 			motion.stun = move_toward(motion.stun, 1.0, dt * 6.0)
@@ -639,8 +644,7 @@ func _free_move(dt: float) -> void:
 		return
 	if take("investida") and dash():
 		return
-	if take("salto"):
-		jump()
+	if take("salto") and jump():
 		return
 	if take("ataque"):
 		start_attack("base" if ground else "ar", 0)
@@ -729,9 +733,9 @@ func _dashing(dt: float) -> void:
 			var round := Vector3(-edge.y, 0, edge.x).normalized()
 			out = (out + round * (3.0 if round.dot(out) >= 0.0 else -3.0)).normalized()
 		vel = out * 16.0 + Vector3.UP * vel.y
-		if take("salto"):
-			jump()
-		elif t > 0.18 and wants("ataque") or t > 0.34 or gap > 10.5:
+		if take("salto") and jump():
+			return
+		if t > 0.18 and wants("ataque") or t > 0.34 or gap > 10.5:
 			vel *= 0.35
 			loose()
 		return
@@ -746,7 +750,7 @@ func _dashing(dt: float) -> void:
 		if _next_shade <= 0.0:
 			_next_shade = 0.07
 			game.skimmed(self)
-	if take("salto"):
+	if take("salto") and jumps < 2:
 		vel *= 0.4
 		jump()
 		return
@@ -804,7 +808,7 @@ func _shadow_dash(dt: float, enemy, to: Vector3, gap: float, way: Vector3) -> vo
 	if _next_shade <= 0.0:
 		_next_shade = 0.055
 		game.ninja.shade(self, 0.20, 0.8)
-	if take("salto"):
+	if take("salto") and jumps < 2:
 		vel *= 0.4
 		jump()
 		return
@@ -1203,7 +1207,6 @@ func _shot_clip() -> String:
 	return "dispara" if not ninja() else ("nin_kunai" if _shots % 2 == 0 else "nin_kunai_b")
 
 func _guarding(dt: float) -> void:
-	blind = maxf(blind - dt, 0.0)
 	if blind <= 0.0:
 		face(foe().position, dt, 25.0)
 	_slow(dt, 9.0)

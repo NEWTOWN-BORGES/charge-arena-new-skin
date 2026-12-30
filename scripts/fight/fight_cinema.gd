@@ -1381,6 +1381,11 @@ func _mark(g) -> void:
 func awaken(f) -> void:
 	_f = f
 	_v = f.foe()
+	# A corrida da ultimate é um ato de duração limitada. Se o despertar a
+	# interromper, o ato acaba durante a cena e já não pode soltar o rival.
+	if _v.state == "ult":
+		_v.vel = Vector3.ZERO
+		_missed(_v)
 	_kind = "desperta"
 	_t = 0.0
 	_next = 0
