@@ -401,7 +401,8 @@ func held() -> bool:
 	return state == "preso" and game.arts.held(self)
 
 func pace() -> float:
-	return float(kit.ritmo) * (1.12 if awake else 1.0)
+	var base_rate := float(kit.get("ritmo_ataque", kit.ritmo)) if state == "ataque" else float(kit.ritmo)
+	return base_rate * (1.12 if awake else 1.0)
 
 # ---- os botões
 

@@ -199,27 +199,28 @@ const ULTS := {
 # base: carregar em ATAQUE; ao terceiro golpe, a alavanca muda o fim: cima (lança para o ar), baixo (contra o chão), lado (longe).
 # ar: os golpes no ar. choque: o golpe no fim de uma investida. tiro: de longe. apoio: o que faz como suporte. desperta: a forma
 # em que se transforma quando desperta (FORMS, ou as versões de elite).
+# ritmo_ataque só acelera os golpes do líder. O Rei dos Mares usa o seu próprio ritmo em vez do da âncora.
 const KITS := [
 	# O BIT boxeia e acaba com o canhão encostado ao rival.
 	{"escola": "boxe", "vel": 8.9, "ritmo": 1.12, "forca": 0.98, "base": ["bit_um", "bit_dois", "bit_joelho", "bit_cano", "bit_mortal", "bit_mega"], "cima": ["bit_foguete"], "baixo": ["bit_bomba"], "lado": ["bit_desliza"], "ar": ["bit_ar_um", "bit_ar_dois", "bit_ar_giro", "bit_ar_cano"],
 		"choque": "bit_voa", "a": "explosao", "b": "laser", "ult": "contas", "apoio": "explosao", "desperta": 22},                                  # BIT
 	# O SALVO luta como num assalto: coronhada, cotovelo, rajada, bota e uma granada colada ao peito.
-	{"escola": "trincheira", "vel": 8.2, "ritmo": 1.10, "forca": 1.16, "alcance": 2.5, "base": ["sal_coronha", "sal_cotovelo", "sal_rajada", "sal_bota", "sal_granada"], "cima": ["sal_mina"], "baixo": ["sal_bombardeio"], "lado": ["sal_varre"], "ar": ["sal_ar_coronha", "sal_ar_rajada", "sal_ar_botas"],
+	{"escola": "trincheira", "vel": 8.2, "ritmo": 1.10, "ritmo_ataque": 1.16, "forca": 1.16, "alcance": 2.5, "base": ["sal_coronha", "sal_cotovelo", "sal_rajada", "sal_bota", "sal_granada"], "cima": ["sal_mina"], "baixo": ["sal_bombardeio"], "lado": ["sal_varre"], "ar": ["sal_ar_coronha", "sal_ar_rajada", "sal_ar_botas"],
 		"choque": "sal_carga", "a": "morteiro", "b": "metralhadora", "ult": "salva", "apoio": "morteiro", "desperta": 81},                            # SALVO
 	# A ÓRBITA paira e não toca em ninguém: três luas batem por ela, e no fim cai um meteoro.
-	{"escola": "astros", "vel": 8.0, "ritmo": 0.97, "forca": 0.96, "alcance": 3.5, "base": ["orb_um", "orb_dois", "orb_tres", "orb_poco", "orb_fim"], "cima": ["orb_sobe"], "baixo": ["orb_esmaga"], "lado": ["orb_anel"], "ar": ["orb_ar_um", "orb_ar_dois", "orb_ar_tres", "orb_ar_cai"],
+	{"escola": "astros", "vel": 8.0, "ritmo": 0.97, "ritmo_ataque": 1.17, "forca": 0.96, "alcance": 3.5, "base": ["orb_um", "orb_dois", "orb_tres", "orb_poco", "orb_fim"], "cima": ["orb_sobe"], "baixo": ["orb_esmaga"], "lado": ["orb_anel"], "ar": ["orb_ar_um", "orb_ar_dois", "orb_ar_tres", "orb_ar_cai"],
 		"choque": "orb_cometa", "a": "orbes", "b": "gravidade", "ult": "meteoros", "apoio": "gravidade", "desperta": 82},                                # ÓRBITA
 	# O BROTO é pequeno: luta de longe e são as plantas que batem. distancia = de onde gosta de lutar; perto = afasta quem lhe chega.
 	{"escola": "jardim", "vel": 7.8, "ritmo": 1.04, "forca": 0.94, "distancia": 7.0, "base": ["raiz", "raiz_cruz", "folhas", "tronco", "arvore"], "cima": ["raiz_mola"], "baixo": ["tronco_martelo"], "lado": ["laca"], "perto": ["sopro"], "ar": ["ar_vinha_d", "ar_vinha_e", "ar_folhas", "vagem"],
 		"choque": "onda_raiz", "a": "raizes", "b": "cura", "ult": "florescer", "apoio": "cura", "desperta": 83},                                    # BROTO
 	# O BIGORNA faz luta livre: agarra, levanta e deita ao chão.
-	{"escola": "luta", "vel": 7.2, "ritmo": 0.95, "forca": 1.04, "base": ["big_d", "big_e", "big_barriga", "big_agarra"], "cima": ["big_ergue"], "baixo": ["big_punhos"], "lado": ["big_roda"], "ar": ["big_ar_d", "big_ar_e", "big_pilao"],
+	{"escola": "luta", "vel": 7.2, "ritmo": 0.95, "ritmo_ataque": 1.22, "forca": 1.04, "base": ["big_d", "big_e", "big_barriga", "big_agarra"], "cima": ["big_ergue"], "baixo": ["big_punhos"], "lado": ["big_roda"], "ar": ["big_ar_d", "big_ar_e", "big_pilao"],
 		"choque": "big_touro", "a": "abalo", "b": "couraca", "ult": "bigorna", "apoio": "abalo", "desperta": 84},                                     # BIGORNA
 	# O ECLIPSE não tem pressa: a espada pesa, e a mão do vazio traz-lhe o rival.
 	{"escola": "vazio", "vel": 8.2, "ritmo": 1.0, "forca": 1.10, "alcance": 3.0, "base": ["ecl_a", "ecl_mao", "ecl_b", "ecl_pisca", "ecl_fim"], "cima": ["ecl_espinhos"], "baixo": ["ecl_julga"], "lado": ["ecl_lua"], "ar": ["ecl_ar_a", "ecl_ar_b", "ecl_ar_cai"],
 		"choque": "ecl_vulto", "a": "lunar", "b": "piscar", "ult": "singularidade", "apoio": "lunar", "desperta": 16},                                # ECLIPSE
 	# O ROSCA conserta à pancada: a chave, a testa, a broca, e aperta o rival como um parafuso.
-	{"escola": "oficina", "vel": 7.9, "ritmo": 1.06, "forca": 1.06, "base": ["ros_d", "ros_e", "ros_testa", "ros_broca", "ros_aperta"], "cima": ["ros_parafuso"], "baixo": ["ros_porca"], "lado": ["ros_helice"], "ar": ["ros_ar_d", "ros_ar_e", "ros_ar_broca"],
+	{"escola": "oficina", "vel": 7.9, "ritmo": 1.06, "ritmo_ataque": 1.16, "forca": 1.06, "base": ["ros_d", "ros_e", "ros_testa", "ros_broca", "ros_aperta"], "cima": ["ros_parafuso"], "baixo": ["ros_porca"], "lado": ["ros_helice"], "ar": ["ros_ar_d", "ros_ar_e", "ros_ar_broca"],
 		"choque": "ros_fura", "a": "broca", "b": "torre", "ult": "sentinelas", "apoio": "torre", "desperta": 86},                                   # ROSCA
 	# O FAÍSCA é ninja: só luta em cima do rival. Corta, desaparece e aparece-lhe nas costas; as kunais são para lá chegar.
 	{"escola": "ninja", "vel": 10.6, "ritmo": 1.22, "forca": 1.03, "base": ["nin_saca", "nin_volta", "nin_pe", "nin_x", "nin_atras", "nin_giro", "nin_fim"], "cima": ["nin_sobe"], "baixo": ["nin_desce"], "lado": ["nin_sombra"], "costas": ["nin_atras"], "raio": ["nin_raio"],
@@ -228,13 +229,13 @@ const KITS := [
 	{"escola": "ritmo", "vel": 8.8, "ritmo": 1.14, "forca": 1.10, "base": ["bat_tum", "bat_ta", "bat_meia", "bat_armada", "bat_choque"], "cima": ["bat_au"], "baixo": ["bat_injeta"], "lado": ["bat_onda"], "ar": ["bat_ar_um", "bat_ar_dois", "bat_ar_machado"],
 		"choque": "bat_arraia", "a": "dreno", "b": "onda", "ult": "sobrecarga", "apoio": "dreno", "desperta": 88},                                     # BATIDA
 	# O GANCHO luta a meia distância: roda a âncora na corrente, puxa com o arpéu e acaba à canhonada.
-	{"escola": "corrente", "vel": 8.2, "ritmo": 1.0, "forca": 1.11, "alcance": 3.4, "base": ["gan_d", "gan_e", "gan_arpeu", "gan_bota", "gan_roda", "gan_salva"], "cima": ["gan_ica"], "baixo": ["gan_ancora"], "lado": ["gan_barril"], "ar": ["gan_ar_d", "gan_ar_e", "gan_ar_cai"],
+	{"escola": "corrente", "vel": 8.2, "ritmo": 1.0, "ritmo_ataque": 1.20, "forca": 1.11, "alcance": 3.4, "base": ["gan_d", "gan_e", "gan_arpeu", "gan_bota", "gan_roda", "gan_salva"], "cima": ["gan_ica"], "baixo": ["gan_ancora"], "lado": ["gan_barril"], "ar": ["gan_ar_d", "gan_ar_e", "gan_ar_cai"],
 		"choque": "gan_aborda", "a": "arpeu", "b": "barril", "ult": "saque", "apoio": "arpeu", "desperta": 89},                                        # GANCHO
 	# O HÉLIO é um cavaleiro: espada longa, estocadas a direito e a luz do sol no último golpe.
 	{"escola": "cavaleiro", "vel": 8.4, "ritmo": 1.04, "forca": 1.06, "alcance": 2.9, "base": ["hel_a", "hel_b", "hel_tres", "hel_giro", "hel_sol"], "cima": ["hel_sobe"], "baixo": ["hel_crava"], "lado": ["hel_onda"], "ar": ["hel_ar_a", "hel_ar_b", "hel_ar_cai"],
 		"choque": "hel_passa", "a": "solar", "b": "clarao", "ult": "raio_sol", "apoio": "solar", "desperta": 21},                                    # HÉLIO
 	# O MAGNUS não toca no rival: a sucata faz de punho, de prensa e de bloco, e o íman puxa-o e atira-o.
-	{"escola": "iman", "vel": 7.8, "ritmo": 0.98, "forca": 1.03, "alcance": 3.9, "base": ["mag_d", "mag_e", "mag_puxa", "mag_esmaga", "mag_repele"], "cima": ["mag_ergue"], "baixo": ["mag_bloco"], "lado": ["mag_anel"], "ar": ["mag_ar_d", "mag_ar_e", "mag_ar_bloco"],
+	{"escola": "iman", "vel": 7.8, "ritmo": 0.98, "ritmo_ataque": 1.18, "forca": 1.03, "alcance": 3.9, "base": ["mag_d", "mag_e", "mag_puxa", "mag_esmaga", "mag_repele"], "cima": ["mag_ergue"], "baixo": ["mag_bloco"], "lado": ["mag_anel"], "ar": ["mag_ar_d", "mag_ar_e", "mag_ar_bloco"],
 		"choque": "mag_carga", "a": "iman", "b": "sucata", "ult": "bazuca", "apoio": "iman", "desperta": 23},                                         # MAGNUS
 ]
 
@@ -252,7 +253,7 @@ const OWN := {
 	87: {"escola": "trovao", "vel": 11.2, "ritmo": 1.20, "forca": 0.95, "alcance": 3.5, "base": ["tro_corta", "tro_leque", "tro_passa", "tro_tambor", "tro_chuva", "tro_some", "tro_juizo"], "cima": ["tro_sobe"], "baixo": ["tro_cai"], "lado": ["tro_danca"], "costas": ["tro_some"],
 		"raio": ["tro_raio"], "ar": ["tro_ar_a", "tro_ar_b", "tro_ar_x", "tro_ar_roda", "tro_ar_cai"], "choque": "tro_rasto"},
 	# O REI DOS MARES luta com tridente, gancho e perna de pau; cada golpe sobe a maré, e com ela cheia sai uma baleia (forms/form_9.gd).
-	89: {"escola": "mare", "vel": 8.8, "ritmo": 1.06, "forca": 1.0, "alcance": 3.6, "base": ["mar_fura", "mar_gancho", "mar_volta", "mar_pau", "mar_ferve", "mar_ralo", "mar_vaga"], "cima": ["mar_tromba"], "baixo": ["mar_crava"], "lado": ["mar_linha", "mar_surfa"],
+	89: {"escola": "mare", "vel": 8.8, "ritmo": 1.06, "ritmo_ataque": 1.06, "forca": 1.0, "alcance": 3.6, "base": ["mar_fura", "mar_gancho", "mar_volta", "mar_pau", "mar_ferve", "mar_ralo", "mar_vaga"], "cima": ["mar_tromba"], "baixo": ["mar_crava"], "lado": ["mar_linha", "mar_surfa"],
 		"ar": ["mar_ar_a", "mar_ar_b", "mar_ar_roda", "mar_ar_cai"], "choque": "mar_carga"},
 	# O boneco da sala de treino: quase não bate, e quando bate são os golpes de sempre, devagar.
 	DUMMY: {"escola": "boneco", "vel": 6.0, "ritmo": 0.90, "forca": 0.8, "alcance": 2.3, "base": ["jab", "direto", "pontape"], "cima": ["upper"], "baixo": ["rasteira"], "lado": ["giro"], "ar": ["ar_direto", "ar_gancho", "ar_pontape"], "choque": "voadora"},
