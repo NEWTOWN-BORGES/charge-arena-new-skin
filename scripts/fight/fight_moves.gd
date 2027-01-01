@@ -746,10 +746,10 @@ const HITS := {
 	"bit_ar_cano": {"clip": "bit_ar_cano", "dano": 38.0, "tipo": "cai", "alcance": 2.6, "avanca": 2.0, "para": .14, "forte": true, "arma": true, "arte": "cano"},
 	"bit_voa": {"clip": "bit_voa", "dano": 28.0, "tipo": "medio", "alcance": 2.2, "avanca": 8.0, "para": .09, "forte": true},
 
-	"sal_coronha": {"clip": "sal_coronha", "dano": 21.0, "tipo": "medio", "alcance": 2.2, "avanca": 5.0, "para": .08},
-	"sal_cotovelo": {"clip": "sal_cotovelo", "dano": 18.0, "tipo": "leve", "alcance": 1.8, "avanca": 5.5, "para": .06},
+	"sal_coronha": {"clip": "sal_coronha", "dano": 24.0, "tipo": "medio", "alcance": 2.2, "avanca": 5.0, "para": .09},
+	"sal_cotovelo": {"clip": "sal_cotovelo", "dano": 21.0, "tipo": "leve", "alcance": 1.8, "avanca": 5.5, "para": .07},
 	"sal_rajada": {"clip": "sal_rajada", "dano": 4.5, "vezes": 6, "cada": .05, "tipo": "leve", "alcance": 2.8, "avanca": 4.0, "para": .012, "arte": "rajada", "brilho": .6, "som": "soco"},
-	"sal_bota": {"clip": "sal_bota", "dano": 22.0, "tipo": "medio", "alcance": 2.1, "avanca": 5.0, "para": .08, "atordoa": .72},
+	"sal_bota": {"clip": "sal_bota", "dano": 24.0, "tipo": "medio", "alcance": 2.1, "avanca": 5.0, "para": .08, "atordoa": .72},
 	"sal_granada": {"clip": "sal_granada", "dano": 8.0, "tipo": "medio", "alcance": 2.4, "avanca": 6.0, "para": .05, "atordoa": .85, "arte": "granada", "fim": {"espera": .42, "dano": 42.0, "tipo": "longe", "para": .15, "arte": "estoira"}},
 	"sal_mina": {"clip": "sal_mina", "dano": 32.0, "tipo": "lanca", "alcance": 2.8, "avanca": 3.0, "para": .11, "forte": true, "arte": "mina"},
 	"sal_bombardeio": {"clip": "sal_bombardeio", "dano": 13.0, "vezes": 3, "cada": .13, "tipo": "medio", "alcance": 6.5, "avanca": 0.0, "para": .05, "forte": true, "prepara": "obuses", "arte": "estoira", "ultimo": {"dano": 22.0, "tipo": "cai", "para": .12, "raio": 2.1}, "de_longe": true},

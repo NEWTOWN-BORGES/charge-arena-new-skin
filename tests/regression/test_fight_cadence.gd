@@ -5,6 +5,7 @@ extends "res://tests/regression/test_fight.gd"
 const FAISCA := 7
 const MAGNUS := 11
 const FAST := [FAISCA, 10, 5, 0, 8, 3]
+const HEAVY := [1, 4, MAGNUS] # Salvo, Bigorna e Magnus
 
 func measure(skin: int, fps: int) -> Dictionary:
 	# Muito perto, o Broto usa a defesa em vez da sequência de chicotes.
@@ -40,12 +41,17 @@ func compare_roster(fps: int) -> void:
 	var results := []
 	var slowest_fast := 0.0
 	var strongest_fast := 0.0
+	var fastest_heavy := INF
+	var lightest_heavy := INF
 	for skin in Rules.KITS.size():
 		var result := measure(skin, fps)
 		results.append(result)
 		if skin in FAST:
 			slowest_fast = maxf(slowest_fast, result.third)
 			strongest_fast = maxf(strongest_fast, result.mean)
+		if skin in HEAVY:
+			fastest_heavy = minf(fastest_heavy, result.third)
+			lightest_heavy = minf(lightest_heavy, result.mean)
 		await process_frame
 	for skin in results.size():
 		var r: Dictionary = results[skin]
@@ -54,6 +60,8 @@ func compare_roster(fps: int) -> void:
 			check(results[FAISCA].third < r.third and results[FAISCA].mean < r.mean, "Faísca is faster and lighter than " + tag)
 		if skin not in FAST:
 			check(slowest_fast < r.third and strongest_fast < r.mean, "Fast group strikes sooner and lighter than " + tag)
+		if skin not in HEAVY:
+			check(fastest_heavy > r.third and lightest_heavy > r.mean, "Salvo, Bigorna and Magnus strike later and harder than " + tag)
 		if skin != MAGNUS:
 			var heavy: Dictionary = results[MAGNUS]
 			check(heavy.third > r.third and heavy.mean > r.mean and heavy.peak > r.peak and heavy.total > r.total,

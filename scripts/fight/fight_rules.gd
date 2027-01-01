@@ -201,12 +201,13 @@ const ULTS := {
 # em que se transforma quando desperta (FORMS, ou as versões de elite).
 # ritmo_ataque regula os golpes do líder. ritmo_base afina só a sequência normal no chão,
 # compensando a duração das animações, pausas e rajadas de cada escola.
+# Salvo, Bigorna e Magnus são os pesados, por ordem crescente de dano médio por ataque.
 const KITS := [
 	# O BIT boxeia e acaba com o canhão encostado ao rival.
 	{"escola": "boxe", "vel": 8.9, "ritmo": 1.12, "ritmo_base": 1.25, "forca": 0.98, "base": ["bit_um", "bit_dois", "bit_joelho", "bit_cano", "bit_mortal", "bit_mega"], "cima": ["bit_foguete"], "baixo": ["bit_bomba"], "lado": ["bit_desliza"], "ar": ["bit_ar_um", "bit_ar_dois", "bit_ar_giro", "bit_ar_cano"],
 		"choque": "bit_voa", "a": "explosao", "b": "laser", "ult": "contas", "apoio": "explosao", "desperta": 22},                                  # BIT
 	# O SALVO luta como num assalto: coronhada, cotovelo, rajada, bota e uma granada colada ao peito.
-	{"escola": "trincheira", "vel": 8.2, "ritmo": 1.10, "ritmo_ataque": 1.16, "ritmo_base": 1.04, "forca": 1.16, "alcance": 2.5, "base": ["sal_coronha", "sal_cotovelo", "sal_rajada", "sal_bota", "sal_granada"], "cima": ["sal_mina"], "baixo": ["sal_bombardeio"], "lado": ["sal_varre"], "ar": ["sal_ar_coronha", "sal_ar_rajada", "sal_ar_botas"],
+	{"escola": "trincheira", "vel": 8.2, "ritmo": 1.10, "ritmo_ataque": 1.16, "ritmo_base": 0.99, "forca": 1.16, "alcance": 2.5, "base": ["sal_coronha", "sal_cotovelo", "sal_rajada", "sal_bota", "sal_granada"], "cima": ["sal_mina"], "baixo": ["sal_bombardeio"], "lado": ["sal_varre"], "ar": ["sal_ar_coronha", "sal_ar_rajada", "sal_ar_botas"],
 		"choque": "sal_carga", "a": "morteiro", "b": "metralhadora", "ult": "salva", "apoio": "morteiro", "desperta": 81},                            # SALVO
 	# A ÓRBITA paira e não toca em ninguém: três luas batem por ela, e no fim cai um meteoro.
 	{"escola": "astros", "vel": 8.0, "ritmo": 0.97, "ritmo_ataque": 1.17, "ritmo_base": 1.08, "forca": 0.96, "alcance": 3.5, "base": ["orb_um", "orb_dois", "orb_tres", "orb_poco", "orb_fim"], "cima": ["orb_sobe"], "baixo": ["orb_esmaga"], "lado": ["orb_anel"], "ar": ["orb_ar_um", "orb_ar_dois", "orb_ar_tres", "orb_ar_cai"],
