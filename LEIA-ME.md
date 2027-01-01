@@ -1,3 +1,28 @@
+## Voltara 0.35.14 para Android
+
+Escolhe o APK do teu telemóvel. A edição S23 de até 120 FPS instala-se em separado e tem progresso próprio. Para partidas por Wi-Fi, instala a mesma versão nos dois telemóveis.
+
+| Edição | Ficheiro |
+|---|---|
+| Galaxy S23 | [Descarregar o APK](https://github.com/NEWTOWN-BORGES/charge-arena-new-skin/releases/download/apk/voltara-0.35.14-s23.apk) |
+| Galaxy A15 | [Descarregar o APK](https://github.com/NEWTOWN-BORGES/charge-arena-new-skin/releases/download/apk/voltara-0.35.14-a15.apk) |
+| Galaxy S23 até 120 FPS | [Descarregar o APK](https://github.com/NEWTOWN-BORGES/charge-arena-new-skin/releases/download/apk/voltara-0.35.14-s23-120.apk) |
+
+## Combate
+
+- O Faísca é o mais rápido. A Batida, o Hélio, o Bit, o Eclipse e o Broto completam o grupo rápido.
+- O Salvo, a Bigorna e o Magnus são os três pesados. O Salvo ganha força na coronhada, na cotovelada e no pontapé. O Magnus é o mais lento e dá os golpes mais fortes.
+- Os combos aéreos do Broto mantêm os chicotes de raízes. As transformações conservam o tempo restante entre rondas.
+- As correções acumuladas incluem os rastos de movimento, a câmara, as colisões de projéteis e a limpeza dos efeitos da arena.
+
+A tabela CSV inclui o tempo até ao terceiro ataque e o dano dos combos normais dos 12 lutadores. Os testes usam o motor Godot a 30, 60 e 120 FPS, com o adversário sem defesa e sem o dano extra das barreiras. O desempenho no telemóvel depende do equipamento e das definições.
+
+Versão de teste para Android de 64 bits. Código de versão 35014.
+
+[Código da versão 0.35.14](https://github.com/NEWTOWN-BORGES/charge-arena-new-skin/tree/672762c75383ef45338e4223c17e0660e32bcb88)
+
+---
+
 # Charge Arena — nova pele (LAB 3.46.0 · ALFA 3.45.0)
 
 APKs de teste (Android arm64). A LAB já é a 3.46.0; a ALFA continua na 3.45.0. Descarregar (link direto, abre no Chrome):
@@ -205,3 +230,4 @@ Onde ver cada mundo (no LAB está tudo desbloqueado): Jogar e Circuito Aurora �
 - Opção nova: Intensidade dos efeitos (Completa/Reduzida).
 
 3.0.1 — correção das quedas de FPS no telemóvel (MSAA, glow e luzes de impacto; ajuste automático que recupera).
+
