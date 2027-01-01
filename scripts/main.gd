@@ -1431,6 +1431,8 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
 		if palco != null:
 			get_tree().create_timer(0.6).timeout.connect(ScreenRate.ask)
+		elif VideoSettings.is_s23_120_build():
+			get_tree().create_timer(0.6).timeout.connect(video.request_refresh)
 		go_background(false)
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
 		save_skins()

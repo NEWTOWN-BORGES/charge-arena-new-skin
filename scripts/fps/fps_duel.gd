@@ -3,6 +3,7 @@ extends Node3D
 ## Junta tudo: o mapa (fps_map), os dois pilotos (fps_pilot), a arma (fps_gun), as granadas (fps_grenade, fps_smoke), o rival
 ## (fps_bot), o som (fps_sound) e o ecrã com os comandos (fps_hud). Ganha quem fizer 5 rondas.
 
+const Video = preload("res://scripts/settings/video_settings.gd")
 const Rules = preload("res://scripts/fps/fps_rules.gd")
 const Map = preload("res://scripts/fps/fps_map.gd")
 const Pilot = preload("res://scripts/fps/fps_pilot.gd")
@@ -65,6 +66,7 @@ var _heart := 0.0
 var _time := 0.0
 
 func _ready() -> void:
+	Video.enter_match(self)
 	name = "Duelo"
 	get_tree().quit_on_go_back = false
 	randomize()

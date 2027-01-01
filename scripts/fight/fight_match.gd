@@ -104,6 +104,7 @@ var _winner := -1
 var _models_were: Array = []
 
 func _ready() -> void:
+	Video.enter_match(self)
 	name = "Luta"
 	# Os golpes pedem o corpo articulado: fora dos APKs (que já os trazem) pede-se aqui os modelos novos.
 	_models_were = Robots.force_new
@@ -658,7 +659,8 @@ var _fast_for := 0.0
 func _pace(dt: float, fps: float) -> void:
 	if fps <= 0.0:
 		return
-	var target := minf(Engine.max_fps, 60.0) if Engine.max_fps > 0 else 60.0
+	var ceiling := 120.0 if Video.is_s23_120_build() else 60.0
+	var target := minf(Engine.max_fps, ceiling) if Engine.max_fps > 0 else ceiling
 	if fx.quality > 0:
 		_slow_for = maxf(_slow_for + (dt if fps < target * 0.86 else -dt), 0.0)
 		if _slow_for >= 2.5:

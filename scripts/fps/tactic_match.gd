@@ -85,6 +85,7 @@ var _last_winner := -1
 var _dice := RandomNumberGenerator.new()
 
 func _ready() -> void:
+	Video.enter_match(self)
 	name = "Tatico"
 	get_tree().quit_on_go_back = false
 	process_priority = 10              # depois dos pilotos: a câmara de quem vê os outros é a nossa

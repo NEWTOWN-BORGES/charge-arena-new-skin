@@ -1,6 +1,8 @@
 extends RefCounted
 ## Local display preferences; never change the authoritative 60 Hz simulation.
 const FPS_OPTIONS = [30, 45, 60, 90]
+const S23_120_FPS = [30, 45, 60, 90, 120]
+const ScreenRate = preload("res://scripts/settings/screen_rate.gd")
 const QUALITY_NAMES = ["Leve", "Equilibrado", "Refinado"]
 # Compatibility does not support screen-space FXAA. Use actual MSAA for silhouettes.
 # 8x cost more than the whole rest of the frame on a phone screen (2340 x 1080) and dragged a
@@ -22,7 +24,16 @@ const PcLook = preload("res://scripts/presentation/pc_look.gd")
 ## dizer «as que o ecrã mostrar».
 const PC_FPS = [60, 120, 144, 240]
 
+static var pretend_s23_120 := false
+
+static func is_s23_120_build(features: Array = []) -> bool:
+	if not features.is_empty():
+		return features.has("s23") and features.has("s23_120")
+	return pretend_s23_120 or (OS.has_feature("s23") and OS.has_feature("s23_120"))
+
 static func fps_options() -> Array:
+	if is_s23_120_build():
+		return S23_120_FPS
 	return PC_FPS if PcLook.build() else FPS_OPTIONS
 
 ## O que a versão para PC escolhe de início: tudo no máximo, em ecrã inteiro.
@@ -48,9 +59,9 @@ static func a15_profile() -> Dictionary:
 static func is_s23_build(features: Array = []) -> bool:
 	return features.has("s23") if not features.is_empty() else OS.has_feature("s23")
 
-## O que a versão do S23 escolhe de início: 60 FPS, qualidade Bonito (a máxima) e sombras.
+## O S23 começa a 60 FPS ou a 120 na edição de alta frequência.
 static func s23_profile() -> Dictionary:
-	return {"fps": 60, "quality": 2, "shadows": true}
+	return {"fps": 120 if is_s23_120_build() else 60, "quality": 2, "shadows": true}
 
 ## Uma versão feita para um telemóvel mais potente (A15 ou S23): nunca é a de um telemóvel fraco.
 static func is_strong_build(features: Array = []) -> bool:
@@ -77,6 +88,8 @@ static func is_budget_phone() -> bool:
 	return low_end() or weak_gpu()
 
 static func default_fps() -> int:
+	if is_s23_120_build():
+		return 120
 	if PcLook.build():
 		return int(pc_profile().fps)
 	if not OS.has_feature("mobile") or is_strong_build():
@@ -206,6 +219,9 @@ static func low_end(arm64: bool = OS.has_feature("arm64"), memory: int = -1) -> 
 # The frame rates a panel shows evenly: 60 on a 90 Hz screen alternates one and two refreshes
 # per frame, a steady judder, so a 90 Hz phone steps 90 -> 45 -> 30 instead.
 static func ladder(refresh: float) -> Array:
+	# O ecrã pode ainda indicar 60 Hz quando se regressa ao jogo.
+	if is_s23_120_build():
+		return [120, 60, 30]
 	if refresh >= 85.0 and refresh < 110.0:
 		return [90, 45, 30]
 	return [90, 60, 30]
@@ -246,6 +262,8 @@ func load_preferences(path: String = CONFIG_PATH) -> void:
 		saved_fps = int(s23.fps)
 		saved_quality = int(s23.quality)
 		saved_shadows = bool(s23.shadows)
+	if is_s23_120_build() and int(config.get_value("video", "s23_120_v1", 0)) < 1:
+		saved_fps = 120
 	# Uma placa de portátil passa uma vez aos 60 certos (pc_look.gd, steady), com o degrau que ela mostrou aguentar da última vez.
 	if PcLook.steady():
 		if int(config.get_value("video", "pc60_v1", 0)) < 1:
@@ -299,7 +317,7 @@ static func window_scale(root_scale: float, mobile: bool = OS.has_feature("mobil
 func configure(new_fps: int, new_quality: int, sync: bool, counter: bool, real_shadows: int = -1) -> void:
 	if real_shadows >= 0:
 		shadows = real_shadows == 1
-	# A setting saved by an older build may still say 120; it lands on 60.
+	# Ignore rates unsupported by the current build.
 	fps = new_fps if new_fps in fps_options() else 60
 	quality = clampi(new_quality, 0, QUALITY_NAMES.size() - 1)
 	vsync = sync
@@ -336,6 +354,8 @@ func save_preferences(path: String = CONFIG_PATH) -> Error:
 		config.set_value("video", "a15_v1", 1)
 	if is_s23_build():
 		config.set_value("video", "s23_v1", 1)
+	if is_s23_120_build():
+		config.set_value("video", "s23_120_v1", 1)
 	return config.save(path)
 
 ## O degrau em que a placa do computador ficou, para a próxima vez começar já nele.
@@ -364,11 +384,27 @@ func target_fps() -> int:
 func effective_quality() -> int:
 	return 0 if battery_saver else quality
 
+func request_refresh() -> void:
+	if is_s23_120_build():
+		ScreenRate.ask(maxf(60.0, target_fps()))
+
+## Ao sair do menu para uma cena independente o limite anterior pode ser só 10 ou 30 FPS.
+static func enter_match(scene: Node) -> void:
+	if not is_s23_120_build():
+		return
+	var settings = new()
+	settings.load_preferences()
+	Engine.max_fps = settings.target_fps()
+	var rate = ScreenRate.new()
+	rate.requested = maxf(60.0, Engine.max_fps)
+	scene.add_child(rate)
+
 func apply(viewport: Viewport, arena) -> void:
 	var level = effective_quality()
 	runtime_fps = target_fps()
 	runtime_scale = RENDER_SCALES[level]
 	Engine.max_fps = runtime_fps
+	request_refresh()
 	viewport.msaa_3d = antialiasing(level)
 	viewport.screen_space_aa = SCREEN_AA[level]
 	viewport.use_debanding = level > 0
@@ -434,8 +470,7 @@ func adapt(viewport: Viewport, measured_fps: float, force_mobile: bool = false) 
 		recovered = false
 		recover_after = mini(recover_after * 2, 120)
 	# Equilibrado and Refinado preserve their exact visual profile and give up frames
-	# instead: 90 -> 60 -> 30. With 120 gone from the options, the ladder reaches all the
-	# way down rather than stopping at 60 on a phone that cannot hold it.
+	# instead. The 120 Hz variant can return from 60 to 120 after a stable window.
 	if quality > 0:
 		# Only the frame rate moves: nothing in the picture may change during a match (the
 		# phone's renderer changed the light when the multisampling was dropped mid-game).
@@ -451,7 +486,9 @@ func adapt(viewport: Viewport, measured_fps: float, force_mobile: bool = false) 
 		Engine.max_fps = runtime_fps
 		return true
 	# Leve is the performance profile for weaker phones: a stable 45/30 FPS fallback.
-	if runtime_fps > 45:
+	if is_s23_120_build() and runtime_fps > 60:
+		runtime_fps = 60
+	elif runtime_fps > 45:
 		# 45 divides a 90 Hz display evenly. On a 60 Hz panel it causes uneven
 		# pacing, so go straight to the stable 30 FPS fallback.
 		var refresh_rate = DisplayServer.screen_get_refresh_rate()
