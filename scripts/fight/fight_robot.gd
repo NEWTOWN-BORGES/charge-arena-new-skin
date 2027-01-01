@@ -402,6 +402,8 @@ func held() -> bool:
 
 func pace() -> float:
 	var base_rate := float(kit.get("ritmo_ataque", kit.ritmo)) if state == "ataque" else float(kit.ritmo)
+	if state == "ataque" and route == "base" and not Rules.OWN.has(skin):
+		base_rate = float(kit.ritmo_base)
 	return base_rate * (1.12 if awake else 1.0)
 
 # ---- os botões
